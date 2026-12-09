@@ -59,34 +59,22 @@ func Refine(dataset Array, queries Array, candidates Array, opts ...Option) (Out
 }
 
 // RefineK sets k: Number of neighbors to return per query. Required.
-func RefineK(v int64) Option {
-	return With("k", Int(v))
-}
+func RefineK(v int64) Option { return With("k", Int(v)) }
 
 // RefineNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func RefineNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func RefineNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // RefineNumericModeNone sets numeric_mode to None.
-func RefineNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func RefineNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // RefineMetric sets metric: 'sqeuclidean' (cuVS L2Expanded) or 'euclidean' (L2SqrtExpanded: the roots of the k selected distances). One of 'sqeuclidean', 'euclidean'. Default: 'sqeuclidean'.
-func RefineMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func RefineMetric(v string) Option { return With("metric", Str(v)) }
 
 // RefineDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RefineDevice(v string) Option {
-	return With("device", Str(v))
-}
+func RefineDevice(v string) Option { return With("device", Str(v)) }
 
 // RefineDeviceNone sets device to None.
-func RefineDeviceNone() Option {
-	return With("device", None())
-}
+func RefineDeviceNone() Option { return With("device", None()) }
 
 var fnKnnGraph = &function{path: "knn_graph"}
 
@@ -99,69 +87,43 @@ func KnnGraph(x Array, opts ...Option) (Outputs, error) {
 }
 
 // KnnGraphNNeighbors sets n_neighbors: Neighbors per row, in [1, n_samples - 1]. Default: 15.
-func KnnGraphNNeighbors(v int64) Option {
-	return With("n_neighbors", Int(v))
-}
+func KnnGraphNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
 
 // KnnGraphMethod sets method: 'exact' or 'ivf' (k-means lists, n_probes of them searched per row). One of 'exact', 'ivf'. Default: 'exact'.
-func KnnGraphMethod(v string) Option {
-	return With("method", Str(v))
-}
+func KnnGraphMethod(v string) Option { return With("method", Str(v)) }
 
 // KnnGraphNLists sets n_lists: k-means lists for 'ivf'; None: n_samples // 384 clamped to [1, 16384]. Default: None.
-func KnnGraphNLists(v int64) Option {
-	return With("n_lists", Int(v))
-}
+func KnnGraphNLists(v int64) Option { return With("n_lists", Int(v)) }
 
 // KnnGraphNListsNone sets n_lists to None.
-func KnnGraphNListsNone() Option {
-	return With("n_lists", None())
-}
+func KnnGraphNListsNone() Option { return With("n_lists", None()) }
 
 // KnnGraphNProbes sets n_probes: Lists searched per row, at most n_lists; None: min(16, n_lists). Default: None.
-func KnnGraphNProbes(v int64) Option {
-	return With("n_probes", Int(v))
-}
+func KnnGraphNProbes(v int64) Option { return With("n_probes", Int(v)) }
 
 // KnnGraphNProbesNone sets n_probes to None.
-func KnnGraphNProbesNone() Option {
-	return With("n_probes", None())
-}
+func KnnGraphNProbesNone() Option { return With("n_probes", None()) }
 
 // KnnGraphRandomState sets random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Default: 0.
-func KnnGraphRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func KnnGraphRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // KnnGraphRandomStateNone sets random_state to None.
-func KnnGraphRandomStateNone() Option {
-	return With("random_state", None())
-}
+func KnnGraphRandomStateNone() Option { return With("random_state", None()) }
 
 // KnnGraphMetric sets metric: Squared euclidean distances or their roots; the neighbors are the same. One of 'sqeuclidean', 'euclidean'. Default: 'sqeuclidean'.
-func KnnGraphMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func KnnGraphMetric(v string) Option { return With("metric", Str(v)) }
 
 // KnnGraphNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func KnnGraphNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func KnnGraphNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // KnnGraphNumericModeNone sets numeric_mode to None.
-func KnnGraphNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func KnnGraphNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // KnnGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func KnnGraphDevice(v string) Option {
-	return With("device", Str(v))
-}
+func KnnGraphDevice(v string) Option { return With("device", Str(v)) }
 
 // KnnGraphDeviceNone sets device to None.
-func KnnGraphDeviceNone() Option {
-	return With("device", None())
-}
+func KnnGraphDeviceNone() Option { return With("device", None()) }
 
 var fnNeighborsGraph = &function{path: "neighbors_graph"}
 
@@ -174,74 +136,46 @@ func NeighborsGraph(x Array, opts ...Option) (Outputs, error) {
 }
 
 // NeighborsGraphNNeighbors sets n_neighbors: Neighborhood size counting the row itself, in [2, n_samples]. Default: 15.
-func NeighborsGraphNNeighbors(v int64) Option {
-	return With("n_neighbors", Int(v))
-}
+func NeighborsGraphNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
 
 // NeighborsGraphMethod sets method: 'exact' or 'ivf' (the approximate search of knn_graph). One of 'exact', 'ivf'. Default: 'exact'.
-func NeighborsGraphMethod(v string) Option {
-	return With("method", Str(v))
-}
+func NeighborsGraphMethod(v string) Option { return With("method", Str(v)) }
 
 // NeighborsGraphNLists sets n_lists: k-means lists for 'ivf' (None or in [1, n_samples]). Default: None.
-func NeighborsGraphNLists(v int64) Option {
-	return With("n_lists", Int(v))
-}
+func NeighborsGraphNLists(v int64) Option { return With("n_lists", Int(v)) }
 
 // NeighborsGraphNListsNone sets n_lists to None.
-func NeighborsGraphNListsNone() Option {
-	return With("n_lists", None())
-}
+func NeighborsGraphNListsNone() Option { return With("n_lists", None()) }
 
 // NeighborsGraphNProbes sets n_probes: Lists searched per row (None or >= 1, at most n_lists). Default: None.
-func NeighborsGraphNProbes(v int64) Option {
-	return With("n_probes", Int(v))
-}
+func NeighborsGraphNProbes(v int64) Option { return With("n_probes", Int(v)) }
 
 // NeighborsGraphNProbesNone sets n_probes to None.
-func NeighborsGraphNProbesNone() Option {
-	return With("n_probes", None())
-}
+func NeighborsGraphNProbesNone() Option { return With("n_probes", None()) }
 
 // NeighborsGraphRandomState sets random_state: Seed of the k-means sample for 'ivf' (nonnegative); None: evenly spaced sample rows. Default: 0.
-func NeighborsGraphRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func NeighborsGraphRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // NeighborsGraphRandomStateNone sets random_state to None.
-func NeighborsGraphRandomStateNone() Option {
-	return With("random_state", None())
-}
+func NeighborsGraphRandomStateNone() Option { return With("random_state", None()) }
 
 // NeighborsGraphSetOpMixRatio sets set_op_mix_ratio (float|int: give a Value, such as Int, Float, Str, Dict or None): Fuzzy union (1.0) to fuzzy intersection (0.0), in [0, 1]. Default: 1.0.
-func NeighborsGraphSetOpMixRatio(v Value) Option {
-	return With("set_op_mix_ratio", v)
-}
+func NeighborsGraphSetOpMixRatio(v Value) Option { return With("set_op_mix_ratio", v) }
 
 // NeighborsGraphLocalConnectivity sets local_connectivity (float|int: give a Value, such as Int, Float, Str, Dict or None): Nearest neighbors assumed locally connected (>= 0). Default: 1.0.
-func NeighborsGraphLocalConnectivity(v Value) Option {
-	return With("local_connectivity", v)
-}
+func NeighborsGraphLocalConnectivity(v Value) Option { return With("local_connectivity", v) }
 
 // NeighborsGraphNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func NeighborsGraphNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func NeighborsGraphNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // NeighborsGraphNumericModeNone sets numeric_mode to None.
-func NeighborsGraphNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func NeighborsGraphNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // NeighborsGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeighborsGraphDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeighborsGraphDevice(v string) Option { return With("device", Str(v)) }
 
 // NeighborsGraphDeviceNone sets device to None.
-func NeighborsGraphDeviceNone() Option {
-	return With("device", None())
-}
+func NeighborsGraphDeviceNone() Option { return With("device", None()) }
 
 var fnAstroQuaternionMultiply = &function{path: "astro.quaternion_multiply"}
 
@@ -254,29 +188,19 @@ func AstroQuaternionMultiply(p Array, q Array, opts ...Option) (Outputs, error) 
 }
 
 // AstroQuaternionMultiplyScalarFirst sets scalar_first: Quaternions are (w, x, y, z) instead of (x, y, z, w). Default: False.
-func AstroQuaternionMultiplyScalarFirst(v bool) Option {
-	return With("scalar_first", Bool(v))
-}
+func AstroQuaternionMultiplyScalarFirst(v bool) Option { return With("scalar_first", Bool(v)) }
 
 // AstroQuaternionMultiplyNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroQuaternionMultiplyNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroQuaternionMultiplyNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroQuaternionMultiplyNumericModeNone sets numeric_mode to None.
-func AstroQuaternionMultiplyNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroQuaternionMultiplyNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroQuaternionMultiplyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroQuaternionMultiplyDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroQuaternionMultiplyDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroQuaternionMultiplyDeviceNone sets device to None.
-func AstroQuaternionMultiplyDeviceNone() Option {
-	return With("device", None())
-}
+func AstroQuaternionMultiplyDeviceNone() Option { return With("device", None()) }
 
 var fnAstroQuaternionRotate = &function{path: "astro.quaternion_rotate"}
 
@@ -289,34 +213,22 @@ func AstroQuaternionRotate(q Array, vectors Array, opts ...Option) (Outputs, err
 }
 
 // AstroQuaternionRotateInverse sets inverse: Apply the inverse rotation. Default: False.
-func AstroQuaternionRotateInverse(v bool) Option {
-	return With("inverse", Bool(v))
-}
+func AstroQuaternionRotateInverse(v bool) Option { return With("inverse", Bool(v)) }
 
 // AstroQuaternionRotateScalarFirst sets scalar_first: Quaternions are (w, x, y, z). Default: False.
-func AstroQuaternionRotateScalarFirst(v bool) Option {
-	return With("scalar_first", Bool(v))
-}
+func AstroQuaternionRotateScalarFirst(v bool) Option { return With("scalar_first", Bool(v)) }
 
 // AstroQuaternionRotateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroQuaternionRotateNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroQuaternionRotateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroQuaternionRotateNumericModeNone sets numeric_mode to None.
-func AstroQuaternionRotateNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroQuaternionRotateNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroQuaternionRotateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroQuaternionRotateDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroQuaternionRotateDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroQuaternionRotateDeviceNone sets device to None.
-func AstroQuaternionRotateDeviceNone() Option {
-	return With("device", None())
-}
+func AstroQuaternionRotateDeviceNone() Option { return With("device", None()) }
 
 var fnAstroQuaternionSlerp = &function{path: "astro.quaternion_slerp"}
 
@@ -329,29 +241,19 @@ func AstroQuaternionSlerp(q0 Array, q1 Array, t Array, opts ...Option) (Outputs,
 }
 
 // AstroQuaternionSlerpScalarFirst sets scalar_first: Quaternions are (w, x, y, z). Default: False.
-func AstroQuaternionSlerpScalarFirst(v bool) Option {
-	return With("scalar_first", Bool(v))
-}
+func AstroQuaternionSlerpScalarFirst(v bool) Option { return With("scalar_first", Bool(v)) }
 
 // AstroQuaternionSlerpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroQuaternionSlerpNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroQuaternionSlerpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroQuaternionSlerpNumericModeNone sets numeric_mode to None.
-func AstroQuaternionSlerpNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroQuaternionSlerpNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroQuaternionSlerpDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroQuaternionSlerpDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroQuaternionSlerpDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroQuaternionSlerpDeviceNone sets device to None.
-func AstroQuaternionSlerpDeviceNone() Option {
-	return With("device", None())
-}
+func AstroQuaternionSlerpDeviceNone() Option { return With("device", None()) }
 
 var fnAstroQuaternionToMatrix = &function{path: "astro.quaternion_to_matrix"}
 
@@ -364,29 +266,19 @@ func AstroQuaternionToMatrix(q Array, opts ...Option) (Outputs, error) {
 }
 
 // AstroQuaternionToMatrixScalarFirst sets scalar_first: Quaternions are (w, x, y, z). Default: False.
-func AstroQuaternionToMatrixScalarFirst(v bool) Option {
-	return With("scalar_first", Bool(v))
-}
+func AstroQuaternionToMatrixScalarFirst(v bool) Option { return With("scalar_first", Bool(v)) }
 
 // AstroQuaternionToMatrixNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroQuaternionToMatrixNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroQuaternionToMatrixNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroQuaternionToMatrixNumericModeNone sets numeric_mode to None.
-func AstroQuaternionToMatrixNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroQuaternionToMatrixNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroQuaternionToMatrixDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroQuaternionToMatrixDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroQuaternionToMatrixDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroQuaternionToMatrixDeviceNone sets device to None.
-func AstroQuaternionToMatrixDeviceNone() Option {
-	return With("device", None())
-}
+func AstroQuaternionToMatrixDeviceNone() Option { return With("device", None()) }
 
 var fnAstroMatrixToQuaternion = &function{path: "astro.matrix_to_quaternion"}
 
@@ -399,29 +291,19 @@ func AstroMatrixToQuaternion(matrix Array, opts ...Option) (Outputs, error) {
 }
 
 // AstroMatrixToQuaternionScalarFirst sets scalar_first: Return (w, x, y, z). Default: False.
-func AstroMatrixToQuaternionScalarFirst(v bool) Option {
-	return With("scalar_first", Bool(v))
-}
+func AstroMatrixToQuaternionScalarFirst(v bool) Option { return With("scalar_first", Bool(v)) }
 
 // AstroMatrixToQuaternionNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroMatrixToQuaternionNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroMatrixToQuaternionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroMatrixToQuaternionNumericModeNone sets numeric_mode to None.
-func AstroMatrixToQuaternionNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroMatrixToQuaternionNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroMatrixToQuaternionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroMatrixToQuaternionDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroMatrixToQuaternionDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroMatrixToQuaternionDeviceNone sets device to None.
-func AstroMatrixToQuaternionDeviceNone() Option {
-	return With("device", None())
-}
+func AstroMatrixToQuaternionDeviceNone() Option { return With("device", None()) }
 
 var fnAstroQuaternionToEuler = &function{path: "astro.quaternion_to_euler"}
 
@@ -434,39 +316,25 @@ func AstroQuaternionToEuler(q Array, opts ...Option) (Outputs, error) {
 }
 
 // AstroQuaternionToEulerSeq sets seq: Three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different. Required.
-func AstroQuaternionToEulerSeq(v string) Option {
-	return With("seq", Str(v))
-}
+func AstroQuaternionToEulerSeq(v string) Option { return With("seq", Str(v)) }
 
 // AstroQuaternionToEulerDegrees sets degrees: Return degrees. Default: False.
-func AstroQuaternionToEulerDegrees(v bool) Option {
-	return With("degrees", Bool(v))
-}
+func AstroQuaternionToEulerDegrees(v bool) Option { return With("degrees", Bool(v)) }
 
 // AstroQuaternionToEulerScalarFirst sets scalar_first: Quaternions are (w, x, y, z). Default: False.
-func AstroQuaternionToEulerScalarFirst(v bool) Option {
-	return With("scalar_first", Bool(v))
-}
+func AstroQuaternionToEulerScalarFirst(v bool) Option { return With("scalar_first", Bool(v)) }
 
 // AstroQuaternionToEulerNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroQuaternionToEulerNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroQuaternionToEulerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroQuaternionToEulerNumericModeNone sets numeric_mode to None.
-func AstroQuaternionToEulerNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroQuaternionToEulerNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroQuaternionToEulerDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroQuaternionToEulerDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroQuaternionToEulerDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroQuaternionToEulerDeviceNone sets device to None.
-func AstroQuaternionToEulerDeviceNone() Option {
-	return With("device", None())
-}
+func AstroQuaternionToEulerDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEulerToQuaternion = &function{path: "astro.euler_to_quaternion"}
 
@@ -479,39 +347,25 @@ func AstroEulerToQuaternion(angles Array, opts ...Option) (Outputs, error) {
 }
 
 // AstroEulerToQuaternionSeq sets seq: One to three axes from 'xyz' (extrinsic) or 'XYZ' (intrinsic), consecutive axes different. Required.
-func AstroEulerToQuaternionSeq(v string) Option {
-	return With("seq", Str(v))
-}
+func AstroEulerToQuaternionSeq(v string) Option { return With("seq", Str(v)) }
 
 // AstroEulerToQuaternionDegrees sets degrees: The angles are in degrees. Default: False.
-func AstroEulerToQuaternionDegrees(v bool) Option {
-	return With("degrees", Bool(v))
-}
+func AstroEulerToQuaternionDegrees(v bool) Option { return With("degrees", Bool(v)) }
 
 // AstroEulerToQuaternionScalarFirst sets scalar_first: Return (w, x, y, z). Default: False.
-func AstroEulerToQuaternionScalarFirst(v bool) Option {
-	return With("scalar_first", Bool(v))
-}
+func AstroEulerToQuaternionScalarFirst(v bool) Option { return With("scalar_first", Bool(v)) }
 
 // AstroEulerToQuaternionNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEulerToQuaternionNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEulerToQuaternionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEulerToQuaternionNumericModeNone sets numeric_mode to None.
-func AstroEulerToQuaternionNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEulerToQuaternionNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEulerToQuaternionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEulerToQuaternionDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEulerToQuaternionDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEulerToQuaternionDeviceNone sets device to None.
-func AstroEulerToQuaternionDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEulerToQuaternionDeviceNone() Option { return With("device", None()) }
 
 var fnAstroGeodetic2ecef = &function{path: "astro.geodetic2ecef"}
 
@@ -524,34 +378,22 @@ func AstroGeodetic2ecef(lat Array, lon Array, alt Array, opts ...Option) (Output
 }
 
 // AstroGeodetic2ecefEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroGeodetic2ecefEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroGeodetic2ecefEll(v Value) Option { return With("ell", v) }
 
 // AstroGeodetic2ecefDeg sets deg: Angles in degrees. Default: True.
-func AstroGeodetic2ecefDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroGeodetic2ecefDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroGeodetic2ecefNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroGeodetic2ecefNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroGeodetic2ecefNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroGeodetic2ecefNumericModeNone sets numeric_mode to None.
-func AstroGeodetic2ecefNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroGeodetic2ecefNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroGeodetic2ecefDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroGeodetic2ecefDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroGeodetic2ecefDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroGeodetic2ecefDeviceNone sets device to None.
-func AstroGeodetic2ecefDeviceNone() Option {
-	return With("device", None())
-}
+func AstroGeodetic2ecefDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEcef2geodetic = &function{path: "astro.ecef2geodetic"}
 
@@ -564,34 +406,22 @@ func AstroEcef2geodetic(x Array, y Array, z Array, opts ...Option) (Outputs, err
 }
 
 // AstroEcef2geodeticEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroEcef2geodeticEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroEcef2geodeticEll(v Value) Option { return With("ell", v) }
 
 // AstroEcef2geodeticDeg sets deg: Angles in degrees. Default: True.
-func AstroEcef2geodeticDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroEcef2geodeticDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroEcef2geodeticNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEcef2geodeticNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEcef2geodeticNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEcef2geodeticNumericModeNone sets numeric_mode to None.
-func AstroEcef2geodeticNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEcef2geodeticNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEcef2geodeticDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEcef2geodeticDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEcef2geodeticDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEcef2geodeticDeviceNone sets device to None.
-func AstroEcef2geodeticDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEcef2geodeticDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEcef2enu = &function{path: "astro.ecef2enu"}
 
@@ -604,34 +434,22 @@ func AstroEcef2enu(x Array, y Array, z Array, lat0 Array, lon0 Array, h0 Array, 
 }
 
 // AstroEcef2enuEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroEcef2enuEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroEcef2enuEll(v Value) Option { return With("ell", v) }
 
 // AstroEcef2enuDeg sets deg: Angles in degrees. Default: True.
-func AstroEcef2enuDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroEcef2enuDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroEcef2enuNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEcef2enuNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEcef2enuNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEcef2enuNumericModeNone sets numeric_mode to None.
-func AstroEcef2enuNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEcef2enuNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEcef2enuDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEcef2enuDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEcef2enuDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEcef2enuDeviceNone sets device to None.
-func AstroEcef2enuDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEcef2enuDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEcef2ned = &function{path: "astro.ecef2ned"}
 
@@ -644,34 +462,22 @@ func AstroEcef2ned(x Array, y Array, z Array, lat0 Array, lon0 Array, h0 Array, 
 }
 
 // AstroEcef2nedEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroEcef2nedEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroEcef2nedEll(v Value) Option { return With("ell", v) }
 
 // AstroEcef2nedDeg sets deg: Angles in degrees. Default: True.
-func AstroEcef2nedDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroEcef2nedDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroEcef2nedNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEcef2nedNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEcef2nedNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEcef2nedNumericModeNone sets numeric_mode to None.
-func AstroEcef2nedNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEcef2nedNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEcef2nedDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEcef2nedDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEcef2nedDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEcef2nedDeviceNone sets device to None.
-func AstroEcef2nedDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEcef2nedDeviceNone() Option { return With("device", None()) }
 
 var fnAstroGeodetic2enu = &function{path: "astro.geodetic2enu"}
 
@@ -684,34 +490,22 @@ func AstroGeodetic2enu(lat Array, lon Array, h Array, lat0 Array, lon0 Array, h0
 }
 
 // AstroGeodetic2enuEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroGeodetic2enuEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroGeodetic2enuEll(v Value) Option { return With("ell", v) }
 
 // AstroGeodetic2enuDeg sets deg: Angles in degrees. Default: True.
-func AstroGeodetic2enuDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroGeodetic2enuDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroGeodetic2enuNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroGeodetic2enuNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroGeodetic2enuNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroGeodetic2enuNumericModeNone sets numeric_mode to None.
-func AstroGeodetic2enuNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroGeodetic2enuNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroGeodetic2enuDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroGeodetic2enuDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroGeodetic2enuDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroGeodetic2enuDeviceNone sets device to None.
-func AstroGeodetic2enuDeviceNone() Option {
-	return With("device", None())
-}
+func AstroGeodetic2enuDeviceNone() Option { return With("device", None()) }
 
 var fnAstroGeodetic2ned = &function{path: "astro.geodetic2ned"}
 
@@ -724,34 +518,22 @@ func AstroGeodetic2ned(lat Array, lon Array, h Array, lat0 Array, lon0 Array, h0
 }
 
 // AstroGeodetic2nedEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroGeodetic2nedEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroGeodetic2nedEll(v Value) Option { return With("ell", v) }
 
 // AstroGeodetic2nedDeg sets deg: Angles in degrees. Default: True.
-func AstroGeodetic2nedDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroGeodetic2nedDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroGeodetic2nedNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroGeodetic2nedNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroGeodetic2nedNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroGeodetic2nedNumericModeNone sets numeric_mode to None.
-func AstroGeodetic2nedNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroGeodetic2nedNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroGeodetic2nedDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroGeodetic2nedDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroGeodetic2nedDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroGeodetic2nedDeviceNone sets device to None.
-func AstroGeodetic2nedDeviceNone() Option {
-	return With("device", None())
-}
+func AstroGeodetic2nedDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEnu2ecef = &function{path: "astro.enu2ecef"}
 
@@ -764,34 +546,22 @@ func AstroEnu2ecef(e1 Array, n1 Array, u1 Array, lat0 Array, lon0 Array, h0 Arra
 }
 
 // AstroEnu2ecefEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroEnu2ecefEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroEnu2ecefEll(v Value) Option { return With("ell", v) }
 
 // AstroEnu2ecefDeg sets deg: Angles in degrees. Default: True.
-func AstroEnu2ecefDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroEnu2ecefDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroEnu2ecefNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEnu2ecefNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEnu2ecefNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEnu2ecefNumericModeNone sets numeric_mode to None.
-func AstroEnu2ecefNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEnu2ecefNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEnu2ecefDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEnu2ecefDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEnu2ecefDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEnu2ecefDeviceNone sets device to None.
-func AstroEnu2ecefDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEnu2ecefDeviceNone() Option { return With("device", None()) }
 
 var fnAstroNed2ecef = &function{path: "astro.ned2ecef"}
 
@@ -804,34 +574,22 @@ func AstroNed2ecef(n Array, e Array, d Array, lat0 Array, lon0 Array, h0 Array, 
 }
 
 // AstroNed2ecefEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroNed2ecefEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroNed2ecefEll(v Value) Option { return With("ell", v) }
 
 // AstroNed2ecefDeg sets deg: Angles in degrees. Default: True.
-func AstroNed2ecefDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroNed2ecefDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroNed2ecefNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroNed2ecefNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroNed2ecefNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroNed2ecefNumericModeNone sets numeric_mode to None.
-func AstroNed2ecefNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroNed2ecefNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroNed2ecefDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroNed2ecefDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroNed2ecefDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroNed2ecefDeviceNone sets device to None.
-func AstroNed2ecefDeviceNone() Option {
-	return With("device", None())
-}
+func AstroNed2ecefDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEnu2geodetic = &function{path: "astro.enu2geodetic"}
 
@@ -844,34 +602,22 @@ func AstroEnu2geodetic(e Array, n Array, u Array, lat0 Array, lon0 Array, h0 Arr
 }
 
 // AstroEnu2geodeticEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroEnu2geodeticEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroEnu2geodeticEll(v Value) Option { return With("ell", v) }
 
 // AstroEnu2geodeticDeg sets deg: Angles in degrees. Default: True.
-func AstroEnu2geodeticDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroEnu2geodeticDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroEnu2geodeticNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEnu2geodeticNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEnu2geodeticNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEnu2geodeticNumericModeNone sets numeric_mode to None.
-func AstroEnu2geodeticNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEnu2geodeticNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEnu2geodeticDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEnu2geodeticDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEnu2geodeticDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEnu2geodeticDeviceNone sets device to None.
-func AstroEnu2geodeticDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEnu2geodeticDeviceNone() Option { return With("device", None()) }
 
 var fnAstroNed2geodetic = &function{path: "astro.ned2geodetic"}
 
@@ -884,34 +630,22 @@ func AstroNed2geodetic(n Array, e Array, d Array, lat0 Array, lon0 Array, h0 Arr
 }
 
 // AstroNed2geodeticEll sets ell (None: give a Value, such as Int, Float, Str, Dict or None): pymap3d's ellipsoid: only None (WGS-84). Default: None.
-func AstroNed2geodeticEll(v Value) Option {
-	return With("ell", v)
-}
+func AstroNed2geodeticEll(v Value) Option { return With("ell", v) }
 
 // AstroNed2geodeticDeg sets deg: Angles in degrees. Default: True.
-func AstroNed2geodeticDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroNed2geodeticDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroNed2geodeticNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroNed2geodeticNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroNed2geodeticNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroNed2geodeticNumericModeNone sets numeric_mode to None.
-func AstroNed2geodeticNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroNed2geodeticNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroNed2geodeticDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroNed2geodeticDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroNed2geodeticDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroNed2geodeticDeviceNone sets device to None.
-func AstroNed2geodeticDeviceNone() Option {
-	return With("device", None())
-}
+func AstroNed2geodeticDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEciToEcef = &function{path: "astro.eci_to_ecef"}
 
@@ -924,24 +658,16 @@ func AstroEciToEcef(x Array, y Array, z Array, era Array, opts ...Option) (Outpu
 }
 
 // AstroEciToEcefNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEciToEcefNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEciToEcefNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEciToEcefNumericModeNone sets numeric_mode to None.
-func AstroEciToEcefNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEciToEcefNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEciToEcefDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEciToEcefDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEciToEcefDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEciToEcefDeviceNone sets device to None.
-func AstroEciToEcefDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEciToEcefDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEcefToEci = &function{path: "astro.ecef_to_eci"}
 
@@ -954,24 +680,16 @@ func AstroEcefToEci(x Array, y Array, z Array, era Array, opts ...Option) (Outpu
 }
 
 // AstroEcefToEciNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEcefToEciNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEcefToEciNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEcefToEciNumericModeNone sets numeric_mode to None.
-func AstroEcefToEciNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEcefToEciNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEcefToEciDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEcefToEciDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEcefToEciDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEcefToEciDeviceNone sets device to None.
-func AstroEcefToEciDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEcefToEciDeviceNone() Option { return With("device", None()) }
 
 var fnAstroEarthRotationAngle = &function{path: "astro.earth_rotation_angle"}
 
@@ -984,24 +702,16 @@ func AstroEarthRotationAngle(jdDay Array, jdFraction Array, opts ...Option) (Out
 }
 
 // AstroEarthRotationAngleNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroEarthRotationAngleNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroEarthRotationAngleNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroEarthRotationAngleNumericModeNone sets numeric_mode to None.
-func AstroEarthRotationAngleNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroEarthRotationAngleNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroEarthRotationAngleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroEarthRotationAngleDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroEarthRotationAngleDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroEarthRotationAngleDeviceNone sets device to None.
-func AstroEarthRotationAngleDeviceNone() Option {
-	return With("device", None())
-}
+func AstroEarthRotationAngleDeviceNone() Option { return With("device", None()) }
 
 var fnAstroHaversineDistance = &function{path: "astro.haversine_distance"}
 
@@ -1014,34 +724,22 @@ func AstroHaversineDistance(lat1 Array, lon1 Array, lat2 Array, lon2 Array, opts
 }
 
 // AstroHaversineDistanceRadius sets radius: The sphere's radius (positive: the entry refuses another in astro_positive's words); the default is the mean Earth radius (m). Default: 6371008.8.
-func AstroHaversineDistanceRadius(v float64) Option {
-	return With("radius", Float(v))
-}
+func AstroHaversineDistanceRadius(v float64) Option { return With("radius", Float(v)) }
 
 // AstroHaversineDistanceDeg sets deg: Angles in degrees. Default: True.
-func AstroHaversineDistanceDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroHaversineDistanceDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroHaversineDistanceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroHaversineDistanceNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroHaversineDistanceNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroHaversineDistanceNumericModeNone sets numeric_mode to None.
-func AstroHaversineDistanceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroHaversineDistanceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroHaversineDistanceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroHaversineDistanceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroHaversineDistanceDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroHaversineDistanceDeviceNone sets device to None.
-func AstroHaversineDistanceDeviceNone() Option {
-	return With("device", None())
-}
+func AstroHaversineDistanceDeviceNone() Option { return With("device", None()) }
 
 var fnAstroVincentyInverse = &function{path: "astro.vincenty_inverse"}
 
@@ -1054,39 +752,25 @@ func AstroVincentyInverse(lat1 Array, lon1 Array, lat2 Array, lon2 Array, opts .
 }
 
 // AstroVincentyInverseDeg sets deg: Angles in degrees. Default: True.
-func AstroVincentyInverseDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroVincentyInverseDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroVincentyInverseTol sets tol: The convergence tolerance of lambda (rad), positive. Default: 1e-07.
-func AstroVincentyInverseTol(v float64) Option {
-	return With("tol", Float(v))
-}
+func AstroVincentyInverseTol(v float64) Option { return With("tol", Float(v)) }
 
 // AstroVincentyInverseMaxIter sets max_iter: The most iterations, 1 to 100000; a pair that does not converge is NaN. Default: 200.
-func AstroVincentyInverseMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func AstroVincentyInverseMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // AstroVincentyInverseNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroVincentyInverseNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroVincentyInverseNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroVincentyInverseNumericModeNone sets numeric_mode to None.
-func AstroVincentyInverseNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroVincentyInverseNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroVincentyInverseDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroVincentyInverseDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroVincentyInverseDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroVincentyInverseDeviceNone sets device to None.
-func AstroVincentyInverseDeviceNone() Option {
-	return With("device", None())
-}
+func AstroVincentyInverseDeviceNone() Option { return With("device", None()) }
 
 var fnAstroVincentyDirect = &function{path: "astro.vincenty_direct"}
 
@@ -1099,39 +783,25 @@ func AstroVincentyDirect(lat1 Array, lon1 Array, azimuth1 Array, distance Array,
 }
 
 // AstroVincentyDirectDeg sets deg: Angles in degrees. Default: True.
-func AstroVincentyDirectDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroVincentyDirectDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroVincentyDirectTol sets tol: The convergence tolerance of sigma (rad), positive. Default: 1e-07.
-func AstroVincentyDirectTol(v float64) Option {
-	return With("tol", Float(v))
-}
+func AstroVincentyDirectTol(v float64) Option { return With("tol", Float(v)) }
 
 // AstroVincentyDirectMaxIter sets max_iter: The most iterations, 1 to 100000. Default: 200.
-func AstroVincentyDirectMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func AstroVincentyDirectMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // AstroVincentyDirectNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroVincentyDirectNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroVincentyDirectNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroVincentyDirectNumericModeNone sets numeric_mode to None.
-func AstroVincentyDirectNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroVincentyDirectNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroVincentyDirectDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroVincentyDirectDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroVincentyDirectDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroVincentyDirectDeviceNone sets device to None.
-func AstroVincentyDirectDeviceNone() Option {
-	return With("device", None())
-}
+func AstroVincentyDirectDeviceNone() Option { return With("device", None()) }
 
 var fnAstroKeplerToState = &function{path: "astro.kepler_to_state"}
 
@@ -1144,34 +814,22 @@ func AstroKeplerToState(a Array, ecc Array, inc Array, raan Array, argp Array, n
 }
 
 // AstroKeplerToStateMu sets mu: The gravitational parameter (m^3 / s^2), positive. Default: 398600441800000.0.
-func AstroKeplerToStateMu(v float64) Option {
-	return With("mu", Float(v))
-}
+func AstroKeplerToStateMu(v float64) Option { return With("mu", Float(v)) }
 
 // AstroKeplerToStateDeg sets deg: Angles in degrees. Default: False.
-func AstroKeplerToStateDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroKeplerToStateDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroKeplerToStateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroKeplerToStateNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroKeplerToStateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroKeplerToStateNumericModeNone sets numeric_mode to None.
-func AstroKeplerToStateNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroKeplerToStateNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroKeplerToStateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroKeplerToStateDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroKeplerToStateDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroKeplerToStateDeviceNone sets device to None.
-func AstroKeplerToStateDeviceNone() Option {
-	return With("device", None())
-}
+func AstroKeplerToStateDeviceNone() Option { return With("device", None()) }
 
 var fnAstroStateToKepler = &function{path: "astro.state_to_kepler"}
 
@@ -1184,34 +842,22 @@ func AstroStateToKepler(r Array, v Array, opts ...Option) (Outputs, error) {
 }
 
 // AstroStateToKeplerMu sets mu: The gravitational parameter (m^3 / s^2), positive. Default: 398600441800000.0.
-func AstroStateToKeplerMu(v float64) Option {
-	return With("mu", Float(v))
-}
+func AstroStateToKeplerMu(v float64) Option { return With("mu", Float(v)) }
 
 // AstroStateToKeplerDeg sets deg: Angles in degrees. Default: False.
-func AstroStateToKeplerDeg(v bool) Option {
-	return With("deg", Bool(v))
-}
+func AstroStateToKeplerDeg(v bool) Option { return With("deg", Bool(v)) }
 
 // AstroStateToKeplerNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroStateToKeplerNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroStateToKeplerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroStateToKeplerNumericModeNone sets numeric_mode to None.
-func AstroStateToKeplerNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroStateToKeplerNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroStateToKeplerDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroStateToKeplerDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroStateToKeplerDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroStateToKeplerDeviceNone sets device to None.
-func AstroStateToKeplerDeviceNone() Option {
-	return With("device", None())
-}
+func AstroStateToKeplerDeviceNone() Option { return With("device", None()) }
 
 var fnAstroKeplerPropagate = &function{path: "astro.kepler_propagate"}
 
@@ -1224,9 +870,7 @@ func AstroKeplerPropagate(r0 Array, v0 Array, t Array, opts ...Option) (Outputs,
 }
 
 // AstroKeplerPropagateMu sets mu: The gravitational parameter (m^3 / s^2), positive. Default: 398600441800000.0.
-func AstroKeplerPropagateMu(v float64) Option {
-	return With("mu", Float(v))
-}
+func AstroKeplerPropagateMu(v float64) Option { return With("mu", Float(v)) }
 
 // AstroKeplerPropagateNewtonIterations sets newton_iterations: Newton steps on Kepler's equation, 1 to 1000. Default: 12.
 func AstroKeplerPropagateNewtonIterations(v int64) Option {
@@ -1234,24 +878,16 @@ func AstroKeplerPropagateNewtonIterations(v int64) Option {
 }
 
 // AstroKeplerPropagateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroKeplerPropagateNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroKeplerPropagateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroKeplerPropagateNumericModeNone sets numeric_mode to None.
-func AstroKeplerPropagateNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroKeplerPropagateNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroKeplerPropagateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroKeplerPropagateDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroKeplerPropagateDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroKeplerPropagateDeviceNone sets device to None.
-func AstroKeplerPropagateDeviceNone() Option {
-	return With("device", None())
-}
+func AstroKeplerPropagateDeviceNone() Option { return With("device", None()) }
 
 var fnAstroPropagateOrbits = &function{path: "astro.propagate_orbits"}
 
@@ -1264,74 +900,46 @@ func AstroPropagateOrbits(r0 Array, v0 Array, tEval Array, opts ...Option) (Outp
 }
 
 // AstroPropagateOrbitsMethod sets method: The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'. Default: 'RK45'.
-func AstroPropagateOrbitsMethod(v string) Option {
-	return With("method", Str(v))
-}
+func AstroPropagateOrbitsMethod(v string) Option { return With("method", Str(v)) }
 
 // AstroPropagateOrbitsForceModel sets force_model: The force model: 'two_body', 'j2', 'drag' or 'j2_drag'. Default: 'two_body'.
-func AstroPropagateOrbitsForceModel(v string) Option {
-	return With("force_model", Str(v))
-}
+func AstroPropagateOrbitsForceModel(v string) Option { return With("force_model", Str(v)) }
 
 // AstroPropagateOrbitsT0 sets t0: The time of r0, v0 (s). Default: 0.0.
-func AstroPropagateOrbitsT0(v float64) Option {
-	return With("t0", Float(v))
-}
+func AstroPropagateOrbitsT0(v float64) Option { return With("t0", Float(v)) }
 
 // AstroPropagateOrbitsDt sets dt: The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45' (float 9, given-flag float 16). Default: None.
-func AstroPropagateOrbitsDt(v float64) Option {
-	return With("dt", Float(v))
-}
+func AstroPropagateOrbitsDt(v float64) Option { return With("dt", Float(v)) }
 
 // AstroPropagateOrbitsDtNone sets dt to None.
-func AstroPropagateOrbitsDtNone() Option {
-	return With("dt", None())
-}
+func AstroPropagateOrbitsDtNone() Option { return With("dt", None()) }
 
 // AstroPropagateOrbitsRtol sets rtol: RK45's relative tolerance, positive. Default: 0.001.
-func AstroPropagateOrbitsRtol(v float64) Option {
-	return With("rtol", Float(v))
-}
+func AstroPropagateOrbitsRtol(v float64) Option { return With("rtol", Float(v)) }
 
 // AstroPropagateOrbitsAtol sets atol: RK45's absolute tolerance, non-negative. Default: 1e-06.
-func AstroPropagateOrbitsAtol(v float64) Option {
-	return With("atol", Float(v))
-}
+func AstroPropagateOrbitsAtol(v float64) Option { return With("atol", Float(v)) }
 
 // AstroPropagateOrbitsMaxStep sets max_step: RK45's largest step (s), positive. Default: inf.
-func AstroPropagateOrbitsMaxStep(v float64) Option {
-	return With("max_step", Float(v))
-}
+func AstroPropagateOrbitsMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
 // AstroPropagateOrbitsFirstStep sets first_step: RK45's first step (s), positive; None: SciPy's select_initial_step (float 13, given-flag float 17). Default: None.
-func AstroPropagateOrbitsFirstStep(v float64) Option {
-	return With("first_step", Float(v))
-}
+func AstroPropagateOrbitsFirstStep(v float64) Option { return With("first_step", Float(v)) }
 
 // AstroPropagateOrbitsFirstStepNone sets first_step to None.
-func AstroPropagateOrbitsFirstStepNone() Option {
-	return With("first_step", None())
-}
+func AstroPropagateOrbitsFirstStepNone() Option { return With("first_step", None()) }
 
 // AstroPropagateOrbitsMaxSteps sets max_steps: The most steps of one body, at least 1. Default: 100000.
-func AstroPropagateOrbitsMaxSteps(v int64) Option {
-	return With("max_steps", Int(v))
-}
+func AstroPropagateOrbitsMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
 
 // AstroPropagateOrbitsMu sets mu: The gravitational parameter (m^3 / s^2), positive. Default: 398600441800000.0.
-func AstroPropagateOrbitsMu(v float64) Option {
-	return With("mu", Float(v))
-}
+func AstroPropagateOrbitsMu(v float64) Option { return With("mu", Float(v)) }
 
 // AstroPropagateOrbitsJ2 sets j2: The second zonal harmonic. Default: 0.00108262668.
-func AstroPropagateOrbitsJ2(v float64) Option {
-	return With("j2", Float(v))
-}
+func AstroPropagateOrbitsJ2(v float64) Option { return With("j2", Float(v)) }
 
 // AstroPropagateOrbitsREq sets r_eq: The equatorial radius (m), positive. Default: 6378137.0.
-func AstroPropagateOrbitsREq(v float64) Option {
-	return With("r_eq", Float(v))
-}
+func AstroPropagateOrbitsREq(v float64) Option { return With("r_eq", Float(v)) }
 
 // AstroPropagateOrbitsBallisticCoefficient sets ballistic_coefficient: Cd A / m (m^2 / kg) of the drag models, non-negative. Default: 0.0.
 func AstroPropagateOrbitsBallisticCoefficient(v float64) Option {
@@ -1339,44 +947,28 @@ func AstroPropagateOrbitsBallisticCoefficient(v float64) Option {
 }
 
 // AstroPropagateOrbitsRho0 sets rho0: The density at h0 (kg / m^3). Default: 1.225.
-func AstroPropagateOrbitsRho0(v float64) Option {
-	return With("rho0", Float(v))
-}
+func AstroPropagateOrbitsRho0(v float64) Option { return With("rho0", Float(v)) }
 
 // AstroPropagateOrbitsH0 sets h0: The reference height of the atmosphere (m). Default: 0.0.
-func AstroPropagateOrbitsH0(v float64) Option {
-	return With("h0", Float(v))
-}
+func AstroPropagateOrbitsH0(v float64) Option { return With("h0", Float(v)) }
 
 // AstroPropagateOrbitsScaleHeight sets scale_height: The atmosphere's scale height (m), positive. Default: 8500.0.
-func AstroPropagateOrbitsScaleHeight(v float64) Option {
-	return With("scale_height", Float(v))
-}
+func AstroPropagateOrbitsScaleHeight(v float64) Option { return With("scale_height", Float(v)) }
 
 // AstroPropagateOrbitsOmega sets omega: The atmosphere's rotation rate (rad / s). Default: 7.292115e-05.
-func AstroPropagateOrbitsOmega(v float64) Option {
-	return With("omega", Float(v))
-}
+func AstroPropagateOrbitsOmega(v float64) Option { return With("omega", Float(v)) }
 
 // AstroPropagateOrbitsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroPropagateOrbitsNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroPropagateOrbitsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroPropagateOrbitsNumericModeNone sets numeric_mode to None.
-func AstroPropagateOrbitsNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroPropagateOrbitsNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroPropagateOrbitsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroPropagateOrbitsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroPropagateOrbitsDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroPropagateOrbitsDeviceNone sets device to None.
-func AstroPropagateOrbitsDeviceNone() Option {
-	return With("device", None())
-}
+func AstroPropagateOrbitsDeviceNone() Option { return With("device", None()) }
 
 var fnAstroBallisticTrajectory = &function{path: "astro.ballistic_trajectory"}
 
@@ -1389,59 +981,37 @@ func AstroBallisticTrajectory(r0 Array, v0 Array, tEval Array, opts ...Option) (
 }
 
 // AstroBallisticTrajectoryMethod sets method: The integrator: 'RK45', 'RK4', 'leapfrog' or 'yoshida4'. Default: 'RK45'.
-func AstroBallisticTrajectoryMethod(v string) Option {
-	return With("method", Str(v))
-}
+func AstroBallisticTrajectoryMethod(v string) Option { return With("method", Str(v)) }
 
 // AstroBallisticTrajectoryT0 sets t0: The time of r0, v0 (s). Default: 0.0.
-func AstroBallisticTrajectoryT0(v float64) Option {
-	return With("t0", Float(v))
-}
+func AstroBallisticTrajectoryT0(v float64) Option { return With("t0", Float(v)) }
 
 // AstroBallisticTrajectoryDt sets dt: The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for 'RK45'. Default: None.
-func AstroBallisticTrajectoryDt(v float64) Option {
-	return With("dt", Float(v))
-}
+func AstroBallisticTrajectoryDt(v float64) Option { return With("dt", Float(v)) }
 
 // AstroBallisticTrajectoryDtNone sets dt to None.
-func AstroBallisticTrajectoryDtNone() Option {
-	return With("dt", None())
-}
+func AstroBallisticTrajectoryDtNone() Option { return With("dt", None()) }
 
 // AstroBallisticTrajectoryRtol sets rtol: RK45's relative tolerance, positive. Default: 0.001.
-func AstroBallisticTrajectoryRtol(v float64) Option {
-	return With("rtol", Float(v))
-}
+func AstroBallisticTrajectoryRtol(v float64) Option { return With("rtol", Float(v)) }
 
 // AstroBallisticTrajectoryAtol sets atol: RK45's absolute tolerance, non-negative. Default: 1e-06.
-func AstroBallisticTrajectoryAtol(v float64) Option {
-	return With("atol", Float(v))
-}
+func AstroBallisticTrajectoryAtol(v float64) Option { return With("atol", Float(v)) }
 
 // AstroBallisticTrajectoryMaxStep sets max_step: RK45's largest step (s), positive. Default: inf.
-func AstroBallisticTrajectoryMaxStep(v float64) Option {
-	return With("max_step", Float(v))
-}
+func AstroBallisticTrajectoryMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
 // AstroBallisticTrajectoryFirstStep sets first_step: RK45's first step (s), positive; None: SciPy's select_initial_step. Default: None.
-func AstroBallisticTrajectoryFirstStep(v float64) Option {
-	return With("first_step", Float(v))
-}
+func AstroBallisticTrajectoryFirstStep(v float64) Option { return With("first_step", Float(v)) }
 
 // AstroBallisticTrajectoryFirstStepNone sets first_step to None.
-func AstroBallisticTrajectoryFirstStepNone() Option {
-	return With("first_step", None())
-}
+func AstroBallisticTrajectoryFirstStepNone() Option { return With("first_step", None()) }
 
 // AstroBallisticTrajectoryMaxSteps sets max_steps: The most steps of one body, at least 1. Default: 100000.
-func AstroBallisticTrajectoryMaxSteps(v int64) Option {
-	return With("max_steps", Int(v))
-}
+func AstroBallisticTrajectoryMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
 
 // AstroBallisticTrajectoryG sets g: Uniform gravity along -z (m / s^2). Default: 9.80665.
-func AstroBallisticTrajectoryG(v float64) Option {
-	return With("g", Float(v))
-}
+func AstroBallisticTrajectoryG(v float64) Option { return With("g", Float(v)) }
 
 // AstroBallisticTrajectoryBallisticCoefficient sets ballistic_coefficient: Cd A / m (m^2 / kg), non-negative; 0: no drag. Default: 0.0.
 func AstroBallisticTrajectoryBallisticCoefficient(v float64) Option {
@@ -1449,39 +1019,25 @@ func AstroBallisticTrajectoryBallisticCoefficient(v float64) Option {
 }
 
 // AstroBallisticTrajectoryRho0 sets rho0: The density at h0 (kg / m^3). Default: 1.225.
-func AstroBallisticTrajectoryRho0(v float64) Option {
-	return With("rho0", Float(v))
-}
+func AstroBallisticTrajectoryRho0(v float64) Option { return With("rho0", Float(v)) }
 
 // AstroBallisticTrajectoryH0 sets h0: The reference height of the atmosphere (m). Default: 0.0.
-func AstroBallisticTrajectoryH0(v float64) Option {
-	return With("h0", Float(v))
-}
+func AstroBallisticTrajectoryH0(v float64) Option { return With("h0", Float(v)) }
 
 // AstroBallisticTrajectoryScaleHeight sets scale_height: The atmosphere's scale height (m), positive. Default: 8500.0.
-func AstroBallisticTrajectoryScaleHeight(v float64) Option {
-	return With("scale_height", Float(v))
-}
+func AstroBallisticTrajectoryScaleHeight(v float64) Option { return With("scale_height", Float(v)) }
 
 // AstroBallisticTrajectoryNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func AstroBallisticTrajectoryNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func AstroBallisticTrajectoryNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // AstroBallisticTrajectoryNumericModeNone sets numeric_mode to None.
-func AstroBallisticTrajectoryNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func AstroBallisticTrajectoryNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // AstroBallisticTrajectoryDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func AstroBallisticTrajectoryDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AstroBallisticTrajectoryDevice(v string) Option { return With("device", Str(v)) }
 
 // AstroBallisticTrajectoryDeviceNone sets device to None.
-func AstroBallisticTrajectoryDeviceNone() Option {
-	return With("device", None())
-}
+func AstroBallisticTrajectoryDeviceNone() Option { return With("device", None()) }
 
 var fnBayesRhat = &function{path: "bayes.rhat"}
 
@@ -1494,24 +1050,16 @@ func BayesRhat(data Array, opts ...Option) (Outputs, error) {
 }
 
 // BayesRhatVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
-func BayesRhatVarNames(v Value) Option {
-	return With("var_names", v)
-}
+func BayesRhatVarNames(v Value) Option { return With("var_names", v) }
 
 // BayesRhatMethod sets method: 'rank' (the larger of the bulk and folded rank-normalized split R-hat), 'split', 'folded', 'z_scale' or 'identity'. One of 'rank', 'split', 'folded', 'z_scale', 'identity'. Default: 'rank'.
-func BayesRhatMethod(v string) Option {
-	return With("method", Str(v))
-}
+func BayesRhatMethod(v string) Option { return With("method", Str(v)) }
 
 // BayesRhatDevice sets device: Where the diagnostics run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func BayesRhatDevice(v string) Option {
-	return With("device", Str(v))
-}
+func BayesRhatDevice(v string) Option { return With("device", Str(v)) }
 
 // BayesRhatDeviceNone sets device to None.
-func BayesRhatDeviceNone() Option {
-	return With("device", None())
-}
+func BayesRhatDeviceNone() Option { return With("device", None()) }
 
 var fnBayesEss = &function{path: "bayes.ess"}
 
@@ -1524,34 +1072,22 @@ func BayesEss(data Array, opts ...Option) (Outputs, error) {
 }
 
 // BayesEssVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
-func BayesEssVarNames(v Value) Option {
-	return With("var_names", v)
-}
+func BayesEssVarNames(v Value) Option { return With("var_names", v) }
 
 // BayesEssMethod sets method: Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity'. One of 'bulk', 'tail', 'mean', 'sd', 'median', 'identity', 'quantile', 'local', 'z_scale', 'folded', 'mad'. Default: 'bulk'.
-func BayesEssMethod(v string) Option {
-	return With("method", Str(v))
-}
+func BayesEssMethod(v string) Option { return With("method", Str(v)) }
 
 // BayesEssRelative sets relative (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Divide by the number of draws (Python's truth value of the argument). Default: False.
-func BayesEssRelative(v Value) Option {
-	return With("relative", v)
-}
+func BayesEssRelative(v Value) Option { return With("relative", v) }
 
 // BayesEssProb sets prob (float|int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): The probability of 'tail', 'quantile' and 'local' (ArviZ's): None, one number, or a pair (low, high). Default: None.
-func BayesEssProb(v Value) Option {
-	return With("prob", v)
-}
+func BayesEssProb(v Value) Option { return With("prob", v) }
 
 // BayesEssDevice sets device: Where the diagnostics run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func BayesEssDevice(v string) Option {
-	return With("device", Str(v))
-}
+func BayesEssDevice(v string) Option { return With("device", Str(v)) }
 
 // BayesEssDeviceNone sets device to None.
-func BayesEssDeviceNone() Option {
-	return With("device", None())
-}
+func BayesEssDeviceNone() Option { return With("device", None()) }
 
 var fnBayesMcse = &function{path: "bayes.mcse"}
 
@@ -1564,24 +1100,16 @@ func BayesMcse(data Array, opts ...Option) (Outputs, error) {
 }
 
 // BayesMcseVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
-func BayesMcseVarNames(v Value) Option {
-	return With("var_names", v)
-}
+func BayesMcseVarNames(v Value) Option { return With("var_names", v) }
 
 // BayesMcseMethod sets method: 'mean' or 'sd': which estimate's standard error. One of 'mean', 'sd'. Default: 'mean'.
-func BayesMcseMethod(v string) Option {
-	return With("method", Str(v))
-}
+func BayesMcseMethod(v string) Option { return With("method", Str(v)) }
 
 // BayesMcseDevice sets device: Where the diagnostics run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func BayesMcseDevice(v string) Option {
-	return With("device", Str(v))
-}
+func BayesMcseDevice(v string) Option { return With("device", Str(v)) }
 
 // BayesMcseDeviceNone sets device to None.
-func BayesMcseDeviceNone() Option {
-	return With("device", None())
-}
+func BayesMcseDeviceNone() Option { return With("device", None()) }
 
 var fnBayesSummary = &function{path: "bayes.summary"}
 
@@ -1594,19 +1122,13 @@ func BayesSummary(data Array, opts ...Option) (Outputs, error) {
 }
 
 // BayesSummaryVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): With a dict of arrays: the keys to diagnose, in their order (a name or a list of names; None every key). With one array: None. Default: None.
-func BayesSummaryVarNames(v Value) Option {
-	return With("var_names", v)
-}
+func BayesSummaryVarNames(v Value) Option { return With("var_names", v) }
 
 // BayesSummaryDevice sets device: Where the diagnostics run: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func BayesSummaryDevice(v string) Option {
-	return With("device", Str(v))
-}
+func BayesSummaryDevice(v string) Option { return With("device", Str(v)) }
 
 // BayesSummaryDeviceNone sets device to None.
-func BayesSummaryDeviceNone() Option {
-	return With("device", None())
-}
+func BayesSummaryDeviceNone() Option { return With("device", None()) }
 
 var fnEcgPanTompkinsDetect = &function{path: "ecg.pan_tompkins_detect"}
 
@@ -1619,24 +1141,16 @@ func EcgPanTompkinsDetect(sig Array, opts ...Option) (Outputs, error) {
 }
 
 // EcgPanTompkinsDetectFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): Sampling frequency in Hz. Required.
-func EcgPanTompkinsDetectFs(v Value) Option {
-	return With("fs", v)
-}
+func EcgPanTompkinsDetectFs(v Value) Option { return With("fs", v) }
 
 // EcgPanTompkinsDetectLowcut sets lowcut (int|float: give a Value, such as Int, Float, Str, Dict or None): Lower edge of the band-pass in Hz. Default: 5.0.
-func EcgPanTompkinsDetectLowcut(v Value) Option {
-	return With("lowcut", v)
-}
+func EcgPanTompkinsDetectLowcut(v Value) Option { return With("lowcut", v) }
 
 // EcgPanTompkinsDetectHighcut sets highcut (int|float: give a Value, such as Int, Float, Str, Dict or None): Upper edge of the band-pass in Hz. Default: 15.0.
-func EcgPanTompkinsDetectHighcut(v Value) Option {
-	return With("highcut", v)
-}
+func EcgPanTompkinsDetectHighcut(v Value) Option { return With("highcut", v) }
 
 // EcgPanTompkinsDetectOrder sets order: Order of the Butterworth band-pass (applied forward and backward: zero phase). Default: 3.
-func EcgPanTompkinsDetectOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func EcgPanTompkinsDetectOrder(v int64) Option { return With("order", Int(v)) }
 
 var fnEcgCorrectPeaks = &function{path: "ecg.correct_peaks"}
 
@@ -1649,19 +1163,13 @@ func EcgCorrectPeaks(sig Array, peakInds Array, opts ...Option) (Outputs, error)
 }
 
 // EcgCorrectPeaksSearchRadius sets search_radius: Samples searched on each side of a peak. Required.
-func EcgCorrectPeaksSearchRadius(v int64) Option {
-	return With("search_radius", Int(v))
-}
+func EcgCorrectPeaksSearchRadius(v int64) Option { return With("search_radius", Int(v)) }
 
 // EcgCorrectPeaksSmoothWindowSize sets smooth_window_size: Width of the moving average subtracted first. Required.
-func EcgCorrectPeaksSmoothWindowSize(v int64) Option {
-	return With("smooth_window_size", Int(v))
-}
+func EcgCorrectPeaksSmoothWindowSize(v int64) Option { return With("smooth_window_size", Int(v)) }
 
 // EcgCorrectPeaksPeakDir sets peak_dir: 'up' maxima, 'down' minima, 'both' the largest magnitude, 'compare' whichever of up and down deviates more on average. One of 'up', 'down', 'both', 'compare'. Default: 'compare'.
-func EcgCorrectPeaksPeakDir(v string) Option {
-	return With("peak_dir", Str(v))
-}
+func EcgCorrectPeaksPeakDir(v string) Option { return With("peak_dir", Str(v)) }
 
 var fnEcgCompareAnnotations = &function{path: "ecg.compare_annotations"}
 
@@ -1674,9 +1182,7 @@ func EcgCompareAnnotations(refSample Array, testSample Array, opts ...Option) (O
 }
 
 // EcgCompareAnnotationsWindowWidth sets window_width: A match is closer than this many samples. Required.
-func EcgCompareAnnotationsWindowWidth(v int64) Option {
-	return With("window_width", Int(v))
-}
+func EcgCompareAnnotationsWindowWidth(v int64) Option { return With("window_width", Int(v)) }
 
 // EcgCompareAnnotationsSignal sets signal: Must be None (wfdb reads it for plotting only). Default: None.
 func EcgCompareAnnotationsSignal(v *Matrix[float64]) Option {
@@ -1684,9 +1190,7 @@ func EcgCompareAnnotationsSignal(v *Matrix[float64]) Option {
 }
 
 // EcgCompareAnnotationsSignalNone sets signal to None.
-func EcgCompareAnnotationsSignalNone() Option {
-	return With("signal", None())
-}
+func EcgCompareAnnotationsSignalNone() Option { return With("signal", None()) }
 
 var fnEcgCalcRr = &function{path: "ecg.calc_rr"}
 
@@ -1699,29 +1203,19 @@ func EcgCalcRr(qrsLocs Array, opts ...Option) (Outputs, error) {
 }
 
 // EcgCalcRrFs sets fs (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Sampling frequency in Hz (needed for rr_units='seconds'). Default: None.
-func EcgCalcRrFs(v Value) Option {
-	return With("fs", v)
-}
+func EcgCalcRrFs(v Value) Option { return With("fs", v) }
 
 // EcgCalcRrMinRr sets min_rr (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Only intervals longer than this (in rr_units) are kept (wfdb: rr > min_rr). Default: None.
-func EcgCalcRrMinRr(v Value) Option {
-	return With("min_rr", v)
-}
+func EcgCalcRrMinRr(v Value) Option { return With("min_rr", v) }
 
 // EcgCalcRrMaxRr sets max_rr (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Only intervals shorter than this (in rr_units) are kept (wfdb: rr < max_rr). Default: None.
-func EcgCalcRrMaxRr(v Value) Option {
-	return With("max_rr", v)
-}
+func EcgCalcRrMaxRr(v Value) Option { return With("max_rr", v) }
 
 // EcgCalcRrQrsUnits sets qrs_units: The beats' unit: samples. One of 'samples', 'seconds'. Default: 'samples'.
-func EcgCalcRrQrsUnits(v string) Option {
-	return With("qrs_units", Str(v))
-}
+func EcgCalcRrQrsUnits(v string) Option { return With("qrs_units", Str(v)) }
 
 // EcgCalcRrRrUnits sets rr_units: The intervals' unit. One of 'samples', 'seconds'. Default: 'samples'.
-func EcgCalcRrRrUnits(v string) Option {
-	return With("rr_units", Str(v))
-}
+func EcgCalcRrRrUnits(v string) Option { return With("rr_units", Str(v)) }
 
 var fnEcgCalcMeanHr = &function{path: "ecg.calc_mean_hr"}
 
@@ -1734,24 +1228,16 @@ func EcgCalcMeanHr(rr Array, opts ...Option) (Outputs, error) {
 }
 
 // EcgCalcMeanHrFs sets fs (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Sampling frequency in Hz (needed for rr_units='samples'). Default: None.
-func EcgCalcMeanHrFs(v Value) Option {
-	return With("fs", v)
-}
+func EcgCalcMeanHrFs(v Value) Option { return With("fs", v) }
 
 // EcgCalcMeanHrMinRr sets min_rr (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Intervals shorter than this are left out of the mean. Default: None.
-func EcgCalcMeanHrMinRr(v Value) Option {
-	return With("min_rr", v)
-}
+func EcgCalcMeanHrMinRr(v Value) Option { return With("min_rr", v) }
 
 // EcgCalcMeanHrMaxRr sets max_rr (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Intervals longer than this are left out of the mean. Default: None.
-func EcgCalcMeanHrMaxRr(v Value) Option {
-	return With("max_rr", v)
-}
+func EcgCalcMeanHrMaxRr(v Value) Option { return With("max_rr", v) }
 
 // EcgCalcMeanHrRrUnits sets rr_units: The intervals' unit. One of 'samples', 'seconds'. Default: 'samples'.
-func EcgCalcMeanHrRrUnits(v string) Option {
-	return With("rr_units", Str(v))
-}
+func EcgCalcMeanHrRrUnits(v string) Option { return With("rr_units", Str(v)) }
 
 var fnEcgHrvTimeDomain = &function{path: "ecg.hrv_time_domain"}
 
@@ -1764,9 +1250,7 @@ func EcgHrvTimeDomain(qrsLocs Array, opts ...Option) (Outputs, error) {
 }
 
 // EcgHrvTimeDomainFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): Sampling frequency in Hz. Required.
-func EcgHrvTimeDomainFs(v Value) Option {
-	return With("fs", v)
-}
+func EcgHrvTimeDomainFs(v Value) Option { return With("fs", v) }
 
 var fnSurvivalToLongFormat = &function{path: "survival.to_long_format"}
 
@@ -1788,34 +1272,22 @@ func SurvivalAddCovariateToTimeline(longForm Array, cvId Array, cvTime Array, cv
 }
 
 // SurvivalAddCovariateToTimelineIdCol sets id_col: Position of the id column of long_form. Required.
-func SurvivalAddCovariateToTimelineIdCol(v int64) Option {
-	return With("id_col", Int(v))
-}
+func SurvivalAddCovariateToTimelineIdCol(v int64) Option { return With("id_col", Int(v)) }
 
 // SurvivalAddCovariateToTimelineEventCol sets event_col: Position of the event column of long_form. Required.
-func SurvivalAddCovariateToTimelineEventCol(v int64) Option {
-	return With("event_col", Int(v))
-}
+func SurvivalAddCovariateToTimelineEventCol(v int64) Option { return With("event_col", Int(v)) }
 
 // SurvivalAddCovariateToTimelineStartCol sets start_col: Position of the start column (lifelines' default name 'start'). Required.
-func SurvivalAddCovariateToTimelineStartCol(v int64) Option {
-	return With("start_col", Int(v))
-}
+func SurvivalAddCovariateToTimelineStartCol(v int64) Option { return With("start_col", Int(v)) }
 
 // SurvivalAddCovariateToTimelineStopCol sets stop_col: Position of the stop column (lifelines' default name 'stop'). Required.
-func SurvivalAddCovariateToTimelineStopCol(v int64) Option {
-	return With("stop_col", Int(v))
-}
+func SurvivalAddCovariateToTimelineStopCol(v int64) Option { return With("stop_col", Int(v)) }
 
 // SurvivalAddCovariateToTimelineAddEnum sets add_enum: Also return each interval's number within its subject (1, 2, ...). Default: False.
-func SurvivalAddCovariateToTimelineAddEnum(v bool) Option {
-	return With("add_enum", Bool(v))
-}
+func SurvivalAddCovariateToTimelineAddEnum(v bool) Option { return With("add_enum", Bool(v)) }
 
 // SurvivalAddCovariateToTimelineOverwrite sets overwrite: Must be True: lifelines' overwrite=False adds a change to the base column of the same name, which a table given by position has not. Default: True.
-func SurvivalAddCovariateToTimelineOverwrite(v bool) Option {
-	return With("overwrite", Bool(v))
-}
+func SurvivalAddCovariateToTimelineOverwrite(v bool) Option { return With("overwrite", Bool(v)) }
 
 // SurvivalAddCovariateToTimelineCumulativeSum sets cumulative_sum: The covariates are the running sums of the changes (0 before the first). Default: False.
 func SurvivalAddCovariateToTimelineCumulativeSum(v bool) Option {
@@ -1828,9 +1300,7 @@ func SurvivalAddCovariateToTimelineCumulativeSumPrefix(v string) Option {
 }
 
 // SurvivalAddCovariateToTimelineDelay sets delay: Each change takes effect this long after its time. Default: 0.0.
-func SurvivalAddCovariateToTimelineDelay(v float64) Option {
-	return With("delay", Float(v))
-}
+func SurvivalAddCovariateToTimelineDelay(v float64) Option { return With("delay", Float(v)) }
 
 var fnSurvivalSchoenfeldResiduals = &function{path: "survival.schoenfeld_residuals"}
 
@@ -1843,9 +1313,7 @@ func SurvivalSchoenfeldResiduals(x Array, start Array, stop Array, event Array, 
 }
 
 // SurvivalSchoenfeldResidualsTies sets ties: The fit's tie handling (Efron's average over a tie group's terms, or Breslow's). One of 'efron', 'breslow'. Default: 'efron'.
-func SurvivalSchoenfeldResidualsTies(v string) Option {
-	return With("ties", Str(v))
-}
+func SurvivalSchoenfeldResidualsTies(v string) Option { return With("ties", Str(v)) }
 
 var fnSurvivalProportionalHazardTest = &function{path: "survival.proportional_hazard_test"}
 
@@ -1858,9 +1326,7 @@ func SurvivalProportionalHazardTest(x Array, start Array, stop Array, event Arra
 }
 
 // SurvivalProportionalHazardTestTies sets ties: The fit's tie handling. One of 'efron', 'breslow'. Default: 'efron'.
-func SurvivalProportionalHazardTestTies(v string) Option {
-	return With("ties", Str(v))
-}
+func SurvivalProportionalHazardTestTies(v string) Option { return With("ties", Str(v)) }
 
 // SurvivalProportionalHazardTestTimeTransform sets time_transform: The transform of the event times the residuals are tested against (lifelines' default 'rank'). One of 'identity', 'log', 'rank', 'km'. Default: 'rank'.
 func SurvivalProportionalHazardTestTimeTransform(v string) Option {
@@ -1896,39 +1362,25 @@ func SurvivalCoxElasticNetPath(x Array, durations Array, eventObserved Array, al
 }
 
 // SurvivalCoxElasticNetPathNAlphas sets n_alphas: The grid's length (and, in the C form, the most alphas a given list may hold). Default: 100.
-func SurvivalCoxElasticNetPathNAlphas(v int64) Option {
-	return With("n_alphas", Int(v))
-}
+func SurvivalCoxElasticNetPathNAlphas(v int64) Option { return With("n_alphas", Int(v)) }
 
 // SurvivalCoxElasticNetPathAlphaMinRatio sets alpha_min_ratio (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The smallest alpha of the grid as a share of alpha_max; None is scikit-survival's 'auto' (0.01 when n < p, else 1e-4). Default: None.
-func SurvivalCoxElasticNetPathAlphaMinRatio(v Value) Option {
-	return With("alpha_min_ratio", v)
-}
+func SurvivalCoxElasticNetPathAlphaMinRatio(v Value) Option { return With("alpha_min_ratio", v) }
 
 // SurvivalCoxElasticNetPathL1Ratio sets l1_ratio (int|float: give a Value, such as Int, Float, Str, Dict or None): The share of the penalty that is the L1 term (above 0 for the grid; 0 with given alphas is a ridge path). Default: 0.5.
-func SurvivalCoxElasticNetPathL1Ratio(v Value) Option {
-	return With("l1_ratio", v)
-}
+func SurvivalCoxElasticNetPathL1Ratio(v Value) Option { return With("l1_ratio", v) }
 
 // SurvivalCoxElasticNetPathNormalize sets normalize: Divide each centred covariate by its l2 norm before fitting (the penalty then acts on that scale); False penalizes the coefficients in the covariates' own units. The coefficients are returned in the covariates' units either way. Default: False.
-func SurvivalCoxElasticNetPathNormalize(v bool) Option {
-	return With("normalize", Bool(v))
-}
+func SurvivalCoxElasticNetPathNormalize(v bool) Option { return With("normalize", Bool(v)) }
 
 // SurvivalCoxElasticNetPathTol sets tol (int|float: give a Value, such as Int, Float, Str, Dict or None): Convergence when every coefficient's change, weighted by its curvature, is below tol times the null deviance per subject. Default: 1e-07.
-func SurvivalCoxElasticNetPathTol(v Value) Option {
-	return With("tol", v)
-}
+func SurvivalCoxElasticNetPathTol(v Value) Option { return With("tol", v) }
 
 // SurvivalCoxElasticNetPathMaxIter sets max_iter: Most coordinate-descent passes over the whole path. Default: 100000.
-func SurvivalCoxElasticNetPathMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func SurvivalCoxElasticNetPathMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // SurvivalCoxElasticNetPathTies sets ties: Tied event times: Breslow's (scikit-survival's and glmnet's, the default) or Efron's (CoxPHFitter's). One of 'efron', 'breslow'. Default: 'breslow'.
-func SurvivalCoxElasticNetPathTies(v string) Option {
-	return With("ties", Str(v))
-}
+func SurvivalCoxElasticNetPathTies(v string) Option { return With("ties", Str(v)) }
 
 var fnCausalComputePropensityScore = &function{path: "causal.compute_propensity_score"}
 
@@ -1941,34 +1393,22 @@ func CausalComputePropensityScore(x Array, treatment Array, xPred Array, treatme
 }
 
 // CausalComputePropensityScorePModel sets p_model: The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). Default: None.
-func CausalComputePropensityScorePModel(v Estimator) Option {
-	return With("p_model", Nested(v))
-}
+func CausalComputePropensityScorePModel(v Estimator) Option { return With("p_model", Nested(v)) }
 
 // CausalComputePropensityScorePModelNone sets p_model to None.
-func CausalComputePropensityScorePModelNone() Option {
-	return With("p_model", None())
-}
+func CausalComputePropensityScorePModelNone() Option { return With("p_model", None()) }
 
 // CausalComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused. Default: False.
-func CausalComputePropensityScoreCalibrateP(v bool) Option {
-	return With("calibrate_p", Bool(v))
-}
+func CausalComputePropensityScoreCalibrateP(v bool) Option { return With("calibrate_p", Bool(v)) }
 
 // CausalComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1. Default: (0.001, 0.999).
-func CausalComputePropensityScoreClipBounds(v Value) Option {
-	return With("clip_bounds", v)
-}
+func CausalComputePropensityScoreClipBounds(v Value) Option { return With("clip_bounds", v) }
 
 // CausalComputePropensityScoreDevice sets device: Where the model is fitted and scored: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalComputePropensityScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalComputePropensityScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalComputePropensityScoreDeviceNone sets device to None.
-func CausalComputePropensityScoreDeviceNone() Option {
-	return With("device", None())
-}
+func CausalComputePropensityScoreDeviceNone() Option { return With("device", None()) }
 
 var fnCausalTrimPropensity = &function{path: "causal.trim_propensity", forms: []outputForm{{name: "band", nested: true}}}
 
@@ -1981,24 +1421,16 @@ func CausalTrimPropensity(propensity Array, opts ...Option) (Outputs, error) {
 }
 
 // CausalTrimPropensityMethod sets method: 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`). One of 'crump', 'bounds'. Default: 'crump'.
-func CausalTrimPropensityMethod(v string) Option {
-	return With("method", Str(v))
-}
+func CausalTrimPropensityMethod(v string) Option { return With("method", Str(v)) }
 
 // CausalTrimPropensityBounds sets bounds (tuple|list|array|str|None: give a Value, such as Int, Float, Str, Dict or None): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds'). One of 'crump'. Default: (0.1, 0.9).
-func CausalTrimPropensityBounds(v Value) Option {
-	return With("bounds", v)
-}
+func CausalTrimPropensityBounds(v Value) Option { return With("bounds", v) }
 
 // CausalTrimPropensityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalTrimPropensityDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalTrimPropensityDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalTrimPropensityDeviceNone sets device to None.
-func CausalTrimPropensityDeviceNone() Option {
-	return With("device", None())
-}
+func CausalTrimPropensityDeviceNone() Option { return With("device", None()) }
 
 var fnCausalOverlapDiagnostics = &function{path: "causal.overlap_diagnostics"}
 
@@ -2011,14 +1443,10 @@ func CausalOverlapDiagnostics(x Array, treatment Array, propensity Array, opts .
 }
 
 // CausalOverlapDiagnosticsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalOverlapDiagnosticsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalOverlapDiagnosticsDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalOverlapDiagnosticsDeviceNone sets device to None.
-func CausalOverlapDiagnosticsDeviceNone() Option {
-	return With("device", None())
-}
+func CausalOverlapDiagnosticsDeviceNone() Option { return With("device", None()) }
 
 var fnCausalUpliftCurve = &function{path: "causal.uplift_curve"}
 
@@ -2031,14 +1459,10 @@ func CausalUpliftCurve(yTrue Array, uplift Array, treatment Array, opts ...Optio
 }
 
 // CausalUpliftCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalUpliftCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalUpliftCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalUpliftCurveDeviceNone sets device to None.
-func CausalUpliftCurveDeviceNone() Option {
-	return With("device", None())
-}
+func CausalUpliftCurveDeviceNone() Option { return With("device", None()) }
 
 var fnCausalQiniCurve = &function{path: "causal.qini_curve"}
 
@@ -2051,14 +1475,10 @@ func CausalQiniCurve(yTrue Array, uplift Array, treatment Array, opts ...Option)
 }
 
 // CausalQiniCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalQiniCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalQiniCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalQiniCurveDeviceNone sets device to None.
-func CausalQiniCurveDeviceNone() Option {
-	return With("device", None())
-}
+func CausalQiniCurveDeviceNone() Option { return With("device", None()) }
 
 var fnCausalPerfectUpliftCurve = &function{path: "causal.perfect_uplift_curve"}
 
@@ -2071,14 +1491,10 @@ func CausalPerfectUpliftCurve(yTrue Array, treatment Array, opts ...Option) (Out
 }
 
 // CausalPerfectUpliftCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalPerfectUpliftCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalPerfectUpliftCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalPerfectUpliftCurveDeviceNone sets device to None.
-func CausalPerfectUpliftCurveDeviceNone() Option {
-	return With("device", None())
-}
+func CausalPerfectUpliftCurveDeviceNone() Option { return With("device", None()) }
 
 var fnCausalPerfectQiniCurve = &function{path: "causal.perfect_qini_curve"}
 
@@ -2091,19 +1507,13 @@ func CausalPerfectQiniCurve(yTrue Array, treatment Array, opts ...Option) (Outpu
 }
 
 // CausalPerfectQiniCurveNegativeEffect sets negative_effect: Whether the perfect ranking allows negative effects (any truthy value counts as True). Default: True.
-func CausalPerfectQiniCurveNegativeEffect(v bool) Option {
-	return With("negative_effect", Bool(v))
-}
+func CausalPerfectQiniCurveNegativeEffect(v bool) Option { return With("negative_effect", Bool(v)) }
 
 // CausalPerfectQiniCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalPerfectQiniCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalPerfectQiniCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalPerfectQiniCurveDeviceNone sets device to None.
-func CausalPerfectQiniCurveDeviceNone() Option {
-	return With("device", None())
-}
+func CausalPerfectQiniCurveDeviceNone() Option { return With("device", None()) }
 
 var fnCausalUpliftAucScore = &function{path: "causal.uplift_auc_score"}
 
@@ -2116,14 +1526,10 @@ func CausalUpliftAucScore(yTrue Array, uplift Array, treatment Array, opts ...Op
 }
 
 // CausalUpliftAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalUpliftAucScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalUpliftAucScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalUpliftAucScoreDeviceNone sets device to None.
-func CausalUpliftAucScoreDeviceNone() Option {
-	return With("device", None())
-}
+func CausalUpliftAucScoreDeviceNone() Option { return With("device", None()) }
 
 var fnCausalQiniAucScore = &function{path: "causal.qini_auc_score"}
 
@@ -2136,19 +1542,13 @@ func CausalQiniAucScore(yTrue Array, uplift Array, treatment Array, opts ...Opti
 }
 
 // CausalQiniAucScoreNegativeEffect sets negative_effect: Whether the perfect Qini ranking allows negative effects (Python's truthiness). Default: True.
-func CausalQiniAucScoreNegativeEffect(v bool) Option {
-	return With("negative_effect", Bool(v))
-}
+func CausalQiniAucScoreNegativeEffect(v bool) Option { return With("negative_effect", Bool(v)) }
 
 // CausalQiniAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CausalQiniAucScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CausalQiniAucScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // CausalQiniAucScoreDeviceNone sets device to None.
-func CausalQiniAucScoreDeviceNone() Option {
-	return With("device", None())
-}
+func CausalQiniAucScoreDeviceNone() Option { return With("device", None()) }
 
 var fnComputePropensityScore = &function{path: "compute_propensity_score"}
 
@@ -2161,34 +1561,22 @@ func ComputePropensityScore(x Array, treatment Array, xPred Array, treatmentPred
 }
 
 // ComputePropensityScorePModel sets p_model: The model to fit (a LogisticRegressionPropensityModel); None uses LogisticRegressionPropensityModel(clip_bounds=clip_bounds). Default: None.
-func ComputePropensityScorePModel(v Estimator) Option {
-	return With("p_model", Nested(v))
-}
+func ComputePropensityScorePModel(v Estimator) Option { return With("p_model", Nested(v)) }
 
 // ComputePropensityScorePModelNone sets p_model to None.
-func ComputePropensityScorePModelNone() Option {
-	return With("p_model", None())
-}
+func ComputePropensityScorePModelNone() Option { return With("p_model", None()) }
 
 // ComputePropensityScoreCalibrateP sets calibrate_p: Must be False: True (an isotonic calibration) is refused. Default: False.
-func ComputePropensityScoreCalibrateP(v bool) Option {
-	return With("calibrate_p", Bool(v))
-}
+func ComputePropensityScoreCalibrateP(v bool) Option { return With("calibrate_p", Bool(v)) }
 
 // ComputePropensityScoreClipBounds sets clip_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): Bounds of the default model's scores, 0 < lower <= upper < 1. Default: (0.001, 0.999).
-func ComputePropensityScoreClipBounds(v Value) Option {
-	return With("clip_bounds", v)
-}
+func ComputePropensityScoreClipBounds(v Value) Option { return With("clip_bounds", v) }
 
 // ComputePropensityScoreDevice sets device: Where the model is fitted and scored: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ComputePropensityScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ComputePropensityScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // ComputePropensityScoreDeviceNone sets device to None.
-func ComputePropensityScoreDeviceNone() Option {
-	return With("device", None())
-}
+func ComputePropensityScoreDeviceNone() Option { return With("device", None()) }
 
 var fnTrimPropensity = &function{path: "trim_propensity", forms: []outputForm{{name: "band", nested: true}}}
 
@@ -2201,24 +1589,16 @@ func TrimPropensity(propensity Array, opts ...Option) (Outputs, error) {
 }
 
 // TrimPropensityMethod sets method: 'crump' (the band from the Crump rule) or 'bounds' (the band `bounds`). One of 'crump', 'bounds'. Default: 'crump'.
-func TrimPropensityMethod(v string) Option {
-	return With("method", Str(v))
-}
+func TrimPropensityMethod(v string) Option { return With("method", Str(v)) }
 
 // TrimPropensityBounds sets bounds (tuple|list|array|str|None: give a Value, such as Int, Float, Str, Dict or None): method='bounds': a (lower, upper) pair with 0 <= lower <= upper <= 1, None (no trimming) or 'crump' (read only with method='bounds'). One of 'crump'. Default: (0.1, 0.9).
-func TrimPropensityBounds(v Value) Option {
-	return With("bounds", v)
-}
+func TrimPropensityBounds(v Value) Option { return With("bounds", v) }
 
 // TrimPropensityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrimPropensityDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrimPropensityDevice(v string) Option { return With("device", Str(v)) }
 
 // TrimPropensityDeviceNone sets device to None.
-func TrimPropensityDeviceNone() Option {
-	return With("device", None())
-}
+func TrimPropensityDeviceNone() Option { return With("device", None()) }
 
 var fnOverlapDiagnostics = &function{path: "overlap_diagnostics"}
 
@@ -2231,14 +1611,10 @@ func OverlapDiagnostics(x Array, treatment Array, propensity Array, opts ...Opti
 }
 
 // OverlapDiagnosticsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func OverlapDiagnosticsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func OverlapDiagnosticsDevice(v string) Option { return With("device", Str(v)) }
 
 // OverlapDiagnosticsDeviceNone sets device to None.
-func OverlapDiagnosticsDeviceNone() Option {
-	return With("device", None())
-}
+func OverlapDiagnosticsDeviceNone() Option { return With("device", None()) }
 
 var fnUpliftCurve = &function{path: "uplift_curve"}
 
@@ -2251,14 +1627,10 @@ func UpliftCurve(yTrue Array, uplift Array, treatment Array, opts ...Option) (Ou
 }
 
 // UpliftCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func UpliftCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func UpliftCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // UpliftCurveDeviceNone sets device to None.
-func UpliftCurveDeviceNone() Option {
-	return With("device", None())
-}
+func UpliftCurveDeviceNone() Option { return With("device", None()) }
 
 var fnQiniCurve = &function{path: "qini_curve"}
 
@@ -2271,14 +1643,10 @@ func QiniCurve(yTrue Array, uplift Array, treatment Array, opts ...Option) (Outp
 }
 
 // QiniCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func QiniCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func QiniCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // QiniCurveDeviceNone sets device to None.
-func QiniCurveDeviceNone() Option {
-	return With("device", None())
-}
+func QiniCurveDeviceNone() Option { return With("device", None()) }
 
 var fnPerfectUpliftCurve = &function{path: "perfect_uplift_curve"}
 
@@ -2291,14 +1659,10 @@ func PerfectUpliftCurve(yTrue Array, treatment Array, opts ...Option) (Outputs, 
 }
 
 // PerfectUpliftCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PerfectUpliftCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PerfectUpliftCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // PerfectUpliftCurveDeviceNone sets device to None.
-func PerfectUpliftCurveDeviceNone() Option {
-	return With("device", None())
-}
+func PerfectUpliftCurveDeviceNone() Option { return With("device", None()) }
 
 var fnPerfectQiniCurve = &function{path: "perfect_qini_curve"}
 
@@ -2311,19 +1675,13 @@ func PerfectQiniCurve(yTrue Array, treatment Array, opts ...Option) (Outputs, er
 }
 
 // PerfectQiniCurveNegativeEffect sets negative_effect: Whether the perfect ranking allows negative effects (any truthy value counts as True). Default: True.
-func PerfectQiniCurveNegativeEffect(v bool) Option {
-	return With("negative_effect", Bool(v))
-}
+func PerfectQiniCurveNegativeEffect(v bool) Option { return With("negative_effect", Bool(v)) }
 
 // PerfectQiniCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PerfectQiniCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PerfectQiniCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // PerfectQiniCurveDeviceNone sets device to None.
-func PerfectQiniCurveDeviceNone() Option {
-	return With("device", None())
-}
+func PerfectQiniCurveDeviceNone() Option { return With("device", None()) }
 
 var fnUpliftAucScore = &function{path: "uplift_auc_score"}
 
@@ -2336,14 +1694,10 @@ func UpliftAucScore(yTrue Array, uplift Array, treatment Array, opts ...Option) 
 }
 
 // UpliftAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func UpliftAucScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func UpliftAucScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // UpliftAucScoreDeviceNone sets device to None.
-func UpliftAucScoreDeviceNone() Option {
-	return With("device", None())
-}
+func UpliftAucScoreDeviceNone() Option { return With("device", None()) }
 
 var fnQiniAucScore = &function{path: "qini_auc_score"}
 
@@ -2356,19 +1710,13 @@ func QiniAucScore(yTrue Array, uplift Array, treatment Array, opts ...Option) (O
 }
 
 // QiniAucScoreNegativeEffect sets negative_effect: Whether the perfect Qini ranking allows negative effects (Python's truthiness). Default: True.
-func QiniAucScoreNegativeEffect(v bool) Option {
-	return With("negative_effect", Bool(v))
-}
+func QiniAucScoreNegativeEffect(v bool) Option { return With("negative_effect", Bool(v)) }
 
 // QiniAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func QiniAucScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func QiniAucScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // QiniAucScoreDeviceNone sets device to None.
-func QiniAucScoreDeviceNone() Option {
-	return With("device", None())
-}
+func QiniAucScoreDeviceNone() Option { return With("device", None()) }
 
 var fnCheck = &function{path: "check"}
 
@@ -2384,59 +1732,37 @@ func Check(x Array, fit []Array, opts ...Option) (Outputs, error) {
 }
 
 // CheckEstimator sets estimator: A Mojolearn estimator, fitted unless fit is given. Required.
-func CheckEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func CheckEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // CheckEstimatorNone sets estimator to None.
-func CheckEstimatorNone() Option {
-	return With("estimator", None())
-}
+func CheckEstimatorNone() Option { return With("estimator", None()) }
 
 // CheckMethod sets method: The method to check, for example 'predict', 'predict_proba' or 'transform'. Default: predict when the estimator has it, else transform. Default: None.
-func CheckMethod(v string) Option {
-	return With("method", Str(v))
-}
+func CheckMethod(v string) Option { return With("method", Str(v)) }
 
 // CheckMethodNone sets method to None.
-func CheckMethodNone() Option {
-	return With("method", None())
-}
+func CheckMethodNone() Option { return With("method", None()) }
 
 // CheckFitBoth sets fit_both: With fit: run the same fit once on each side, one estimator of the same class and parameters in each library (this one, and its settings rebuilt by name in the other), and compare what the two fitted models answer. Default: False.
-func CheckFitBoth(v bool) Option {
-	return With("fit_both", Bool(v))
-}
+func CheckFitBoth(v bool) Option { return With("fit_both", Bool(v)) }
 
 // CheckMaxRows sets max_rows: With fit_both: fit both sides on the first max_rows training rows only. Default: None.
-func CheckMaxRows(v int64) Option {
-	return With("max_rows", Int(v))
-}
+func CheckMaxRows(v int64) Option { return With("max_rows", Int(v)) }
 
 // CheckMaxRowsNone sets max_rows to None.
-func CheckMaxRowsNone() Option {
-	return With("max_rows", None())
-}
+func CheckMaxRowsNone() Option { return With("max_rows", None()) }
 
 // CheckLibrary sets library: The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names. Default: None.
-func CheckLibrary(v string) Option {
-	return With("library", Str(v))
-}
+func CheckLibrary(v string) Option { return With("library", Str(v)) }
 
 // CheckLibraryNone sets library to None.
-func CheckLibraryNone() Option {
-	return With("library", None())
-}
+func CheckLibraryNone() Option { return With("library", None()) }
 
 // CheckResultClass sets result_class: The class name of a result object to check: nothing is compared, the report says why. Default: None.
-func CheckResultClass(v string) Option {
-	return With("result_class", Str(v))
-}
+func CheckResultClass(v string) Option { return With("result_class", Str(v)) }
 
 // CheckResultClassNone sets result_class to None.
-func CheckResultClassNone() Option {
-	return With("result_class", None())
-}
+func CheckResultClassNone() Option { return With("result_class", None()) }
 
 var fnRecipe = &function{path: "recipe"}
 
@@ -2449,64 +1775,40 @@ func Recipe(x Array, y Array, xTest Array, opts ...Option) (Outputs, error) {
 }
 
 // RecipeModel sets model: The model as you would fit it, not yet fitted: an estimator with its constructor parameters. Required.
-func RecipeModel(v Estimator) Option {
-	return With("model", Nested(v))
-}
+func RecipeModel(v Estimator) Option { return With("model", Nested(v)) }
 
 // RecipeData sets data (dict|None: give a Value, such as Int, Float, Str, Dict or None): Instead of X and y: a built-in generator, for example {"generator": "regression", "args": {"rows": 256, "features": 8, "test_rows": 64, "seed": 0}}. Default: None.
-func RecipeData(v Value) Option {
-	return With("data", v)
-}
+func RecipeData(v Value) Option { return With("data", v) }
 
 // RecipeFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Keyword arguments of fit, plain values only. Default: None.
-func RecipeFitParams(v Value) Option {
-	return With("fit_params", v)
-}
+func RecipeFitParams(v Value) Option { return With("fit_params", v) }
 
 // RecipeMethod sets method: The method whose answers are hashed; None hashes no predictions. Default: 'predict'.
-func RecipeMethod(v string) Option {
-	return With("method", Str(v))
-}
+func RecipeMethod(v string) Option { return With("method", Str(v)) }
 
 // RecipeMethodNone sets method to None.
-func RecipeMethodNone() Option {
-	return With("method", None())
-}
+func RecipeMethodNone() Option { return With("method", None()) }
 
 // RecipePredictOn sets predict_on: Which rows method answers for. Default: 'test' when there are test rows, else 'train'. One of 'train', 'test'. Default: None.
-func RecipePredictOn(v string) Option {
-	return With("predict_on", Str(v))
-}
+func RecipePredictOn(v string) Option { return With("predict_on", Str(v)) }
 
 // RecipePredictOnNone sets predict_on to None.
-func RecipePredictOnNone() Option {
-	return With("predict_on", None())
-}
+func RecipePredictOnNone() Option { return With("predict_on", None()) }
 
 // RecipeScore sets score: Also hash the model's score on the same rows. Default: False.
-func RecipeScore(v bool) Option {
-	return With("score", Bool(v))
-}
+func RecipeScore(v bool) Option { return With("score", Bool(v)) }
 
 // RecipeDigest sets digest: Hash the fitted model's digest_. Default: True.
-func RecipeDigest(v bool) Option {
-	return With("digest", Bool(v))
-}
+func RecipeDigest(v bool) Option { return With("digest", Bool(v)) }
 
 // RecipeParameters sets parameters (bool|list|None: give a Value, such as Int, Float, Str, Dict or None): Compare the fitted parameters array by array: True for every one, or a list of names (None and False: no). Default: False.
-func RecipeParameters(v Value) Option {
-	return With("parameters", v)
-}
+func RecipeParameters(v Value) Option { return With("parameters", v) }
 
 // RecipePath sets path: Write the recipe there as JSON (and the data beside it, as <name>.data.npz). Default: None.
-func RecipePath(v string) Option {
-	return With("path", Str(v))
-}
+func RecipePath(v string) Option { return With("path", Str(v)) }
 
 // RecipePathNone sets path to None.
-func RecipePathNone() Option {
-	return With("path", None())
-}
+func RecipePathNone() Option { return With("path", None()) }
 
 var fnVerifyCheckModel = &function{path: "verify_check_model"}
 
@@ -2518,59 +1820,37 @@ func VerifyCheckModel(opts ...Option) (Outputs, error) {
 }
 
 // VerifyCheckModelPath sets path: The model file an estimator's save wrote. Required.
-func VerifyCheckModelPath(v string) Option {
-	return With("path", Str(v))
-}
+func VerifyCheckModelPath(v string) Option { return With("path", Str(v)) }
 
 // VerifyCheckModelInputs sets inputs: The rows to answer for: an .npy file, or an .npz file (its array X, else its first). Required unless the file is refused as TAMPERED first. Default: None.
-func VerifyCheckModelInputs(v string) Option {
-	return With("inputs", Str(v))
-}
+func VerifyCheckModelInputs(v string) Option { return With("inputs", Str(v)) }
 
 // VerifyCheckModelInputsNone sets inputs to None.
-func VerifyCheckModelInputsNone() Option {
-	return With("inputs", None())
-}
+func VerifyCheckModelInputsNone() Option { return With("inputs", None()) }
 
 // VerifyCheckModelMethod sets method: The method to check. Default: predict when the model has it, else transform. Default: None.
-func VerifyCheckModelMethod(v string) Option {
-	return With("method", Str(v))
-}
+func VerifyCheckModelMethod(v string) Option { return With("method", Str(v)) }
 
 // VerifyCheckModelMethodNone sets method to None.
-func VerifyCheckModelMethodNone() Option {
-	return With("method", None())
-}
+func VerifyCheckModelMethodNone() Option { return With("method", None()) }
 
 // VerifyCheckModelEstimator sets estimator: The class the file must hold, for example RandomForestClassifier; a file of another class is refused. Default: the file's own class. Default: None.
-func VerifyCheckModelEstimator(v string) Option {
-	return With("estimator", Str(v))
-}
+func VerifyCheckModelEstimator(v string) Option { return With("estimator", Str(v)) }
 
 // VerifyCheckModelEstimatorNone sets estimator to None.
-func VerifyCheckModelEstimatorNone() Option {
-	return With("estimator", None())
-}
+func VerifyCheckModelEstimatorNone() Option { return With("estimator", None()) }
 
 // VerifyCheckModelLibrary sets library: The other column's core library by path; None: the CPU column's libmojolearn_core in the directory MOJOLEARN_LIB_DIR names. Default: None.
-func VerifyCheckModelLibrary(v string) Option {
-	return With("library", Str(v))
-}
+func VerifyCheckModelLibrary(v string) Option { return With("library", Str(v)) }
 
 // VerifyCheckModelLibraryNone sets library to None.
-func VerifyCheckModelLibraryNone() Option {
-	return With("library", None())
-}
+func VerifyCheckModelLibraryNone() Option { return With("library", None()) }
 
 // VerifyCheckModelSha256 sets sha256: The SHA-256 the file's bytes must have (64 hex digits); a file whose bytes differ is reported TAMPERED. Default: None.
-func VerifyCheckModelSha256(v string) Option {
-	return With("sha256", Str(v))
-}
+func VerifyCheckModelSha256(v string) Option { return With("sha256", Str(v)) }
 
 // VerifyCheckModelSha256None sets sha256 to None.
-func VerifyCheckModelSha256None() Option {
-	return With("sha256", None())
-}
+func VerifyCheckModelSha256None() Option { return With("sha256", None()) }
 
 var fnChemReadSmiles = &function{path: "chem.read_smiles"}
 
@@ -2608,24 +1888,16 @@ func ChemMorganFingerprint(molecules any, opts ...Option) (Outputs, error) {
 }
 
 // ChemMorganFingerprintRadius sets radius: Number of rounds, 0 to 16. Default: 2.
-func ChemMorganFingerprintRadius(v int64) Option {
-	return With("radius", Int(v))
-}
+func ChemMorganFingerprintRadius(v int64) Option { return With("radius", Int(v)) }
 
 // ChemMorganFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
-func ChemMorganFingerprintFpSize(v int64) Option {
-	return With("fp_size", Int(v))
-}
+func ChemMorganFingerprintFpSize(v int64) Option { return With("fp_size", Int(v)) }
 
 // ChemMorganFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
-func ChemMorganFingerprintCount(v Value) Option {
-	return With("count", v)
-}
+func ChemMorganFingerprintCount(v Value) Option { return With("count", v) }
 
 // ChemMorganFingerprintIncludeChirality sets include_chirality (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported; True is refused. Default: False.
-func ChemMorganFingerprintIncludeChirality(v Value) Option {
-	return With("include_chirality", v)
-}
+func ChemMorganFingerprintIncludeChirality(v Value) Option { return With("include_chirality", v) }
 
 // ChemMorganFingerprintIncludeRedundantEnvironments sets include_redundant_environments (bool|int: give a Value, such as Int, Float, Str, Dict or None): Count every atom's environment at every radius, repeats included. Default: False.
 func ChemMorganFingerprintIncludeRedundantEnvironments(v Value) Option {
@@ -2633,14 +1905,10 @@ func ChemMorganFingerprintIncludeRedundantEnvironments(v Value) Option {
 }
 
 // ChemMorganFingerprintDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ChemMorganFingerprintDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ChemMorganFingerprintDevice(v string) Option { return With("device", Str(v)) }
 
 // ChemMorganFingerprintDeviceNone sets device to None.
-func ChemMorganFingerprintDeviceNone() Option {
-	return With("device", None())
-}
+func ChemMorganFingerprintDeviceNone() Option { return With("device", None()) }
 
 var fnChemPathFingerprint = &function{path: "chem.path_fingerprint"}
 
@@ -2669,39 +1937,25 @@ func ChemPathFingerprint(molecules any, opts ...Option) (Outputs, error) {
 }
 
 // ChemPathFingerprintMinPath sets min_path: Shortest path, in bonds, at most max_path. Default: 1.
-func ChemPathFingerprintMinPath(v int64) Option {
-	return With("min_path", Int(v))
-}
+func ChemPathFingerprintMinPath(v int64) Option { return With("min_path", Int(v)) }
 
 // ChemPathFingerprintMaxPath sets max_path: Longest path, in bonds (at most 16). Default: 7.
-func ChemPathFingerprintMaxPath(v int64) Option {
-	return With("max_path", Int(v))
-}
+func ChemPathFingerprintMaxPath(v int64) Option { return With("max_path", Int(v)) }
 
 // ChemPathFingerprintFpSize sets fp_size: Number of bits, a multiple of 8 up to 2^24. Default: 2048.
-func ChemPathFingerprintFpSize(v int64) Option {
-	return With("fp_size", Int(v))
-}
+func ChemPathFingerprintFpSize(v int64) Option { return With("fp_size", Int(v)) }
 
 // ChemPathFingerprintCount sets count (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the counts per bit (uint32 words) instead of the packed bits. Default: False.
-func ChemPathFingerprintCount(v Value) Option {
-	return With("count", v)
-}
+func ChemPathFingerprintCount(v Value) Option { return With("count", v) }
 
 // ChemPathFingerprintBranchedPaths sets branched_paths (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False (linear paths) is supported; True is refused. Default: False.
-func ChemPathFingerprintBranchedPaths(v Value) Option {
-	return With("branched_paths", v)
-}
+func ChemPathFingerprintBranchedPaths(v Value) Option { return With("branched_paths", v) }
 
 // ChemPathFingerprintDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ChemPathFingerprintDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ChemPathFingerprintDevice(v string) Option { return With("device", Str(v)) }
 
 // ChemPathFingerprintDeviceNone sets device to None.
-func ChemPathFingerprintDeviceNone() Option {
-	return With("device", None())
-}
+func ChemPathFingerprintDeviceNone() Option { return With("device", None()) }
 
 var fnChemMolecularDescriptors = &function{path: "chem.molecular_descriptors"}
 
@@ -2731,14 +1985,10 @@ func ChemMolecularDescriptors(molecules any, names Array, opts ...Option) (Outpu
 }
 
 // ChemMolecularDescriptorsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ChemMolecularDescriptorsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ChemMolecularDescriptorsDevice(v string) Option { return With("device", Str(v)) }
 
 // ChemMolecularDescriptorsDeviceNone sets device to None.
-func ChemMolecularDescriptorsDeviceNone() Option {
-	return With("device", None())
-}
+func ChemMolecularDescriptorsDeviceNone() Option { return With("device", None()) }
 
 var fnChemButinaClustering = &function{path: "chem.butina_clustering", forms: []outputForm{{name: "members", nested: true}, {name: "offsets", sizes: true}}}
 
@@ -2751,29 +2001,19 @@ func ChemButinaClustering(fingerprints Array, opts ...Option) (Outputs, error) {
 }
 
 // ChemButinaClusteringDistThresh sets dist_thresh (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest distance between neighbours, from 0 to 1. Required.
-func ChemButinaClusteringDistThresh(v Value) Option {
-	return With("dist_thresh", v)
-}
+func ChemButinaClusteringDistThresh(v Value) Option { return With("dist_thresh", v) }
 
 // ChemButinaClusteringReordering sets reordering (bool|int: give a Value, such as Int, Float, Str, Dict or None): Only False is supported; True is refused. Default: False.
-func ChemButinaClusteringReordering(v Value) Option {
-	return With("reordering", v)
-}
+func ChemButinaClusteringReordering(v Value) Option { return With("reordering", v) }
 
 // ChemButinaClusteringMetric sets metric: The similarity: 'tanimoto', 'jaccard' or 'minmax'. Default: 'tanimoto'.
-func ChemButinaClusteringMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func ChemButinaClusteringMetric(v string) Option { return With("metric", Str(v)) }
 
 // ChemButinaClusteringDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ChemButinaClusteringDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ChemButinaClusteringDevice(v string) Option { return With("device", Str(v)) }
 
 // ChemButinaClusteringDeviceNone sets device to None.
-func ChemButinaClusteringDeviceNone() Option {
-	return With("device", None())
-}
+func ChemButinaClusteringDeviceNone() Option { return With("device", None()) }
 
 var fnChemMaxminPick = &function{path: "chem.maxmin_pick"}
 
@@ -2786,39 +2026,25 @@ func ChemMaxminPick(fingerprints Array, opts ...Option) (Outputs, error) {
 }
 
 // ChemMaxminPickPickSize sets pick_size: Number of fingerprints to pick, at most n_samples. Required.
-func ChemMaxminPickPickSize(v int64) Option {
-	return With("pick_size", Int(v))
-}
+func ChemMaxminPickPickSize(v int64) Option { return With("pick_size", Int(v)) }
 
 // ChemMaxminPickFirstPicks sets first_picks (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): Indices picked first, in this order; each must be a whole number. Default: None.
-func ChemMaxminPickFirstPicks(v Value) Option {
-	return With("first_picks", v)
-}
+func ChemMaxminPickFirstPicks(v Value) Option { return With("first_picks", v) }
 
 // ChemMaxminPickSeed sets seed: Seed of the first random pick; None uses 0, so calls repeat. Default: None.
-func ChemMaxminPickSeed(v int64) Option {
-	return With("seed", Int(v))
-}
+func ChemMaxminPickSeed(v int64) Option { return With("seed", Int(v)) }
 
 // ChemMaxminPickSeedNone sets seed to None.
-func ChemMaxminPickSeedNone() Option {
-	return With("seed", None())
-}
+func ChemMaxminPickSeedNone() Option { return With("seed", None()) }
 
 // ChemMaxminPickMetric sets metric: The similarity: 'tanimoto', 'jaccard' or 'minmax'. Default: 'tanimoto'.
-func ChemMaxminPickMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func ChemMaxminPickMetric(v string) Option { return With("metric", Str(v)) }
 
 // ChemMaxminPickDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ChemMaxminPickDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ChemMaxminPickDevice(v string) Option { return With("device", Str(v)) }
 
 // ChemMaxminPickDeviceNone sets device to None.
-func ChemMaxminPickDeviceNone() Option {
-	return With("device", None())
-}
+func ChemMaxminPickDeviceNone() Option { return With("device", None()) }
 
 var fnConformalSplitConformalInterval = &function{path: "conformal.split_conformal_interval"}
 
@@ -2846,14 +2072,10 @@ func ConformalSplitConformalIntervalAllowInfiniteBounds(v bool) Option {
 }
 
 // ConformalSplitConformalIntervalDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalSplitConformalIntervalDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalSplitConformalIntervalDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalSplitConformalIntervalDeviceNone sets device to None.
-func ConformalSplitConformalIntervalDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalSplitConformalIntervalDeviceNone() Option { return With("device", None()) }
 
 var fnConformalSplitConformalSet = &function{path: "conformal.split_conformal_set"}
 
@@ -2881,39 +2103,25 @@ func ConformalSplitConformalSetIncludeLastLabel(v Value) Option {
 }
 
 // ConformalSplitConformalSetKReg sets k_reg: RAPS: the rank after which the penalty applies; None estimates it per level. Default: None.
-func ConformalSplitConformalSetKReg(v int64) Option {
-	return With("k_reg", Int(v))
-}
+func ConformalSplitConformalSetKReg(v int64) Option { return With("k_reg", Int(v)) }
 
 // ConformalSplitConformalSetKRegNone sets k_reg to None.
-func ConformalSplitConformalSetKRegNone() Option {
-	return With("k_reg", None())
-}
+func ConformalSplitConformalSetKRegNone() Option { return With("k_reg", None()) }
 
 // ConformalSplitConformalSetLambdaReg sets lambda_reg (float|int: give a Value, such as Int, Float, Str, Dict or None): RAPS: the penalty per rank past k_reg. Default: 0.01.
-func ConformalSplitConformalSetLambdaReg(v Value) Option {
-	return With("lambda_reg", v)
-}
+func ConformalSplitConformalSetLambdaReg(v Value) Option { return With("lambda_reg", v) }
 
 // ConformalSplitConformalSetRandomState sets random_state: Seed of include_last_label='randomized' (read only then); None draws a new seed at each call, so pass an int for a reproducible result. Default: None.
-func ConformalSplitConformalSetRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ConformalSplitConformalSetRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ConformalSplitConformalSetRandomStateNone sets random_state to None.
-func ConformalSplitConformalSetRandomStateNone() Option {
-	return With("random_state", None())
-}
+func ConformalSplitConformalSetRandomStateNone() Option { return With("random_state", None()) }
 
 // ConformalSplitConformalSetDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalSplitConformalSetDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalSplitConformalSetDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalSplitConformalSetDeviceNone sets device to None.
-func ConformalSplitConformalSetDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalSplitConformalSetDeviceNone() Option { return With("device", None()) }
 
 var fnConformalRegressionCoverageScore = &function{path: "conformal.regression_coverage_score"}
 
@@ -2926,14 +2134,10 @@ func ConformalRegressionCoverageScore(yTrue Array, yIntervals Array, opts ...Opt
 }
 
 // ConformalRegressionCoverageScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalRegressionCoverageScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalRegressionCoverageScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalRegressionCoverageScoreDeviceNone sets device to None.
-func ConformalRegressionCoverageScoreDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalRegressionCoverageScoreDeviceNone() Option { return With("device", None()) }
 
 var fnConformalRegressionMeanWidthScore = &function{path: "conformal.regression_mean_width_score"}
 
@@ -2946,14 +2150,10 @@ func ConformalRegressionMeanWidthScore(yIntervals Array, opts ...Option) (Output
 }
 
 // ConformalRegressionMeanWidthScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalRegressionMeanWidthScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalRegressionMeanWidthScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalRegressionMeanWidthScoreDeviceNone sets device to None.
-func ConformalRegressionMeanWidthScoreDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalRegressionMeanWidthScoreDeviceNone() Option { return With("device", None()) }
 
 var fnConformalClassificationCoverageScore = &function{path: "conformal.classification_coverage_score"}
 
@@ -2966,14 +2166,10 @@ func ConformalClassificationCoverageScore(yTrue Array, yPredSet Array, opts ...O
 }
 
 // ConformalClassificationCoverageScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalClassificationCoverageScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalClassificationCoverageScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalClassificationCoverageScoreDeviceNone sets device to None.
-func ConformalClassificationCoverageScoreDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalClassificationCoverageScoreDeviceNone() Option { return With("device", None()) }
 
 var fnConformalClassificationMeanWidthScore = &function{path: "conformal.classification_mean_width_score"}
 
@@ -2986,14 +2182,10 @@ func ConformalClassificationMeanWidthScore(yPredSet Array, opts ...Option) (Outp
 }
 
 // ConformalClassificationMeanWidthScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalClassificationMeanWidthScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalClassificationMeanWidthScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalClassificationMeanWidthScoreDeviceNone sets device to None.
-func ConformalClassificationMeanWidthScoreDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalClassificationMeanWidthScoreDeviceNone() Option { return With("device", None()) }
 
 var fnConformalConformalFolds = &function{path: "conformal.conformal_folds"}
 
@@ -3005,34 +2197,22 @@ func ConformalConformalFolds(opts ...Option) (Outputs, error) {
 }
 
 // ConformalConformalFoldsNSamples sets n_samples: The number of rows. Required.
-func ConformalConformalFoldsNSamples(v int64) Option {
-	return With("n_samples", Int(v))
-}
+func ConformalConformalFoldsNSamples(v int64) Option { return With("n_samples", Int(v)) }
 
 // ConformalConformalFoldsNSplits sets n_splits: Between 2 and n_samples; -1 (or n_samples) is leave-one-out. Default: 5.
-func ConformalConformalFoldsNSplits(v int64) Option {
-	return With("n_splits", Int(v))
-}
+func ConformalConformalFoldsNSplits(v int64) Option { return With("n_splits", Int(v)) }
 
 // ConformalConformalFoldsRandomState sets random_state: Seed of the shuffle (read only when the folds are not leave-one-out); None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
-func ConformalConformalFoldsRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ConformalConformalFoldsRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ConformalConformalFoldsRandomStateNone sets random_state to None.
-func ConformalConformalFoldsRandomStateNone() Option {
-	return With("random_state", None())
-}
+func ConformalConformalFoldsRandomStateNone() Option { return With("random_state", None()) }
 
 // ConformalConformalFoldsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalConformalFoldsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalConformalFoldsDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalConformalFoldsDeviceNone sets device to None.
-func ConformalConformalFoldsDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalConformalFoldsDeviceNone() Option { return With("device", None()) }
 
 var fnConformalCrossConformalInterval = &function{path: "conformal.cross_conformal_interval"}
 
@@ -3050,9 +2230,7 @@ func ConformalCrossConformalIntervalConfidenceLevel(v Value) Option {
 }
 
 // ConformalCrossConformalIntervalMethod sets method: 'plus' (CV+, jackknife+), 'minmax' or 'base'. One of 'plus', 'minmax', 'base'. Default: 'plus'.
-func ConformalCrossConformalIntervalMethod(v string) Option {
-	return With("method", Str(v))
-}
+func ConformalCrossConformalIntervalMethod(v string) Option { return With("method", Str(v)) }
 
 // ConformalCrossConformalIntervalAllowInfiniteBounds sets allow_infinite_bounds: True: infinite bounds when a level needs more rows than were given; False: the extreme value. Default: False.
 func ConformalCrossConformalIntervalAllowInfiniteBounds(v bool) Option {
@@ -3060,14 +2238,10 @@ func ConformalCrossConformalIntervalAllowInfiniteBounds(v bool) Option {
 }
 
 // ConformalCrossConformalIntervalDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalCrossConformalIntervalDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalCrossConformalIntervalDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalCrossConformalIntervalDeviceNone sets device to None.
-func ConformalCrossConformalIntervalDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalCrossConformalIntervalDeviceNone() Option { return With("device", None()) }
 
 var fnConformalConformalizedQuantileInterval = &function{path: "conformal.conformalized_quantile_interval"}
 
@@ -3095,14 +2269,10 @@ func ConformalConformalizedQuantileIntervalAllowInfiniteBounds(v bool) Option {
 }
 
 // ConformalConformalizedQuantileIntervalDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalConformalizedQuantileIntervalDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalConformalizedQuantileIntervalDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalConformalizedQuantileIntervalDeviceNone sets device to None.
-func ConformalConformalizedQuantileIntervalDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalConformalizedQuantileIntervalDeviceNone() Option { return With("device", None()) }
 
 var fnConformalAdaptiveConformalInterval = &function{path: "conformal.adaptive_conformal_interval"}
 
@@ -3120,29 +2290,19 @@ func ConformalAdaptiveConformalIntervalConfidenceLevel(v Value) Option {
 }
 
 // ConformalAdaptiveConformalIntervalGamma sets gamma (float|int: give a Value, such as Int, Float, Str, Dict or None): The step size of the level's update. Default: 0.005.
-func ConformalAdaptiveConformalIntervalGamma(v Value) Option {
-	return With("gamma", v)
-}
+func ConformalAdaptiveConformalIntervalGamma(v Value) Option { return With("gamma", v) }
 
 // ConformalAdaptiveConformalIntervalWindow sets window: How many earlier steps' residuals each step ranks; None ranks every earlier step. Default: None.
-func ConformalAdaptiveConformalIntervalWindow(v int64) Option {
-	return With("window", Int(v))
-}
+func ConformalAdaptiveConformalIntervalWindow(v int64) Option { return With("window", Int(v)) }
 
 // ConformalAdaptiveConformalIntervalWindowNone sets window to None.
-func ConformalAdaptiveConformalIntervalWindowNone() Option {
-	return With("window", None())
-}
+func ConformalAdaptiveConformalIntervalWindowNone() Option { return With("window", None()) }
 
 // ConformalAdaptiveConformalIntervalDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConformalAdaptiveConformalIntervalDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConformalAdaptiveConformalIntervalDevice(v string) Option { return With("device", Str(v)) }
 
 // ConformalAdaptiveConformalIntervalDeviceNone sets device to None.
-func ConformalAdaptiveConformalIntervalDeviceNone() Option {
-	return With("device", None())
-}
+func ConformalAdaptiveConformalIntervalDeviceNone() Option { return With("device", None()) }
 
 var fnCovarianceEmpiricalCovariance = &function{path: "covariance.empirical_covariance"}
 
@@ -3170,9 +2330,7 @@ func CovarianceShrunkCovariance(empCov Array, opts ...Option) (Outputs, error) {
 }
 
 // CovarianceShrunkCovarianceShrinkage sets shrinkage: The shrinkage coefficient in [0, 1]. Default: 0.1.
-func CovarianceShrunkCovarianceShrinkage(v float64) Option {
-	return With("shrinkage", Float(v))
-}
+func CovarianceShrunkCovarianceShrinkage(v float64) Option { return With("shrinkage", Float(v)) }
 
 var fnCovarianceLedoitWolf = &function{path: "covariance.ledoit_wolf"}
 
@@ -3185,14 +2343,10 @@ func CovarianceLedoitWolf(x Array, opts ...Option) (Outputs, error) {
 }
 
 // CovarianceLedoitWolfAssumeCentered sets assume_centered: True: X is taken as centred. Default: False.
-func CovarianceLedoitWolfAssumeCentered(v bool) Option {
-	return With("assume_centered", Bool(v))
-}
+func CovarianceLedoitWolfAssumeCentered(v bool) Option { return With("assume_centered", Bool(v)) }
 
 // CovarianceLedoitWolfBlockSize sets block_size: Accepted for scikit-learn compatibility (a memory bound there); the result does not depend on it. Default: 1000.
-func CovarianceLedoitWolfBlockSize(v int64) Option {
-	return With("block_size", Int(v))
-}
+func CovarianceLedoitWolfBlockSize(v int64) Option { return With("block_size", Int(v)) }
 
 var fnCovarianceLedoitWolfShrinkage = &function{path: "covariance.ledoit_wolf_shrinkage"}
 
@@ -3210,9 +2364,7 @@ func CovarianceLedoitWolfShrinkageAssumeCentered(v bool) Option {
 }
 
 // CovarianceLedoitWolfShrinkageBlockSize sets block_size: Accepted for scikit-learn compatibility; the result does not depend on it. Default: 1000.
-func CovarianceLedoitWolfShrinkageBlockSize(v int64) Option {
-	return With("block_size", Int(v))
-}
+func CovarianceLedoitWolfShrinkageBlockSize(v int64) Option { return With("block_size", Int(v)) }
 
 var fnCovarianceOas = &function{path: "covariance.oas"}
 
@@ -3225,9 +2377,7 @@ func CovarianceOas(x Array, opts ...Option) (Outputs, error) {
 }
 
 // CovarianceOasAssumeCentered sets assume_centered: True: X is taken as centred. Default: False.
-func CovarianceOasAssumeCentered(v bool) Option {
-	return With("assume_centered", Bool(v))
-}
+func CovarianceOasAssumeCentered(v bool) Option { return With("assume_centered", Bool(v)) }
 
 var fnCovarianceLogLikelihood = &function{path: "covariance.log_likelihood"}
 
@@ -3252,14 +2402,10 @@ func CrossVendorOrderedFold(gradients []Array, prefix Array, opts ...Option) (Ou
 }
 
 // CrossVendorOrderedFoldDevice sets device: Where the computation runs: None uses this library's column; every column returns the same bits. One of 'gpu', 'cpu'. Default: None.
-func CrossVendorOrderedFoldDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CrossVendorOrderedFoldDevice(v string) Option { return With("device", Str(v)) }
 
 // CrossVendorOrderedFoldDeviceNone sets device to None.
-func CrossVendorOrderedFoldDeviceNone() Option {
-	return With("device", None())
-}
+func CrossVendorOrderedFoldDeviceNone() Option { return With("device", None()) }
 
 var fnCrossVendorFoldPair = &function{path: "cross_vendor.fold_pair"}
 
@@ -3272,14 +2418,10 @@ func CrossVendorFoldPair(total Array, shard Array, opts ...Option) (Outputs, err
 }
 
 // CrossVendorFoldPairDevice sets device: Where the computation runs: None uses this library's column; every column returns the same bits. One of 'gpu', 'cpu'. Default: None.
-func CrossVendorFoldPairDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CrossVendorFoldPairDevice(v string) Option { return With("device", Str(v)) }
 
 // CrossVendorFoldPairDeviceNone sets device to None.
-func CrossVendorFoldPairDeviceNone() Option {
-	return With("device", None())
-}
+func CrossVendorFoldPairDeviceNone() Option { return With("device", None()) }
 
 var fnCrossVendorStateHash = &function{path: "cross_vendor.state_hash"}
 
@@ -3302,9 +2444,7 @@ func CrossVendorTrainerStateHash(opts ...Option) (Outputs, error) {
 }
 
 // CrossVendorTrainerStateHashTrainer sets trainer: The trainer whose state is hashed (its session opens if it has not yet). Required.
-func CrossVendorTrainerStateHashTrainer(v Estimator) Option {
-	return With("trainer", Nested(v))
-}
+func CrossVendorTrainerStateHashTrainer(v Estimator) Option { return With("trainer", Nested(v)) }
 
 var fnLuFactor = &function{path: "lu_factor"}
 
@@ -3317,24 +2457,16 @@ func LuFactor(a Array, opts ...Option) (Outputs, error) {
 }
 
 // LuFactorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LuFactorNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func LuFactorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // LuFactorNumericModeNone sets numeric_mode to None.
-func LuFactorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func LuFactorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // LuFactorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LuFactorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LuFactorDevice(v string) Option { return With("device", Str(v)) }
 
 // LuFactorDeviceNone sets device to None.
-func LuFactorDeviceNone() Option {
-	return With("device", None())
-}
+func LuFactorDeviceNone() Option { return With("device", None()) }
 
 var fnLuSolve = &function{path: "lu_solve"}
 
@@ -3347,39 +2479,25 @@ func LuSolve(b Array, lu Array, piv Array, opts ...Option) (Outputs, error) {
 }
 
 // LuSolveLuAndPiv sets lu_and_piv: lu_factor's RESULT handle (Python's pair); None (the default) when the arrays lu and piv are given. Neither is refused with Python's missing-argument words. Default: None.
-func LuSolveLuAndPiv(v int64) Option {
-	return With("lu_and_piv", Int(v))
-}
+func LuSolveLuAndPiv(v int64) Option { return With("lu_and_piv", Int(v)) }
 
 // LuSolveLuAndPivNone sets lu_and_piv to None.
-func LuSolveLuAndPivNone() Option {
-	return With("lu_and_piv", None())
-}
+func LuSolveLuAndPivNone() Option { return With("lu_and_piv", None()) }
 
 // LuSolveTrans sets trans (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): 0: a x = b; 1 or 2: a^T x = b (the same for a real matrix). Checked by the entry (0, 1 or 2, as Python's `in`), first, as Python checks it before unpacking the pair. Default: 0.
-func LuSolveTrans(v Value) Option {
-	return With("trans", v)
-}
+func LuSolveTrans(v Value) Option { return With("trans", v) }
 
 // LuSolveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LuSolveNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func LuSolveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // LuSolveNumericModeNone sets numeric_mode to None.
-func LuSolveNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func LuSolveNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // LuSolveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LuSolveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LuSolveDevice(v string) Option { return With("device", Str(v)) }
 
 // LuSolveDeviceNone sets device to None.
-func LuSolveDeviceNone() Option {
-	return With("device", None())
-}
+func LuSolveDeviceNone() Option { return With("device", None()) }
 
 var fnSolve = &function{path: "solve"}
 
@@ -3392,24 +2510,16 @@ func Solve(a Array, b Array, opts ...Option) (Outputs, error) {
 }
 
 // SolveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func SolveNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func SolveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // SolveNumericModeNone sets numeric_mode to None.
-func SolveNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func SolveNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // SolveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SolveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SolveDevice(v string) Option { return With("device", Str(v)) }
 
 // SolveDeviceNone sets device to None.
-func SolveDeviceNone() Option {
-	return With("device", None())
-}
+func SolveDeviceNone() Option { return With("device", None()) }
 
 var fnLstsq = &function{path: "lstsq"}
 
@@ -3422,34 +2532,22 @@ func Lstsq(a Array, b Array, opts ...Option) (Outputs, error) {
 }
 
 // LstsqRcond sets rcond: Relative cutoff for small singular values; None is float32 epsilon times max(M, N). Default: None.
-func LstsqRcond(v float64) Option {
-	return With("rcond", Float(v))
-}
+func LstsqRcond(v float64) Option { return With("rcond", Float(v)) }
 
 // LstsqRcondNone sets rcond to None.
-func LstsqRcondNone() Option {
-	return With("rcond", None())
-}
+func LstsqRcondNone() Option { return With("rcond", None()) }
 
 // LstsqNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LstsqNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func LstsqNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // LstsqNumericModeNone sets numeric_mode to None.
-func LstsqNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func LstsqNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // LstsqDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LstsqDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LstsqDevice(v string) Option { return With("device", Str(v)) }
 
 // LstsqDeviceNone sets device to None.
-func LstsqDeviceNone() Option {
-	return With("device", None())
-}
+func LstsqDeviceNone() Option { return With("device", None()) }
 
 var fnRandomizedSvd = &function{path: "randomized_svd"}
 
@@ -3462,19 +2560,13 @@ func RandomizedSvd(m Array, opts ...Option) (Outputs, error) {
 }
 
 // RandomizedSvdNComponents sets n_components: Number of singular values and vectors, 1 .. min(n_samples, n_features). Required.
-func RandomizedSvdNComponents(v int64) Option {
-	return With("n_components", Int(v))
-}
+func RandomizedSvdNComponents(v int64) Option { return With("n_components", Int(v)) }
 
 // RandomizedSvdNOversamples sets n_oversamples: Extra random vectors used to sample the range. Default: 10.
-func RandomizedSvdNOversamples(v int64) Option {
-	return With("n_oversamples", Int(v))
-}
+func RandomizedSvdNOversamples(v int64) Option { return With("n_oversamples", Int(v)) }
 
 // RandomizedSvdNIter sets n_iter (int|str: give a Value, such as Int, Float, Str, Dict or None): Power iterations; 'auto' (its form's flag word 20: no number stands for it) is 7 when n_components < 0.1 min(M.shape), else 4. One of 'auto'. Default: 'auto'.
-func RandomizedSvdNIter(v Value) Option {
-	return With("n_iter", v)
-}
+func RandomizedSvdNIter(v Value) Option { return With("n_iter", v) }
 
 // RandomizedSvdPowerIterationNormalizer sets power_iteration_normalizer: Accepted for scikit-learn compatibility: every choice spans the same subspace. One of 'auto', 'QR', 'LU', 'none'. Default: 'auto'.
 func RandomizedSvdPowerIterationNormalizer(v string) Option {
@@ -3482,44 +2574,28 @@ func RandomizedSvdPowerIterationNormalizer(v string) Option {
 }
 
 // RandomizedSvdTranspose sets transpose (bool|str: give a Value, such as Int, Float, Str, Dict or None): Work on M.T; 'auto' when M has more columns than rows; any other value by its truthiness. One of 'auto'. Default: 'auto'.
-func RandomizedSvdTranspose(v Value) Option {
-	return With("transpose", v)
-}
+func RandomizedSvdTranspose(v Value) Option { return With("transpose", v) }
 
 // RandomizedSvdFlipSign sets flip_sign: Make the largest-magnitude entry of each column of u positive (svd_flip). Default: True.
-func RandomizedSvdFlipSign(v bool) Option {
-	return With("flip_sign", Bool(v))
-}
+func RandomizedSvdFlipSign(v bool) Option { return With("flip_sign", Bool(v)) }
 
 // RandomizedSvdRandomState sets random_state: Seed of the random test matrix (its low 32 bits); None is 0. Default: None.
-func RandomizedSvdRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func RandomizedSvdRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // RandomizedSvdRandomStateNone sets random_state to None.
-func RandomizedSvdRandomStateNone() Option {
-	return With("random_state", None())
-}
+func RandomizedSvdRandomStateNone() Option { return With("random_state", None()) }
 
 // RandomizedSvdNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func RandomizedSvdNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func RandomizedSvdNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // RandomizedSvdNumericModeNone sets numeric_mode to None.
-func RandomizedSvdNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func RandomizedSvdNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // RandomizedSvdDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RandomizedSvdDevice(v string) Option {
-	return With("device", Str(v))
-}
+func RandomizedSvdDevice(v string) Option { return With("device", Str(v)) }
 
 // RandomizedSvdDeviceNone sets device to None.
-func RandomizedSvdDeviceNone() Option {
-	return With("device", None())
-}
+func RandomizedSvdDeviceNone() Option { return With("device", None()) }
 
 var fnSparseEncode = &function{path: "sparse_encode"}
 
@@ -3532,104 +2608,64 @@ func SparseEncode(x Array, dictionary Array, init Array, opts ...Option) (Output
 }
 
 // SparseEncodeGram sets gram: scikit-learn's keyword, accepted and ignored (the Gram is computed from the dictionary). Default: None.
-func SparseEncodeGram(v *Matrix[float64]) Option {
-	return With("gram", MatrixValue(v))
-}
+func SparseEncodeGram(v *Matrix[float64]) Option { return With("gram", MatrixValue(v)) }
 
 // SparseEncodeGramNone sets gram to None.
-func SparseEncodeGramNone() Option {
-	return With("gram", None())
-}
+func SparseEncodeGramNone() Option { return With("gram", None()) }
 
 // SparseEncodeCov sets cov: scikit-learn's keyword, accepted and ignored. Default: None.
-func SparseEncodeCov(v *Matrix[float64]) Option {
-	return With("cov", MatrixValue(v))
-}
+func SparseEncodeCov(v *Matrix[float64]) Option { return With("cov", MatrixValue(v)) }
 
 // SparseEncodeCovNone sets cov to None.
-func SparseEncodeCovNone() Option {
-	return With("cov", None())
-}
+func SparseEncodeCovNone() Option { return With("cov", None()) }
 
 // SparseEncodeAlgorithm sets algorithm: Coding method. One of 'lasso_lars', 'lasso_cd', 'lars', 'omp', 'threshold'. Default: 'lasso_lars'.
-func SparseEncodeAlgorithm(v string) Option {
-	return With("algorithm", Str(v))
-}
+func SparseEncodeAlgorithm(v string) Option { return With("algorithm", Str(v)) }
 
 // SparseEncodeNNonzeroCoefs sets n_nonzero_coefs: Nonzero coefficients per row for 'lars' and 'omp'; None is int(min(max(n_features / 10, 1), n_components)). Default: None.
-func SparseEncodeNNonzeroCoefs(v int64) Option {
-	return With("n_nonzero_coefs", Int(v))
-}
+func SparseEncodeNNonzeroCoefs(v int64) Option { return With("n_nonzero_coefs", Int(v)) }
 
 // SparseEncodeNNonzeroCoefsNone sets n_nonzero_coefs to None.
-func SparseEncodeNNonzeroCoefsNone() Option {
-	return With("n_nonzero_coefs", None())
-}
+func SparseEncodeNNonzeroCoefsNone() Option { return With("n_nonzero_coefs", None()) }
 
 // SparseEncodeAlpha sets alpha: Lasso penalty, or the threshold for 'threshold'; None is 1.0. Default: None.
-func SparseEncodeAlpha(v float64) Option {
-	return With("alpha", Float(v))
-}
+func SparseEncodeAlpha(v float64) Option { return With("alpha", Float(v)) }
 
 // SparseEncodeAlphaNone sets alpha to None.
-func SparseEncodeAlphaNone() Option {
-	return With("alpha", None())
-}
+func SparseEncodeAlphaNone() Option { return With("alpha", None()) }
 
 // SparseEncodeCopyCov sets copy_cov: scikit-learn's keyword, accepted and ignored. Default: True.
-func SparseEncodeCopyCov(v bool) Option {
-	return With("copy_cov", Bool(v))
-}
+func SparseEncodeCopyCov(v bool) Option { return With("copy_cov", Bool(v)) }
 
 // SparseEncodeMaxIter sets max_iter: Maximum iterations of the Lasso methods. Default: 1000.
-func SparseEncodeMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func SparseEncodeMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // SparseEncodeNJobs sets n_jobs: scikit-learn's keyword, accepted and ignored (the rows are coded in parallel by the core). Default: None.
-func SparseEncodeNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func SparseEncodeNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // SparseEncodeNJobsNone sets n_jobs to None.
-func SparseEncodeNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func SparseEncodeNJobsNone() Option { return With("n_jobs", None()) }
 
 // SparseEncodeCheckInput sets check_input: scikit-learn's keyword, accepted and ignored (the input is always checked). Default: True.
-func SparseEncodeCheckInput(v bool) Option {
-	return With("check_input", Bool(v))
-}
+func SparseEncodeCheckInput(v bool) Option { return With("check_input", Bool(v)) }
 
 // SparseEncodeVerbose sets verbose (int|bool: give a Value, such as Int, Float, Str, Dict or None): scikit-learn's keyword, accepted and ignored. Default: 0.
-func SparseEncodeVerbose(v Value) Option {
-	return With("verbose", v)
-}
+func SparseEncodeVerbose(v Value) Option { return With("verbose", v) }
 
 // SparseEncodePositive sets positive (bool|int: give a Value, such as Int, Float, Str, Dict or None): Force the code to be non-negative (Lasso methods and 'threshold'). Default: False.
-func SparseEncodePositive(v Value) Option {
-	return With("positive", v)
-}
+func SparseEncodePositive(v Value) Option { return With("positive", v) }
 
 // SparseEncodeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func SparseEncodeNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func SparseEncodeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // SparseEncodeNumericModeNone sets numeric_mode to None.
-func SparseEncodeNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func SparseEncodeNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // SparseEncodeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SparseEncodeDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SparseEncodeDevice(v string) Option { return With("device", Str(v)) }
 
 // SparseEncodeDeviceNone sets device to None.
-func SparseEncodeDeviceNone() Option {
-	return With("device", None())
-}
+func SparseEncodeDeviceNone() Option { return With("device", None()) }
 
 var fnJohnsonLindenstraussMinDim = &function{path: "johnson_lindenstrauss_min_dim"}
 
@@ -3641,14 +2677,10 @@ func JohnsonLindenstraussMinDim(opts ...Option) (Outputs, error) {
 }
 
 // JohnsonLindenstraussMinDimNSamples sets n_samples (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of samples, greater than zero. Required.
-func JohnsonLindenstraussMinDimNSamples(v Value) Option {
-	return With("n_samples", v)
-}
+func JohnsonLindenstraussMinDimNSamples(v Value) Option { return With("n_samples", v) }
 
 // JohnsonLindenstraussMinDimEps sets eps (float|int|bool: give a Value, such as Int, Float, Str, Dict or None): Maximum distortion, strictly between 0 and 1. Default: 0.1.
-func JohnsonLindenstraussMinDimEps(v Value) Option {
-	return With("eps", v)
-}
+func JohnsonLindenstraussMinDimEps(v Value) Option { return With("eps", v) }
 
 var fnEnsembleCatboostAutoLearningRate = &function{path: "ensemble.catboost_auto_learning_rate"}
 
@@ -3660,19 +2692,13 @@ func EnsembleCatboostAutoLearningRate(opts ...Option) (Outputs, error) {
 }
 
 // EnsembleCatboostAutoLearningRateLoss sets loss: Loss name, for example 'Logloss'. Required.
-func EnsembleCatboostAutoLearningRateLoss(v string) Option {
-	return With("loss", Str(v))
-}
+func EnsembleCatboostAutoLearningRateLoss(v string) Option { return With("loss", Str(v)) }
 
 // EnsembleCatboostAutoLearningRateNRows sets n_rows (int|float: give a Value, such as Int, Float, Str, Dict or None): Number of training rows. Required.
-func EnsembleCatboostAutoLearningRateNRows(v Value) Option {
-	return With("n_rows", v)
-}
+func EnsembleCatboostAutoLearningRateNRows(v Value) Option { return With("n_rows", v) }
 
 // EnsembleCatboostAutoLearningRateIterations sets iterations (int|float: give a Value, such as Int, Float, Str, Dict or None): Number of boosting iterations (n_estimators). Required.
-func EnsembleCatboostAutoLearningRateIterations(v Value) Option {
-	return With("iterations", v)
-}
+func EnsembleCatboostAutoLearningRateIterations(v Value) Option { return With("iterations", v) }
 
 // EnsembleCatboostAutoLearningRateUseBestModel sets use_best_model: Whether the fit keeps the best iteration on an evaluation set. Required.
 func EnsembleCatboostAutoLearningRateUseBestModel(v bool) Option {
@@ -3685,9 +2711,7 @@ func EnsembleCatboostAutoLearningRateBoostFromAverage(v bool) Option {
 }
 
 // EnsembleCatboostAutoLearningRateTable sets table (dict|None: give a Value, such as Int, Float, Str, Dict or None): Coefficient table to use instead of the GPU learner's. Default: None.
-func EnsembleCatboostAutoLearningRateTable(v Value) Option {
-	return With("table", v)
-}
+func EnsembleCatboostAutoLearningRateTable(v Value) Option { return With("table", v) }
 
 var fnFftFft = &function{path: "fft.fft"}
 
@@ -3700,44 +2724,28 @@ func FftFft(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftFftN sets n: Length of the transform: a is cropped or zero-padded along axis to n; None is its length. Default: None.
-func FftFftN(v int64) Option {
-	return With("n", Int(v))
-}
+func FftFftN(v int64) Option { return With("n", Int(v)) }
 
 // FftFftNNone sets n to None.
-func FftFftNNone() Option {
-	return With("n", None())
-}
+func FftFftNNone() Option { return With("n", None()) }
 
 // FftFftAxis sets axis: Axis to transform (negative counts from the last). Default: -1.
-func FftFftAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func FftFftAxis(v int64) Option { return With("axis", Int(v)) }
 
 // FftFftNorm sets norm: Scaling: 'backward' (None) does not scale the forward transform, 'ortho' scales by 1/sqrt(n), 'forward' by 1/n. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftFftNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftFftNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftFftNormNone sets norm to None.
-func FftFftNormNone() Option {
-	return With("norm", None())
-}
+func FftFftNormNone() Option { return With("norm", None()) }
 
 // FftFftDevice sets device: Where the computation runs: None uses this library's column; another column is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
-func FftFftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftFftDevice(v string) Option { return With("device", Str(v)) }
 
 // FftFftDeviceNone sets device to None.
-func FftFftDeviceNone() Option {
-	return With("device", None())
-}
+func FftFftDeviceNone() Option { return With("device", None()) }
 
 // FftFftPairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftFftPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftFftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftIfft = &function{path: "fft.ifft"}
 
@@ -3750,44 +2758,28 @@ func FftIfft(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftIfftN sets n: Length of the transform; None is a's length along axis. Default: None.
-func FftIfftN(v int64) Option {
-	return With("n", Int(v))
-}
+func FftIfftN(v int64) Option { return With("n", Int(v)) }
 
 // FftIfftNNone sets n to None.
-func FftIfftNNone() Option {
-	return With("n", None())
-}
+func FftIfftNNone() Option { return With("n", None()) }
 
 // FftIfftAxis sets axis: Axis to transform. Default: -1.
-func FftIfftAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func FftIfftAxis(v int64) Option { return With("axis", Int(v)) }
 
 // FftIfftNorm sets norm: Scaling: 'backward' (None) scales the inverse by 1/n, 'ortho' by 1/sqrt(n), 'forward' not at all. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftIfftNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftIfftNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftIfftNormNone sets norm to None.
-func FftIfftNormNone() Option {
-	return With("norm", None())
-}
+func FftIfftNormNone() Option { return With("norm", None()) }
 
 // FftIfftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftIfftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftIfftDevice(v string) Option { return With("device", Str(v)) }
 
 // FftIfftDeviceNone sets device to None.
-func FftIfftDeviceNone() Option {
-	return With("device", None())
-}
+func FftIfftDeviceNone() Option { return With("device", None()) }
 
 // FftIfftPairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftIfftPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftIfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftRfft = &function{path: "fft.rfft"}
 
@@ -3800,44 +2792,28 @@ func FftRfft(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftRfftN sets n: Number of real points transformed; None is a's length along axis. Default: None.
-func FftRfftN(v int64) Option {
-	return With("n", Int(v))
-}
+func FftRfftN(v int64) Option { return With("n", Int(v)) }
 
 // FftRfftNNone sets n to None.
-func FftRfftNNone() Option {
-	return With("n", None())
-}
+func FftRfftNNone() Option { return With("n", None()) }
 
 // FftRfftAxis sets axis: Axis to transform. Default: -1.
-func FftRfftAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func FftRfftAxis(v int64) Option { return With("axis", Int(v)) }
 
 // FftRfftNorm sets norm: Scaling, as for fft. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftRfftNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftRfftNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftRfftNormNone sets norm to None.
-func FftRfftNormNone() Option {
-	return With("norm", None())
-}
+func FftRfftNormNone() Option { return With("norm", None()) }
 
 // FftRfftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftRfftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftRfftDevice(v string) Option { return With("device", Str(v)) }
 
 // FftRfftDeviceNone sets device to None.
-func FftRfftDeviceNone() Option {
-	return With("device", None())
-}
+func FftRfftDeviceNone() Option { return With("device", None()) }
 
 // FftRfftPairs sets pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64. Default: False.
-func FftRfftPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftRfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftIrfft = &function{path: "fft.irfft"}
 
@@ -3850,44 +2826,28 @@ func FftIrfft(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftIrfftN sets n: Length of the real output; None is 2 (m - 1). Default: None.
-func FftIrfftN(v int64) Option {
-	return With("n", Int(v))
-}
+func FftIrfftN(v int64) Option { return With("n", Int(v)) }
 
 // FftIrfftNNone sets n to None.
-func FftIrfftNNone() Option {
-	return With("n", None())
-}
+func FftIrfftNNone() Option { return With("n", None()) }
 
 // FftIrfftAxis sets axis: Axis to transform. Default: -1.
-func FftIrfftAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func FftIrfftAxis(v int64) Option { return With("axis", Int(v)) }
 
 // FftIrfftNorm sets norm: Scaling: 'backward' (None) scales by 1/n. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftIrfftNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftIrfftNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftIrfftNormNone sets norm to None.
-func FftIrfftNormNone() Option {
-	return With("norm", None())
-}
+func FftIrfftNormNone() Option { return With("norm", None()) }
 
 // FftIrfftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftIrfftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftIrfftDevice(v string) Option { return With("device", Str(v)) }
 
 // FftIrfftDeviceNone sets device to None.
-func FftIrfftDeviceNone() Option {
-	return With("device", None())
-}
+func FftIrfftDeviceNone() Option { return With("device", None()) }
 
 // FftIrfftPairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftIrfftPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftIrfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftHfft = &function{path: "fft.hfft"}
 
@@ -3900,44 +2860,28 @@ func FftHfft(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftHfftN sets n: Length of the real output; None is 2 (m - 1). Default: None.
-func FftHfftN(v int64) Option {
-	return With("n", Int(v))
-}
+func FftHfftN(v int64) Option { return With("n", Int(v)) }
 
 // FftHfftNNone sets n to None.
-func FftHfftNNone() Option {
-	return With("n", None())
-}
+func FftHfftNNone() Option { return With("n", None()) }
 
 // FftHfftAxis sets axis: Axis to transform. Default: -1.
-func FftHfftAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func FftHfftAxis(v int64) Option { return With("axis", Int(v)) }
 
 // FftHfftNorm sets norm: Scaling: the default 'backward' does not scale. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftHfftNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftHfftNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftHfftNormNone sets norm to None.
-func FftHfftNormNone() Option {
-	return With("norm", None())
-}
+func FftHfftNormNone() Option { return With("norm", None()) }
 
 // FftHfftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftHfftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftHfftDevice(v string) Option { return With("device", Str(v)) }
 
 // FftHfftDeviceNone sets device to None.
-func FftHfftDeviceNone() Option {
-	return With("device", None())
-}
+func FftHfftDeviceNone() Option { return With("device", None()) }
 
 // FftHfftPairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftHfftPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftHfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftIhfft = &function{path: "fft.ihfft"}
 
@@ -3950,44 +2894,28 @@ func FftIhfft(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftIhfftN sets n: Number of real points transformed; None is a's length along axis. Default: None.
-func FftIhfftN(v int64) Option {
-	return With("n", Int(v))
-}
+func FftIhfftN(v int64) Option { return With("n", Int(v)) }
 
 // FftIhfftNNone sets n to None.
-func FftIhfftNNone() Option {
-	return With("n", None())
-}
+func FftIhfftNNone() Option { return With("n", None()) }
 
 // FftIhfftAxis sets axis: Axis to transform. Default: -1.
-func FftIhfftAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func FftIhfftAxis(v int64) Option { return With("axis", Int(v)) }
 
 // FftIhfftNorm sets norm: Scaling: the default 'backward' scales by 1/n. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftIhfftNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftIhfftNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftIhfftNormNone sets norm to None.
-func FftIhfftNormNone() Option {
-	return With("norm", None())
-}
+func FftIhfftNormNone() Option { return With("norm", None()) }
 
 // FftIhfftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftIhfftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftIhfftDevice(v string) Option { return With("device", Str(v)) }
 
 // FftIhfftDeviceNone sets device to None.
-func FftIhfftDeviceNone() Option {
-	return With("device", None())
-}
+func FftIhfftDeviceNone() Option { return With("device", None()) }
 
 // FftIhfftPairs sets pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64. Default: False.
-func FftIhfftPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftIhfftPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftFftn = &function{path: "fft.fftn"}
 
@@ -4000,39 +2928,25 @@ func FftFftn(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftFftnS sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the transform along axes (-1 keeps the input's); None is the input's lengths. Default: None.
-func FftFftnS(v Value) Option {
-	return With("s", v)
-}
+func FftFftnS(v Value) Option { return With("s", v) }
 
 // FftFftnAxes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; None is the last len(s) axes, or every axis without s. An axis named twice is transformed twice. Default: None.
-func FftFftnAxes(v Value) Option {
-	return With("axes", v)
-}
+func FftFftnAxes(v Value) Option { return With("axes", v) }
 
 // FftFftnNorm sets norm: Scaling over the product of the transformed lengths. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftFftnNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftFftnNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftFftnNormNone sets norm to None.
-func FftFftnNormNone() Option {
-	return With("norm", None())
-}
+func FftFftnNormNone() Option { return With("norm", None()) }
 
 // FftFftnDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftFftnDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftFftnDevice(v string) Option { return With("device", Str(v)) }
 
 // FftFftnDeviceNone sets device to None.
-func FftFftnDeviceNone() Option {
-	return With("device", None())
-}
+func FftFftnDeviceNone() Option { return With("device", None()) }
 
 // FftFftnPairs sets pairs: True: a is complex, its last axis of 2 holding (re, im) (that axis is not counted by axes). Default: False.
-func FftFftnPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftFftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftIfftn = &function{path: "fft.ifftn"}
 
@@ -4045,39 +2959,25 @@ func FftIfftn(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftIfftnS sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths along axes, as for fftn. Default: None.
-func FftIfftnS(v Value) Option {
-	return With("s", v)
-}
+func FftIfftnS(v Value) Option { return With("s", v) }
 
 // FftIfftnAxes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform, as for fftn. Default: None.
-func FftIfftnAxes(v Value) Option {
-	return With("axes", v)
-}
+func FftIfftnAxes(v Value) Option { return With("axes", v) }
 
 // FftIfftnNorm sets norm: Scaling over the product of the transformed lengths. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftIfftnNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftIfftnNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftIfftnNormNone sets norm to None.
-func FftIfftnNormNone() Option {
-	return With("norm", None())
-}
+func FftIfftnNormNone() Option { return With("norm", None()) }
 
 // FftIfftnDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftIfftnDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftIfftnDevice(v string) Option { return With("device", Str(v)) }
 
 // FftIfftnDeviceNone sets device to None.
-func FftIfftnDeviceNone() Option {
-	return With("device", None())
-}
+func FftIfftnDeviceNone() Option { return With("device", None()) }
 
 // FftIfftnPairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftIfftnPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftIfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftRfftn = &function{path: "fft.rfftn"}
 
@@ -4090,39 +2990,25 @@ func FftRfftn(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftRfftnS sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths along axes, as for fftn. Default: None.
-func FftRfftnS(v Value) Option {
-	return With("s", v)
-}
+func FftRfftnS(v Value) Option { return With("s", v) }
 
 // FftRfftnAxes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform, as for fftn; the last one is transformed as by rfft. Default: None.
-func FftRfftnAxes(v Value) Option {
-	return With("axes", v)
-}
+func FftRfftnAxes(v Value) Option { return With("axes", v) }
 
 // FftRfftnNorm sets norm: Scaling over the product of the transformed lengths. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftRfftnNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftRfftnNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftRfftnNormNone sets norm to None.
-func FftRfftnNormNone() Option {
-	return With("norm", None())
-}
+func FftRfftnNormNone() Option { return With("norm", None()) }
 
 // FftRfftnDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftRfftnDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftRfftnDevice(v string) Option { return With("device", Str(v)) }
 
 // FftRfftnDeviceNone sets device to None.
-func FftRfftnDeviceNone() Option {
-	return With("device", None())
-}
+func FftRfftnDeviceNone() Option { return With("device", None()) }
 
 // FftRfftnPairs sets pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64. Default: False.
-func FftRfftnPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftRfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftIrfftn = &function{path: "fft.irfftn"}
 
@@ -4135,39 +3021,25 @@ func FftIrfftn(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftIrfftnS sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the real output along axes. Default: None.
-func FftIrfftnS(v Value) Option {
-	return With("s", v)
-}
+func FftIrfftnS(v Value) Option { return With("s", v) }
 
 // FftIrfftnAxes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform, as for fftn; the last one is transformed as by irfft. Default: None.
-func FftIrfftnAxes(v Value) Option {
-	return With("axes", v)
-}
+func FftIrfftnAxes(v Value) Option { return With("axes", v) }
 
 // FftIrfftnNorm sets norm: Scaling over the product of the transformed lengths. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftIrfftnNorm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftIrfftnNorm(v string) Option { return With("norm", Str(v)) }
 
 // FftIrfftnNormNone sets norm to None.
-func FftIrfftnNormNone() Option {
-	return With("norm", None())
-}
+func FftIrfftnNormNone() Option { return With("norm", None()) }
 
 // FftIrfftnDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftIrfftnDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftIrfftnDevice(v string) Option { return With("device", Str(v)) }
 
 // FftIrfftnDeviceNone sets device to None.
-func FftIrfftnDeviceNone() Option {
-	return With("device", None())
-}
+func FftIrfftnDeviceNone() Option { return With("device", None()) }
 
 // FftIrfftnPairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftIrfftnPairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftIrfftnPairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftFft2 = &function{path: "fft.fft2"}
 
@@ -4180,39 +3052,25 @@ func FftFft2(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftFft2S sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths along axes, as for fftn. Default: None.
-func FftFft2S(v Value) Option {
-	return With("s", v)
-}
+func FftFft2S(v Value) Option { return With("s", v) }
 
 // FftFft2Axes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; (-2, -1) by default, None every axis. Default: (-2, -1).
-func FftFft2Axes(v Value) Option {
-	return With("axes", v)
-}
+func FftFft2Axes(v Value) Option { return With("axes", v) }
 
 // FftFft2Norm sets norm: Scaling over the product of the transformed lengths. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftFft2Norm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftFft2Norm(v string) Option { return With("norm", Str(v)) }
 
 // FftFft2NormNone sets norm to None.
-func FftFft2NormNone() Option {
-	return With("norm", None())
-}
+func FftFft2NormNone() Option { return With("norm", None()) }
 
 // FftFft2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftFft2Device(v string) Option {
-	return With("device", Str(v))
-}
+func FftFft2Device(v string) Option { return With("device", Str(v)) }
 
 // FftFft2DeviceNone sets device to None.
-func FftFft2DeviceNone() Option {
-	return With("device", None())
-}
+func FftFft2DeviceNone() Option { return With("device", None()) }
 
 // FftFft2Pairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftFft2Pairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftFft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftIfft2 = &function{path: "fft.ifft2"}
 
@@ -4225,39 +3083,25 @@ func FftIfft2(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftIfft2S sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths along axes. Default: None.
-func FftIfft2S(v Value) Option {
-	return With("s", v)
-}
+func FftIfft2S(v Value) Option { return With("s", v) }
 
 // FftIfft2Axes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; (-2, -1) by default. Default: (-2, -1).
-func FftIfft2Axes(v Value) Option {
-	return With("axes", v)
-}
+func FftIfft2Axes(v Value) Option { return With("axes", v) }
 
 // FftIfft2Norm sets norm: Scaling over the product of the transformed lengths. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftIfft2Norm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftIfft2Norm(v string) Option { return With("norm", Str(v)) }
 
 // FftIfft2NormNone sets norm to None.
-func FftIfft2NormNone() Option {
-	return With("norm", None())
-}
+func FftIfft2NormNone() Option { return With("norm", None()) }
 
 // FftIfft2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftIfft2Device(v string) Option {
-	return With("device", Str(v))
-}
+func FftIfft2Device(v string) Option { return With("device", Str(v)) }
 
 // FftIfft2DeviceNone sets device to None.
-func FftIfft2DeviceNone() Option {
-	return With("device", None())
-}
+func FftIfft2DeviceNone() Option { return With("device", None()) }
 
 // FftIfft2Pairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftIfft2Pairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftIfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftRfft2 = &function{path: "fft.rfft2"}
 
@@ -4270,39 +3114,25 @@ func FftRfft2(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftRfft2S sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths along axes. Default: None.
-func FftRfft2S(v Value) Option {
-	return With("s", v)
-}
+func FftRfft2S(v Value) Option { return With("s", v) }
 
 // FftRfft2Axes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; (-2, -1) by default. Default: (-2, -1).
-func FftRfft2Axes(v Value) Option {
-	return With("axes", v)
-}
+func FftRfft2Axes(v Value) Option { return With("axes", v) }
 
 // FftRfft2Norm sets norm: Scaling over the product of the transformed lengths. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftRfft2Norm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftRfft2Norm(v string) Option { return With("norm", Str(v)) }
 
 // FftRfft2NormNone sets norm to None.
-func FftRfft2NormNone() Option {
-	return With("norm", None())
-}
+func FftRfft2NormNone() Option { return With("norm", None()) }
 
 // FftRfft2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftRfft2Device(v string) Option {
-	return With("device", Str(v))
-}
+func FftRfft2Device(v string) Option { return With("device", Str(v)) }
 
 // FftRfft2DeviceNone sets device to None.
-func FftRfft2DeviceNone() Option {
-	return With("device", None())
-}
+func FftRfft2DeviceNone() Option { return With("device", None()) }
 
 // FftRfft2Pairs sets pairs: True: the complex result is float32 with a last axis of 2 (re, im) (and out is float32 of that shape); False: complex64. Default: False.
-func FftRfft2Pairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftRfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftIrfft2 = &function{path: "fft.irfft2"}
 
@@ -4315,39 +3145,25 @@ func FftIrfft2(a Array, out Array, opts ...Option) (Outputs, error) {
 }
 
 // FftIrfft2S sets s (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Lengths of the real output along axes. Default: None.
-func FftIrfft2S(v Value) Option {
-	return With("s", v)
-}
+func FftIrfft2S(v Value) Option { return With("s", v) }
 
 // FftIrfft2Axes sets axes (tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to transform; (-2, -1) by default. Default: (-2, -1).
-func FftIrfft2Axes(v Value) Option {
-	return With("axes", v)
-}
+func FftIrfft2Axes(v Value) Option { return With("axes", v) }
 
 // FftIrfft2Norm sets norm: Scaling over the product of the transformed lengths. One of 'backward', 'ortho', 'forward'. Default: None.
-func FftIrfft2Norm(v string) Option {
-	return With("norm", Str(v))
-}
+func FftIrfft2Norm(v string) Option { return With("norm", Str(v)) }
 
 // FftIrfft2NormNone sets norm to None.
-func FftIrfft2NormNone() Option {
-	return With("norm", None())
-}
+func FftIrfft2NormNone() Option { return With("norm", None()) }
 
 // FftIrfft2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftIrfft2Device(v string) Option {
-	return With("device", Str(v))
-}
+func FftIrfft2Device(v string) Option { return With("device", Str(v)) }
 
 // FftIrfft2DeviceNone sets device to None.
-func FftIrfft2DeviceNone() Option {
-	return With("device", None())
-}
+func FftIrfft2DeviceNone() Option { return With("device", None()) }
 
 // FftIrfft2Pairs sets pairs: True: a is complex, its last axis of 2 holding (re, im). Default: False.
-func FftIrfft2Pairs(v bool) Option {
-	return With("pairs", Bool(v))
-}
+func FftIrfft2Pairs(v bool) Option { return With("pairs", Bool(v)) }
 
 var fnFftFftfreq = &function{path: "fft.fftfreq"}
 
@@ -4359,24 +3175,16 @@ func FftFftfreq(opts ...Option) (Outputs, error) {
 }
 
 // FftFftfreqN sets n: Window length, 1 .. 2**30. Required.
-func FftFftfreqN(v int64) Option {
-	return With("n", Int(v))
-}
+func FftFftfreqN(v int64) Option { return With("n", Int(v)) }
 
 // FftFftfreqD sets d: Sample spacing (not zero). Default: 1.0.
-func FftFftfreqD(v float64) Option {
-	return With("d", Float(v))
-}
+func FftFftfreqD(v float64) Option { return With("d", Float(v)) }
 
 // FftFftfreqDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftFftfreqDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftFftfreqDevice(v string) Option { return With("device", Str(v)) }
 
 // FftFftfreqDeviceNone sets device to None.
-func FftFftfreqDeviceNone() Option {
-	return With("device", None())
-}
+func FftFftfreqDeviceNone() Option { return With("device", None()) }
 
 var fnFftRfftfreq = &function{path: "fft.rfftfreq"}
 
@@ -4388,24 +3196,16 @@ func FftRfftfreq(opts ...Option) (Outputs, error) {
 }
 
 // FftRfftfreqN sets n: Window length, 1 .. 2**30. Required.
-func FftRfftfreqN(v int64) Option {
-	return With("n", Int(v))
-}
+func FftRfftfreqN(v int64) Option { return With("n", Int(v)) }
 
 // FftRfftfreqD sets d: Sample spacing (not zero). Default: 1.0.
-func FftRfftfreqD(v float64) Option {
-	return With("d", Float(v))
-}
+func FftRfftfreqD(v float64) Option { return With("d", Float(v)) }
 
 // FftRfftfreqDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftRfftfreqDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftRfftfreqDevice(v string) Option { return With("device", Str(v)) }
 
 // FftRfftfreqDeviceNone sets device to None.
-func FftRfftfreqDeviceNone() Option {
-	return With("device", None())
-}
+func FftRfftfreqDeviceNone() Option { return With("device", None()) }
 
 var fnFftFftshift = &function{path: "fft.fftshift"}
 
@@ -4418,19 +3218,13 @@ func FftFftshift(x Array, opts ...Option) (Outputs, error) {
 }
 
 // FftFftshiftAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to shift, by len // 2 each: one int, a sequence, or None for every axis. Default: None.
-func FftFftshiftAxes(v Value) Option {
-	return With("axes", v)
-}
+func FftFftshiftAxes(v Value) Option { return With("axes", v) }
 
 // FftFftshiftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftFftshiftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftFftshiftDevice(v string) Option { return With("device", Str(v)) }
 
 // FftFftshiftDeviceNone sets device to None.
-func FftFftshiftDeviceNone() Option {
-	return With("device", None())
-}
+func FftFftshiftDeviceNone() Option { return With("device", None()) }
 
 var fnFftIfftshift = &function{path: "fft.ifftshift"}
 
@@ -4443,19 +3237,13 @@ func FftIfftshift(x Array, opts ...Option) (Outputs, error) {
 }
 
 // FftIfftshiftAxes sets axes (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Axes to shift: one int, a sequence, or None for every axis. Default: None.
-func FftIfftshiftAxes(v Value) Option {
-	return With("axes", v)
-}
+func FftIfftshiftAxes(v Value) Option { return With("axes", v) }
 
 // FftIfftshiftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FftIfftshiftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FftIfftshiftDevice(v string) Option { return With("device", Str(v)) }
 
 // FftIfftshiftDeviceNone sets device to None.
-func FftIfftshiftDeviceNone() Option {
-	return With("device", None())
-}
+func FftIfftshiftDeviceNone() Option { return With("device", None()) }
 
 var fnVarioEstimate = &function{path: "vario_estimate"}
 
@@ -4468,109 +3256,67 @@ func VarioEstimate(pos Array, field Array, binEdges Array, direction Array, angl
 }
 
 // VarioEstimateSamplingSize sets sampling_size: Random subsampling is not available; must be None. Default: None.
-func VarioEstimateSamplingSize(v int64) Option {
-	return With("sampling_size", Int(v))
-}
+func VarioEstimateSamplingSize(v int64) Option { return With("sampling_size", Int(v)) }
 
 // VarioEstimateSamplingSizeNone sets sampling_size to None.
-func VarioEstimateSamplingSizeNone() Option {
-	return With("sampling_size", None())
-}
+func VarioEstimateSamplingSizeNone() Option { return With("sampling_size", None()) }
 
 // VarioEstimateSamplingSeed sets sampling_seed: Accepted and not used. Default: None.
-func VarioEstimateSamplingSeed(v int64) Option {
-	return With("sampling_seed", Int(v))
-}
+func VarioEstimateSamplingSeed(v int64) Option { return With("sampling_seed", Int(v)) }
 
 // VarioEstimateSamplingSeedNone sets sampling_seed to None.
-func VarioEstimateSamplingSeedNone() Option {
-	return With("sampling_seed", None())
-}
+func VarioEstimateSamplingSeedNone() Option { return With("sampling_seed", None()) }
 
 // VarioEstimateEstimator sets estimator: 'matheron' (half the mean squared difference) or 'cressie' (Cressie-Hawkins). One of 'matheron', 'cressie'. Default: 'matheron'.
-func VarioEstimateEstimator(v string) Option {
-	return With("estimator", Str(v))
-}
+func VarioEstimateEstimator(v string) Option { return With("estimator", Str(v)) }
 
 // VarioEstimateLatlon sets latlon: Must be False. Default: False.
-func VarioEstimateLatlon(v bool) Option {
-	return With("latlon", Bool(v))
-}
+func VarioEstimateLatlon(v bool) Option { return With("latlon", Bool(v)) }
 
 // VarioEstimateLatlonNone sets latlon to None.
-func VarioEstimateLatlonNone() Option {
-	return With("latlon", None())
-}
+func VarioEstimateLatlonNone() Option { return With("latlon", None()) }
 
 // VarioEstimateAnglesTol sets angles_tol (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest angle between a pair and a direction. Default: 0.39269908169872414.
-func VarioEstimateAnglesTol(v Value) Option {
-	return With("angles_tol", v)
-}
+func VarioEstimateAnglesTol(v Value) Option { return With("angles_tol", v) }
 
 // VarioEstimateBandwidth sets bandwidth (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest distance of a pair from the direction's axis; None: none. Default: None.
-func VarioEstimateBandwidth(v Value) Option {
-	return With("bandwidth", v)
-}
+func VarioEstimateBandwidth(v Value) Option { return With("bandwidth", v) }
 
 // VarioEstimateNoData sets no_data (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Must be NaN; non-finite field values are refused. Default: nan.
-func VarioEstimateNoData(v Value) Option {
-	return With("no_data", v)
-}
+func VarioEstimateNoData(v Value) Option { return With("no_data", v) }
 
 // VarioEstimateMask sets mask: Not available; must be None. Default: None.
-func VarioEstimateMask(v *Matrix[float64]) Option {
-	return With("mask", MatrixValue(v))
-}
+func VarioEstimateMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
 
 // VarioEstimateMaskNone sets mask to None.
-func VarioEstimateMaskNone() Option {
-	return With("mask", None())
-}
+func VarioEstimateMaskNone() Option { return With("mask", None()) }
 
 // VarioEstimateMeshType sets mesh_type: Only 'unstructured'. Default: 'unstructured'.
-func VarioEstimateMeshType(v string) Option {
-	return With("mesh_type", Str(v))
-}
+func VarioEstimateMeshType(v string) Option { return With("mesh_type", Str(v)) }
 
 // VarioEstimateReturnCounts sets return_counts: Also return the number of pairs in each bin. Default: False.
-func VarioEstimateReturnCounts(v bool) Option {
-	return With("return_counts", Bool(v))
-}
+func VarioEstimateReturnCounts(v bool) Option { return With("return_counts", Bool(v)) }
 
 // VarioEstimateMean sets mean (float|array|None: give a Value, such as Int, Float, Str, Dict or None): Not available; must be None. Default: None.
-func VarioEstimateMean(v Value) Option {
-	return With("mean", v)
-}
+func VarioEstimateMean(v Value) Option { return With("mean", v) }
 
 // VarioEstimateNormalizer sets normalizer: Not available; must be None. Default: None.
-func VarioEstimateNormalizer(v string) Option {
-	return With("normalizer", Str(v))
-}
+func VarioEstimateNormalizer(v string) Option { return With("normalizer", Str(v)) }
 
 // VarioEstimateNormalizerNone sets normalizer to None.
-func VarioEstimateNormalizerNone() Option {
-	return With("normalizer", None())
-}
+func VarioEstimateNormalizerNone() Option { return With("normalizer", None()) }
 
 // VarioEstimateTrend sets trend (float|array|None: give a Value, such as Int, Float, Str, Dict or None): Not available; must be None. Default: None.
-func VarioEstimateTrend(v Value) Option {
-	return With("trend", v)
-}
+func VarioEstimateTrend(v Value) Option { return With("trend", v) }
 
 // VarioEstimateFitNormalizer sets fit_normalizer: Must be False. Default: False.
-func VarioEstimateFitNormalizer(v bool) Option {
-	return With("fit_normalizer", Bool(v))
-}
+func VarioEstimateFitNormalizer(v bool) Option { return With("fit_normalizer", Bool(v)) }
 
 // VarioEstimateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func VarioEstimateDevice(v string) Option {
-	return With("device", Str(v))
-}
+func VarioEstimateDevice(v string) Option { return With("device", Str(v)) }
 
 // VarioEstimateDeviceNone sets device to None.
-func VarioEstimateDeviceNone() Option {
-	return With("device", None())
-}
+func VarioEstimateDeviceNone() Option { return With("device", None()) }
 
 var fnStandardBins = &function{path: "standard_bins"}
 
@@ -4583,49 +3329,31 @@ func StandardBins(pos Array, opts ...Option) (Outputs, error) {
 }
 
 // StandardBinsDim sets dim: Accepted for GSTools compatibility; the dimension is read from pos. Default: 2.
-func StandardBinsDim(v int64) Option {
-	return With("dim", Int(v))
-}
+func StandardBinsDim(v int64) Option { return With("dim", Int(v)) }
 
 // StandardBinsLatlon sets latlon: Must be False. Default: False.
-func StandardBinsLatlon(v bool) Option {
-	return With("latlon", Bool(v))
-}
+func StandardBinsLatlon(v bool) Option { return With("latlon", Bool(v)) }
 
 // StandardBinsMeshType sets mesh_type: Only 'unstructured'. Default: 'unstructured'.
-func StandardBinsMeshType(v string) Option {
-	return With("mesh_type", Str(v))
-}
+func StandardBinsMeshType(v string) Option { return With("mesh_type", Str(v)) }
 
 // StandardBinsFieldShape sets field_shape: Must be None. Default: None.
-func StandardBinsFieldShape(v ...float64) Option {
-	return With("field_shape", Numbers(v...))
-}
+func StandardBinsFieldShape(v ...float64) Option { return With("field_shape", Numbers(v...)) }
 
 // StandardBinsFieldShapeNone sets field_shape to None.
-func StandardBinsFieldShapeNone() Option {
-	return With("field_shape", None())
-}
+func StandardBinsFieldShapeNone() Option { return With("field_shape", None()) }
 
 // StandardBinsMaxDist sets max_dist (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest edge; None is a third of the diagonal of the points' bounding box. Default: None.
-func StandardBinsMaxDist(v Value) Option {
-	return With("max_dist", v)
-}
+func StandardBinsMaxDist(v Value) Option { return With("max_dist", v) }
 
 // StandardBinsBinNo sets bin_no (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) + 1). Default: None.
-func StandardBinsBinNo(v Value) Option {
-	return With("bin_no", v)
-}
+func StandardBinsBinNo(v Value) Option { return With("bin_no", v) }
 
 // StandardBinsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func StandardBinsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func StandardBinsDevice(v string) Option { return With("device", Str(v)) }
 
 // StandardBinsDeviceNone sets device to None.
-func StandardBinsDeviceNone() Option {
-	return With("device", None())
-}
+func StandardBinsDeviceNone() Option { return With("device", None()) }
 
 var fnConnectedComponents = &function{path: "connected_components"}
 
@@ -4638,39 +3366,25 @@ func ConnectedComponents(a Array, opts ...Option) (Outputs, error) {
 }
 
 // ConnectedComponentsDirected sets directed (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Whether the graph is directed (Python truthiness). Default: True.
-func ConnectedComponentsDirected(v Value) Option {
-	return With("directed", v)
-}
+func ConnectedComponentsDirected(v Value) Option { return With("directed", v) }
 
 // ConnectedComponentsConnection sets connection: 'weak' (direction ignored) or 'strong' (refused for a directed graph, NotImplementedError; equal to 'weak' on an undirected one). One of 'weak', 'strong'. Default: 'weak'.
-func ConnectedComponentsConnection(v string) Option {
-	return With("connection", Str(v))
-}
+func ConnectedComponentsConnection(v string) Option { return With("connection", Str(v)) }
 
 // ConnectedComponentsReturnLabels sets return_labels (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Also return each node's component label. Default: True.
-func ConnectedComponentsReturnLabels(v Value) Option {
-	return With("return_labels", v)
-}
+func ConnectedComponentsReturnLabels(v Value) Option { return With("return_labels", v) }
 
 // ConnectedComponentsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ConnectedComponentsNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ConnectedComponentsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ConnectedComponentsNumericModeNone sets numeric_mode to None.
-func ConnectedComponentsNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ConnectedComponentsNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ConnectedComponentsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConnectedComponentsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConnectedComponentsDevice(v string) Option { return With("device", Str(v)) }
 
 // ConnectedComponentsDeviceNone sets device to None.
-func ConnectedComponentsDeviceNone() Option {
-	return With("device", None())
-}
+func ConnectedComponentsDeviceNone() Option { return With("device", None()) }
 
 var fnSharedNeighborsGraph = &function{path: "shared_neighbors_graph"}
 
@@ -4683,29 +3397,19 @@ func SharedNeighborsGraph(knn Array, opts ...Option) (Outputs, error) {
 }
 
 // SharedNeighborsGraphPruneSnn sets prune_snn (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Smallest Jaccard index kept, in [0, 1] (Seurat's prune.SNN); float() of the value. Default: 0.06666666666666667.
-func SharedNeighborsGraphPruneSnn(v Value) Option {
-	return With("prune_snn", v)
-}
+func SharedNeighborsGraphPruneSnn(v Value) Option { return With("prune_snn", v) }
 
 // SharedNeighborsGraphNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func SharedNeighborsGraphNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func SharedNeighborsGraphNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // SharedNeighborsGraphNumericModeNone sets numeric_mode to None.
-func SharedNeighborsGraphNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func SharedNeighborsGraphNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // SharedNeighborsGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SharedNeighborsGraphDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SharedNeighborsGraphDevice(v string) Option { return With("device", Str(v)) }
 
 // SharedNeighborsGraphDeviceNone sets device to None.
-func SharedNeighborsGraphDeviceNone() Option {
-	return With("device", None())
-}
+func SharedNeighborsGraphDeviceNone() Option { return With("device", None()) }
 
 var fnTanimotoSimilarity = &function{path: "tanimoto_similarity"}
 
@@ -4718,24 +3422,16 @@ func TanimotoSimilarity(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // TanimotoSimilarityNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TanimotoSimilarityNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TanimotoSimilarityNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TanimotoSimilarityNumericModeNone sets numeric_mode to None.
-func TanimotoSimilarityNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TanimotoSimilarityNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TanimotoSimilarityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TanimotoSimilarityDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TanimotoSimilarityDevice(v string) Option { return With("device", Str(v)) }
 
 // TanimotoSimilarityDeviceNone sets device to None.
-func TanimotoSimilarityDeviceNone() Option {
-	return With("device", None())
-}
+func TanimotoSimilarityDeviceNone() Option { return With("device", None()) }
 
 var fnMinmaxSimilarity = &function{path: "minmax_similarity"}
 
@@ -4748,24 +3444,16 @@ func MinmaxSimilarity(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // MinmaxSimilarityNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MinmaxSimilarityNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MinmaxSimilarityNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MinmaxSimilarityNumericModeNone sets numeric_mode to None.
-func MinmaxSimilarityNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MinmaxSimilarityNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MinmaxSimilarityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MinmaxSimilarityDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MinmaxSimilarityDevice(v string) Option { return With("device", Str(v)) }
 
 // MinmaxSimilarityDeviceNone sets device to None.
-func MinmaxSimilarityDeviceNone() Option {
-	return With("device", None())
-}
+func MinmaxSimilarityDeviceNone() Option { return With("device", None()) }
 
 var fnFingerprintDistances = &function{path: "fingerprint_distances"}
 
@@ -4778,29 +3466,19 @@ func FingerprintDistances(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // FingerprintDistancesMetric sets metric: 'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive. One of 'tanimoto', 'jaccard', 'minmax'. Default: 'tanimoto'.
-func FingerprintDistancesMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func FingerprintDistancesMetric(v string) Option { return With("metric", Str(v)) }
 
 // FingerprintDistancesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func FingerprintDistancesNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func FingerprintDistancesNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // FingerprintDistancesNumericModeNone sets numeric_mode to None.
-func FingerprintDistancesNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func FingerprintDistancesNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // FingerprintDistancesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FingerprintDistancesDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FingerprintDistancesDevice(v string) Option { return With("device", Str(v)) }
 
 // FingerprintDistancesDeviceNone sets device to None.
-func FingerprintDistancesDeviceNone() Option {
-	return With("device", None())
-}
+func FingerprintDistancesDeviceNone() Option { return With("device", None()) }
 
 var fnFingerprintKneighbors = &function{path: "fingerprint_kneighbors"}
 
@@ -4813,39 +3491,25 @@ func FingerprintKneighbors(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // FingerprintKneighborsNNeighbors sets n_neighbors: Neighbors per query, in [1, the rows searched] (one fewer without Y). Default: 5.
-func FingerprintKneighborsNNeighbors(v int64) Option {
-	return With("n_neighbors", Int(v))
-}
+func FingerprintKneighborsNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
 
 // FingerprintKneighborsMetric sets metric: 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive. One of 'tanimoto', 'jaccard', 'minmax'. Default: 'tanimoto'.
-func FingerprintKneighborsMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func FingerprintKneighborsMetric(v string) Option { return With("metric", Str(v)) }
 
 // FingerprintKneighborsReturnDistance sets return_distance (bool|int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Return the distances as well as the indices. Default: True.
-func FingerprintKneighborsReturnDistance(v Value) Option {
-	return With("return_distance", v)
-}
+func FingerprintKneighborsReturnDistance(v Value) Option { return With("return_distance", v) }
 
 // FingerprintKneighborsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func FingerprintKneighborsNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func FingerprintKneighborsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // FingerprintKneighborsNumericModeNone sets numeric_mode to None.
-func FingerprintKneighborsNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func FingerprintKneighborsNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // FingerprintKneighborsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FingerprintKneighborsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FingerprintKneighborsDevice(v string) Option { return With("device", Str(v)) }
 
 // FingerprintKneighborsDeviceNone sets device to None.
-func FingerprintKneighborsDeviceNone() Option {
-	return With("device", None())
-}
+func FingerprintKneighborsDeviceNone() Option { return With("device", None()) }
 
 var fnFingerprintRadiusNeighborsGraph = &function{path: "fingerprint_radius_neighbors_graph"}
 
@@ -4858,14 +3522,10 @@ func FingerprintRadiusNeighborsGraph(x Array, y Array, opts ...Option) (Outputs,
 }
 
 // FingerprintRadiusNeighborsGraphRadius sets radius (float|int|bool|str: give a Value, such as Int, Float, Str, Dict or None): Largest distance kept (float() of the value); negative or NaN refused. Default: 0.3.
-func FingerprintRadiusNeighborsGraphRadius(v Value) Option {
-	return With("radius", v)
-}
+func FingerprintRadiusNeighborsGraphRadius(v Value) Option { return With("radius", v) }
 
 // FingerprintRadiusNeighborsGraphMetric sets metric: 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive. One of 'tanimoto', 'jaccard', 'minmax'. Default: 'tanimoto'.
-func FingerprintRadiusNeighborsGraphMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func FingerprintRadiusNeighborsGraphMetric(v string) Option { return With("metric", Str(v)) }
 
 // FingerprintRadiusNeighborsGraphNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func FingerprintRadiusNeighborsGraphNumericMode(v string) Option {
@@ -4873,19 +3533,13 @@ func FingerprintRadiusNeighborsGraphNumericMode(v string) Option {
 }
 
 // FingerprintRadiusNeighborsGraphNumericModeNone sets numeric_mode to None.
-func FingerprintRadiusNeighborsGraphNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func FingerprintRadiusNeighborsGraphNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // FingerprintRadiusNeighborsGraphDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FingerprintRadiusNeighborsGraphDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FingerprintRadiusNeighborsGraphDevice(v string) Option { return With("device", Str(v)) }
 
 // FingerprintRadiusNeighborsGraphDeviceNone sets device to None.
-func FingerprintRadiusNeighborsGraphDeviceNone() Option {
-	return With("device", None())
-}
+func FingerprintRadiusNeighborsGraphDeviceNone() Option { return With("device", None()) }
 
 var fnSpatialNeighbors = &function{path: "spatial_neighbors"}
 
@@ -4898,74 +3552,46 @@ func SpatialNeighbors(coords Array, opts ...Option) (Outputs, error) {
 }
 
 // SpatialNeighborsCoordType sets coord_type: None or 'generic' (an array carries no spatial image entry), or 'grid' for spot arrays. One of 'generic', 'grid'. Default: None.
-func SpatialNeighborsCoordType(v string) Option {
-	return With("coord_type", Str(v))
-}
+func SpatialNeighborsCoordType(v string) Option { return With("coord_type", Str(v)) }
 
 // SpatialNeighborsCoordTypeNone sets coord_type to None.
-func SpatialNeighborsCoordTypeNone() Option {
-	return With("coord_type", None())
-}
+func SpatialNeighborsCoordTypeNone() Option { return With("coord_type", None()) }
 
 // SpatialNeighborsNNeighs sets n_neighs: Neighbors per point of the kNN graph (grid: of the base graph), in [1, n_points - 1]. Default: 6.
-func SpatialNeighborsNNeighs(v int64) Option {
-	return With("n_neighs", Int(v))
-}
+func SpatialNeighborsNNeighs(v int64) Option { return With("n_neighs", Int(v)) }
 
 // SpatialNeighborsRadius sets radius (float|int|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): None, a radius (the radius graph), or a pair (low, high): the radius graph of high (or Delaunay) pruned to [low, high]; finite and not negative. Default: None.
-func SpatialNeighborsRadius(v Value) Option {
-	return With("radius", v)
-}
+func SpatialNeighborsRadius(v Value) Option { return With("radius", v) }
 
 // SpatialNeighborsDelaunay sets delaunay: Build the Delaunay graph (grid: the base graph of the rings). Default: False.
-func SpatialNeighborsDelaunay(v bool) Option {
-	return With("delaunay", Bool(v))
-}
+func SpatialNeighborsDelaunay(v bool) Option { return With("delaunay", Bool(v)) }
 
 // SpatialNeighborsNRings sets n_rings: Rings of a grid (at least 1); 1 for generic coordinates. Default: 1.
-func SpatialNeighborsNRings(v int64) Option {
-	return With("n_rings", Int(v))
-}
+func SpatialNeighborsNRings(v int64) Option { return With("n_rings", Int(v)) }
 
 // SpatialNeighborsPercentile sets percentile (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Remove the edges above this percentile of the stored distances, in [0, 100] (generic coordinates only). Default: None.
-func SpatialNeighborsPercentile(v Value) Option {
-	return With("percentile", v)
-}
+func SpatialNeighborsPercentile(v Value) Option { return With("percentile", v) }
 
 // SpatialNeighborsTransform sets transform: None, 'spectral' (a_ij / sqrt(c_i c_j)) or 'cosine' (cosine similarity of the rows). One of 'spectral', 'cosine'. Default: None.
-func SpatialNeighborsTransform(v string) Option {
-	return With("transform", Str(v))
-}
+func SpatialNeighborsTransform(v string) Option { return With("transform", Str(v)) }
 
 // SpatialNeighborsTransformNone sets transform to None.
-func SpatialNeighborsTransformNone() Option {
-	return With("transform", None())
-}
+func SpatialNeighborsTransformNone() Option { return With("transform", None()) }
 
 // SpatialNeighborsSetDiag sets set_diag: Store 1 on the diagonal of the connectivities. Default: False.
-func SpatialNeighborsSetDiag(v bool) Option {
-	return With("set_diag", Bool(v))
-}
+func SpatialNeighborsSetDiag(v bool) Option { return With("set_diag", Bool(v)) }
 
 // SpatialNeighborsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func SpatialNeighborsNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func SpatialNeighborsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // SpatialNeighborsNumericModeNone sets numeric_mode to None.
-func SpatialNeighborsNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func SpatialNeighborsNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // SpatialNeighborsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SpatialNeighborsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SpatialNeighborsDevice(v string) Option { return With("device", Str(v)) }
 
 // SpatialNeighborsDeviceNone sets device to None.
-func SpatialNeighborsDeviceNone() Option {
-	return With("device", None())
-}
+func SpatialNeighborsDeviceNone() Option { return With("device", None()) }
 
 var fnSpatialAutocorr = &function{path: "spatial_autocorr"}
 
@@ -4978,99 +3604,61 @@ func SpatialAutocorr(x Array, connectivities Array, genes Array, opts ...Option)
 }
 
 // SpatialAutocorrMode sets mode: 'moran' (Moran's I) or 'geary' (Geary's C). One of 'moran', 'geary'. Default: 'moran'.
-func SpatialAutocorrMode(v string) Option {
-	return With("mode", Str(v))
-}
+func SpatialAutocorrMode(v string) Option { return With("mode", Str(v)) }
 
 // SpatialAutocorrTransformation sets transformation: Divide each row's weights by the sum of their absolute values (Squidpy's). Default: True.
-func SpatialAutocorrTransformation(v bool) Option {
-	return With("transformation", Bool(v))
-}
+func SpatialAutocorrTransformation(v bool) Option { return With("transformation", Bool(v)) }
 
 // SpatialAutocorrNPerms sets n_perms: Permutations of the cells for the permutation p-values (at least 1); None: none. Default: None.
-func SpatialAutocorrNPerms(v int64) Option {
-	return With("n_perms", Int(v))
-}
+func SpatialAutocorrNPerms(v int64) Option { return With("n_perms", Int(v)) }
 
 // SpatialAutocorrNPermsNone sets n_perms to None.
-func SpatialAutocorrNPermsNone() Option {
-	return With("n_perms", None())
-}
+func SpatialAutocorrNPermsNone() Option { return With("n_perms", None()) }
 
 // SpatialAutocorrTwoTailed sets two_tailed: Double the normal-approximation p-values (Squidpy's). Default: False.
-func SpatialAutocorrTwoTailed(v bool) Option {
-	return With("two_tailed", Bool(v))
-}
+func SpatialAutocorrTwoTailed(v bool) Option { return With("two_tailed", Bool(v)) }
 
 // SpatialAutocorrCorrMethod sets corr_method: Multiple-testing correction added as <column>_<corr_method>; None adds none. One of 'fdr_bh', 'bonferroni'. Default: 'fdr_bh'.
-func SpatialAutocorrCorrMethod(v string) Option {
-	return With("corr_method", Str(v))
-}
+func SpatialAutocorrCorrMethod(v string) Option { return With("corr_method", Str(v)) }
 
 // SpatialAutocorrCorrMethodNone sets corr_method to None.
-func SpatialAutocorrCorrMethodNone() Option {
-	return With("corr_method", None())
-}
+func SpatialAutocorrCorrMethodNone() Option { return With("corr_method", None()) }
 
 // SpatialAutocorrSeed sets seed: Seed of the permutations (not negative); None is 0. Default: None.
-func SpatialAutocorrSeed(v int64) Option {
-	return With("seed", Int(v))
-}
+func SpatialAutocorrSeed(v int64) Option { return With("seed", Int(v)) }
 
 // SpatialAutocorrSeedNone sets seed to None.
-func SpatialAutocorrSeedNone() Option {
-	return With("seed", None())
-}
+func SpatialAutocorrSeedNone() Option { return With("seed", None()) }
 
 // SpatialAutocorrAlternative sets alternative: None: Squidpy's rule; a string tests that alternative for every p-value (not with two_tailed=True). One of 'two-sided', 'less', 'greater'. Default: None.
-func SpatialAutocorrAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func SpatialAutocorrAlternative(v string) Option { return With("alternative", Str(v)) }
 
 // SpatialAutocorrAlternativeNone sets alternative to None.
-func SpatialAutocorrAlternativeNone() Option {
-	return With("alternative", None())
-}
+func SpatialAutocorrAlternativeNone() Option { return With("alternative", None()) }
 
 // SpatialAutocorrNJobs sets n_jobs: Accepted for compatibility with Squidpy; no effect. Default: None.
-func SpatialAutocorrNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func SpatialAutocorrNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // SpatialAutocorrNJobsNone sets n_jobs to None.
-func SpatialAutocorrNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func SpatialAutocorrNJobsNone() Option { return With("n_jobs", None()) }
 
 // SpatialAutocorrBackend sets backend: Accepted for compatibility with Squidpy; no effect. Default: 'loky'.
-func SpatialAutocorrBackend(v string) Option {
-	return With("backend", Str(v))
-}
+func SpatialAutocorrBackend(v string) Option { return With("backend", Str(v)) }
 
 // SpatialAutocorrShowProgressBar sets show_progress_bar: Accepted for compatibility with Squidpy; nothing is shown. Default: True.
-func SpatialAutocorrShowProgressBar(v bool) Option {
-	return With("show_progress_bar", Bool(v))
-}
+func SpatialAutocorrShowProgressBar(v bool) Option { return With("show_progress_bar", Bool(v)) }
 
 // SpatialAutocorrNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func SpatialAutocorrNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func SpatialAutocorrNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // SpatialAutocorrNumericModeNone sets numeric_mode to None.
-func SpatialAutocorrNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func SpatialAutocorrNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // SpatialAutocorrDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SpatialAutocorrDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SpatialAutocorrDevice(v string) Option { return With("device", Str(v)) }
 
 // SpatialAutocorrDeviceNone sets device to None.
-func SpatialAutocorrDeviceNone() Option {
-	return With("device", None())
-}
+func SpatialAutocorrDeviceNone() Option { return With("device", None()) }
 
 var fnRipley = &function{path: "ripley"}
 
@@ -5083,89 +3671,55 @@ func Ripley(coords Array, clusters Array, support Array, opts ...Option) (Output
 }
 
 // RipleyMode sets mode: The function: 'F', 'G', 'K' or 'L'. One of 'F', 'G', 'L', 'K'. Default: 'F'.
-func RipleyMode(v string) Option {
-	return With("mode", Str(v))
-}
+func RipleyMode(v string) Option { return With("mode", Str(v)) }
 
 // RipleyMetric sets metric: Only 'euclidean'. One of 'euclidean'. Default: 'euclidean'.
-func RipleyMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func RipleyMetric(v string) Option { return With("metric", Str(v)) }
 
 // RipleyNNeigh sets n_neigh: Neighbours of each query point for 'F' and 'G'. Default: 2.
-func RipleyNNeigh(v int64) Option {
-	return With("n_neigh", Int(v))
-}
+func RipleyNNeigh(v int64) Option { return With("n_neigh", Int(v)) }
 
 // RipleyNSimulations sets n_simulations: Number of simulations. Default: 100.
-func RipleyNSimulations(v int64) Option {
-	return With("n_simulations", Int(v))
-}
+func RipleyNSimulations(v int64) Option { return With("n_simulations", Int(v)) }
 
 // RipleyNObservations sets n_observations: Random points per simulation (and of 'F""s sample). Default: 1000.
-func RipleyNObservations(v int64) Option {
-	return With("n_observations", Int(v))
-}
+func RipleyNObservations(v int64) Option { return With("n_observations", Int(v)) }
 
 // RipleyMaxDist sets max_dist (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Largest radius; None is sqrt(area / 2). Default: None.
-func RipleyMaxDist(v Value) Option {
-	return With("max_dist", v)
-}
+func RipleyMaxDist(v Value) Option { return With("max_dist", v) }
 
 // RipleyNSteps sets n_steps: Number of radii from 0 to max_dist (at least 2; not read with support). Default: 50.
-func RipleyNSteps(v int64) Option {
-	return With("n_steps", Int(v))
-}
+func RipleyNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
 // RipleySeed sets seed: Seed of the random points; None is 0. Default: None.
-func RipleySeed(v int64) Option {
-	return With("seed", Int(v))
-}
+func RipleySeed(v int64) Option { return With("seed", Int(v)) }
 
 // RipleySeedNone sets seed to None.
-func RipleySeedNone() Option {
-	return With("seed", None())
-}
+func RipleySeedNone() Option { return With("seed", None()) }
 
 // RipleyArea sets area (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Area of the intensity (positive); None is the window's area. Default: None.
-func RipleyArea(v Value) Option {
-	return With("area", v)
-}
+func RipleyArea(v Value) Option { return With("area", v) }
 
 // RipleyEdgeCorrection sets edge_correction: For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections. One of 'none', 'border', 'isotropic', 'translation'. Default: None.
-func RipleyEdgeCorrection(v string) Option {
-	return With("edge_correction", Str(v))
-}
+func RipleyEdgeCorrection(v string) Option { return With("edge_correction", Str(v)) }
 
 // RipleyEdgeCorrectionNone sets edge_correction to None.
-func RipleyEdgeCorrectionNone() Option {
-	return With("edge_correction", None())
-}
+func RipleyEdgeCorrectionNone() Option { return With("edge_correction", None()) }
 
 // RipleyWindow sets window (str|tuple|list|array|None: give a Value, such as Int, Float, Str, Dict or None): Study window: None or 'convex_hull' (the cells' convex hull), 'bbox', or (xmin, xmax, ymin, ymax). One of 'convex_hull', 'bbox'. Default: None.
-func RipleyWindow(v Value) Option {
-	return With("window", v)
-}
+func RipleyWindow(v Value) Option { return With("window", v) }
 
 // RipleyNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func RipleyNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func RipleyNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // RipleyNumericModeNone sets numeric_mode to None.
-func RipleyNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func RipleyNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // RipleyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RipleyDevice(v string) Option {
-	return With("device", Str(v))
-}
+func RipleyDevice(v string) Option { return With("device", Str(v)) }
 
 // RipleyDeviceNone sets device to None.
-func RipleyDeviceNone() Option {
-	return With("device", None())
-}
+func RipleyDeviceNone() Option { return With("device", None()) }
 
 var fnNhoodEnrichment = &function{path: "nhood_enrichment"}
 
@@ -5178,79 +3732,49 @@ func NhoodEnrichment(clusters Array, connectivities Array, libraries Array, opts
 }
 
 // NhoodEnrichmentNPerms sets n_perms: Number of permutations. Default: 1000.
-func NhoodEnrichmentNPerms(v int64) Option {
-	return With("n_perms", Int(v))
-}
+func NhoodEnrichmentNPerms(v int64) Option { return With("n_perms", Int(v)) }
 
 // NhoodEnrichmentNumbaParallel sets numba_parallel: Accepted for compatibility with Squidpy; no effect. Default: False.
-func NhoodEnrichmentNumbaParallel(v bool) Option {
-	return With("numba_parallel", Bool(v))
-}
+func NhoodEnrichmentNumbaParallel(v bool) Option { return With("numba_parallel", Bool(v)) }
 
 // NhoodEnrichmentSeed sets seed: Seed of the permutations; None is 0. Default: None.
-func NhoodEnrichmentSeed(v int64) Option {
-	return With("seed", Int(v))
-}
+func NhoodEnrichmentSeed(v int64) Option { return With("seed", Int(v)) }
 
 // NhoodEnrichmentSeedNone sets seed to None.
-func NhoodEnrichmentSeedNone() Option {
-	return With("seed", None())
-}
+func NhoodEnrichmentSeedNone() Option { return With("seed", None()) }
 
 // NhoodEnrichmentNJobs sets n_jobs: Accepted for compatibility with Squidpy; no effect. Default: None.
-func NhoodEnrichmentNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func NhoodEnrichmentNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // NhoodEnrichmentNJobsNone sets n_jobs to None.
-func NhoodEnrichmentNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func NhoodEnrichmentNJobsNone() Option { return With("n_jobs", None()) }
 
 // NhoodEnrichmentBackend sets backend: Accepted for compatibility with Squidpy; no effect. Default: 'loky'.
-func NhoodEnrichmentBackend(v string) Option {
-	return With("backend", Str(v))
-}
+func NhoodEnrichmentBackend(v string) Option { return With("backend", Str(v)) }
 
 // NhoodEnrichmentShowProgressBar sets show_progress_bar: Accepted for compatibility with Squidpy; nothing is shown. Default: True.
-func NhoodEnrichmentShowProgressBar(v bool) Option {
-	return With("show_progress_bar", Bool(v))
-}
+func NhoodEnrichmentShowProgressBar(v bool) Option { return With("show_progress_bar", Bool(v)) }
 
 // NhoodEnrichmentNormalization sets normalization: 'none' or 'total' (the same z-scores and counts); 'conditional' is refused. One of 'none', 'total', 'conditional'. Default: 'none'.
-func NhoodEnrichmentNormalization(v string) Option {
-	return With("normalization", Str(v))
-}
+func NhoodEnrichmentNormalization(v string) Option { return With("normalization", Str(v)) }
 
 // NhoodEnrichmentMinCellCount sets min_cell_count: Only 0 (every cluster kept). Default: 0.
-func NhoodEnrichmentMinCellCount(v int64) Option {
-	return With("min_cell_count", Int(v))
-}
+func NhoodEnrichmentMinCellCount(v int64) Option { return With("min_cell_count", Int(v)) }
 
 // NhoodEnrichmentHandleNan sets handle_nan: 'keep' (NaN where the permutations' deviation is 0) or 'zero'. One of 'keep', 'zero'. Default: 'keep'.
-func NhoodEnrichmentHandleNan(v string) Option {
-	return With("handle_nan", Str(v))
-}
+func NhoodEnrichmentHandleNan(v string) Option { return With("handle_nan", Str(v)) }
 
 // NhoodEnrichmentNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func NhoodEnrichmentNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func NhoodEnrichmentNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // NhoodEnrichmentNumericModeNone sets numeric_mode to None.
-func NhoodEnrichmentNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func NhoodEnrichmentNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // NhoodEnrichmentDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NhoodEnrichmentDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NhoodEnrichmentDevice(v string) Option { return With("device", Str(v)) }
 
 // NhoodEnrichmentDeviceNone sets device to None.
-func NhoodEnrichmentDeviceNone() Option {
-	return With("device", None())
-}
+func NhoodEnrichmentDeviceNone() Option { return With("device", None()) }
 
 var fnCoOccurrence = &function{path: "co_occurrence"}
 
@@ -5263,59 +3787,37 @@ func CoOccurrence(coords Array, clusters Array, opts ...Option) (Outputs, error)
 }
 
 // CoOccurrenceInterval sets interval (int|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Number of thresholds (an int, at least 2) or the thresholds themselves (at least two values, sorted first). Default: 50.
-func CoOccurrenceInterval(v Value) Option {
-	return With("interval", v)
-}
+func CoOccurrenceInterval(v Value) Option { return With("interval", v) }
 
 // CoOccurrenceNSplits sets n_splits: None or 1 (the score over all pairs); other values are refused. Default: None.
-func CoOccurrenceNSplits(v int64) Option {
-	return With("n_splits", Int(v))
-}
+func CoOccurrenceNSplits(v int64) Option { return With("n_splits", Int(v)) }
 
 // CoOccurrenceNSplitsNone sets n_splits to None.
-func CoOccurrenceNSplitsNone() Option {
-	return With("n_splits", None())
-}
+func CoOccurrenceNSplitsNone() Option { return With("n_splits", None()) }
 
 // CoOccurrenceNJobs sets n_jobs: Accepted for compatibility with Squidpy; no effect. Default: None.
-func CoOccurrenceNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func CoOccurrenceNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // CoOccurrenceNJobsNone sets n_jobs to None.
-func CoOccurrenceNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func CoOccurrenceNJobsNone() Option { return With("n_jobs", None()) }
 
 // CoOccurrenceBackend sets backend: Accepted for compatibility with Squidpy; no effect. Default: 'loky'.
-func CoOccurrenceBackend(v string) Option {
-	return With("backend", Str(v))
-}
+func CoOccurrenceBackend(v string) Option { return With("backend", Str(v)) }
 
 // CoOccurrenceShowProgressBar sets show_progress_bar: Accepted for compatibility with Squidpy; nothing is shown. Default: True.
-func CoOccurrenceShowProgressBar(v bool) Option {
-	return With("show_progress_bar", Bool(v))
-}
+func CoOccurrenceShowProgressBar(v bool) Option { return With("show_progress_bar", Bool(v)) }
 
 // CoOccurrenceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func CoOccurrenceNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func CoOccurrenceNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // CoOccurrenceNumericModeNone sets numeric_mode to None.
-func CoOccurrenceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func CoOccurrenceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // CoOccurrenceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CoOccurrenceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CoOccurrenceDevice(v string) Option { return With("device", Str(v)) }
 
 // CoOccurrenceDeviceNone sets device to None.
-func CoOccurrenceDeviceNone() Option {
-	return With("device", None())
-}
+func CoOccurrenceDeviceNone() Option { return With("device", None()) }
 
 var fnAdaptersH5adReadH5ad = &function{path: "adapters.h5ad.read_h5ad", byKey: []string{"elements"}}
 
@@ -5327,19 +3829,13 @@ func AdaptersH5adReadH5ad(opts ...Option) (Outputs, error) {
 }
 
 // AdaptersH5adReadH5adPath sets path: The .h5ad file. Required.
-func AdaptersH5adReadH5adPath(v string) Option {
-	return With("path", Str(v))
-}
+func AdaptersH5adReadH5adPath(v string) Option { return With("path", Str(v)) }
 
 // AdaptersH5adReadH5adKeys sets keys: The elements to read, by their keys in the file (None: every element). Each is read with everything under it: a dataframe with its columns, a dict with its members. Default: None.
-func AdaptersH5adReadH5adKeys(v ...float64) Option {
-	return With("keys", Numbers(v...))
-}
+func AdaptersH5adReadH5adKeys(v ...float64) Option { return With("keys", Numbers(v...)) }
 
 // AdaptersH5adReadH5adKeysNone sets keys to None.
-func AdaptersH5adReadH5adKeysNone() Option {
-	return With("keys", None())
-}
+func AdaptersH5adReadH5adKeysNone() Option { return With("keys", None()) }
 
 var fnHostModel = &function{path: "host_model"}
 
@@ -5351,9 +3847,7 @@ func HostModel(opts ...Option) (Outputs, error) {
 }
 
 // HostModelPath sets path: The saved model file. Required.
-func HostModelPath(v string) Option {
-	return With("path", Str(v))
-}
+func HostModelPath(v string) Option { return With("path", Str(v)) }
 
 var fnHostPredict = &function{path: "host_predict"}
 
@@ -5366,9 +3860,7 @@ func HostPredict(x Array, opts ...Option) (Outputs, error) {
 }
 
 // HostPredictPath sets path: The saved model file. Required.
-func HostPredictPath(v string) Option {
-	return With("path", Str(v))
-}
+func HostPredictPath(v string) Option { return With("path", Str(v)) }
 
 var fnHostPredictProba = &function{path: "host_predict_proba"}
 
@@ -5381,9 +3873,7 @@ func HostPredictProba(x Array, opts ...Option) (Outputs, error) {
 }
 
 // HostPredictProbaPath sets path: The saved model file. Required.
-func HostPredictProbaPath(v string) Option {
-	return With("path", Str(v))
-}
+func HostPredictProbaPath(v string) Option { return With("path", Str(v)) }
 
 var fnImageResize = &function{path: "image.resize"}
 
@@ -5396,94 +3886,58 @@ func ImageResize(image Array, opts ...Option) (Outputs, error) {
 }
 
 // ImageResizeOutputShape sets output_shape (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The output's lengths; one fewer than the image's axes keeps the last (channel) axis. Required.
-func ImageResizeOutputShape(v Value) Option {
-	return With("output_shape", v)
-}
+func ImageResizeOutputShape(v Value) Option { return With("output_shape", v) }
 
 // ImageResizeOrder sets order: Spline order 0 to 5 (None: 1; checked by the entry in skimage's words). Default: None.
-func ImageResizeOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func ImageResizeOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageResizeOrderNone sets order to None.
-func ImageResizeOrderNone() Option {
-	return With("order", None())
-}
+func ImageResizeOrderNone() Option { return With("order", None()) }
 
 // ImageResizeMode sets mode: How the input is extended beyond its edges (skimage only): 'constant', 'edge', 'symmetric', 'reflect' or 'wrap', read by the entry (skimage's words for another name; under 'pil' / 'area' any name but 'reflect' is a skimage option). Default: 'reflect'.
-func ImageResizeMode(v string) Option {
-	return With("mode", Str(v))
-}
+func ImageResizeMode(v string) Option { return With("mode", Str(v)) }
 
 // ImageResizeCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the edges under mode='constant'. Default: 0.0.
-func ImageResizeCval(v Value) Option {
-	return With("cval", v)
-}
+func ImageResizeCval(v Value) Option { return With("cval", v) }
 
 // ImageResizeClip sets clip: Clip the output to the input's range. Default: True.
-func ImageResizeClip(v bool) Option {
-	return With("clip", Bool(v))
-}
+func ImageResizeClip(v bool) Option { return With("clip", Bool(v)) }
 
 // ImageResizePreserveRange sets preserve_range: Keep an integer image's values instead of scaling them to [0, 1] or [-1, 1]. Default: False.
-func ImageResizePreserveRange(v bool) Option {
-	return With("preserve_range", Bool(v))
-}
+func ImageResizePreserveRange(v bool) Option { return With("preserve_range", Bool(v)) }
 
 // ImageResizeAntiAliasing sets anti_aliasing: Gaussian smoothing before downsampling (None: when an axis shrinks, unless an integer image with order 0); a number is read by its truth. Default: None.
-func ImageResizeAntiAliasing(v bool) Option {
-	return With("anti_aliasing", Bool(v))
-}
+func ImageResizeAntiAliasing(v bool) Option { return With("anti_aliasing", Bool(v)) }
 
 // ImageResizeAntiAliasingNone sets anti_aliasing to None.
-func ImageResizeAntiAliasingNone() Option {
-	return With("anti_aliasing", None())
-}
+func ImageResizeAntiAliasingNone() Option { return With("anti_aliasing", None()) }
 
 // ImageResizeAntiAliasingSigma sets anti_aliasing_sigma (int|float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's standard deviation, one or one per axis (None: max(0, (factor - 1) / 2)); read, and a str / bool refused, only when anti-aliasing applies. Default: None.
-func ImageResizeAntiAliasingSigma(v Value) Option {
-	return With("anti_aliasing_sigma", v)
-}
+func ImageResizeAntiAliasingSigma(v Value) Option { return With("anti_aliasing_sigma", v) }
 
 // ImageResizeConvention sets convention: Whose arithmetic to follow: 'skimage', 'pil' or 'area'. One of 'skimage', 'pil', 'area'. Default: 'skimage'.
-func ImageResizeConvention(v string) Option {
-	return With("convention", Str(v))
-}
+func ImageResizeConvention(v string) Option { return With("convention", Str(v)) }
 
 // ImageResizeResample sets resample (str|int|None: give a Value, such as Int, Float, Str, Dict or None): Pillow's filter ('pil' only): a name or Pillow's code 0 to 5 (None: 'bicubic'); the form word tells a name from an int. One of 'nearest', 'lanczos', 'bilinear', 'bicubic', 'box', 'hamming', 'mks2013', 'mks2021'. Default: None.
-func ImageResizeResample(v Value) Option {
-	return With("resample", v)
-}
+func ImageResizeResample(v Value) Option { return With("resample", v) }
 
 // ImageResizeBox sets box (list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is not a sequence is refused. Default: None.
-func ImageResizeBox(v Value) Option {
-	return With("box", v)
-}
+func ImageResizeBox(v Value) Option { return With("box", v) }
 
 // ImageResizeReducingGap sets reducing_gap (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Pillow's two-step resize factor ('pil' only), at least 1.0 (a NaN is refused); None: one step. Default: None.
-func ImageResizeReducingGap(v Value) Option {
-	return With("reducing_gap", v)
-}
+func ImageResizeReducingGap(v Value) Option { return With("reducing_gap", v) }
 
 // ImageResizeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ImageResizeNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ImageResizeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ImageResizeNumericModeNone sets numeric_mode to None.
-func ImageResizeNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ImageResizeNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ImageResizeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ImageResizeDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ImageResizeDevice(v string) Option { return With("device", Str(v)) }
 
 // ImageResizeDeviceNone sets device to None.
-func ImageResizeDeviceNone() Option {
-	return With("device", None())
-}
+func ImageResizeDeviceNone() Option { return With("device", None()) }
 
 var fnImageRescale = &function{path: "image.rescale"}
 
@@ -5496,84 +3950,52 @@ func ImageRescale(image Array, opts ...Option) (Outputs, error) {
 }
 
 // ImageRescaleScale sets scale (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python reads it). Required.
-func ImageRescaleScale(v Value) Option {
-	return With("scale", v)
-}
+func ImageRescaleScale(v Value) Option { return With("scale", v) }
 
 // ImageRescaleOrder sets order: Spline order 0 to 5 (None: 1). Default: None.
-func ImageRescaleOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func ImageRescaleOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageRescaleOrderNone sets order to None.
-func ImageRescaleOrderNone() Option {
-	return With("order", None())
-}
+func ImageRescaleOrderNone() Option { return With("order", None()) }
 
 // ImageRescaleMode sets mode: How the input is extended beyond its edges: 'constant', 'edge', 'symmetric', 'reflect' or 'wrap' (read by the entry with skimage's words). Default: 'reflect'.
-func ImageRescaleMode(v string) Option {
-	return With("mode", Str(v))
-}
+func ImageRescaleMode(v string) Option { return With("mode", Str(v)) }
 
 // ImageRescaleCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the edges under mode='constant'. Default: 0.0.
-func ImageRescaleCval(v Value) Option {
-	return With("cval", v)
-}
+func ImageRescaleCval(v Value) Option { return With("cval", v) }
 
 // ImageRescaleClip sets clip: Clip the output to the input's range. Default: True.
-func ImageRescaleClip(v bool) Option {
-	return With("clip", Bool(v))
-}
+func ImageRescaleClip(v bool) Option { return With("clip", Bool(v)) }
 
 // ImageRescalePreserveRange sets preserve_range: Keep an integer image's values. Default: False.
-func ImageRescalePreserveRange(v bool) Option {
-	return With("preserve_range", Bool(v))
-}
+func ImageRescalePreserveRange(v bool) Option { return With("preserve_range", Bool(v)) }
 
 // ImageRescaleAntiAliasing sets anti_aliasing: Gaussian smoothing before downsampling (None: when an axis shrinks); a number is read by its truth. Default: None.
-func ImageRescaleAntiAliasing(v bool) Option {
-	return With("anti_aliasing", Bool(v))
-}
+func ImageRescaleAntiAliasing(v bool) Option { return With("anti_aliasing", Bool(v)) }
 
 // ImageRescaleAntiAliasingNone sets anti_aliasing to None.
-func ImageRescaleAntiAliasingNone() Option {
-	return With("anti_aliasing", None())
-}
+func ImageRescaleAntiAliasingNone() Option { return With("anti_aliasing", None()) }
 
 // ImageRescaleAntiAliasingSigma sets anti_aliasing_sigma (int|float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The Gaussian's standard deviation, one or one per axis; read only when anti-aliasing applies. Default: None.
-func ImageRescaleAntiAliasingSigma(v Value) Option {
-	return With("anti_aliasing_sigma", v)
-}
+func ImageRescaleAntiAliasingSigma(v Value) Option { return With("anti_aliasing_sigma", v) }
 
 // ImageRescaleChannelAxis sets channel_axis: The axis that holds channels; it is not scaled. Default: None.
-func ImageRescaleChannelAxis(v int64) Option {
-	return With("channel_axis", Int(v))
-}
+func ImageRescaleChannelAxis(v int64) Option { return With("channel_axis", Int(v)) }
 
 // ImageRescaleChannelAxisNone sets channel_axis to None.
-func ImageRescaleChannelAxisNone() Option {
-	return With("channel_axis", None())
-}
+func ImageRescaleChannelAxisNone() Option { return With("channel_axis", None()) }
 
 // ImageRescaleNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ImageRescaleNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ImageRescaleNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ImageRescaleNumericModeNone sets numeric_mode to None.
-func ImageRescaleNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ImageRescaleNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ImageRescaleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ImageRescaleDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ImageRescaleDevice(v string) Option { return With("device", Str(v)) }
 
 // ImageRescaleDeviceNone sets device to None.
-func ImageRescaleDeviceNone() Option {
-	return With("device", None())
-}
+func ImageRescaleDeviceNone() Option { return With("device", None()) }
 
 var fnImageZoom = &function{path: "image.zoom"}
 
@@ -5586,64 +4008,40 @@ func ImageZoom(input Array, opts ...Option) (Outputs, error) {
 }
 
 // ImageZoomZoom sets zoom (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it). Required.
-func ImageZoomZoom(v Value) Option {
-	return With("zoom", v)
-}
+func ImageZoomZoom(v Value) Option { return With("zoom", v) }
 
 // ImageZoomOutput sets output: Only None: the result is a new float32 array. Default: None.
-func ImageZoomOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+func ImageZoomOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
 
 // ImageZoomOutputNone sets output to None.
-func ImageZoomOutputNone() Option {
-	return With("output", None())
-}
+func ImageZoomOutputNone() Option { return With("output", None()) }
 
 // ImageZoomOrder sets order: Spline order 0 to 5 (checked by the entry in scipy's words). Default: 3.
-func ImageZoomOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func ImageZoomOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageZoomMode sets mode: The boundary mode (scipy.ndimage's names). One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'constant'.
-func ImageZoomMode(v string) Option {
-	return With("mode", Str(v))
-}
+func ImageZoomMode(v string) Option { return With("mode", Str(v)) }
 
 // ImageZoomCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the input for the constant modes. Default: 0.0.
-func ImageZoomCval(v Value) Option {
-	return With("cval", v)
-}
+func ImageZoomCval(v Value) Option { return With("cval", v) }
 
 // ImageZoomPrefilter sets prefilter: Apply the spline prefilter first (orders above 1). Default: True.
-func ImageZoomPrefilter(v bool) Option {
-	return With("prefilter", Bool(v))
-}
+func ImageZoomPrefilter(v bool) Option { return With("prefilter", Bool(v)) }
 
 // ImageZoomGridMode sets grid_mode: True: the pixel edges stay aligned; False: the first and last samples. Default: False.
-func ImageZoomGridMode(v bool) Option {
-	return With("grid_mode", Bool(v))
-}
+func ImageZoomGridMode(v bool) Option { return With("grid_mode", Bool(v)) }
 
 // ImageZoomNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ImageZoomNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ImageZoomNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ImageZoomNumericModeNone sets numeric_mode to None.
-func ImageZoomNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ImageZoomNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ImageZoomDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ImageZoomDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ImageZoomDevice(v string) Option { return With("device", Str(v)) }
 
 // ImageZoomDeviceNone sets device to None.
-func ImageZoomDeviceNone() Option {
-	return With("device", None())
-}
+func ImageZoomDeviceNone() Option { return With("device", None()) }
 
 var fnImageMapCoordinates = &function{path: "image.map_coordinates"}
 
@@ -5656,54 +4054,34 @@ func ImageMapCoordinates(input Array, coordinates Array, opts ...Option) (Output
 }
 
 // ImageMapCoordinatesOutput sets output: Only None. Default: None.
-func ImageMapCoordinatesOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+func ImageMapCoordinatesOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
 
 // ImageMapCoordinatesOutputNone sets output to None.
-func ImageMapCoordinatesOutputNone() Option {
-	return With("output", None())
-}
+func ImageMapCoordinatesOutputNone() Option { return With("output", None()) }
 
 // ImageMapCoordinatesOrder sets order: Spline order 0 to 5. Default: 3.
-func ImageMapCoordinatesOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func ImageMapCoordinatesOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageMapCoordinatesMode sets mode: The boundary mode. One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'constant'.
-func ImageMapCoordinatesMode(v string) Option {
-	return With("mode", Str(v))
-}
+func ImageMapCoordinatesMode(v string) Option { return With("mode", Str(v)) }
 
 // ImageMapCoordinatesCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the input for the constant modes. Default: 0.0.
-func ImageMapCoordinatesCval(v Value) Option {
-	return With("cval", v)
-}
+func ImageMapCoordinatesCval(v Value) Option { return With("cval", v) }
 
 // ImageMapCoordinatesPrefilter sets prefilter: Apply the spline prefilter first (orders above 1). Default: True.
-func ImageMapCoordinatesPrefilter(v bool) Option {
-	return With("prefilter", Bool(v))
-}
+func ImageMapCoordinatesPrefilter(v bool) Option { return With("prefilter", Bool(v)) }
 
 // ImageMapCoordinatesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ImageMapCoordinatesNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ImageMapCoordinatesNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ImageMapCoordinatesNumericModeNone sets numeric_mode to None.
-func ImageMapCoordinatesNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ImageMapCoordinatesNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ImageMapCoordinatesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ImageMapCoordinatesDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ImageMapCoordinatesDevice(v string) Option { return With("device", Str(v)) }
 
 // ImageMapCoordinatesDeviceNone sets device to None.
-func ImageMapCoordinatesDeviceNone() Option {
-	return With("device", None())
-}
+func ImageMapCoordinatesDeviceNone() Option { return With("device", None()) }
 
 var fnImageSplineFilter = &function{path: "image.spline_filter"}
 
@@ -5716,44 +4094,28 @@ func ImageSplineFilter(input Array, opts ...Option) (Outputs, error) {
 }
 
 // ImageSplineFilterOrder sets order: Spline order 0 to 5; orders 0 and 1 return the input's values. Default: 3.
-func ImageSplineFilterOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func ImageSplineFilterOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageSplineFilterOutput sets output: Only None. Default: None.
-func ImageSplineFilterOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+func ImageSplineFilterOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
 
 // ImageSplineFilterOutputNone sets output to None.
-func ImageSplineFilterOutputNone() Option {
-	return With("output", None())
-}
+func ImageSplineFilterOutputNone() Option { return With("output", None()) }
 
 // ImageSplineFilterMode sets mode: The boundary the coefficients assume. One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'mirror'.
-func ImageSplineFilterMode(v string) Option {
-	return With("mode", Str(v))
-}
+func ImageSplineFilterMode(v string) Option { return With("mode", Str(v)) }
 
 // ImageSplineFilterNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ImageSplineFilterNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ImageSplineFilterNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ImageSplineFilterNumericModeNone sets numeric_mode to None.
-func ImageSplineFilterNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ImageSplineFilterNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ImageSplineFilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ImageSplineFilterDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ImageSplineFilterDevice(v string) Option { return With("device", Str(v)) }
 
 // ImageSplineFilterDeviceNone sets device to None.
-func ImageSplineFilterDeviceNone() Option {
-	return With("device", None())
-}
+func ImageSplineFilterDeviceNone() Option { return With("device", None()) }
 
 var fnImageSplineFilter1d = &function{path: "image.spline_filter1d"}
 
@@ -5766,49 +4128,31 @@ func ImageSplineFilter1d(input Array, opts ...Option) (Outputs, error) {
 }
 
 // ImageSplineFilter1dOrder sets order: Spline order 0 to 5. Default: 3.
-func ImageSplineFilter1dOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func ImageSplineFilter1dOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageSplineFilter1dAxis sets axis: The axis to filter along. Default: -1.
-func ImageSplineFilter1dAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func ImageSplineFilter1dAxis(v int64) Option { return With("axis", Int(v)) }
 
 // ImageSplineFilter1dOutput sets output: Only None. Default: None.
-func ImageSplineFilter1dOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+func ImageSplineFilter1dOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
 
 // ImageSplineFilter1dOutputNone sets output to None.
-func ImageSplineFilter1dOutputNone() Option {
-	return With("output", None())
-}
+func ImageSplineFilter1dOutputNone() Option { return With("output", None()) }
 
 // ImageSplineFilter1dMode sets mode: The boundary the coefficients assume. One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'mirror'.
-func ImageSplineFilter1dMode(v string) Option {
-	return With("mode", Str(v))
-}
+func ImageSplineFilter1dMode(v string) Option { return With("mode", Str(v)) }
 
 // ImageSplineFilter1dNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ImageSplineFilter1dNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ImageSplineFilter1dNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ImageSplineFilter1dNumericModeNone sets numeric_mode to None.
-func ImageSplineFilter1dNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ImageSplineFilter1dNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ImageSplineFilter1dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ImageSplineFilter1dDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ImageSplineFilter1dDevice(v string) Option { return With("device", Str(v)) }
 
 // ImageSplineFilter1dDeviceNone sets device to None.
-func ImageSplineFilter1dDeviceNone() Option {
-	return With("device", None())
-}
+func ImageSplineFilter1dDeviceNone() Option { return With("device", None()) }
 
 var fnImageResampleToSpacing = &function{path: "image.resample_to_spacing"}
 
@@ -5821,29 +4165,19 @@ func ImageResampleToSpacing(data Array, opts ...Option) (Outputs, error) {
 }
 
 // ImageResampleToSpacingCurrentSpacing sets current_spacing (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis. Required.
-func ImageResampleToSpacingCurrentSpacing(v Value) Option {
-	return With("current_spacing", v)
-}
+func ImageResampleToSpacingCurrentSpacing(v Value) Option { return With("current_spacing", v) }
 
 // ImageResampleToSpacingNewSpacing sets new_spacing (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The target voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis. Required.
-func ImageResampleToSpacingNewSpacing(v Value) Option {
-	return With("new_spacing", v)
-}
+func ImageResampleToSpacingNewSpacing(v Value) Option { return With("new_spacing", v) }
 
 // ImageResampleToSpacingIsSeg sets is_seg: The values are segmentation labels. Default: False.
-func ImageResampleToSpacingIsSeg(v bool) Option {
-	return With("is_seg", Bool(v))
-}
+func ImageResampleToSpacingIsSeg(v bool) Option { return With("is_seg", Bool(v)) }
 
 // ImageResampleToSpacingOrder sets order: The interpolation order, 0 to 5. Default: 3.
-func ImageResampleToSpacingOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func ImageResampleToSpacingOrder(v int64) Option { return With("order", Int(v)) }
 
 // ImageResampleToSpacingOrderZ sets order_z: The order along a separately resampled axis. Default: 0.
-func ImageResampleToSpacingOrderZ(v int64) Option {
-	return With("order_z", Int(v))
-}
+func ImageResampleToSpacingOrderZ(v int64) Option { return With("order_z", Int(v)) }
 
 // ImageResampleToSpacingForceSeparateZ sets force_separate_z: True / False forces the decision (a number by its truth); None applies the anisotropy rule. Default: None.
 func ImageResampleToSpacingForceSeparateZ(v bool) Option {
@@ -5851,9 +4185,7 @@ func ImageResampleToSpacingForceSeparateZ(v bool) Option {
 }
 
 // ImageResampleToSpacingForceSeparateZNone sets force_separate_z to None.
-func ImageResampleToSpacingForceSeparateZNone() Option {
-	return With("force_separate_z", None())
-}
+func ImageResampleToSpacingForceSeparateZNone() Option { return With("force_separate_z", None()) }
 
 // ImageResampleToSpacingSeparateZAnisotropyThreshold sets separate_z_anisotropy_threshold (int|float: give a Value, such as Int, Float, Str, Dict or None): The anisotropy ratio above which one axis is resampled separately. Default: 3.0.
 func ImageResampleToSpacingSeparateZAnisotropyThreshold(v Value) Option {
@@ -5861,34 +4193,22 @@ func ImageResampleToSpacingSeparateZAnisotropyThreshold(v Value) Option {
 }
 
 // ImageResampleToSpacingChannelAxis sets channel_axis: The axis that holds channels. Default: None.
-func ImageResampleToSpacingChannelAxis(v int64) Option {
-	return With("channel_axis", Int(v))
-}
+func ImageResampleToSpacingChannelAxis(v int64) Option { return With("channel_axis", Int(v)) }
 
 // ImageResampleToSpacingChannelAxisNone sets channel_axis to None.
-func ImageResampleToSpacingChannelAxisNone() Option {
-	return With("channel_axis", None())
-}
+func ImageResampleToSpacingChannelAxisNone() Option { return With("channel_axis", None()) }
 
 // ImageResampleToSpacingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ImageResampleToSpacingNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ImageResampleToSpacingNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ImageResampleToSpacingNumericModeNone sets numeric_mode to None.
-func ImageResampleToSpacingNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ImageResampleToSpacingNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ImageResampleToSpacingDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ImageResampleToSpacingDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ImageResampleToSpacingDevice(v string) Option { return With("device", Str(v)) }
 
 // ImageResampleToSpacingDeviceNone sets device to None.
-func ImageResampleToSpacingDeviceNone() Option {
-	return With("device", None())
-}
+func ImageResampleToSpacingDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgMatmul = &function{path: "linalg.matmul", follows: true}
 
@@ -5901,34 +4221,22 @@ func LinalgMatmul(a Array, b Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgMatmulTransposeA sets transpose_a: The stored a is the transpose of the left operand (OP_TN). Default: False.
-func LinalgMatmulTransposeA(v bool) Option {
-	return With("transpose_a", Bool(v))
-}
+func LinalgMatmulTransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
 
 // LinalgMatmulTransposeB sets transpose_b: The stored b is the transpose of the right operand (OP_NT); both flags together are refused. Default: False.
-func LinalgMatmulTransposeB(v bool) Option {
-	return With("transpose_b", Bool(v))
-}
+func LinalgMatmulTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
 // LinalgMatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
-func LinalgMatmulOut(a Array) Option {
-	return Dst("product", a)
-}
+func LinalgMatmulOut(a Array) Option { return Dst("product", a) }
 
 // LinalgMatmulIdentical sets identical: Require the identical build (refused in another); False uses this library's build with no identity claim. Default: True.
-func LinalgMatmulIdentical(v bool) Option {
-	return With("identical", Bool(v))
-}
+func LinalgMatmulIdentical(v bool) Option { return With("identical", Bool(v)) }
 
 // LinalgMatmulDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgMatmulDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgMatmulDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgMatmulDeviceNone sets device to None.
-func LinalgMatmulDeviceNone() Option {
-	return With("device", None())
-}
+func LinalgMatmulDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgNumericMode = &function{path: "linalg.numeric_mode"}
 
@@ -5965,14 +4273,10 @@ func LinalgToBf16(x Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgToBf16Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgToBf16Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgToBf16Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgToBf16DeviceNone sets device to None.
-func LinalgToBf16DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgToBf16DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgFromBf16 = &function{path: "linalg.from_bf16"}
 
@@ -5985,14 +4289,10 @@ func LinalgFromBf16(bits Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgFromBf16Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgFromBf16Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgFromBf16Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgFromBf16DeviceNone sets device to None.
-func LinalgFromBf16DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgFromBf16DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQuantizeInt8 = &function{path: "linalg.quantize_int8"}
 
@@ -6005,14 +4305,10 @@ func LinalgQuantizeInt8(x Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgQuantizeInt8Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgQuantizeInt8Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgQuantizeInt8Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgQuantizeInt8DeviceNone sets device to None.
-func LinalgQuantizeInt8DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgQuantizeInt8DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgDequantizeInt8 = &function{path: "linalg.dequantize_int8"}
 
@@ -6025,14 +4321,10 @@ func LinalgDequantizeInt8(codes Array, exponents Array, opts ...Option) (Outputs
 }
 
 // LinalgDequantizeInt8Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgDequantizeInt8Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgDequantizeInt8Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgDequantizeInt8DeviceNone sets device to None.
-func LinalgDequantizeInt8DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgDequantizeInt8DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgMatmulBf16 = &function{path: "linalg.matmul_bf16"}
 
@@ -6045,29 +4337,19 @@ func LinalgMatmulBf16(a Array, b Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgMatmulBf16TransposeA sets transpose_a: The stored a is the transpose of the left operand. Default: False.
-func LinalgMatmulBf16TransposeA(v bool) Option {
-	return With("transpose_a", Bool(v))
-}
+func LinalgMatmulBf16TransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
 
 // LinalgMatmulBf16TransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
-func LinalgMatmulBf16TransposeB(v bool) Option {
-	return With("transpose_b", Bool(v))
-}
+func LinalgMatmulBf16TransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
 // LinalgMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
-func LinalgMatmulBf16Out(a Array) Option {
-	return Dst("product", a)
-}
+func LinalgMatmulBf16Out(a Array) Option { return Dst("product", a) }
 
 // LinalgMatmulBf16Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgMatmulBf16Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgMatmulBf16Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgMatmulBf16DeviceNone sets device to None.
-func LinalgMatmulBf16DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgMatmulBf16DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgMatmulInt8 = &function{path: "linalg.matmul_int8"}
 
@@ -6093,19 +4375,13 @@ func LinalgMatmulInt8(a any, b any, opts ...Option) (Outputs, error) {
 }
 
 // LinalgMatmulInt8Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
-func LinalgMatmulInt8Out(a Array) Option {
-	return Dst("product", a)
-}
+func LinalgMatmulInt8Out(a Array) Option { return Dst("product", a) }
 
 // LinalgMatmulInt8Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgMatmulInt8Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgMatmulInt8Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgMatmulInt8DeviceNone sets device to None.
-func LinalgMatmulInt8DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgMatmulInt8DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQuantizeInt15 = &function{path: "linalg.quantize_int15"}
 
@@ -6118,14 +4394,10 @@ func LinalgQuantizeInt15(x Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgQuantizeInt15Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgQuantizeInt15Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgQuantizeInt15Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgQuantizeInt15DeviceNone sets device to None.
-func LinalgQuantizeInt15DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgQuantizeInt15DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgDequantizeInt15 = &function{path: "linalg.dequantize_int15"}
 
@@ -6138,14 +4410,10 @@ func LinalgDequantizeInt15(hi Array, lo Array, exponents Array, opts ...Option) 
 }
 
 // LinalgDequantizeInt15Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgDequantizeInt15Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgDequantizeInt15Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgDequantizeInt15DeviceNone sets device to None.
-func LinalgDequantizeInt15DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgDequantizeInt15DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgMatmulInt15 = &function{path: "linalg.matmul_int15"}
 
@@ -6173,19 +4441,13 @@ func LinalgMatmulInt15(a any, b any, opts ...Option) (Outputs, error) {
 }
 
 // LinalgMatmulInt15Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
-func LinalgMatmulInt15Out(a Array) Option {
-	return Dst("product", a)
-}
+func LinalgMatmulInt15Out(a Array) Option { return Dst("product", a) }
 
 // LinalgMatmulInt15Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgMatmulInt15Device(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgMatmulInt15Device(v string) Option { return With("device", Str(v)) }
 
 // LinalgMatmulInt15DeviceNone sets device to None.
-func LinalgMatmulInt15DeviceNone() Option {
-	return With("device", None())
-}
+func LinalgMatmulInt15DeviceNone() Option { return With("device", None()) }
 
 var fnLinalgQr = &function{path: "linalg.qr"}
 
@@ -6198,19 +4460,13 @@ func LinalgQr(a Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgQrMode sets mode: 'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau). One of 'r', 'raw', 'reduced', 'complete'. Default: 'r'.
-func LinalgQrMode(v string) Option {
-	return With("mode", Str(v))
-}
+func LinalgQrMode(v string) Option { return With("mode", Str(v)) }
 
 // LinalgQrDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgQrDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgQrDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgQrDeviceNone sets device to None.
-func LinalgQrDeviceNone() Option {
-	return With("device", None())
-}
+func LinalgQrDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgEigh = &function{path: "linalg.eigh"}
 
@@ -6223,19 +4479,13 @@ func LinalgEigh(a Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgEighUPLO sets UPLO: Which triangle to read: 'L' or 'U'. One of 'L', 'U'. Default: 'L'.
-func LinalgEighUPLO(v string) Option {
-	return With("UPLO", Str(v))
-}
+func LinalgEighUPLO(v string) Option { return With("UPLO", Str(v)) }
 
 // LinalgEighDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgEighDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgEighDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgEighDeviceNone sets device to None.
-func LinalgEighDeviceNone() Option {
-	return With("device", None())
-}
+func LinalgEighDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSvdvals = &function{path: "linalg.svdvals"}
 
@@ -6248,14 +4498,10 @@ func LinalgSvdvals(a Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgSvdvalsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgSvdvalsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgSvdvalsDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgSvdvalsDeviceNone sets device to None.
-func LinalgSvdvalsDeviceNone() Option {
-	return With("device", None())
-}
+func LinalgSvdvalsDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgSvd = &function{path: "linalg.svd"}
 
@@ -6268,29 +4514,19 @@ func LinalgSvd(a Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgSvdFullMatrices sets full_matrices: U (M, M) and Vh (N, N) instead of the reduced shapes. Default: True.
-func LinalgSvdFullMatrices(v bool) Option {
-	return With("full_matrices", Bool(v))
-}
+func LinalgSvdFullMatrices(v bool) Option { return With("full_matrices", Bool(v)) }
 
 // LinalgSvdComputeUv sets compute_uv: Return U and Vh as well as S. Default: True.
-func LinalgSvdComputeUv(v bool) Option {
-	return With("compute_uv", Bool(v))
-}
+func LinalgSvdComputeUv(v bool) Option { return With("compute_uv", Bool(v)) }
 
 // LinalgSvdHermitian sets hermitian: Treat a as symmetric (square only). Default: False.
-func LinalgSvdHermitian(v bool) Option {
-	return With("hermitian", Bool(v))
-}
+func LinalgSvdHermitian(v bool) Option { return With("hermitian", Bool(v)) }
 
 // LinalgSvdDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgSvdDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgSvdDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgSvdDeviceNone sets device to None.
-func LinalgSvdDeviceNone() Option {
-	return With("device", None())
-}
+func LinalgSvdDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgExpm = &function{path: "linalg.expm"}
 
@@ -6303,24 +4539,16 @@ func LinalgExpm(a Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgExpmNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LinalgExpmNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func LinalgExpmNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // LinalgExpmNumericModeNone sets numeric_mode to None.
-func LinalgExpmNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func LinalgExpmNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // LinalgExpmDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgExpmDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgExpmDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgExpmDeviceNone sets device to None.
-func LinalgExpmDeviceNone() Option {
-	return With("device", None())
-}
+func LinalgExpmDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgExpmMultiply = &function{path: "linalg.expm_multiply"}
 
@@ -6333,79 +4561,49 @@ func LinalgExpmMultiply(a Array, b Array, u Array, opts ...Option) (Outputs, err
 }
 
 // LinalgExpmMultiplyStart sets start: The first time of an evenly spaced grid. Default: None.
-func LinalgExpmMultiplyStart(v float64) Option {
-	return With("start", Float(v))
-}
+func LinalgExpmMultiplyStart(v float64) Option { return With("start", Float(v)) }
 
 // LinalgExpmMultiplyStartNone sets start to None.
-func LinalgExpmMultiplyStartNone() Option {
-	return With("start", None())
-}
+func LinalgExpmMultiplyStartNone() Option { return With("start", None()) }
 
 // LinalgExpmMultiplyStop sets stop: The last time of the grid. Default: None.
-func LinalgExpmMultiplyStop(v float64) Option {
-	return With("stop", Float(v))
-}
+func LinalgExpmMultiplyStop(v float64) Option { return With("stop", Float(v)) }
 
 // LinalgExpmMultiplyStopNone sets stop to None.
-func LinalgExpmMultiplyStopNone() Option {
-	return With("stop", None())
-}
+func LinalgExpmMultiplyStopNone() Option { return With("stop", None()) }
 
 // LinalgExpmMultiplyNum sets num: The number of grid times. Default: None.
-func LinalgExpmMultiplyNum(v int64) Option {
-	return With("num", Int(v))
-}
+func LinalgExpmMultiplyNum(v int64) Option { return With("num", Int(v)) }
 
 // LinalgExpmMultiplyNumNone sets num to None.
-func LinalgExpmMultiplyNumNone() Option {
-	return With("num", None())
-}
+func LinalgExpmMultiplyNumNone() Option { return With("num", None()) }
 
 // LinalgExpmMultiplyEndpoint sets endpoint: Whether stop is a grid time (None: True). Default: None.
-func LinalgExpmMultiplyEndpoint(v bool) Option {
-	return With("endpoint", Bool(v))
-}
+func LinalgExpmMultiplyEndpoint(v bool) Option { return With("endpoint", Bool(v)) }
 
 // LinalgExpmMultiplyEndpointNone sets endpoint to None.
-func LinalgExpmMultiplyEndpointNone() Option {
-	return With("endpoint", None())
-}
+func LinalgExpmMultiplyEndpointNone() Option { return With("endpoint", None()) }
 
 // LinalgExpmMultiplyTraceA sets traceA: Accepted for SciPy's signature; the result does not depend on it. Default: None.
-func LinalgExpmMultiplyTraceA(v float64) Option {
-	return With("traceA", Float(v))
-}
+func LinalgExpmMultiplyTraceA(v float64) Option { return With("traceA", Float(v)) }
 
 // LinalgExpmMultiplyTraceANone sets traceA to None.
-func LinalgExpmMultiplyTraceANone() Option {
-	return With("traceA", None())
-}
+func LinalgExpmMultiplyTraceANone() Option { return With("traceA", None()) }
 
 // LinalgExpmMultiplyT sets t (float|array|None: give a Value, such as Int, Float, Str, Dict or None): The time, or a 1-D array of times, when no grid is given (None: 1). Default: None.
-func LinalgExpmMultiplyT(v Value) Option {
-	return With("t", v)
-}
+func LinalgExpmMultiplyT(v Value) Option { return With("t", v) }
 
 // LinalgExpmMultiplyNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LinalgExpmMultiplyNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func LinalgExpmMultiplyNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // LinalgExpmMultiplyNumericModeNone sets numeric_mode to None.
-func LinalgExpmMultiplyNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func LinalgExpmMultiplyNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // LinalgExpmMultiplyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgExpmMultiplyDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgExpmMultiplyDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgExpmMultiplyDeviceNone sets device to None.
-func LinalgExpmMultiplyDeviceNone() Option {
-	return With("device", None())
-}
+func LinalgExpmMultiplyDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgFastMatmulFused = &function{path: "linalg_fast.matmul_fused"}
 
@@ -6418,39 +4616,25 @@ func LinalgFastMatmulFused(a Array, b Array, bias Array, residual Array, opts ..
 }
 
 // LinalgFastMatmulFusedActivation sets activation: None, 'silu' or 'gelu' (the exact erf GELU), applied after the bias. One of 'silu', 'gelu'. Default: None.
-func LinalgFastMatmulFusedActivation(v string) Option {
-	return With("activation", Str(v))
-}
+func LinalgFastMatmulFusedActivation(v string) Option { return With("activation", Str(v)) }
 
 // LinalgFastMatmulFusedActivationNone sets activation to None.
-func LinalgFastMatmulFusedActivationNone() Option {
-	return With("activation", None())
-}
+func LinalgFastMatmulFusedActivationNone() Option { return With("activation", None()) }
 
 // LinalgFastMatmulFusedTransposeA sets transpose_a: The stored a is the transpose of the left operand. Default: False.
-func LinalgFastMatmulFusedTransposeA(v bool) Option {
-	return With("transpose_a", Bool(v))
-}
+func LinalgFastMatmulFusedTransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
 
 // LinalgFastMatmulFusedTransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
-func LinalgFastMatmulFusedTransposeB(v bool) Option {
-	return With("transpose_b", Bool(v))
-}
+func LinalgFastMatmulFusedTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
 // LinalgFastMatmulFusedOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
-func LinalgFastMatmulFusedOut(a Array) Option {
-	return Dst("product", a)
-}
+func LinalgFastMatmulFusedOut(a Array) Option { return Dst("product", a) }
 
 // LinalgFastMatmulFusedDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LinalgFastMatmulFusedDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LinalgFastMatmulFusedDevice(v string) Option { return With("device", Str(v)) }
 
 // LinalgFastMatmulFusedDeviceNone sets device to None.
-func LinalgFastMatmulFusedDeviceNone() Option {
-	return With("device", None())
-}
+func LinalgFastMatmulFusedDeviceNone() Option { return With("device", None()) }
 
 var fnLinalgFastHasFused = &function{path: "linalg_fast.has_fused"}
 
@@ -6497,19 +4681,13 @@ func LinalgFastMatmulBf16(a Array, b Array, opts ...Option) (Outputs, error) {
 }
 
 // LinalgFastMatmulBf16TransposeA sets transpose_a: The stored a is the transpose of the left operand. Default: False.
-func LinalgFastMatmulBf16TransposeA(v bool) Option {
-	return With("transpose_a", Bool(v))
-}
+func LinalgFastMatmulBf16TransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
 
 // LinalgFastMatmulBf16TransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
-func LinalgFastMatmulBf16TransposeB(v bool) Option {
-	return With("transpose_b", Bool(v))
-}
+func LinalgFastMatmulBf16TransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
 // LinalgFastMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
-func LinalgFastMatmulBf16Out(a Array) Option {
-	return Dst("product", a)
-}
+func LinalgFastMatmulBf16Out(a Array) Option { return Dst("product", a) }
 
 var fnMatmul = &function{path: "matmul"}
 
@@ -6522,34 +4700,22 @@ func Matmul(a Array, b Array, opts ...Option) (Outputs, error) {
 }
 
 // MatmulTransposeA sets transpose_a: The stored a is the transpose of the left operand (OP_TN). Default: False.
-func MatmulTransposeA(v bool) Option {
-	return With("transpose_a", Bool(v))
-}
+func MatmulTransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
 
 // MatmulTransposeB sets transpose_b: The stored b is the transpose of the right operand (OP_NT); both flags together are refused. Default: False.
-func MatmulTransposeB(v bool) Option {
-	return With("transpose_b", Bool(v))
-}
+func MatmulTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
 // MatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
-func MatmulOut(a Array) Option {
-	return Dst("product", a)
-}
+func MatmulOut(a Array) Option { return Dst("product", a) }
 
 // MatmulIdentical sets identical: Require the identical build (refused in another); False uses this library's build with no identity claim. Default: True.
-func MatmulIdentical(v bool) Option {
-	return With("identical", Bool(v))
-}
+func MatmulIdentical(v bool) Option { return With("identical", Bool(v)) }
 
 // MatmulDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MatmulDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MatmulDevice(v string) Option { return With("device", Str(v)) }
 
 // MatmulDeviceNone sets device to None.
-func MatmulDeviceNone() Option {
-	return With("device", None())
-}
+func MatmulDeviceNone() Option { return With("device", None()) }
 
 var fnSmallByteLanguageModelTrainerParameterRegistry = &function{path: "SmallByteLanguageModelTrainer.parameter_registry"}
 
@@ -6585,9 +4751,7 @@ func LanguageModelTrainerParameterRegistryShape(v Estimator) Option {
 }
 
 // LanguageModelTrainerParameterRegistryShapeNone sets shape to None.
-func LanguageModelTrainerParameterRegistryShapeNone() Option {
-	return With("shape", None())
-}
+func LanguageModelTrainerParameterRegistryShapeNone() Option { return With("shape", None()) }
 
 var fnLmCorpusPrepare = &function{path: "lm_corpus.prepare"}
 
@@ -6599,64 +4763,40 @@ func LmCorpusPrepare(opts ...Option) (Outputs, error) {
 }
 
 // LmCorpusPrepareCorpus sets corpus: Path to the corpus text file. Required.
-func LmCorpusPrepareCorpus(v string) Option {
-	return With("corpus", Str(v))
-}
+func LmCorpusPrepareCorpus(v string) Option { return With("corpus", Str(v)) }
 
 // LmCorpusPrepareVocab sets vocab (str|tuple|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None trains a vocabulary of vocab_size ranks on the training range; otherwise your token map: a rank file, an (encoder.json, vocab.bpe) pair, a BpeTokenizer or a TrainedBpeVocabulary. 'bytes' raises ValueError. Default: None.
-func LmCorpusPrepareVocab(v Value) Option {
-	return With("vocab", v)
-}
+func LmCorpusPrepareVocab(v Value) Option { return With("vocab", v) }
 
 // LmCorpusPrepareCacheDir sets cache_dir: Cache location; None uses $MOJOLEARN_LM_CACHE, or ~/.cache/mojolearn/lm when it is unset. Default: None.
-func LmCorpusPrepareCacheDir(v string) Option {
-	return With("cache_dir", Str(v))
-}
+func LmCorpusPrepareCacheDir(v string) Option { return With("cache_dir", Str(v)) }
 
 // LmCorpusPrepareCacheDirNone sets cache_dir to None.
-func LmCorpusPrepareCacheDirNone() Option {
-	return With("cache_dir", None())
-}
+func LmCorpusPrepareCacheDirNone() Option { return With("cache_dir", None()) }
 
 // LmCorpusPrepareVocabSize sets vocab_size: Ranks to train (GPT-2's vocabulary size, without <|endoftext|>). Default: 50256.
-func LmCorpusPrepareVocabSize(v int64) Option {
-	return With("vocab_size", Int(v))
-}
+func LmCorpusPrepareVocabSize(v int64) Option { return With("vocab_size", Int(v)) }
 
 // LmCorpusPrepareMinFrequency sets min_frequency: Minimum pair frequency for a merge. Default: 2.
-func LmCorpusPrepareMinFrequency(v int64) Option {
-	return With("min_frequency", Int(v))
-}
+func LmCorpusPrepareMinFrequency(v int64) Option { return With("min_frequency", Int(v)) }
 
 // LmCorpusPrepareVocabSampleBytes sets vocab_sample_bytes: Bytes of the training range used to train the vocabulary. Default: 10000000.
-func LmCorpusPrepareVocabSampleBytes(v int64) Option {
-	return With("vocab_sample_bytes", Int(v))
-}
+func LmCorpusPrepareVocabSampleBytes(v int64) Option { return With("vocab_sample_bytes", Int(v)) }
 
 // LmCorpusPrepareDocumentBytes sets document_bytes: Maximum document length: a document ends at the last newline at or before it. Default: 1048576.
-func LmCorpusPrepareDocumentBytes(v int64) Option {
-	return With("document_bytes", Int(v))
-}
+func LmCorpusPrepareDocumentBytes(v int64) Option { return With("document_bytes", Int(v)) }
 
 // LmCorpusPrepareBatchDocuments sets batch_documents: Documents tokenized per batch. Default: 16.
-func LmCorpusPrepareBatchDocuments(v int64) Option {
-	return With("batch_documents", Int(v))
-}
+func LmCorpusPrepareBatchDocuments(v int64) Option { return With("batch_documents", Int(v)) }
 
 // LmCorpusPrepareProgress sets progress (None: give a Value, such as Int, Float, Str, Dict or None): Only None: preparation timings are recorded in the returned manifest. Default: None.
-func LmCorpusPrepareProgress(v Value) Option {
-	return With("progress", v)
-}
+func LmCorpusPrepareProgress(v Value) Option { return With("progress", v) }
 
 // LmCorpusPrepareDevice sets device: Where the vocabulary training and the encoding run: None on this library's device; every device gives the same vocabulary and ids. One of 'gpu', 'cpu'. Default: None.
-func LmCorpusPrepareDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LmCorpusPrepareDevice(v string) Option { return With("device", Str(v)) }
 
 // LmCorpusPrepareDeviceNone sets device to None.
-func LmCorpusPrepareDeviceNone() Option {
-	return With("device", None())
-}
+func LmCorpusPrepareDeviceNone() Option { return With("device", None()) }
 
 var fnLmCorpusRequireVocabulary = &function{path: "lm_corpus.require_vocabulary"}
 
@@ -6668,14 +4808,10 @@ func LmCorpusRequireVocabulary(opts ...Option) (Outputs, error) {
 }
 
 // LmCorpusRequireVocabularyModel sets model (dict|estimator: give a Value, such as Int, Float, Str, Dict or None): A checkpoint state, a data schedule or a tokens manifest, as its JSON text. Required.
-func LmCorpusRequireVocabularyModel(v Value) Option {
-	return With("model", v)
-}
+func LmCorpusRequireVocabularyModel(v Value) Option { return With("model", v) }
 
 // LmCorpusRequireVocabularyTokenizer sets tokenizer: The BpeTokenizer to check. Required.
-func LmCorpusRequireVocabularyTokenizer(v Estimator) Option {
-	return With("tokenizer", Nested(v))
-}
+func LmCorpusRequireVocabularyTokenizer(v Estimator) Option { return With("tokenizer", Nested(v)) }
 
 var fnLmCorpusTokenizerFor = &function{path: "lm_corpus.tokenizer_for"}
 
@@ -6687,14 +4823,10 @@ func LmCorpusTokenizerFor(opts ...Option) (Outputs, error) {
 }
 
 // LmCorpusTokenizerForModel sets model (dict|estimator: give a Value, such as Int, Float, Str, Dict or None): A checkpoint state, a data schedule or a tokens manifest, as its JSON text. Required.
-func LmCorpusTokenizerForModel(v Value) Option {
-	return With("model", v)
-}
+func LmCorpusTokenizerForModel(v Value) Option { return With("model", v) }
 
 // LmCorpusTokenizerForVocabulary sets vocabulary (str|tuple|estimator: give a Value, such as Int, Float, Str, Dict or None): Any form prepare accepts as vocab. Required.
-func LmCorpusTokenizerForVocabulary(v Value) Option {
-	return With("vocabulary", v)
-}
+func LmCorpusTokenizerForVocabulary(v Value) Option { return With("vocabulary", v) }
 
 var fnModelsPlanFor = &function{path: "models.plan_for"}
 
@@ -6706,9 +4838,7 @@ func ModelsPlanFor(opts ...Option) (Outputs, error) {
 }
 
 // ModelsPlanForConfig sets config: The config: the JSON text of the dict an HFConfig holds (config.json's text, or HFConfig.to_dict() written as JSON). Required.
-func ModelsPlanForConfig(v string) Option {
-	return With("config", Str(v))
-}
+func ModelsPlanForConfig(v string) Option { return With("config", Str(v)) }
 
 var fnModelsCatalog = &function{path: "models.catalog"}
 
@@ -6731,44 +4861,28 @@ func ModelsVerifyCatalogEntry(inputs []Array, opts ...Option) (Outputs, error) {
 }
 
 // ModelsVerifyCatalogEntryName sets name: The catalog model's name. Required.
-func ModelsVerifyCatalogEntryName(v string) Option {
-	return With("name", Str(v))
-}
+func ModelsVerifyCatalogEntryName(v string) Option { return With("name", Str(v)) }
 
 // ModelsVerifyCatalogEntrySource sets source (estimator|str|None: give a Value, such as Int, Float, Str, Dict or None): The exported ONNX artifact's path (the artifact whose hash the catalog records), or the GraphIR importers.onnx.read made of it. Default: None.
-func ModelsVerifyCatalogEntrySource(v Value) Option {
-	return With("source", v)
-}
+func ModelsVerifyCatalogEntrySource(v Value) Option { return With("source", v) }
 
 // ModelsVerifyCatalogEntryNumericMode sets numeric_mode: None or this library's mode (the one mode rule). One of 'fast', 'identical'. Default: None.
-func ModelsVerifyCatalogEntryNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ModelsVerifyCatalogEntryNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ModelsVerifyCatalogEntryNumericModeNone sets numeric_mode to None.
-func ModelsVerifyCatalogEntryNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ModelsVerifyCatalogEntryNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ModelsVerifyCatalogEntryCache sets cache: Accepted for call compatibility; the artifact is supplied directly. Default: None.
-func ModelsVerifyCatalogEntryCache(v string) Option {
-	return With("cache", Str(v))
-}
+func ModelsVerifyCatalogEntryCache(v string) Option { return With("cache", Str(v)) }
 
 // ModelsVerifyCatalogEntryCacheNone sets cache to None.
-func ModelsVerifyCatalogEntryCacheNone() Option {
-	return With("cache", None())
-}
+func ModelsVerifyCatalogEntryCacheNone() Option { return With("cache", None()) }
 
 // ModelsVerifyCatalogEntryDevice sets device: Where the model runs: None on this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelsVerifyCatalogEntryDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelsVerifyCatalogEntryDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelsVerifyCatalogEntryDeviceNone sets device to None.
-func ModelsVerifyCatalogEntryDeviceNone() Option {
-	return With("device", None())
-}
+func ModelsVerifyCatalogEntryDeviceNone() Option { return With("device", None()) }
 
 var fnModelsTokenizerPatternName = &function{path: "models.tokenizer.pattern_name"}
 
@@ -6780,9 +4894,7 @@ func ModelsTokenizerPatternName(opts ...Option) (Outputs, error) {
 }
 
 // ModelsTokenizerPatternNameRegex sets regex (None|array|list|float|int|str|bool|dict|tuple: give a Value, such as Int, Float, Str, Dict or None): A regex spelling, as tokenizer.json writes it. Any value that is not one of the spellings in PATTERNS (including a value that is not a str) answers None. Required.
-func ModelsTokenizerPatternNameRegex(v Value) Option {
-	return With("regex", v)
-}
+func ModelsTokenizerPatternNameRegex(v Value) Option { return With("regex", v) }
 
 var fnModelsTokenizerPretokenize = &function{path: "models.tokenizer.pretokenize"}
 
@@ -6795,19 +4907,13 @@ func ModelsTokenizerPretokenize(data Array, opts ...Option) (Outputs, error) {
 }
 
 // ModelsTokenizerPretokenizePattern sets pattern: The pre-tokenization pattern: 'gpt2', 'llama3' or 'qwen2'. One of 'gpt2', 'llama3', 'qwen2'. Required.
-func ModelsTokenizerPretokenizePattern(v string) Option {
-	return With("pattern", Str(v))
-}
+func ModelsTokenizerPretokenizePattern(v string) Option { return With("pattern", Str(v)) }
 
 // ModelsTokenizerPretokenizeDevice sets device: Where the cut runs: None on this library's column, 'cpu' or 'gpu'. Every device returns the same offsets. One of 'gpu', 'cpu'. Default: None.
-func ModelsTokenizerPretokenizeDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelsTokenizerPretokenizeDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelsTokenizerPretokenizeDeviceNone sets device to None.
-func ModelsTokenizerPretokenizeDeviceNone() Option {
-	return With("device", None())
-}
+func ModelsTokenizerPretokenizeDeviceNone() Option { return With("device", None()) }
 
 var fnLowbitPack = &function{path: "lowbit.pack", forms: []outputForm{{name: "weights", nested: true}}}
 
@@ -6822,19 +4928,13 @@ func LowbitPack(weights []NamedArray, opts ...Option) (Outputs, error) {
 }
 
 // LowbitPackFmt sets fmt: The target format. One of 'float32', 'bfloat16', 'int8'. Required.
-func LowbitPackFmt(v string) Option {
-	return With("fmt", Str(v))
-}
+func LowbitPackFmt(v string) Option { return With("fmt", Str(v)) }
 
 // LowbitPackDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LowbitPackDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LowbitPackDevice(v string) Option { return With("device", Str(v)) }
 
 // LowbitPackDeviceNone sets device to None.
-func LowbitPackDeviceNone() Option {
-	return With("device", None())
-}
+func LowbitPackDeviceNone() Option { return With("device", None()) }
 
 var fnLowbitUnpack = &function{path: "lowbit.unpack", forms: []outputForm{{name: "weights", nested: true}}}
 
@@ -6849,19 +4949,13 @@ func LowbitUnpack(weights []NamedArray, opts ...Option) (Outputs, error) {
 }
 
 // LowbitUnpackWhat sets what: A name for error messages (Python reads none here). Default: 'weights'.
-func LowbitUnpackWhat(v string) Option {
-	return With("what", Str(v))
-}
+func LowbitUnpackWhat(v string) Option { return With("what", Str(v)) }
 
 // LowbitUnpackDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LowbitUnpackDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LowbitUnpackDevice(v string) Option { return With("device", Str(v)) }
 
 // LowbitUnpackDeviceNone sets device to None.
-func LowbitUnpackDeviceNone() Option {
-	return With("device", None())
-}
+func LowbitUnpackDeviceNone() Option { return With("device", None()) }
 
 var fnLowbitMaterialize = &function{path: "lowbit.materialize", forms: []outputForm{{name: "weights", nested: true}}}
 
@@ -6876,19 +4970,13 @@ func LowbitMaterialize(weights []NamedArray, opts ...Option) (Outputs, error) {
 }
 
 // LowbitMaterializeWhat sets what: A name for error messages (Python reads none here). Default: 'weights'.
-func LowbitMaterializeWhat(v string) Option {
-	return With("what", Str(v))
-}
+func LowbitMaterializeWhat(v string) Option { return With("what", Str(v)) }
 
 // LowbitMaterializeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LowbitMaterializeDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LowbitMaterializeDevice(v string) Option { return With("device", Str(v)) }
 
 // LowbitMaterializeDeviceNone sets device to None.
-func LowbitMaterializeDeviceNone() Option {
-	return With("device", None())
-}
+func LowbitMaterializeDeviceNone() Option { return With("device", None()) }
 
 var fnLowbitFormatOf = &function{path: "lowbit.format_of"}
 
@@ -6921,24 +5009,16 @@ func LowbitPackOne(value Array, opts ...Option) (Outputs, error) {
 }
 
 // LowbitPackOneFmt sets fmt: 'float32', 'bfloat16' or 'int8'. One of 'float32', 'bfloat16', 'int8'. Required.
-func LowbitPackOneFmt(v string) Option {
-	return With("fmt", Str(v))
-}
+func LowbitPackOneFmt(v string) Option { return With("fmt", Str(v)) }
 
 // LowbitPackOneName sets name: The tensor's name in error messages. Default: 'weight'.
-func LowbitPackOneName(v string) Option {
-	return With("name", Str(v))
-}
+func LowbitPackOneName(v string) Option { return With("name", Str(v)) }
 
 // LowbitPackOneDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LowbitPackOneDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LowbitPackOneDevice(v string) Option { return With("device", Str(v)) }
 
 // LowbitPackOneDeviceNone sets device to None.
-func LowbitPackOneDeviceNone() Option {
-	return With("device", None())
-}
+func LowbitPackOneDeviceNone() Option { return With("device", None()) }
 
 var fnLowbitMaterializeOne = &function{path: "lowbit.materialize_one"}
 
@@ -6958,19 +5038,13 @@ func LowbitMaterializeOne(value any, opts ...Option) (Outputs, error) {
 }
 
 // LowbitMaterializeOneName sets name: A name for error messages (Python reads none here). Default: 'weight'.
-func LowbitMaterializeOneName(v string) Option {
-	return With("name", Str(v))
-}
+func LowbitMaterializeOneName(v string) Option { return With("name", Str(v)) }
 
 // LowbitMaterializeOneDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LowbitMaterializeOneDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LowbitMaterializeOneDevice(v string) Option { return With("device", Str(v)) }
 
 // LowbitMaterializeOneDeviceNone sets device to None.
-func LowbitMaterializeOneDeviceNone() Option {
-	return With("device", None())
-}
+func LowbitMaterializeOneDeviceNone() Option { return With("device", None()) }
 
 var fnLowbitWidenBf16 = &function{path: "lowbit.widen_bf16"}
 
@@ -6983,14 +5057,10 @@ func LowbitWidenBf16(bits Array, opts ...Option) (Outputs, error) {
 }
 
 // LowbitWidenBf16Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LowbitWidenBf16Device(v string) Option {
-	return With("device", Str(v))
-}
+func LowbitWidenBf16Device(v string) Option { return With("device", Str(v)) }
 
 // LowbitWidenBf16DeviceNone sets device to None.
-func LowbitWidenBf16DeviceNone() Option {
-	return With("device", None())
-}
+func LowbitWidenBf16DeviceNone() Option { return With("device", None()) }
 
 var fnLowbitBF16Weight = &function{path: "lowbit.BF16Weight"}
 
@@ -7021,34 +5091,22 @@ func ManifoldSpectralEmbedding(a Array, opts ...Option) (Outputs, error) {
 }
 
 // ManifoldSpectralEmbeddingNComponents sets n_components: Dimension of the embedding (8 here, as cuML's). Default: 8.
-func ManifoldSpectralEmbeddingNComponents(v int64) Option {
-	return With("n_components", Int(v))
-}
+func ManifoldSpectralEmbeddingNComponents(v int64) Option { return With("n_components", Int(v)) }
 
 // ManifoldSpectralEmbeddingAffinity sets affinity: How the graph is built, as in SpectralEmbedding. One of 'nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors'. Default: 'nearest_neighbors'.
-func ManifoldSpectralEmbeddingAffinity(v string) Option {
-	return With("affinity", Str(v))
-}
+func ManifoldSpectralEmbeddingAffinity(v string) Option { return With("affinity", Str(v)) }
 
 // ManifoldSpectralEmbeddingRandomState sets random_state: Seed; None means seed 0. Default: None.
-func ManifoldSpectralEmbeddingRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ManifoldSpectralEmbeddingRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ManifoldSpectralEmbeddingRandomStateNone sets random_state to None.
-func ManifoldSpectralEmbeddingRandomStateNone() Option {
-	return With("random_state", None())
-}
+func ManifoldSpectralEmbeddingRandomStateNone() Option { return With("random_state", None()) }
 
 // ManifoldSpectralEmbeddingNNeighbors sets n_neighbors: Neighbors per row; None uses max(n_samples // 10, 1). Default: None.
-func ManifoldSpectralEmbeddingNNeighbors(v int64) Option {
-	return With("n_neighbors", Int(v))
-}
+func ManifoldSpectralEmbeddingNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
 
 // ManifoldSpectralEmbeddingNNeighborsNone sets n_neighbors to None.
-func ManifoldSpectralEmbeddingNNeighborsNone() Option {
-	return With("n_neighbors", None())
-}
+func ManifoldSpectralEmbeddingNNeighborsNone() Option { return With("n_neighbors", None()) }
 
 // ManifoldSpectralEmbeddingNormLaplacian sets norm_laplacian: Use the symmetric normalized graph Laplacian. Default: True.
 func ManifoldSpectralEmbeddingNormLaplacian(v bool) Option {
@@ -7056,19 +5114,13 @@ func ManifoldSpectralEmbeddingNormLaplacian(v bool) Option {
 }
 
 // ManifoldSpectralEmbeddingDropFirst sets drop_first: Drop the first (trivial) eigenvector. Default: True.
-func ManifoldSpectralEmbeddingDropFirst(v bool) Option {
-	return With("drop_first", Bool(v))
-}
+func ManifoldSpectralEmbeddingDropFirst(v bool) Option { return With("drop_first", Bool(v)) }
 
 // ManifoldSpectralEmbeddingDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ManifoldSpectralEmbeddingDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ManifoldSpectralEmbeddingDevice(v string) Option { return With("device", Str(v)) }
 
 // ManifoldSpectralEmbeddingDeviceNone sets device to None.
-func ManifoldSpectralEmbeddingDeviceNone() Option {
-	return With("device", None())
-}
+func ManifoldSpectralEmbeddingDeviceNone() Option { return With("device", None()) }
 
 var fnManifoldDiffusionPseudotime = &function{path: "manifold.diffusion_pseudotime"}
 
@@ -7080,39 +5132,25 @@ func ManifoldDiffusionPseudotime(opts ...Option) (Outputs, error) {
 }
 
 // ManifoldDiffusionPseudotimeDiffmap sets diffmap: A fitted DiffusionMap, by its state handle (its class is checked by the entry). Required.
-func ManifoldDiffusionPseudotimeDiffmap(v Estimator) Option {
-	return With("diffmap", Nested(v))
-}
+func ManifoldDiffusionPseudotimeDiffmap(v Estimator) Option { return With("diffmap", Nested(v)) }
 
 // ManifoldDiffusionPseudotimeRoot sets root: Index of the root node (Scanpy's uns['iroot']). Required.
-func ManifoldDiffusionPseudotimeRoot(v int64) Option {
-	return With("root", Int(v))
-}
+func ManifoldDiffusionPseudotimeRoot(v int64) Option { return With("root", Int(v)) }
 
 // ManifoldDiffusionPseudotimeNDcs sets n_dcs: Diffusion components used, 1 .. the map's; None: all of them. Default: None.
-func ManifoldDiffusionPseudotimeNDcs(v int64) Option {
-	return With("n_dcs", Int(v))
-}
+func ManifoldDiffusionPseudotimeNDcs(v int64) Option { return With("n_dcs", Int(v)) }
 
 // ManifoldDiffusionPseudotimeNDcsNone sets n_dcs to None.
-func ManifoldDiffusionPseudotimeNDcsNone() Option {
-	return With("n_dcs", None())
-}
+func ManifoldDiffusionPseudotimeNDcsNone() Option { return With("n_dcs", None()) }
 
 // ManifoldDiffusionPseudotimeNBranchings sets n_branchings: Only 0 (a positive value: NotImplementedError). Default: 0.
-func ManifoldDiffusionPseudotimeNBranchings(v int64) Option {
-	return With("n_branchings", Int(v))
-}
+func ManifoldDiffusionPseudotimeNBranchings(v int64) Option { return With("n_branchings", Int(v)) }
 
 // ManifoldDiffusionPseudotimeDevice sets device: The computation runs where the map was fitted (this library); an explicit value must name this library's column. One of 'gpu', 'cpu'. Default: None.
-func ManifoldDiffusionPseudotimeDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ManifoldDiffusionPseudotimeDevice(v string) Option { return With("device", Str(v)) }
 
 // ManifoldDiffusionPseudotimeDeviceNone sets device to None.
-func ManifoldDiffusionPseudotimeDeviceNone() Option {
-	return With("device", None())
-}
+func ManifoldDiffusionPseudotimeDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskBlackScholes = &function{path: "mcrisk.black_scholes"}
 
@@ -7125,29 +5163,19 @@ func McriskBlackScholes(s Array, k Array, t Array, r Array, sigma Array, opts ..
 }
 
 // McriskBlackScholesFlag sets flag: 'c' (call) or 'p' (put), or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count, not the text, tells a list from a str; read by the entry: mcrisk_flag_word). Required.
-func McriskBlackScholesFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskBlackScholesFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskBlackScholesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskBlackScholesNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskBlackScholesNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskBlackScholesNumericModeNone sets numeric_mode to None.
-func McriskBlackScholesNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskBlackScholesNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskBlackScholesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskBlackScholesDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskBlackScholesDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskBlackScholesDeviceNone sets device to None.
-func McriskBlackScholesDeviceNone() Option {
-	return With("device", None())
-}
+func McriskBlackScholesDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskBlackScholesMerton = &function{path: "mcrisk.black_scholes_merton"}
 
@@ -7160,29 +5188,19 @@ func McriskBlackScholesMerton(s Array, k Array, t Array, r Array, sigma Array, q
 }
 
 // McriskBlackScholesMertonFlag sets flag: 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str). Required.
-func McriskBlackScholesMertonFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskBlackScholesMertonFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskBlackScholesMertonNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskBlackScholesMertonNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskBlackScholesMertonNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskBlackScholesMertonNumericModeNone sets numeric_mode to None.
-func McriskBlackScholesMertonNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskBlackScholesMertonNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskBlackScholesMertonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskBlackScholesMertonDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskBlackScholesMertonDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskBlackScholesMertonDeviceNone sets device to None.
-func McriskBlackScholesMertonDeviceNone() Option {
-	return With("device", None())
-}
+func McriskBlackScholesMertonDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskDelta = &function{path: "mcrisk.delta"}
 
@@ -7195,29 +5213,19 @@ func McriskDelta(s Array, k Array, t Array, r Array, sigma Array, q Array, opts 
 }
 
 // McriskDeltaFlag sets flag: 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str). Required.
-func McriskDeltaFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskDeltaFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskDeltaNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskDeltaNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskDeltaNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskDeltaNumericModeNone sets numeric_mode to None.
-func McriskDeltaNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskDeltaNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskDeltaDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskDeltaDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskDeltaDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskDeltaDeviceNone sets device to None.
-func McriskDeltaDeviceNone() Option {
-	return With("device", None())
-}
+func McriskDeltaDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskGamma = &function{path: "mcrisk.gamma"}
 
@@ -7230,29 +5238,19 @@ func McriskGamma(s Array, k Array, t Array, r Array, sigma Array, q Array, opts 
 }
 
 // McriskGammaFlag sets flag: 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str). Required.
-func McriskGammaFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskGammaFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskGammaNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskGammaNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskGammaNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskGammaNumericModeNone sets numeric_mode to None.
-func McriskGammaNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskGammaNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskGammaDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskGammaDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskGammaDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskGammaDeviceNone sets device to None.
-func McriskGammaDeviceNone() Option {
-	return With("device", None())
-}
+func McriskGammaDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskVega = &function{path: "mcrisk.vega"}
 
@@ -7265,29 +5263,19 @@ func McriskVega(s Array, k Array, t Array, r Array, sigma Array, q Array, opts .
 }
 
 // McriskVegaFlag sets flag: 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str). Required.
-func McriskVegaFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskVegaFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskVegaNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskVegaNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskVegaNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskVegaNumericModeNone sets numeric_mode to None.
-func McriskVegaNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskVegaNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskVegaDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskVegaDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskVegaDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskVegaDeviceNone sets device to None.
-func McriskVegaDeviceNone() Option {
-	return With("device", None())
-}
+func McriskVegaDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskTheta = &function{path: "mcrisk.theta"}
 
@@ -7300,29 +5288,19 @@ func McriskTheta(s Array, k Array, t Array, r Array, sigma Array, q Array, opts 
 }
 
 // McriskThetaFlag sets flag: 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str). Required.
-func McriskThetaFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskThetaFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskThetaNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskThetaNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskThetaNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskThetaNumericModeNone sets numeric_mode to None.
-func McriskThetaNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskThetaNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskThetaDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskThetaDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskThetaDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskThetaDeviceNone sets device to None.
-func McriskThetaDeviceNone() Option {
-	return With("device", None())
-}
+func McriskThetaDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskRho = &function{path: "mcrisk.rho"}
 
@@ -7335,29 +5313,19 @@ func McriskRho(s Array, k Array, t Array, r Array, sigma Array, q Array, opts ..
 }
 
 // McriskRhoFlag sets flag: 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str). Required.
-func McriskRhoFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskRhoFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskRhoNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskRhoNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskRhoNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskRhoNumericModeNone sets numeric_mode to None.
-func McriskRhoNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskRhoNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskRhoDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskRhoDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskRhoDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskRhoDeviceNone sets device to None.
-func McriskRhoDeviceNone() Option {
-	return With("device", None())
-}
+func McriskRhoDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskImpliedVolatility = &function{path: "mcrisk.implied_volatility"}
 
@@ -7370,39 +5338,25 @@ func McriskImpliedVolatility(price Array, s Array, k Array, t Array, r Array, q 
 }
 
 // McriskImpliedVolatilityFlag sets flag: 'c' or 'p', or a list of them (C: MOJOLEARN_VALUE_TEXTS; the item count tells a list from a str). Required.
-func McriskImpliedVolatilityFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskImpliedVolatilityFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskImpliedVolatilityTol sets tol: The tolerance on the volatility, positive and finite. Default: 1e-06.
-func McriskImpliedVolatilityTol(v float64) Option {
-	return With("tol", Float(v))
-}
+func McriskImpliedVolatilityTol(v float64) Option { return With("tol", Float(v)) }
 
 // McriskImpliedVolatilityMaxiter sets maxiter: The most iterations, at least 1. Default: 100.
-func McriskImpliedVolatilityMaxiter(v int64) Option {
-	return With("maxiter", Int(v))
-}
+func McriskImpliedVolatilityMaxiter(v int64) Option { return With("maxiter", Int(v)) }
 
 // McriskImpliedVolatilityNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskImpliedVolatilityNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskImpliedVolatilityNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskImpliedVolatilityNumericModeNone sets numeric_mode to None.
-func McriskImpliedVolatilityNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskImpliedVolatilityNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskImpliedVolatilityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskImpliedVolatilityDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskImpliedVolatilityDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskImpliedVolatilityDeviceNone sets device to None.
-func McriskImpliedVolatilityDeviceNone() Option {
-	return With("device", None())
-}
+func McriskImpliedVolatilityDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskSimulateGbm = &function{path: "mcrisk.simulate_gbm"}
 
@@ -7414,69 +5368,43 @@ func McriskSimulateGbm(opts ...Option) (Outputs, error) {
 }
 
 // McriskSimulateGbmS0 sets S0: The initial value. Required.
-func McriskSimulateGbmS0(v float64) Option {
-	return With("S0", Float(v))
-}
+func McriskSimulateGbmS0(v float64) Option { return With("S0", Float(v)) }
 
 // McriskSimulateGbmMu sets mu: The drift. Required.
-func McriskSimulateGbmMu(v float64) Option {
-	return With("mu", Float(v))
-}
+func McriskSimulateGbmMu(v float64) Option { return With("mu", Float(v)) }
 
 // McriskSimulateGbmSigma sets sigma: The volatility, non-negative. Required.
-func McriskSimulateGbmSigma(v float64) Option {
-	return With("sigma", Float(v))
-}
+func McriskSimulateGbmSigma(v float64) Option { return With("sigma", Float(v)) }
 
 // McriskSimulateGbmT sets T: The horizon, positive. Required.
-func McriskSimulateGbmT(v float64) Option {
-	return With("T", Float(v))
-}
+func McriskSimulateGbmT(v float64) Option { return With("T", Float(v)) }
 
 // McriskSimulateGbmNSteps sets n_steps: Steps of each path, at least 1. Required.
-func McriskSimulateGbmNSteps(v int64) Option {
-	return With("n_steps", Int(v))
-}
+func McriskSimulateGbmNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
 // McriskSimulateGbmNPaths sets n_paths: Paths, 1 to 2**32 - 1. Required.
-func McriskSimulateGbmNPaths(v int64) Option {
-	return With("n_paths", Int(v))
-}
+func McriskSimulateGbmNPaths(v int64) Option { return With("n_paths", Int(v)) }
 
 // McriskSimulateGbmMethod sets method: 'euler', 'milstein' or 'exact' (read by the entry: mcrisk_sde_method). Default: 'euler'.
-func McriskSimulateGbmMethod(v string) Option {
-	return With("method", Str(v))
-}
+func McriskSimulateGbmMethod(v string) Option { return With("method", Str(v)) }
 
 // McriskSimulateGbmRandomState sets random_state: The stream's seed: None (0) or a non-negative int. Default: None.
-func McriskSimulateGbmRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func McriskSimulateGbmRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // McriskSimulateGbmRandomStateNone sets random_state to None.
-func McriskSimulateGbmRandomStateNone() Option {
-	return With("random_state", None())
-}
+func McriskSimulateGbmRandomStateNone() Option { return With("random_state", None()) }
 
 // McriskSimulateGbmNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskSimulateGbmNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskSimulateGbmNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskSimulateGbmNumericModeNone sets numeric_mode to None.
-func McriskSimulateGbmNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskSimulateGbmNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskSimulateGbmDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskSimulateGbmDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskSimulateGbmDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskSimulateGbmDeviceNone sets device to None.
-func McriskSimulateGbmDeviceNone() Option {
-	return With("device", None())
-}
+func McriskSimulateGbmDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskSimulateOu = &function{path: "mcrisk.simulate_ou"}
 
@@ -7488,74 +5416,46 @@ func McriskSimulateOu(opts ...Option) (Outputs, error) {
 }
 
 // McriskSimulateOuX0 sets x0: The initial value. Required.
-func McriskSimulateOuX0(v float64) Option {
-	return With("x0", Float(v))
-}
+func McriskSimulateOuX0(v float64) Option { return With("x0", Float(v)) }
 
 // McriskSimulateOuKappa sets kappa: The mean-reversion speed. Required.
-func McriskSimulateOuKappa(v float64) Option {
-	return With("kappa", Float(v))
-}
+func McriskSimulateOuKappa(v float64) Option { return With("kappa", Float(v)) }
 
 // McriskSimulateOuTheta sets theta: The long-run mean. Required.
-func McriskSimulateOuTheta(v float64) Option {
-	return With("theta", Float(v))
-}
+func McriskSimulateOuTheta(v float64) Option { return With("theta", Float(v)) }
 
 // McriskSimulateOuSigma sets sigma: The volatility, non-negative. Required.
-func McriskSimulateOuSigma(v float64) Option {
-	return With("sigma", Float(v))
-}
+func McriskSimulateOuSigma(v float64) Option { return With("sigma", Float(v)) }
 
 // McriskSimulateOuT sets T: The horizon, positive. Required.
-func McriskSimulateOuT(v float64) Option {
-	return With("T", Float(v))
-}
+func McriskSimulateOuT(v float64) Option { return With("T", Float(v)) }
 
 // McriskSimulateOuNSteps sets n_steps: Steps of each path, at least 1. Required.
-func McriskSimulateOuNSteps(v int64) Option {
-	return With("n_steps", Int(v))
-}
+func McriskSimulateOuNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
 // McriskSimulateOuNPaths sets n_paths: Paths, 1 to 2**32 - 1. Required.
-func McriskSimulateOuNPaths(v int64) Option {
-	return With("n_paths", Int(v))
-}
+func McriskSimulateOuNPaths(v int64) Option { return With("n_paths", Int(v)) }
 
 // McriskSimulateOuMethod sets method: 'euler', 'milstein' or 'exact'. Default: 'euler'.
-func McriskSimulateOuMethod(v string) Option {
-	return With("method", Str(v))
-}
+func McriskSimulateOuMethod(v string) Option { return With("method", Str(v)) }
 
 // McriskSimulateOuRandomState sets random_state: The stream's seed: None (0) or a non-negative int. Default: None.
-func McriskSimulateOuRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func McriskSimulateOuRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // McriskSimulateOuRandomStateNone sets random_state to None.
-func McriskSimulateOuRandomStateNone() Option {
-	return With("random_state", None())
-}
+func McriskSimulateOuRandomStateNone() Option { return With("random_state", None()) }
 
 // McriskSimulateOuNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskSimulateOuNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskSimulateOuNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskSimulateOuNumericModeNone sets numeric_mode to None.
-func McriskSimulateOuNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskSimulateOuNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskSimulateOuDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskSimulateOuDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskSimulateOuDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskSimulateOuDeviceNone sets device to None.
-func McriskSimulateOuDeviceNone() Option {
-	return With("device", None())
-}
+func McriskSimulateOuDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskSimulateHeston = &function{path: "mcrisk.simulate_heston"}
 
@@ -7567,89 +5467,55 @@ func McriskSimulateHeston(opts ...Option) (Outputs, error) {
 }
 
 // McriskSimulateHestonS0 sets S0: The initial price. Required.
-func McriskSimulateHestonS0(v float64) Option {
-	return With("S0", Float(v))
-}
+func McriskSimulateHestonS0(v float64) Option { return With("S0", Float(v)) }
 
 // McriskSimulateHestonV0 sets v0: The initial variance, non-negative. Required.
-func McriskSimulateHestonV0(v float64) Option {
-	return With("v0", Float(v))
-}
+func McriskSimulateHestonV0(v float64) Option { return With("v0", Float(v)) }
 
 // McriskSimulateHestonMu sets mu: The drift. Required.
-func McriskSimulateHestonMu(v float64) Option {
-	return With("mu", Float(v))
-}
+func McriskSimulateHestonMu(v float64) Option { return With("mu", Float(v)) }
 
 // McriskSimulateHestonKappa sets kappa: The variance's mean-reversion speed. Required.
-func McriskSimulateHestonKappa(v float64) Option {
-	return With("kappa", Float(v))
-}
+func McriskSimulateHestonKappa(v float64) Option { return With("kappa", Float(v)) }
 
 // McriskSimulateHestonTheta sets theta: The long-run variance. Required.
-func McriskSimulateHestonTheta(v float64) Option {
-	return With("theta", Float(v))
-}
+func McriskSimulateHestonTheta(v float64) Option { return With("theta", Float(v)) }
 
 // McriskSimulateHestonXi sets xi: The volatility of the variance. Required.
-func McriskSimulateHestonXi(v float64) Option {
-	return With("xi", Float(v))
-}
+func McriskSimulateHestonXi(v float64) Option { return With("xi", Float(v)) }
 
 // McriskSimulateHestonRho sets rho: The correlation, in [-1, 1]. Required.
-func McriskSimulateHestonRho(v float64) Option {
-	return With("rho", Float(v))
-}
+func McriskSimulateHestonRho(v float64) Option { return With("rho", Float(v)) }
 
 // McriskSimulateHestonT sets T: The horizon, positive. Required.
-func McriskSimulateHestonT(v float64) Option {
-	return With("T", Float(v))
-}
+func McriskSimulateHestonT(v float64) Option { return With("T", Float(v)) }
 
 // McriskSimulateHestonNSteps sets n_steps: Steps of each path, at least 1. Required.
-func McriskSimulateHestonNSteps(v int64) Option {
-	return With("n_steps", Int(v))
-}
+func McriskSimulateHestonNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
 // McriskSimulateHestonNPaths sets n_paths: Paths, 1 to 2**32 - 1. Required.
-func McriskSimulateHestonNPaths(v int64) Option {
-	return With("n_paths", Int(v))
-}
+func McriskSimulateHestonNPaths(v int64) Option { return With("n_paths", Int(v)) }
 
 // McriskSimulateHestonMethod sets method: 'euler' or 'milstein'. Default: 'euler'.
-func McriskSimulateHestonMethod(v string) Option {
-	return With("method", Str(v))
-}
+func McriskSimulateHestonMethod(v string) Option { return With("method", Str(v)) }
 
 // McriskSimulateHestonRandomState sets random_state: The stream's seed: None (0) or a non-negative int. Default: None.
-func McriskSimulateHestonRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func McriskSimulateHestonRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // McriskSimulateHestonRandomStateNone sets random_state to None.
-func McriskSimulateHestonRandomStateNone() Option {
-	return With("random_state", None())
-}
+func McriskSimulateHestonRandomStateNone() Option { return With("random_state", None()) }
 
 // McriskSimulateHestonNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskSimulateHestonNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskSimulateHestonNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskSimulateHestonNumericModeNone sets numeric_mode to None.
-func McriskSimulateHestonNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskSimulateHestonNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskSimulateHestonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskSimulateHestonDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskSimulateHestonDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskSimulateHestonDeviceNone sets device to None.
-func McriskSimulateHestonDeviceNone() Option {
-	return With("device", None())
-}
+func McriskSimulateHestonDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskMcEuropean = &function{path: "mcrisk.mc_european"}
 
@@ -7661,79 +5527,49 @@ func McriskMcEuropean(opts ...Option) (Outputs, error) {
 }
 
 // McriskMcEuropeanFlag sets flag: 'c' or 'p'. Required.
-func McriskMcEuropeanFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskMcEuropeanFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskMcEuropeanS sets S: The spot, positive. Required.
-func McriskMcEuropeanS(v float64) Option {
-	return With("S", Float(v))
-}
+func McriskMcEuropeanS(v float64) Option { return With("S", Float(v)) }
 
 // McriskMcEuropeanK sets K: The strike, positive. Required.
-func McriskMcEuropeanK(v float64) Option {
-	return With("K", Float(v))
-}
+func McriskMcEuropeanK(v float64) Option { return With("K", Float(v)) }
 
 // McriskMcEuropeanT sets T: The maturity, positive. Required.
-func McriskMcEuropeanT(v float64) Option {
-	return With("T", Float(v))
-}
+func McriskMcEuropeanT(v float64) Option { return With("T", Float(v)) }
 
 // McriskMcEuropeanR sets r: The risk-free rate. Required.
-func McriskMcEuropeanR(v float64) Option {
-	return With("r", Float(v))
-}
+func McriskMcEuropeanR(v float64) Option { return With("r", Float(v)) }
 
 // McriskMcEuropeanSigma sets sigma: The volatility, non-negative. Required.
-func McriskMcEuropeanSigma(v float64) Option {
-	return With("sigma", Float(v))
-}
+func McriskMcEuropeanSigma(v float64) Option { return With("sigma", Float(v)) }
 
 // McriskMcEuropeanQ sets q: The dividend yield. Default: 0.0.
-func McriskMcEuropeanQ(v float64) Option {
-	return With("q", Float(v))
-}
+func McriskMcEuropeanQ(v float64) Option { return With("q", Float(v)) }
 
 // McriskMcEuropeanNPaths sets n_paths: Paths, at least 2 (4 and even with antithetic). Default: 100000.
-func McriskMcEuropeanNPaths(v int64) Option {
-	return With("n_paths", Int(v))
-}
+func McriskMcEuropeanNPaths(v int64) Option { return With("n_paths", Int(v)) }
 
 // McriskMcEuropeanAntithetic sets antithetic: Antithetic sampling (Python's bool() of the value). Default: False.
-func McriskMcEuropeanAntithetic(v bool) Option {
-	return With("antithetic", Bool(v))
-}
+func McriskMcEuropeanAntithetic(v bool) Option { return With("antithetic", Bool(v)) }
 
 // McriskMcEuropeanRandomState sets random_state: The stream's seed: None (0) or a non-negative int. Default: None.
-func McriskMcEuropeanRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func McriskMcEuropeanRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // McriskMcEuropeanRandomStateNone sets random_state to None.
-func McriskMcEuropeanRandomStateNone() Option {
-	return With("random_state", None())
-}
+func McriskMcEuropeanRandomStateNone() Option { return With("random_state", None()) }
 
 // McriskMcEuropeanNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskMcEuropeanNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskMcEuropeanNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskMcEuropeanNumericModeNone sets numeric_mode to None.
-func McriskMcEuropeanNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskMcEuropeanNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskMcEuropeanDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskMcEuropeanDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskMcEuropeanDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskMcEuropeanDeviceNone sets device to None.
-func McriskMcEuropeanDeviceNone() Option {
-	return With("device", None())
-}
+func McriskMcEuropeanDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskMcAsian = &function{path: "mcrisk.mc_asian"}
 
@@ -7745,89 +5581,55 @@ func McriskMcAsian(opts ...Option) (Outputs, error) {
 }
 
 // McriskMcAsianFlag sets flag: 'c' or 'p'. Required.
-func McriskMcAsianFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskMcAsianFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskMcAsianS sets S: The spot, positive. Required.
-func McriskMcAsianS(v float64) Option {
-	return With("S", Float(v))
-}
+func McriskMcAsianS(v float64) Option { return With("S", Float(v)) }
 
 // McriskMcAsianK sets K: The strike, positive. Required.
-func McriskMcAsianK(v float64) Option {
-	return With("K", Float(v))
-}
+func McriskMcAsianK(v float64) Option { return With("K", Float(v)) }
 
 // McriskMcAsianT sets T: The maturity, positive. Required.
-func McriskMcAsianT(v float64) Option {
-	return With("T", Float(v))
-}
+func McriskMcAsianT(v float64) Option { return With("T", Float(v)) }
 
 // McriskMcAsianR sets r: The risk-free rate. Required.
-func McriskMcAsianR(v float64) Option {
-	return With("r", Float(v))
-}
+func McriskMcAsianR(v float64) Option { return With("r", Float(v)) }
 
 // McriskMcAsianSigma sets sigma: The volatility, non-negative. Required.
-func McriskMcAsianSigma(v float64) Option {
-	return With("sigma", Float(v))
-}
+func McriskMcAsianSigma(v float64) Option { return With("sigma", Float(v)) }
 
 // McriskMcAsianQ sets q: The dividend yield. Default: 0.0.
-func McriskMcAsianQ(v float64) Option {
-	return With("q", Float(v))
-}
+func McriskMcAsianQ(v float64) Option { return With("q", Float(v)) }
 
 // McriskMcAsianAverage sets average: 'arithmetic' or 'geometric' (mcrisk_price_kind). Default: 'arithmetic'.
-func McriskMcAsianAverage(v string) Option {
-	return With("average", Str(v))
-}
+func McriskMcAsianAverage(v string) Option { return With("average", Str(v)) }
 
 // McriskMcAsianNSteps sets n_steps: Averaging dates, at least 1. Default: 252.
-func McriskMcAsianNSteps(v int64) Option {
-	return With("n_steps", Int(v))
-}
+func McriskMcAsianNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
 // McriskMcAsianNPaths sets n_paths: Paths. Default: 100000.
-func McriskMcAsianNPaths(v int64) Option {
-	return With("n_paths", Int(v))
-}
+func McriskMcAsianNPaths(v int64) Option { return With("n_paths", Int(v)) }
 
 // McriskMcAsianAntithetic sets antithetic: Antithetic sampling. Default: False.
-func McriskMcAsianAntithetic(v bool) Option {
-	return With("antithetic", Bool(v))
-}
+func McriskMcAsianAntithetic(v bool) Option { return With("antithetic", Bool(v)) }
 
 // McriskMcAsianRandomState sets random_state: The stream's seed. Default: None.
-func McriskMcAsianRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func McriskMcAsianRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // McriskMcAsianRandomStateNone sets random_state to None.
-func McriskMcAsianRandomStateNone() Option {
-	return With("random_state", None())
-}
+func McriskMcAsianRandomStateNone() Option { return With("random_state", None()) }
 
 // McriskMcAsianNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskMcAsianNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskMcAsianNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskMcAsianNumericModeNone sets numeric_mode to None.
-func McriskMcAsianNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskMcAsianNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskMcAsianDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskMcAsianDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskMcAsianDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskMcAsianDeviceNone sets device to None.
-func McriskMcAsianDeviceNone() Option {
-	return With("device", None())
-}
+func McriskMcAsianDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskMcBarrier = &function{path: "mcrisk.mc_barrier"}
 
@@ -7839,99 +5641,61 @@ func McriskMcBarrier(opts ...Option) (Outputs, error) {
 }
 
 // McriskMcBarrierFlag sets flag: 'c' or 'p'. Required.
-func McriskMcBarrierFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskMcBarrierFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskMcBarrierS sets S: The spot, positive. Required.
-func McriskMcBarrierS(v float64) Option {
-	return With("S", Float(v))
-}
+func McriskMcBarrierS(v float64) Option { return With("S", Float(v)) }
 
 // McriskMcBarrierK sets K: The strike, positive. Required.
-func McriskMcBarrierK(v float64) Option {
-	return With("K", Float(v))
-}
+func McriskMcBarrierK(v float64) Option { return With("K", Float(v)) }
 
 // McriskMcBarrierT sets T: The maturity, positive. Required.
-func McriskMcBarrierT(v float64) Option {
-	return With("T", Float(v))
-}
+func McriskMcBarrierT(v float64) Option { return With("T", Float(v)) }
 
 // McriskMcBarrierR sets r: The risk-free rate. Required.
-func McriskMcBarrierR(v float64) Option {
-	return With("r", Float(v))
-}
+func McriskMcBarrierR(v float64) Option { return With("r", Float(v)) }
 
 // McriskMcBarrierSigma sets sigma: The volatility, non-negative. Required.
-func McriskMcBarrierSigma(v float64) Option {
-	return With("sigma", Float(v))
-}
+func McriskMcBarrierSigma(v float64) Option { return With("sigma", Float(v)) }
 
 // McriskMcBarrierBarrier sets barrier: The barrier level, positive and finite. Required.
-func McriskMcBarrierBarrier(v float64) Option {
-	return With("barrier", Float(v))
-}
+func McriskMcBarrierBarrier(v float64) Option { return With("barrier", Float(v)) }
 
 // McriskMcBarrierBarrierType sets barrier_type: 'up-and-out', 'up-and-in', 'down-and-out' or 'down-and-in' (mcrisk_barrier_kind). Required.
-func McriskMcBarrierBarrierType(v string) Option {
-	return With("barrier_type", Str(v))
-}
+func McriskMcBarrierBarrierType(v string) Option { return With("barrier_type", Str(v)) }
 
 // McriskMcBarrierQ sets q: The dividend yield. Default: 0.0.
-func McriskMcBarrierQ(v float64) Option {
-	return With("q", Float(v))
-}
+func McriskMcBarrierQ(v float64) Option { return With("q", Float(v)) }
 
 // McriskMcBarrierRebate sets rebate: The rebate, non-negative. Default: 0.0.
-func McriskMcBarrierRebate(v float64) Option {
-	return With("rebate", Float(v))
-}
+func McriskMcBarrierRebate(v float64) Option { return With("rebate", Float(v)) }
 
 // McriskMcBarrierNSteps sets n_steps: Monitoring dates, at least 1. Default: 252.
-func McriskMcBarrierNSteps(v int64) Option {
-	return With("n_steps", Int(v))
-}
+func McriskMcBarrierNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
 // McriskMcBarrierNPaths sets n_paths: Paths. Default: 100000.
-func McriskMcBarrierNPaths(v int64) Option {
-	return With("n_paths", Int(v))
-}
+func McriskMcBarrierNPaths(v int64) Option { return With("n_paths", Int(v)) }
 
 // McriskMcBarrierAntithetic sets antithetic: Antithetic sampling. Default: False.
-func McriskMcBarrierAntithetic(v bool) Option {
-	return With("antithetic", Bool(v))
-}
+func McriskMcBarrierAntithetic(v bool) Option { return With("antithetic", Bool(v)) }
 
 // McriskMcBarrierRandomState sets random_state: The stream's seed. Default: None.
-func McriskMcBarrierRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func McriskMcBarrierRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // McriskMcBarrierRandomStateNone sets random_state to None.
-func McriskMcBarrierRandomStateNone() Option {
-	return With("random_state", None())
-}
+func McriskMcBarrierRandomStateNone() Option { return With("random_state", None()) }
 
 // McriskMcBarrierNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskMcBarrierNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskMcBarrierNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskMcBarrierNumericModeNone sets numeric_mode to None.
-func McriskMcBarrierNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskMcBarrierNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskMcBarrierDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskMcBarrierDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskMcBarrierDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskMcBarrierDeviceNone sets device to None.
-func McriskMcBarrierDeviceNone() Option {
-	return With("device", None())
-}
+func McriskMcBarrierDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskMcAmerican = &function{path: "mcrisk.mc_american"}
 
@@ -7943,84 +5707,52 @@ func McriskMcAmerican(opts ...Option) (Outputs, error) {
 }
 
 // McriskMcAmericanFlag sets flag: 'c' or 'p'. Required.
-func McriskMcAmericanFlag(v string) Option {
-	return With("flag", Str(v))
-}
+func McriskMcAmericanFlag(v string) Option { return With("flag", Str(v)) }
 
 // McriskMcAmericanS sets S: The spot, positive. Required.
-func McriskMcAmericanS(v float64) Option {
-	return With("S", Float(v))
-}
+func McriskMcAmericanS(v float64) Option { return With("S", Float(v)) }
 
 // McriskMcAmericanK sets K: The strike, positive. Required.
-func McriskMcAmericanK(v float64) Option {
-	return With("K", Float(v))
-}
+func McriskMcAmericanK(v float64) Option { return With("K", Float(v)) }
 
 // McriskMcAmericanT sets T: The maturity, positive. Required.
-func McriskMcAmericanT(v float64) Option {
-	return With("T", Float(v))
-}
+func McriskMcAmericanT(v float64) Option { return With("T", Float(v)) }
 
 // McriskMcAmericanR sets r: The risk-free rate. Required.
-func McriskMcAmericanR(v float64) Option {
-	return With("r", Float(v))
-}
+func McriskMcAmericanR(v float64) Option { return With("r", Float(v)) }
 
 // McriskMcAmericanSigma sets sigma: The volatility, non-negative. Required.
-func McriskMcAmericanSigma(v float64) Option {
-	return With("sigma", Float(v))
-}
+func McriskMcAmericanSigma(v float64) Option { return With("sigma", Float(v)) }
 
 // McriskMcAmericanQ sets q: The dividend yield. Default: 0.0.
-func McriskMcAmericanQ(v float64) Option {
-	return With("q", Float(v))
-}
+func McriskMcAmericanQ(v float64) Option { return With("q", Float(v)) }
 
 // McriskMcAmericanNSteps sets n_steps: Exercise dates, at least 2. Default: 50.
-func McriskMcAmericanNSteps(v int64) Option {
-	return With("n_steps", Int(v))
-}
+func McriskMcAmericanNSteps(v int64) Option { return With("n_steps", Int(v)) }
 
 // McriskMcAmericanNPaths sets n_paths: Paths. Default: 100000.
-func McriskMcAmericanNPaths(v int64) Option {
-	return With("n_paths", Int(v))
-}
+func McriskMcAmericanNPaths(v int64) Option { return With("n_paths", Int(v)) }
 
 // McriskMcAmericanAntithetic sets antithetic: Antithetic sampling. Default: False.
-func McriskMcAmericanAntithetic(v bool) Option {
-	return With("antithetic", Bool(v))
-}
+func McriskMcAmericanAntithetic(v bool) Option { return With("antithetic", Bool(v)) }
 
 // McriskMcAmericanRandomState sets random_state: The stream's seed. Default: None.
-func McriskMcAmericanRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func McriskMcAmericanRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // McriskMcAmericanRandomStateNone sets random_state to None.
-func McriskMcAmericanRandomStateNone() Option {
-	return With("random_state", None())
-}
+func McriskMcAmericanRandomStateNone() Option { return With("random_state", None()) }
 
 // McriskMcAmericanNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskMcAmericanNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskMcAmericanNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskMcAmericanNumericModeNone sets numeric_mode to None.
-func McriskMcAmericanNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskMcAmericanNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskMcAmericanDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskMcAmericanDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskMcAmericanDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskMcAmericanDeviceNone sets device to None.
-func McriskMcAmericanDeviceNone() Option {
-	return With("device", None())
-}
+func McriskMcAmericanDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskVarEs = &function{path: "mcrisk.var_es"}
 
@@ -8033,29 +5765,19 @@ func McriskVarEs(pnl Array, opts ...Option) (Outputs, error) {
 }
 
 // McriskVarEsConfidence sets confidence: The confidence level, in (0, 1). Default: 0.99.
-func McriskVarEsConfidence(v float64) Option {
-	return With("confidence", Float(v))
-}
+func McriskVarEsConfidence(v float64) Option { return With("confidence", Float(v)) }
 
 // McriskVarEsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskVarEsNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskVarEsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskVarEsNumericModeNone sets numeric_mode to None.
-func McriskVarEsNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskVarEsNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskVarEsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskVarEsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskVarEsDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskVarEsDeviceNone sets device to None.
-func McriskVarEsDeviceNone() Option {
-	return With("device", None())
-}
+func McriskVarEsDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskValueAtRisk = &function{path: "mcrisk.value_at_risk"}
 
@@ -8068,29 +5790,19 @@ func McriskValueAtRisk(pnl Array, opts ...Option) (Outputs, error) {
 }
 
 // McriskValueAtRiskConfidence sets confidence: The confidence level, in (0, 1). Default: 0.99.
-func McriskValueAtRiskConfidence(v float64) Option {
-	return With("confidence", Float(v))
-}
+func McriskValueAtRiskConfidence(v float64) Option { return With("confidence", Float(v)) }
 
 // McriskValueAtRiskNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskValueAtRiskNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskValueAtRiskNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskValueAtRiskNumericModeNone sets numeric_mode to None.
-func McriskValueAtRiskNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskValueAtRiskNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskValueAtRiskDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskValueAtRiskDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskValueAtRiskDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskValueAtRiskDeviceNone sets device to None.
-func McriskValueAtRiskDeviceNone() Option {
-	return With("device", None())
-}
+func McriskValueAtRiskDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskExpectedShortfall = &function{path: "mcrisk.expected_shortfall"}
 
@@ -8103,29 +5815,19 @@ func McriskExpectedShortfall(pnl Array, opts ...Option) (Outputs, error) {
 }
 
 // McriskExpectedShortfallConfidence sets confidence: The confidence level, in (0, 1). Default: 0.99.
-func McriskExpectedShortfallConfidence(v float64) Option {
-	return With("confidence", Float(v))
-}
+func McriskExpectedShortfallConfidence(v float64) Option { return With("confidence", Float(v)) }
 
 // McriskExpectedShortfallNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskExpectedShortfallNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskExpectedShortfallNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskExpectedShortfallNumericModeNone sets numeric_mode to None.
-func McriskExpectedShortfallNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskExpectedShortfallNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskExpectedShortfallDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskExpectedShortfallDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskExpectedShortfallDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskExpectedShortfallDeviceNone sets device to None.
-func McriskExpectedShortfallDeviceNone() Option {
-	return With("device", None())
-}
+func McriskExpectedShortfallDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskMonteCarloVar = &function{path: "mcrisk.monte_carlo_var"}
 
@@ -8138,64 +5840,40 @@ func McriskMonteCarloVar(weights Array, mean Array, cov Array, opts ...Option) (
 }
 
 // McriskMonteCarloVarConfidence sets confidence: The confidence level, in (0, 1). Default: 0.99.
-func McriskMonteCarloVarConfidence(v float64) Option {
-	return With("confidence", Float(v))
-}
+func McriskMonteCarloVarConfidence(v float64) Option { return With("confidence", Float(v)) }
 
 // McriskMonteCarloVarNScenarios sets n_scenarios: Scenarios, 1 to 2**32 - 1. Default: 100000.
-func McriskMonteCarloVarNScenarios(v int64) Option {
-	return With("n_scenarios", Int(v))
-}
+func McriskMonteCarloVarNScenarios(v int64) Option { return With("n_scenarios", Int(v)) }
 
 // McriskMonteCarloVarDistribution sets distribution: 'normal' or 't' (mcrisk_mcvar_dist). Default: 'normal'.
-func McriskMonteCarloVarDistribution(v string) Option {
-	return With("distribution", Str(v))
-}
+func McriskMonteCarloVarDistribution(v string) Option { return With("distribution", Str(v)) }
 
 // McriskMonteCarloVarDf sets df: The Student t degrees of freedom (needed with distribution='t'), positive. Default: None.
-func McriskMonteCarloVarDf(v float64) Option {
-	return With("df", Float(v))
-}
+func McriskMonteCarloVarDf(v float64) Option { return With("df", Float(v)) }
 
 // McriskMonteCarloVarDfNone sets df to None.
-func McriskMonteCarloVarDfNone() Option {
-	return With("df", None())
-}
+func McriskMonteCarloVarDfNone() Option { return With("df", None()) }
 
 // McriskMonteCarloVarRandomState sets random_state: The stream's seed. Default: None.
-func McriskMonteCarloVarRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func McriskMonteCarloVarRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // McriskMonteCarloVarRandomStateNone sets random_state to None.
-func McriskMonteCarloVarRandomStateNone() Option {
-	return With("random_state", None())
-}
+func McriskMonteCarloVarRandomStateNone() Option { return With("random_state", None()) }
 
 // McriskMonteCarloVarReturnPnl sets return_pnl: Also return the simulated P&L (Python's bool() of the value). Default: False.
-func McriskMonteCarloVarReturnPnl(v bool) Option {
-	return With("return_pnl", Bool(v))
-}
+func McriskMonteCarloVarReturnPnl(v bool) Option { return With("return_pnl", Bool(v)) }
 
 // McriskMonteCarloVarNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskMonteCarloVarNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskMonteCarloVarNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskMonteCarloVarNumericModeNone sets numeric_mode to None.
-func McriskMonteCarloVarNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskMonteCarloVarNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskMonteCarloVarDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskMonteCarloVarDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskMonteCarloVarDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskMonteCarloVarDeviceNone sets device to None.
-func McriskMonteCarloVarDeviceNone() Option {
-	return With("device", None())
-}
+func McriskMonteCarloVarDeviceNone() Option { return With("device", None()) }
 
 var fnMcriskStressTest = &function{path: "mcrisk.stress_test"}
 
@@ -8208,24 +5886,16 @@ func McriskStressTest(positions Array, scenarios Array, opts ...Option) (Outputs
 }
 
 // McriskStressTestNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func McriskStressTestNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func McriskStressTestNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // McriskStressTestNumericModeNone sets numeric_mode to None.
-func McriskStressTestNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func McriskStressTestNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // McriskStressTestDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func McriskStressTestDevice(v string) Option {
-	return With("device", Str(v))
-}
+func McriskStressTestDevice(v string) Option { return With("device", Str(v)) }
 
 // McriskStressTestDeviceNone sets device to None.
-func McriskStressTestDeviceNone() Option {
-	return With("device", None())
-}
+func McriskStressTestDeviceNone() Option { return With("device", None()) }
 
 var fnAdaptersMedimageReadImage = &function{path: "adapters.medimage.read_image"}
 
@@ -8237,14 +5907,10 @@ func AdaptersMedimageReadImage(opts ...Option) (Outputs, error) {
 }
 
 // AdaptersMedimageReadImageSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A volume file (NIfTI, Analyze, MGH / MGZ, PAR/REC, MINC, AFNI), or a DICOM series: a directory of its files, a list of the files, or one .dcm file. Required.
-func AdaptersMedimageReadImageSource(v Value) Option {
-	return With("source", v)
-}
+func AdaptersMedimageReadImageSource(v Value) Option { return With("source", v) }
 
 // AdaptersMedimageReadImageSliceAxis sets slice_axis: For a volume file, the voxel axis to take the slices along (2: the third axis). A DICOM series is always read slice by slice. Default: 2.
-func AdaptersMedimageReadImageSliceAxis(v int64) Option {
-	return With("slice_axis", Int(v))
-}
+func AdaptersMedimageReadImageSliceAxis(v int64) Option { return With("slice_axis", Int(v)) }
 
 var fnAdaptersMedimageReadMask = &function{path: "adapters.medimage.read_mask"}
 
@@ -8256,14 +5922,10 @@ func AdaptersMedimageReadMask(opts ...Option) (Outputs, error) {
 }
 
 // AdaptersMedimageReadMaskSource sets source (str|list: give a Value, such as Int, Float, Str, Dict or None): A volume file or a DICOM series, as for read_image. Required.
-func AdaptersMedimageReadMaskSource(v Value) Option {
-	return With("source", v)
-}
+func AdaptersMedimageReadMaskSource(v Value) Option { return With("source", v) }
 
 // AdaptersMedimageReadMaskSliceAxis sets slice_axis: As for read_image; use the same value as for the images. Default: 2.
-func AdaptersMedimageReadMaskSliceAxis(v int64) Option {
-	return With("slice_axis", Int(v))
-}
+func AdaptersMedimageReadMaskSliceAxis(v int64) Option { return With("slice_axis", Int(v)) }
 
 var fnAdaptersMedimageOneHot = &function{path: "adapters.medimage.one_hot"}
 
@@ -8276,19 +5938,13 @@ func AdaptersMedimageOneHot(labels Array, opts ...Option) (Outputs, error) {
 }
 
 // AdaptersMedimageOneHotClasses sets classes: Number of classes (the model's output channels). Required.
-func AdaptersMedimageOneHotClasses(v int64) Option {
-	return With("classes", Int(v))
-}
+func AdaptersMedimageOneHotClasses(v int64) Option { return With("classes", Int(v)) }
 
 // AdaptersMedimageOneHotDevice sets device: Accepted as the Session's device; the masks are written where they are returned. One of 'gpu', 'cpu'. Default: None.
-func AdaptersMedimageOneHotDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AdaptersMedimageOneHotDevice(v string) Option { return With("device", Str(v)) }
 
 // AdaptersMedimageOneHotDeviceNone sets device to None.
-func AdaptersMedimageOneHotDeviceNone() Option {
-	return With("device", None())
-}
+func AdaptersMedimageOneHotDeviceNone() Option { return With("device", None()) }
 
 var fnAdaptersMedimageReadPairs = &function{path: "adapters.medimage.read_pairs"}
 
@@ -8300,34 +5956,22 @@ func AdaptersMedimageReadPairs(opts ...Option) (Outputs, error) {
 }
 
 // AdaptersMedimageReadPairsImages sets images (str|list: give a Value, such as Int, Float, Str, Dict or None): One image per entry, each as read_image takes it (a DICOM series given as files: its files joined by chr(30) in one entry). Required.
-func AdaptersMedimageReadPairsImages(v Value) Option {
-	return With("images", v)
-}
+func AdaptersMedimageReadPairsImages(v Value) Option { return With("images", v) }
 
 // AdaptersMedimageReadPairsMasks sets masks (str|list: give a Value, such as Int, Float, Str, Dict or None): The label map of each image, in the same order, with the same number of slices and in-plane size. Required.
-func AdaptersMedimageReadPairsMasks(v Value) Option {
-	return With("masks", v)
-}
+func AdaptersMedimageReadPairsMasks(v Value) Option { return With("masks", v) }
 
 // AdaptersMedimageReadPairsClasses sets classes: Number of classes. Required.
-func AdaptersMedimageReadPairsClasses(v int64) Option {
-	return With("classes", Int(v))
-}
+func AdaptersMedimageReadPairsClasses(v int64) Option { return With("classes", Int(v)) }
 
 // AdaptersMedimageReadPairsSliceAxis sets slice_axis: As for read_image, for every file. Default: 2.
-func AdaptersMedimageReadPairsSliceAxis(v int64) Option {
-	return With("slice_axis", Int(v))
-}
+func AdaptersMedimageReadPairsSliceAxis(v int64) Option { return With("slice_axis", Int(v)) }
 
 // AdaptersMedimageReadPairsDevice sets device: As for one_hot. One of 'gpu', 'cpu'. Default: None.
-func AdaptersMedimageReadPairsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func AdaptersMedimageReadPairsDevice(v string) Option { return With("device", Str(v)) }
 
 // AdaptersMedimageReadPairsDeviceNone sets device to None.
-func AdaptersMedimageReadPairsDeviceNone() Option {
-	return With("device", None())
-}
+func AdaptersMedimageReadPairsDeviceNone() Option { return With("device", None()) }
 
 var fnAdaptersMedimageWriteNifti = &function{path: "adapters.medimage.write_nifti"}
 
@@ -8340,24 +5984,16 @@ func AdaptersMedimageWriteNifti(labels Array, opts ...Option) (Outputs, error) {
 }
 
 // AdaptersMedimageWriteNiftiLike sets like: The image the labels were predicted from: the RESULT handle read_image answered (read from a volume file). Required.
-func AdaptersMedimageWriteNiftiLike(v int64) Option {
-	return With("like", Int(v))
-}
+func AdaptersMedimageWriteNiftiLike(v int64) Option { return With("like", Int(v)) }
 
 // AdaptersMedimageWriteNiftiPath sets path: The file to write (.nii or .nii.gz). Required.
-func AdaptersMedimageWriteNiftiPath(v string) Option {
-	return With("path", Str(v))
-}
+func AdaptersMedimageWriteNiftiPath(v string) Option { return With("path", Str(v)) }
 
 // AdaptersMedimageWriteNiftiDtype sets dtype: The data type stored in the file; 'int16' for more than 255 classes (None: numpy's default, float64). Default: 'uint8'.
-func AdaptersMedimageWriteNiftiDtype(v string) Option {
-	return With("dtype", Str(v))
-}
+func AdaptersMedimageWriteNiftiDtype(v string) Option { return With("dtype", Str(v)) }
 
 // AdaptersMedimageWriteNiftiDtypeNone sets dtype to None.
-func AdaptersMedimageWriteNiftiDtypeNone() Option {
-	return With("dtype", None())
-}
+func AdaptersMedimageWriteNiftiDtypeNone() Option { return With("dtype", None()) }
 
 var fnAdaptersMedimageWriteDicom = &function{path: "adapters.medimage.write_dicom"}
 
@@ -8370,14 +6006,10 @@ func AdaptersMedimageWriteDicom(labels Array, opts ...Option) (Outputs, error) {
 }
 
 // AdaptersMedimageWriteDicomLike sets like: The series the labels were predicted from: the RESULT handle read_image answered (read from DICOM). Required.
-func AdaptersMedimageWriteDicomLike(v int64) Option {
-	return With("like", Int(v))
-}
+func AdaptersMedimageWriteDicomLike(v int64) Option { return With("like", Int(v)) }
 
 // AdaptersMedimageWriteDicomDirectory sets directory: Directory for the new files (created when missing). Required.
-func AdaptersMedimageWriteDicomDirectory(v string) Option {
-	return With("directory", Str(v))
-}
+func AdaptersMedimageWriteDicomDirectory(v string) Option { return With("directory", Str(v)) }
 
 // AdaptersMedimageWriteDicomSeriesDescription sets series_description: The new series' description. Default: 'Mojolearn segmentation'.
 func AdaptersMedimageWriteDicomSeriesDescription(v string) Option {
@@ -8395,24 +6027,16 @@ func AdaptersMedimageWriteMask(labels Array, opts ...Option) (Outputs, error) {
 }
 
 // AdaptersMedimageWriteMaskLike sets like: The image the labels were predicted from (read_image's RESULT handle). Required.
-func AdaptersMedimageWriteMaskLike(v int64) Option {
-	return With("like", Int(v))
-}
+func AdaptersMedimageWriteMaskLike(v int64) Option { return With("like", Int(v)) }
 
 // AdaptersMedimageWriteMaskDestination sets destination: A file for a NIfTI image, a directory for a DICOM series. Required.
-func AdaptersMedimageWriteMaskDestination(v string) Option {
-	return With("destination", Str(v))
-}
+func AdaptersMedimageWriteMaskDestination(v string) Option { return With("destination", Str(v)) }
 
 // AdaptersMedimageWriteMaskDtype sets dtype: write_nifti's dtype (None: its default, 'uint8'). Default: None.
-func AdaptersMedimageWriteMaskDtype(v string) Option {
-	return With("dtype", Str(v))
-}
+func AdaptersMedimageWriteMaskDtype(v string) Option { return With("dtype", Str(v)) }
 
 // AdaptersMedimageWriteMaskDtypeNone sets dtype to None.
-func AdaptersMedimageWriteMaskDtypeNone() Option {
-	return With("dtype", None())
-}
+func AdaptersMedimageWriteMaskDtypeNone() Option { return With("dtype", None()) }
 
 // AdaptersMedimageWriteMaskSeriesDescription sets series_description: write_dicom's series_description (None: its default). Default: None.
 func AdaptersMedimageWriteMaskSeriesDescription(v string) Option {
@@ -8440,39 +6064,25 @@ func MedimgComputeDiceIncludeBackground(v bool) Option {
 }
 
 // MedimgComputeDiceIgnoreEmpty sets ignore_empty: An empty ground truth gives NaN (True) or 1 / 0 (False). Default: True.
-func MedimgComputeDiceIgnoreEmpty(v bool) Option {
-	return With("ignore_empty", Bool(v))
-}
+func MedimgComputeDiceIgnoreEmpty(v bool) Option { return With("ignore_empty", Bool(v)) }
 
 // MedimgComputeDiceNumClasses sets num_classes: Only None (one-hot arrays). Default: None.
-func MedimgComputeDiceNumClasses(v int64) Option {
-	return With("num_classes", Int(v))
-}
+func MedimgComputeDiceNumClasses(v int64) Option { return With("num_classes", Int(v)) }
 
 // MedimgComputeDiceNumClassesNone sets num_classes to None.
-func MedimgComputeDiceNumClassesNone() Option {
-	return With("num_classes", None())
-}
+func MedimgComputeDiceNumClassesNone() Option { return With("num_classes", None()) }
 
 // MedimgComputeDiceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgComputeDiceNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgComputeDiceNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgComputeDiceNumericModeNone sets numeric_mode to None.
-func MedimgComputeDiceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgComputeDiceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgComputeDiceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgComputeDiceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgComputeDiceDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgComputeDiceDeviceNone sets device to None.
-func MedimgComputeDiceDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgComputeDiceDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgComputeIou = &function{path: "medimg.compute_iou"}
 
@@ -8485,34 +6095,22 @@ func MedimgComputeIou(yPred Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // MedimgComputeIouIncludeBackground sets include_background: Keep the first channel. Default: True.
-func MedimgComputeIouIncludeBackground(v bool) Option {
-	return With("include_background", Bool(v))
-}
+func MedimgComputeIouIncludeBackground(v bool) Option { return With("include_background", Bool(v)) }
 
 // MedimgComputeIouIgnoreEmpty sets ignore_empty: An empty ground truth gives NaN (True) or 1 / 0 (False). Default: True.
-func MedimgComputeIouIgnoreEmpty(v bool) Option {
-	return With("ignore_empty", Bool(v))
-}
+func MedimgComputeIouIgnoreEmpty(v bool) Option { return With("ignore_empty", Bool(v)) }
 
 // MedimgComputeIouNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgComputeIouNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgComputeIouNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgComputeIouNumericModeNone sets numeric_mode to None.
-func MedimgComputeIouNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgComputeIouNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgComputeIouDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgComputeIouDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgComputeIouDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgComputeIouDeviceNone sets device to None.
-func MedimgComputeIouDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgComputeIouDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgGetConfusionMatrix = &function{path: "medimg.get_confusion_matrix"}
 
@@ -8530,24 +6128,16 @@ func MedimgGetConfusionMatrixIncludeBackground(v bool) Option {
 }
 
 // MedimgGetConfusionMatrixNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgGetConfusionMatrixNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgGetConfusionMatrixNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgGetConfusionMatrixNumericModeNone sets numeric_mode to None.
-func MedimgGetConfusionMatrixNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgGetConfusionMatrixNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgGetConfusionMatrixDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgGetConfusionMatrixDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgGetConfusionMatrixDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgGetConfusionMatrixDeviceNone sets device to None.
-func MedimgGetConfusionMatrixDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgGetConfusionMatrixDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgComputeConfusionMatrixMetric = &function{path: "medimg.compute_confusion_matrix_metric"}
 
@@ -8575,14 +6165,10 @@ func MedimgComputeConfusionMatrixMetricNumericModeNone() Option {
 }
 
 // MedimgComputeConfusionMatrixMetricDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgComputeConfusionMatrixMetricDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgComputeConfusionMatrixMetricDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgComputeConfusionMatrixMetricDeviceNone sets device to None.
-func MedimgComputeConfusionMatrixMetricDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgComputeConfusionMatrixMetricDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgComputeVolumeSimilarity = &function{path: "medimg.compute_volume_similarity"}
 
@@ -8605,19 +6191,13 @@ func MedimgComputeVolumeSimilarityNumericMode(v string) Option {
 }
 
 // MedimgComputeVolumeSimilarityNumericModeNone sets numeric_mode to None.
-func MedimgComputeVolumeSimilarityNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgComputeVolumeSimilarityNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgComputeVolumeSimilarityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgComputeVolumeSimilarityDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgComputeVolumeSimilarityDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgComputeVolumeSimilarityDeviceNone sets device to None.
-func MedimgComputeVolumeSimilarityDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgComputeVolumeSimilarityDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgComputeHausdorffDistance = &function{path: "medimg.compute_hausdorff_distance"}
 
@@ -8640,19 +6220,13 @@ func MedimgComputeHausdorffDistanceDistanceMetric(v string) Option {
 }
 
 // MedimgComputeHausdorffDistancePercentile sets percentile (int|float|None: give a Value, such as Int, Float, Str, Dict or None): A percentile of the distances in [0, 100] instead of the maximum. Default: None.
-func MedimgComputeHausdorffDistancePercentile(v Value) Option {
-	return With("percentile", v)
-}
+func MedimgComputeHausdorffDistancePercentile(v Value) Option { return With("percentile", v) }
 
 // MedimgComputeHausdorffDistanceDirected sets directed: Only the prediction-to-truth direction. Default: False.
-func MedimgComputeHausdorffDistanceDirected(v bool) Option {
-	return With("directed", Bool(v))
-}
+func MedimgComputeHausdorffDistanceDirected(v bool) Option { return With("directed", Bool(v)) }
 
 // MedimgComputeHausdorffDistanceSpacing sets spacing (int|float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides: a one-element sequence for two spatial axes is refused, as Python refuses it. Default: None.
-func MedimgComputeHausdorffDistanceSpacing(v Value) Option {
-	return With("spacing", v)
-}
+func MedimgComputeHausdorffDistanceSpacing(v Value) Option { return With("spacing", v) }
 
 // MedimgComputeHausdorffDistanceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MedimgComputeHausdorffDistanceNumericMode(v string) Option {
@@ -8660,19 +6234,13 @@ func MedimgComputeHausdorffDistanceNumericMode(v string) Option {
 }
 
 // MedimgComputeHausdorffDistanceNumericModeNone sets numeric_mode to None.
-func MedimgComputeHausdorffDistanceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgComputeHausdorffDistanceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgComputeHausdorffDistanceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgComputeHausdorffDistanceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgComputeHausdorffDistanceDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgComputeHausdorffDistanceDeviceNone sets device to None.
-func MedimgComputeHausdorffDistanceDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgComputeHausdorffDistanceDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgComputeAverageSurfaceDistance = &function{path: "medimg.compute_average_surface_distance"}
 
@@ -8700,9 +6268,7 @@ func MedimgComputeAverageSurfaceDistanceDistanceMetric(v string) Option {
 }
 
 // MedimgComputeAverageSurfaceDistanceSpacing sets spacing (int|float|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The voxel spacing: one number for every spatial axis, or a sequence of one per spatial axis (None: 1). The value's kind decides. Default: None.
-func MedimgComputeAverageSurfaceDistanceSpacing(v Value) Option {
-	return With("spacing", v)
-}
+func MedimgComputeAverageSurfaceDistanceSpacing(v Value) Option { return With("spacing", v) }
 
 // MedimgComputeAverageSurfaceDistanceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MedimgComputeAverageSurfaceDistanceNumericMode(v string) Option {
@@ -8715,14 +6281,10 @@ func MedimgComputeAverageSurfaceDistanceNumericModeNone() Option {
 }
 
 // MedimgComputeAverageSurfaceDistanceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgComputeAverageSurfaceDistanceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgComputeAverageSurfaceDistanceDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgComputeAverageSurfaceDistanceDeviceNone sets device to None.
-func MedimgComputeAverageSurfaceDistanceDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgComputeAverageSurfaceDistanceDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgLabel = &function{path: "medimg.label"}
 
@@ -8735,44 +6297,28 @@ func MedimgLabel(labelImage Array, opts ...Option) (Outputs, error) {
 }
 
 // MedimgLabelBackground sets background (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The background value (None: 0). Default: None.
-func MedimgLabelBackground(v Value) Option {
-	return With("background", v)
-}
+func MedimgLabelBackground(v Value) Option { return With("background", v) }
 
 // MedimgLabelReturnNum sets return_num: Also return the number of components. Default: False.
-func MedimgLabelReturnNum(v bool) Option {
-	return With("return_num", Bool(v))
-}
+func MedimgLabelReturnNum(v bool) Option { return With("return_num", Bool(v)) }
 
 // MedimgLabelConnectivity sets connectivity: The neighbourhood: 1 to ndim steps (None: ndim). Default: None.
-func MedimgLabelConnectivity(v int64) Option {
-	return With("connectivity", Int(v))
-}
+func MedimgLabelConnectivity(v int64) Option { return With("connectivity", Int(v)) }
 
 // MedimgLabelConnectivityNone sets connectivity to None.
-func MedimgLabelConnectivityNone() Option {
-	return With("connectivity", None())
-}
+func MedimgLabelConnectivityNone() Option { return With("connectivity", None()) }
 
 // MedimgLabelNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgLabelNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgLabelNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgLabelNumericModeNone sets numeric_mode to None.
-func MedimgLabelNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgLabelNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgLabelDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgLabelDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgLabelDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgLabelDeviceNone sets device to None.
-func MedimgLabelDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgLabelDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgRegionSizes = &function{path: "medimg.region_sizes"}
 
@@ -8785,24 +6331,16 @@ func MedimgRegionSizes(labelImage Array, opts ...Option) (Outputs, error) {
 }
 
 // MedimgRegionSizesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgRegionSizesNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgRegionSizesNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgRegionSizesNumericModeNone sets numeric_mode to None.
-func MedimgRegionSizesNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgRegionSizesNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgRegionSizesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgRegionSizesDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgRegionSizesDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgRegionSizesDeviceNone sets device to None.
-func MedimgRegionSizesDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgRegionSizesDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgGetLargestConnectedComponentMask = &function{path: "medimg.get_largest_connected_component_mask"}
 
@@ -8840,14 +6378,10 @@ func MedimgGetLargestConnectedComponentMaskNumericModeNone() Option {
 }
 
 // MedimgGetLargestConnectedComponentMaskDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgGetLargestConnectedComponentMaskDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgGetLargestConnectedComponentMaskDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgGetLargestConnectedComponentMaskDeviceNone sets device to None.
-func MedimgGetLargestConnectedComponentMaskDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgGetLargestConnectedComponentMaskDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgBinaryFillHoles = &function{path: "medimg.binary_fill_holes"}
 
@@ -8865,34 +6399,22 @@ func MedimgBinaryFillHolesOutput(v *Matrix[float64]) Option {
 }
 
 // MedimgBinaryFillHolesOutputNone sets output to None.
-func MedimgBinaryFillHolesOutputNone() Option {
-	return With("output", None())
-}
+func MedimgBinaryFillHolesOutputNone() Option { return With("output", None()) }
 
 // MedimgBinaryFillHolesOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
-func MedimgBinaryFillHolesOrigin(v Value) Option {
-	return With("origin", v)
-}
+func MedimgBinaryFillHolesOrigin(v Value) Option { return With("origin", v) }
 
 // MedimgBinaryFillHolesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgBinaryFillHolesNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgBinaryFillHolesNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgBinaryFillHolesNumericModeNone sets numeric_mode to None.
-func MedimgBinaryFillHolesNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgBinaryFillHolesNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgBinaryFillHolesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgBinaryFillHolesDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgBinaryFillHolesDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgBinaryFillHolesDeviceNone sets device to None.
-func MedimgBinaryFillHolesDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgBinaryFillHolesDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgBinaryErosion = &function{path: "medimg.binary_erosion"}
 
@@ -8905,64 +6427,40 @@ func MedimgBinaryErosion(input Array, structure Array, opts ...Option) (Outputs,
 }
 
 // MedimgBinaryErosionIterations sets iterations: How many times the erosion is applied. Default: 1.
-func MedimgBinaryErosionIterations(v int64) Option {
-	return With("iterations", Int(v))
-}
+func MedimgBinaryErosionIterations(v int64) Option { return With("iterations", Int(v)) }
 
 // MedimgBinaryErosionMask sets mask: Only None. Default: None.
-func MedimgBinaryErosionMask(v *Matrix[float64]) Option {
-	return With("mask", MatrixValue(v))
-}
+func MedimgBinaryErosionMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
 
 // MedimgBinaryErosionMaskNone sets mask to None.
-func MedimgBinaryErosionMaskNone() Option {
-	return With("mask", None())
-}
+func MedimgBinaryErosionMaskNone() Option { return With("mask", None()) }
 
 // MedimgBinaryErosionOutput sets output: Only None. Default: None.
-func MedimgBinaryErosionOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+func MedimgBinaryErosionOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
 
 // MedimgBinaryErosionOutputNone sets output to None.
-func MedimgBinaryErosionOutputNone() Option {
-	return With("output", None())
-}
+func MedimgBinaryErosionOutputNone() Option { return With("output", None()) }
 
 // MedimgBinaryErosionBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
-func MedimgBinaryErosionBorderValue(v Value) Option {
-	return With("border_value", v)
-}
+func MedimgBinaryErosionBorderValue(v Value) Option { return With("border_value", v) }
 
 // MedimgBinaryErosionOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
-func MedimgBinaryErosionOrigin(v Value) Option {
-	return With("origin", v)
-}
+func MedimgBinaryErosionOrigin(v Value) Option { return With("origin", v) }
 
 // MedimgBinaryErosionBruteForce sets brute_force: Accepted; every voxel is computed either way. Default: False.
-func MedimgBinaryErosionBruteForce(v bool) Option {
-	return With("brute_force", Bool(v))
-}
+func MedimgBinaryErosionBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
 // MedimgBinaryErosionNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgBinaryErosionNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgBinaryErosionNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgBinaryErosionNumericModeNone sets numeric_mode to None.
-func MedimgBinaryErosionNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgBinaryErosionNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgBinaryErosionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgBinaryErosionDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgBinaryErosionDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgBinaryErosionDeviceNone sets device to None.
-func MedimgBinaryErosionDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgBinaryErosionDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgBinaryDilation = &function{path: "medimg.binary_dilation"}
 
@@ -8975,64 +6473,40 @@ func MedimgBinaryDilation(input Array, structure Array, opts ...Option) (Outputs
 }
 
 // MedimgBinaryDilationIterations sets iterations: How many times the dilation is applied. Default: 1.
-func MedimgBinaryDilationIterations(v int64) Option {
-	return With("iterations", Int(v))
-}
+func MedimgBinaryDilationIterations(v int64) Option { return With("iterations", Int(v)) }
 
 // MedimgBinaryDilationMask sets mask: Only None. Default: None.
-func MedimgBinaryDilationMask(v *Matrix[float64]) Option {
-	return With("mask", MatrixValue(v))
-}
+func MedimgBinaryDilationMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
 
 // MedimgBinaryDilationMaskNone sets mask to None.
-func MedimgBinaryDilationMaskNone() Option {
-	return With("mask", None())
-}
+func MedimgBinaryDilationMaskNone() Option { return With("mask", None()) }
 
 // MedimgBinaryDilationOutput sets output: Only None. Default: None.
-func MedimgBinaryDilationOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+func MedimgBinaryDilationOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
 
 // MedimgBinaryDilationOutputNone sets output to None.
-func MedimgBinaryDilationOutputNone() Option {
-	return With("output", None())
-}
+func MedimgBinaryDilationOutputNone() Option { return With("output", None()) }
 
 // MedimgBinaryDilationBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
-func MedimgBinaryDilationBorderValue(v Value) Option {
-	return With("border_value", v)
-}
+func MedimgBinaryDilationBorderValue(v Value) Option { return With("border_value", v) }
 
 // MedimgBinaryDilationOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
-func MedimgBinaryDilationOrigin(v Value) Option {
-	return With("origin", v)
-}
+func MedimgBinaryDilationOrigin(v Value) Option { return With("origin", v) }
 
 // MedimgBinaryDilationBruteForce sets brute_force: Accepted; every voxel is computed either way. Default: False.
-func MedimgBinaryDilationBruteForce(v bool) Option {
-	return With("brute_force", Bool(v))
-}
+func MedimgBinaryDilationBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
 // MedimgBinaryDilationNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgBinaryDilationNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgBinaryDilationNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgBinaryDilationNumericModeNone sets numeric_mode to None.
-func MedimgBinaryDilationNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgBinaryDilationNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgBinaryDilationDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgBinaryDilationDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgBinaryDilationDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgBinaryDilationDeviceNone sets device to None.
-func MedimgBinaryDilationDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgBinaryDilationDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgBinaryOpening = &function{path: "medimg.binary_opening"}
 
@@ -9045,64 +6519,40 @@ func MedimgBinaryOpening(input Array, structure Array, opts ...Option) (Outputs,
 }
 
 // MedimgBinaryOpeningIterations sets iterations: How many erosions (then dilations). Default: 1.
-func MedimgBinaryOpeningIterations(v int64) Option {
-	return With("iterations", Int(v))
-}
+func MedimgBinaryOpeningIterations(v int64) Option { return With("iterations", Int(v)) }
 
 // MedimgBinaryOpeningOutput sets output: Only None. Default: None.
-func MedimgBinaryOpeningOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+func MedimgBinaryOpeningOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
 
 // MedimgBinaryOpeningOutputNone sets output to None.
-func MedimgBinaryOpeningOutputNone() Option {
-	return With("output", None())
-}
+func MedimgBinaryOpeningOutputNone() Option { return With("output", None()) }
 
 // MedimgBinaryOpeningOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
-func MedimgBinaryOpeningOrigin(v Value) Option {
-	return With("origin", v)
-}
+func MedimgBinaryOpeningOrigin(v Value) Option { return With("origin", v) }
 
 // MedimgBinaryOpeningMask sets mask: Only None. Default: None.
-func MedimgBinaryOpeningMask(v *Matrix[float64]) Option {
-	return With("mask", MatrixValue(v))
-}
+func MedimgBinaryOpeningMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
 
 // MedimgBinaryOpeningMaskNone sets mask to None.
-func MedimgBinaryOpeningMaskNone() Option {
-	return With("mask", None())
-}
+func MedimgBinaryOpeningMaskNone() Option { return With("mask", None()) }
 
 // MedimgBinaryOpeningBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
-func MedimgBinaryOpeningBorderValue(v Value) Option {
-	return With("border_value", v)
-}
+func MedimgBinaryOpeningBorderValue(v Value) Option { return With("border_value", v) }
 
 // MedimgBinaryOpeningBruteForce sets brute_force: Accepted; every voxel is computed either way. Default: False.
-func MedimgBinaryOpeningBruteForce(v bool) Option {
-	return With("brute_force", Bool(v))
-}
+func MedimgBinaryOpeningBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
 // MedimgBinaryOpeningNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgBinaryOpeningNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgBinaryOpeningNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgBinaryOpeningNumericModeNone sets numeric_mode to None.
-func MedimgBinaryOpeningNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgBinaryOpeningNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgBinaryOpeningDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgBinaryOpeningDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgBinaryOpeningDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgBinaryOpeningDeviceNone sets device to None.
-func MedimgBinaryOpeningDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgBinaryOpeningDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgBinaryClosing = &function{path: "medimg.binary_closing"}
 
@@ -9115,64 +6565,40 @@ func MedimgBinaryClosing(input Array, structure Array, opts ...Option) (Outputs,
 }
 
 // MedimgBinaryClosingIterations sets iterations: How many dilations (then erosions). Default: 1.
-func MedimgBinaryClosingIterations(v int64) Option {
-	return With("iterations", Int(v))
-}
+func MedimgBinaryClosingIterations(v int64) Option { return With("iterations", Int(v)) }
 
 // MedimgBinaryClosingOutput sets output: Only None. Default: None.
-func MedimgBinaryClosingOutput(v *Matrix[float64]) Option {
-	return With("output", MatrixValue(v))
-}
+func MedimgBinaryClosingOutput(v *Matrix[float64]) Option { return With("output", MatrixValue(v)) }
 
 // MedimgBinaryClosingOutputNone sets output to None.
-func MedimgBinaryClosingOutputNone() Option {
-	return With("output", None())
-}
+func MedimgBinaryClosingOutputNone() Option { return With("output", None()) }
 
 // MedimgBinaryClosingOrigin sets origin (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): Only 0 (or one 0 per axis). Default: 0.
-func MedimgBinaryClosingOrigin(v Value) Option {
-	return With("origin", v)
-}
+func MedimgBinaryClosingOrigin(v Value) Option { return With("origin", v) }
 
 // MedimgBinaryClosingMask sets mask: Only None. Default: None.
-func MedimgBinaryClosingMask(v *Matrix[float64]) Option {
-	return With("mask", MatrixValue(v))
-}
+func MedimgBinaryClosingMask(v *Matrix[float64]) Option { return With("mask", MatrixValue(v)) }
 
 // MedimgBinaryClosingMaskNone sets mask to None.
-func MedimgBinaryClosingMaskNone() Option {
-	return With("mask", None())
-}
+func MedimgBinaryClosingMaskNone() Option { return With("mask", None()) }
 
 // MedimgBinaryClosingBorderValue sets border_value (int|bool: give a Value, such as Int, Float, Str, Dict or None): The value read outside the image (its truth). Default: 0.
-func MedimgBinaryClosingBorderValue(v Value) Option {
-	return With("border_value", v)
-}
+func MedimgBinaryClosingBorderValue(v Value) Option { return With("border_value", v) }
 
 // MedimgBinaryClosingBruteForce sets brute_force: Accepted; every voxel is computed either way. Default: False.
-func MedimgBinaryClosingBruteForce(v bool) Option {
-	return With("brute_force", Bool(v))
-}
+func MedimgBinaryClosingBruteForce(v bool) Option { return With("brute_force", Bool(v)) }
 
 // MedimgBinaryClosingNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgBinaryClosingNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgBinaryClosingNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgBinaryClosingNumericModeNone sets numeric_mode to None.
-func MedimgBinaryClosingNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgBinaryClosingNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgBinaryClosingDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgBinaryClosingDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgBinaryClosingDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgBinaryClosingDeviceNone sets device to None.
-func MedimgBinaryClosingDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgBinaryClosingDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgRegisterRigid = &function{path: "medimg.register_rigid"}
 
@@ -9185,14 +6611,10 @@ func MedimgRegisterRigid(fixed Array, moving Array, opts ...Option) (Outputs, er
 }
 
 // MedimgRegisterRigidMetric sets metric: 'mean_squares' or 'correlation'. One of 'mean_squares', 'correlation'. Default: 'mean_squares'.
-func MedimgRegisterRigidMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func MedimgRegisterRigidMetric(v string) Option { return With("metric", Str(v)) }
 
 // MedimgRegisterRigidLearningRate sets learning_rate (int|float: give a Value, such as Int, Float, Str, Dict or None): The gradient step (positive). Default: 1.0.
-func MedimgRegisterRigidLearningRate(v Value) Option {
-	return With("learning_rate", v)
-}
+func MedimgRegisterRigidLearningRate(v Value) Option { return With("learning_rate", v) }
 
 // MedimgRegisterRigidNumberOfIterations sets number_of_iterations: Iterations per level (non-negative). Default: 100.
 func MedimgRegisterRigidNumberOfIterations(v int64) Option {
@@ -9200,34 +6622,22 @@ func MedimgRegisterRigidNumberOfIterations(v int64) Option {
 }
 
 // MedimgRegisterRigidShrinkFactors sets shrink_factors (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The pyramid's shrink factor per level (1 to 8 levels). Default: (4, 2, 1).
-func MedimgRegisterRigidShrinkFactors(v Value) Option {
-	return With("shrink_factors", v)
-}
+func MedimgRegisterRigidShrinkFactors(v Value) Option { return With("shrink_factors", v) }
 
 // MedimgRegisterRigidSmoothingSigmas sets smoothing_sigmas (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The Gaussian sigma per level. Default: (2.0, 1.0, 0.0).
-func MedimgRegisterRigidSmoothingSigmas(v Value) Option {
-	return With("smoothing_sigmas", v)
-}
+func MedimgRegisterRigidSmoothingSigmas(v Value) Option { return With("smoothing_sigmas", v) }
 
 // MedimgRegisterRigidNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgRegisterRigidNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgRegisterRigidNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgRegisterRigidNumericModeNone sets numeric_mode to None.
-func MedimgRegisterRigidNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgRegisterRigidNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgRegisterRigidDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgRegisterRigidDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgRegisterRigidDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgRegisterRigidDeviceNone sets device to None.
-func MedimgRegisterRigidDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgRegisterRigidDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgRegisterAffine = &function{path: "medimg.register_affine"}
 
@@ -9240,14 +6650,10 @@ func MedimgRegisterAffine(fixed Array, moving Array, opts ...Option) (Outputs, e
 }
 
 // MedimgRegisterAffineMetric sets metric: 'mean_squares' or 'correlation'. One of 'mean_squares', 'correlation'. Default: 'mean_squares'.
-func MedimgRegisterAffineMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func MedimgRegisterAffineMetric(v string) Option { return With("metric", Str(v)) }
 
 // MedimgRegisterAffineLearningRate sets learning_rate (int|float: give a Value, such as Int, Float, Str, Dict or None): The gradient step (positive). Default: 1.0.
-func MedimgRegisterAffineLearningRate(v Value) Option {
-	return With("learning_rate", v)
-}
+func MedimgRegisterAffineLearningRate(v Value) Option { return With("learning_rate", v) }
 
 // MedimgRegisterAffineNumberOfIterations sets number_of_iterations: Iterations per level (non-negative). Default: 100.
 func MedimgRegisterAffineNumberOfIterations(v int64) Option {
@@ -9255,34 +6661,22 @@ func MedimgRegisterAffineNumberOfIterations(v int64) Option {
 }
 
 // MedimgRegisterAffineShrinkFactors sets shrink_factors (int|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The pyramid's shrink factor per level (1 to 8 levels). Default: (4, 2, 1).
-func MedimgRegisterAffineShrinkFactors(v Value) Option {
-	return With("shrink_factors", v)
-}
+func MedimgRegisterAffineShrinkFactors(v Value) Option { return With("shrink_factors", v) }
 
 // MedimgRegisterAffineSmoothingSigmas sets smoothing_sigmas (int|float|list|tuple: give a Value, such as Int, Float, Str, Dict or None): The Gaussian sigma per level. Default: (2.0, 1.0, 0.0).
-func MedimgRegisterAffineSmoothingSigmas(v Value) Option {
-	return With("smoothing_sigmas", v)
-}
+func MedimgRegisterAffineSmoothingSigmas(v Value) Option { return With("smoothing_sigmas", v) }
 
 // MedimgRegisterAffineNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgRegisterAffineNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgRegisterAffineNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgRegisterAffineNumericModeNone sets numeric_mode to None.
-func MedimgRegisterAffineNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgRegisterAffineNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgRegisterAffineDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgRegisterAffineDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgRegisterAffineDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgRegisterAffineDeviceNone sets device to None.
-func MedimgRegisterAffineDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgRegisterAffineDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgDemonsRegistration = &function{path: "medimg.demons_registration"}
 
@@ -9305,24 +6699,16 @@ func MedimgDemonsRegistrationStandardDeviations(v Value) Option {
 }
 
 // MedimgDemonsRegistrationNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgDemonsRegistrationNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgDemonsRegistrationNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgDemonsRegistrationNumericModeNone sets numeric_mode to None.
-func MedimgDemonsRegistrationNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgDemonsRegistrationNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgDemonsRegistrationDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgDemonsRegistrationDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgDemonsRegistrationDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgDemonsRegistrationDeviceNone sets device to None.
-func MedimgDemonsRegistrationDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgDemonsRegistrationDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgAffineTransform = &function{path: "medimg.affine_transform"}
 
@@ -9335,14 +6721,10 @@ func MedimgAffineTransform(input Array, matrix Array, opts ...Option) (Outputs, 
 }
 
 // MedimgAffineTransformOffset sets offset (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): One value or one per axis (ignored with a homogeneous matrix). Default: 0.0.
-func MedimgAffineTransformOffset(v Value) Option {
-	return With("offset", v)
-}
+func MedimgAffineTransformOffset(v Value) Option { return With("offset", v) }
 
 // MedimgAffineTransformOutputShape sets output_shape (int|list|tuple|None: give a Value, such as Int, Float, Str, Dict or None): The output's lengths (None: the input's). Default: None.
-func MedimgAffineTransformOutputShape(v Value) Option {
-	return With("output_shape", v)
-}
+func MedimgAffineTransformOutputShape(v Value) Option { return With("output_shape", v) }
 
 // MedimgAffineTransformOutput sets output: Only None. Default: None.
 func MedimgAffineTransformOutput(v *Matrix[float64]) Option {
@@ -9350,49 +6732,31 @@ func MedimgAffineTransformOutput(v *Matrix[float64]) Option {
 }
 
 // MedimgAffineTransformOutputNone sets output to None.
-func MedimgAffineTransformOutputNone() Option {
-	return With("output", None())
-}
+func MedimgAffineTransformOutputNone() Option { return With("output", None()) }
 
 // MedimgAffineTransformOrder sets order: Spline order 0 to 5. Default: 3.
-func MedimgAffineTransformOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func MedimgAffineTransformOrder(v int64) Option { return With("order", Int(v)) }
 
 // MedimgAffineTransformMode sets mode: The boundary mode (scipy.ndimage's names). One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'constant'.
-func MedimgAffineTransformMode(v string) Option {
-	return With("mode", Str(v))
-}
+func MedimgAffineTransformMode(v string) Option { return With("mode", Str(v)) }
 
 // MedimgAffineTransformCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the input for the constant modes. Default: 0.0.
-func MedimgAffineTransformCval(v Value) Option {
-	return With("cval", v)
-}
+func MedimgAffineTransformCval(v Value) Option { return With("cval", v) }
 
 // MedimgAffineTransformPrefilter sets prefilter: Apply the spline prefilter first (orders above 1). Default: True.
-func MedimgAffineTransformPrefilter(v bool) Option {
-	return With("prefilter", Bool(v))
-}
+func MedimgAffineTransformPrefilter(v bool) Option { return With("prefilter", Bool(v)) }
 
 // MedimgAffineTransformNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgAffineTransformNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgAffineTransformNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgAffineTransformNumericModeNone sets numeric_mode to None.
-func MedimgAffineTransformNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgAffineTransformNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgAffineTransformDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgAffineTransformDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgAffineTransformDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgAffineTransformDeviceNone sets device to None.
-func MedimgAffineTransformDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgAffineTransformDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgWarp = &function{path: "medimg.warp"}
 
@@ -9405,44 +6769,28 @@ func MedimgWarp(image Array, displacementField Array, opts ...Option) (Outputs, 
 }
 
 // MedimgWarpOrder sets order: Spline order 0 to 5. Default: 1.
-func MedimgWarpOrder(v int64) Option {
-	return With("order", Int(v))
-}
+func MedimgWarpOrder(v int64) Option { return With("order", Int(v)) }
 
 // MedimgWarpMode sets mode: The boundary mode. One of 'nearest', 'wrap', 'reflect', 'grid-mirror', 'mirror', 'constant', 'grid-wrap', 'grid-constant'. Default: 'constant'.
-func MedimgWarpMode(v string) Option {
-	return With("mode", Str(v))
-}
+func MedimgWarpMode(v string) Option { return With("mode", Str(v)) }
 
 // MedimgWarpCval sets cval (int|float: give a Value, such as Int, Float, Str, Dict or None): The value outside the image for the constant modes. Default: 0.0.
-func MedimgWarpCval(v Value) Option {
-	return With("cval", v)
-}
+func MedimgWarpCval(v Value) Option { return With("cval", v) }
 
 // MedimgWarpPrefilter sets prefilter: Apply the spline prefilter first (orders above 1). Default: True.
-func MedimgWarpPrefilter(v bool) Option {
-	return With("prefilter", Bool(v))
-}
+func MedimgWarpPrefilter(v bool) Option { return With("prefilter", Bool(v)) }
 
 // MedimgWarpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MedimgWarpNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MedimgWarpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MedimgWarpNumericModeNone sets numeric_mode to None.
-func MedimgWarpNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgWarpNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgWarpDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgWarpDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgWarpDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgWarpDeviceNone sets device to None.
-func MedimgWarpDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgWarpDeviceNone() Option { return With("device", None()) }
 
 var fnMedimgComposeDisplacementFields = &function{path: "medimg.compose_displacement_fields"}
 
@@ -9460,19 +6808,13 @@ func MedimgComposeDisplacementFieldsNumericMode(v string) Option {
 }
 
 // MedimgComposeDisplacementFieldsNumericModeNone sets numeric_mode to None.
-func MedimgComposeDisplacementFieldsNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MedimgComposeDisplacementFieldsNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MedimgComposeDisplacementFieldsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MedimgComposeDisplacementFieldsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MedimgComposeDisplacementFieldsDevice(v string) Option { return With("device", Str(v)) }
 
 // MedimgComposeDisplacementFieldsDeviceNone sets device to None.
-func MedimgComposeDisplacementFieldsDeviceNone() Option {
-	return With("device", None())
-}
+func MedimgComposeDisplacementFieldsDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsR2Score = &function{path: "metrics.r2_score"}
 
@@ -9485,34 +6827,22 @@ func MetricsR2Score(yTrue Array, yPred Array, sampleWeight Array, opts ...Option
 }
 
 // MetricsR2ScoreMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average', 'raw_values' (one score per output) or 'variance_weighted'; None is 'uniform_average'. One of 'uniform_average', 'raw_values', 'variance_weighted'. Default: 'uniform_average'.
-func MetricsR2ScoreMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsR2ScoreMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsR2ScoreForceFinite sets force_finite: True: constant targets give 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf. Default: True.
-func MetricsR2ScoreForceFinite(v bool) Option {
-	return With("force_finite", Bool(v))
-}
+func MetricsR2ScoreForceFinite(v bool) Option { return With("force_finite", Bool(v)) }
 
 // MetricsR2ScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsR2ScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsR2ScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsR2ScoreNumericModeNone sets numeric_mode to None.
-func MetricsR2ScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsR2ScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsR2ScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsR2ScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsR2ScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsR2ScoreDeviceNone sets device to None.
-func MetricsR2ScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsR2ScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMeanSquaredError = &function{path: "metrics.mean_squared_error"}
 
@@ -9525,29 +6855,19 @@ func MetricsMeanSquaredError(yTrue Array, yPred Array, sampleWeight Array, opts 
 }
 
 // MetricsMeanSquaredErrorMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsMeanSquaredErrorMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsMeanSquaredErrorMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsMeanSquaredErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMeanSquaredErrorNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMeanSquaredErrorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMeanSquaredErrorNumericModeNone sets numeric_mode to None.
-func MetricsMeanSquaredErrorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMeanSquaredErrorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMeanSquaredErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMeanSquaredErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMeanSquaredErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMeanSquaredErrorDeviceNone sets device to None.
-func MetricsMeanSquaredErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMeanSquaredErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMeanAbsoluteError = &function{path: "metrics.mean_absolute_error"}
 
@@ -9560,29 +6880,19 @@ func MetricsMeanAbsoluteError(yTrue Array, yPred Array, sampleWeight Array, opts
 }
 
 // MetricsMeanAbsoluteErrorMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsMeanAbsoluteErrorMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsMeanAbsoluteErrorMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsMeanAbsoluteErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMeanAbsoluteErrorNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMeanAbsoluteErrorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMeanAbsoluteErrorNumericModeNone sets numeric_mode to None.
-func MetricsMeanAbsoluteErrorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMeanAbsoluteErrorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMeanAbsoluteErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMeanAbsoluteErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMeanAbsoluteErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMeanAbsoluteErrorDeviceNone sets device to None.
-func MetricsMeanAbsoluteErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMeanAbsoluteErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRootMeanSquaredError = &function{path: "metrics.root_mean_squared_error"}
 
@@ -9595,29 +6905,19 @@ func MetricsRootMeanSquaredError(yTrue Array, yPred Array, sampleWeight Array, o
 }
 
 // MetricsRootMeanSquaredErrorMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsRootMeanSquaredErrorMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsRootMeanSquaredErrorMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsRootMeanSquaredErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsRootMeanSquaredErrorNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsRootMeanSquaredErrorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsRootMeanSquaredErrorNumericModeNone sets numeric_mode to None.
-func MetricsRootMeanSquaredErrorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsRootMeanSquaredErrorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsRootMeanSquaredErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsRootMeanSquaredErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsRootMeanSquaredErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsRootMeanSquaredErrorDeviceNone sets device to None.
-func MetricsRootMeanSquaredErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsRootMeanSquaredErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMeanSquaredLogError = &function{path: "metrics.mean_squared_log_error"}
 
@@ -9630,29 +6930,19 @@ func MetricsMeanSquaredLogError(yTrue Array, yPred Array, sampleWeight Array, op
 }
 
 // MetricsMeanSquaredLogErrorMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsMeanSquaredLogErrorMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsMeanSquaredLogErrorMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsMeanSquaredLogErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMeanSquaredLogErrorNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMeanSquaredLogErrorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMeanSquaredLogErrorNumericModeNone sets numeric_mode to None.
-func MetricsMeanSquaredLogErrorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMeanSquaredLogErrorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMeanSquaredLogErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMeanSquaredLogErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMeanSquaredLogErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMeanSquaredLogErrorDeviceNone sets device to None.
-func MetricsMeanSquaredLogErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMeanSquaredLogErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRootMeanSquaredLogError = &function{path: "metrics.root_mean_squared_log_error"}
 
@@ -9665,9 +6955,7 @@ func MetricsRootMeanSquaredLogError(yTrue Array, yPred Array, sampleWeight Array
 }
 
 // MetricsRootMeanSquaredLogErrorMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsRootMeanSquaredLogErrorMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsRootMeanSquaredLogErrorMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsRootMeanSquaredLogErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MetricsRootMeanSquaredLogErrorNumericMode(v string) Option {
@@ -9675,19 +6963,13 @@ func MetricsRootMeanSquaredLogErrorNumericMode(v string) Option {
 }
 
 // MetricsRootMeanSquaredLogErrorNumericModeNone sets numeric_mode to None.
-func MetricsRootMeanSquaredLogErrorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsRootMeanSquaredLogErrorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsRootMeanSquaredLogErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsRootMeanSquaredLogErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsRootMeanSquaredLogErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsRootMeanSquaredLogErrorDeviceNone sets device to None.
-func MetricsRootMeanSquaredLogErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsRootMeanSquaredLogErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMeanAbsolutePercentageError = &function{path: "metrics.mean_absolute_percentage_error"}
 
@@ -9700,9 +6982,7 @@ func MetricsMeanAbsolutePercentageError(yTrue Array, yPred Array, sampleWeight A
 }
 
 // MetricsMeanAbsolutePercentageErrorMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsMeanAbsolutePercentageErrorMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsMeanAbsolutePercentageErrorMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsMeanAbsolutePercentageErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MetricsMeanAbsolutePercentageErrorNumericMode(v string) Option {
@@ -9715,14 +6995,10 @@ func MetricsMeanAbsolutePercentageErrorNumericModeNone() Option {
 }
 
 // MetricsMeanAbsolutePercentageErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMeanAbsolutePercentageErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMeanAbsolutePercentageErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMeanAbsolutePercentageErrorDeviceNone sets device to None.
-func MetricsMeanAbsolutePercentageErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMeanAbsolutePercentageErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMedianAbsoluteError = &function{path: "metrics.median_absolute_error"}
 
@@ -9735,29 +7011,19 @@ func MetricsMedianAbsoluteError(yTrue Array, yPred Array, sampleWeight Array, op
 }
 
 // MetricsMedianAbsoluteErrorMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsMedianAbsoluteErrorMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsMedianAbsoluteErrorMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsMedianAbsoluteErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMedianAbsoluteErrorNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMedianAbsoluteErrorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMedianAbsoluteErrorNumericModeNone sets numeric_mode to None.
-func MetricsMedianAbsoluteErrorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMedianAbsoluteErrorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMedianAbsoluteErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMedianAbsoluteErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMedianAbsoluteErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMedianAbsoluteErrorDeviceNone sets device to None.
-func MetricsMedianAbsoluteErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMedianAbsoluteErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsExplainedVarianceScore = &function{path: "metrics.explained_variance_score"}
 
@@ -9770,9 +7036,7 @@ func MetricsExplainedVarianceScore(yTrue Array, yPred Array, sampleWeight Array,
 }
 
 // MetricsExplainedVarianceScoreMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average', 'raw_values' (one score per output) or 'variance_weighted'; None is 'uniform_average'. One of 'uniform_average', 'raw_values', 'variance_weighted'. Default: 'uniform_average'.
-func MetricsExplainedVarianceScoreMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsExplainedVarianceScoreMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsExplainedVarianceScoreForceFinite sets force_finite: True: constant targets give a finite score; False: scikit-learn's raw NaN or -inf. Default: True.
 func MetricsExplainedVarianceScoreForceFinite(v bool) Option {
@@ -9785,19 +7049,13 @@ func MetricsExplainedVarianceScoreNumericMode(v string) Option {
 }
 
 // MetricsExplainedVarianceScoreNumericModeNone sets numeric_mode to None.
-func MetricsExplainedVarianceScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsExplainedVarianceScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsExplainedVarianceScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsExplainedVarianceScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsExplainedVarianceScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsExplainedVarianceScoreDeviceNone sets device to None.
-func MetricsExplainedVarianceScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsExplainedVarianceScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRegressionReport = &function{path: "metrics.regression_report"}
 
@@ -9810,29 +7068,19 @@ func MetricsRegressionReport(yTrue Array, yPred Array, sampleWeight Array, opts 
 }
 
 // MetricsRegressionReportMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one value per output for each of the three); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsRegressionReportMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsRegressionReportMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsRegressionReportForceFinite sets force_finite: R^2 of constant targets: True gives 1.0 for a perfect prediction and 0.0 otherwise; False: scikit-learn's raw NaN or -inf. Default: True.
-func MetricsRegressionReportForceFinite(v bool) Option {
-	return With("force_finite", Bool(v))
-}
+func MetricsRegressionReportForceFinite(v bool) Option { return With("force_finite", Bool(v)) }
 
 // MetricsRegressionReportNumericMode sets numeric_mode: 'identical' (the only mode this report takes). One of 'identical'. Default: 'identical'.
-func MetricsRegressionReportNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsRegressionReportNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsRegressionReportDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsRegressionReportDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsRegressionReportDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsRegressionReportDeviceNone sets device to None.
-func MetricsRegressionReportDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsRegressionReportDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMaxError = &function{path: "metrics.max_error"}
 
@@ -9845,24 +7093,16 @@ func MetricsMaxError(yTrue Array, yPred Array, opts ...Option) (Outputs, error) 
 }
 
 // MetricsMaxErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMaxErrorNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMaxErrorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMaxErrorNumericModeNone sets numeric_mode to None.
-func MetricsMaxErrorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMaxErrorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMaxErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMaxErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMaxErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMaxErrorDeviceNone sets device to None.
-func MetricsMaxErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMaxErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMeanPoissonDeviance = &function{path: "metrics.mean_poisson_deviance"}
 
@@ -9875,24 +7115,16 @@ func MetricsMeanPoissonDeviance(yTrue Array, yPred Array, sampleWeight Array, op
 }
 
 // MetricsMeanPoissonDevianceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMeanPoissonDevianceNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMeanPoissonDevianceNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMeanPoissonDevianceNumericModeNone sets numeric_mode to None.
-func MetricsMeanPoissonDevianceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMeanPoissonDevianceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMeanPoissonDevianceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMeanPoissonDevianceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMeanPoissonDevianceDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMeanPoissonDevianceDeviceNone sets device to None.
-func MetricsMeanPoissonDevianceDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMeanPoissonDevianceDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMeanGammaDeviance = &function{path: "metrics.mean_gamma_deviance"}
 
@@ -9905,24 +7137,16 @@ func MetricsMeanGammaDeviance(yTrue Array, yPred Array, sampleWeight Array, opts
 }
 
 // MetricsMeanGammaDevianceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMeanGammaDevianceNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMeanGammaDevianceNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMeanGammaDevianceNumericModeNone sets numeric_mode to None.
-func MetricsMeanGammaDevianceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMeanGammaDevianceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMeanGammaDevianceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMeanGammaDevianceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMeanGammaDevianceDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMeanGammaDevianceDeviceNone sets device to None.
-func MetricsMeanGammaDevianceDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMeanGammaDevianceDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsD2AbsoluteErrorScore = &function{path: "metrics.d2_absolute_error_score"}
 
@@ -9935,29 +7159,19 @@ func MetricsD2AbsoluteErrorScore(yTrue Array, yPred Array, sampleWeight Array, o
 }
 
 // MetricsD2AbsoluteErrorScoreMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsD2AbsoluteErrorScoreMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsD2AbsoluteErrorScoreMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsD2AbsoluteErrorScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsD2AbsoluteErrorScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsD2AbsoluteErrorScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsD2AbsoluteErrorScoreNumericModeNone sets numeric_mode to None.
-func MetricsD2AbsoluteErrorScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsD2AbsoluteErrorScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsD2AbsoluteErrorScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsD2AbsoluteErrorScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsD2AbsoluteErrorScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsD2AbsoluteErrorScoreDeviceNone sets device to None.
-func MetricsD2AbsoluteErrorScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsD2AbsoluteErrorScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMeanPinballLoss = &function{path: "metrics.mean_pinball_loss"}
 
@@ -9970,34 +7184,22 @@ func MetricsMeanPinballLoss(yTrue Array, yPred Array, sampleWeight Array, opts .
 }
 
 // MetricsMeanPinballLossAlpha sets alpha (float|int: give a Value, such as Int, Float, Str, Dict or None): The quantile, in [0, 1] (checked before the targets). Default: 0.5.
-func MetricsMeanPinballLossAlpha(v Value) Option {
-	return With("alpha", v)
-}
+func MetricsMeanPinballLossAlpha(v Value) Option { return With("alpha", v) }
 
 // MetricsMeanPinballLossMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one loss per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsMeanPinballLossMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsMeanPinballLossMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsMeanPinballLossNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMeanPinballLossNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMeanPinballLossNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMeanPinballLossNumericModeNone sets numeric_mode to None.
-func MetricsMeanPinballLossNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMeanPinballLossNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMeanPinballLossDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMeanPinballLossDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMeanPinballLossDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMeanPinballLossDeviceNone sets device to None.
-func MetricsMeanPinballLossDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMeanPinballLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMeanTweedieDeviance = &function{path: "metrics.mean_tweedie_deviance"}
 
@@ -10010,29 +7212,19 @@ func MetricsMeanTweedieDeviance(yTrue Array, yPred Array, sampleWeight Array, op
 }
 
 // MetricsMeanTweedieDeviancePower sets power (int|float: give a Value, such as Int, Float, Str, Dict or None): The Tweedie power: 0 normal, 1 Poisson, 2 Gamma, (1, 2) compound, >= 2 or <= 0 the rest; (0, 1) is refused after the targets. Default: 0.
-func MetricsMeanTweedieDeviancePower(v Value) Option {
-	return With("power", v)
-}
+func MetricsMeanTweedieDeviancePower(v Value) Option { return With("power", v) }
 
 // MetricsMeanTweedieDevianceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMeanTweedieDevianceNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMeanTweedieDevianceNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMeanTweedieDevianceNumericModeNone sets numeric_mode to None.
-func MetricsMeanTweedieDevianceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMeanTweedieDevianceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMeanTweedieDevianceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMeanTweedieDevianceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMeanTweedieDevianceDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMeanTweedieDevianceDeviceNone sets device to None.
-func MetricsMeanTweedieDevianceDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMeanTweedieDevianceDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsD2TweedieScore = &function{path: "metrics.d2_tweedie_score"}
 
@@ -10045,29 +7237,19 @@ func MetricsD2TweedieScore(yTrue Array, yPred Array, sampleWeight Array, opts ..
 }
 
 // MetricsD2TweedieScorePower sets power (int|float: give a Value, such as Int, Float, Str, Dict or None): The Tweedie power (as mean_tweedie_deviance). Default: 0.
-func MetricsD2TweedieScorePower(v Value) Option {
-	return With("power", v)
-}
+func MetricsD2TweedieScorePower(v Value) Option { return With("power", v) }
 
 // MetricsD2TweedieScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsD2TweedieScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsD2TweedieScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsD2TweedieScoreNumericModeNone sets numeric_mode to None.
-func MetricsD2TweedieScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsD2TweedieScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsD2TweedieScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsD2TweedieScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsD2TweedieScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsD2TweedieScoreDeviceNone sets device to None.
-func MetricsD2TweedieScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsD2TweedieScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsD2PinballScore = &function{path: "metrics.d2_pinball_score"}
 
@@ -10080,34 +7262,22 @@ func MetricsD2PinballScore(yTrue Array, yPred Array, sampleWeight Array, opts ..
 }
 
 // MetricsD2PinballScoreAlpha sets alpha (float|int: give a Value, such as Int, Float, Str, Dict or None): The quantile, in [0, 1] (checked before the targets). Default: 0.5.
-func MetricsD2PinballScoreAlpha(v Value) Option {
-	return With("alpha", v)
-}
+func MetricsD2PinballScoreAlpha(v Value) Option { return With("alpha", v) }
 
 // MetricsD2PinballScoreMultioutput sets multioutput (str|array|None: give a Value, such as Int, Float, Str, Dict or None): How to combine several outputs: 'uniform_average' or 'raw_values' (one score per output); None is 'uniform_average'. One of 'uniform_average', 'raw_values'. Default: 'uniform_average'.
-func MetricsD2PinballScoreMultioutput(v Value) Option {
-	return With("multioutput", v)
-}
+func MetricsD2PinballScoreMultioutput(v Value) Option { return With("multioutput", v) }
 
 // MetricsD2PinballScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsD2PinballScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsD2PinballScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsD2PinballScoreNumericModeNone sets numeric_mode to None.
-func MetricsD2PinballScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsD2PinballScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsD2PinballScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsD2PinballScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsD2PinballScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsD2PinballScoreDeviceNone sets device to None.
-func MetricsD2PinballScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsD2PinballScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsDcgScore = &function{path: "metrics.dcg_score"}
 
@@ -10120,39 +7290,25 @@ func MetricsDcgScore(yTrue Array, yScore Array, sampleWeight Array, opts ...Opti
 }
 
 // MetricsDcgScoreK sets k (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Only the k highest scores count (None: all; the value truncated to an integer). Default: None.
-func MetricsDcgScoreK(v Value) Option {
-	return With("k", v)
-}
+func MetricsDcgScoreK(v Value) Option { return With("k", v) }
 
 // MetricsDcgScoreLogBase sets log_base (int|float: give a Value, such as Int, Float, Str, Dict or None): Base of the logarithm of the discount (> 0, not 1). Default: 2.
-func MetricsDcgScoreLogBase(v Value) Option {
-	return With("log_base", v)
-}
+func MetricsDcgScoreLogBase(v Value) Option { return With("log_base", v) }
 
 // MetricsDcgScoreIgnoreTies sets ignore_ties: True: ties in y_score are not averaged (faster). Default: False.
-func MetricsDcgScoreIgnoreTies(v bool) Option {
-	return With("ignore_ties", Bool(v))
-}
+func MetricsDcgScoreIgnoreTies(v bool) Option { return With("ignore_ties", Bool(v)) }
 
 // MetricsDcgScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsDcgScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsDcgScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsDcgScoreNumericModeNone sets numeric_mode to None.
-func MetricsDcgScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsDcgScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsDcgScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsDcgScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsDcgScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsDcgScoreDeviceNone sets device to None.
-func MetricsDcgScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsDcgScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsNdcgScore = &function{path: "metrics.ndcg_score"}
 
@@ -10165,34 +7321,22 @@ func MetricsNdcgScore(yTrue Array, yScore Array, sampleWeight Array, opts ...Opt
 }
 
 // MetricsNdcgScoreK sets k (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Only the k highest scores count (None: all; the value truncated to an integer). Default: None.
-func MetricsNdcgScoreK(v Value) Option {
-	return With("k", v)
-}
+func MetricsNdcgScoreK(v Value) Option { return With("k", v) }
 
 // MetricsNdcgScoreIgnoreTies sets ignore_ties: True: ties in y_score are not averaged (faster). Default: False.
-func MetricsNdcgScoreIgnoreTies(v bool) Option {
-	return With("ignore_ties", Bool(v))
-}
+func MetricsNdcgScoreIgnoreTies(v bool) Option { return With("ignore_ties", Bool(v)) }
 
 // MetricsNdcgScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsNdcgScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsNdcgScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsNdcgScoreNumericModeNone sets numeric_mode to None.
-func MetricsNdcgScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsNdcgScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsNdcgScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsNdcgScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsNdcgScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsNdcgScoreDeviceNone sets device to None.
-func MetricsNdcgScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsNdcgScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsCoverageError = &function{path: "metrics.coverage_error"}
 
@@ -10205,24 +7349,16 @@ func MetricsCoverageError(yTrue Array, yScore Array, sampleWeight Array, opts ..
 }
 
 // MetricsCoverageErrorNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsCoverageErrorNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsCoverageErrorNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsCoverageErrorNumericModeNone sets numeric_mode to None.
-func MetricsCoverageErrorNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsCoverageErrorNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsCoverageErrorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsCoverageErrorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsCoverageErrorDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsCoverageErrorDeviceNone sets device to None.
-func MetricsCoverageErrorDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsCoverageErrorDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsLabelRankingAveragePrecisionScore = &function{path: "metrics.label_ranking_average_precision_score"}
 
@@ -10250,9 +7386,7 @@ func MetricsLabelRankingAveragePrecisionScoreDevice(v string) Option {
 }
 
 // MetricsLabelRankingAveragePrecisionScoreDeviceNone sets device to None.
-func MetricsLabelRankingAveragePrecisionScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsLabelRankingAveragePrecisionScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsLabelRankingLoss = &function{path: "metrics.label_ranking_loss"}
 
@@ -10265,24 +7399,16 @@ func MetricsLabelRankingLoss(yTrue Array, yScore Array, sampleWeight Array, opts
 }
 
 // MetricsLabelRankingLossNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsLabelRankingLossNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsLabelRankingLossNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsLabelRankingLossNumericModeNone sets numeric_mode to None.
-func MetricsLabelRankingLossNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsLabelRankingLossNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsLabelRankingLossDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsLabelRankingLossDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsLabelRankingLossDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsLabelRankingLossDeviceNone sets device to None.
-func MetricsLabelRankingLossDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsLabelRankingLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsAuc = &function{path: "metrics.auc"}
 
@@ -10295,14 +7421,10 @@ func MetricsAuc(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // MetricsAucDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsAucDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsAucDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsAucDeviceNone sets device to None.
-func MetricsAucDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsAucDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRocCurve = &function{path: "metrics.roc_curve"}
 
@@ -10315,34 +7437,22 @@ func MetricsRocCurve(yTrue Array, yScore Array, sampleWeight Array, opts ...Opti
 }
 
 // MetricsRocCurvePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. Default: None.
-func MetricsRocCurvePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsRocCurvePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsRocCurveDropIntermediate sets drop_intermediate: Drop the thresholds that do not change the curve's shape. Default: True.
-func MetricsRocCurveDropIntermediate(v bool) Option {
-	return With("drop_intermediate", Bool(v))
-}
+func MetricsRocCurveDropIntermediate(v bool) Option { return With("drop_intermediate", Bool(v)) }
 
 // MetricsRocCurveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsRocCurveNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsRocCurveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsRocCurveNumericModeNone sets numeric_mode to None.
-func MetricsRocCurveNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsRocCurveNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsRocCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsRocCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsRocCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsRocCurveDeviceNone sets device to None.
-func MetricsRocCurveDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsRocCurveDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsDetCurve = &function{path: "metrics.det_curve"}
 
@@ -10355,34 +7465,22 @@ func MetricsDetCurve(yTrue Array, yScore Array, sampleWeight Array, opts ...Opti
 }
 
 // MetricsDetCurvePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. Default: None.
-func MetricsDetCurvePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsDetCurvePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsDetCurveDropIntermediate sets drop_intermediate: Drop the thresholds that do not change the curve's shape. Default: False.
-func MetricsDetCurveDropIntermediate(v bool) Option {
-	return With("drop_intermediate", Bool(v))
-}
+func MetricsDetCurveDropIntermediate(v bool) Option { return With("drop_intermediate", Bool(v)) }
 
 // MetricsDetCurveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsDetCurveNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsDetCurveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsDetCurveNumericModeNone sets numeric_mode to None.
-func MetricsDetCurveNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsDetCurveNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsDetCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsDetCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsDetCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsDetCurveDeviceNone sets device to None.
-func MetricsDetCurveDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsDetCurveDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRankingReport = &function{path: "metrics.ranking_report"}
 
@@ -10395,29 +7493,19 @@ func MetricsRankingReport(yTrue Array, yScore Array, sampleWeight Array, opts ..
 }
 
 // MetricsRankingReportPosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. Default: None.
-func MetricsRankingReportPosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsRankingReportPosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsRankingReportIncludeCurves sets include_curves: Also return the ROC curve (fpr, tpr, thresholds) and the precision-recall curve (precision, recall, thresholds). Default: False.
-func MetricsRankingReportIncludeCurves(v bool) Option {
-	return With("include_curves", Bool(v))
-}
+func MetricsRankingReportIncludeCurves(v bool) Option { return With("include_curves", Bool(v)) }
 
 // MetricsRankingReportNumericMode sets numeric_mode: 'identical' (the only mode this report takes). One of 'identical'. Default: 'identical'.
-func MetricsRankingReportNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsRankingReportNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsRankingReportDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsRankingReportDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsRankingReportDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsRankingReportDeviceNone sets device to None.
-func MetricsRankingReportDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsRankingReportDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsLogLoss = &function{path: "metrics.log_loss"}
 
@@ -10430,29 +7518,19 @@ func MetricsLogLoss(yTrue Array, yPred Array, sampleWeight Array, labels Array, 
 }
 
 // MetricsLogLossNormalize sets normalize: True: the mean loss per sample; False: the sum (a bool only). Default: True.
-func MetricsLogLossNormalize(v bool) Option {
-	return With("normalize", Bool(v))
-}
+func MetricsLogLossNormalize(v bool) Option { return With("normalize", Bool(v)) }
 
 // MetricsLogLossNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsLogLossNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsLogLossNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsLogLossNumericModeNone sets numeric_mode to None.
-func MetricsLogLossNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsLogLossNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsLogLossDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsLogLossDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsLogLossDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsLogLossDeviceNone sets device to None.
-func MetricsLogLossDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsLogLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsAccuracyScore = &function{path: "metrics.accuracy_score"}
 
@@ -10465,29 +7543,19 @@ func MetricsAccuracyScore(yTrue Array, yPred Array, sampleWeight Array, opts ...
 }
 
 // MetricsAccuracyScoreNormalize sets normalize: True: the fraction of matches (the cuML count over int32 labels); False: the number of matches (integer or str labels), or their summed weight. Default: True.
-func MetricsAccuracyScoreNormalize(v bool) Option {
-	return With("normalize", Bool(v))
-}
+func MetricsAccuracyScoreNormalize(v bool) Option { return With("normalize", Bool(v)) }
 
 // MetricsAccuracyScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsAccuracyScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsAccuracyScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsAccuracyScoreNumericModeNone sets numeric_mode to None.
-func MetricsAccuracyScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsAccuracyScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsAccuracyScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsAccuracyScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsAccuracyScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsAccuracyScoreDeviceNone sets device to None.
-func MetricsAccuracyScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsAccuracyScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsConfusionMatrix = &function{path: "metrics.confusion_matrix"}
 
@@ -10500,34 +7568,22 @@ func MetricsConfusionMatrix(yTrue Array, yPred Array, labels Array, sampleWeight
 }
 
 // MetricsConfusionMatrixNormalize sets normalize: None: counts; 'true', 'pred', 'all': rows, columns or the whole matrix normalized. One of 'true', 'pred', 'all'. Default: None.
-func MetricsConfusionMatrixNormalize(v string) Option {
-	return With("normalize", Str(v))
-}
+func MetricsConfusionMatrixNormalize(v string) Option { return With("normalize", Str(v)) }
 
 // MetricsConfusionMatrixNormalizeNone sets normalize to None.
-func MetricsConfusionMatrixNormalizeNone() Option {
-	return With("normalize", None())
-}
+func MetricsConfusionMatrixNormalizeNone() Option { return With("normalize", None()) }
 
 // MetricsConfusionMatrixNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsConfusionMatrixNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsConfusionMatrixNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsConfusionMatrixNumericModeNone sets numeric_mode to None.
-func MetricsConfusionMatrixNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsConfusionMatrixNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsConfusionMatrixDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsConfusionMatrixDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsConfusionMatrixDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsConfusionMatrixDeviceNone sets device to None.
-func MetricsConfusionMatrixDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsConfusionMatrixDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsPrecisionScore = &function{path: "metrics.precision_score"}
 
@@ -10540,44 +7596,28 @@ func MetricsPrecisionScore(yTrue Array, yPred Array, labels Array, sampleWeight 
 }
 
 // MetricsPrecisionScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary' (an int or a str, as the labels). Default: 1.
-func MetricsPrecisionScorePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsPrecisionScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsPrecisionScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
-func MetricsPrecisionScoreAverage(v string) Option {
-	return With("average", Str(v))
-}
+func MetricsPrecisionScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsPrecisionScoreAverageNone sets average to None.
-func MetricsPrecisionScoreAverageNone() Option {
-	return With("average", None())
-}
+func MetricsPrecisionScoreAverageNone() Option { return With("average", None()) }
 
 // MetricsPrecisionScoreZeroDivision sets zero_division (str|int|float: give a Value, such as Int, Float, Str, Dict or None): The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight). One of 'warn'. Default: 'warn'.
-func MetricsPrecisionScoreZeroDivision(v Value) Option {
-	return With("zero_division", v)
-}
+func MetricsPrecisionScoreZeroDivision(v Value) Option { return With("zero_division", v) }
 
 // MetricsPrecisionScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsPrecisionScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsPrecisionScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsPrecisionScoreNumericModeNone sets numeric_mode to None.
-func MetricsPrecisionScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsPrecisionScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsPrecisionScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsPrecisionScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsPrecisionScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsPrecisionScoreDeviceNone sets device to None.
-func MetricsPrecisionScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsPrecisionScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRecallScore = &function{path: "metrics.recall_score"}
 
@@ -10590,44 +7630,28 @@ func MetricsRecallScore(yTrue Array, yPred Array, labels Array, sampleWeight Arr
 }
 
 // MetricsRecallScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary' (an int or a str, as the labels). Default: 1.
-func MetricsRecallScorePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsRecallScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsRecallScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
-func MetricsRecallScoreAverage(v string) Option {
-	return With("average", Str(v))
-}
+func MetricsRecallScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsRecallScoreAverageNone sets average to None.
-func MetricsRecallScoreAverageNone() Option {
-	return With("average", None())
-}
+func MetricsRecallScoreAverageNone() Option { return With("average", None()) }
 
 // MetricsRecallScoreZeroDivision sets zero_division (str|int|float: give a Value, such as Int, Float, Str, Dict or None): The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight). One of 'warn'. Default: 'warn'.
-func MetricsRecallScoreZeroDivision(v Value) Option {
-	return With("zero_division", v)
-}
+func MetricsRecallScoreZeroDivision(v Value) Option { return With("zero_division", v) }
 
 // MetricsRecallScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsRecallScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsRecallScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsRecallScoreNumericModeNone sets numeric_mode to None.
-func MetricsRecallScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsRecallScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsRecallScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsRecallScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsRecallScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsRecallScoreDeviceNone sets device to None.
-func MetricsRecallScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsRecallScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsF1Score = &function{path: "metrics.f1_score"}
 
@@ -10640,44 +7664,28 @@ func MetricsF1Score(yTrue Array, yPred Array, labels Array, sampleWeight Array, 
 }
 
 // MetricsF1ScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary' (an int or a str, as the labels). Default: 1.
-func MetricsF1ScorePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsF1ScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsF1ScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None (the per-label values); 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
-func MetricsF1ScoreAverage(v string) Option {
-	return With("average", Str(v))
-}
+func MetricsF1ScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsF1ScoreAverageNone sets average to None.
-func MetricsF1ScoreAverageNone() Option {
-	return With("average", None())
-}
+func MetricsF1ScoreAverageNone() Option { return With("average", None()) }
 
 // MetricsF1ScoreZeroDivision sets zero_division (str|int|float: give a Value, such as Int, Float, Str, Dict or None): The value of a zero denominator: 'warn' (0 and a warning), 0 or 1 (np.nan too with sample_weight). One of 'warn'. Default: 'warn'.
-func MetricsF1ScoreZeroDivision(v Value) Option {
-	return With("zero_division", v)
-}
+func MetricsF1ScoreZeroDivision(v Value) Option { return With("zero_division", v) }
 
 // MetricsF1ScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsF1ScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsF1ScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsF1ScoreNumericModeNone sets numeric_mode to None.
-func MetricsF1ScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsF1ScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsF1ScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsF1ScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsF1ScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsF1ScoreDeviceNone sets device to None.
-func MetricsF1ScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsF1ScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRocAucScore = &function{path: "metrics.roc_auc_score"}
 
@@ -10690,49 +7698,31 @@ func MetricsRocAucScore(yTrue Array, yScore Array, sampleWeight Array, labels Ar
 }
 
 // MetricsRocAucScoreAverage sets average: 'macro', 'micro' (ovr), 'weighted' or None (the per-class scores, ovr). One of 'micro', 'macro', 'weighted', 'samples'. Default: 'macro'.
-func MetricsRocAucScoreAverage(v string) Option {
-	return With("average", Str(v))
-}
+func MetricsRocAucScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsRocAucScoreAverageNone sets average to None.
-func MetricsRocAucScoreAverageNone() Option {
-	return With("average", None())
-}
+func MetricsRocAucScoreAverageNone() Option { return With("average", None()) }
 
 // MetricsRocAucScoreMaxFpr sets max_fpr: The partial AUC's upper false positive rate (binary targets), in (0, 1]. Default: None.
-func MetricsRocAucScoreMaxFpr(v float64) Option {
-	return With("max_fpr", Float(v))
-}
+func MetricsRocAucScoreMaxFpr(v float64) Option { return With("max_fpr", Float(v)) }
 
 // MetricsRocAucScoreMaxFprNone sets max_fpr to None.
-func MetricsRocAucScoreMaxFprNone() Option {
-	return With("max_fpr", None())
-}
+func MetricsRocAucScoreMaxFprNone() Option { return With("max_fpr", None()) }
 
 // MetricsRocAucScoreMultiClass sets multi_class: 'ovr' or 'ovo' for a multiclass target ('raise' refuses one; a binary target ignores it). One of 'raise', 'ovr', 'ovo'. Default: 'raise'.
-func MetricsRocAucScoreMultiClass(v string) Option {
-	return With("multi_class", Str(v))
-}
+func MetricsRocAucScoreMultiClass(v string) Option { return With("multi_class", Str(v)) }
 
 // MetricsRocAucScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsRocAucScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsRocAucScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsRocAucScoreNumericModeNone sets numeric_mode to None.
-func MetricsRocAucScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsRocAucScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsRocAucScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsRocAucScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsRocAucScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsRocAucScoreDeviceNone sets device to None.
-func MetricsRocAucScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsRocAucScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsPrecisionRecallCurve = &function{path: "metrics.precision_recall_curve"}
 
@@ -10745,9 +7735,7 @@ func MetricsPrecisionRecallCurve(yTrue Array, yScore Array, sampleWeight Array, 
 }
 
 // MetricsPrecisionRecallCurvePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class; None takes 1 when y_true's classes are {0, 1}, {-1, 1} or one of them. Default: None.
-func MetricsPrecisionRecallCurvePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsPrecisionRecallCurvePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsPrecisionRecallCurveDropIntermediate sets drop_intermediate: Drop the thresholds that do not change the curve's shape (a bool only). Default: False.
 func MetricsPrecisionRecallCurveDropIntermediate(v bool) Option {
@@ -10755,24 +7743,16 @@ func MetricsPrecisionRecallCurveDropIntermediate(v bool) Option {
 }
 
 // MetricsPrecisionRecallCurveNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsPrecisionRecallCurveNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsPrecisionRecallCurveNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsPrecisionRecallCurveNumericModeNone sets numeric_mode to None.
-func MetricsPrecisionRecallCurveNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsPrecisionRecallCurveNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsPrecisionRecallCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsPrecisionRecallCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsPrecisionRecallCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsPrecisionRecallCurveDeviceNone sets device to None.
-func MetricsPrecisionRecallCurveDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsPrecisionRecallCurveDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsAdjustedRandScore = &function{path: "metrics.adjusted_rand_score"}
 
@@ -10785,14 +7765,10 @@ func MetricsAdjustedRandScore(labelsTrue Array, labelsPred Array, opts ...Option
 }
 
 // MetricsAdjustedRandScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsAdjustedRandScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsAdjustedRandScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsAdjustedRandScoreDeviceNone sets device to None.
-func MetricsAdjustedRandScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsAdjustedRandScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsCompletenessScore = &function{path: "metrics.completeness_score"}
 
@@ -10805,14 +7781,10 @@ func MetricsCompletenessScore(labelsTrue Array, labelsPred Array, opts ...Option
 }
 
 // MetricsCompletenessScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsCompletenessScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsCompletenessScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsCompletenessScoreDeviceNone sets device to None.
-func MetricsCompletenessScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsCompletenessScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsEntropy = &function{path: "metrics.entropy"}
 
@@ -10825,24 +7797,16 @@ func MetricsEntropy(clustering Array, opts ...Option) (Outputs, error) {
 }
 
 // MetricsEntropyBase sets base: The logarithm's base; None: nats. Default: None.
-func MetricsEntropyBase(v float64) Option {
-	return With("base", Float(v))
-}
+func MetricsEntropyBase(v float64) Option { return With("base", Float(v)) }
 
 // MetricsEntropyBaseNone sets base to None.
-func MetricsEntropyBaseNone() Option {
-	return With("base", None())
-}
+func MetricsEntropyBaseNone() Option { return With("base", None()) }
 
 // MetricsEntropyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsEntropyDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsEntropyDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsEntropyDeviceNone sets device to None.
-func MetricsEntropyDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsEntropyDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsFowlkesMallowsScore = &function{path: "metrics.fowlkes_mallows_score"}
 
@@ -10855,19 +7819,13 @@ func MetricsFowlkesMallowsScore(labelsTrue Array, labelsPred Array, opts ...Opti
 }
 
 // MetricsFowlkesMallowsScoreSparse sets sparse (str|bool: give a Value, such as Int, Float, Str, Dict or None): Deprecated in scikit-learn; anything but 'deprecated' is refused. Default: 'deprecated'.
-func MetricsFowlkesMallowsScoreSparse(v Value) Option {
-	return With("sparse", v)
-}
+func MetricsFowlkesMallowsScoreSparse(v Value) Option { return With("sparse", v) }
 
 // MetricsFowlkesMallowsScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsFowlkesMallowsScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsFowlkesMallowsScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsFowlkesMallowsScoreDeviceNone sets device to None.
-func MetricsFowlkesMallowsScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsFowlkesMallowsScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsHomogeneityCompletenessVMeasure = &function{path: "metrics.homogeneity_completeness_v_measure"}
 
@@ -10880,19 +7838,13 @@ func MetricsHomogeneityCompletenessVMeasure(labelsTrue Array, labelsPred Array, 
 }
 
 // MetricsHomogeneityCompletenessVMeasureBeta sets beta: The weight of completeness over homogeneity in the V-measure. Default: 1.0.
-func MetricsHomogeneityCompletenessVMeasureBeta(v float64) Option {
-	return With("beta", Float(v))
-}
+func MetricsHomogeneityCompletenessVMeasureBeta(v float64) Option { return With("beta", Float(v)) }
 
 // MetricsHomogeneityCompletenessVMeasureDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsHomogeneityCompletenessVMeasureDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsHomogeneityCompletenessVMeasureDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsHomogeneityCompletenessVMeasureDeviceNone sets device to None.
-func MetricsHomogeneityCompletenessVMeasureDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsHomogeneityCompletenessVMeasureDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsHomogeneityScore = &function{path: "metrics.homogeneity_score"}
 
@@ -10905,14 +7857,10 @@ func MetricsHomogeneityScore(labelsTrue Array, labelsPred Array, opts ...Option)
 }
 
 // MetricsHomogeneityScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsHomogeneityScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsHomogeneityScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsHomogeneityScoreDeviceNone sets device to None.
-func MetricsHomogeneityScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsHomogeneityScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsKlDivergence = &function{path: "metrics.kl_divergence"}
 
@@ -10925,14 +7873,10 @@ func MetricsKlDivergence(p Array, q Array, opts ...Option) (Outputs, error) {
 }
 
 // MetricsKlDivergenceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsKlDivergenceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsKlDivergenceDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsKlDivergenceDeviceNone sets device to None.
-func MetricsKlDivergenceDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsKlDivergenceDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMutualInfoScore = &function{path: "metrics.mutual_info_score"}
 
@@ -10950,19 +7894,13 @@ func MetricsMutualInfoScoreContingency(v *Matrix[float64]) Option {
 }
 
 // MetricsMutualInfoScoreContingencyNone sets contingency to None.
-func MetricsMutualInfoScoreContingencyNone() Option {
-	return With("contingency", None())
-}
+func MetricsMutualInfoScoreContingencyNone() Option { return With("contingency", None()) }
 
 // MetricsMutualInfoScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMutualInfoScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMutualInfoScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMutualInfoScoreDeviceNone sets device to None.
-func MetricsMutualInfoScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMutualInfoScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsRandScore = &function{path: "metrics.rand_score"}
 
@@ -10975,14 +7913,10 @@ func MetricsRandScore(labelsTrue Array, labelsPred Array, opts ...Option) (Outpu
 }
 
 // MetricsRandScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsRandScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsRandScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsRandScoreDeviceNone sets device to None.
-func MetricsRandScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsRandScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsSilhouetteSamples = &function{path: "metrics.silhouette_samples"}
 
@@ -10995,29 +7929,19 @@ func MetricsSilhouetteSamples(x Array, labels Array, opts ...Option) (Outputs, e
 }
 
 // MetricsSilhouetteSamplesMetric sets metric: 'euclidean' (or 'l2', the same distance). One of 'euclidean', 'l2'. Default: 'euclidean'.
-func MetricsSilhouetteSamplesMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func MetricsSilhouetteSamplesMetric(v string) Option { return With("metric", Str(v)) }
 
 // MetricsSilhouetteSamplesChunksize sets chunksize: Rows per distance block (None: 40000). Default: None.
-func MetricsSilhouetteSamplesChunksize(v int64) Option {
-	return With("chunksize", Int(v))
-}
+func MetricsSilhouetteSamplesChunksize(v int64) Option { return With("chunksize", Int(v)) }
 
 // MetricsSilhouetteSamplesChunksizeNone sets chunksize to None.
-func MetricsSilhouetteSamplesChunksizeNone() Option {
-	return With("chunksize", None())
-}
+func MetricsSilhouetteSamplesChunksizeNone() Option { return With("chunksize", None()) }
 
 // MetricsSilhouetteSamplesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsSilhouetteSamplesDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsSilhouetteSamplesDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsSilhouetteSamplesDeviceNone sets device to None.
-func MetricsSilhouetteSamplesDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsSilhouetteSamplesDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsSilhouetteScore = &function{path: "metrics.silhouette_score"}
 
@@ -11030,49 +7954,31 @@ func MetricsSilhouetteScore(x Array, labels Array, opts ...Option) (Outputs, err
 }
 
 // MetricsSilhouetteScoreMetric sets metric: 'euclidean' (or 'l2', the same distance). One of 'euclidean', 'l2'. Default: 'euclidean'.
-func MetricsSilhouetteScoreMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func MetricsSilhouetteScoreMetric(v string) Option { return With("metric", Str(v)) }
 
 // MetricsSilhouetteScoreSampleSize sets sample_size: Must be None: subsample X yourself. Default: None.
-func MetricsSilhouetteScoreSampleSize(v int64) Option {
-	return With("sample_size", Int(v))
-}
+func MetricsSilhouetteScoreSampleSize(v int64) Option { return With("sample_size", Int(v)) }
 
 // MetricsSilhouetteScoreSampleSizeNone sets sample_size to None.
-func MetricsSilhouetteScoreSampleSizeNone() Option {
-	return With("sample_size", None())
-}
+func MetricsSilhouetteScoreSampleSizeNone() Option { return With("sample_size", None()) }
 
 // MetricsSilhouetteScoreRandomState sets random_state: Must be None: subsample X yourself. Default: None.
-func MetricsSilhouetteScoreRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func MetricsSilhouetteScoreRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // MetricsSilhouetteScoreRandomStateNone sets random_state to None.
-func MetricsSilhouetteScoreRandomStateNone() Option {
-	return With("random_state", None())
-}
+func MetricsSilhouetteScoreRandomStateNone() Option { return With("random_state", None()) }
 
 // MetricsSilhouetteScoreChunksize sets chunksize: Rows per distance block (None: 40000). Default: None.
-func MetricsSilhouetteScoreChunksize(v int64) Option {
-	return With("chunksize", Int(v))
-}
+func MetricsSilhouetteScoreChunksize(v int64) Option { return With("chunksize", Int(v)) }
 
 // MetricsSilhouetteScoreChunksizeNone sets chunksize to None.
-func MetricsSilhouetteScoreChunksizeNone() Option {
-	return With("chunksize", None())
-}
+func MetricsSilhouetteScoreChunksizeNone() Option { return With("chunksize", None()) }
 
 // MetricsSilhouetteScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsSilhouetteScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsSilhouetteScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsSilhouetteScoreDeviceNone sets device to None.
-func MetricsSilhouetteScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsSilhouetteScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsTrustworthiness = &function{path: "metrics.trustworthiness"}
 
@@ -11085,29 +7991,19 @@ func MetricsTrustworthiness(x Array, xEmbedded Array, opts ...Option) (Outputs, 
 }
 
 // MetricsTrustworthinessNNeighbors sets n_neighbors: The neighbourhood size. Default: 5.
-func MetricsTrustworthinessNNeighbors(v int64) Option {
-	return With("n_neighbors", Int(v))
-}
+func MetricsTrustworthinessNNeighbors(v int64) Option { return With("n_neighbors", Int(v)) }
 
 // MetricsTrustworthinessMetric sets metric: 'euclidean' only. One of 'euclidean'. Default: 'euclidean'.
-func MetricsTrustworthinessMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func MetricsTrustworthinessMetric(v string) Option { return With("metric", Str(v)) }
 
 // MetricsTrustworthinessBatchSize sets batch_size: Rows per k-NN batch (at least 1). Default: 512.
-func MetricsTrustworthinessBatchSize(v int64) Option {
-	return With("batch_size", Int(v))
-}
+func MetricsTrustworthinessBatchSize(v int64) Option { return With("batch_size", Int(v)) }
 
 // MetricsTrustworthinessDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsTrustworthinessDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsTrustworthinessDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsTrustworthinessDeviceNone sets device to None.
-func MetricsTrustworthinessDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsTrustworthinessDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsVMeasureScore = &function{path: "metrics.v_measure_score"}
 
@@ -11120,19 +8016,13 @@ func MetricsVMeasureScore(labelsTrue Array, labelsPred Array, opts ...Option) (O
 }
 
 // MetricsVMeasureScoreBeta sets beta: The weight of completeness over homogeneity. Default: 1.0.
-func MetricsVMeasureScoreBeta(v float64) Option {
-	return With("beta", Float(v))
-}
+func MetricsVMeasureScoreBeta(v float64) Option { return With("beta", Float(v)) }
 
 // MetricsVMeasureScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsVMeasureScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsVMeasureScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsVMeasureScoreDeviceNone sets device to None.
-func MetricsVMeasureScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsVMeasureScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsBalancedAccuracyScore = &function{path: "metrics.balanced_accuracy_score"}
 
@@ -11145,9 +8035,7 @@ func MetricsBalancedAccuracyScore(yTrue Array, yPred Array, sampleWeight Array, 
 }
 
 // MetricsBalancedAccuracyScoreAdjusted sets adjusted: Rescale so chance scores 0. Default: False.
-func MetricsBalancedAccuracyScoreAdjusted(v bool) Option {
-	return With("adjusted", Bool(v))
-}
+func MetricsBalancedAccuracyScoreAdjusted(v bool) Option { return With("adjusted", Bool(v)) }
 
 // MetricsBalancedAccuracyScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MetricsBalancedAccuracyScoreNumericMode(v string) Option {
@@ -11155,19 +8043,13 @@ func MetricsBalancedAccuracyScoreNumericMode(v string) Option {
 }
 
 // MetricsBalancedAccuracyScoreNumericModeNone sets numeric_mode to None.
-func MetricsBalancedAccuracyScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsBalancedAccuracyScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsBalancedAccuracyScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsBalancedAccuracyScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsBalancedAccuracyScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsBalancedAccuracyScoreDeviceNone sets device to None.
-func MetricsBalancedAccuracyScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsBalancedAccuracyScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsClassLikelihoodRatios = &function{path: "metrics.class_likelihood_ratios"}
 
@@ -11190,19 +8072,13 @@ func MetricsClassLikelihoodRatiosNumericMode(v string) Option {
 }
 
 // MetricsClassLikelihoodRatiosNumericModeNone sets numeric_mode to None.
-func MetricsClassLikelihoodRatiosNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsClassLikelihoodRatiosNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsClassLikelihoodRatiosDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsClassLikelihoodRatiosDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsClassLikelihoodRatiosDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsClassLikelihoodRatiosDeviceNone sets device to None.
-func MetricsClassLikelihoodRatiosDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsClassLikelihoodRatiosDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsClassificationReport = &function{path: "metrics.classification_report"}
 
@@ -11215,39 +8091,25 @@ func MetricsClassificationReport(yTrue Array, yPred Array, labels Array, targetN
 }
 
 // MetricsClassificationReportDigits sets digits: Digits of the text report's numbers (unread by the dict form). Default: 2.
-func MetricsClassificationReportDigits(v int64) Option {
-	return With("digits", Int(v))
-}
+func MetricsClassificationReportDigits(v int64) Option { return With("digits", Int(v)) }
 
 // MetricsClassificationReportOutputDict sets output_dict: False (the default): the TEXT field 'report', formatted as Python formats it; True: the dict's values as named fields. Default: False.
-func MetricsClassificationReportOutputDict(v bool) Option {
-	return With("output_dict", Bool(v))
-}
+func MetricsClassificationReportOutputDict(v bool) Option { return With("output_dict", Bool(v)) }
 
 // MetricsClassificationReportZeroDivision sets zero_division (str|int|float: give a Value, such as Int, Float, Str, Dict or None): The value of a zero denominator: 'warn' (0 and a warning), 0.0, 1.0 or np.nan. One of 'warn'. Default: 'warn'.
-func MetricsClassificationReportZeroDivision(v Value) Option {
-	return With("zero_division", v)
-}
+func MetricsClassificationReportZeroDivision(v Value) Option { return With("zero_division", v) }
 
 // MetricsClassificationReportNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsClassificationReportNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsClassificationReportNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsClassificationReportNumericModeNone sets numeric_mode to None.
-func MetricsClassificationReportNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsClassificationReportNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsClassificationReportDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsClassificationReportDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsClassificationReportDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsClassificationReportDeviceNone sets device to None.
-func MetricsClassificationReportDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsClassificationReportDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsCohenKappaScore = &function{path: "metrics.cohen_kappa_score"}
 
@@ -11260,14 +8122,10 @@ func MetricsCohenKappaScore(y1 Array, y2 Array, labels Array, sampleWeight Array
 }
 
 // MetricsCohenKappaScoreWeights sets weights: None, 'linear' or 'quadratic' disagreement weights. One of 'linear', 'quadratic'. Default: None.
-func MetricsCohenKappaScoreWeights(v string) Option {
-	return With("weights", Str(v))
-}
+func MetricsCohenKappaScoreWeights(v string) Option { return With("weights", Str(v)) }
 
 // MetricsCohenKappaScoreWeightsNone sets weights to None.
-func MetricsCohenKappaScoreWeightsNone() Option {
-	return With("weights", None())
-}
+func MetricsCohenKappaScoreWeightsNone() Option { return With("weights", None()) }
 
 // MetricsCohenKappaScoreReplaceUndefinedBy sets replace_undefined_by: The answer when kappa is undefined (a number). Default: nan.
 func MetricsCohenKappaScoreReplaceUndefinedBy(v float64) Option {
@@ -11275,24 +8133,16 @@ func MetricsCohenKappaScoreReplaceUndefinedBy(v float64) Option {
 }
 
 // MetricsCohenKappaScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsCohenKappaScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsCohenKappaScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsCohenKappaScoreNumericModeNone sets numeric_mode to None.
-func MetricsCohenKappaScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsCohenKappaScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsCohenKappaScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsCohenKappaScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsCohenKappaScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsCohenKappaScoreDeviceNone sets device to None.
-func MetricsCohenKappaScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsCohenKappaScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsFbetaScore = &function{path: "metrics.fbeta_score"}
 
@@ -11305,49 +8155,31 @@ func MetricsFbetaScore(yTrue Array, yPred Array, labels Array, sampleWeight Arra
 }
 
 // MetricsFbetaScoreBeta sets beta: The weight of recall (required): 0 is precision, an infinite beta recall. Required.
-func MetricsFbetaScoreBeta(v float64) Option {
-	return With("beta", Float(v))
-}
+func MetricsFbetaScoreBeta(v float64) Option { return With("beta", Float(v)) }
 
 // MetricsFbetaScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary'. Default: 1.
-func MetricsFbetaScorePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsFbetaScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsFbetaScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
-func MetricsFbetaScoreAverage(v string) Option {
-	return With("average", Str(v))
-}
+func MetricsFbetaScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsFbetaScoreAverageNone sets average to None.
-func MetricsFbetaScoreAverageNone() Option {
-	return With("average", None())
-}
+func MetricsFbetaScoreAverageNone() Option { return With("average", None()) }
 
 // MetricsFbetaScoreZeroDivision sets zero_division (str|int|float: give a Value, such as Int, Float, Str, Dict or None): The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan. One of 'warn'. Default: 'warn'.
-func MetricsFbetaScoreZeroDivision(v Value) Option {
-	return With("zero_division", v)
-}
+func MetricsFbetaScoreZeroDivision(v Value) Option { return With("zero_division", v) }
 
 // MetricsFbetaScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsFbetaScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsFbetaScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsFbetaScoreNumericModeNone sets numeric_mode to None.
-func MetricsFbetaScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsFbetaScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsFbetaScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsFbetaScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsFbetaScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsFbetaScoreDeviceNone sets device to None.
-func MetricsFbetaScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsFbetaScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsHammingLoss = &function{path: "metrics.hamming_loss"}
 
@@ -11360,24 +8192,16 @@ func MetricsHammingLoss(yTrue Array, yPred Array, sampleWeight Array, opts ...Op
 }
 
 // MetricsHammingLossNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsHammingLossNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsHammingLossNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsHammingLossNumericModeNone sets numeric_mode to None.
-func MetricsHammingLossNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsHammingLossNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsHammingLossDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsHammingLossDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsHammingLossDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsHammingLossDeviceNone sets device to None.
-func MetricsHammingLossDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsHammingLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsJaccardScore = &function{path: "metrics.jaccard_score"}
 
@@ -11390,44 +8214,28 @@ func MetricsJaccardScore(yTrue Array, yPred Array, labels Array, sampleWeight Ar
 }
 
 // MetricsJaccardScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary'. Default: 1.
-func MetricsJaccardScorePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsJaccardScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsJaccardScoreAverage sets average: 'binary', 'micro', 'macro', 'weighted' or None; 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: 'binary'.
-func MetricsJaccardScoreAverage(v string) Option {
-	return With("average", Str(v))
-}
+func MetricsJaccardScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsJaccardScoreAverageNone sets average to None.
-func MetricsJaccardScoreAverageNone() Option {
-	return With("average", None())
-}
+func MetricsJaccardScoreAverageNone() Option { return With("average", None()) }
 
 // MetricsJaccardScoreZeroDivision sets zero_division (str|int|float: give a Value, such as Int, Float, Str, Dict or None): The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan. One of 'warn'. Default: 'warn'.
-func MetricsJaccardScoreZeroDivision(v Value) Option {
-	return With("zero_division", v)
-}
+func MetricsJaccardScoreZeroDivision(v Value) Option { return With("zero_division", v) }
 
 // MetricsJaccardScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsJaccardScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsJaccardScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsJaccardScoreNumericModeNone sets numeric_mode to None.
-func MetricsJaccardScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsJaccardScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsJaccardScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsJaccardScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsJaccardScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsJaccardScoreDeviceNone sets device to None.
-func MetricsJaccardScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsJaccardScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMatthewsCorrcoef = &function{path: "metrics.matthews_corrcoef"}
 
@@ -11440,24 +8248,16 @@ func MetricsMatthewsCorrcoef(yTrue Array, yPred Array, sampleWeight Array, opts 
 }
 
 // MetricsMatthewsCorrcoefNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsMatthewsCorrcoefNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsMatthewsCorrcoefNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsMatthewsCorrcoefNumericModeNone sets numeric_mode to None.
-func MetricsMatthewsCorrcoefNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsMatthewsCorrcoefNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsMatthewsCorrcoefDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMatthewsCorrcoefDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMatthewsCorrcoefDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMatthewsCorrcoefDeviceNone sets device to None.
-func MetricsMatthewsCorrcoefDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMatthewsCorrcoefDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsMultilabelConfusionMatrix = &function{path: "metrics.multilabel_confusion_matrix"}
 
@@ -11485,14 +8285,10 @@ func MetricsMultilabelConfusionMatrixNumericModeNone() Option {
 }
 
 // MetricsMultilabelConfusionMatrixDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsMultilabelConfusionMatrixDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsMultilabelConfusionMatrixDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsMultilabelConfusionMatrixDeviceNone sets device to None.
-func MetricsMultilabelConfusionMatrixDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsMultilabelConfusionMatrixDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsPrecisionRecallFscoreSupport = &function{path: "metrics.precision_recall_fscore_support"}
 
@@ -11505,29 +8301,19 @@ func MetricsPrecisionRecallFscoreSupport(yTrue Array, yPred Array, labels Array,
 }
 
 // MetricsPrecisionRecallFscoreSupportBeta sets beta: The weight of recall in the F-score. Default: 1.0.
-func MetricsPrecisionRecallFscoreSupportBeta(v float64) Option {
-	return With("beta", Float(v))
-}
+func MetricsPrecisionRecallFscoreSupportBeta(v float64) Option { return With("beta", Float(v)) }
 
 // MetricsPrecisionRecallFscoreSupportPosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of average='binary'. Default: 1.
-func MetricsPrecisionRecallFscoreSupportPosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsPrecisionRecallFscoreSupportPosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsPrecisionRecallFscoreSupportAverage sets average: None (the per-label arrays), 'binary', 'micro', 'macro' or 'weighted'; 'samples' is refused (multilabel). One of 'micro', 'macro', 'weighted', 'samples', 'binary'. Default: None.
-func MetricsPrecisionRecallFscoreSupportAverage(v string) Option {
-	return With("average", Str(v))
-}
+func MetricsPrecisionRecallFscoreSupportAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsPrecisionRecallFscoreSupportAverageNone sets average to None.
-func MetricsPrecisionRecallFscoreSupportAverageNone() Option {
-	return With("average", None())
-}
+func MetricsPrecisionRecallFscoreSupportAverageNone() Option { return With("average", None()) }
 
 // MetricsPrecisionRecallFscoreSupportWarnFor sets warn_for (str|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The metrics whose zero-division warning is raised ('precision', 'recall', 'f-score'). Default: None.
-func MetricsPrecisionRecallFscoreSupportWarnFor(v Value) Option {
-	return With("warn_for", v)
-}
+func MetricsPrecisionRecallFscoreSupportWarnFor(v Value) Option { return With("warn_for", v) }
 
 // MetricsPrecisionRecallFscoreSupportZeroDivision sets zero_division (str|int|float: give a Value, such as Int, Float, Str, Dict or None): The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan. One of 'warn'. Default: 'warn'.
 func MetricsPrecisionRecallFscoreSupportZeroDivision(v Value) Option {
@@ -11545,14 +8331,10 @@ func MetricsPrecisionRecallFscoreSupportNumericModeNone() Option {
 }
 
 // MetricsPrecisionRecallFscoreSupportDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsPrecisionRecallFscoreSupportDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsPrecisionRecallFscoreSupportDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsPrecisionRecallFscoreSupportDeviceNone sets device to None.
-func MetricsPrecisionRecallFscoreSupportDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsPrecisionRecallFscoreSupportDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsZeroOneLoss = &function{path: "metrics.zero_one_loss"}
 
@@ -11565,29 +8347,19 @@ func MetricsZeroOneLoss(yTrue Array, yPred Array, sampleWeight Array, opts ...Op
 }
 
 // MetricsZeroOneLossNormalize sets normalize: True: the fraction misclassified; False: their count (Python's int, unweighted) or summed weight, as binary64. Default: True.
-func MetricsZeroOneLossNormalize(v bool) Option {
-	return With("normalize", Bool(v))
-}
+func MetricsZeroOneLossNormalize(v bool) Option { return With("normalize", Bool(v)) }
 
 // MetricsZeroOneLossNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsZeroOneLossNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsZeroOneLossNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsZeroOneLossNumericModeNone sets numeric_mode to None.
-func MetricsZeroOneLossNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsZeroOneLossNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsZeroOneLossDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsZeroOneLossDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsZeroOneLossDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsZeroOneLossDeviceNone sets device to None.
-func MetricsZeroOneLossDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsZeroOneLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsAveragePrecisionScore = &function{path: "metrics.average_precision_score"}
 
@@ -11600,19 +8372,13 @@ func MetricsAveragePrecisionScore(yTrue Array, yScore Array, sampleWeight Array,
 }
 
 // MetricsAveragePrecisionScoreAverage sets average: 'macro', 'micro', 'weighted' or None (the per-class scores) for a multiclass target. One of 'micro', 'macro', 'weighted', 'samples'. Default: 'macro'.
-func MetricsAveragePrecisionScoreAverage(v string) Option {
-	return With("average", Str(v))
-}
+func MetricsAveragePrecisionScoreAverage(v string) Option { return With("average", Str(v)) }
 
 // MetricsAveragePrecisionScoreAverageNone sets average to None.
-func MetricsAveragePrecisionScoreAverageNone() Option {
-	return With("average", None())
-}
+func MetricsAveragePrecisionScoreAverageNone() Option { return With("average", None()) }
 
 // MetricsAveragePrecisionScorePosLabel sets pos_label (int|float|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of a binary target (1 for a multiclass one). Default: 1.
-func MetricsAveragePrecisionScorePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsAveragePrecisionScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsAveragePrecisionScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func MetricsAveragePrecisionScoreNumericMode(v string) Option {
@@ -11620,19 +8386,13 @@ func MetricsAveragePrecisionScoreNumericMode(v string) Option {
 }
 
 // MetricsAveragePrecisionScoreNumericModeNone sets numeric_mode to None.
-func MetricsAveragePrecisionScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsAveragePrecisionScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsAveragePrecisionScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsAveragePrecisionScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsAveragePrecisionScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsAveragePrecisionScoreDeviceNone sets device to None.
-func MetricsAveragePrecisionScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsAveragePrecisionScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsTopKAccuracyScore = &function{path: "metrics.top_k_accuracy_score"}
 
@@ -11645,34 +8405,22 @@ func MetricsTopKAccuracyScore(yTrue Array, yScore Array, sampleWeight Array, lab
 }
 
 // MetricsTopKAccuracyScoreK sets k: How many best scores count (a positive integer). Default: 2.
-func MetricsTopKAccuracyScoreK(v int64) Option {
-	return With("k", Int(v))
-}
+func MetricsTopKAccuracyScoreK(v int64) Option { return With("k", Int(v)) }
 
 // MetricsTopKAccuracyScoreNormalize sets normalize: True: the fraction; False: the (weighted) count. Default: True.
-func MetricsTopKAccuracyScoreNormalize(v bool) Option {
-	return With("normalize", Bool(v))
-}
+func MetricsTopKAccuracyScoreNormalize(v bool) Option { return With("normalize", Bool(v)) }
 
 // MetricsTopKAccuracyScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsTopKAccuracyScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsTopKAccuracyScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsTopKAccuracyScoreNumericModeNone sets numeric_mode to None.
-func MetricsTopKAccuracyScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsTopKAccuracyScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsTopKAccuracyScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsTopKAccuracyScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsTopKAccuracyScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsTopKAccuracyScoreDeviceNone sets device to None.
-func MetricsTopKAccuracyScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsTopKAccuracyScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsBrierScoreLoss = &function{path: "metrics.brier_score_loss"}
 
@@ -11685,34 +8433,22 @@ func MetricsBrierScoreLoss(yTrue Array, yProba Array, sampleWeight Array, labels
 }
 
 // MetricsBrierScoreLossPosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of one-column probabilities (None: 1 for {0, 1} / {-1, 1} targets, else the last class). Default: None.
-func MetricsBrierScoreLossPosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsBrierScoreLossPosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsBrierScoreLossScaleByHalf sets scale_by_half (str|bool: give a Value, such as Int, Float, Str, Dict or None): 'auto' (halve for one or two columns), or a bool. One of 'auto'. Default: 'auto'.
-func MetricsBrierScoreLossScaleByHalf(v Value) Option {
-	return With("scale_by_half", v)
-}
+func MetricsBrierScoreLossScaleByHalf(v Value) Option { return With("scale_by_half", v) }
 
 // MetricsBrierScoreLossNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsBrierScoreLossNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsBrierScoreLossNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsBrierScoreLossNumericModeNone sets numeric_mode to None.
-func MetricsBrierScoreLossNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsBrierScoreLossNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsBrierScoreLossDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsBrierScoreLossDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsBrierScoreLossDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsBrierScoreLossDeviceNone sets device to None.
-func MetricsBrierScoreLossDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsBrierScoreLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsD2BrierScore = &function{path: "metrics.d2_brier_score"}
 
@@ -11725,29 +8461,19 @@ func MetricsD2BrierScore(yTrue Array, yProba Array, sampleWeight Array, labels A
 }
 
 // MetricsD2BrierScorePosLabel sets pos_label (int|bool|str|None: give a Value, such as Int, Float, Str, Dict or None): The positive class of one-column probabilities. Default: None.
-func MetricsD2BrierScorePosLabel(v Value) Option {
-	return With("pos_label", v)
-}
+func MetricsD2BrierScorePosLabel(v Value) Option { return With("pos_label", v) }
 
 // MetricsD2BrierScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsD2BrierScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsD2BrierScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsD2BrierScoreNumericModeNone sets numeric_mode to None.
-func MetricsD2BrierScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsD2BrierScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsD2BrierScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsD2BrierScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsD2BrierScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsD2BrierScoreDeviceNone sets device to None.
-func MetricsD2BrierScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsD2BrierScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsD2LogLossScore = &function{path: "metrics.d2_log_loss_score"}
 
@@ -11760,24 +8486,16 @@ func MetricsD2LogLossScore(yTrue Array, yProba Array, sampleWeight Array, labels
 }
 
 // MetricsD2LogLossScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsD2LogLossScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsD2LogLossScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsD2LogLossScoreNumericModeNone sets numeric_mode to None.
-func MetricsD2LogLossScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsD2LogLossScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsD2LogLossScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsD2LogLossScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsD2LogLossScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsD2LogLossScoreDeviceNone sets device to None.
-func MetricsD2LogLossScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsD2LogLossScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsHingeLoss = &function{path: "metrics.hinge_loss"}
 
@@ -11790,24 +8508,16 @@ func MetricsHingeLoss(yTrue Array, predDecision Array, labels Array, sampleWeigh
 }
 
 // MetricsHingeLossNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsHingeLossNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsHingeLossNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsHingeLossNumericModeNone sets numeric_mode to None.
-func MetricsHingeLossNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsHingeLossNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsHingeLossDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsHingeLossDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsHingeLossDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsHingeLossDeviceNone sets device to None.
-func MetricsHingeLossDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsHingeLossDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsAdjustedMutualInfoScore = &function{path: "metrics.adjusted_mutual_info_score"}
 
@@ -11830,19 +8540,13 @@ func MetricsAdjustedMutualInfoScoreNumericMode(v string) Option {
 }
 
 // MetricsAdjustedMutualInfoScoreNumericModeNone sets numeric_mode to None.
-func MetricsAdjustedMutualInfoScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsAdjustedMutualInfoScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsAdjustedMutualInfoScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsAdjustedMutualInfoScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsAdjustedMutualInfoScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsAdjustedMutualInfoScoreDeviceNone sets device to None.
-func MetricsAdjustedMutualInfoScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsAdjustedMutualInfoScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsCalinskiHarabaszScore = &function{path: "metrics.calinski_harabasz_score"}
 
@@ -11860,19 +8564,13 @@ func MetricsCalinskiHarabaszScoreNumericMode(v string) Option {
 }
 
 // MetricsCalinskiHarabaszScoreNumericModeNone sets numeric_mode to None.
-func MetricsCalinskiHarabaszScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsCalinskiHarabaszScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsCalinskiHarabaszScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsCalinskiHarabaszScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsCalinskiHarabaszScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsCalinskiHarabaszScoreDeviceNone sets device to None.
-func MetricsCalinskiHarabaszScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsCalinskiHarabaszScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsContingencyMatrix = &function{path: "metrics.contingency_matrix"}
 
@@ -11885,44 +8583,28 @@ func MetricsContingencyMatrix(labelsTrue Array, labelsPred Array, opts ...Option
 }
 
 // MetricsContingencyMatrixEps sets eps: Added to every cell (the matrix is then float64). Default: None.
-func MetricsContingencyMatrixEps(v float64) Option {
-	return With("eps", Float(v))
-}
+func MetricsContingencyMatrixEps(v float64) Option { return With("eps", Float(v)) }
 
 // MetricsContingencyMatrixEpsNone sets eps to None.
-func MetricsContingencyMatrixEpsNone() Option {
-	return With("eps", None())
-}
+func MetricsContingencyMatrixEpsNone() Option { return With("eps", None()) }
 
 // MetricsContingencyMatrixSparse sets sparse: True is refused (no sparse matrix type). Default: False.
-func MetricsContingencyMatrixSparse(v bool) Option {
-	return With("sparse", Bool(v))
-}
+func MetricsContingencyMatrixSparse(v bool) Option { return With("sparse", Bool(v)) }
 
 // MetricsContingencyMatrixDtype sets dtype: The counts' dtype by name: 'int64' (kept), 'int32', 'float64' or 'float32'; any other name keeps int64. Default: 'int64'.
-func MetricsContingencyMatrixDtype(v string) Option {
-	return With("dtype", Str(v))
-}
+func MetricsContingencyMatrixDtype(v string) Option { return With("dtype", Str(v)) }
 
 // MetricsContingencyMatrixNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsContingencyMatrixNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsContingencyMatrixNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsContingencyMatrixNumericModeNone sets numeric_mode to None.
-func MetricsContingencyMatrixNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsContingencyMatrixNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsContingencyMatrixDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsContingencyMatrixDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsContingencyMatrixDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsContingencyMatrixDeviceNone sets device to None.
-func MetricsContingencyMatrixDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsContingencyMatrixDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsDaviesBouldinScore = &function{path: "metrics.davies_bouldin_score"}
 
@@ -11935,24 +8617,16 @@ func MetricsDaviesBouldinScore(x Array, labels Array, opts ...Option) (Outputs, 
 }
 
 // MetricsDaviesBouldinScoreNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsDaviesBouldinScoreNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsDaviesBouldinScoreNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsDaviesBouldinScoreNumericModeNone sets numeric_mode to None.
-func MetricsDaviesBouldinScoreNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsDaviesBouldinScoreNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsDaviesBouldinScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsDaviesBouldinScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsDaviesBouldinScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsDaviesBouldinScoreDeviceNone sets device to None.
-func MetricsDaviesBouldinScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsDaviesBouldinScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsNormalizedMutualInfoScore = &function{path: "metrics.normalized_mutual_info_score"}
 
@@ -11980,14 +8654,10 @@ func MetricsNormalizedMutualInfoScoreNumericModeNone() Option {
 }
 
 // MetricsNormalizedMutualInfoScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsNormalizedMutualInfoScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsNormalizedMutualInfoScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsNormalizedMutualInfoScoreDeviceNone sets device to None.
-func MetricsNormalizedMutualInfoScoreDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsNormalizedMutualInfoScoreDeviceNone() Option { return With("device", None()) }
 
 var fnMetricsPairConfusionMatrix = &function{path: "metrics.pair_confusion_matrix"}
 
@@ -12000,24 +8670,16 @@ func MetricsPairConfusionMatrix(labelsTrue Array, labelsPred Array, opts ...Opti
 }
 
 // MetricsPairConfusionMatrixNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func MetricsPairConfusionMatrixNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func MetricsPairConfusionMatrixNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // MetricsPairConfusionMatrixNumericModeNone sets numeric_mode to None.
-func MetricsPairConfusionMatrixNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func MetricsPairConfusionMatrixNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // MetricsPairConfusionMatrixDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MetricsPairConfusionMatrixDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MetricsPairConfusionMatrixDevice(v string) Option { return With("device", Str(v)) }
 
 // MetricsPairConfusionMatrixDeviceNone sets device to None.
-func MetricsPairConfusionMatrixDeviceNone() Option {
-	return With("device", None())
-}
+func MetricsPairConfusionMatrixDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionSplitDescriptor = &function{path: "model_selection.split_descriptor", forms: []outputForm{{name: "fold_sizes", nested: true}}}
 
@@ -12035,24 +8697,16 @@ func ModelSelectionSplitDescriptorEstimator(v Estimator) Option {
 }
 
 // ModelSelectionSplitDescriptorEstimatorNone sets estimator to None.
-func ModelSelectionSplitDescriptorEstimatorNone() Option {
-	return With("estimator", None())
-}
+func ModelSelectionSplitDescriptorEstimatorNone() Option { return With("estimator", None()) }
 
 // ModelSelectionSplitDescriptorCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The cv given to cross_val_score: None (five folds), an int, a splitter, or explicit folds (a list of (train, test) index pairs, given as one TREE). Default: None.
-func ModelSelectionSplitDescriptorCv(v Value) Option {
-	return With("cv", v)
-}
+func ModelSelectionSplitDescriptorCv(v Value) Option { return With("cv", v) }
 
 // ModelSelectionSplitDescriptorDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionSplitDescriptorDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionSplitDescriptorDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionSplitDescriptorDeviceNone sets device to None.
-func ModelSelectionSplitDescriptorDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionSplitDescriptorDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionDefaultFolds = &function{path: "model_selection.default_folds", forms: []outputForm{{name: "train", nested: true}, {name: "train_ends", sizes: true}, {name: "test", nested: true}, {name: "test_ends", sizes: true}}}
 
@@ -12065,24 +8719,16 @@ func ModelSelectionDefaultFolds(y Array, opts ...Option) (Outputs, error) {
 }
 
 // ModelSelectionDefaultFoldsNSplits sets n_splits: Number of folds; at least 2 and at most the number of samples. Default: 5.
-func ModelSelectionDefaultFoldsNSplits(v int64) Option {
-	return With("n_splits", Int(v))
-}
+func ModelSelectionDefaultFoldsNSplits(v int64) Option { return With("n_splits", Int(v)) }
 
 // ModelSelectionDefaultFoldsClassifier sets classifier: True for the stratified folds a classifier gets. Default: False.
-func ModelSelectionDefaultFoldsClassifier(v bool) Option {
-	return With("classifier", Bool(v))
-}
+func ModelSelectionDefaultFoldsClassifier(v bool) Option { return With("classifier", Bool(v)) }
 
 // ModelSelectionDefaultFoldsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionDefaultFoldsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionDefaultFoldsDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionDefaultFoldsDeviceNone sets device to None.
-func ModelSelectionDefaultFoldsDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionDefaultFoldsDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionCheckCv = &function{path: "model_selection.check_cv", forms: []outputForm{{name: "cv", handle: true, handleFamily: 57, given: "cv"}}}
 
@@ -12095,34 +8741,22 @@ func ModelSelectionCheckCv(y Array, opts ...Option) (Outputs, error) {
 }
 
 // ModelSelectionCheckCvCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The cross-validation strategy: None (5 folds), an int, a splitter (returned as is), or explicit folds, a list of (train, test) index pairs (given as one TREE: a splitter of them is returned). Default: 5.
-func ModelSelectionCheckCvCv(v Value) Option {
-	return With("cv", v)
-}
+func ModelSelectionCheckCvCv(v Value) Option { return With("cv", v) }
 
 // ModelSelectionCheckCvClassifier sets classifier: Whether the estimator is a classifier. Default: False.
-func ModelSelectionCheckCvClassifier(v bool) Option {
-	return With("classifier", Bool(v))
-}
+func ModelSelectionCheckCvClassifier(v bool) Option { return With("classifier", Bool(v)) }
 
 // ModelSelectionCheckCvShuffle sets shuffle: Passed to the KFold or StratifiedKFold built from an int. Default: False.
-func ModelSelectionCheckCvShuffle(v bool) Option {
-	return With("shuffle", Bool(v))
-}
+func ModelSelectionCheckCvShuffle(v bool) Option { return With("shuffle", Bool(v)) }
 
 // ModelSelectionCheckCvRandomState sets random_state (int|str|None: give a Value, such as Int, Float, Str, Dict or None): Seed for that splitter, used only when shuffle is true; None draws a new seed at each split call, so pass an int for a reproducible split. Default: None.
-func ModelSelectionCheckCvRandomState(v Value) Option {
-	return With("random_state", v)
-}
+func ModelSelectionCheckCvRandomState(v Value) Option { return With("random_state", v) }
 
 // ModelSelectionCheckCvDevice sets device: Where the label check runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionCheckCvDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionCheckCvDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionCheckCvDeviceNone sets device to None.
-func ModelSelectionCheckCvDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionCheckCvDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionTrainTestSplit = &function{path: "model_selection.train_test_split", forms: []outputForm{{name: "train", nested: true}, {name: "test", nested: true}}}
 
@@ -12138,39 +8772,25 @@ func ModelSelectionTrainTestSplit(arrays []Array, stratify Array, opts ...Option
 }
 
 // ModelSelectionTrainTestSplitTestSize sets test_size (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Fraction (rounded up) or number of rows in the test set; None the complement of train_size, or 0.25 when both are None. Default: None.
-func ModelSelectionTrainTestSplitTestSize(v Value) Option {
-	return With("test_size", v)
-}
+func ModelSelectionTrainTestSplitTestSize(v Value) Option { return With("test_size", v) }
 
 // ModelSelectionTrainTestSplitTrainSize sets train_size (float|int|None: give a Value, such as Int, Float, Str, Dict or None): Fraction (rounded down) or number of rows in the training set; None the complement of test_size. Default: None.
-func ModelSelectionTrainTestSplitTrainSize(v Value) Option {
-	return With("train_size", v)
-}
+func ModelSelectionTrainTestSplitTrainSize(v Value) Option { return With("train_size", v) }
 
 // ModelSelectionTrainTestSplitRandomState sets random_state: Seed for the shuffle (Mojolearn's counter-based stream: the same rows as the Python package for the same seed); None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
-func ModelSelectionTrainTestSplitRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ModelSelectionTrainTestSplitRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ModelSelectionTrainTestSplitRandomStateNone sets random_state to None.
-func ModelSelectionTrainTestSplitRandomStateNone() Option {
-	return With("random_state", None())
-}
+func ModelSelectionTrainTestSplitRandomStateNone() Option { return With("random_state", None()) }
 
 // ModelSelectionTrainTestSplitShuffle sets shuffle: Whether to shuffle before splitting. Default: True.
-func ModelSelectionTrainTestSplitShuffle(v bool) Option {
-	return With("shuffle", Bool(v))
-}
+func ModelSelectionTrainTestSplitShuffle(v bool) Option { return With("shuffle", Bool(v)) }
 
 // ModelSelectionTrainTestSplitDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionTrainTestSplitDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionTrainTestSplitDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionTrainTestSplitDeviceNone sets device to None.
-func ModelSelectionTrainTestSplitDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionTrainTestSplitDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionGetScorerNames = &function{path: "model_selection.get_scorer_names"}
 
@@ -12190,9 +8810,7 @@ func ModelSelectionGetScorer(opts ...Option) (Outputs, error) {
 }
 
 // ModelSelectionGetScorerScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): A scorer name, a make_scorer specification (a state handle), or None (the estimator's own score). Required.
-func ModelSelectionGetScorerScoring(v Value) Option {
-	return With("scoring", v)
-}
+func ModelSelectionGetScorerScoring(v Value) Option { return With("scoring", v) }
 
 var fnModelSelectionScorerCall = &function{path: "model_selection.scorer_call"}
 
@@ -12205,24 +8823,16 @@ func ModelSelectionScorerCall(x Array, y Array, sampleWeight Array, opts ...Opti
 }
 
 // ModelSelectionScorerCallScoring sets scoring (str|estimator: give a Value, such as Int, Float, Str, Dict or None): The scorer: a make_scorer specification (a state handle) or a scorer name from get_scorer_names. Required.
-func ModelSelectionScorerCallScoring(v Value) Option {
-	return With("scoring", v)
-}
+func ModelSelectionScorerCallScoring(v Value) Option { return With("scoring", v) }
 
 // ModelSelectionScorerCallEstimator sets estimator: The fitted estimator whose response is scored. Required.
-func ModelSelectionScorerCallEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func ModelSelectionScorerCallEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // ModelSelectionScorerCallDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionScorerCallDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionScorerCallDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionScorerCallDeviceNone sets device to None.
-func ModelSelectionScorerCallDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionScorerCallDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", stateRows: true}, {name: "estimator_family", sizes: true}, {name: "indices_train", nested: true}, {name: "indices_train_ends", sizes: true}, {name: "indices_test", nested: true}, {name: "indices_test_ends", sizes: true}}}
 
@@ -12240,24 +8850,16 @@ func ModelSelectionCrossValidateEstimator(v Estimator) Option {
 }
 
 // ModelSelectionCrossValidateScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None, a scorer name, several names joined by chr(31) (Python's list of names: fields test_<name>), or a make_scorer specification. Default: None.
-func ModelSelectionCrossValidateScoring(v Value) Option {
-	return With("scoring", v)
-}
+func ModelSelectionCrossValidateScoring(v Value) Option { return With("scoring", v) }
 
 // ModelSelectionCrossValidateCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (five folds), an int, or a splitter (a state handle). Default: None.
-func ModelSelectionCrossValidateCv(v Value) Option {
-	return With("cv", v)
-}
+func ModelSelectionCrossValidateCv(v Value) Option { return With("cv", v) }
 
 // ModelSelectionCrossValidateNJobs sets n_jobs: The most fits that run at once; None uses every core. Default: None.
-func ModelSelectionCrossValidateNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func ModelSelectionCrossValidateNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // ModelSelectionCrossValidateNJobsNone sets n_jobs to None.
-func ModelSelectionCrossValidateNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func ModelSelectionCrossValidateNJobsNone() Option { return With("n_jobs", None()) }
 
 // ModelSelectionCrossValidateReturnTrainScore sets return_train_score: Also score each fold's training rows (train_<name>). Default: False.
 func ModelSelectionCrossValidateReturnTrainScore(v bool) Option {
@@ -12275,19 +8877,13 @@ func ModelSelectionCrossValidateReturnIndices(v bool) Option {
 }
 
 // ModelSelectionCrossValidateErrorScore sets error_score (str|float|None: give a Value, such as Int, Float, Str, Dict or None): 'raise', or a number recorded as a failed fold's score; not given: nan (scikit-learn's default). One of 'raise'. Default: None.
-func ModelSelectionCrossValidateErrorScore(v Value) Option {
-	return With("error_score", v)
-}
+func ModelSelectionCrossValidateErrorScore(v Value) Option { return With("error_score", v) }
 
 // ModelSelectionCrossValidateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionCrossValidateDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionCrossValidateDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionCrossValidateDeviceNone sets device to None.
-func ModelSelectionCrossValidateDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionCrossValidateDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionCrossValPredict = &function{path: "model_selection.cross_val_predict"}
 
@@ -12305,34 +8901,22 @@ func ModelSelectionCrossValPredictEstimator(v Estimator) Option {
 }
 
 // ModelSelectionCrossValPredictCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (five folds), an int, or a splitter that holds out every row once. Default: None.
-func ModelSelectionCrossValPredictCv(v Value) Option {
-	return With("cv", v)
-}
+func ModelSelectionCrossValPredictCv(v Value) Option { return With("cv", v) }
 
 // ModelSelectionCrossValPredictNJobs sets n_jobs: The most fits that run at once; None uses every core. Default: None.
-func ModelSelectionCrossValPredictNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func ModelSelectionCrossValPredictNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // ModelSelectionCrossValPredictNJobsNone sets n_jobs to None.
-func ModelSelectionCrossValPredictNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func ModelSelectionCrossValPredictNJobsNone() Option { return With("n_jobs", None()) }
 
 // ModelSelectionCrossValPredictMethod sets method: The prediction method called on each fold's held-out rows. One of 'predict', 'predict_proba', 'decision_function', 'predict_log_proba'. Default: 'predict'.
-func ModelSelectionCrossValPredictMethod(v string) Option {
-	return With("method", Str(v))
-}
+func ModelSelectionCrossValPredictMethod(v string) Option { return With("method", Str(v)) }
 
 // ModelSelectionCrossValPredictDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionCrossValPredictDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionCrossValPredictDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionCrossValPredictDeviceNone sets device to None.
-func ModelSelectionCrossValPredictDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionCrossValPredictDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionValidationCurve = &function{path: "model_selection.validation_curve"}
 
@@ -12350,49 +8934,31 @@ func ModelSelectionValidationCurveEstimator(v Estimator) Option {
 }
 
 // ModelSelectionValidationCurveParamName sets param_name: Name of the parameter to vary. Required.
-func ModelSelectionValidationCurveParamName(v string) Option {
-	return With("param_name", Str(v))
-}
+func ModelSelectionValidationCurveParamName(v string) Option { return With("param_name", Str(v)) }
 
 // ModelSelectionValidationCurveParamRange sets param_range (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Values of the parameter: integers (an INTEGERS value) are set as ints, any other numbers as floats, as Python keeps each value's type. Required.
-func ModelSelectionValidationCurveParamRange(v Value) Option {
-	return With("param_range", v)
-}
+func ModelSelectionValidationCurveParamRange(v Value) Option { return With("param_range", v) }
 
 // ModelSelectionValidationCurveCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (five folds), an int, or a splitter (a state handle). Default: None.
-func ModelSelectionValidationCurveCv(v Value) Option {
-	return With("cv", v)
-}
+func ModelSelectionValidationCurveCv(v Value) Option { return With("cv", v) }
 
 // ModelSelectionValidationCurveScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None, one scorer name, or a make_scorer specification. Default: None.
-func ModelSelectionValidationCurveScoring(v Value) Option {
-	return With("scoring", v)
-}
+func ModelSelectionValidationCurveScoring(v Value) Option { return With("scoring", v) }
 
 // ModelSelectionValidationCurveNJobs sets n_jobs: The most fits that run at once; None uses every core. Default: None.
-func ModelSelectionValidationCurveNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func ModelSelectionValidationCurveNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // ModelSelectionValidationCurveNJobsNone sets n_jobs to None.
-func ModelSelectionValidationCurveNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func ModelSelectionValidationCurveNJobsNone() Option { return With("n_jobs", None()) }
 
 // ModelSelectionValidationCurveErrorScore sets error_score (str|float|None: give a Value, such as Int, Float, Str, Dict or None): 'raise', or a number recorded as a failed fit's score; not given: nan. One of 'raise'. Default: None.
-func ModelSelectionValidationCurveErrorScore(v Value) Option {
-	return With("error_score", v)
-}
+func ModelSelectionValidationCurveErrorScore(v Value) Option { return With("error_score", v) }
 
 // ModelSelectionValidationCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionValidationCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionValidationCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionValidationCurveDeviceNone sets device to None.
-func ModelSelectionValidationCurveDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionValidationCurveDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionLearningCurve = &function{path: "model_selection.learning_curve"}
 
@@ -12410,64 +8976,40 @@ func ModelSelectionLearningCurveEstimator(v Estimator) Option {
 }
 
 // ModelSelectionLearningCurveTrainSizes sets train_sizes (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Integers (an INTEGERS value) are absolute row counts; floats are fractions of the first fold's training rows, as Python reads an int list and a float list. Default: (0.1, 0.325, 0.55, 0.775, 1.0).
-func ModelSelectionLearningCurveTrainSizes(v Value) Option {
-	return With("train_sizes", v)
-}
+func ModelSelectionLearningCurveTrainSizes(v Value) Option { return With("train_sizes", v) }
 
 // ModelSelectionLearningCurveCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (five folds), an int, or a splitter (a state handle). Default: None.
-func ModelSelectionLearningCurveCv(v Value) Option {
-	return With("cv", v)
-}
+func ModelSelectionLearningCurveCv(v Value) Option { return With("cv", v) }
 
 // ModelSelectionLearningCurveScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None, one scorer name, or a make_scorer specification. Default: None.
-func ModelSelectionLearningCurveScoring(v Value) Option {
-	return With("scoring", v)
-}
+func ModelSelectionLearningCurveScoring(v Value) Option { return With("scoring", v) }
 
 // ModelSelectionLearningCurveNJobs sets n_jobs: The most fits that run at once; None uses every core. Default: None.
-func ModelSelectionLearningCurveNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func ModelSelectionLearningCurveNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // ModelSelectionLearningCurveNJobsNone sets n_jobs to None.
-func ModelSelectionLearningCurveNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func ModelSelectionLearningCurveNJobsNone() Option { return With("n_jobs", None()) }
 
 // ModelSelectionLearningCurveShuffle sets shuffle: Shuffle each fold's training rows before taking the first size of them. Default: False.
-func ModelSelectionLearningCurveShuffle(v bool) Option {
-	return With("shuffle", Bool(v))
-}
+func ModelSelectionLearningCurveShuffle(v bool) Option { return With("shuffle", Bool(v)) }
 
 // ModelSelectionLearningCurveRandomState sets random_state: The shuffle's seed; None draws a new seed at each call, so pass an int for a reproducible split. Default: None.
-func ModelSelectionLearningCurveRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ModelSelectionLearningCurveRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ModelSelectionLearningCurveRandomStateNone sets random_state to None.
-func ModelSelectionLearningCurveRandomStateNone() Option {
-	return With("random_state", None())
-}
+func ModelSelectionLearningCurveRandomStateNone() Option { return With("random_state", None()) }
 
 // ModelSelectionLearningCurveErrorScore sets error_score (str|float|None: give a Value, such as Int, Float, Str, Dict or None): 'raise', or a number recorded as a failed fit's score; not given: nan. One of 'raise'. Default: None.
-func ModelSelectionLearningCurveErrorScore(v Value) Option {
-	return With("error_score", v)
-}
+func ModelSelectionLearningCurveErrorScore(v Value) Option { return With("error_score", v) }
 
 // ModelSelectionLearningCurveReturnTimes sets return_times: Also return the fits' and the test scores' seconds. Default: False.
-func ModelSelectionLearningCurveReturnTimes(v bool) Option {
-	return With("return_times", Bool(v))
-}
+func ModelSelectionLearningCurveReturnTimes(v bool) Option { return With("return_times", Bool(v)) }
 
 // ModelSelectionLearningCurveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionLearningCurveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionLearningCurveDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionLearningCurveDeviceNone sets device to None.
-func ModelSelectionLearningCurveDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionLearningCurveDeviceNone() Option { return With("device", None()) }
 
 var fnModelSelectionPermutationTestScore = &function{path: "model_selection.permutation_test_score"}
 
@@ -12485,9 +9027,7 @@ func ModelSelectionPermutationTestScoreEstimator(v Estimator) Option {
 }
 
 // ModelSelectionPermutationTestScoreCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): As in check_cv. Default: None.
-func ModelSelectionPermutationTestScoreCv(v Value) Option {
-	return With("cv", v)
-}
+func ModelSelectionPermutationTestScoreCv(v Value) Option { return With("cv", v) }
 
 // ModelSelectionPermutationTestScoreNPermutations sets n_permutations: Number of permutations. Default: 100.
 func ModelSelectionPermutationTestScoreNPermutations(v int64) Option {
@@ -12495,14 +9035,10 @@ func ModelSelectionPermutationTestScoreNPermutations(v int64) Option {
 }
 
 // ModelSelectionPermutationTestScoreNJobs sets n_jobs: The most fits that run at once; None uses every core. Default: None.
-func ModelSelectionPermutationTestScoreNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func ModelSelectionPermutationTestScoreNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // ModelSelectionPermutationTestScoreNJobsNone sets n_jobs to None.
-func ModelSelectionPermutationTestScoreNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func ModelSelectionPermutationTestScoreNJobsNone() Option { return With("n_jobs", None()) }
 
 // ModelSelectionPermutationTestScoreRandomState sets random_state: The permutations' seed (Mojolearn's counter-based generator); None draws a new seed at each call, so pass an int for a reproducible result. Default: 0.
 func ModelSelectionPermutationTestScoreRandomState(v int64) Option {
@@ -12515,34 +9051,22 @@ func ModelSelectionPermutationTestScoreRandomStateNone() Option {
 }
 
 // ModelSelectionPermutationTestScoreVerbose sets verbose: Accepted for scikit-learn compatibility; nothing is printed. Default: 0.
-func ModelSelectionPermutationTestScoreVerbose(v int64) Option {
-	return With("verbose", Int(v))
-}
+func ModelSelectionPermutationTestScoreVerbose(v int64) Option { return With("verbose", Int(v)) }
 
 // ModelSelectionPermutationTestScoreScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None, one scorer name, or a make_scorer specification. Default: None.
-func ModelSelectionPermutationTestScoreScoring(v Value) Option {
-	return With("scoring", v)
-}
+func ModelSelectionPermutationTestScoreScoring(v Value) Option { return With("scoring", v) }
 
 // ModelSelectionPermutationTestScoreFitParams sets fit_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility; not passed to fit. Default: None.
-func ModelSelectionPermutationTestScoreFitParams(v Value) Option {
-	return With("fit_params", v)
-}
+func ModelSelectionPermutationTestScoreFitParams(v Value) Option { return With("fit_params", v) }
 
 // ModelSelectionPermutationTestScoreParams sets params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility; not passed to fit. Default: None.
-func ModelSelectionPermutationTestScoreParams(v Value) Option {
-	return With("params", v)
-}
+func ModelSelectionPermutationTestScoreParams(v Value) Option { return With("params", v) }
 
 // ModelSelectionPermutationTestScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ModelSelectionPermutationTestScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ModelSelectionPermutationTestScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // ModelSelectionPermutationTestScoreDeviceNone sets device to None.
-func ModelSelectionPermutationTestScoreDeviceNone() Option {
-	return With("device", None())
-}
+func ModelSelectionPermutationTestScoreDeviceNone() Option { return With("device", None()) }
 
 var fnCrossValScore = &function{path: "cross_val_score"}
 
@@ -12555,44 +9079,28 @@ func CrossValScore(x Array, y Array, groups Array, opts ...Option) (Outputs, err
 }
 
 // CrossValScoreEstimator sets estimator: An unfitted estimator supported by model selection, by its state handle (cloned for every fold; the caller's state is not fitted). Required.
-func CrossValScoreEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func CrossValScoreEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // CrossValScoreCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (five folds), an int (stratified for a classifier with discrete labels), or a splitter (a state handle). Default: None.
-func CrossValScoreCv(v Value) Option {
-	return With("cv", v)
-}
+func CrossValScoreCv(v Value) Option { return With("cv", v) }
 
 // CrossValScoreScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (the estimator's score), a scorer name, or a make_scorer specification (a state handle). Default: None.
-func CrossValScoreScoring(v Value) Option {
-	return With("scoring", v)
-}
+func CrossValScoreScoring(v Value) Option { return With("scoring", v) }
 
 // CrossValScoreNJobs sets n_jobs: The most fits that run at once; None uses every core. The results do not depend on it. Default: None.
-func CrossValScoreNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func CrossValScoreNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // CrossValScoreNJobsNone sets n_jobs to None.
-func CrossValScoreNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func CrossValScoreNJobsNone() Option { return With("n_jobs", None()) }
 
 // CrossValScoreErrorScore sets error_score (str|float: give a Value, such as Int, Float, Str, Dict or None): 'raise' propagates a fit or score error; a number is recorded as that fold's score. One of 'raise'. Default: 'raise'.
-func CrossValScoreErrorScore(v Value) Option {
-	return With("error_score", v)
-}
+func CrossValScoreErrorScore(v Value) Option { return With("error_score", v) }
 
 // CrossValScoreDevice sets device: Where the computation runs: None uses this library's column (the estimator's fits run where its own device says). One of 'gpu', 'cpu'. Default: None.
-func CrossValScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CrossValScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // CrossValScoreDeviceNone sets device to None.
-func CrossValScoreDeviceNone() Option {
-	return With("device", None())
-}
+func CrossValScoreDeviceNone() Option { return With("device", None()) }
 
 var fnVerifyModel = &function{path: "verify_model"}
 
@@ -12604,54 +9112,34 @@ func VerifyModel(opts ...Option) (Outputs, error) {
 }
 
 // VerifyModelPath sets path: The saved model file: a Program file, a Sequential checkpoint or a Sequential export. Required.
-func VerifyModelPath(v string) Option {
-	return With("path", Str(v))
-}
+func VerifyModelPath(v string) Option { return With("path", Str(v)) }
 
 // VerifyModelInputs sets inputs: An .npz file holding one array per model input. Default: the seeded inputs of the expected report (or seed 0). Default: None.
-func VerifyModelInputs(v string) Option {
-	return With("inputs", Str(v))
-}
+func VerifyModelInputs(v string) Option { return With("inputs", Str(v)) }
 
 // VerifyModelInputsNone sets inputs to None.
-func VerifyModelInputsNone() Option {
-	return With("inputs", None())
-}
+func VerifyModelInputsNone() Option { return With("inputs", None()) }
 
 // VerifyModelExpect sets expect: A report written on another installation. Default: the <model>.verify.json written beside the model when it was saved, when present. Default: None.
-func VerifyModelExpect(v string) Option {
-	return With("expect", Str(v))
-}
+func VerifyModelExpect(v string) Option { return With("expect", Str(v)) }
 
 // VerifyModelExpectNone sets expect to None.
-func VerifyModelExpectNone() Option {
-	return With("expect", None())
-}
+func VerifyModelExpectNone() Option { return With("expect", None()) }
 
 // VerifyModelNumericMode sets numeric_mode: None or this library's own mode. One of 'fast', 'identical'. Default: None.
-func VerifyModelNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func VerifyModelNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // VerifyModelNumericModeNone sets numeric_mode to None.
-func VerifyModelNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func VerifyModelNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // VerifyModelDevice sets device: Where the model runs: None on this library's column. One of 'gpu', 'cpu'. Default: None.
-func VerifyModelDevice(v string) Option {
-	return With("device", Str(v))
-}
+func VerifyModelDevice(v string) Option { return With("device", Str(v)) }
 
 // VerifyModelDeviceNone sets device to None.
-func VerifyModelDeviceNone() Option {
-	return With("device", None())
-}
+func VerifyModelDeviceNone() Option { return With("device", None()) }
 
 // VerifyModelNoSidecar sets no_sidecar: Do not compare against <path>.verify.json. Default: False.
-func VerifyModelNoSidecar(v bool) Option {
-	return With("no_sidecar", Bool(v))
-}
+func VerifyModelNoSidecar(v bool) Option { return With("no_sidecar", Bool(v)) }
 
 var fnNeuralopsGcnConv = &function{path: "neuralops.gcn_conv"}
 
@@ -12664,29 +9152,19 @@ func NeuralopsGcnConv(x Array, edgeIndex Array, weight Array, bias Array, edgeWe
 }
 
 // NeuralopsGcnConvImproved sets improved: Self loops of weight 2. Default: False.
-func NeuralopsGcnConvImproved(v bool) Option {
-	return With("improved", Bool(v))
-}
+func NeuralopsGcnConvImproved(v bool) Option { return With("improved", Bool(v)) }
 
 // NeuralopsGcnConvAddSelfLoops sets add_self_loops: Add self loops (with normalize). Default: True.
-func NeuralopsGcnConvAddSelfLoops(v bool) Option {
-	return With("add_self_loops", Bool(v))
-}
+func NeuralopsGcnConvAddSelfLoops(v bool) Option { return With("add_self_loops", Bool(v)) }
 
 // NeuralopsGcnConvNormalize sets normalize: The symmetric normalisation. Default: True.
-func NeuralopsGcnConvNormalize(v bool) Option {
-	return With("normalize", Bool(v))
-}
+func NeuralopsGcnConvNormalize(v bool) Option { return With("normalize", Bool(v)) }
 
 // NeuralopsGcnConvDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsGcnConvDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsGcnConvDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsGcnConvDeviceNone sets device to None.
-func NeuralopsGcnConvDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsGcnConvDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsGcnConvBackward = &function{path: "neuralops.gcn_conv_backward"}
 
@@ -12699,34 +9177,22 @@ func NeuralopsGcnConvBackward(gradOut Array, x Array, edgeIndex Array, weight Ar
 }
 
 // NeuralopsGcnConvBackwardBias sets bias: The layer has a bias (its gradient is returned). Default: True.
-func NeuralopsGcnConvBackwardBias(v bool) Option {
-	return With("bias", Bool(v))
-}
+func NeuralopsGcnConvBackwardBias(v bool) Option { return With("bias", Bool(v)) }
 
 // NeuralopsGcnConvBackwardImproved sets improved: Self loops of weight 2. Default: False.
-func NeuralopsGcnConvBackwardImproved(v bool) Option {
-	return With("improved", Bool(v))
-}
+func NeuralopsGcnConvBackwardImproved(v bool) Option { return With("improved", Bool(v)) }
 
 // NeuralopsGcnConvBackwardAddSelfLoops sets add_self_loops: Add self loops. Default: True.
-func NeuralopsGcnConvBackwardAddSelfLoops(v bool) Option {
-	return With("add_self_loops", Bool(v))
-}
+func NeuralopsGcnConvBackwardAddSelfLoops(v bool) Option { return With("add_self_loops", Bool(v)) }
 
 // NeuralopsGcnConvBackwardNormalize sets normalize: The symmetric normalisation. Default: True.
-func NeuralopsGcnConvBackwardNormalize(v bool) Option {
-	return With("normalize", Bool(v))
-}
+func NeuralopsGcnConvBackwardNormalize(v bool) Option { return With("normalize", Bool(v)) }
 
 // NeuralopsGcnConvBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsGcnConvBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsGcnConvBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsGcnConvBackwardDeviceNone sets device to None.
-func NeuralopsGcnConvBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsGcnConvBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsSageConv = &function{path: "neuralops.sage_conv"}
 
@@ -12739,14 +9205,10 @@ func NeuralopsSageConv(x Array, edgeIndex Array, linLWeight Array, linLBias Arra
 }
 
 // NeuralopsSageConvDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsSageConvDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsSageConvDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsSageConvDeviceNone sets device to None.
-func NeuralopsSageConvDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsSageConvDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsSageConvBackward = &function{path: "neuralops.sage_conv_backward"}
 
@@ -12759,19 +9221,13 @@ func NeuralopsSageConvBackward(gradOut Array, x Array, edgeIndex Array, linLWeig
 }
 
 // NeuralopsSageConvBackwardBias sets bias: The layer has a bias (its gradient is returned). Default: True.
-func NeuralopsSageConvBackwardBias(v bool) Option {
-	return With("bias", Bool(v))
-}
+func NeuralopsSageConvBackwardBias(v bool) Option { return With("bias", Bool(v)) }
 
 // NeuralopsSageConvBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsSageConvBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsSageConvBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsSageConvBackwardDeviceNone sets device to None.
-func NeuralopsSageConvBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsSageConvBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsGatConv = &function{path: "neuralops.gat_conv"}
 
@@ -12784,34 +9240,22 @@ func NeuralopsGatConv(x Array, edgeIndex Array, weight Array, attSrc Array, attD
 }
 
 // NeuralopsGatConvHeads sets heads: The number of heads (at least 1). Default: 1.
-func NeuralopsGatConvHeads(v int64) Option {
-	return With("heads", Int(v))
-}
+func NeuralopsGatConvHeads(v int64) Option { return With("heads", Int(v)) }
 
 // NeuralopsGatConvConcat sets concat: Concatenate the heads (else average them). Default: True.
-func NeuralopsGatConvConcat(v bool) Option {
-	return With("concat", Bool(v))
-}
+func NeuralopsGatConvConcat(v bool) Option { return With("concat", Bool(v)) }
 
 // NeuralopsGatConvNegativeSlope sets negative_slope (int|float: give a Value, such as Int, Float, Str, Dict or None): The leaky ReLU's slope (finite, at least 0). Default: 0.2.
-func NeuralopsGatConvNegativeSlope(v Value) Option {
-	return With("negative_slope", v)
-}
+func NeuralopsGatConvNegativeSlope(v Value) Option { return With("negative_slope", v) }
 
 // NeuralopsGatConvAddSelfLoops sets add_self_loops: Add self loops. Default: True.
-func NeuralopsGatConvAddSelfLoops(v bool) Option {
-	return With("add_self_loops", Bool(v))
-}
+func NeuralopsGatConvAddSelfLoops(v bool) Option { return With("add_self_loops", Bool(v)) }
 
 // NeuralopsGatConvDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsGatConvDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsGatConvDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsGatConvDeviceNone sets device to None.
-func NeuralopsGatConvDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsGatConvDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsGatConvBackward = &function{path: "neuralops.gat_conv_backward"}
 
@@ -12824,39 +9268,25 @@ func NeuralopsGatConvBackward(gradOut Array, x Array, edgeIndex Array, weight Ar
 }
 
 // NeuralopsGatConvBackwardBias sets bias: The layer has a bias (its gradient is returned). Default: True.
-func NeuralopsGatConvBackwardBias(v bool) Option {
-	return With("bias", Bool(v))
-}
+func NeuralopsGatConvBackwardBias(v bool) Option { return With("bias", Bool(v)) }
 
 // NeuralopsGatConvBackwardHeads sets heads: The number of heads. Default: 1.
-func NeuralopsGatConvBackwardHeads(v int64) Option {
-	return With("heads", Int(v))
-}
+func NeuralopsGatConvBackwardHeads(v int64) Option { return With("heads", Int(v)) }
 
 // NeuralopsGatConvBackwardConcat sets concat: Concatenate the heads. Default: True.
-func NeuralopsGatConvBackwardConcat(v bool) Option {
-	return With("concat", Bool(v))
-}
+func NeuralopsGatConvBackwardConcat(v bool) Option { return With("concat", Bool(v)) }
 
 // NeuralopsGatConvBackwardNegativeSlope sets negative_slope (int|float: give a Value, such as Int, Float, Str, Dict or None): The leaky ReLU's slope. Default: 0.2.
-func NeuralopsGatConvBackwardNegativeSlope(v Value) Option {
-	return With("negative_slope", v)
-}
+func NeuralopsGatConvBackwardNegativeSlope(v Value) Option { return With("negative_slope", v) }
 
 // NeuralopsGatConvBackwardAddSelfLoops sets add_self_loops: Add self loops. Default: True.
-func NeuralopsGatConvBackwardAddSelfLoops(v bool) Option {
-	return With("add_self_loops", Bool(v))
-}
+func NeuralopsGatConvBackwardAddSelfLoops(v bool) Option { return With("add_self_loops", Bool(v)) }
 
 // NeuralopsGatConvBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsGatConvBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsGatConvBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsGatConvBackwardDeviceNone sets device to None.
-func NeuralopsGatConvBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsGatConvBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsGinConv = &function{path: "neuralops.gin_conv"}
 
@@ -12869,19 +9299,13 @@ func NeuralopsGinConv(x Array, edgeIndex Array, weight1 Array, bias1 Array, weig
 }
 
 // NeuralopsGinConvEps sets eps (int|float: give a Value, such as Int, Float, Str, Dict or None): The self term's (1 + eps) factor (finite). Default: 0.0.
-func NeuralopsGinConvEps(v Value) Option {
-	return With("eps", v)
-}
+func NeuralopsGinConvEps(v Value) Option { return With("eps", v) }
 
 // NeuralopsGinConvDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsGinConvDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsGinConvDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsGinConvDeviceNone sets device to None.
-func NeuralopsGinConvDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsGinConvDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsGinConvBackward = &function{path: "neuralops.gin_conv_backward"}
 
@@ -12894,19 +9318,13 @@ func NeuralopsGinConvBackward(gradOut Array, x Array, edgeIndex Array, weight1 A
 }
 
 // NeuralopsGinConvBackwardEps sets eps (int|float: give a Value, such as Int, Float, Str, Dict or None): The self term's (1 + eps) factor. Default: 0.0.
-func NeuralopsGinConvBackwardEps(v Value) Option {
-	return With("eps", v)
-}
+func NeuralopsGinConvBackwardEps(v Value) Option { return With("eps", v) }
 
 // NeuralopsGinConvBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsGinConvBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsGinConvBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsGinConvBackwardDeviceNone sets device to None.
-func NeuralopsGinConvBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsGinConvBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsMpnn = &function{path: "neuralops.mpnn"}
 
@@ -12922,29 +9340,19 @@ func NeuralopsMpnn(graph []NamedArray, params []NamedArray, opts ...Option) (Out
 }
 
 // NeuralopsMpnnSteps sets steps: Message-passing steps (at least 0). Default: 3.
-func NeuralopsMpnnSteps(v int64) Option {
-	return With("steps", Int(v))
-}
+func NeuralopsMpnnSteps(v int64) Option { return With("steps", Int(v)) }
 
 // NeuralopsMpnnProcessingSteps sets processing_steps: Set2Set steps (at least 0). Default: 3.
-func NeuralopsMpnnProcessingSteps(v int64) Option {
-	return With("processing_steps", Int(v))
-}
+func NeuralopsMpnnProcessingSteps(v int64) Option { return With("processing_steps", Int(v)) }
 
 // NeuralopsMpnnAggr sets aggr: The neighbourhood aggregation. One of 'add', 'mean'. Default: 'mean'.
-func NeuralopsMpnnAggr(v string) Option {
-	return With("aggr", Str(v))
-}
+func NeuralopsMpnnAggr(v string) Option { return With("aggr", Str(v)) }
 
 // NeuralopsMpnnDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsMpnnDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsMpnnDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsMpnnDeviceNone sets device to None.
-func NeuralopsMpnnDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsMpnnDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsMpnnBackward = &function{path: "neuralops.mpnn_backward", forms: []outputForm{{name: "grads", nested: true}}}
 
@@ -12961,9 +9369,7 @@ func NeuralopsMpnnBackward(gradOut Array, graph []NamedArray, params []NamedArra
 }
 
 // NeuralopsMpnnBackwardSteps sets steps: Message-passing steps. Default: 3.
-func NeuralopsMpnnBackwardSteps(v int64) Option {
-	return With("steps", Int(v))
-}
+func NeuralopsMpnnBackwardSteps(v int64) Option { return With("steps", Int(v)) }
 
 // NeuralopsMpnnBackwardProcessingSteps sets processing_steps: Set2Set steps. Default: 3.
 func NeuralopsMpnnBackwardProcessingSteps(v int64) Option {
@@ -12971,19 +9377,13 @@ func NeuralopsMpnnBackwardProcessingSteps(v int64) Option {
 }
 
 // NeuralopsMpnnBackwardAggr sets aggr: The neighbourhood aggregation. One of 'add', 'mean'. Default: 'mean'.
-func NeuralopsMpnnBackwardAggr(v string) Option {
-	return With("aggr", Str(v))
-}
+func NeuralopsMpnnBackwardAggr(v string) Option { return With("aggr", Str(v)) }
 
 // NeuralopsMpnnBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsMpnnBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsMpnnBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsMpnnBackwardDeviceNone sets device to None.
-func NeuralopsMpnnBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsMpnnBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsSpectralConv1d = &function{path: "neuralops.spectral_conv1d"}
 
@@ -12996,14 +9396,10 @@ func NeuralopsSpectralConv1d(x Array, weight Array, opts ...Option) (Outputs, er
 }
 
 // NeuralopsSpectralConv1dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsSpectralConv1dDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsSpectralConv1dDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsSpectralConv1dDeviceNone sets device to None.
-func NeuralopsSpectralConv1dDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsSpectralConv1dDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsSpectralConv1dBackward = &function{path: "neuralops.spectral_conv1d_backward"}
 
@@ -13016,14 +9412,10 @@ func NeuralopsSpectralConv1dBackward(gradOut Array, x Array, weight Array, opts 
 }
 
 // NeuralopsSpectralConv1dBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsSpectralConv1dBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsSpectralConv1dBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsSpectralConv1dBackwardDeviceNone sets device to None.
-func NeuralopsSpectralConv1dBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsSpectralConv1dBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsSpectralConv2d = &function{path: "neuralops.spectral_conv2d"}
 
@@ -13036,14 +9428,10 @@ func NeuralopsSpectralConv2d(x Array, weight Array, opts ...Option) (Outputs, er
 }
 
 // NeuralopsSpectralConv2dDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsSpectralConv2dDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsSpectralConv2dDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsSpectralConv2dDeviceNone sets device to None.
-func NeuralopsSpectralConv2dDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsSpectralConv2dDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsSpectralConv2dBackward = &function{path: "neuralops.spectral_conv2d_backward"}
 
@@ -13056,14 +9444,10 @@ func NeuralopsSpectralConv2dBackward(gradOut Array, x Array, weight Array, opts 
 }
 
 // NeuralopsSpectralConv2dBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsSpectralConv2dBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsSpectralConv2dBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsSpectralConv2dBackwardDeviceNone sets device to None.
-func NeuralopsSpectralConv2dBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsSpectralConv2dBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsDeeponet = &function{path: "neuralops.deeponet"}
 
@@ -13083,24 +9467,16 @@ func NeuralopsDeeponet(u Array, y Array, branchWeights []Array, branchBiases []A
 }
 
 // NeuralopsDeeponetBias sets bias (int|float: give a Value, such as Int, Float, Str, Dict or None): The output's scalar bias (finite). Default: 0.0.
-func NeuralopsDeeponetBias(v Value) Option {
-	return With("bias", v)
-}
+func NeuralopsDeeponetBias(v Value) Option { return With("bias", v) }
 
 // NeuralopsDeeponetActivation sets activation: The hidden layers' activation. One of 'relu', 'tanh'. Default: 'relu'.
-func NeuralopsDeeponetActivation(v string) Option {
-	return With("activation", Str(v))
-}
+func NeuralopsDeeponetActivation(v string) Option { return With("activation", Str(v)) }
 
 // NeuralopsDeeponetDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsDeeponetDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsDeeponetDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsDeeponetDeviceNone sets device to None.
-func NeuralopsDeeponetDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsDeeponetDeviceNone() Option { return With("device", None()) }
 
 var fnNeuralopsDeeponetBackward = &function{path: "neuralops.deeponet_backward", forms: []outputForm{{name: "branch_weights", nested: true}, {name: "branch_biases", nested: true}, {name: "trunk_weights", nested: true}, {name: "trunk_biases", nested: true}}}
 
@@ -13121,24 +9497,16 @@ func NeuralopsDeeponetBackward(gradOut Array, u Array, y Array, branchWeights []
 }
 
 // NeuralopsDeeponetBackwardBias sets bias (int|float: give a Value, such as Int, Float, Str, Dict or None): The output's scalar bias. Default: 0.0.
-func NeuralopsDeeponetBackwardBias(v Value) Option {
-	return With("bias", v)
-}
+func NeuralopsDeeponetBackwardBias(v Value) Option { return With("bias", v) }
 
 // NeuralopsDeeponetBackwardActivation sets activation: The hidden layers' activation. One of 'relu', 'tanh'. Default: 'relu'.
-func NeuralopsDeeponetBackwardActivation(v string) Option {
-	return With("activation", Str(v))
-}
+func NeuralopsDeeponetBackwardActivation(v string) Option { return With("activation", Str(v)) }
 
 // NeuralopsDeeponetBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func NeuralopsDeeponetBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func NeuralopsDeeponetBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // NeuralopsDeeponetBackwardDeviceNone sets device to None.
-func NeuralopsDeeponetBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func NeuralopsDeeponetBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnImportModel = &function{path: "import_model"}
 
@@ -13150,34 +9518,22 @@ func ImportModel(opts ...Option) (Outputs, error) {
 }
 
 // ImportModelSource sets source (estimator|str: give a Value, such as Int, Float, Str, Dict or None): An ONNX file (opset 13 or later), or a graph returned by mojolearn.importers.onnx.read. Required.
-func ImportModelSource(v Value) Option {
-	return With("source", v)
-}
+func ImportModelSource(v Value) Option { return With("source", v) }
 
 // ImportModelShapes sets shapes (dict|None: give a Value, such as Int, Float, Str, Dict or None): Fixed dimensions for inputs whose sizes the artifact leaves open, by input name. Default: None.
-func ImportModelShapes(v Value) Option {
-	return With("shapes", v)
-}
+func ImportModelShapes(v Value) Option { return With("shapes", v) }
 
 // ImportModelNumericMode sets numeric_mode: None or this library's own mode. One of 'fast', 'identical'. Default: None.
-func ImportModelNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ImportModelNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ImportModelNumericModeNone sets numeric_mode to None.
-func ImportModelNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ImportModelNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ImportModelDevice sets device: Where the program runs: None on this library's column. One of 'gpu', 'cpu'. Default: None.
-func ImportModelDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ImportModelDevice(v string) Option { return With("device", Str(v)) }
 
 // ImportModelDeviceNone sets device to None.
-func ImportModelDeviceNone() Option {
-	return With("device", None())
-}
+func ImportModelDeviceNone() Option { return With("device", None()) }
 
 var fnImportersSupportedOps = &function{path: "importers.supported_ops"}
 
@@ -13197,14 +9553,10 @@ func ImportersOnnxRead(opts ...Option) (Outputs, error) {
 }
 
 // ImportersOnnxReadPath sets path: The ONNX model file. Required.
-func ImportersOnnxReadPath(v string) Option {
-	return With("path", Str(v))
-}
+func ImportersOnnxReadPath(v string) Option { return With("path", Str(v)) }
 
 // ImportersOnnxReadBinding sets binding (int|float|bool|str|None|tuple|list|dict: give a Value, such as Int, Float, Str, Dict or None): Accepted for compatibility and not used: the library's own reader reads the file. Default: None.
-func ImportersOnnxReadBinding(v Value) Option {
-	return With("binding", v)
-}
+func ImportersOnnxReadBinding(v Value) Option { return With("binding", v) }
 
 var fnOpsGradcheck = &function{path: "ops.gradcheck"}
 
@@ -13219,84 +9571,52 @@ func OpsGradcheck(inputs []Array, opts ...Option) (Outputs, error) {
 }
 
 // OpsGradcheckForward sets forward: The forward Program, as passed to Session.custom_op. Required.
-func OpsGradcheckForward(v Estimator) Option {
-	return With("forward", Nested(v))
-}
+func OpsGradcheckForward(v Estimator) Option { return With("forward", Nested(v)) }
 
 // OpsGradcheckBackward sets backward: The backward Program, as passed to Session.custom_op. Required.
-func OpsGradcheckBackward(v Estimator) Option {
-	return With("backward", Nested(v))
-}
+func OpsGradcheckBackward(v Estimator) Option { return With("backward", Nested(v)) }
 
 // OpsGradcheckSaved sets saved: As in Session.custom_op: the forward outputs kept for the backward. Default: ().
-func OpsGradcheckSaved(v ...float64) Option {
-	return With("saved", Numbers(v...))
-}
+func OpsGradcheckSaved(v ...float64) Option { return With("saved", Numbers(v...)) }
 
 // OpsGradcheckOutputs sets outputs: As in Session.custom_op: how many of the forward's outputs the operation returns (None: all). Default: None.
-func OpsGradcheckOutputs(v int64) Option {
-	return With("outputs", Int(v))
-}
+func OpsGradcheckOutputs(v int64) Option { return With("outputs", Int(v)) }
 
 // OpsGradcheckOutputsNone sets outputs to None.
-func OpsGradcheckOutputsNone() Option {
-	return With("outputs", None())
-}
+func OpsGradcheckOutputsNone() Option { return With("outputs", None()) }
 
 // OpsGradcheckExpected sets expected: (x_0, ..., x_{n-1}, grad_y_0, ..., grad_y_{m-1}) -> (grad_x, ...): the rule you intend, compared elementwise; None checks against the finite difference. Default: None.
-func OpsGradcheckExpected(v Estimator) Option {
-	return With("expected", Nested(v))
-}
+func OpsGradcheckExpected(v Estimator) Option { return With("expected", Nested(v)) }
 
 // OpsGradcheckExpectedNone sets expected to None.
-func OpsGradcheckExpectedNone() Option {
-	return With("expected", None())
-}
+func OpsGradcheckExpectedNone() Option { return With("expected", None()) }
 
 // OpsGradcheckEps sets eps: The finite-difference step; it must be positive. Default: 0.005.
-func OpsGradcheckEps(v float64) Option {
-	return With("eps", Float(v))
-}
+func OpsGradcheckEps(v float64) Option { return With("eps", Float(v)) }
 
 // OpsGradcheckAtol sets atol: The absolute tolerance. Default: 1e-05.
-func OpsGradcheckAtol(v float64) Option {
-	return With("atol", Float(v))
-}
+func OpsGradcheckAtol(v float64) Option { return With("atol", Float(v)) }
 
 // OpsGradcheckRtol sets rtol: The relative tolerance. Default: 0.01.
-func OpsGradcheckRtol(v float64) Option {
-	return With("rtol", Float(v))
-}
+func OpsGradcheckRtol(v float64) Option { return With("rtol", Float(v)) }
 
 // OpsGradcheckSeed sets seed: Seed of the upstream gradient and the directions. Default: 0.
-func OpsGradcheckSeed(v int64) Option {
-	return With("seed", Int(v))
-}
+func OpsGradcheckSeed(v int64) Option { return With("seed", Int(v)) }
 
 // OpsGradcheckRaiseException sets raise_exception: Raise GradcheckError on a disagreement; with False, return False instead. Default: True.
-func OpsGradcheckRaiseException(v bool) Option {
-	return With("raise_exception", Bool(v))
-}
+func OpsGradcheckRaiseException(v bool) Option { return With("raise_exception", Bool(v)) }
 
 // OpsGradcheckNumericMode sets numeric_mode: Numeric mode of the recording session the check runs in: None uses the library's. One of 'fast', 'identical'. Default: None.
-func OpsGradcheckNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func OpsGradcheckNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // OpsGradcheckNumericModeNone sets numeric_mode to None.
-func OpsGradcheckNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func OpsGradcheckNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // OpsGradcheckDevice sets device: Where the check runs: None on this library's column. One of 'gpu', 'cpu'. Default: None.
-func OpsGradcheckDevice(v string) Option {
-	return With("device", Str(v))
-}
+func OpsGradcheckDevice(v string) Option { return With("device", Str(v)) }
 
 // OpsGradcheckDeviceNone sets device to None.
-func OpsGradcheckDeviceNone() Option {
-	return With("device", None())
-}
+func OpsGradcheckDeviceNone() Option { return With("device", None()) }
 
 var fnOpsBatchSourceSeal = &function{path: "ops.BatchSource.seal"}
 
@@ -13308,9 +9628,7 @@ func OpsBatchSourceSeal(opts ...Option) (Outputs, error) {
 }
 
 // OpsBatchSourceSealPath sets path: The shard directory. Required.
-func OpsBatchSourceSealPath(v string) Option {
-	return With("path", Str(v))
-}
+func OpsBatchSourceSealPath(v string) Option { return With("path", Str(v)) }
 
 var fnTrainingLinearForward = &function{path: "training.linear_forward"}
 
@@ -13323,24 +9641,16 @@ func TrainingLinearForward(a Array, weight Array, opts ...Option) (Outputs, erro
 }
 
 // TrainingLinearForwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingLinearForwardNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingLinearForwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingLinearForwardNumericModeNone sets numeric_mode to None.
-func TrainingLinearForwardNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingLinearForwardNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingLinearForwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingLinearForwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingLinearForwardDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingLinearForwardDeviceNone sets device to None.
-func TrainingLinearForwardDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingLinearForwardDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingLinearBackward = &function{path: "training.linear_backward"}
 
@@ -13353,24 +9663,16 @@ func TrainingLinearBackward(dc Array, a Array, weight Array, opts ...Option) (Ou
 }
 
 // TrainingLinearBackwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingLinearBackwardNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingLinearBackwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingLinearBackwardNumericModeNone sets numeric_mode to None.
-func TrainingLinearBackwardNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingLinearBackwardNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingLinearBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingLinearBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingLinearBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingLinearBackwardDeviceNone sets device to None.
-func TrainingLinearBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingLinearBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingRmsNormForward = &function{path: "training.rms_norm_forward"}
 
@@ -13383,29 +9685,19 @@ func TrainingRmsNormForward(x Array, weight Array, opts ...Option) (Outputs, err
 }
 
 // TrainingRmsNormForwardEps sets eps: Added to the mean square. Required.
-func TrainingRmsNormForwardEps(v float64) Option {
-	return With("eps", Float(v))
-}
+func TrainingRmsNormForwardEps(v float64) Option { return With("eps", Float(v)) }
 
 // TrainingRmsNormForwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingRmsNormForwardNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingRmsNormForwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingRmsNormForwardNumericModeNone sets numeric_mode to None.
-func TrainingRmsNormForwardNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingRmsNormForwardNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingRmsNormForwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingRmsNormForwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingRmsNormForwardDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingRmsNormForwardDeviceNone sets device to None.
-func TrainingRmsNormForwardDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingRmsNormForwardDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingRmsNormBackward = &function{path: "training.rms_norm_backward"}
 
@@ -13418,29 +9710,19 @@ func TrainingRmsNormBackward(dy Array, x Array, weight Array, opts ...Option) (O
 }
 
 // TrainingRmsNormBackwardEps sets eps: The forward's epsilon. Required.
-func TrainingRmsNormBackwardEps(v float64) Option {
-	return With("eps", Float(v))
-}
+func TrainingRmsNormBackwardEps(v float64) Option { return With("eps", Float(v)) }
 
 // TrainingRmsNormBackwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingRmsNormBackwardNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingRmsNormBackwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingRmsNormBackwardNumericModeNone sets numeric_mode to None.
-func TrainingRmsNormBackwardNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingRmsNormBackwardNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingRmsNormBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingRmsNormBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingRmsNormBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingRmsNormBackwardDeviceNone sets device to None.
-func TrainingRmsNormBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingRmsNormBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingEmbeddingForward = &function{path: "training.embedding_forward"}
 
@@ -13453,24 +9735,16 @@ func TrainingEmbeddingForward(weight Array, ids Array, opts ...Option) (Outputs,
 }
 
 // TrainingEmbeddingForwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingEmbeddingForwardNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingEmbeddingForwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingEmbeddingForwardNumericModeNone sets numeric_mode to None.
-func TrainingEmbeddingForwardNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingEmbeddingForwardNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingEmbeddingForwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingEmbeddingForwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingEmbeddingForwardDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingEmbeddingForwardDeviceNone sets device to None.
-func TrainingEmbeddingForwardDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingEmbeddingForwardDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingEmbeddingBackward = &function{path: "training.embedding_backward"}
 
@@ -13483,29 +9757,19 @@ func TrainingEmbeddingBackward(dy Array, ids Array, opts ...Option) (Outputs, er
 }
 
 // TrainingEmbeddingBackwardVocab sets vocab: Number of table rows V. Required.
-func TrainingEmbeddingBackwardVocab(v int64) Option {
-	return With("vocab", Int(v))
-}
+func TrainingEmbeddingBackwardVocab(v int64) Option { return With("vocab", Int(v)) }
 
 // TrainingEmbeddingBackwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingEmbeddingBackwardNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingEmbeddingBackwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingEmbeddingBackwardNumericModeNone sets numeric_mode to None.
-func TrainingEmbeddingBackwardNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingEmbeddingBackwardNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingEmbeddingBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingEmbeddingBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingEmbeddingBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingEmbeddingBackwardDeviceNone sets device to None.
-func TrainingEmbeddingBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingEmbeddingBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingAccumulationIsAligned = &function{path: "training.accumulation_is_aligned"}
 
@@ -13517,9 +9781,7 @@ func TrainingAccumulationIsAligned(opts ...Option) (Outputs, error) {
 }
 
 // TrainingAccumulationIsAlignedTokens sets tokens: Token count of the whole step. Required.
-func TrainingAccumulationIsAlignedTokens(v int64) Option {
-	return With("tokens", Int(v))
-}
+func TrainingAccumulationIsAlignedTokens(v int64) Option { return With("tokens", Int(v)) }
 
 // TrainingAccumulationIsAlignedAccumulationSteps sets accumulation_steps: Number of microbatches. Required.
 func TrainingAccumulationIsAlignedAccumulationSteps(v int64) Option {
@@ -13532,9 +9794,7 @@ func TrainingAccumulationIsAlignedNumericMode(v string) Option {
 }
 
 // TrainingAccumulationIsAlignedNumericModeNone sets numeric_mode to None.
-func TrainingAccumulationIsAlignedNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingAccumulationIsAlignedNumericModeNone() Option { return With("numeric_mode", None()) }
 
 var fnTrainingAccumulateGrads = &function{path: "training.accumulate_grads", forms: []outputForm{{name: "combined", nested: true}}}
 
@@ -13549,34 +9809,22 @@ func TrainingAccumulateGrads(microbatchGrads []NamedArray, opts ...Option) (Outp
 }
 
 // TrainingAccumulateGradsTokens sets tokens: Token count of the whole step, or None (no alignment check). Required.
-func TrainingAccumulateGradsTokens(v int64) Option {
-	return With("tokens", Int(v))
-}
+func TrainingAccumulateGradsTokens(v int64) Option { return With("tokens", Int(v)) }
 
 // TrainingAccumulateGradsTokensNone sets tokens to None.
-func TrainingAccumulateGradsTokensNone() Option {
-	return With("tokens", None())
-}
+func TrainingAccumulateGradsTokensNone() Option { return With("tokens", None()) }
 
 // TrainingAccumulateGradsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingAccumulateGradsNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingAccumulateGradsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingAccumulateGradsNumericModeNone sets numeric_mode to None.
-func TrainingAccumulateGradsNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingAccumulateGradsNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingAccumulateGradsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingAccumulateGradsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingAccumulateGradsDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingAccumulateGradsDeviceNone sets device to None.
-func TrainingAccumulateGradsDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingAccumulateGradsDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingChunkedLmHeadLoss = &function{path: "training.chunked_lm_head_loss"}
 
@@ -13589,29 +9837,19 @@ func TrainingChunkedLmHeadLoss(hidden Array, weight Array, targets Array, opts .
 }
 
 // TrainingChunkedLmHeadLossReturnGrad sets return_grad: Also return the gradients. Default: False.
-func TrainingChunkedLmHeadLossReturnGrad(v bool) Option {
-	return With("return_grad", Bool(v))
-}
+func TrainingChunkedLmHeadLossReturnGrad(v bool) Option { return With("return_grad", Bool(v)) }
 
 // TrainingChunkedLmHeadLossNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingChunkedLmHeadLossNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingChunkedLmHeadLossNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingChunkedLmHeadLossNumericModeNone sets numeric_mode to None.
-func TrainingChunkedLmHeadLossNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingChunkedLmHeadLossNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingChunkedLmHeadLossDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingChunkedLmHeadLossDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingChunkedLmHeadLossDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingChunkedLmHeadLossDeviceNone sets device to None.
-func TrainingChunkedLmHeadLossDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingChunkedLmHeadLossDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingMlpInferenceSessions = &function{path: "training.mlp_inference_sessions"}
 
@@ -13635,19 +9873,13 @@ func TrainingMlpInferenceSessionsNumericMode(v string) Option {
 }
 
 // TrainingMlpInferenceSessionsNumericModeNone sets numeric_mode to None.
-func TrainingMlpInferenceSessionsNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingMlpInferenceSessionsNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // TrainingMlpInferenceSessionsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingMlpInferenceSessionsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingMlpInferenceSessionsDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingMlpInferenceSessionsDeviceNone sets device to None.
-func TrainingMlpInferenceSessionsDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingMlpInferenceSessionsDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingResidualDropout = &function{path: "training.residual_dropout"}
 
@@ -13660,34 +9892,22 @@ func TrainingResidualDropout(values Array, residual Array, opts ...Option) (Outp
 }
 
 // TrainingResidualDropoutP sets p: Drop probability in [0, 1). Default: 0.5.
-func TrainingResidualDropoutP(v float64) Option {
-	return With("p", Float(v))
-}
+func TrainingResidualDropoutP(v float64) Option { return With("p", Float(v)) }
 
 // TrainingResidualDropoutSeed sets seed (int|str: give a Value, such as Int, Float, Str, Dict or None): 64-bit seed in [0, 2**64). Default: 0.
-func TrainingResidualDropoutSeed(v Value) Option {
-	return With("seed", v)
-}
+func TrainingResidualDropoutSeed(v Value) Option { return With("seed", v) }
 
 // TrainingResidualDropoutStream sets stream: 32-bit stream id. Default: 0.
-func TrainingResidualDropoutStream(v int64) Option {
-	return With("stream", Int(v))
-}
+func TrainingResidualDropoutStream(v int64) Option { return With("stream", Int(v)) }
 
 // TrainingResidualDropoutOffset sets offset: Element index of values[0] within the stream. Default: 0.
-func TrainingResidualDropoutOffset(v int64) Option {
-	return With("offset", Int(v))
-}
+func TrainingResidualDropoutOffset(v int64) Option { return With("offset", Int(v)) }
 
 // TrainingResidualDropoutDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingResidualDropoutDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingResidualDropoutDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingResidualDropoutDeviceNone sets device to None.
-func TrainingResidualDropoutDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingResidualDropoutDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingResidualDropoutBackward = &function{path: "training.residual_dropout_backward"}
 
@@ -13700,34 +9920,22 @@ func TrainingResidualDropoutBackward(gradient Array, opts ...Option) (Outputs, e
 }
 
 // TrainingResidualDropoutBackwardP sets p: The forward's p. Default: 0.5.
-func TrainingResidualDropoutBackwardP(v float64) Option {
-	return With("p", Float(v))
-}
+func TrainingResidualDropoutBackwardP(v float64) Option { return With("p", Float(v)) }
 
 // TrainingResidualDropoutBackwardSeed sets seed (int|str: give a Value, such as Int, Float, Str, Dict or None): The forward's seed. Default: 0.
-func TrainingResidualDropoutBackwardSeed(v Value) Option {
-	return With("seed", v)
-}
+func TrainingResidualDropoutBackwardSeed(v Value) Option { return With("seed", v) }
 
 // TrainingResidualDropoutBackwardStream sets stream: The forward's stream. Default: 0.
-func TrainingResidualDropoutBackwardStream(v int64) Option {
-	return With("stream", Int(v))
-}
+func TrainingResidualDropoutBackwardStream(v int64) Option { return With("stream", Int(v)) }
 
 // TrainingResidualDropoutBackwardOffset sets offset: The forward's offset. Default: 0.
-func TrainingResidualDropoutBackwardOffset(v int64) Option {
-	return With("offset", Int(v))
-}
+func TrainingResidualDropoutBackwardOffset(v int64) Option { return With("offset", Int(v)) }
 
 // TrainingResidualDropoutBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TrainingResidualDropoutBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TrainingResidualDropoutBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // TrainingResidualDropoutBackwardDeviceNone sets device to None.
-func TrainingResidualDropoutBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func TrainingResidualDropoutBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnTrainingNumericModeUsed = &function{path: "training.numeric_mode_used"}
 
@@ -13739,14 +9947,10 @@ func TrainingNumericModeUsed(opts ...Option) (Outputs, error) {
 }
 
 // TrainingNumericModeUsedNumericMode sets numeric_mode: Numeric mode asked: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingNumericModeUsedNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingNumericModeUsedNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingNumericModeUsedNumericModeNone sets numeric_mode to None.
-func TrainingNumericModeUsedNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingNumericModeUsedNumericModeNone() Option { return With("numeric_mode", None()) }
 
 var fnTrainingVendorUsed = &function{path: "training.vendor_used"}
 
@@ -13758,14 +9962,10 @@ func TrainingVendorUsed(opts ...Option) (Outputs, error) {
 }
 
 // TrainingVendorUsedNumericMode sets numeric_mode: Numeric mode asked: None or this library's own. One of 'fast', 'identical'. Default: None.
-func TrainingVendorUsedNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func TrainingVendorUsedNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // TrainingVendorUsedNumericModeNone sets numeric_mode to None.
-func TrainingVendorUsedNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func TrainingVendorUsedNumericModeNone() Option { return With("numeric_mode", None()) }
 
 var fnClipGradNorm = &function{path: "clip_grad_norm_"}
 
@@ -13780,39 +9980,25 @@ func ClipGradNorm(grads []Array, opts ...Option) (Outputs, error) {
 }
 
 // ClipGradNormMaxNorm sets max_norm: Maximum total norm; must be > 0. Required.
-func ClipGradNormMaxNorm(v float64) Option {
-	return With("max_norm", Float(v))
-}
+func ClipGradNormMaxNorm(v float64) Option { return With("max_norm", Float(v)) }
 
 // ClipGradNormNormType sets norm_type: Only 2.0 is supported; any other value is refused by name. Default: 2.0.
-func ClipGradNormNormType(v float64) Option {
-	return With("norm_type", Float(v))
-}
+func ClipGradNormNormType(v float64) Option { return With("norm_type", Float(v)) }
 
 // ClipGradNormErrorIfNonfinite sets error_if_nonfinite: Only True is supported: a non-finite total norm always raises. Default: True.
-func ClipGradNormErrorIfNonfinite(v bool) Option {
-	return With("error_if_nonfinite", Bool(v))
-}
+func ClipGradNormErrorIfNonfinite(v bool) Option { return With("error_if_nonfinite", Bool(v)) }
 
 // ClipGradNormNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ClipGradNormNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ClipGradNormNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ClipGradNormNumericModeNone sets numeric_mode to None.
-func ClipGradNormNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ClipGradNormNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ClipGradNormDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ClipGradNormDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ClipGradNormDevice(v string) Option { return With("device", Str(v)) }
 
 // ClipGradNormDeviceNone sets device to None.
-func ClipGradNormDeviceNone() Option {
-	return With("device", None())
-}
+func ClipGradNormDeviceNone() Option { return With("device", None()) }
 
 var fnCrossEntropy = &function{path: "cross_entropy"}
 
@@ -13825,54 +10011,34 @@ func CrossEntropy(logits Array, targets Array, weight Array, opts ...Option) (Ou
 }
 
 // CrossEntropyIgnoreIndex sets ignore_index: Targets equal to this are ignored. Default: -100.
-func CrossEntropyIgnoreIndex(v int64) Option {
-	return With("ignore_index", Int(v))
-}
+func CrossEntropyIgnoreIndex(v int64) Option { return With("ignore_index", Int(v)) }
 
 // CrossEntropyReduction sets reduction: 'mean', 'sum' or 'none' ('none' has no gradient). One of 'none', 'sum', 'mean'. Default: 'mean'.
-func CrossEntropyReduction(v string) Option {
-	return With("reduction", Str(v))
-}
+func CrossEntropyReduction(v string) Option { return With("reduction", Str(v)) }
 
 // CrossEntropyLabelSmoothing sets label_smoothing: Label smoothing in [0, 1). Default: 0.0.
-func CrossEntropyLabelSmoothing(v float64) Option {
-	return With("label_smoothing", Float(v))
-}
+func CrossEntropyLabelSmoothing(v float64) Option { return With("label_smoothing", Float(v)) }
 
 // CrossEntropyNumItems sets num_items: Divisor of the mean (Hugging Face's num_items_in_batch); None: the non-ignored targets. Default: None.
-func CrossEntropyNumItems(v int64) Option {
-	return With("num_items", Int(v))
-}
+func CrossEntropyNumItems(v int64) Option { return With("num_items", Int(v)) }
 
 // CrossEntropyNumItemsNone sets num_items to None.
-func CrossEntropyNumItemsNone() Option {
-	return With("num_items", None())
-}
+func CrossEntropyNumItemsNone() Option { return With("num_items", None()) }
 
 // CrossEntropyReturnGrad sets return_grad: Also return the gradient with respect to logits. Default: False.
-func CrossEntropyReturnGrad(v bool) Option {
-	return With("return_grad", Bool(v))
-}
+func CrossEntropyReturnGrad(v bool) Option { return With("return_grad", Bool(v)) }
 
 // CrossEntropyNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func CrossEntropyNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func CrossEntropyNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // CrossEntropyNumericModeNone sets numeric_mode to None.
-func CrossEntropyNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func CrossEntropyNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // CrossEntropyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CrossEntropyDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CrossEntropyDevice(v string) Option { return With("device", Str(v)) }
 
 // CrossEntropyDeviceNone sets device to None.
-func CrossEntropyDeviceNone() Option {
-	return With("device", None())
-}
+func CrossEntropyDeviceNone() Option { return With("device", None()) }
 
 var fnLayerNormForward = &function{path: "layer_norm_forward"}
 
@@ -13885,34 +10051,22 @@ func LayerNormForward(x Array, weight Array, bias Array, opts ...Option) (Output
 }
 
 // LayerNormForwardNormalizedShape sets normalized_shape (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Trailing shape to normalize over; None is x's last dimension. Default: None.
-func LayerNormForwardNormalizedShape(v Value) Option {
-	return With("normalized_shape", v)
-}
+func LayerNormForwardNormalizedShape(v Value) Option { return With("normalized_shape", v) }
 
 // LayerNormForwardEps sets eps: Added to the variance inside the square root. Default: 1e-05.
-func LayerNormForwardEps(v float64) Option {
-	return With("eps", Float(v))
-}
+func LayerNormForwardEps(v float64) Option { return With("eps", Float(v)) }
 
 // LayerNormForwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LayerNormForwardNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func LayerNormForwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // LayerNormForwardNumericModeNone sets numeric_mode to None.
-func LayerNormForwardNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func LayerNormForwardNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // LayerNormForwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LayerNormForwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LayerNormForwardDevice(v string) Option { return With("device", Str(v)) }
 
 // LayerNormForwardDeviceNone sets device to None.
-func LayerNormForwardDeviceNone() Option {
-	return With("device", None())
-}
+func LayerNormForwardDeviceNone() Option { return With("device", None()) }
 
 var fnLayerNormBackward = &function{path: "layer_norm_backward"}
 
@@ -13925,34 +10079,22 @@ func LayerNormBackward(dy Array, x Array, weight Array, bias Array, opts ...Opti
 }
 
 // LayerNormBackwardNormalizedShape sets normalized_shape (int|tuple|list|None: give a Value, such as Int, Float, Str, Dict or None): Trailing shape normalized over; None is x's last dimension. Default: None.
-func LayerNormBackwardNormalizedShape(v Value) Option {
-	return With("normalized_shape", v)
-}
+func LayerNormBackwardNormalizedShape(v Value) Option { return With("normalized_shape", v) }
 
 // LayerNormBackwardEps sets eps: The forward's epsilon. Default: 1e-05.
-func LayerNormBackwardEps(v float64) Option {
-	return With("eps", Float(v))
-}
+func LayerNormBackwardEps(v float64) Option { return With("eps", Float(v)) }
 
 // LayerNormBackwardNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func LayerNormBackwardNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func LayerNormBackwardNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // LayerNormBackwardNumericModeNone sets numeric_mode to None.
-func LayerNormBackwardNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func LayerNormBackwardNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // LayerNormBackwardDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LayerNormBackwardDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LayerNormBackwardDevice(v string) Option { return With("device", Str(v)) }
 
 // LayerNormBackwardDeviceNone sets device to None.
-func LayerNormBackwardDeviceNone() Option {
-	return With("device", None())
-}
+func LayerNormBackwardDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeSolveQp = &function{path: "optimize.solve_qp"}
 
@@ -13965,54 +10107,34 @@ func OptimizeSolveQp(p Array, q Array, a Array, l Array, u Array, opts ...Option
 }
 
 // OptimizeSolveQpRho sets rho: The ADMM step, positive. Default: 0.1.
-func OptimizeSolveQpRho(v float64) Option {
-	return With("rho", Float(v))
-}
+func OptimizeSolveQpRho(v float64) Option { return With("rho", Float(v)) }
 
 // OptimizeSolveQpSigma sets sigma: The regularization, positive. Default: 1e-06.
-func OptimizeSolveQpSigma(v float64) Option {
-	return With("sigma", Float(v))
-}
+func OptimizeSolveQpSigma(v float64) Option { return With("sigma", Float(v)) }
 
 // OptimizeSolveQpAlpha sets alpha: The relaxation, in (0, 2). Default: 1.6.
-func OptimizeSolveQpAlpha(v float64) Option {
-	return With("alpha", Float(v))
-}
+func OptimizeSolveQpAlpha(v float64) Option { return With("alpha", Float(v)) }
 
 // OptimizeSolveQpEpsAbs sets eps_abs: The absolute tolerance, nonnegative. Default: 0.001.
-func OptimizeSolveQpEpsAbs(v float64) Option {
-	return With("eps_abs", Float(v))
-}
+func OptimizeSolveQpEpsAbs(v float64) Option { return With("eps_abs", Float(v)) }
 
 // OptimizeSolveQpEpsRel sets eps_rel: The relative tolerance, nonnegative (not both zero). Default: 0.001.
-func OptimizeSolveQpEpsRel(v float64) Option {
-	return With("eps_rel", Float(v))
-}
+func OptimizeSolveQpEpsRel(v float64) Option { return With("eps_rel", Float(v)) }
 
 // OptimizeSolveQpEpsPrimInf sets eps_prim_inf: The primal infeasibility tolerance. Default: 0.0001.
-func OptimizeSolveQpEpsPrimInf(v float64) Option {
-	return With("eps_prim_inf", Float(v))
-}
+func OptimizeSolveQpEpsPrimInf(v float64) Option { return With("eps_prim_inf", Float(v)) }
 
 // OptimizeSolveQpEpsDualInf sets eps_dual_inf: The dual infeasibility tolerance. Default: 0.0001.
-func OptimizeSolveQpEpsDualInf(v float64) Option {
-	return With("eps_dual_inf", Float(v))
-}
+func OptimizeSolveQpEpsDualInf(v float64) Option { return With("eps_dual_inf", Float(v)) }
 
 // OptimizeSolveQpMaxIter sets max_iter: The most iterations, 1 to 16777216. Default: 4000.
-func OptimizeSolveQpMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func OptimizeSolveQpMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // OptimizeSolveQpScaling sets scaling: Ruiz equilibration iterations, 0 to 100. Default: 10.
-func OptimizeSolveQpScaling(v int64) Option {
-	return With("scaling", Int(v))
-}
+func OptimizeSolveQpScaling(v int64) Option { return With("scaling", Int(v)) }
 
 // OptimizeSolveQpAdaptiveRho sets adaptive_rho: Adapt rho. Default: True.
-func OptimizeSolveQpAdaptiveRho(v bool) Option {
-	return With("adaptive_rho", Bool(v))
-}
+func OptimizeSolveQpAdaptiveRho(v bool) Option { return With("adaptive_rho", Bool(v)) }
 
 // OptimizeSolveQpAdaptiveRhoInterval sets adaptive_rho_interval: Iterations between rho updates, positive. Default: 25.
 func OptimizeSolveQpAdaptiveRhoInterval(v int64) Option {
@@ -14025,39 +10147,25 @@ func OptimizeSolveQpAdaptiveRhoTolerance(v float64) Option {
 }
 
 // OptimizeSolveQpCheckTermination sets check_termination: Iterations between termination checks, nonnegative. Default: 25.
-func OptimizeSolveQpCheckTermination(v int64) Option {
-	return With("check_termination", Int(v))
-}
+func OptimizeSolveQpCheckTermination(v int64) Option { return With("check_termination", Int(v)) }
 
 // OptimizeSolveQpPolish sets polish: Must be False; True is refused. Default: False.
-func OptimizeSolveQpPolish(v bool) Option {
-	return With("polish", Bool(v))
-}
+func OptimizeSolveQpPolish(v bool) Option { return With("polish", Bool(v)) }
 
 // OptimizeSolveQpVerbose sets verbose: Must be False. Default: False.
-func OptimizeSolveQpVerbose(v bool) Option {
-	return With("verbose", Bool(v))
-}
+func OptimizeSolveQpVerbose(v bool) Option { return With("verbose", Bool(v)) }
 
 // OptimizeSolveQpNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func OptimizeSolveQpNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func OptimizeSolveQpNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // OptimizeSolveQpNumericModeNone sets numeric_mode to None.
-func OptimizeSolveQpNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func OptimizeSolveQpNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // OptimizeSolveQpDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func OptimizeSolveQpDevice(v string) Option {
-	return With("device", Str(v))
-}
+func OptimizeSolveQpDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeSolveQpDeviceNone sets device to None.
-func OptimizeSolveQpDeviceNone() Option {
-	return With("device", None())
-}
+func OptimizeSolveQpDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeLinprog = &function{path: "optimize.linprog"}
 
@@ -14070,54 +10178,34 @@ func OptimizeLinprog(c Array, aUb Array, bUb Array, aEq Array, bEq Array, bounds
 }
 
 // OptimizeLinprogMethod sets method: 'simplex' (also 'revised simplex') or 'pdlp'; scipy's 'highs*' and 'interior-point' are refused by name. One of 'simplex', 'revised simplex', 'pdlp'. Default: 'simplex'.
-func OptimizeLinprogMethod(v string) Option {
-	return With("method", Str(v))
-}
+func OptimizeLinprogMethod(v string) Option { return With("method", Str(v)) }
 
 // OptimizeLinprogCallback sets callback (None: give a Value, such as Int, Float, Str, Dict or None): Must be None (a C caller has no callback to give). Default: None.
-func OptimizeLinprogCallback(v Value) Option {
-	return With("callback", v)
-}
+func OptimizeLinprogCallback(v Value) Option { return With("callback", v) }
 
 // OptimizeLinprogOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options (simplex: maxiter, tol, disp, presolve, bland; pdlp: OR-tools' names): numbers, their keys lent by text (S-DICT). Default: None.
-func OptimizeLinprogOptions(v Value) Option {
-	return With("options", v)
-}
+func OptimizeLinprogOptions(v Value) Option { return With("options", v) }
 
 // OptimizeLinprogX0 sets x0 (None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func OptimizeLinprogX0(v Value) Option {
-	return With("x0", v)
-}
+func OptimizeLinprogX0(v Value) Option { return With("x0", v) }
 
 // OptimizeLinprogIntegrality sets integrality: None or 0; any other value is refused. Default: None.
-func OptimizeLinprogIntegrality(v int64) Option {
-	return With("integrality", Int(v))
-}
+func OptimizeLinprogIntegrality(v int64) Option { return With("integrality", Int(v)) }
 
 // OptimizeLinprogIntegralityNone sets integrality to None.
-func OptimizeLinprogIntegralityNone() Option {
-	return With("integrality", None())
-}
+func OptimizeLinprogIntegralityNone() Option { return With("integrality", None()) }
 
 // OptimizeLinprogNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func OptimizeLinprogNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func OptimizeLinprogNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // OptimizeLinprogNumericModeNone sets numeric_mode to None.
-func OptimizeLinprogNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func OptimizeLinprogNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // OptimizeLinprogDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func OptimizeLinprogDevice(v string) Option {
-	return With("device", Str(v))
-}
+func OptimizeLinprogDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeLinprogDeviceNone sets device to None.
-func OptimizeLinprogDeviceNone() Option {
-	return With("device", None())
-}
+func OptimizeLinprogDeviceNone() Option { return With("device", None()) }
 
 var fnOptimizeMinimize = &function{path: "optimize.minimize"}
 
@@ -14130,79 +10218,49 @@ func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constrai
 }
 
 // OptimizeMinimizeFun sets fun (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words. One of 'rosenbrock', 'quadratic', 'least_squares', 'logistic'. Default: None.
-func OptimizeMinimizeFun(v Value) Option {
-	return With("fun", v)
-}
+func OptimizeMinimizeFun(v Value) Option { return With("fun", v) }
 
 // OptimizeMinimizeArgs2 sets args_2: The third of args: logistic's alpha. Default: None.
-func OptimizeMinimizeArgs2(v float64) Option {
-	return With("args_2", Float(v))
-}
+func OptimizeMinimizeArgs2(v float64) Option { return With("args_2", Float(v)) }
 
 // OptimizeMinimizeArgs2None sets args_2 to None.
-func OptimizeMinimizeArgs2None() Option {
-	return With("args_2", None())
-}
+func OptimizeMinimizeArgs2None() Option { return With("args_2", None()) }
 
 // OptimizeMinimizeMethod sets method: 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'. One of 'L-BFGS-B', 'l-bfgs-b', 'Nelder-Mead', 'nelder-mead', 'SLSQP', 'slsqp'. Default: 'L-BFGS-B'.
-func OptimizeMinimizeMethod(v string) Option {
-	return With("method", Str(v))
-}
+func OptimizeMinimizeMethod(v string) Option { return With("method", Str(v)) }
 
 // OptimizeMinimizeJac sets jac: None or True (the analytic gradient). Default: None.
-func OptimizeMinimizeJac(v bool) Option {
-	return With("jac", Bool(v))
-}
+func OptimizeMinimizeJac(v bool) Option { return With("jac", Bool(v)) }
 
 // OptimizeMinimizeJacNone sets jac to None.
-func OptimizeMinimizeJacNone() Option {
-	return With("jac", None())
-}
+func OptimizeMinimizeJacNone() Option { return With("jac", None()) }
 
 // OptimizeMinimizeTol sets tol: Sets ftol and gtol (L-BFGS-B) or xatol and fatol (Nelder-Mead), nonnegative. Default: None.
-func OptimizeMinimizeTol(v float64) Option {
-	return With("tol", Float(v))
-}
+func OptimizeMinimizeTol(v float64) Option { return With("tol", Float(v)) }
 
 // OptimizeMinimizeTolNone sets tol to None.
-func OptimizeMinimizeTolNone() Option {
-	return With("tol", None())
-}
+func OptimizeMinimizeTolNone() Option { return With("tol", None()) }
 
 // OptimizeMinimizeOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options (L-BFGS-B: maxcor, ftol, gtol, maxiter, maxls, disp; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, initial_simplex, disp). Default: None.
-func OptimizeMinimizeOptions(v Value) Option {
-	return With("options", v)
-}
+func OptimizeMinimizeOptions(v Value) Option { return With("options", v) }
 
 // OptimizeMinimizeUserObjective sets user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself. Default: None.
-func OptimizeMinimizeUserObjective(v Estimator) Option {
-	return With("user_objective", Nested(v))
-}
+func OptimizeMinimizeUserObjective(v Estimator) Option { return With("user_objective", Nested(v)) }
 
 // OptimizeMinimizeUserObjectiveNone sets user_objective to None.
-func OptimizeMinimizeUserObjectiveNone() Option {
-	return With("user_objective", None())
-}
+func OptimizeMinimizeUserObjectiveNone() Option { return With("user_objective", None()) }
 
 // OptimizeMinimizeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func OptimizeMinimizeNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func OptimizeMinimizeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // OptimizeMinimizeNumericModeNone sets numeric_mode to None.
-func OptimizeMinimizeNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func OptimizeMinimizeNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // OptimizeMinimizeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func OptimizeMinimizeDevice(v string) Option {
-	return With("device", Str(v))
-}
+func OptimizeMinimizeDevice(v string) Option { return With("device", Str(v)) }
 
 // OptimizeMinimizeDeviceNone sets device to None.
-func OptimizeMinimizeDeviceNone() Option {
-	return With("device", None())
-}
+func OptimizeMinimizeDeviceNone() Option { return With("device", None()) }
 
 var fnParallelClassicalFitLogistic = &function{path: "parallel_classical.fit_logistic"}
 
@@ -14220,9 +10278,7 @@ func ParallelClassicalFitLogisticEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitLogisticDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitLogisticDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitLogisticDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalFitExponentialSmoothing = &function{path: "parallel_classical.fit_exponential_smoothing"}
 
@@ -14239,9 +10295,7 @@ func ParallelClassicalFitExponentialSmoothingEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitExponentialSmoothingDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices (logical workers on the CPU library). Default: (0).
-func ParallelClassicalFitExponentialSmoothingDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitExponentialSmoothingDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalFitExponentialSmoothingSeriesPerShard sets series_per_shard: Number of series fitted by each device task. Default: 1.
 func ParallelClassicalFitExponentialSmoothingSeriesPerShard(v int64) Option {
@@ -14264,9 +10318,7 @@ func ParallelClassicalFitGramEstimatorEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitGramEstimatorDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitGramEstimatorDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitGramEstimatorDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalFitArima = &function{path: "parallel_classical.fit_arima"}
 
@@ -14279,14 +10331,10 @@ func ParallelClassicalFitArima(y Array, opts ...Option) (Outputs, error) {
 }
 
 // ParallelClassicalFitArimaEstimator sets estimator: An unfitted ARIMA state. Required.
-func ParallelClassicalFitArimaEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func ParallelClassicalFitArimaEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // ParallelClassicalFitArimaDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices (logical workers on the CPU library). Default: (0).
-func ParallelClassicalFitArimaDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitArimaDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalFitArimaSeriesPerShard sets series_per_shard: Number of series fitted by each device task. Default: 1.
 func ParallelClassicalFitArimaSeriesPerShard(v int64) Option {
@@ -14299,9 +10347,7 @@ func ParallelClassicalFitArimaExog(v *Matrix[float64]) Option {
 }
 
 // ParallelClassicalFitArimaExogNone sets exog to None.
-func ParallelClassicalFitArimaExogNone() Option {
-	return With("exog", None())
-}
+func ParallelClassicalFitArimaExogNone() Option { return With("exog", None()) }
 
 var fnParallelClassicalFitKmeans = &function{path: "parallel_classical.fit_kmeans"}
 
@@ -14314,14 +10360,10 @@ func ParallelClassicalFitKmeans(x Array, sampleWeight Array, opts ...Option) (Ou
 }
 
 // ParallelClassicalFitKmeansEstimator sets estimator: An unfitted KMeans state. Required.
-func ParallelClassicalFitKmeansEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func ParallelClassicalFitKmeansEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // ParallelClassicalFitKmeansDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitKmeansDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitKmeansDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalFitCoordinateDescent = &function{path: "parallel_classical.fit_coordinate_descent"}
 
@@ -14339,9 +10381,7 @@ func ParallelClassicalFitCoordinateDescentEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitCoordinateDescentDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitCoordinateDescentDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitCoordinateDescentDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalFitSvm = &function{path: "parallel_classical.fit_svm"}
 
@@ -14354,14 +10394,10 @@ func ParallelClassicalFitSvm(x Array, y Array, sampleWeight Array, opts ...Optio
 }
 
 // ParallelClassicalFitSvmEstimator sets estimator: An unfitted SVC or SVR state. Required.
-func ParallelClassicalFitSvmEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func ParallelClassicalFitSvmEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // ParallelClassicalFitSvmDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitSvmDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitSvmDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalPredictSvm = &function{path: "parallel_classical.predict_svm"}
 
@@ -14379,14 +10415,10 @@ func ParallelClassicalPredictSvmEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalPredictSvmDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalPredictSvmDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalPredictSvmDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalPredictSvmMethod sets method: 'predict' or 'decision_function' (SVC only). One of 'predict', 'decision_function'. Default: 'predict'.
-func ParallelClassicalPredictSvmMethod(v string) Option {
-	return With("method", Str(v))
-}
+func ParallelClassicalPredictSvmMethod(v string) Option { return With("method", Str(v)) }
 
 var fnParallelClassicalFitGaussianProcess = &function{path: "parallel_classical.fit_gaussian_process"}
 
@@ -14404,9 +10436,7 @@ func ParallelClassicalFitGaussianProcessEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitGaussianProcessDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitGaussianProcessDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitGaussianProcessDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalPredictGaussianProcess = &function{path: "parallel_classical.predict_gaussian_process"}
 
@@ -14424,9 +10454,7 @@ func ParallelClassicalPredictGaussianProcessEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalPredictGaussianProcessDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalPredictGaussianProcessDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalPredictGaussianProcessDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalPredictGaussianProcessReturnStd sets return_std: Also return the predictive standard deviation. Default: False.
 func ParallelClassicalPredictGaussianProcessReturnStd(v bool) Option {
@@ -14444,14 +10472,10 @@ func ParallelClassicalFitDbscan(x Array, sampleWeight Array, opts ...Option) (Ou
 }
 
 // ParallelClassicalFitDbscanEstimator sets estimator: An unfitted DBSCAN state. Required.
-func ParallelClassicalFitDbscanEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func ParallelClassicalFitDbscanEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // ParallelClassicalFitDbscanDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitDbscanDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitDbscanDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalFitGaussianMixture = &function{path: "parallel_classical.fit_gaussian_mixture"}
 
@@ -14469,9 +10493,7 @@ func ParallelClassicalFitGaussianMixtureEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitGaussianMixtureDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitGaussianMixtureDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitGaussianMixtureDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalPredictGaussianMixture = &function{path: "parallel_classical.predict_gaussian_mixture"}
 
@@ -14489,9 +10511,7 @@ func ParallelClassicalPredictGaussianMixtureEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalPredictGaussianMixtureDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalPredictGaussianMixtureDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalPredictGaussianMixtureDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalPredictGaussianMixtureMethod sets method: 'predict', 'predict_proba' or 'score_samples'. One of 'predict', 'predict_proba', 'score_samples'. Default: 'predict'.
 func ParallelClassicalPredictGaussianMixtureMethod(v string) Option {
@@ -14511,19 +10531,13 @@ func ParallelClassicalBootstrap(data []Array, opts ...Option) (Outputs, error) {
 }
 
 // ParallelClassicalBootstrapDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalBootstrapDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalBootstrapDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalBootstrapStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code. One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'mean'.
-func ParallelClassicalBootstrapStatistic(v Value) Option {
-	return With("statistic", v)
-}
+func ParallelClassicalBootstrapStatistic(v Value) Option { return With("statistic", v) }
 
 // ParallelClassicalBootstrapNResamples sets n_resamples: Number of bootstrap replicates. Default: 9999.
-func ParallelClassicalBootstrapNResamples(v int64) Option {
-	return With("n_resamples", Int(v))
-}
+func ParallelClassicalBootstrapNResamples(v int64) Option { return With("n_resamples", Int(v)) }
 
 // ParallelClassicalBootstrapConfidenceLevel sets confidence_level (float|int: give a Value, such as Int, Float, Str, Dict or None): Confidence level of the interval, in (0, 1). Default: 0.95.
 func ParallelClassicalBootstrapConfidenceLevel(v Value) Option {
@@ -14531,44 +10545,28 @@ func ParallelClassicalBootstrapConfidenceLevel(v Value) Option {
 }
 
 // ParallelClassicalBootstrapMethod sets method (str|int: give a Value, such as Int, Float, Str, Dict or None): 'percentile', 'basic' or 'BCa' (case-insensitive), or its code. One of 'percentile', 'basic', 'bca'. Default: 'percentile'.
-func ParallelClassicalBootstrapMethod(v Value) Option {
-	return With("method", v)
-}
+func ParallelClassicalBootstrapMethod(v Value) Option { return With("method", v) }
 
 // ParallelClassicalBootstrapAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): 'two-sided', 'less' or 'greater', or its code. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func ParallelClassicalBootstrapAlternative(v Value) Option {
-	return With("alternative", v)
-}
+func ParallelClassicalBootstrapAlternative(v Value) Option { return With("alternative", v) }
 
 // ParallelClassicalBootstrapRandomState sets random_state: Seed of the replicate stream. Default: 0.
-func ParallelClassicalBootstrapRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ParallelClassicalBootstrapRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ParallelClassicalBootstrapQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise. Default: 0.5.
-func ParallelClassicalBootstrapQOrProp(v Value) Option {
-	return With("q_or_prop", v)
-}
+func ParallelClassicalBootstrapQOrProp(v Value) Option { return With("q_or_prop", v) }
 
 // ParallelClassicalBootstrapRFirst sets r_first: Index of the first replicate. Default: 0.
-func ParallelClassicalBootstrapRFirst(v int64) Option {
-	return With("r_first", Int(v))
-}
+func ParallelClassicalBootstrapRFirst(v int64) Option { return With("r_first", Int(v)) }
 
 // ParallelClassicalBootstrapNumericMode sets numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. One of 'identical', 'fast'. Default: None.
-func ParallelClassicalBootstrapNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ParallelClassicalBootstrapNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ParallelClassicalBootstrapNumericModeNone sets numeric_mode to None.
-func ParallelClassicalBootstrapNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ParallelClassicalBootstrapNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ParallelClassicalBootstrapPaired sets paired: False with two arrays in data runs the unpaired bootstrap. Default: True.
-func ParallelClassicalBootstrapPaired(v bool) Option {
-	return With("paired", Bool(v))
-}
+func ParallelClassicalBootstrapPaired(v bool) Option { return With("paired", Bool(v)) }
 
 var fnParallelClassicalPermutationTest = &function{path: "parallel_classical.permutation_test"}
 
@@ -14581,14 +10579,10 @@ func ParallelClassicalPermutationTest(x Array, y Array, opts ...Option) (Outputs
 }
 
 // ParallelClassicalPermutationTestDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalPermutationTestDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalPermutationTestDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalPermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code. One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'diff_means'.
-func ParallelClassicalPermutationTestStatistic(v Value) Option {
-	return With("statistic", v)
-}
+func ParallelClassicalPermutationTestStatistic(v Value) Option { return With("statistic", v) }
 
 // ParallelClassicalPermutationTestNResamples sets n_resamples: Number of permutations. Default: 9999.
 func ParallelClassicalPermutationTestNResamples(v int64) Option {
@@ -14596,9 +10590,7 @@ func ParallelClassicalPermutationTestNResamples(v int64) Option {
 }
 
 // ParallelClassicalPermutationTestAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): The alternative hypothesis. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func ParallelClassicalPermutationTestAlternative(v Value) Option {
-	return With("alternative", v)
-}
+func ParallelClassicalPermutationTestAlternative(v Value) Option { return With("alternative", v) }
 
 // ParallelClassicalPermutationTestRandomState sets random_state: Seed of the permutation stream. Default: 0.
 func ParallelClassicalPermutationTestRandomState(v int64) Option {
@@ -14606,9 +10598,7 @@ func ParallelClassicalPermutationTestRandomState(v int64) Option {
 }
 
 // ParallelClassicalPermutationTestRFirst sets r_first: Index of the first permutation. Default: 0.
-func ParallelClassicalPermutationTestRFirst(v int64) Option {
-	return With("r_first", Int(v))
-}
+func ParallelClassicalPermutationTestRFirst(v int64) Option { return With("r_first", Int(v)) }
 
 // ParallelClassicalPermutationTestNumericMode sets numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. One of 'identical', 'fast'. Default: None.
 func ParallelClassicalPermutationTestNumericMode(v string) Option {
@@ -14635,19 +10625,13 @@ func ParallelClassicalMonteCarloIntegrate(opts ...Option) (Outputs, error) {
 }
 
 // ParallelClassicalMonteCarloIntegrateIntegrand sets integrand (str|int: give a Value, such as Int, Float, Str, Dict or None): 'const', 'sum' or 'product', or its code. One of 'const', 'sum', 'product'. Required.
-func ParallelClassicalMonteCarloIntegrateIntegrand(v Value) Option {
-	return With("integrand", v)
-}
+func ParallelClassicalMonteCarloIntegrateIntegrand(v Value) Option { return With("integrand", v) }
 
 // ParallelClassicalMonteCarloIntegrateLower sets lower (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Lower corner of the box, 2 values. Required.
-func ParallelClassicalMonteCarloIntegrateLower(v Value) Option {
-	return With("lower", v)
-}
+func ParallelClassicalMonteCarloIntegrateLower(v Value) Option { return With("lower", v) }
 
 // ParallelClassicalMonteCarloIntegrateUpper sets upper (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Upper corner of the box, 2 values. Required.
-func ParallelClassicalMonteCarloIntegrateUpper(v Value) Option {
-	return With("upper", v)
-}
+func ParallelClassicalMonteCarloIntegrateUpper(v Value) Option { return With("upper", v) }
 
 // ParallelClassicalMonteCarloIntegrateNSamples sets n_samples: Number of uniform draws. Required.
 func ParallelClassicalMonteCarloIntegrateNSamples(v int64) Option {
@@ -14655,9 +10639,7 @@ func ParallelClassicalMonteCarloIntegrateNSamples(v int64) Option {
 }
 
 // ParallelClassicalMonteCarloIntegrateDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalMonteCarloIntegrateDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalMonteCarloIntegrateDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalMonteCarloIntegrateRandomState sets random_state: Seed of the draw stream. Default: 0.
 func ParallelClassicalMonteCarloIntegrateRandomState(v int64) Option {
@@ -14665,9 +10647,7 @@ func ParallelClassicalMonteCarloIntegrateRandomState(v int64) Option {
 }
 
 // ParallelClassicalMonteCarloIntegrateIFirst sets i_first: Index of the first draw. Default: 0.
-func ParallelClassicalMonteCarloIntegrateIFirst(v int64) Option {
-	return With("i_first", Int(v))
-}
+func ParallelClassicalMonteCarloIntegrateIFirst(v int64) Option { return With("i_first", Int(v)) }
 
 // ParallelClassicalMonteCarloIntegrateNumericMode sets numeric_mode: None, or the library's own mode: 'identical' in the identical library, 'fast' in the fast library. One of 'identical', 'fast'. Default: None.
 func ParallelClassicalMonteCarloIntegrateNumericMode(v string) Option {
@@ -14695,9 +10675,7 @@ func ParallelClassicalFitHdbscanEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitHdbscanDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitHdbscanDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitHdbscanDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalFitCholesky = &function{path: "parallel_classical.fit_cholesky"}
 
@@ -14715,9 +10693,7 @@ func ParallelClassicalFitCholeskyEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitCholeskyDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitCholeskyDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitCholeskyDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalSolveCholesky = &function{path: "parallel_classical.solve_cholesky"}
 
@@ -14735,9 +10711,7 @@ func ParallelClassicalSolveCholeskyEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalSolveCholeskyDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalSolveCholeskyDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalSolveCholeskyDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalFitKernelMethod = &function{path: "parallel_classical.fit_kernel_method"}
 
@@ -14755,9 +10729,7 @@ func ParallelClassicalFitKernelMethodEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalFitKernelMethodDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalFitKernelMethodDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalFitKernelMethodDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalApplyKernelMethod = &function{path: "parallel_classical.apply_kernel_method"}
 
@@ -14775,9 +10747,7 @@ func ParallelClassicalApplyKernelMethodEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalApplyKernelMethodDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices, the first the root. Default: (0).
-func ParallelClassicalApplyKernelMethodDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalApplyKernelMethodDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelClassicalTransformRbfSampler = &function{path: "parallel_classical.transform_rbf_sampler"}
 
@@ -14795,9 +10765,7 @@ func ParallelClassicalTransformRbfSamplerEstimator(v Estimator) Option {
 }
 
 // ParallelClassicalTransformRbfSamplerDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices (logical workers on the CPU library). Default: (0).
-func ParallelClassicalTransformRbfSamplerDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelClassicalTransformRbfSamplerDevices(v Value) Option { return With("devices", v) }
 
 // ParallelClassicalTransformRbfSamplerRowsPerShard sets rows_per_shard: Number of rows in each block. Default: 4096.
 func ParallelClassicalTransformRbfSamplerRowsPerShard(v int64) Option {
@@ -14828,9 +10796,7 @@ func ParallelEnsembleFitBoostingEstimator(v Estimator) Option {
 }
 
 // ParallelEnsembleFitBoostingDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices of this library's column (a Metal library takes (0,) only). Default: (0).
-func ParallelEnsembleFitBoostingDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelEnsembleFitBoostingDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelEnsembleFitForest = &function{path: "parallel_ensemble.fit_forest"}
 
@@ -14843,14 +10809,10 @@ func ParallelEnsembleFitForest(x Array, y Array, opts ...Option) (Outputs, error
 }
 
 // ParallelEnsembleFitForestEstimator sets estimator: An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made by name (its state handle). Required.
-func ParallelEnsembleFitForestEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func ParallelEnsembleFitForestEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // ParallelEnsembleFitForestDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices: range r of the trees runs on device r mod len(devices) (the CPU library runs each on a host worker). Default: (0).
-func ParallelEnsembleFitForestDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelEnsembleFitForestDevices(v Value) Option { return With("devices", v) }
 
 // ParallelEnsembleFitForestTreesPerShard sets trees_per_shard: Number of trees in each range. Default: 1.
 func ParallelEnsembleFitForestTreesPerShard(v int64) Option {
@@ -14873,9 +10835,7 @@ func ParallelEnsembleFitIsolationForestEstimator(v Estimator) Option {
 }
 
 // ParallelEnsembleFitIsolationForestDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices of this library's column. Default: (0).
-func ParallelEnsembleFitIsolationForestDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelEnsembleFitIsolationForestDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelEnsembleScoreIsolationForest = &function{path: "parallel_ensemble.score_isolation_forest"}
 
@@ -14893,14 +10853,10 @@ func ParallelEnsembleScoreIsolationForestEstimator(v Estimator) Option {
 }
 
 // ParallelEnsembleScoreIsolationForestDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices of this library's column. Default: (0).
-func ParallelEnsembleScoreIsolationForestDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelEnsembleScoreIsolationForestDevices(v Value) Option { return With("devices", v) }
 
 // ParallelEnsembleScoreIsolationForestMethod sets method: The estimator method to run: 'score_samples', 'decision_function' or 'predict'. One of 'score_samples', 'decision_function', 'predict'. Default: 'score_samples'.
-func ParallelEnsembleScoreIsolationForestMethod(v string) Option {
-	return With("method", Str(v))
-}
+func ParallelEnsembleScoreIsolationForestMethod(v string) Option { return With("method", Str(v)) }
 
 var fnParallelEnsembleFitOrderedRmse = &function{path: "parallel_ensemble.fit_ordered_rmse"}
 
@@ -14918,9 +10874,7 @@ func ParallelEnsembleFitOrderedRmseEstimator(v Estimator) Option {
 }
 
 // ParallelEnsembleFitOrderedRmseDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices of this library's column. Default: (0).
-func ParallelEnsembleFitOrderedRmseDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelEnsembleFitOrderedRmseDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelEnsembleFitFeatureFreq = &function{path: "parallel_ensemble.fit_feature_freq"}
 
@@ -14938,9 +10892,7 @@ func ParallelEnsembleFitFeatureFreqEstimator(v Estimator) Option {
 }
 
 // ParallelEnsembleFitFeatureFreqDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices of this library's column. Default: (0).
-func ParallelEnsembleFitFeatureFreqDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelEnsembleFitFeatureFreqDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelForecastingPredictArima = &function{path: "parallel_forecasting.predict_arima"}
 
@@ -14958,24 +10910,16 @@ func ParallelForecastingPredictArimaEstimator(v Estimator) Option {
 }
 
 // ParallelForecastingPredictArimaStart sets start: First index to predict (int(start)). Default: 0.
-func ParallelForecastingPredictArimaStart(v int64) Option {
-	return With("start", Int(v))
-}
+func ParallelForecastingPredictArimaStart(v int64) Option { return With("start", Int(v)) }
 
 // ParallelForecastingPredictArimaEnd sets end: Index to stop before; None means the fitted length. Must be greater than start. Default: None.
-func ParallelForecastingPredictArimaEnd(v int64) Option {
-	return With("end", Int(v))
-}
+func ParallelForecastingPredictArimaEnd(v int64) Option { return With("end", Int(v)) }
 
 // ParallelForecastingPredictArimaEndNone sets end to None.
-func ParallelForecastingPredictArimaEndNone() Option {
-	return With("end", None())
-}
+func ParallelForecastingPredictArimaEndNone() Option { return With("end", None()) }
 
 // ParallelForecastingPredictArimaDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices of this library's column. Default: (0).
-func ParallelForecastingPredictArimaDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelForecastingPredictArimaDevices(v Value) Option { return With("devices", v) }
 
 // ParallelForecastingPredictArimaSeriesPerShard sets series_per_shard: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`. Default: 1.
 func ParallelForecastingPredictArimaSeriesPerShard(v int64) Option {
@@ -14998,14 +10942,10 @@ func ParallelForecastingForecastArimaEstimator(v Estimator) Option {
 }
 
 // ParallelForecastingForecastArimaSteps sets steps: Forecast horizon, at least 1 (int(steps)). Required.
-func ParallelForecastingForecastArimaSteps(v int64) Option {
-	return With("steps", Int(v))
-}
+func ParallelForecastingForecastArimaSteps(v int64) Option { return With("steps", Int(v)) }
 
 // ParallelForecastingForecastArimaDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices of this library's column. Default: (0).
-func ParallelForecastingForecastArimaDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelForecastingForecastArimaDevices(v Value) Option { return With("devices", v) }
 
 // ParallelForecastingForecastArimaSeriesPerShard sets series_per_shard: Series per shard: the batch is cut into ranges of this many series, each range run on a device of `devices`. Default: 1.
 func ParallelForecastingForecastArimaSeriesPerShard(v int64) Option {
@@ -15071,9 +11011,7 @@ func ParallelForecastingForecastExponentialSmoothingEstimator(v Estimator) Optio
 }
 
 // ParallelForecastingForecastExponentialSmoothingH sets h: Forecast horizon, greater than 0. Default: 1.
-func ParallelForecastingForecastExponentialSmoothingH(v int64) Option {
-	return With("h", Int(v))
-}
+func ParallelForecastingForecastExponentialSmoothingH(v int64) Option { return With("h", Int(v)) }
 
 // ParallelForecastingForecastExponentialSmoothingIndex sets index: Return only this series (an index of the fitted batch). Default: None.
 func ParallelForecastingForecastExponentialSmoothingIndex(v int64) Option {
@@ -15151,14 +11089,10 @@ func ParallelGraphFitGraph(x Array, opts ...Option) (Outputs, error) {
 }
 
 // ParallelGraphFitGraphEstimator sets estimator: An unfitted AgglomerativeClustering, SpectralClustering or UMAP (its state handle). Required.
-func ParallelGraphFitGraphEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func ParallelGraphFitGraphEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // ParallelGraphFitGraphDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices of this library's column. Default: (0).
-func ParallelGraphFitGraphDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelGraphFitGraphDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelGraphTransformUmap = &function{path: "parallel_graph.transform_umap"}
 
@@ -15171,14 +11105,10 @@ func ParallelGraphTransformUmap(x Array, opts ...Option) (Outputs, error) {
 }
 
 // ParallelGraphTransformUmapEstimator sets estimator: A fitted UMAP (its state handle). Required.
-func ParallelGraphTransformUmapEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func ParallelGraphTransformUmapEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // ParallelGraphTransformUmapDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct GPU indices of this library's column. Default: (0).
-func ParallelGraphTransformUmapDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelGraphTransformUmapDevices(v Value) Option { return With("devices", v) }
 
 var fnParallelModelSelectionCrossValScore = &function{path: "parallel_model_selection.cross_val_score"}
 
@@ -15196,24 +11126,16 @@ func ParallelModelSelectionCrossValScoreEstimator(v Estimator) Option {
 }
 
 // ParallelModelSelectionCrossValScoreDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices (or (0,) on Metal); on the CPU library each index is an independent host worker. Required.
-func ParallelModelSelectionCrossValScoreDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelModelSelectionCrossValScoreDevices(v Value) Option { return With("devices", v) }
 
 // ParallelModelSelectionCrossValScoreCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (five folds), an int, or a splitter (its state handle). Precomputed folds have no value form in the C library. Default: None.
-func ParallelModelSelectionCrossValScoreCv(v Value) Option {
-	return With("cv", v)
-}
+func ParallelModelSelectionCrossValScoreCv(v Value) Option { return With("cv", v) }
 
 // ParallelModelSelectionCrossValScoreScoring sets scoring (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None (the estimator's own score), a scorer name, or a make_scorer specification (a state handle): each fold scored by model_selection.cross_val_score's fold scoring on its device. Default: None.
-func ParallelModelSelectionCrossValScoreScoring(v Value) Option {
-	return With("scoring", v)
-}
+func ParallelModelSelectionCrossValScoreScoring(v Value) Option { return With("scoring", v) }
 
 // ParallelModelSelectionCrossValScoreErrorScore sets error_score (str|float|int|bool: give a Value, such as Int, Float, Str, Dict or None): 'raise' raises a failed fit or score; a number is the score of a fold whose fit or score failed (with scikit-learn's warnings); when every fit fails a ValueError is raised. One of 'raise'. Default: 'raise'.
-func ParallelModelSelectionCrossValScoreErrorScore(v Value) Option {
-	return With("error_score", v)
-}
+func ParallelModelSelectionCrossValScoreErrorScore(v Value) Option { return With("error_score", v) }
 
 var fnParallelPreprocessingFitScaler = &function{path: "parallel_preprocessing.fit_scaler"}
 
@@ -15231,9 +11153,7 @@ func ParallelPreprocessingFitScalerEstimator(v Estimator) Option {
 }
 
 // ParallelPreprocessingFitScalerDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices: column block r on device r mod len(devices) (the CPU library runs each on a host worker). Default: (0).
-func ParallelPreprocessingFitScalerDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelPreprocessingFitScalerDevices(v Value) Option { return With("devices", v) }
 
 // ParallelPreprocessingFitScalerColumnsPerShard sets columns_per_shard: Number of columns in each block. Default: 16.
 func ParallelPreprocessingFitScalerColumnsPerShard(v int64) Option {
@@ -15256,9 +11176,7 @@ func ParallelPreprocessingTransformScalerEstimator(v Estimator) Option {
 }
 
 // ParallelPreprocessingTransformScalerDevices sets devices (list|tuple: give a Value, such as Int, Float, Str, Dict or None): Distinct device indices: row block r on device r mod len(devices). Default: (0).
-func ParallelPreprocessingTransformScalerDevices(v Value) Option {
-	return With("devices", v)
-}
+func ParallelPreprocessingTransformScalerDevices(v Value) Option { return With("devices", v) }
 
 // ParallelPreprocessingTransformScalerColumnsPerShard sets columns_per_shard: Accepted for compatibility; the work is split by rows, and every element's answer is the same either way. Default: 16.
 func ParallelPreprocessingTransformScalerColumnsPerShard(v int64) Option {
@@ -15266,9 +11184,7 @@ func ParallelPreprocessingTransformScalerColumnsPerShard(v int64) Option {
 }
 
 // ParallelPreprocessingTransformScalerInverse sets inverse: Run inverse_transform instead of transform. Default: False.
-func ParallelPreprocessingTransformScalerInverse(v bool) Option {
-	return With("inverse", Bool(v))
-}
+func ParallelPreprocessingTransformScalerInverse(v bool) Option { return With("inverse", Bool(v)) }
 
 var fnParallelTrainingOrderedSumGradients = &function{path: "parallel_training.ordered_sum_gradients", forms: []outputForm{{name: "total", nested: true}}}
 
@@ -15283,14 +11199,10 @@ func ParallelTrainingOrderedSumGradients(parts []Array, opts ...Option) (Outputs
 }
 
 // ParallelTrainingOrderedSumGradientsDevice sets device: Where the computation runs: None uses this library's column; every column returns the same bits. One of 'gpu', 'cpu'. Default: None.
-func ParallelTrainingOrderedSumGradientsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ParallelTrainingOrderedSumGradientsDevice(v string) Option { return With("device", Str(v)) }
 
 // ParallelTrainingOrderedSumGradientsDeviceNone sets device to None.
-func ParallelTrainingOrderedSumGradientsDeviceNone() Option {
-	return With("device", None())
-}
+func ParallelTrainingOrderedSumGradientsDeviceNone() Option { return With("device", None()) }
 
 // ParallelTrainingOrderedSumGradientsShardTensors sets shard_tensors: The number of tensors of each shard, in order (they add up to the arrays in parts); None: every shard is one tensor. Default: None.
 func ParallelTrainingOrderedSumGradientsShardTensors(v ...float64) Option {
@@ -15313,54 +11225,34 @@ func PdeHeat(u0 Array, opts ...Option) (Outputs, error) {
 }
 
 // PdeHeatDiffusivity sets diffusivity: The diffusivity, finite and >= 0. Required.
-func PdeHeatDiffusivity(v float64) Option {
-	return With("diffusivity", Float(v))
-}
+func PdeHeatDiffusivity(v float64) Option { return With("diffusivity", Float(v)) }
 
 // PdeHeatDt sets dt: The time step, finite and > 0. Required.
-func PdeHeatDt(v float64) Option {
-	return With("dt", Float(v))
-}
+func PdeHeatDt(v float64) Option { return With("dt", Float(v)) }
 
 // PdeHeatSteps sets steps: The number of time steps, >= 0. Required.
-func PdeHeatSteps(v int64) Option {
-	return With("steps", Int(v))
-}
+func PdeHeatSteps(v int64) Option { return With("steps", Int(v)) }
 
 // PdeHeatDx sets dx (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The grid spacing: one number, or one per axis (each finite and > 0). Default: 1.0.
-func PdeHeatDx(v Value) Option {
-	return With("dx", v)
-}
+func PdeHeatDx(v Value) Option { return With("dx", v) }
 
 // PdeHeatBc sets bc: The boundary condition: 'periodic', 'dirichlet' or 'neumann'. Default: 'periodic'.
-func PdeHeatBc(v string) Option {
-	return With("bc", Str(v))
-}
+func PdeHeatBc(v string) Option { return With("bc", Str(v)) }
 
 // PdeHeatBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
-func PdeHeatBcValue(v float64) Option {
-	return With("bc_value", Float(v))
-}
+func PdeHeatBcValue(v float64) Option { return With("bc_value", Float(v)) }
 
 // PdeHeatMethod sets method: The time scheme: 'explicit', 'jacobi' or 'cg'. Default: 'explicit'.
-func PdeHeatMethod(v string) Option {
-	return With("method", Str(v))
-}
+func PdeHeatMethod(v string) Option { return With("method", Str(v)) }
 
 // PdeHeatIterations sets iterations: The implicit methods' iterations per step, >= 1. Default: 20.
-func PdeHeatIterations(v int64) Option {
-	return With("iterations", Int(v))
-}
+func PdeHeatIterations(v int64) Option { return With("iterations", Int(v)) }
 
 // PdeHeatDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PdeHeatDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PdeHeatDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeHeatDeviceNone sets device to None.
-func PdeHeatDeviceNone() Option {
-	return With("device", None())
-}
+func PdeHeatDeviceNone() Option { return With("device", None()) }
 
 var fnPdeAdvection = &function{path: "pde.advection"}
 
@@ -15373,49 +11265,31 @@ func PdeAdvection(u0 Array, opts ...Option) (Outputs, error) {
 }
 
 // PdeAdvectionVelocity sets velocity (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The velocity: one number for every axis, or one per axis (finite). Required.
-func PdeAdvectionVelocity(v Value) Option {
-	return With("velocity", v)
-}
+func PdeAdvectionVelocity(v Value) Option { return With("velocity", v) }
 
 // PdeAdvectionDt sets dt: The time step, finite and > 0. Required.
-func PdeAdvectionDt(v float64) Option {
-	return With("dt", Float(v))
-}
+func PdeAdvectionDt(v float64) Option { return With("dt", Float(v)) }
 
 // PdeAdvectionSteps sets steps: The number of time steps, >= 0. Required.
-func PdeAdvectionSteps(v int64) Option {
-	return With("steps", Int(v))
-}
+func PdeAdvectionSteps(v int64) Option { return With("steps", Int(v)) }
 
 // PdeAdvectionDx sets dx (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The grid spacing: one number, or one per axis (each finite and > 0). Default: 1.0.
-func PdeAdvectionDx(v Value) Option {
-	return With("dx", v)
-}
+func PdeAdvectionDx(v Value) Option { return With("dx", v) }
 
 // PdeAdvectionBc sets bc: 'periodic', 'dirichlet' or 'neumann'. Default: 'periodic'.
-func PdeAdvectionBc(v string) Option {
-	return With("bc", Str(v))
-}
+func PdeAdvectionBc(v string) Option { return With("bc", Str(v)) }
 
 // PdeAdvectionBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
-func PdeAdvectionBcValue(v float64) Option {
-	return With("bc_value", Float(v))
-}
+func PdeAdvectionBcValue(v float64) Option { return With("bc_value", Float(v)) }
 
 // PdeAdvectionScheme sets scheme: The scheme: 'upwind' or 'lax-wendroff'. Default: 'upwind'.
-func PdeAdvectionScheme(v string) Option {
-	return With("scheme", Str(v))
-}
+func PdeAdvectionScheme(v string) Option { return With("scheme", Str(v)) }
 
 // PdeAdvectionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PdeAdvectionDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PdeAdvectionDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeAdvectionDeviceNone sets device to None.
-func PdeAdvectionDeviceNone() Option {
-	return With("device", None())
-}
+func PdeAdvectionDeviceNone() Option { return With("device", None()) }
 
 var fnPdeWave = &function{path: "pde.wave"}
 
@@ -15428,44 +11302,28 @@ func PdeWave(u0 Array, v0 Array, opts ...Option) (Outputs, error) {
 }
 
 // PdeWaveSpeed sets speed: The wave speed, finite and >= 0. Required.
-func PdeWaveSpeed(v float64) Option {
-	return With("speed", Float(v))
-}
+func PdeWaveSpeed(v float64) Option { return With("speed", Float(v)) }
 
 // PdeWaveDt sets dt: The time step, finite and > 0. Required.
-func PdeWaveDt(v float64) Option {
-	return With("dt", Float(v))
-}
+func PdeWaveDt(v float64) Option { return With("dt", Float(v)) }
 
 // PdeWaveSteps sets steps: The number of time steps, >= 0. Required.
-func PdeWaveSteps(v int64) Option {
-	return With("steps", Int(v))
-}
+func PdeWaveSteps(v int64) Option { return With("steps", Int(v)) }
 
 // PdeWaveDx sets dx (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The grid spacing: one number, or one per axis (each finite and > 0). Default: 1.0.
-func PdeWaveDx(v Value) Option {
-	return With("dx", v)
-}
+func PdeWaveDx(v Value) Option { return With("dx", v) }
 
 // PdeWaveBc sets bc: 'periodic', 'dirichlet' or 'neumann'. Default: 'periodic'.
-func PdeWaveBc(v string) Option {
-	return With("bc", Str(v))
-}
+func PdeWaveBc(v string) Option { return With("bc", Str(v)) }
 
 // PdeWaveBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
-func PdeWaveBcValue(v float64) Option {
-	return With("bc_value", Float(v))
-}
+func PdeWaveBcValue(v float64) Option { return With("bc_value", Float(v)) }
 
 // PdeWaveDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PdeWaveDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PdeWaveDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeWaveDeviceNone sets device to None.
-func PdeWaveDeviceNone() Option {
-	return With("device", None())
-}
+func PdeWaveDeviceNone() Option { return With("device", None()) }
 
 var fnPdeShallowWater = &function{path: "pde.shallow_water"}
 
@@ -15478,54 +11336,34 @@ func PdeShallowWater(h Array, hu Array, hv Array, opts ...Option) (Outputs, erro
 }
 
 // PdeShallowWaterSteps sets steps: The number of time steps, >= 0. Required.
-func PdeShallowWaterSteps(v int64) Option {
-	return With("steps", Int(v))
-}
+func PdeShallowWaterSteps(v int64) Option { return With("steps", Int(v)) }
 
 // PdeShallowWaterDt sets dt: The fixed time step (> 0), or None for the adaptive step of cfl (float 1; int 35 is 1 when dt is not None: the schema's none_flag_word, from the value's kind). Default: None.
-func PdeShallowWaterDt(v float64) Option {
-	return With("dt", Float(v))
-}
+func PdeShallowWaterDt(v float64) Option { return With("dt", Float(v)) }
 
 // PdeShallowWaterDtNone sets dt to None.
-func PdeShallowWaterDtNone() Option {
-	return With("dt", None())
-}
+func PdeShallowWaterDtNone() Option { return With("dt", None()) }
 
 // PdeShallowWaterCfl sets cfl: The Courant number of the adaptive step, > 0. Default: 0.45.
-func PdeShallowWaterCfl(v float64) Option {
-	return With("cfl", Float(v))
-}
+func PdeShallowWaterCfl(v float64) Option { return With("cfl", Float(v)) }
 
 // PdeShallowWaterDx sets dx: The spacing along x, > 0. Default: 1.0.
-func PdeShallowWaterDx(v float64) Option {
-	return With("dx", Float(v))
-}
+func PdeShallowWaterDx(v float64) Option { return With("dx", Float(v)) }
 
 // PdeShallowWaterDy sets dy: The spacing along y, > 0. Default: 1.0.
-func PdeShallowWaterDy(v float64) Option {
-	return With("dy", Float(v))
-}
+func PdeShallowWaterDy(v float64) Option { return With("dy", Float(v)) }
 
 // PdeShallowWaterGrav sets grav: Gravity, > 0. Default: 9.81.
-func PdeShallowWaterGrav(v float64) Option {
-	return With("grav", Float(v))
-}
+func PdeShallowWaterGrav(v float64) Option { return With("grav", Float(v)) }
 
 // PdeShallowWaterBc sets bc: The boundary condition: 'periodic', 'wall' or 'extrap' (Clawpack's names). Default: 'periodic'.
-func PdeShallowWaterBc(v string) Option {
-	return With("bc", Str(v))
-}
+func PdeShallowWaterBc(v string) Option { return With("bc", Str(v)) }
 
 // PdeShallowWaterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PdeShallowWaterDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PdeShallowWaterDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeShallowWaterDeviceNone sets device to None.
-func PdeShallowWaterDeviceNone() Option {
-	return With("device", None())
-}
+func PdeShallowWaterDeviceNone() Option { return With("device", None()) }
 
 var fnPdeSpectralPoisson = &function{path: "pde.spectral_poisson"}
 
@@ -15538,19 +11376,13 @@ func PdeSpectralPoisson(f Array, opts ...Option) (Outputs, error) {
 }
 
 // PdeSpectralPoissonLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one per axis (each > 0). Default: 6.283185307179586.
-func PdeSpectralPoissonLength(v Value) Option {
-	return With("length", v)
-}
+func PdeSpectralPoissonLength(v Value) Option { return With("length", v) }
 
 // PdeSpectralPoissonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PdeSpectralPoissonDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PdeSpectralPoissonDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeSpectralPoissonDeviceNone sets device to None.
-func PdeSpectralPoissonDeviceNone() Option {
-	return With("device", None())
-}
+func PdeSpectralPoissonDeviceNone() Option { return With("device", None()) }
 
 var fnPdeSpectralHeat = &function{path: "pde.spectral_heat"}
 
@@ -15563,29 +11395,19 @@ func PdeSpectralHeat(u0 Array, opts ...Option) (Outputs, error) {
 }
 
 // PdeSpectralHeatDiffusivity sets diffusivity: The diffusivity, >= 0. Required.
-func PdeSpectralHeatDiffusivity(v float64) Option {
-	return With("diffusivity", Float(v))
-}
+func PdeSpectralHeatDiffusivity(v float64) Option { return With("diffusivity", Float(v)) }
 
 // PdeSpectralHeatT sets t: The time, >= 0. Required.
-func PdeSpectralHeatT(v float64) Option {
-	return With("t", Float(v))
-}
+func PdeSpectralHeatT(v float64) Option { return With("t", Float(v)) }
 
 // PdeSpectralHeatLength sets length (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The box's side: one number, or one per axis (each > 0). Default: 6.283185307179586.
-func PdeSpectralHeatLength(v Value) Option {
-	return With("length", v)
-}
+func PdeSpectralHeatLength(v Value) Option { return With("length", v) }
 
 // PdeSpectralHeatDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PdeSpectralHeatDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PdeSpectralHeatDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeSpectralHeatDeviceNone sets device to None.
-func PdeSpectralHeatDeviceNone() Option {
-	return With("device", None())
-}
+func PdeSpectralHeatDeviceNone() Option { return With("device", None()) }
 
 var fnPdeSpectralBurgers = &function{path: "pde.spectral_burgers"}
 
@@ -15598,34 +11420,22 @@ func PdeSpectralBurgers(u0 Array, opts ...Option) (Outputs, error) {
 }
 
 // PdeSpectralBurgersViscosity sets viscosity: The viscosity, >= 0. Required.
-func PdeSpectralBurgersViscosity(v float64) Option {
-	return With("viscosity", Float(v))
-}
+func PdeSpectralBurgersViscosity(v float64) Option { return With("viscosity", Float(v)) }
 
 // PdeSpectralBurgersDt sets dt: The time step, > 0. Required.
-func PdeSpectralBurgersDt(v float64) Option {
-	return With("dt", Float(v))
-}
+func PdeSpectralBurgersDt(v float64) Option { return With("dt", Float(v)) }
 
 // PdeSpectralBurgersSteps sets steps: The number of time steps, >= 0. Required.
-func PdeSpectralBurgersSteps(v int64) Option {
-	return With("steps", Int(v))
-}
+func PdeSpectralBurgersSteps(v int64) Option { return With("steps", Int(v)) }
 
 // PdeSpectralBurgersLength sets length: The period, > 0. Default: 6.283185307179586.
-func PdeSpectralBurgersLength(v float64) Option {
-	return With("length", Float(v))
-}
+func PdeSpectralBurgersLength(v float64) Option { return With("length", Float(v)) }
 
 // PdeSpectralBurgersDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PdeSpectralBurgersDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PdeSpectralBurgersDevice(v string) Option { return With("device", Str(v)) }
 
 // PdeSpectralBurgersDeviceNone sets device to None.
-func PdeSpectralBurgersDeviceNone() Option {
-	return With("device", None())
-}
+func PdeSpectralBurgersDeviceNone() Option { return With("device", None()) }
 
 var fnPharmacometricsSimulate = &function{path: "pharmacometrics.simulate"}
 
@@ -15638,99 +11448,61 @@ func PharmacometricsSimulate(time Array, amt Array, id Array, evid Array, cmt Ar
 }
 
 // PharmacometricsSimulateModel sets model: 'linear', 'three_compartment', 'three_compartment_oral', 'one_compartment', 'one_compartment_oral', 'two_compartment' or 'two_compartment_oral'. Default: 'linear'.
-func PharmacometricsSimulateModel(v string) Option {
-	return With("model", Str(v))
-}
+func PharmacometricsSimulateModel(v string) Option { return With("model", Str(v)) }
 
 // PharmacometricsSimulateRoute sets route: 'iv' or 'oral' (three-compartment models). Default: 'iv'.
-func PharmacometricsSimulateRoute(v string) Option {
-	return With("route", Str(v))
-}
+func PharmacometricsSimulateRoute(v string) Option { return With("route", Str(v)) }
 
 // PharmacometricsSimulateTerms sets terms: The terms' kinds as a TEXT list ('michaelis_menten', 'indirect_response', 'tmdd', 'zero_order', 'transit'), with term_shapes, term_indices and term_values; absent is Python's (). Default: None.
-func PharmacometricsSimulateTerms(v ...float64) Option {
-	return With("terms", Numbers(v...))
-}
+func PharmacometricsSimulateTerms(v ...float64) Option { return With("terms", Numbers(v...)) }
 
 // PharmacometricsSimulateMethod sets method: 'expm', 'RK45', 'BDF' or 'analytic'; None picks the model's method. Default: None.
-func PharmacometricsSimulateMethod(v string) Option {
-	return With("method", Str(v))
-}
+func PharmacometricsSimulateMethod(v string) Option { return With("method", Str(v)) }
 
 // PharmacometricsSimulateMethodNone sets method to None.
-func PharmacometricsSimulateMethodNone() Option {
-	return With("method", None())
-}
+func PharmacometricsSimulateMethodNone() Option { return With("method", None()) }
 
 // PharmacometricsSimulateRtol sets rtol: Relative tolerance, positive. Default: 0.001.
-func PharmacometricsSimulateRtol(v float64) Option {
-	return With("rtol", Float(v))
-}
+func PharmacometricsSimulateRtol(v float64) Option { return With("rtol", Float(v)) }
 
 // PharmacometricsSimulateAtol sets atol: Absolute tolerance, non-negative. Default: 1e-06.
-func PharmacometricsSimulateAtol(v float64) Option {
-	return With("atol", Float(v))
-}
+func PharmacometricsSimulateAtol(v float64) Option { return With("atol", Float(v)) }
 
 // PharmacometricsSimulateMaxStep sets max_step: The largest step, positive (Python's default float('inf')). Default: inf.
-func PharmacometricsSimulateMaxStep(v float64) Option {
-	return With("max_step", Float(v))
-}
+func PharmacometricsSimulateMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
 // PharmacometricsSimulateFirstStep sets first_step: The first step, positive; None lets the solver choose (float 4 its given word, from the value's kind). Default: None.
-func PharmacometricsSimulateFirstStep(v float64) Option {
-	return With("first_step", Float(v))
-}
+func PharmacometricsSimulateFirstStep(v float64) Option { return With("first_step", Float(v)) }
 
 // PharmacometricsSimulateFirstStepNone sets first_step to None.
-func PharmacometricsSimulateFirstStepNone() Option {
-	return With("first_step", None())
-}
+func PharmacometricsSimulateFirstStepNone() Option { return With("first_step", None()) }
 
 // PharmacometricsSimulateDenseOutput sets dense_output: Read as a truth value. Default: True.
-func PharmacometricsSimulateDenseOutput(v bool) Option {
-	return With("dense_output", Bool(v))
-}
+func PharmacometricsSimulateDenseOutput(v bool) Option { return With("dense_output", Bool(v)) }
 
 // PharmacometricsSimulateMaxSteps sets max_steps: The most integration steps, positive. Default: 100000.
-func PharmacometricsSimulateMaxSteps(v int64) Option {
-	return With("max_steps", Int(v))
-}
+func PharmacometricsSimulateMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
 
 // PharmacometricsSimulateSsRtol sets ss_rtol: Steady-state relative tolerance. Default: 1e-06.
-func PharmacometricsSimulateSsRtol(v float64) Option {
-	return With("ss_rtol", Float(v))
-}
+func PharmacometricsSimulateSsRtol(v float64) Option { return With("ss_rtol", Float(v)) }
 
 // PharmacometricsSimulateSsAtol sets ss_atol: Steady-state absolute tolerance. Default: 1e-09.
-func PharmacometricsSimulateSsAtol(v float64) Option {
-	return With("ss_atol", Float(v))
-}
+func PharmacometricsSimulateSsAtol(v float64) Option { return With("ss_atol", Float(v)) }
 
 // PharmacometricsSimulateMaxSsIter sets max_ss_iter: The most dosing intervals to reach steady state, positive. Default: 1000.
-func PharmacometricsSimulateMaxSsIter(v int64) Option {
-	return With("max_ss_iter", Int(v))
-}
+func PharmacometricsSimulateMaxSsIter(v int64) Option { return With("max_ss_iter", Int(v)) }
 
 // PharmacometricsSimulateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsSimulateNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PharmacometricsSimulateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PharmacometricsSimulateNumericModeNone sets numeric_mode to None.
-func PharmacometricsSimulateNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PharmacometricsSimulateNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PharmacometricsSimulateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsSimulateDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmacometricsSimulateDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmacometricsSimulateDeviceNone sets device to None.
-func PharmacometricsSimulateDeviceNone() Option {
-	return With("device", None())
-}
+func PharmacometricsSimulateDeviceNone() Option { return With("device", None()) }
 
 var fnPharmacometricsVpc = &function{path: "pharmacometrics.vpc"}
 
@@ -15743,24 +11515,16 @@ func PharmacometricsVpc(time Array, observed Array, simulated Array, stratify Ar
 }
 
 // PharmacometricsVpcBins sets bins (int|array: give a Value, such as Int, Float, Str, Dict or None): The number of equal-count bins, or the strictly increasing bin edges (int 51 the form: 0 an int, 1 the edges). Default: 10.
-func PharmacometricsVpcBins(v Value) Option {
-	return With("bins", v)
-}
+func PharmacometricsVpcBins(v Value) Option { return With("bins", v) }
 
 // PharmacometricsVpcPi sets pi: The prediction-interval levels, each in [0, 1]; absent is Python's default (0.05, 0.5, 0.95) (int 55 its given word). Default: None.
-func PharmacometricsVpcPi(v *Matrix[float64]) Option {
-	return With("pi", MatrixValue(v))
-}
+func PharmacometricsVpcPi(v *Matrix[float64]) Option { return With("pi", MatrixValue(v)) }
 
 // PharmacometricsVpcCi sets ci: The confidence levels of the simulated percentiles, each in [0, 1]; absent is Python's default (0.05, 0.5, 0.95) (int 56 its given word). Default: None.
-func PharmacometricsVpcCi(v *Matrix[float64]) Option {
-	return With("ci", MatrixValue(v))
-}
+func PharmacometricsVpcCi(v *Matrix[float64]) Option { return With("ci", MatrixValue(v)) }
 
 // PharmacometricsVpcPredCorr sets pred_corr: Prediction-corrected VPC (needs pred); an exact bool. Default: False.
-func PharmacometricsVpcPredCorr(v bool) Option {
-	return With("pred_corr", Bool(v))
-}
+func PharmacometricsVpcPredCorr(v bool) Option { return With("pred_corr", Bool(v)) }
 
 // PharmacometricsVpcPredCorrLowerBnd sets pred_corr_lower_bnd: The lower bound of the prediction correction. Default: 0.0.
 func PharmacometricsVpcPredCorrLowerBnd(v float64) Option {
@@ -15768,49 +11532,31 @@ func PharmacometricsVpcPredCorrLowerBnd(v float64) Option {
 }
 
 // PharmacometricsVpcLloq sets lloq: The lower limit of quantification; None censors nothing. Default: None.
-func PharmacometricsVpcLloq(v float64) Option {
-	return With("lloq", Float(v))
-}
+func PharmacometricsVpcLloq(v float64) Option { return With("lloq", Float(v)) }
 
 // PharmacometricsVpcLloqNone sets lloq to None.
-func PharmacometricsVpcLloqNone() Option {
-	return With("lloq", None())
-}
+func PharmacometricsVpcLloqNone() Option { return With("lloq", None()) }
 
 // PharmacometricsVpcUloq sets uloq: The upper limit of quantification; None censors nothing. Default: None.
-func PharmacometricsVpcUloq(v float64) Option {
-	return With("uloq", Float(v))
-}
+func PharmacometricsVpcUloq(v float64) Option { return With("uloq", Float(v)) }
 
 // PharmacometricsVpcUloqNone sets uloq to None.
-func PharmacometricsVpcUloqNone() Option {
-	return With("uloq", None())
-}
+func PharmacometricsVpcUloqNone() Option { return With("uloq", None()) }
 
 // PharmacometricsVpcBinMid sets bin_mid: 'mean' (the mean time of each bin) or 'middle' (the middle of its edges). Default: 'mean'.
-func PharmacometricsVpcBinMid(v string) Option {
-	return With("bin_mid", Str(v))
-}
+func PharmacometricsVpcBinMid(v string) Option { return With("bin_mid", Str(v)) }
 
 // PharmacometricsVpcNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsVpcNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PharmacometricsVpcNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PharmacometricsVpcNumericModeNone sets numeric_mode to None.
-func PharmacometricsVpcNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PharmacometricsVpcNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PharmacometricsVpcDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsVpcDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmacometricsVpcDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmacometricsVpcDeviceNone sets device to None.
-func PharmacometricsVpcDeviceNone() Option {
-	return With("device", None())
-}
+func PharmacometricsVpcDeviceNone() Option { return With("device", None()) }
 
 var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []outputForm{{name: "npde_tests", nested: true}, {name: "npd_tests", nested: true}}}
 
@@ -15823,49 +11569,31 @@ func PharmacometricsNpde(observed Array, simulated Array, ids Array, opts ...Opt
 }
 
 // PharmacometricsNpdeDecorrMethod sets decorr_method: 'cholesky' or 'inverse'. Default: 'cholesky'.
-func PharmacometricsNpdeDecorrMethod(v string) Option {
-	return With("decorr_method", Str(v))
-}
+func PharmacometricsNpdeDecorrMethod(v string) Option { return With("decorr_method", Str(v)) }
 
 // PharmacometricsNpdeLloq sets lloq: The lower limit of quantification; observations below it are omitted. Default: None.
-func PharmacometricsNpdeLloq(v float64) Option {
-	return With("lloq", Float(v))
-}
+func PharmacometricsNpdeLloq(v float64) Option { return With("lloq", Float(v)) }
 
 // PharmacometricsNpdeLloqNone sets lloq to None.
-func PharmacometricsNpdeLloqNone() Option {
-	return With("lloq", None())
-}
+func PharmacometricsNpdeLloqNone() Option { return With("lloq", None()) }
 
 // PharmacometricsNpdeCensMethod sets cens_method: 'omit'. Default: 'omit'.
-func PharmacometricsNpdeCensMethod(v string) Option {
-	return With("cens_method", Str(v))
-}
+func PharmacometricsNpdeCensMethod(v string) Option { return With("cens_method", Str(v)) }
 
 // PharmacometricsNpdeTies sets ties: True (an exact bool). Default: True.
-func PharmacometricsNpdeTies(v bool) Option {
-	return With("ties", Bool(v))
-}
+func PharmacometricsNpdeTies(v bool) Option { return With("ties", Bool(v)) }
 
 // PharmacometricsNpdeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsNpdeNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PharmacometricsNpdeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PharmacometricsNpdeNumericModeNone sets numeric_mode to None.
-func PharmacometricsNpdeNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PharmacometricsNpdeNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PharmacometricsNpdeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsNpdeDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmacometricsNpdeDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmacometricsNpdeDeviceNone sets device to None.
-func PharmacometricsNpdeDeviceNone() Option {
-	return With("device", None())
-}
+func PharmacometricsNpdeDeviceNone() Option { return With("device", None()) }
 
 var fnPharmacometricsExpm = &function{path: "pharmacometrics.expm"}
 
@@ -15878,24 +11606,16 @@ func PharmacometricsExpm(a Array, opts ...Option) (Outputs, error) {
 }
 
 // PharmacometricsExpmNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsExpmNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PharmacometricsExpmNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PharmacometricsExpmNumericModeNone sets numeric_mode to None.
-func PharmacometricsExpmNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PharmacometricsExpmNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PharmacometricsExpmDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsExpmDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmacometricsExpmDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmacometricsExpmDeviceNone sets device to None.
-func PharmacometricsExpmDeviceNone() Option {
-	return With("device", None())
-}
+func PharmacometricsExpmDeviceNone() Option { return With("device", None()) }
 
 var fnPharmacometricsExpmMultiply = &function{path: "pharmacometrics.expm_multiply"}
 
@@ -15908,79 +11628,49 @@ func PharmacometricsExpmMultiply(a Array, b Array, u Array, opts ...Option) (Out
 }
 
 // PharmacometricsExpmMultiplyStart sets start: The first time of an evenly spaced grid. Default: None.
-func PharmacometricsExpmMultiplyStart(v float64) Option {
-	return With("start", Float(v))
-}
+func PharmacometricsExpmMultiplyStart(v float64) Option { return With("start", Float(v)) }
 
 // PharmacometricsExpmMultiplyStartNone sets start to None.
-func PharmacometricsExpmMultiplyStartNone() Option {
-	return With("start", None())
-}
+func PharmacometricsExpmMultiplyStartNone() Option { return With("start", None()) }
 
 // PharmacometricsExpmMultiplyStop sets stop: The last time of the grid. Default: None.
-func PharmacometricsExpmMultiplyStop(v float64) Option {
-	return With("stop", Float(v))
-}
+func PharmacometricsExpmMultiplyStop(v float64) Option { return With("stop", Float(v)) }
 
 // PharmacometricsExpmMultiplyStopNone sets stop to None.
-func PharmacometricsExpmMultiplyStopNone() Option {
-	return With("stop", None())
-}
+func PharmacometricsExpmMultiplyStopNone() Option { return With("stop", None()) }
 
 // PharmacometricsExpmMultiplyNum sets num: The number of grid times. Default: None.
-func PharmacometricsExpmMultiplyNum(v int64) Option {
-	return With("num", Int(v))
-}
+func PharmacometricsExpmMultiplyNum(v int64) Option { return With("num", Int(v)) }
 
 // PharmacometricsExpmMultiplyNumNone sets num to None.
-func PharmacometricsExpmMultiplyNumNone() Option {
-	return With("num", None())
-}
+func PharmacometricsExpmMultiplyNumNone() Option { return With("num", None()) }
 
 // PharmacometricsExpmMultiplyEndpoint sets endpoint: Whether stop is a grid time (None: True). Default: None.
-func PharmacometricsExpmMultiplyEndpoint(v bool) Option {
-	return With("endpoint", Bool(v))
-}
+func PharmacometricsExpmMultiplyEndpoint(v bool) Option { return With("endpoint", Bool(v)) }
 
 // PharmacometricsExpmMultiplyEndpointNone sets endpoint to None.
-func PharmacometricsExpmMultiplyEndpointNone() Option {
-	return With("endpoint", None())
-}
+func PharmacometricsExpmMultiplyEndpointNone() Option { return With("endpoint", None()) }
 
 // PharmacometricsExpmMultiplyTraceA sets traceA: Accepted for SciPy's signature; the result does not depend on it. Default: None.
-func PharmacometricsExpmMultiplyTraceA(v float64) Option {
-	return With("traceA", Float(v))
-}
+func PharmacometricsExpmMultiplyTraceA(v float64) Option { return With("traceA", Float(v)) }
 
 // PharmacometricsExpmMultiplyTraceANone sets traceA to None.
-func PharmacometricsExpmMultiplyTraceANone() Option {
-	return With("traceA", None())
-}
+func PharmacometricsExpmMultiplyTraceANone() Option { return With("traceA", None()) }
 
 // PharmacometricsExpmMultiplyT sets t (float|array|None: give a Value, such as Int, Float, Str, Dict or None): The time, or a 1-D array of times, when no grid is given (None: 1). Default: None.
-func PharmacometricsExpmMultiplyT(v Value) Option {
-	return With("t", v)
-}
+func PharmacometricsExpmMultiplyT(v Value) Option { return With("t", v) }
 
 // PharmacometricsExpmMultiplyNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmacometricsExpmMultiplyNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PharmacometricsExpmMultiplyNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PharmacometricsExpmMultiplyNumericModeNone sets numeric_mode to None.
-func PharmacometricsExpmMultiplyNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PharmacometricsExpmMultiplyNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PharmacometricsExpmMultiplyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmacometricsExpmMultiplyDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmacometricsExpmMultiplyDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmacometricsExpmMultiplyDeviceNone sets device to None.
-func PharmacometricsExpmMultiplyDeviceNone() Option {
-	return With("device", None())
-}
+func PharmacometricsExpmMultiplyDeviceNone() Option { return With("device", None()) }
 
 var fnPharmacometricsReadNmtran = &function{path: "pharmacometrics.read_nmtran"}
 
@@ -16007,19 +11697,13 @@ func PharmadevNca(conc Array, time Array, subject Array, dose Array, duration Ar
 }
 
 // PharmadevNcaRoute sets route: 'extravascular' or 'intravascular' (read by the entry). Default: 'extravascular'.
-func PharmadevNcaRoute(v string) Option {
-	return With("route", Str(v))
-}
+func PharmadevNcaRoute(v string) Option { return With("route", Str(v)) }
 
 // PharmadevNcaAucMethod sets auc_method: 'lin up/log down', 'linear' or 'lin-log'. Default: 'lin up/log down'.
-func PharmadevNcaAucMethod(v string) Option {
-	return With("auc_method", Str(v))
-}
+func PharmadevNcaAucMethod(v string) Option { return With("auc_method", Str(v)) }
 
 // PharmadevNcaMinHlPoints sets min_hl_points: The fewest points of the terminal phase, at least 3. Default: 3.
-func PharmadevNcaMinHlPoints(v int64) Option {
-	return With("min_hl_points", Int(v))
-}
+func PharmadevNcaMinHlPoints(v int64) Option { return With("min_hl_points", Int(v)) }
 
 // PharmadevNcaAdjRSquaredFactor sets adj_r_squared_factor: PKNCA's adj.r.squared tolerance, finite and non-negative. Default: 0.0001.
 func PharmadevNcaAdjRSquaredFactor(v float64) Option {
@@ -16032,29 +11716,19 @@ func PharmadevNcaAllowTmaxInHalfLife(v bool) Option {
 }
 
 // PharmadevNcaFirstTmax sets first_tmax: The first time of the maximum, else the last (Python's bool() of the value). Default: True.
-func PharmadevNcaFirstTmax(v bool) Option {
-	return With("first_tmax", Bool(v))
-}
+func PharmadevNcaFirstTmax(v bool) Option { return With("first_tmax", Bool(v)) }
 
 // PharmadevNcaNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmadevNcaNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PharmadevNcaNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PharmadevNcaNumericModeNone sets numeric_mode to None.
-func PharmadevNcaNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PharmadevNcaNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PharmadevNcaDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmadevNcaDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmadevNcaDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmadevNcaDeviceNone sets device to None.
-func PharmadevNcaDeviceNone() Option {
-	return With("device", None())
-}
+func PharmadevNcaDeviceNone() Option { return With("device", None()) }
 
 var fnPharmadevBioequivalence = &function{path: "pharmadev.bioequivalence"}
 
@@ -16067,39 +11741,25 @@ func PharmadevBioequivalence(test Array, reference Array, sequence Array, opts .
 }
 
 // PharmadevBioequivalenceDesign sets design: '2x2', 'paired' or 'parallel' (read by the entry). Default: '2x2'.
-func PharmadevBioequivalenceDesign(v string) Option {
-	return With("design", Str(v))
-}
+func PharmadevBioequivalenceDesign(v string) Option { return With("design", Str(v)) }
 
 // PharmadevBioequivalenceAlpha sets alpha: The level of each one-sided test, in (0, 0.5). Default: 0.05.
-func PharmadevBioequivalenceAlpha(v float64) Option {
-	return With("alpha", Float(v))
-}
+func PharmadevBioequivalenceAlpha(v float64) Option { return With("alpha", Float(v)) }
 
 // PharmadevBioequivalenceTheta1 sets theta1: The lower limit of the ratio, in (0, 1). Default: 0.8.
-func PharmadevBioequivalenceTheta1(v float64) Option {
-	return With("theta1", Float(v))
-}
+func PharmadevBioequivalenceTheta1(v float64) Option { return With("theta1", Float(v)) }
 
 // PharmadevBioequivalenceTheta2 sets theta2: The upper limit, above 1; None is 1 / theta1 (float 3 the given flag, from the value's kind). Default: None.
-func PharmadevBioequivalenceTheta2(v float64) Option {
-	return With("theta2", Float(v))
-}
+func PharmadevBioequivalenceTheta2(v float64) Option { return With("theta2", Float(v)) }
 
 // PharmadevBioequivalenceTheta2None sets theta2 to None.
-func PharmadevBioequivalenceTheta2None() Option {
-	return With("theta2", None())
-}
+func PharmadevBioequivalenceTheta2None() Option { return With("theta2", None()) }
 
 // PharmadevBioequivalenceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmadevBioequivalenceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmadevBioequivalenceDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmadevBioequivalenceDeviceNone sets device to None.
-func PharmadevBioequivalenceDeviceNone() Option {
-	return With("device", None())
-}
+func PharmadevBioequivalenceDeviceNone() Option { return With("device", None()) }
 
 var fnPharmadevDrm = &function{path: "pharmadev.drm"}
 
@@ -16112,39 +11772,25 @@ func PharmadevDrm(dose Array, response Array, curveid Array, weights Array, star
 }
 
 // PharmadevDrmFct sets fct: The model: 'LL.4', 'LL.5', 'emax' or 'sigEmax' (checked after the data columns). Default: 'LL.4'.
-func PharmadevDrmFct(v string) Option {
-	return With("fct", Str(v))
-}
+func PharmadevDrmFct(v string) Option { return With("fct", Str(v)) }
 
 // PharmadevDrmMaxIt sets max_it: The most Levenberg-Marquardt iterations, at least 1. Default: 500.
-func PharmadevDrmMaxIt(v int64) Option {
-	return With("max_it", Int(v))
-}
+func PharmadevDrmMaxIt(v int64) Option { return With("max_it", Int(v)) }
 
 // PharmadevDrmRelTol sets rel_tol: The relative tolerance of the residual sum of squares, finite and positive. Default: 1e-06.
-func PharmadevDrmRelTol(v float64) Option {
-	return With("rel_tol", Float(v))
-}
+func PharmadevDrmRelTol(v float64) Option { return With("rel_tol", Float(v)) }
 
 // PharmadevDrmNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmadevDrmNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PharmadevDrmNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PharmadevDrmNumericModeNone sets numeric_mode to None.
-func PharmadevDrmNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PharmadevDrmNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PharmadevDrmDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmadevDrmDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmadevDrmDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmadevDrmDeviceNone sets device to None.
-func PharmadevDrmDeviceNone() Option {
-	return With("device", None())
-}
+func PharmadevDrmDeviceNone() Option { return With("device", None()) }
 
 var fnPharmadevPbpkSimulate = &function{path: "pharmadev.pbpk_simulate"}
 
@@ -16157,79 +11803,49 @@ func PharmadevPbpkSimulate(time Array, amt Array, id Array, evid Array, cmt Arra
 }
 
 // PharmadevPbpkSimulateMethod sets method: 'BDF', 'RK45' or 'expm' (read by the entry). Default: 'BDF'.
-func PharmadevPbpkSimulateMethod(v string) Option {
-	return With("method", Str(v))
-}
+func PharmadevPbpkSimulateMethod(v string) Option { return With("method", Str(v)) }
 
 // PharmadevPbpkSimulateRtol sets rtol: The relative tolerance, positive. Default: 0.001.
-func PharmadevPbpkSimulateRtol(v float64) Option {
-	return With("rtol", Float(v))
-}
+func PharmadevPbpkSimulateRtol(v float64) Option { return With("rtol", Float(v)) }
 
 // PharmadevPbpkSimulateAtol sets atol: The absolute tolerance, non-negative. Default: 1e-06.
-func PharmadevPbpkSimulateAtol(v float64) Option {
-	return With("atol", Float(v))
-}
+func PharmadevPbpkSimulateAtol(v float64) Option { return With("atol", Float(v)) }
 
 // PharmadevPbpkSimulateMaxStep sets max_step: The largest step, positive (Python's default float('inf')). Default: inf.
-func PharmadevPbpkSimulateMaxStep(v float64) Option {
-	return With("max_step", Float(v))
-}
+func PharmadevPbpkSimulateMaxStep(v float64) Option { return With("max_step", Float(v)) }
 
 // PharmadevPbpkSimulateFirstStep sets first_step: The first step, positive; None: chosen by the solver (float 4 the given flag, from the value's kind). Default: None.
-func PharmadevPbpkSimulateFirstStep(v float64) Option {
-	return With("first_step", Float(v))
-}
+func PharmadevPbpkSimulateFirstStep(v float64) Option { return With("first_step", Float(v)) }
 
 // PharmadevPbpkSimulateFirstStepNone sets first_step to None.
-func PharmadevPbpkSimulateFirstStepNone() Option {
-	return With("first_step", None())
-}
+func PharmadevPbpkSimulateFirstStepNone() Option { return With("first_step", None()) }
 
 // PharmadevPbpkSimulateDenseOutput sets dense_output: Interpolate the outputs at the record times (Python's bool() of the value). Default: True.
-func PharmadevPbpkSimulateDenseOutput(v bool) Option {
-	return With("dense_output", Bool(v))
-}
+func PharmadevPbpkSimulateDenseOutput(v bool) Option { return With("dense_output", Bool(v)) }
 
 // PharmadevPbpkSimulateMaxSteps sets max_steps: The most steps of one subject, positive. Default: 100000.
-func PharmadevPbpkSimulateMaxSteps(v int64) Option {
-	return With("max_steps", Int(v))
-}
+func PharmadevPbpkSimulateMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
 
 // PharmadevPbpkSimulateSsRtol sets ss_rtol: The steady state's relative tolerance. Default: 1e-06.
-func PharmadevPbpkSimulateSsRtol(v float64) Option {
-	return With("ss_rtol", Float(v))
-}
+func PharmadevPbpkSimulateSsRtol(v float64) Option { return With("ss_rtol", Float(v)) }
 
 // PharmadevPbpkSimulateSsAtol sets ss_atol: The steady state's absolute tolerance. Default: 1e-09.
-func PharmadevPbpkSimulateSsAtol(v float64) Option {
-	return With("ss_atol", Float(v))
-}
+func PharmadevPbpkSimulateSsAtol(v float64) Option { return With("ss_atol", Float(v)) }
 
 // PharmadevPbpkSimulateMaxSsIter sets max_ss_iter: The most dosing intervals of the steady-state search, positive. Default: 1000.
-func PharmadevPbpkSimulateMaxSsIter(v int64) Option {
-	return With("max_ss_iter", Int(v))
-}
+func PharmadevPbpkSimulateMaxSsIter(v int64) Option { return With("max_ss_iter", Int(v)) }
 
 // PharmadevPbpkSimulateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PharmadevPbpkSimulateNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PharmadevPbpkSimulateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PharmadevPbpkSimulateNumericModeNone sets numeric_mode to None.
-func PharmadevPbpkSimulateNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PharmadevPbpkSimulateNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PharmadevPbpkSimulateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PharmadevPbpkSimulateDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PharmadevPbpkSimulateDevice(v string) Option { return With("device", Str(v)) }
 
 // PharmadevPbpkSimulateDeviceNone sets device to None.
-func PharmadevPbpkSimulateDeviceNone() Option {
-	return With("device", None())
-}
+func PharmadevPbpkSimulateDeviceNone() Option { return With("device", None()) }
 
 var fnPortfolioMinVariance = &function{path: "portfolio.min_variance"}
 
@@ -16242,49 +11858,31 @@ func PortfolioMinVariance(cov Array, mu Array, weightBoundsLower Array, weightBo
 }
 
 // PortfolioMinVarianceBudget sets budget: The sum of the weights. Default: 1.0.
-func PortfolioMinVarianceBudget(v float64) Option {
-	return With("budget", Float(v))
-}
+func PortfolioMinVarianceBudget(v float64) Option { return With("budget", Float(v)) }
 
 // PortfolioMinVarianceRiskFreeRate sets risk_free_rate: The risk-free rate of the reported Sharpe ratio. Default: 0.0.
-func PortfolioMinVarianceRiskFreeRate(v float64) Option {
-	return With("risk_free_rate", Float(v))
-}
+func PortfolioMinVarianceRiskFreeRate(v float64) Option { return With("risk_free_rate", Float(v)) }
 
 // PortfolioMinVarianceEpsAbs sets eps_abs: The solver's absolute tolerance, nonnegative. Default: 1e-05.
-func PortfolioMinVarianceEpsAbs(v float64) Option {
-	return With("eps_abs", Float(v))
-}
+func PortfolioMinVarianceEpsAbs(v float64) Option { return With("eps_abs", Float(v)) }
 
 // PortfolioMinVarianceEpsRel sets eps_rel: The solver's relative tolerance, nonnegative (not both zero). Default: 1e-05.
-func PortfolioMinVarianceEpsRel(v float64) Option {
-	return With("eps_rel", Float(v))
-}
+func PortfolioMinVarianceEpsRel(v float64) Option { return With("eps_rel", Float(v)) }
 
 // PortfolioMinVarianceMaxIter sets max_iter: The most solver iterations, 1 to 16777216. Default: 10000.
-func PortfolioMinVarianceMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func PortfolioMinVarianceMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // PortfolioMinVarianceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PortfolioMinVarianceNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PortfolioMinVarianceNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PortfolioMinVarianceNumericModeNone sets numeric_mode to None.
-func PortfolioMinVarianceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PortfolioMinVarianceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PortfolioMinVarianceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PortfolioMinVarianceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PortfolioMinVarianceDevice(v string) Option { return With("device", Str(v)) }
 
 // PortfolioMinVarianceDeviceNone sets device to None.
-func PortfolioMinVarianceDeviceNone() Option {
-	return With("device", None())
-}
+func PortfolioMinVarianceDeviceNone() Option { return With("device", None()) }
 
 var fnPortfolioMeanVariance = &function{path: "portfolio.mean_variance"}
 
@@ -16297,54 +11895,34 @@ func PortfolioMeanVariance(mu Array, cov Array, targetReturn Array, weightBounds
 }
 
 // PortfolioMeanVarianceRiskAversion sets risk_aversion: The risk aversion, positive; not used with target_return. Default: 1.0.
-func PortfolioMeanVarianceRiskAversion(v float64) Option {
-	return With("risk_aversion", Float(v))
-}
+func PortfolioMeanVarianceRiskAversion(v float64) Option { return With("risk_aversion", Float(v)) }
 
 // PortfolioMeanVarianceBudget sets budget: The sum of the weights. Default: 1.0.
-func PortfolioMeanVarianceBudget(v float64) Option {
-	return With("budget", Float(v))
-}
+func PortfolioMeanVarianceBudget(v float64) Option { return With("budget", Float(v)) }
 
 // PortfolioMeanVarianceRiskFreeRate sets risk_free_rate: The risk-free rate of the reported Sharpe ratio. Default: 0.0.
-func PortfolioMeanVarianceRiskFreeRate(v float64) Option {
-	return With("risk_free_rate", Float(v))
-}
+func PortfolioMeanVarianceRiskFreeRate(v float64) Option { return With("risk_free_rate", Float(v)) }
 
 // PortfolioMeanVarianceEpsAbs sets eps_abs: The solver's absolute tolerance, nonnegative. Default: 1e-05.
-func PortfolioMeanVarianceEpsAbs(v float64) Option {
-	return With("eps_abs", Float(v))
-}
+func PortfolioMeanVarianceEpsAbs(v float64) Option { return With("eps_abs", Float(v)) }
 
 // PortfolioMeanVarianceEpsRel sets eps_rel: The solver's relative tolerance, nonnegative (not both zero). Default: 1e-05.
-func PortfolioMeanVarianceEpsRel(v float64) Option {
-	return With("eps_rel", Float(v))
-}
+func PortfolioMeanVarianceEpsRel(v float64) Option { return With("eps_rel", Float(v)) }
 
 // PortfolioMeanVarianceMaxIter sets max_iter: The most solver iterations, 1 to 16777216. Default: 10000.
-func PortfolioMeanVarianceMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func PortfolioMeanVarianceMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // PortfolioMeanVarianceNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PortfolioMeanVarianceNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PortfolioMeanVarianceNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PortfolioMeanVarianceNumericModeNone sets numeric_mode to None.
-func PortfolioMeanVarianceNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PortfolioMeanVarianceNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PortfolioMeanVarianceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PortfolioMeanVarianceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PortfolioMeanVarianceDevice(v string) Option { return With("device", Str(v)) }
 
 // PortfolioMeanVarianceDeviceNone sets device to None.
-func PortfolioMeanVarianceDeviceNone() Option {
-	return With("device", None())
-}
+func PortfolioMeanVarianceDeviceNone() Option { return With("device", None()) }
 
 var fnPortfolioMaxSharpe = &function{path: "portfolio.max_sharpe"}
 
@@ -16357,49 +11935,31 @@ func PortfolioMaxSharpe(mu Array, cov Array, weightBoundsLower Array, weightBoun
 }
 
 // PortfolioMaxSharpeRiskFreeRate sets risk_free_rate: The risk-free rate. Default: 0.0.
-func PortfolioMaxSharpeRiskFreeRate(v float64) Option {
-	return With("risk_free_rate", Float(v))
-}
+func PortfolioMaxSharpeRiskFreeRate(v float64) Option { return With("risk_free_rate", Float(v)) }
 
 // PortfolioMaxSharpeBudget sets budget: The sum of the weights, positive. Default: 1.0.
-func PortfolioMaxSharpeBudget(v float64) Option {
-	return With("budget", Float(v))
-}
+func PortfolioMaxSharpeBudget(v float64) Option { return With("budget", Float(v)) }
 
 // PortfolioMaxSharpeEpsAbs sets eps_abs: The solver's absolute tolerance, nonnegative. Default: 1e-05.
-func PortfolioMaxSharpeEpsAbs(v float64) Option {
-	return With("eps_abs", Float(v))
-}
+func PortfolioMaxSharpeEpsAbs(v float64) Option { return With("eps_abs", Float(v)) }
 
 // PortfolioMaxSharpeEpsRel sets eps_rel: The solver's relative tolerance, nonnegative (not both zero). Default: 1e-05.
-func PortfolioMaxSharpeEpsRel(v float64) Option {
-	return With("eps_rel", Float(v))
-}
+func PortfolioMaxSharpeEpsRel(v float64) Option { return With("eps_rel", Float(v)) }
 
 // PortfolioMaxSharpeMaxIter sets max_iter: The most solver iterations, 1 to 16777216. Default: 10000.
-func PortfolioMaxSharpeMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func PortfolioMaxSharpeMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // PortfolioMaxSharpeNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PortfolioMaxSharpeNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PortfolioMaxSharpeNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PortfolioMaxSharpeNumericModeNone sets numeric_mode to None.
-func PortfolioMaxSharpeNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PortfolioMaxSharpeNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PortfolioMaxSharpeDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PortfolioMaxSharpeDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PortfolioMaxSharpeDevice(v string) Option { return With("device", Str(v)) }
 
 // PortfolioMaxSharpeDeviceNone sets device to None.
-func PortfolioMaxSharpeDeviceNone() Option {
-	return With("device", None())
-}
+func PortfolioMaxSharpeDeviceNone() Option { return With("device", None()) }
 
 var fnPortfolioRiskParity = &function{path: "portfolio.risk_parity"}
 
@@ -16412,39 +11972,25 @@ func PortfolioRiskParity(cov Array, riskBudget Array, mu Array, opts ...Option) 
 }
 
 // PortfolioRiskParityRiskFreeRate sets risk_free_rate: The risk-free rate of the reported Sharpe ratio. Default: 0.0.
-func PortfolioRiskParityRiskFreeRate(v float64) Option {
-	return With("risk_free_rate", Float(v))
-}
+func PortfolioRiskParityRiskFreeRate(v float64) Option { return With("risk_free_rate", Float(v)) }
 
 // PortfolioRiskParityTol sets tol: The stopping tolerance on every |w_i (cov @ w)_i - b_i|, nonnegative. Default: 1e-06.
-func PortfolioRiskParityTol(v float64) Option {
-	return With("tol", Float(v))
-}
+func PortfolioRiskParityTol(v float64) Option { return With("tol", Float(v)) }
 
 // PortfolioRiskParityMaxIter sets max_iter: The most coordinate-descent sweeps. Default: 1000.
-func PortfolioRiskParityMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func PortfolioRiskParityMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // PortfolioRiskParityNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func PortfolioRiskParityNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func PortfolioRiskParityNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // PortfolioRiskParityNumericModeNone sets numeric_mode to None.
-func PortfolioRiskParityNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func PortfolioRiskParityNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // PortfolioRiskParityDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PortfolioRiskParityDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PortfolioRiskParityDevice(v string) Option { return With("device", Str(v)) }
 
 // PortfolioRiskParityDeviceNone sets device to None.
-func PortfolioRiskParityDeviceNone() Option {
-	return With("device", None())
-}
+func PortfolioRiskParityDeviceNone() Option { return With("device", None()) }
 
 var fnPortfolioMinCvar = &function{path: "portfolio.min_cvar"}
 
@@ -16457,39 +12003,25 @@ func PortfolioMinCvar(returns Array, mu Array, aUb Array, bUb Array, opts ...Opt
 }
 
 // PortfolioMinCvarBeta sets beta: The confidence level: CVaR is the mean loss in the worst (1 - beta) share of scenarios. Default: 0.95.
-func PortfolioMinCvarBeta(v float64) Option {
-	return With("beta", Float(v))
-}
+func PortfolioMinCvarBeta(v float64) Option { return With("beta", Float(v)) }
 
 // PortfolioMinCvarWeightBounds sets weight_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): (lower, upper) for every weight, or n pairs, asset by asset; -inf / inf for no bound. (0, 1) is long only. Default: (0.0, 1.0).
-func PortfolioMinCvarWeightBounds(v Value) Option {
-	return With("weight_bounds", v)
-}
+func PortfolioMinCvarWeightBounds(v Value) Option { return With("weight_bounds", v) }
 
 // PortfolioMinCvarBudget sets budget: The sum of the weights. Default: 1.0.
-func PortfolioMinCvarBudget(v float64) Option {
-	return With("budget", Float(v))
-}
+func PortfolioMinCvarBudget(v float64) Option { return With("budget", Float(v)) }
 
 // PortfolioMinCvarMarketNeutral sets market_neutral: True: the weights sum to 0 (PyPortfolioOpt's market_neutral; needs negative lower bounds). Default: False.
-func PortfolioMinCvarMarketNeutral(v bool) Option {
-	return With("market_neutral", Bool(v))
-}
+func PortfolioMinCvarMarketNeutral(v bool) Option { return With("market_neutral", Bool(v)) }
 
 // PortfolioMinCvarEpsAbs sets eps_abs: The absolute tolerance of the solver's termination test. Default: 0.0001.
-func PortfolioMinCvarEpsAbs(v float64) Option {
-	return With("eps_abs", Float(v))
-}
+func PortfolioMinCvarEpsAbs(v float64) Option { return With("eps_abs", Float(v)) }
 
 // PortfolioMinCvarEpsRel sets eps_rel: The relative tolerance of the solver's termination test. Default: 0.0001.
-func PortfolioMinCvarEpsRel(v float64) Option {
-	return With("eps_rel", Float(v))
-}
+func PortfolioMinCvarEpsRel(v float64) Option { return With("eps_rel", Float(v)) }
 
 // PortfolioMinCvarMaxIter sets max_iter: The most solver iterations. Default: 20000.
-func PortfolioMinCvarMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func PortfolioMinCvarMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 var fnPortfolioCvarEfficientReturn = &function{path: "portfolio.cvar_efficient_return"}
 
@@ -16507,19 +12039,13 @@ func PortfolioCvarEfficientReturnTargetReturn(v float64) Option {
 }
 
 // PortfolioCvarEfficientReturnBeta sets beta: The confidence level. Default: 0.95.
-func PortfolioCvarEfficientReturnBeta(v float64) Option {
-	return With("beta", Float(v))
-}
+func PortfolioCvarEfficientReturnBeta(v float64) Option { return With("beta", Float(v)) }
 
 // PortfolioCvarEfficientReturnWeightBounds sets weight_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): (lower, upper) for every weight, or n pairs, asset by asset. Default: (0.0, 1.0).
-func PortfolioCvarEfficientReturnWeightBounds(v Value) Option {
-	return With("weight_bounds", v)
-}
+func PortfolioCvarEfficientReturnWeightBounds(v Value) Option { return With("weight_bounds", v) }
 
 // PortfolioCvarEfficientReturnBudget sets budget: The sum of the weights. Default: 1.0.
-func PortfolioCvarEfficientReturnBudget(v float64) Option {
-	return With("budget", Float(v))
-}
+func PortfolioCvarEfficientReturnBudget(v float64) Option { return With("budget", Float(v)) }
 
 // PortfolioCvarEfficientReturnMarketNeutral sets market_neutral: True: the weights sum to 0. Default: False.
 func PortfolioCvarEfficientReturnMarketNeutral(v bool) Option {
@@ -16527,19 +12053,13 @@ func PortfolioCvarEfficientReturnMarketNeutral(v bool) Option {
 }
 
 // PortfolioCvarEfficientReturnEpsAbs sets eps_abs: The absolute tolerance of the solver's termination test. Default: 0.0001.
-func PortfolioCvarEfficientReturnEpsAbs(v float64) Option {
-	return With("eps_abs", Float(v))
-}
+func PortfolioCvarEfficientReturnEpsAbs(v float64) Option { return With("eps_abs", Float(v)) }
 
 // PortfolioCvarEfficientReturnEpsRel sets eps_rel: The relative tolerance of the solver's termination test. Default: 0.0001.
-func PortfolioCvarEfficientReturnEpsRel(v float64) Option {
-	return With("eps_rel", Float(v))
-}
+func PortfolioCvarEfficientReturnEpsRel(v float64) Option { return With("eps_rel", Float(v)) }
 
 // PortfolioCvarEfficientReturnMaxIter sets max_iter: The most solver iterations. Default: 20000.
-func PortfolioCvarEfficientReturnMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func PortfolioCvarEfficientReturnMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 var fnPortfolioCvarEfficientRisk = &function{path: "portfolio.cvar_efficient_risk"}
 
@@ -16552,24 +12072,16 @@ func PortfolioCvarEfficientRisk(returns Array, mu Array, aUb Array, bUb Array, o
 }
 
 // PortfolioCvarEfficientRiskTargetCvar sets target_cvar: The largest CVaR (a loss) the portfolio may have. Required.
-func PortfolioCvarEfficientRiskTargetCvar(v float64) Option {
-	return With("target_cvar", Float(v))
-}
+func PortfolioCvarEfficientRiskTargetCvar(v float64) Option { return With("target_cvar", Float(v)) }
 
 // PortfolioCvarEfficientRiskBeta sets beta: The confidence level. Default: 0.95.
-func PortfolioCvarEfficientRiskBeta(v float64) Option {
-	return With("beta", Float(v))
-}
+func PortfolioCvarEfficientRiskBeta(v float64) Option { return With("beta", Float(v)) }
 
 // PortfolioCvarEfficientRiskWeightBounds sets weight_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): (lower, upper) for every weight, or n pairs, asset by asset. Default: (0.0, 1.0).
-func PortfolioCvarEfficientRiskWeightBounds(v Value) Option {
-	return With("weight_bounds", v)
-}
+func PortfolioCvarEfficientRiskWeightBounds(v Value) Option { return With("weight_bounds", v) }
 
 // PortfolioCvarEfficientRiskBudget sets budget: The sum of the weights. Default: 1.0.
-func PortfolioCvarEfficientRiskBudget(v float64) Option {
-	return With("budget", Float(v))
-}
+func PortfolioCvarEfficientRiskBudget(v float64) Option { return With("budget", Float(v)) }
 
 // PortfolioCvarEfficientRiskMarketNeutral sets market_neutral: True: the weights sum to 0. Default: False.
 func PortfolioCvarEfficientRiskMarketNeutral(v bool) Option {
@@ -16577,19 +12089,13 @@ func PortfolioCvarEfficientRiskMarketNeutral(v bool) Option {
 }
 
 // PortfolioCvarEfficientRiskEpsAbs sets eps_abs: The absolute tolerance of the solver's termination test. Default: 0.0001.
-func PortfolioCvarEfficientRiskEpsAbs(v float64) Option {
-	return With("eps_abs", Float(v))
-}
+func PortfolioCvarEfficientRiskEpsAbs(v float64) Option { return With("eps_abs", Float(v)) }
 
 // PortfolioCvarEfficientRiskEpsRel sets eps_rel: The relative tolerance of the solver's termination test. Default: 0.0001.
-func PortfolioCvarEfficientRiskEpsRel(v float64) Option {
-	return With("eps_rel", Float(v))
-}
+func PortfolioCvarEfficientRiskEpsRel(v float64) Option { return With("eps_rel", Float(v)) }
 
 // PortfolioCvarEfficientRiskMaxIter sets max_iter: The most solver iterations. Default: 20000.
-func PortfolioCvarEfficientRiskMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func PortfolioCvarEfficientRiskMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 var fnPortfolioCvarEfficientFrontier = &function{path: "portfolio.cvar_efficient_frontier"}
 
@@ -16602,19 +12108,13 @@ func PortfolioCvarEfficientFrontier(returns Array, mu Array, targetReturns Array
 }
 
 // PortfolioCvarEfficientFrontierBeta sets beta: The confidence level. Default: 0.95.
-func PortfolioCvarEfficientFrontierBeta(v float64) Option {
-	return With("beta", Float(v))
-}
+func PortfolioCvarEfficientFrontierBeta(v float64) Option { return With("beta", Float(v)) }
 
 // PortfolioCvarEfficientFrontierWeightBounds sets weight_bounds (tuple|list|array: give a Value, such as Int, Float, Str, Dict or None): (lower, upper) for every weight, or n pairs, asset by asset. Default: (0.0, 1.0).
-func PortfolioCvarEfficientFrontierWeightBounds(v Value) Option {
-	return With("weight_bounds", v)
-}
+func PortfolioCvarEfficientFrontierWeightBounds(v Value) Option { return With("weight_bounds", v) }
 
 // PortfolioCvarEfficientFrontierBudget sets budget: The sum of the weights. Default: 1.0.
-func PortfolioCvarEfficientFrontierBudget(v float64) Option {
-	return With("budget", Float(v))
-}
+func PortfolioCvarEfficientFrontierBudget(v float64) Option { return With("budget", Float(v)) }
 
 // PortfolioCvarEfficientFrontierMarketNeutral sets market_neutral: True: the weights sum to 0. Default: False.
 func PortfolioCvarEfficientFrontierMarketNeutral(v bool) Option {
@@ -16622,19 +12122,13 @@ func PortfolioCvarEfficientFrontierMarketNeutral(v bool) Option {
 }
 
 // PortfolioCvarEfficientFrontierEpsAbs sets eps_abs: The absolute tolerance of the solver's termination test. Default: 0.0001.
-func PortfolioCvarEfficientFrontierEpsAbs(v float64) Option {
-	return With("eps_abs", Float(v))
-}
+func PortfolioCvarEfficientFrontierEpsAbs(v float64) Option { return With("eps_abs", Float(v)) }
 
 // PortfolioCvarEfficientFrontierEpsRel sets eps_rel: The relative tolerance of the solver's termination test. Default: 0.0001.
-func PortfolioCvarEfficientFrontierEpsRel(v float64) Option {
-	return With("eps_rel", Float(v))
-}
+func PortfolioCvarEfficientFrontierEpsRel(v float64) Option { return With("eps_rel", Float(v)) }
 
 // PortfolioCvarEfficientFrontierMaxIter sets max_iter: The most solver iterations, per portfolio. Default: 20000.
-func PortfolioCvarEfficientFrontierMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func PortfolioCvarEfficientFrontierMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 var fnFClassif = &function{path: "f_classif"}
 
@@ -16647,14 +12141,10 @@ func FClassif(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // FClassifDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FClassifDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FClassifDevice(v string) Option { return With("device", Str(v)) }
 
 // FClassifDeviceNone sets device to None.
-func FClassifDeviceNone() Option {
-	return With("device", None())
-}
+func FClassifDeviceNone() Option { return With("device", None()) }
 
 var fnChi2 = &function{path: "chi2"}
 
@@ -16667,14 +12157,10 @@ func Chi2(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // Chi2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func Chi2Device(v string) Option {
-	return With("device", Str(v))
-}
+func Chi2Device(v string) Option { return With("device", Str(v)) }
 
 // Chi2DeviceNone sets device to None.
-func Chi2DeviceNone() Option {
-	return With("device", None())
-}
+func Chi2DeviceNone() Option { return With("device", None()) }
 
 var fnFRegression = &function{path: "f_regression"}
 
@@ -16687,24 +12173,16 @@ func FRegression(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // FRegressionCenter sets center: Center X and y before computing the correlation (any value, by its truth). Default: True.
-func FRegressionCenter(v bool) Option {
-	return With("center", Bool(v))
-}
+func FRegressionCenter(v bool) Option { return With("center", Bool(v)) }
 
 // FRegressionForceFinite sets force_finite: Replace non-finite results as scikit-learn: a constant feature gives F 0 and p 1, a perfect correlation the largest float32 F and p 0. Default: True.
-func FRegressionForceFinite(v bool) Option {
-	return With("force_finite", Bool(v))
-}
+func FRegressionForceFinite(v bool) Option { return With("force_finite", Bool(v)) }
 
 // FRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FRegressionDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FRegressionDevice(v string) Option { return With("device", Str(v)) }
 
 // FRegressionDeviceNone sets device to None.
-func FRegressionDeviceNone() Option {
-	return With("device", None())
-}
+func FRegressionDeviceNone() Option { return With("device", None()) }
 
 var fnRRegression = &function{path: "r_regression"}
 
@@ -16717,24 +12195,16 @@ func RRegression(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // RRegressionCenter sets center: Center X and y before computing the correlation. Default: True.
-func RRegressionCenter(v bool) Option {
-	return With("center", Bool(v))
-}
+func RRegressionCenter(v bool) Option { return With("center", Bool(v)) }
 
 // RRegressionForceFinite sets force_finite: A constant feature or target gives a correlation of 0; with False it gives NaN. Default: True.
-func RRegressionForceFinite(v bool) Option {
-	return With("force_finite", Bool(v))
-}
+func RRegressionForceFinite(v bool) Option { return With("force_finite", Bool(v)) }
 
 // RRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RRegressionDevice(v string) Option {
-	return With("device", Str(v))
-}
+func RRegressionDevice(v string) Option { return With("device", Str(v)) }
 
 // RRegressionDeviceNone sets device to None.
-func RRegressionDeviceNone() Option {
-	return With("device", None())
-}
+func RRegressionDeviceNone() Option { return With("device", None()) }
 
 var fnMutualInfoClassif = &function{path: "mutual_info_classif"}
 
@@ -16747,44 +12217,28 @@ func MutualInfoClassif(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // MutualInfoClassifDiscreteFeatures sets discrete_features (str|bool|array|list: give a Value, such as Int, Float, Str, Dict or None): 'auto' (none, for dense X), a bool for every column, or column indices (a list of integers; a boolean mask is given as the indices of its True entries). One of 'auto'. Default: 'auto'.
-func MutualInfoClassifDiscreteFeatures(v Value) Option {
-	return With("discrete_features", v)
-}
+func MutualInfoClassifDiscreteFeatures(v Value) Option { return With("discrete_features", v) }
 
 // MutualInfoClassifNNeighbors sets n_neighbors (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of neighbors of the continuous estimator, 1 to 32 (int() of the value). Default: 3.
-func MutualInfoClassifNNeighbors(v Value) Option {
-	return With("n_neighbors", v)
-}
+func MutualInfoClassifNNeighbors(v Value) Option { return With("n_neighbors", v) }
 
 // MutualInfoClassifCopy sets copy: Accepted for scikit-learn compatibility (X is never modified). Default: True.
-func MutualInfoClassifCopy(v bool) Option {
-	return With("copy", Bool(v))
-}
+func MutualInfoClassifCopy(v bool) Option { return With("copy", Bool(v)) }
 
 // MutualInfoClassifRandomState sets random_state (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise differs from scikit-learn's. Default: None.
-func MutualInfoClassifRandomState(v Value) Option {
-	return With("random_state", v)
-}
+func MutualInfoClassifRandomState(v Value) Option { return With("random_state", v) }
 
 // MutualInfoClassifNJobs sets n_jobs: Accepted for scikit-learn compatibility (every core of the device is used). Default: None.
-func MutualInfoClassifNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func MutualInfoClassifNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // MutualInfoClassifNJobsNone sets n_jobs to None.
-func MutualInfoClassifNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func MutualInfoClassifNJobsNone() Option { return With("n_jobs", None()) }
 
 // MutualInfoClassifDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MutualInfoClassifDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MutualInfoClassifDevice(v string) Option { return With("device", Str(v)) }
 
 // MutualInfoClassifDeviceNone sets device to None.
-func MutualInfoClassifDeviceNone() Option {
-	return With("device", None())
-}
+func MutualInfoClassifDeviceNone() Option { return With("device", None()) }
 
 var fnMutualInfoRegression = &function{path: "mutual_info_regression"}
 
@@ -16797,44 +12251,28 @@ func MutualInfoRegression(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // MutualInfoRegressionDiscreteFeatures sets discrete_features (str|bool|array|list: give a Value, such as Int, Float, Str, Dict or None): 'auto' (none, for dense X), a bool for every column, or column indices (a boolean mask is given as the indices of its True entries). One of 'auto'. Default: 'auto'.
-func MutualInfoRegressionDiscreteFeatures(v Value) Option {
-	return With("discrete_features", v)
-}
+func MutualInfoRegressionDiscreteFeatures(v Value) Option { return With("discrete_features", v) }
 
 // MutualInfoRegressionNNeighbors sets n_neighbors (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Number of neighbors, 1 to 32 (int() of the value). Default: 3.
-func MutualInfoRegressionNNeighbors(v Value) Option {
-	return With("n_neighbors", v)
-}
+func MutualInfoRegressionNNeighbors(v Value) Option { return With("n_neighbors", v) }
 
 // MutualInfoRegressionCopy sets copy: Accepted for scikit-learn compatibility (X is never modified). Default: True.
-func MutualInfoRegressionCopy(v bool) Option {
-	return With("copy", Bool(v))
-}
+func MutualInfoRegressionCopy(v bool) Option { return With("copy", Bool(v)) }
 
 // MutualInfoRegressionRandomState sets random_state (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Seed of the tie-breaking noise; None is seed 0. Default: None.
-func MutualInfoRegressionRandomState(v Value) Option {
-	return With("random_state", v)
-}
+func MutualInfoRegressionRandomState(v Value) Option { return With("random_state", v) }
 
 // MutualInfoRegressionNJobs sets n_jobs: Accepted for scikit-learn compatibility. Default: None.
-func MutualInfoRegressionNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func MutualInfoRegressionNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // MutualInfoRegressionNJobsNone sets n_jobs to None.
-func MutualInfoRegressionNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func MutualInfoRegressionNJobsNone() Option { return With("n_jobs", None()) }
 
 // MutualInfoRegressionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MutualInfoRegressionDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MutualInfoRegressionDevice(v string) Option { return With("device", Str(v)) }
 
 // MutualInfoRegressionDeviceNone sets device to None.
-func MutualInfoRegressionDeviceNone() Option {
-	return With("device", None())
-}
+func MutualInfoRegressionDeviceNone() Option { return With("device", None()) }
 
 var fnRankdata = &function{path: "rankdata"}
 
@@ -16847,34 +12285,22 @@ func Rankdata(a Array, opts ...Option) (Outputs, error) {
 }
 
 // RankdataMethod sets method: How tied values are ranked: 'average', 'min', 'max', 'dense' or 'ordinal'. One of 'average', 'min', 'max', 'dense', 'ordinal'. Default: 'average'.
-func RankdataMethod(v string) Option {
-	return With("method", Str(v))
-}
+func RankdataMethod(v string) Option { return With("method", Str(v)) }
 
 // RankdataAxis sets axis: The axis along which to rank; None ranks the flattened array. Default: None.
-func RankdataAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func RankdataAxis(v int64) Option { return With("axis", Int(v)) }
 
 // RankdataAxisNone sets axis to None.
-func RankdataAxisNone() Option {
-	return With("axis", None())
-}
+func RankdataAxisNone() Option { return With("axis", None()) }
 
 // RankdataNanPolicy sets nan_policy: 'propagate' NaN ranks for a slice holding NaN, 'omit' ranks the others, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func RankdataNanPolicy(v string) Option {
-	return With("nan_policy", Str(v))
-}
+func RankdataNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
 // RankdataDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RankdataDevice(v string) Option {
-	return With("device", Str(v))
-}
+func RankdataDevice(v string) Option { return With("device", Str(v)) }
 
 // RankdataDeviceNone sets device to None.
-func RankdataDeviceNone() Option {
-	return With("device", None())
-}
+func RankdataDeviceNone() Option { return With("device", None()) }
 
 var fnRankGenesGroups = &function{path: "rank_genes_groups"}
 
@@ -16887,69 +12313,43 @@ func RankGenesGroups(x Array, groupby Array, opts ...Option) (Outputs, error) {
 }
 
 // RankGenesGroupsMethod sets method: 't-test' (Welch), 'wilcoxon' (rank-sum, normal approximation), 't-test_overestim_var', or 'logreg' (one multinomial logistic regression over the tested groups' cells; each group's scores are its coefficients, and the result holds groups, names and scores only). One of 'wilcoxon', 't-test', 't-test_overestim_var', 'logreg'. Default: 't-test'.
-func RankGenesGroupsMethod(v string) Option {
-	return With("method", Str(v))
-}
+func RankGenesGroupsMethod(v string) Option { return With("method", Str(v)) }
 
 // RankGenesGroupsReference sets reference (str|int|float|bool: give a Value, such as Int, Float, Str, Dict or None): 'rest' (each group against all other cells) or a group label (that group has no row in the result): a number (an integer matched exactly), or TEXT for text labels (lent as its bytes; 'rest' is the text rest). Default: 'rest'.
-func RankGenesGroupsReference(v Value) Option {
-	return With("reference", v)
-}
+func RankGenesGroupsReference(v Value) Option { return With("reference", v) }
 
 // RankGenesGroupsTieCorrect sets tie_correct: Apply the tie correction to the Wilcoxon variance. Default: False.
-func RankGenesGroupsTieCorrect(v bool) Option {
-	return With("tie_correct", Bool(v))
-}
+func RankGenesGroupsTieCorrect(v bool) Option { return With("tie_correct", Bool(v)) }
 
 // RankGenesGroupsCorrMethod sets corr_method: Multiple-testing correction of the p-values, per group over the genes. One of 'benjamini-hochberg', 'bonferroni'. Default: 'benjamini-hochberg'.
-func RankGenesGroupsCorrMethod(v string) Option {
-	return With("corr_method", Str(v))
-}
+func RankGenesGroupsCorrMethod(v string) Option { return With("corr_method", Str(v)) }
 
 // RankGenesGroupsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RankGenesGroupsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func RankGenesGroupsDevice(v string) Option { return With("device", Str(v)) }
 
 // RankGenesGroupsDeviceNone sets device to None.
-func RankGenesGroupsDeviceNone() Option {
-	return With("device", None())
-}
+func RankGenesGroupsDeviceNone() Option { return With("device", None()) }
 
 // RankGenesGroupsNGenes sets n_genes: Top genes kept in each row (None: every gene; above the gene count: every gene). Default: None.
-func RankGenesGroupsNGenes(v int64) Option {
-	return With("n_genes", Int(v))
-}
+func RankGenesGroupsNGenes(v int64) Option { return With("n_genes", Int(v)) }
 
 // RankGenesGroupsNGenesNone sets n_genes to None.
-func RankGenesGroupsNGenesNone() Option {
-	return With("n_genes", None())
-}
+func RankGenesGroupsNGenesNone() Option { return With("n_genes", None()) }
 
 // RankGenesGroupsRankbyAbs sets rankby_abs: Order each row by the absolute score; the scores keep their sign. Default: False.
-func RankGenesGroupsRankbyAbs(v bool) Option {
-	return With("rankby_abs", Bool(v))
-}
+func RankGenesGroupsRankbyAbs(v bool) Option { return With("rankby_abs", Bool(v)) }
 
 // RankGenesGroupsPts sets pts: Also return the fraction of each group's (and the rest's) cells with a nonzero value of every gene. Default: False.
-func RankGenesGroupsPts(v bool) Option {
-	return With("pts", Bool(v))
-}
+func RankGenesGroupsPts(v bool) Option { return With("pts", Bool(v)) }
 
 // RankGenesGroupsGroups sets groups (str|list|array: give a Value, such as Int, Float, Str, Dict or None): 'all', or the group labels to test (their rows only, in the order given): numbers (MOJOLEARN_VALUE_NUMBERS, or MOJOLEARN_VALUE_INTEGERS for exact integers), or TEXT labels (MOJOLEARN_VALUE_TEXTS). Default: 'all'.
-func RankGenesGroupsGroups(v Value) Option {
-	return With("groups", v)
-}
+func RankGenesGroupsGroups(v Value) Option { return With("groups", v) }
 
 // RankGenesGroupsEstimator sets estimator: method='logreg' only: the LogisticRegression whose settings the fit uses (cloned, never fitted itself; Scanpy's **kwds are its constructor's keywords); None: LogisticRegression's defaults. Default: None.
-func RankGenesGroupsEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func RankGenesGroupsEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // RankGenesGroupsEstimatorNone sets estimator to None.
-func RankGenesGroupsEstimatorNone() Option {
-	return With("estimator", None())
-}
+func RankGenesGroupsEstimatorNone() Option { return With("estimator", None()) }
 
 var fnVerifyRecipe = &function{path: "verify_recipe"}
 
@@ -16961,59 +12361,37 @@ func VerifyRecipe(opts ...Option) (Outputs, error) {
 }
 
 // VerifyRecipeRecipe sets recipe: The recipe: the path of its JSON file (its data file is read relative to it), its JSON text, or example:<name> for a shipped one (example:ridge, example:seq-transformer, ...). Required.
-func VerifyRecipeRecipe(v string) Option {
-	return With("recipe", Str(v))
-}
+func VerifyRecipeRecipe(v string) Option { return With("recipe", Str(v)) }
 
 // VerifyRecipeAgainst sets against: A record another machine wrote for the same recipe (its path or JSON text): its results are compared with this run's, within one version. Default: None.
-func VerifyRecipeAgainst(v string) Option {
-	return With("against", Str(v))
-}
+func VerifyRecipeAgainst(v string) Option { return With("against", Str(v)) }
 
 // VerifyRecipeAgainstNone sets against to None.
-func VerifyRecipeAgainstNone() Option {
-	return With("against", None())
-}
+func VerifyRecipeAgainstNone() Option { return With("against", None()) }
 
 // VerifyRecipeRecordOut sets record_out: Where the record is written. Default: <recipe without .json>.record.json (example-<name>.record.json for a shipped recipe; none for a recipe given as JSON text). Default: None.
-func VerifyRecipeRecordOut(v string) Option {
-	return With("record_out", Str(v))
-}
+func VerifyRecipeRecordOut(v string) Option { return With("record_out", Str(v)) }
 
 // VerifyRecipeRecordOutNone sets record_out to None.
-func VerifyRecipeRecordOutNone() Option {
-	return With("record_out", None())
-}
+func VerifyRecipeRecordOutNone() Option { return With("record_out", None()) }
 
 // VerifyRecipeTamperTest sets tamper_test: Also run the four controls that show the comparison can fail: a one-ulp change is DIVERGENT, a fast recipe is refused, a data file of another hash is refused, a record of another version is refused. Default: False.
-func VerifyRecipeTamperTest(v bool) Option {
-	return With("tamper_test", Bool(v))
-}
+func VerifyRecipeTamperTest(v bool) Option { return With("tamper_test", Bool(v)) }
 
 // VerifyRecipeSave sets save: Save the model fitted on this library's column there: a Sequential's checkpoint (with its verify sidecar), an estimator's model file. Default: None.
-func VerifyRecipeSave(v string) Option {
-	return With("save", Str(v))
-}
+func VerifyRecipeSave(v string) Option { return With("save", Str(v)) }
 
 // VerifyRecipeSaveNone sets save to None.
-func VerifyRecipeSaveNone() Option {
-	return With("save", None())
-}
+func VerifyRecipeSaveNone() Option { return With("save", None()) }
 
 // VerifyRecipeLibrary sets library: On a GPU column: the CPU column's core library by path (None: libmojolearn_core in the directory MOJOLEARN_LIB_DIR names). Read only by a GPU column's library. Default: None.
-func VerifyRecipeLibrary(v string) Option {
-	return With("library", Str(v))
-}
+func VerifyRecipeLibrary(v string) Option { return With("library", Str(v)) }
 
 // VerifyRecipeLibraryNone sets library to None.
-func VerifyRecipeLibraryNone() Option {
-	return With("library", None())
-}
+func VerifyRecipeLibraryNone() Option { return With("library", None()) }
 
 // VerifyRecipeResultOnly sets result_only: Answer this column's result record alone (no record written, nothing compared). Default: False.
-func VerifyRecipeResultOnly(v bool) Option {
-	return With("result_only", Bool(v))
-}
+func VerifyRecipeResultOnly(v bool) Option { return With("result_only", Bool(v)) }
 
 var fnResampleBootstrap = &function{path: "resample.bootstrap"}
 
@@ -17028,69 +12406,43 @@ func ResampleBootstrap(data []Array, opts ...Option) (Outputs, error) {
 }
 
 // ResampleBootstrapStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code (an unknown code is the table's refusal). One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'mean'.
-func ResampleBootstrapStatistic(v Value) Option {
-	return With("statistic", v)
-}
+func ResampleBootstrapStatistic(v Value) Option { return With("statistic", v) }
 
 // ResampleBootstrapNResamples sets n_resamples: Number of bootstrap replicates (its range is the table's refusal). Default: 9999.
-func ResampleBootstrapNResamples(v int64) Option {
-	return With("n_resamples", Int(v))
-}
+func ResampleBootstrapNResamples(v int64) Option { return With("n_resamples", Int(v)) }
 
 // ResampleBootstrapConfidenceLevel sets confidence_level (float|int: give a Value, such as Int, Float, Str, Dict or None): Confidence level of the interval, in (0, 1) (the table's refusal). Default: 0.95.
-func ResampleBootstrapConfidenceLevel(v Value) Option {
-	return With("confidence_level", v)
-}
+func ResampleBootstrapConfidenceLevel(v Value) Option { return With("confidence_level", v) }
 
 // ResampleBootstrapMethod sets method (str|int: give a Value, such as Int, Float, Str, Dict or None): 'percentile', 'basic' or 'BCa' (case-insensitive), or its code in METHODS. One of 'percentile', 'basic', 'bca'. Default: 'percentile'.
-func ResampleBootstrapMethod(v Value) Option {
-	return With("method", v)
-}
+func ResampleBootstrapMethod(v Value) Option { return With("method", v) }
 
 // ResampleBootstrapAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): 'two-sided', 'less' or 'greater', or its code in ALTERNATIVES. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func ResampleBootstrapAlternative(v Value) Option {
-	return With("alternative", v)
-}
+func ResampleBootstrapAlternative(v Value) Option { return With("alternative", v) }
 
 // ResampleBootstrapRandomState sets random_state: Seed of the replicate stream. Default: 0.
-func ResampleBootstrapRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ResampleBootstrapRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ResampleBootstrapQOrProp sets q_or_prop (float|int: give a Value, such as Int, Float, Str, Dict or None): q of 'quantile', proportiontocut of 'trimmed_mean'; ignored otherwise. Default: 0.5.
-func ResampleBootstrapQOrProp(v Value) Option {
-	return With("q_or_prop", v)
-}
+func ResampleBootstrapQOrProp(v Value) Option { return With("q_or_prop", v) }
 
 // ResampleBootstrapRFirst sets r_first: Index of the first replicate (a slice equals the same slice of one whole run). Default: 0.
-func ResampleBootstrapRFirst(v int64) Option {
-	return With("r_first", Int(v))
-}
+func ResampleBootstrapRFirst(v int64) Option { return With("r_first", Int(v)) }
 
 // ResampleBootstrapNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ResampleBootstrapNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ResampleBootstrapNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ResampleBootstrapNumericModeNone sets numeric_mode to None.
-func ResampleBootstrapNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ResampleBootstrapNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ResampleBootstrapPaired sets paired: False with two arrays in data (x, y) runs the unpaired bootstrap (its statistic must be the name 'diff_means'); one array ignores it, as in Python. Default: True.
-func ResampleBootstrapPaired(v bool) Option {
-	return With("paired", Bool(v))
-}
+func ResampleBootstrapPaired(v bool) Option { return With("paired", Bool(v)) }
 
 // ResampleBootstrapDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ResampleBootstrapDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ResampleBootstrapDevice(v string) Option { return With("device", Str(v)) }
 
 // ResampleBootstrapDeviceNone sets device to None.
-func ResampleBootstrapDeviceNone() Option {
-	return With("device", None())
-}
+func ResampleBootstrapDeviceNone() Option { return With("device", None()) }
 
 var fnResamplePermutationTest = &function{path: "resample.permutation_test"}
 
@@ -17103,39 +12455,25 @@ func ResamplePermutationTest(x Array, y Array, opts ...Option) (Outputs, error) 
 }
 
 // ResamplePermutationTestStatistic sets statistic (str|int: give a Value, such as Int, Float, Str, Dict or None): A name of STATISTICS or its code; with permutation_type='samples' the name 'diff_means' (two samples) or 'mean' (one). One of 'mean', 'std', 'quantile', 'pearson', 'diff_means', 'trimmed_mean'. Default: 'diff_means'.
-func ResamplePermutationTestStatistic(v Value) Option {
-	return With("statistic", v)
-}
+func ResamplePermutationTestStatistic(v Value) Option { return With("statistic", v) }
 
 // ResamplePermutationTestNResamples sets n_resamples: Number of permutations. Default: 9999.
-func ResamplePermutationTestNResamples(v int64) Option {
-	return With("n_resamples", Int(v))
-}
+func ResamplePermutationTestNResamples(v int64) Option { return With("n_resamples", Int(v)) }
 
 // ResamplePermutationTestAlternative sets alternative (str|int: give a Value, such as Int, Float, Str, Dict or None): The alternative hypothesis. One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func ResamplePermutationTestAlternative(v Value) Option {
-	return With("alternative", v)
-}
+func ResamplePermutationTestAlternative(v Value) Option { return With("alternative", v) }
 
 // ResamplePermutationTestRandomState sets random_state: Seed of the permutation stream. Default: 0.
-func ResamplePermutationTestRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ResamplePermutationTestRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ResamplePermutationTestRFirst sets r_first: Index of the first permutation. Default: 0.
-func ResamplePermutationTestRFirst(v int64) Option {
-	return With("r_first", Int(v))
-}
+func ResamplePermutationTestRFirst(v int64) Option { return With("r_first", Int(v)) }
 
 // ResamplePermutationTestNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ResamplePermutationTestNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ResamplePermutationTestNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ResamplePermutationTestNumericModeNone sets numeric_mode to None.
-func ResamplePermutationTestNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ResamplePermutationTestNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ResamplePermutationTestPermutationType sets permutation_type: 'independent' or 'samples' (case-insensitive; 'pairings' is refused by name), checked first. One of 'independent', 'samples', 'pairings'. Default: 'independent'.
 func ResamplePermutationTestPermutationType(v string) Option {
@@ -17143,14 +12481,10 @@ func ResamplePermutationTestPermutationType(v string) Option {
 }
 
 // ResamplePermutationTestDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ResamplePermutationTestDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ResamplePermutationTestDevice(v string) Option { return With("device", Str(v)) }
 
 // ResamplePermutationTestDeviceNone sets device to None.
-func ResamplePermutationTestDeviceNone() Option {
-	return With("device", None())
-}
+func ResamplePermutationTestDeviceNone() Option { return With("device", None()) }
 
 var fnResampleMonteCarloIntegrate = &function{path: "resample.monte_carlo_integrate"}
 
@@ -17162,54 +12496,34 @@ func ResampleMonteCarloIntegrate(opts ...Option) (Outputs, error) {
 }
 
 // ResampleMonteCarloIntegrateIntegrand sets integrand (str|int: give a Value, such as Int, Float, Str, Dict or None): 'const', 'sum' or 'product', or its code in INTEGRANDS. One of 'const', 'sum', 'product'. Required.
-func ResampleMonteCarloIntegrateIntegrand(v Value) Option {
-	return With("integrand", v)
-}
+func ResampleMonteCarloIntegrateIntegrand(v Value) Option { return With("integrand", v) }
 
 // ResampleMonteCarloIntegrateLower sets lower (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Lower corner of the box, 2 values (each rounded to float32). Required.
-func ResampleMonteCarloIntegrateLower(v Value) Option {
-	return With("lower", v)
-}
+func ResampleMonteCarloIntegrateLower(v Value) Option { return With("lower", v) }
 
 // ResampleMonteCarloIntegrateUpper sets upper (list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): Upper corner of the box, 2 values. Required.
-func ResampleMonteCarloIntegrateUpper(v Value) Option {
-	return With("upper", v)
-}
+func ResampleMonteCarloIntegrateUpper(v Value) Option { return With("upper", v) }
 
 // ResampleMonteCarloIntegrateNSamples sets n_samples: Number of uniform draws. Required.
-func ResampleMonteCarloIntegrateNSamples(v int64) Option {
-	return With("n_samples", Int(v))
-}
+func ResampleMonteCarloIntegrateNSamples(v int64) Option { return With("n_samples", Int(v)) }
 
 // ResampleMonteCarloIntegrateRandomState sets random_state: Seed of the draw stream. Default: 0.
-func ResampleMonteCarloIntegrateRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ResampleMonteCarloIntegrateRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ResampleMonteCarloIntegrateIFirst sets i_first: Index of the first draw. Default: 0.
-func ResampleMonteCarloIntegrateIFirst(v int64) Option {
-	return With("i_first", Int(v))
-}
+func ResampleMonteCarloIntegrateIFirst(v int64) Option { return With("i_first", Int(v)) }
 
 // ResampleMonteCarloIntegrateNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ResampleMonteCarloIntegrateNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ResampleMonteCarloIntegrateNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ResampleMonteCarloIntegrateNumericModeNone sets numeric_mode to None.
-func ResampleMonteCarloIntegrateNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ResampleMonteCarloIntegrateNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ResampleMonteCarloIntegrateDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ResampleMonteCarloIntegrateDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ResampleMonteCarloIntegrateDevice(v string) Option { return With("device", Str(v)) }
 
 // ResampleMonteCarloIntegrateDeviceNone sets device to None.
-func ResampleMonteCarloIntegrateDeviceNone() Option {
-	return With("device", None())
-}
+func ResampleMonteCarloIntegrateDeviceNone() Option { return With("device", None()) }
 
 var fnResampleResampleIndices = &function{path: "resample.resample_indices"}
 
@@ -17221,49 +12535,31 @@ func ResampleResampleIndices(opts ...Option) (Outputs, error) {
 }
 
 // ResampleResampleIndicesN sets n: Number of rows to draw from. Required.
-func ResampleResampleIndicesN(v int64) Option {
-	return With("n", Int(v))
-}
+func ResampleResampleIndicesN(v int64) Option { return With("n", Int(v)) }
 
 // ResampleResampleIndicesNSamples sets n_samples: Number of indices; None means n (its range is the table's refusal). Default: None.
-func ResampleResampleIndicesNSamples(v int64) Option {
-	return With("n_samples", Int(v))
-}
+func ResampleResampleIndicesNSamples(v int64) Option { return With("n_samples", Int(v)) }
 
 // ResampleResampleIndicesNSamplesNone sets n_samples to None.
-func ResampleResampleIndicesNSamplesNone() Option {
-	return With("n_samples", None())
-}
+func ResampleResampleIndicesNSamplesNone() Option { return With("n_samples", None()) }
 
 // ResampleResampleIndicesReplace sets replace: Draw with replacement (any truthy value counts as True). Default: True.
-func ResampleResampleIndicesReplace(v bool) Option {
-	return With("replace", Bool(v))
-}
+func ResampleResampleIndicesReplace(v bool) Option { return With("replace", Bool(v)) }
 
 // ResampleResampleIndicesRandomState sets random_state: Seed. Default: 0.
-func ResampleResampleIndicesRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ResampleResampleIndicesRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ResampleResampleIndicesNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ResampleResampleIndicesNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ResampleResampleIndicesNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ResampleResampleIndicesNumericModeNone sets numeric_mode to None.
-func ResampleResampleIndicesNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ResampleResampleIndicesNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ResampleResampleIndicesDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ResampleResampleIndicesDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ResampleResampleIndicesDevice(v string) Option { return With("device", Str(v)) }
 
 // ResampleResampleIndicesDeviceNone sets device to None.
-func ResampleResampleIndicesDeviceNone() Option {
-	return With("device", None())
-}
+func ResampleResampleIndicesDeviceNone() Option { return With("device", None()) }
 
 var fnResampleResample = &function{path: "resample.resample", forms: []outputForm{{name: "resampled", nested: true}}}
 
@@ -17278,34 +12574,22 @@ func ResampleResample(arrays []NamedArray, opts ...Option) (Outputs, error) {
 }
 
 // ResampleResampleReplace sets replace: Draw with replacement (Python's truthiness). Default: True.
-func ResampleResampleReplace(v bool) Option {
-	return With("replace", Bool(v))
-}
+func ResampleResampleReplace(v bool) Option { return With("replace", Bool(v)) }
 
 // ResampleResampleNSamples sets n_samples: Number of rows to draw; None means the array's length. Default: None.
-func ResampleResampleNSamples(v int64) Option {
-	return With("n_samples", Int(v))
-}
+func ResampleResampleNSamples(v int64) Option { return With("n_samples", Int(v)) }
 
 // ResampleResampleNSamplesNone sets n_samples to None.
-func ResampleResampleNSamplesNone() Option {
-	return With("n_samples", None())
-}
+func ResampleResampleNSamplesNone() Option { return With("n_samples", None()) }
 
 // ResampleResampleRandomState sets random_state: Seed. Default: 0.
-func ResampleResampleRandomState(v int64) Option {
-	return With("random_state", Int(v))
-}
+func ResampleResampleRandomState(v int64) Option { return With("random_state", Int(v)) }
 
 // ResampleResampleStratify sets stratify: Not supported: any value other than None is refused. Default: None.
-func ResampleResampleStratify(v *Matrix[float64]) Option {
-	return With("stratify", MatrixValue(v))
-}
+func ResampleResampleStratify(v *Matrix[float64]) Option { return With("stratify", MatrixValue(v)) }
 
 // ResampleResampleStratifyNone sets stratify to None.
-func ResampleResampleStratifyNone() Option {
-	return With("stratify", None())
-}
+func ResampleResampleStratifyNone() Option { return With("stratify", None()) }
 
 // ResampleResampleSampleWeight sets sample_weight: Not supported: any value other than None is refused. Default: None.
 func ResampleResampleSampleWeight(v *Matrix[float64]) Option {
@@ -17313,29 +12597,19 @@ func ResampleResampleSampleWeight(v *Matrix[float64]) Option {
 }
 
 // ResampleResampleSampleWeightNone sets sample_weight to None.
-func ResampleResampleSampleWeightNone() Option {
-	return With("sample_weight", None())
-}
+func ResampleResampleSampleWeightNone() Option { return With("sample_weight", None()) }
 
 // ResampleResampleNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
-func ResampleResampleNumericMode(v string) Option {
-	return With("numeric_mode", Str(v))
-}
+func ResampleResampleNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
 // ResampleResampleNumericModeNone sets numeric_mode to None.
-func ResampleResampleNumericModeNone() Option {
-	return With("numeric_mode", None())
-}
+func ResampleResampleNumericModeNone() Option { return With("numeric_mode", None()) }
 
 // ResampleResampleDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ResampleResampleDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ResampleResampleDevice(v string) Option { return With("device", Str(v)) }
 
 // ResampleResampleDeviceNone sets device to None.
-func ResampleResampleDeviceNone() Option {
-	return With("device", None())
-}
+func ResampleResampleDeviceNone() Option { return With("device", None()) }
 
 var fnNumericMode = &function{path: "numeric_mode"}
 
@@ -17387,9 +12661,7 @@ func NumericProfile(opts ...Option) (Outputs, error) {
 }
 
 // NumericProfileUse sets use: Which default to return: 'inference' or 'training'. One of 'inference', 'training'. Default: 'inference'.
-func NumericProfileUse(v string) Option {
-	return With("use", Str(v))
-}
+func NumericProfileUse(v string) Option { return With("use", Str(v)) }
 
 var fnSetNumericProfile = &function{path: "set_numeric_profile"}
 
@@ -17401,14 +12673,10 @@ func SetNumericProfile(opts ...Option) (Outputs, error) {
 }
 
 // SetNumericProfileName sets name: A registered profile name, such as 'fp32_v1' or 'fixed15_v1' (see numeric_profiles). Required.
-func SetNumericProfileName(v string) Option {
-	return With("name", Str(v))
-}
+func SetNumericProfileName(v string) Option { return With("name", Str(v)) }
 
 // SetNumericProfileUse sets use: Which default to set: 'inference' or 'training'. One of 'inference', 'training'. Default: 'inference'.
-func SetNumericProfileUse(v string) Option {
-	return With("use", Str(v))
-}
+func SetNumericProfileUse(v string) Option { return With("use", Str(v)) }
 
 var fnNumericProfiles = &function{path: "numeric_profiles"}
 
@@ -17428,19 +12696,13 @@ func NumericProfileMeasured(opts ...Option) (Outputs, error) {
 }
 
 // NumericProfileMeasuredProfile sets profile: A registered profile name (see numeric_profiles). Required.
-func NumericProfileMeasuredProfile(v string) Option {
-	return With("profile", Str(v))
-}
+func NumericProfileMeasuredProfile(v string) Option { return With("profile", Str(v)) }
 
 // NumericProfileMeasuredVendor sets vendor: One vendor ('metal', 'cuda' or 'hip'), or None for every measured vendor. Default: None.
-func NumericProfileMeasuredVendor(v string) Option {
-	return With("vendor", Str(v))
-}
+func NumericProfileMeasuredVendor(v string) Option { return With("vendor", Str(v)) }
 
 // NumericProfileMeasuredVendorNone sets vendor to None.
-func NumericProfileMeasuredVendorNone() Option {
-	return With("vendor", None())
-}
+func NumericProfileMeasuredVendorNone() Option { return With("vendor", None()) }
 
 var fnDigest = &function{path: "digest"}
 
@@ -17469,14 +12731,10 @@ func SetNumericMode(opts ...Option) (Outputs, error) {
 }
 
 // SetNumericModeMode sets mode: 'identical' or 'fast' (spaces and case ignored), or None to keep the current default. Required.
-func SetNumericModeMode(v string) Option {
-	return With("mode", Str(v))
-}
+func SetNumericModeMode(v string) Option { return With("mode", Str(v)) }
 
 // SetNumericModeModeNone sets mode to None.
-func SetNumericModeModeNone() Option {
-	return With("mode", None())
-}
+func SetNumericModeModeNone() Option { return With("mode", None()) }
 
 var fnActivityBegin = &function{path: "activity_begin"}
 
@@ -17532,9 +12790,7 @@ func ResidentOpen(opts ...Option) (Outputs, error) {
 }
 
 // ResidentOpenMinWords sets min_words: Inputs smaller than this many 4-byte elements are not kept on the device (one upload pays only for a large buffer); 0 keeps every input. Default: 65536.
-func ResidentOpenMinWords(v int64) Option {
-	return With("min_words", Int(v))
-}
+func ResidentOpenMinWords(v int64) Option { return With("min_words", Int(v)) }
 
 var fnResidentClose = &function{path: "resident_close"}
 
@@ -17546,9 +12802,7 @@ func ResidentClose(opts ...Option) (Outputs, error) {
 }
 
 // ResidentCloseScope sets scope: The handle resident_open returned. Required.
-func ResidentCloseScope(v int64) Option {
-	return With("scope", Int(v))
-}
+func ResidentCloseScope(v int64) Option { return With("scope", Int(v)) }
 
 var fnResidentStats = &function{path: "resident_stats"}
 
@@ -17560,9 +12814,7 @@ func ResidentStats(opts ...Option) (Outputs, error) {
 }
 
 // ResidentStatsScope sets scope: A handle resident_open returned, or -1 for this thread's open scope. Default: -1.
-func ResidentStatsScope(v int64) Option {
-	return With("scope", Int(v))
-}
+func ResidentStatsScope(v int64) Option { return With("scope", Int(v)) }
 
 var fnArrayReduce = &function{path: "array_reduce"}
 
@@ -17575,9 +12827,7 @@ func ArrayReduce(a Array, opts ...Option) (Outputs, error) {
 }
 
 // ArrayReduceWhat sets what: 'min', 'max', 'sum' or 'argmax'. One of 'min', 'max', 'sum', 'argmax'. Required.
-func ArrayReduceWhat(v string) Option {
-	return With("what", Str(v))
-}
+func ArrayReduceWhat(v string) Option { return With("what", Str(v)) }
 
 var fnArrayAstype = &function{path: "array_astype"}
 
@@ -17590,9 +12840,7 @@ func ArrayAstype(a Array, opts ...Option) (Outputs, error) {
 }
 
 // ArrayAstypeDtype sets dtype: The target element type: a typestr ('<f4', '<f8', '<f2', '<i4', '<i8', '|i1', '<i2', '<u4', '<u8', '|u1') or numpy's name of one. One of '<f4', '<f8', '<i4', '<i8', '|u1', '<f2', '<u4', '|i1', '<i2', '<u8', 'float32', 'float64', 'int32', 'int64', 'uint8', 'float16', 'uint32', 'int8', 'int16', 'uint64'. Required.
-func ArrayAstypeDtype(v string) Option {
-	return With("dtype", Str(v))
-}
+func ArrayAstypeDtype(v string) Option { return With("dtype", Str(v)) }
 
 var fnModelsSafetensorsWidenF16 = &function{path: "models.safetensors.widen_f16"}
 
@@ -17605,14 +12853,10 @@ func ModelsSafetensorsWidenF16(bits Array, opts ...Option) (Outputs, error) {
 }
 
 // ModelsSafetensorsWidenF16Device sets device: Where the widening runs: None uses this library's column; every column returns the same bits. One of 'gpu', 'cpu'. Default: None.
-func ModelsSafetensorsWidenF16Device(v string) Option {
-	return With("device", Str(v))
-}
+func ModelsSafetensorsWidenF16Device(v string) Option { return With("device", Str(v)) }
 
 // ModelsSafetensorsWidenF16DeviceNone sets device to None.
-func ModelsSafetensorsWidenF16DeviceNone() Option {
-	return With("device", None())
-}
+func ModelsSafetensorsWidenF16DeviceNone() Option { return With("device", None()) }
 
 var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", nested: true}, {name: "n_splits", sizes: true}, {name: "categories", nested: true}, {name: "category_bins", nested: true}, {name: "n_categories", sizes: true}}}
 
@@ -17625,209 +12869,127 @@ func WoeBinning(x Array, y Array, specialCodes Array, opts ...Option) (Outputs, 
 }
 
 // WoeBinningDtype sets dtype (str|None|list: give a Value, such as Int, Float, Str, Dict or None): The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of texts: C's MOJOLEARN_VALUE_TEXTS, lent to the entry with its item count). One of 'numerical', 'categorical'. Default: 'numerical'.
-func WoeBinningDtype(v Value) Option {
-	return With("dtype", v)
-}
+func WoeBinningDtype(v Value) Option { return With("dtype", v) }
 
 // WoeBinningPrebinningMethod sets prebinning_method: Prebinning of numerical features: a best-first Gini tree, equal-frequency quantiles or an equal-width grid. One of 'cart', 'quantile', 'uniform'. Default: 'cart'.
-func WoeBinningPrebinningMethod(v string) Option {
-	return With("prebinning_method", Str(v))
-}
+func WoeBinningPrebinningMethod(v string) Option { return With("prebinning_method", Str(v)) }
 
 // WoeBinningMaxNPrebins sets max_n_prebins: Maximum number of prebins (2 to 256). Default: 20.
-func WoeBinningMaxNPrebins(v int64) Option {
-	return With("max_n_prebins", Int(v))
-}
+func WoeBinningMaxNPrebins(v int64) Option { return With("max_n_prebins", Int(v)) }
 
 // WoeBinningMinPrebinSize sets min_prebin_size (int|float: give a Value, such as Int, Float, Str, Dict or None): Minimum fraction of records in a prebin, in (0, 0.5]. Default: 0.05.
-func WoeBinningMinPrebinSize(v Value) Option {
-	return With("min_prebin_size", v)
-}
+func WoeBinningMinPrebinSize(v Value) Option { return With("min_prebin_size", v) }
 
 // WoeBinningMinNBins sets min_n_bins: Lower bound on the number of bins (None: none). Default: None.
-func WoeBinningMinNBins(v int64) Option {
-	return With("min_n_bins", Int(v))
-}
+func WoeBinningMinNBins(v int64) Option { return With("min_n_bins", Int(v)) }
 
 // WoeBinningMinNBinsNone sets min_n_bins to None.
-func WoeBinningMinNBinsNone() Option {
-	return With("min_n_bins", None())
-}
+func WoeBinningMinNBinsNone() Option { return With("min_n_bins", None()) }
 
 // WoeBinningMaxNBins sets max_n_bins: Upper bound on the number of bins (None: max_n_prebins). Default: None.
-func WoeBinningMaxNBins(v int64) Option {
-	return With("max_n_bins", Int(v))
-}
+func WoeBinningMaxNBins(v int64) Option { return With("max_n_bins", Int(v)) }
 
 // WoeBinningMaxNBinsNone sets max_n_bins to None.
-func WoeBinningMaxNBinsNone() Option {
-	return With("max_n_bins", None())
-}
+func WoeBinningMaxNBinsNone() Option { return With("max_n_bins", None()) }
 
 // WoeBinningMinBinSize sets min_bin_size (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Lower bound on the fraction of records in a bin, in (0, 0.5] (None: none). Default: None.
-func WoeBinningMinBinSize(v Value) Option {
-	return With("min_bin_size", v)
-}
+func WoeBinningMinBinSize(v Value) Option { return With("min_bin_size", v) }
 
 // WoeBinningMaxBinSize sets max_bin_size (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Upper bound on the fraction of records in a bin, in (0, 1] (None: none). Default: None.
-func WoeBinningMaxBinSize(v Value) Option {
-	return With("max_bin_size", v)
-}
+func WoeBinningMaxBinSize(v Value) Option { return With("max_bin_size", v) }
 
 // WoeBinningMinBinNNonevent sets min_bin_n_nonevent: Lower bound on a bin's non-event count. Default: None.
-func WoeBinningMinBinNNonevent(v int64) Option {
-	return With("min_bin_n_nonevent", Int(v))
-}
+func WoeBinningMinBinNNonevent(v int64) Option { return With("min_bin_n_nonevent", Int(v)) }
 
 // WoeBinningMinBinNNoneventNone sets min_bin_n_nonevent to None.
-func WoeBinningMinBinNNoneventNone() Option {
-	return With("min_bin_n_nonevent", None())
-}
+func WoeBinningMinBinNNoneventNone() Option { return With("min_bin_n_nonevent", None()) }
 
 // WoeBinningMaxBinNNonevent sets max_bin_n_nonevent: Upper bound on a bin's non-event count. Default: None.
-func WoeBinningMaxBinNNonevent(v int64) Option {
-	return With("max_bin_n_nonevent", Int(v))
-}
+func WoeBinningMaxBinNNonevent(v int64) Option { return With("max_bin_n_nonevent", Int(v)) }
 
 // WoeBinningMaxBinNNoneventNone sets max_bin_n_nonevent to None.
-func WoeBinningMaxBinNNoneventNone() Option {
-	return With("max_bin_n_nonevent", None())
-}
+func WoeBinningMaxBinNNoneventNone() Option { return With("max_bin_n_nonevent", None()) }
 
 // WoeBinningMinBinNEvent sets min_bin_n_event: Lower bound on a bin's event count. Default: None.
-func WoeBinningMinBinNEvent(v int64) Option {
-	return With("min_bin_n_event", Int(v))
-}
+func WoeBinningMinBinNEvent(v int64) Option { return With("min_bin_n_event", Int(v)) }
 
 // WoeBinningMinBinNEventNone sets min_bin_n_event to None.
-func WoeBinningMinBinNEventNone() Option {
-	return With("min_bin_n_event", None())
-}
+func WoeBinningMinBinNEventNone() Option { return With("min_bin_n_event", None()) }
 
 // WoeBinningMaxBinNEvent sets max_bin_n_event: Upper bound on a bin's event count. Default: None.
-func WoeBinningMaxBinNEvent(v int64) Option {
-	return With("max_bin_n_event", Int(v))
-}
+func WoeBinningMaxBinNEvent(v int64) Option { return With("max_bin_n_event", Int(v)) }
 
 // WoeBinningMaxBinNEventNone sets max_bin_n_event to None.
-func WoeBinningMaxBinNEventNone() Option {
-	return With("max_bin_n_event", None())
-}
+func WoeBinningMaxBinNEventNone() Option { return With("max_bin_n_event", None()) }
 
 // WoeBinningMonotonicTrend sets monotonic_trend: The event-rate trend over the bins (None: no trend, code 0). One of 'ascending', 'descending', 'peak', 'valley', 'auto', 'auto_asc_desc'. Default: 'auto'.
-func WoeBinningMonotonicTrend(v string) Option {
-	return With("monotonic_trend", Str(v))
-}
+func WoeBinningMonotonicTrend(v string) Option { return With("monotonic_trend", Str(v)) }
 
 // WoeBinningMonotonicTrendNone sets monotonic_trend to None.
-func WoeBinningMonotonicTrendNone() Option {
-	return With("monotonic_trend", None())
-}
+func WoeBinningMonotonicTrendNone() Option { return With("monotonic_trend", None()) }
 
 // WoeBinningMinEventRateDiff sets min_event_rate_diff (int|float: give a Value, such as Int, Float, Str, Dict or None): Minimum event-rate difference between consecutive bins, in [0, 1). Default: 0.
-func WoeBinningMinEventRateDiff(v Value) Option {
-	return With("min_event_rate_diff", v)
-}
+func WoeBinningMinEventRateDiff(v Value) Option { return With("min_event_rate_diff", v) }
 
 // WoeBinningCatCutoff sets cat_cutoff (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Categories with a smaller fraction of records go to the others bin, in (0, 1] (None: none). Default: None.
-func WoeBinningCatCutoff(v Value) Option {
-	return With("cat_cutoff", v)
-}
+func WoeBinningCatCutoff(v Value) Option { return With("cat_cutoff", v) }
 
 // WoeBinningDivergence sets divergence: The merge's objective: 'iv'. One of 'iv'. Default: 'iv'.
-func WoeBinningDivergence(v string) Option {
-	return With("divergence", Str(v))
-}
+func WoeBinningDivergence(v string) Option { return With("divergence", Str(v)) }
 
 // WoeBinningSolver sets solver: Every exact solver name runs the exact dynamic programme. One of 'cp', 'mip', 'dp'. Default: 'cp'.
-func WoeBinningSolver(v string) Option {
-	return With("solver", Str(v))
-}
+func WoeBinningSolver(v string) Option { return With("solver", Str(v)) }
 
 // WoeBinningMaxPvalue sets max_pvalue (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func WoeBinningMaxPvalue(v Value) Option {
-	return With("max_pvalue", v)
-}
+func WoeBinningMaxPvalue(v Value) Option { return With("max_pvalue", v) }
 
 // WoeBinningGamma sets gamma (int|float: give a Value, such as Int, Float, Str, Dict or None): Must be 0 (no IV regularization). Default: 0.
-func WoeBinningGamma(v Value) Option {
-	return With("gamma", v)
-}
+func WoeBinningGamma(v Value) Option { return With("gamma", v) }
 
 // WoeBinningUserSplits sets user_splits (list|array|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func WoeBinningUserSplits(v Value) Option {
-	return With("user_splits", v)
-}
+func WoeBinningUserSplits(v Value) Option { return With("user_splits", v) }
 
 // WoeBinningCatUnknown sets cat_unknown (int|float|str|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func WoeBinningCatUnknown(v Value) Option {
-	return With("cat_unknown", v)
-}
+func WoeBinningCatUnknown(v Value) Option { return With("cat_unknown", v) }
 
 // WoeBinningClassWeight sets class_weight (str|dict|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func WoeBinningClassWeight(v Value) Option {
-	return With("class_weight", v)
-}
+func WoeBinningClassWeight(v Value) Option { return With("class_weight", v) }
 
 // WoeBinningOutlierDetector sets outlier_detector: Must be None. Default: None.
-func WoeBinningOutlierDetector(v string) Option {
-	return With("outlier_detector", Str(v))
-}
+func WoeBinningOutlierDetector(v string) Option { return With("outlier_detector", Str(v)) }
 
 // WoeBinningOutlierDetectorNone sets outlier_detector to None.
-func WoeBinningOutlierDetectorNone() Option {
-	return With("outlier_detector", None())
-}
+func WoeBinningOutlierDetectorNone() Option { return With("outlier_detector", None()) }
 
 // WoeBinningSplitDigits sets split_digits: Must be None. Default: None.
-func WoeBinningSplitDigits(v int64) Option {
-	return With("split_digits", Int(v))
-}
+func WoeBinningSplitDigits(v int64) Option { return With("split_digits", Int(v)) }
 
 // WoeBinningSplitDigitsNone sets split_digits to None.
-func WoeBinningSplitDigitsNone() Option {
-	return With("split_digits", None())
-}
+func WoeBinningSplitDigitsNone() Option { return With("split_digits", None()) }
 
 // WoeBinningOutlierParams sets outlier_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func WoeBinningOutlierParams(v Value) Option {
-	return With("outlier_params", v)
-}
+func WoeBinningOutlierParams(v Value) Option { return With("outlier_params", v) }
 
 // WoeBinningUserSplitsFixed sets user_splits_fixed (list|array|None: give a Value, such as Int, Float, Str, Dict or None): Must be None. Default: None.
-func WoeBinningUserSplitsFixed(v Value) Option {
-	return With("user_splits_fixed", v)
-}
+func WoeBinningUserSplitsFixed(v Value) Option { return With("user_splits_fixed", v) }
 
 // WoeBinningMaxPvaluePolicy sets max_pvalue_policy: Only used with max_pvalue, which is not supported. One of 'consecutive', 'all'. Default: 'consecutive'.
-func WoeBinningMaxPvaluePolicy(v string) Option {
-	return With("max_pvalue_policy", Str(v))
-}
+func WoeBinningMaxPvaluePolicy(v string) Option { return With("max_pvalue_policy", Str(v)) }
 
 // WoeBinningMipSolver sets mip_solver: Accepted; the dynamic programme has no backend choice. Default: 'bop'.
-func WoeBinningMipSolver(v string) Option {
-	return With("mip_solver", Str(v))
-}
+func WoeBinningMipSolver(v string) Option { return With("mip_solver", Str(v)) }
 
 // WoeBinningTimeLimit sets time_limit (int|float: give a Value, such as Int, Float, Str, Dict or None): Accepted (positive); the dynamic programme has no time limit. Default: 100.
-func WoeBinningTimeLimit(v Value) Option {
-	return With("time_limit", v)
-}
+func WoeBinningTimeLimit(v Value) Option { return With("time_limit", v) }
 
 // WoeBinningVerbose sets verbose: Accepted; nothing is printed. Default: False.
-func WoeBinningVerbose(v bool) Option {
-	return With("verbose", Bool(v))
-}
+func WoeBinningVerbose(v bool) Option { return With("verbose", Bool(v)) }
 
 // WoeBinningDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func WoeBinningDevice(v string) Option {
-	return With("device", Str(v))
-}
+func WoeBinningDevice(v string) Option { return With("device", Str(v)) }
 
 // WoeBinningDeviceNone sets device to None.
-func WoeBinningDeviceNone() Option {
-	return With("device", None())
-}
+func WoeBinningDeviceNone() Option { return With("device", None()) }
 
 var fnWoeTransform = &function{path: "woe_transform"}
 
@@ -17840,39 +13002,25 @@ func WoeTransform(x Array, binning Array, opts ...Option) (Outputs, error) {
 }
 
 // WoeTransformMetric sets metric: The value returned per element: 'woe', 'event_rate' or 'indices' (the table row). One of 'woe', 'event_rate', 'indices'. Default: 'woe'.
-func WoeTransformMetric(v string) Option {
-	return With("metric", Str(v))
-}
+func WoeTransformMetric(v string) Option { return With("metric", Str(v)) }
 
 // WoeTransformMetricSpecial sets metric_special (int|float|str: give a Value, such as Int, Float, Str, Dict or None): The value of special elements, or 'empirical' (their bin's metric). One of 'empirical'. Default: 0.
-func WoeTransformMetricSpecial(v Value) Option {
-	return With("metric_special", v)
-}
+func WoeTransformMetricSpecial(v Value) Option { return With("metric_special", v) }
 
 // WoeTransformMetricMissing sets metric_missing (int|float|str: give a Value, such as Int, Float, Str, Dict or None): The value of missing elements, or 'empirical' (their bin's metric). One of 'empirical'. Default: 0.
-func WoeTransformMetricMissing(v Value) Option {
-	return With("metric_missing", v)
-}
+func WoeTransformMetricMissing(v Value) Option { return With("metric_missing", v) }
 
 // WoeTransformShowDigits sets show_digits: Only affects text labels, which are not supported. Default: 2.
-func WoeTransformShowDigits(v int64) Option {
-	return With("show_digits", Int(v))
-}
+func WoeTransformShowDigits(v int64) Option { return With("show_digits", Int(v)) }
 
 // WoeTransformCheckInput sets check_input: The input is always checked. Default: False.
-func WoeTransformCheckInput(v bool) Option {
-	return With("check_input", Bool(v))
-}
+func WoeTransformCheckInput(v bool) Option { return With("check_input", Bool(v)) }
 
 // WoeTransformDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func WoeTransformDevice(v string) Option {
-	return With("device", Str(v))
-}
+func WoeTransformDevice(v string) Option { return With("device", Str(v)) }
 
 // WoeTransformDeviceNone sets device to None.
-func WoeTransformDeviceNone() Option {
-	return With("device", None())
-}
+func WoeTransformDeviceNone() Option { return With("device", None()) }
 
 var fnSelectFeaturesByIv = &function{path: "select_features_by_iv"}
 
@@ -17885,34 +13033,22 @@ func SelectFeaturesByIv(binning Array, opts ...Option) (Outputs, error) {
 }
 
 // SelectFeaturesByIvMinIv sets min_iv (int|float: give a Value, such as Int, Float, Str, Dict or None): Minimum total IV. Default: 0.02.
-func SelectFeaturesByIvMinIv(v Value) Option {
-	return With("min_iv", v)
-}
+func SelectFeaturesByIvMinIv(v Value) Option { return With("min_iv", v) }
 
 // SelectFeaturesByIvMaxIv sets max_iv (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Maximum total IV (None: no maximum). Default: None.
-func SelectFeaturesByIvMaxIv(v Value) Option {
-	return With("max_iv", v)
-}
+func SelectFeaturesByIvMaxIv(v Value) Option { return With("max_iv", v) }
 
 // SelectFeaturesByIvTop sets top: Keep at most this many features (None: all). Default: None.
-func SelectFeaturesByIvTop(v int64) Option {
-	return With("top", Int(v))
-}
+func SelectFeaturesByIvTop(v int64) Option { return With("top", Int(v)) }
 
 // SelectFeaturesByIvTopNone sets top to None.
-func SelectFeaturesByIvTopNone() Option {
-	return With("top", None())
-}
+func SelectFeaturesByIvTopNone() Option { return With("top", None()) }
 
 // SelectFeaturesByIvDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SelectFeaturesByIvDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SelectFeaturesByIvDevice(v string) Option { return With("device", Str(v)) }
 
 // SelectFeaturesByIvDeviceNone sets device to None.
-func SelectFeaturesByIvDeviceNone() Option {
-	return With("device", None())
-}
+func SelectFeaturesByIvDeviceNone() Option { return With("device", None()) }
 
 var fnScorecardPoints = &function{path: "scorecard_points"}
 
@@ -17925,49 +13061,31 @@ func ScorecardPoints(binning Array, coef Array, opts ...Option) (Outputs, error)
 }
 
 // ScorecardPointsIntercept sets intercept (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The intercept: a number or a one-element array. Required.
-func ScorecardPointsIntercept(v Value) Option {
-	return With("intercept", v)
-}
+func ScorecardPointsIntercept(v Value) Option { return With("intercept", v) }
 
 // ScorecardPointsScalingMethod sets scaling_method: 'pdo_odds', 'min_max' or None (unscaled: code 0). One of 'pdo_odds', 'min_max'. Default: None.
-func ScorecardPointsScalingMethod(v string) Option {
-	return With("scaling_method", Str(v))
-}
+func ScorecardPointsScalingMethod(v string) Option { return With("scaling_method", Str(v)) }
 
 // ScorecardPointsScalingMethodNone sets scaling_method to None.
-func ScorecardPointsScalingMethodNone() Option {
-	return With("scaling_method", None())
-}
+func ScorecardPointsScalingMethodNone() Option { return With("scaling_method", None()) }
 
 // ScorecardPointsScalingMethodParams sets scaling_method_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): {'pdo', 'odds', 'scorecard_points'} for 'pdo_odds' (defaults 20, 50, 600); {'min', 'max'} for 'min_max'. Default: None.
-func ScorecardPointsScalingMethodParams(v Value) Option {
-	return With("scaling_method_params", v)
-}
+func ScorecardPointsScalingMethodParams(v Value) Option { return With("scaling_method_params", v) }
 
 // ScorecardPointsInterceptBased sets intercept_based: Shift each feature's points so its lowest bin has 0; the shifts' sum is the intercept term. Default: False.
-func ScorecardPointsInterceptBased(v bool) Option {
-	return With("intercept_based", Bool(v))
-}
+func ScorecardPointsInterceptBased(v bool) Option { return With("intercept_based", Bool(v)) }
 
 // ScorecardPointsReverseScorecard sets reverse_scorecard: Higher scores for a higher event probability. Default: False.
-func ScorecardPointsReverseScorecard(v bool) Option {
-	return With("reverse_scorecard", Bool(v))
-}
+func ScorecardPointsReverseScorecard(v bool) Option { return With("reverse_scorecard", Bool(v)) }
 
 // ScorecardPointsRounding sets rounding: Round the points to integers (half to even). Default: False.
-func ScorecardPointsRounding(v bool) Option {
-	return With("rounding", Bool(v))
-}
+func ScorecardPointsRounding(v bool) Option { return With("rounding", Bool(v)) }
 
 // ScorecardPointsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ScorecardPointsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ScorecardPointsDevice(v string) Option { return With("device", Str(v)) }
 
 // ScorecardPointsDeviceNone sets device to None.
-func ScorecardPointsDeviceNone() Option {
-	return With("device", None())
-}
+func ScorecardPointsDeviceNone() Option { return With("device", None()) }
 
 var fnScorecardScore = &function{path: "scorecard_score"}
 
@@ -17980,14 +13098,10 @@ func ScorecardScore(x Array, binning Array, points Array, opts ...Option) (Outpu
 }
 
 // ScorecardScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ScorecardScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ScorecardScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // ScorecardScoreDeviceNone sets device to None.
-func ScorecardScoreDeviceNone() Option {
-	return With("device", None())
-}
+func ScorecardScoreDeviceNone() Option { return With("device", None()) }
 
 var fnPopulationStabilityIndex = &function{path: "population_stability_index"}
 
@@ -18000,29 +13114,19 @@ func PopulationStabilityIndex(expected Array, actual Array, opts ...Option) (Out
 }
 
 // PopulationStabilityIndexBins sets bins (int|list|array: give a Value, such as Int, Float, Str, Dict or None): The number of bins (at least 2: an int, float word 1), or their interior edges (a 1-D array, strictly increasing, lent by address 3 with its count in int 4): the value kind the caller gives decides. Default: 10.
-func PopulationStabilityIndexBins(v Value) Option {
-	return With("bins", v)
-}
+func PopulationStabilityIndexBins(v Value) Option { return With("bins", v) }
 
 // PopulationStabilityIndexStrategy sets strategy: How the bins are taken from the expected sample. One of 'quantile', 'uniform'. Default: 'quantile'.
-func PopulationStabilityIndexStrategy(v string) Option {
-	return With("strategy", Str(v))
-}
+func PopulationStabilityIndexStrategy(v string) Option { return With("strategy", Str(v)) }
 
 // PopulationStabilityIndexEps sets eps (int|float: give a Value, such as Int, Float, Str, Dict or None): The proportion used for an empty bin, in (0, 1). Default: 0.0001.
-func PopulationStabilityIndexEps(v Value) Option {
-	return With("eps", v)
-}
+func PopulationStabilityIndexEps(v Value) Option { return With("eps", v) }
 
 // PopulationStabilityIndexDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func PopulationStabilityIndexDevice(v string) Option {
-	return With("device", Str(v))
-}
+func PopulationStabilityIndexDevice(v string) Option { return With("device", Str(v)) }
 
 // PopulationStabilityIndexDeviceNone sets device to None.
-func PopulationStabilityIndexDeviceNone() Option {
-	return With("device", None())
-}
+func PopulationStabilityIndexDeviceNone() Option { return With("device", None()) }
 
 var fnCharacteristicStabilityIndex = &function{path: "characteristic_stability_index", forms: []outputForm{{name: "n_bins", sizes: true}, {name: "edges", nested: true}}}
 
@@ -18035,29 +13139,19 @@ func CharacteristicStabilityIndex(expected Array, actual Array, opts ...Option) 
 }
 
 // CharacteristicStabilityIndexBins sets bins (int|list|array: give a Value, such as Int, Float, Str, Dict or None): The number of bins (at least 2: an int, float word 1), or their interior edges (a 1-D array, strictly increasing, lent by address 3 with its count in int 4): the value kind the caller gives decides. Default: 10.
-func CharacteristicStabilityIndexBins(v Value) Option {
-	return With("bins", v)
-}
+func CharacteristicStabilityIndexBins(v Value) Option { return With("bins", v) }
 
 // CharacteristicStabilityIndexStrategy sets strategy: How the bins are taken from the expected sample. One of 'quantile', 'uniform'. Default: 'quantile'.
-func CharacteristicStabilityIndexStrategy(v string) Option {
-	return With("strategy", Str(v))
-}
+func CharacteristicStabilityIndexStrategy(v string) Option { return With("strategy", Str(v)) }
 
 // CharacteristicStabilityIndexEps sets eps (int|float: give a Value, such as Int, Float, Str, Dict or None): The proportion used for an empty bin, in (0, 1). Default: 0.0001.
-func CharacteristicStabilityIndexEps(v Value) Option {
-	return With("eps", v)
-}
+func CharacteristicStabilityIndexEps(v Value) Option { return With("eps", v) }
 
 // CharacteristicStabilityIndexDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CharacteristicStabilityIndexDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CharacteristicStabilityIndexDevice(v string) Option { return With("device", Str(v)) }
 
 // CharacteristicStabilityIndexDeviceNone sets device to None.
-func CharacteristicStabilityIndexDeviceNone() Option {
-	return With("device", None())
-}
+func CharacteristicStabilityIndexDeviceNone() Option { return With("device", None()) }
 
 var fnKs2samp = &function{path: "ks_2samp"}
 
@@ -18070,39 +13164,25 @@ func Ks2samp(data1 Array, data2 Array, opts ...Option) (Outputs, error) {
 }
 
 // Ks2sampAlternative sets alternative: 'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case). Default: 'two-sided'.
-func Ks2sampAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func Ks2sampAlternative(v string) Option { return With("alternative", Str(v)) }
 
 // Ks2sampMethod sets method: How the p-value is computed: exact, asymptotic, or exact up to 10000 values. One of 'auto', 'exact', 'asymp'. Default: 'auto'.
-func Ks2sampMethod(v string) Option {
-	return With("method", Str(v))
-}
+func Ks2sampMethod(v string) Option { return With("method", Str(v)) }
 
 // Ks2sampAxis sets axis: Only 0 (the samples along the rows) is supported. Default: 0.
-func Ks2sampAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func Ks2sampAxis(v int64) Option { return With("axis", Int(v)) }
 
 // Ks2sampNanPolicy sets nan_policy: A NaN gives NaN results, or raises ValueError. One of 'propagate', 'raise'. Default: 'propagate'.
-func Ks2sampNanPolicy(v string) Option {
-	return With("nan_policy", Str(v))
-}
+func Ks2sampNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
 // Ks2sampKeepdims sets keepdims: Only False is supported. Default: False.
-func Ks2sampKeepdims(v bool) Option {
-	return With("keepdims", Bool(v))
-}
+func Ks2sampKeepdims(v bool) Option { return With("keepdims", Bool(v)) }
 
 // Ks2sampDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func Ks2sampDevice(v string) Option {
-	return With("device", Str(v))
-}
+func Ks2sampDevice(v string) Option { return With("device", Str(v)) }
 
 // Ks2sampDeviceNone sets device to None.
-func Ks2sampDeviceNone() Option {
-	return With("device", None())
-}
+func Ks2sampDeviceNone() Option { return With("device", None()) }
 
 var fnScorecardKs = &function{path: "scorecard_ks"}
 
@@ -18115,14 +13195,10 @@ func ScorecardKs(yTrue Array, yScore Array, opts ...Option) (Outputs, error) {
 }
 
 // ScorecardKsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ScorecardKsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ScorecardKsDevice(v string) Option { return With("device", Str(v)) }
 
 // ScorecardKsDeviceNone sets device to None.
-func ScorecardKsDeviceNone() Option {
-	return With("device", None())
-}
+func ScorecardKsDeviceNone() Option { return With("device", None()) }
 
 var fnLogisticInference = &function{path: "logistic_inference"}
 
@@ -18135,29 +13211,19 @@ func LogisticInference(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // LogisticInferenceEstimator sets estimator: A fitted two-class LogisticRegression state of this library with penalty 'l2' or None and no class_weight (its handle reaches the entry: S-EST). Required.
-func LogisticInferenceEstimator(v Estimator) Option {
-	return With("estimator", Nested(v))
-}
+func LogisticInferenceEstimator(v Estimator) Option { return With("estimator", Nested(v)) }
 
 // LogisticInferenceCovType sets cov_type: The covariance estimator. One of 'nonrobust', 'HC0', 'HC1'. Default: 'nonrobust'.
-func LogisticInferenceCovType(v string) Option {
-	return With("cov_type", Str(v))
-}
+func LogisticInferenceCovType(v string) Option { return With("cov_type", Str(v)) }
 
 // LogisticInferenceAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The confidence intervals' level is 1 - alpha, in (0, 1). Default: 0.05.
-func LogisticInferenceAlpha(v Value) Option {
-	return With("alpha", v)
-}
+func LogisticInferenceAlpha(v Value) Option { return With("alpha", v) }
 
 // LogisticInferenceDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LogisticInferenceDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LogisticInferenceDevice(v string) Option { return With("device", Str(v)) }
 
 // LogisticInferenceDeviceNone sets device to None.
-func LogisticInferenceDeviceNone() Option {
-	return With("device", None())
-}
+func LogisticInferenceDeviceNone() Option { return With("device", None()) }
 
 var fnLogisticConfInt = &function{path: "logistic_conf_int"}
 
@@ -18170,19 +13236,13 @@ func LogisticConfInt(params Array, bse Array, opts ...Option) (Outputs, error) {
 }
 
 // LogisticConfIntAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The intervals' level is 1 - alpha, in (0, 1). Default: 0.05.
-func LogisticConfIntAlpha(v Value) Option {
-	return With("alpha", v)
-}
+func LogisticConfIntAlpha(v Value) Option { return With("alpha", v) }
 
 // LogisticConfIntDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LogisticConfIntDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LogisticConfIntDevice(v string) Option { return With("device", Str(v)) }
 
 // LogisticConfIntDeviceNone sets device to None.
-func LogisticConfIntDeviceNone() Option {
-	return With("device", None())
-}
+func LogisticConfIntDeviceNone() Option { return With("device", None()) }
 
 var fnSignalLfilter = &function{path: "signal.lfilter"}
 
@@ -18195,19 +13255,13 @@ func SignalLfilter(b Array, a Array, x Array, zi Array, opts ...Option) (Outputs
 }
 
 // SignalLfilterAxis sets axis: The axis to filter along. Default: -1.
-func SignalLfilterAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalLfilterAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalLfilterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalLfilterDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalLfilterDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLfilterDeviceNone sets device to None.
-func SignalLfilterDeviceNone() Option {
-	return With("device", None())
-}
+func SignalLfilterDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSosfilt = &function{path: "signal.sosfilt"}
 
@@ -18220,19 +13274,13 @@ func SignalSosfilt(sos Array, x Array, zi Array, opts ...Option) (Outputs, error
 }
 
 // SignalSosfiltAxis sets axis: The axis to filter along. Default: -1.
-func SignalSosfiltAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalSosfiltAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalSosfiltDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalSosfiltDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalSosfiltDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSosfiltDeviceNone sets device to None.
-func SignalSosfiltDeviceNone() Option {
-	return With("device", None())
-}
+func SignalSosfiltDeviceNone() Option { return With("device", None()) }
 
 var fnSignalFiltfilt = &function{path: "signal.filtfilt"}
 
@@ -18245,54 +13293,34 @@ func SignalFiltfilt(b Array, a Array, x Array, opts ...Option) (Outputs, error) 
 }
 
 // SignalFiltfiltAxis sets axis: The axis to filter along. Default: -1.
-func SignalFiltfiltAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalFiltfiltAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalFiltfiltPadtype sets padtype: The extension at both ends: 'odd', 'even', 'constant' or None. One of 'odd', 'even', 'constant'. Default: 'odd'.
-func SignalFiltfiltPadtype(v string) Option {
-	return With("padtype", Str(v))
-}
+func SignalFiltfiltPadtype(v string) Option { return With("padtype", Str(v)) }
 
 // SignalFiltfiltPadtypeNone sets padtype to None.
-func SignalFiltfiltPadtypeNone() Option {
-	return With("padtype", None())
-}
+func SignalFiltfiltPadtypeNone() Option { return With("padtype", None()) }
 
 // SignalFiltfiltPadlen sets padlen: The extension's length (None: 3 max(len(a), len(b))). Default: None.
-func SignalFiltfiltPadlen(v int64) Option {
-	return With("padlen", Int(v))
-}
+func SignalFiltfiltPadlen(v int64) Option { return With("padlen", Int(v)) }
 
 // SignalFiltfiltPadlenNone sets padlen to None.
-func SignalFiltfiltPadlenNone() Option {
-	return With("padlen", None())
-}
+func SignalFiltfiltPadlenNone() Option { return With("padlen", None()) }
 
 // SignalFiltfiltMethod sets method: 'pad' ('gust' is refused by the entry). One of 'pad', 'gust'. Default: 'pad'.
-func SignalFiltfiltMethod(v string) Option {
-	return With("method", Str(v))
-}
+func SignalFiltfiltMethod(v string) Option { return With("method", Str(v)) }
 
 // SignalFiltfiltIrlen sets irlen: Read only by method='gust' (not read). Default: None.
-func SignalFiltfiltIrlen(v int64) Option {
-	return With("irlen", Int(v))
-}
+func SignalFiltfiltIrlen(v int64) Option { return With("irlen", Int(v)) }
 
 // SignalFiltfiltIrlenNone sets irlen to None.
-func SignalFiltfiltIrlenNone() Option {
-	return With("irlen", None())
-}
+func SignalFiltfiltIrlenNone() Option { return With("irlen", None()) }
 
 // SignalFiltfiltDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalFiltfiltDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalFiltfiltDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalFiltfiltDeviceNone sets device to None.
-func SignalFiltfiltDeviceNone() Option {
-	return With("device", None())
-}
+func SignalFiltfiltDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSosfiltfilt = &function{path: "signal.sosfiltfilt"}
 
@@ -18305,39 +13333,25 @@ func SignalSosfiltfilt(sos Array, x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalSosfiltfiltAxis sets axis: The axis to filter along. Default: -1.
-func SignalSosfiltfiltAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalSosfiltfiltAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalSosfiltfiltPadtype sets padtype: The extension at both ends. One of 'odd', 'even', 'constant'. Default: 'odd'.
-func SignalSosfiltfiltPadtype(v string) Option {
-	return With("padtype", Str(v))
-}
+func SignalSosfiltfiltPadtype(v string) Option { return With("padtype", Str(v)) }
 
 // SignalSosfiltfiltPadtypeNone sets padtype to None.
-func SignalSosfiltfiltPadtypeNone() Option {
-	return With("padtype", None())
-}
+func SignalSosfiltfiltPadtypeNone() Option { return With("padtype", None()) }
 
 // SignalSosfiltfiltPadlen sets padlen: The extension's length (None: scipy's default). Default: None.
-func SignalSosfiltfiltPadlen(v int64) Option {
-	return With("padlen", Int(v))
-}
+func SignalSosfiltfiltPadlen(v int64) Option { return With("padlen", Int(v)) }
 
 // SignalSosfiltfiltPadlenNone sets padlen to None.
-func SignalSosfiltfiltPadlenNone() Option {
-	return With("padlen", None())
-}
+func SignalSosfiltfiltPadlenNone() Option { return With("padlen", None()) }
 
 // SignalSosfiltfiltDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalSosfiltfiltDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalSosfiltfiltDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSosfiltfiltDeviceNone sets device to None.
-func SignalSosfiltfiltDeviceNone() Option {
-	return With("device", None())
-}
+func SignalSosfiltfiltDeviceNone() Option { return With("device", None()) }
 
 var fnSignalUpfirdn = &function{path: "signal.upfirdn"}
 
@@ -18350,39 +13364,25 @@ func SignalUpfirdn(h Array, x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalUpfirdnUp sets up: The upsampling factor (at least 1). Default: 1.
-func SignalUpfirdnUp(v int64) Option {
-	return With("up", Int(v))
-}
+func SignalUpfirdnUp(v int64) Option { return With("up", Int(v)) }
 
 // SignalUpfirdnDown sets down: The downsampling factor (at least 1). Default: 1.
-func SignalUpfirdnDown(v int64) Option {
-	return With("down", Int(v))
-}
+func SignalUpfirdnDown(v int64) Option { return With("down", Int(v)) }
 
 // SignalUpfirdnAxis sets axis: The axis to filter along. Default: -1.
-func SignalUpfirdnAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalUpfirdnAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalUpfirdnMode sets mode: Only 'constant' (zeros). One of 'constant'. Default: 'constant'.
-func SignalUpfirdnMode(v string) Option {
-	return With("mode", Str(v))
-}
+func SignalUpfirdnMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalUpfirdnCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Only 0. Default: 0.
-func SignalUpfirdnCval(v Value) Option {
-	return With("cval", v)
-}
+func SignalUpfirdnCval(v Value) Option { return With("cval", v) }
 
 // SignalUpfirdnDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalUpfirdnDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalUpfirdnDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalUpfirdnDeviceNone sets device to None.
-func SignalUpfirdnDeviceNone() Option {
-	return With("device", None())
-}
+func SignalUpfirdnDeviceNone() Option { return With("device", None()) }
 
 var fnSignalResamplePoly = &function{path: "signal.resample_poly"}
 
@@ -18395,44 +13395,28 @@ func SignalResamplePoly(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalResamplePolyUp sets up: The upsampling factor. Required.
-func SignalResamplePolyUp(v int64) Option {
-	return With("up", Int(v))
-}
+func SignalResamplePolyUp(v int64) Option { return With("up", Int(v)) }
 
 // SignalResamplePolyDown sets down: The downsampling factor. Required.
-func SignalResamplePolyDown(v int64) Option {
-	return With("down", Int(v))
-}
+func SignalResamplePolyDown(v int64) Option { return With("down", Int(v)) }
 
 // SignalResamplePolyAxis sets axis: The axis to resample along. Default: 0.
-func SignalResamplePolyAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalResamplePolyAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalResamplePolyWindow sets window (str|tuple|float|array|None: give a Value, such as Int, Float, Str, Dict or None): The FIR design window (a name, a text list (name, *params), a Kaiser beta) or the FIR coefficients themselves (a number list or an array); read only when up / down do not reduce to 1 / 1. Default: 'kaiser5.0'.
-func SignalResamplePolyWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalResamplePolyWindow(v Value) Option { return With("window", v) }
 
 // SignalResamplePolyPadtype sets padtype: Only 'constant' (zeros). One of 'constant'. Default: 'constant'.
-func SignalResamplePolyPadtype(v string) Option {
-	return With("padtype", Str(v))
-}
+func SignalResamplePolyPadtype(v string) Option { return With("padtype", Str(v)) }
 
 // SignalResamplePolyCval sets cval (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Only None or 0. Default: None.
-func SignalResamplePolyCval(v Value) Option {
-	return With("cval", v)
-}
+func SignalResamplePolyCval(v Value) Option { return With("cval", v) }
 
 // SignalResamplePolyDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalResamplePolyDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalResamplePolyDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalResamplePolyDeviceNone sets device to None.
-func SignalResamplePolyDeviceNone() Option {
-	return With("device", None())
-}
+func SignalResamplePolyDeviceNone() Option { return With("device", None()) }
 
 var fnSignalGetWindow = &function{path: "signal.get_window"}
 
@@ -18444,29 +13428,19 @@ func SignalGetWindow(opts ...Option) (Outputs, error) {
 }
 
 // SignalGetWindowWindow sets window (str|tuple|float: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params) such as ['kaiser', '8.6'] or ['dpss', '3'], or a Kaiser beta (values are refused as Python refuses them). Required.
-func SignalGetWindowWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalGetWindowWindow(v Value) Option { return With("window", v) }
 
 // SignalGetWindowNx sets Nx: The window's length (positive). Required.
-func SignalGetWindowNx(v int64) Option {
-	return With("Nx", Int(v))
-}
+func SignalGetWindowNx(v int64) Option { return With("Nx", Int(v)) }
 
 // SignalGetWindowFftbins sets fftbins: True: periodic (for spectral analysis); False: symmetric. Default: True.
-func SignalGetWindowFftbins(v bool) Option {
-	return With("fftbins", Bool(v))
-}
+func SignalGetWindowFftbins(v bool) Option { return With("fftbins", Bool(v)) }
 
 // SignalGetWindowDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalGetWindowDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalGetWindowDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalGetWindowDeviceNone sets device to None.
-func SignalGetWindowDeviceNone() Option {
-	return With("device", None())
-}
+func SignalGetWindowDeviceNone() Option { return With("device", None()) }
 
 var fnSignalFirwin = &function{path: "signal.firwin"}
 
@@ -18478,49 +13452,31 @@ func SignalFirwin(opts ...Option) (Outputs, error) {
 }
 
 // SignalFirwinNumtaps sets numtaps: The filter's length. Required.
-func SignalFirwinNumtaps(v int64) Option {
-	return With("numtaps", Int(v))
-}
+func SignalFirwinNumtaps(v int64) Option { return With("numtaps", Int(v)) }
 
 // SignalFirwinCutoff sets cutoff (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The band edges, in the units of fs (default: fraction of the Nyquist). Required.
-func SignalFirwinCutoff(v Value) Option {
-	return With("cutoff", v)
-}
+func SignalFirwinCutoff(v Value) Option { return With("cutoff", v) }
 
 // SignalFirwinWidth sets width (int|float|None: give a Value, such as Int, Float, Str, Dict or None): A Kaiser transition width (replaces window). Default: None.
-func SignalFirwinWidth(v Value) Option {
-	return With("width", v)
-}
+func SignalFirwinWidth(v Value) Option { return With("width", v) }
 
 // SignalFirwinWindow sets window (str|tuple|float: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), or a Kaiser beta. Default: 'hamming'.
-func SignalFirwinWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalFirwinWindow(v Value) Option { return With("window", v) }
 
 // SignalFirwinPassZero sets pass_zero (bool|str: give a Value, such as Int, Float, Str, Dict or None): True / 'lowpass' / 'bandstop': the gain at 0 is 1; False / 'highpass' / 'bandpass': 0. One of 'lowpass', 'bandstop', 'bandpass', 'highpass'. Default: True.
-func SignalFirwinPassZero(v Value) Option {
-	return With("pass_zero", v)
-}
+func SignalFirwinPassZero(v Value) Option { return With("pass_zero", v) }
 
 // SignalFirwinScale sets scale: Scale so the passband's centre has unit gain. Default: True.
-func SignalFirwinScale(v bool) Option {
-	return With("scale", Bool(v))
-}
+func SignalFirwinScale(v bool) Option { return With("scale", Bool(v)) }
 
 // SignalFirwinFs sets fs (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency (None: 2, cutoff in Nyquist fractions). Default: None.
-func SignalFirwinFs(v Value) Option {
-	return With("fs", v)
-}
+func SignalFirwinFs(v Value) Option { return With("fs", v) }
 
 // SignalFirwinDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalFirwinDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalFirwinDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalFirwinDeviceNone sets device to None.
-func SignalFirwinDeviceNone() Option {
-	return With("device", None())
-}
+func SignalFirwinDeviceNone() Option { return With("device", None()) }
 
 var fnSignalButter = &function{path: "signal.butter"}
 
@@ -18532,44 +13488,28 @@ func SignalButter(opts ...Option) (Outputs, error) {
 }
 
 // SignalButterN sets N: The order. Required.
-func SignalButterN(v int64) Option {
-	return With("N", Int(v))
-}
+func SignalButterN(v int64) Option { return With("N", Int(v)) }
 
 // SignalButterWn sets Wn (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The critical frequency or frequencies. Required.
-func SignalButterWn(v Value) Option {
-	return With("Wn", v)
-}
+func SignalButterWn(v Value) Option { return With("Wn", v) }
 
 // SignalButterBtype sets btype: 'lowpass', 'highpass', 'bandpass' or 'bandstop' (scipy's aliases). One of 'band', 'bandpass', 'pass', 'bp', 'bs', 'bandstop', 'bands', 'stop', 'l', 'low', 'lowpass', 'lp', 'high', 'highpass', 'h', 'hp'. Default: 'low'.
-func SignalButterBtype(v string) Option {
-	return With("btype", Str(v))
-}
+func SignalButterBtype(v string) Option { return With("btype", Str(v)) }
 
 // SignalButterAnalog sets analog: An analog filter. Default: False.
-func SignalButterAnalog(v bool) Option {
-	return With("analog", Bool(v))
-}
+func SignalButterAnalog(v bool) Option { return With("analog", Bool(v)) }
 
 // SignalButterOutput sets output: 'ba', 'zpk' or 'sos'. One of 'zpk', 'ba', 'sos'. Default: 'ba'.
-func SignalButterOutput(v string) Option {
-	return With("output", Str(v))
-}
+func SignalButterOutput(v string) Option { return With("output", Str(v)) }
 
 // SignalButterFs sets fs (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency of a digital filter (None: Wn in Nyquist fractions). Default: None.
-func SignalButterFs(v Value) Option {
-	return With("fs", v)
-}
+func SignalButterFs(v Value) Option { return With("fs", v) }
 
 // SignalButterDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalButterDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalButterDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalButterDeviceNone sets device to None.
-func SignalButterDeviceNone() Option {
-	return With("device", None())
-}
+func SignalButterDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCheby1 = &function{path: "signal.cheby1"}
 
@@ -18581,49 +13521,31 @@ func SignalCheby1(opts ...Option) (Outputs, error) {
 }
 
 // SignalCheby1N sets N: The order. Required.
-func SignalCheby1N(v int64) Option {
-	return With("N", Int(v))
-}
+func SignalCheby1N(v int64) Option { return With("N", Int(v)) }
 
 // SignalCheby1Rp sets rp (int|float: give a Value, such as Int, Float, Str, Dict or None): The passband ripple, in decibels. Required.
-func SignalCheby1Rp(v Value) Option {
-	return With("rp", v)
-}
+func SignalCheby1Rp(v Value) Option { return With("rp", v) }
 
 // SignalCheby1Wn sets Wn (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The critical frequency or frequencies. Required.
-func SignalCheby1Wn(v Value) Option {
-	return With("Wn", v)
-}
+func SignalCheby1Wn(v Value) Option { return With("Wn", v) }
 
 // SignalCheby1Btype sets btype: The band type (scipy's aliases). One of 'band', 'bandpass', 'pass', 'bp', 'bs', 'bandstop', 'bands', 'stop', 'l', 'low', 'lowpass', 'lp', 'high', 'highpass', 'h', 'hp'. Default: 'low'.
-func SignalCheby1Btype(v string) Option {
-	return With("btype", Str(v))
-}
+func SignalCheby1Btype(v string) Option { return With("btype", Str(v)) }
 
 // SignalCheby1Analog sets analog: An analog filter. Default: False.
-func SignalCheby1Analog(v bool) Option {
-	return With("analog", Bool(v))
-}
+func SignalCheby1Analog(v bool) Option { return With("analog", Bool(v)) }
 
 // SignalCheby1Output sets output: 'ba', 'zpk' or 'sos'. One of 'zpk', 'ba', 'sos'. Default: 'ba'.
-func SignalCheby1Output(v string) Option {
-	return With("output", Str(v))
-}
+func SignalCheby1Output(v string) Option { return With("output", Str(v)) }
 
 // SignalCheby1Fs sets fs (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency of a digital filter. Default: None.
-func SignalCheby1Fs(v Value) Option {
-	return With("fs", v)
-}
+func SignalCheby1Fs(v Value) Option { return With("fs", v) }
 
 // SignalCheby1Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalCheby1Device(v string) Option {
-	return With("device", Str(v))
-}
+func SignalCheby1Device(v string) Option { return With("device", Str(v)) }
 
 // SignalCheby1DeviceNone sets device to None.
-func SignalCheby1DeviceNone() Option {
-	return With("device", None())
-}
+func SignalCheby1DeviceNone() Option { return With("device", None()) }
 
 var fnSignalCheby2 = &function{path: "signal.cheby2"}
 
@@ -18635,49 +13557,31 @@ func SignalCheby2(opts ...Option) (Outputs, error) {
 }
 
 // SignalCheby2N sets N: The order. Required.
-func SignalCheby2N(v int64) Option {
-	return With("N", Int(v))
-}
+func SignalCheby2N(v int64) Option { return With("N", Int(v)) }
 
 // SignalCheby2Rs sets rs (int|float: give a Value, such as Int, Float, Str, Dict or None): The stopband attenuation, in decibels. Required.
-func SignalCheby2Rs(v Value) Option {
-	return With("rs", v)
-}
+func SignalCheby2Rs(v Value) Option { return With("rs", v) }
 
 // SignalCheby2Wn sets Wn (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The critical frequency or frequencies. Required.
-func SignalCheby2Wn(v Value) Option {
-	return With("Wn", v)
-}
+func SignalCheby2Wn(v Value) Option { return With("Wn", v) }
 
 // SignalCheby2Btype sets btype: The band type (scipy's aliases). One of 'band', 'bandpass', 'pass', 'bp', 'bs', 'bandstop', 'bands', 'stop', 'l', 'low', 'lowpass', 'lp', 'high', 'highpass', 'h', 'hp'. Default: 'low'.
-func SignalCheby2Btype(v string) Option {
-	return With("btype", Str(v))
-}
+func SignalCheby2Btype(v string) Option { return With("btype", Str(v)) }
 
 // SignalCheby2Analog sets analog: An analog filter. Default: False.
-func SignalCheby2Analog(v bool) Option {
-	return With("analog", Bool(v))
-}
+func SignalCheby2Analog(v bool) Option { return With("analog", Bool(v)) }
 
 // SignalCheby2Output sets output: 'ba', 'zpk' or 'sos'. One of 'zpk', 'ba', 'sos'. Default: 'ba'.
-func SignalCheby2Output(v string) Option {
-	return With("output", Str(v))
-}
+func SignalCheby2Output(v string) Option { return With("output", Str(v)) }
 
 // SignalCheby2Fs sets fs (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency of a digital filter. Default: None.
-func SignalCheby2Fs(v Value) Option {
-	return With("fs", v)
-}
+func SignalCheby2Fs(v Value) Option { return With("fs", v) }
 
 // SignalCheby2Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalCheby2Device(v string) Option {
-	return With("device", Str(v))
-}
+func SignalCheby2Device(v string) Option { return With("device", Str(v)) }
 
 // SignalCheby2DeviceNone sets device to None.
-func SignalCheby2DeviceNone() Option {
-	return With("device", None())
-}
+func SignalCheby2DeviceNone() Option { return With("device", None()) }
 
 var fnSignalLfilterZi = &function{path: "signal.lfilter_zi"}
 
@@ -18690,14 +13594,10 @@ func SignalLfilterZi(b Array, a Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalLfilterZiDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalLfilterZiDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalLfilterZiDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalLfilterZiDeviceNone sets device to None.
-func SignalLfilterZiDeviceNone() Option {
-	return With("device", None())
-}
+func SignalLfilterZiDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSosfiltZi = &function{path: "signal.sosfilt_zi"}
 
@@ -18710,14 +13610,10 @@ func SignalSosfiltZi(sos Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalSosfiltZiDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalSosfiltZiDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalSosfiltZiDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSosfiltZiDeviceNone sets device to None.
-func SignalSosfiltZiDeviceNone() Option {
-	return With("device", None())
-}
+func SignalSosfiltZiDeviceNone() Option { return With("device", None()) }
 
 var fnSignalWelch = &function{path: "signal.welch"}
 
@@ -18730,79 +13626,49 @@ func SignalWelch(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalWelchFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
-func SignalWelchFs(v Value) Option {
-	return With("fs", v)
-}
+func SignalWelchFs(v Value) Option { return With("fs", v) }
 
 // SignalWelchWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann'.
-func SignalWelchWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalWelchWindow(v Value) Option { return With("window", v) }
 
 // SignalWelchNperseg sets nperseg: The segment length (None: 256, at most the signal's). Default: None.
-func SignalWelchNperseg(v int64) Option {
-	return With("nperseg", Int(v))
-}
+func SignalWelchNperseg(v int64) Option { return With("nperseg", Int(v)) }
 
 // SignalWelchNpersegNone sets nperseg to None.
-func SignalWelchNpersegNone() Option {
-	return With("nperseg", None())
-}
+func SignalWelchNpersegNone() Option { return With("nperseg", None()) }
 
 // SignalWelchNoverlap sets noverlap: The overlap (None: nperseg // 2). Default: None.
-func SignalWelchNoverlap(v int64) Option {
-	return With("noverlap", Int(v))
-}
+func SignalWelchNoverlap(v int64) Option { return With("noverlap", Int(v)) }
 
 // SignalWelchNoverlapNone sets noverlap to None.
-func SignalWelchNoverlapNone() Option {
-	return With("noverlap", None())
-}
+func SignalWelchNoverlapNone() Option { return With("noverlap", None()) }
 
 // SignalWelchNfft sets nfft: The FFT length (None: nperseg). Default: None.
-func SignalWelchNfft(v int64) Option {
-	return With("nfft", Int(v))
-}
+func SignalWelchNfft(v int64) Option { return With("nfft", Int(v)) }
 
 // SignalWelchNfftNone sets nfft to None.
-func SignalWelchNfftNone() Option {
-	return With("nfft", None())
-}
+func SignalWelchNfftNone() Option { return With("nfft", None()) }
 
 // SignalWelchDetrend sets detrend (str|bool|None: give a Value, such as Int, Float, Str, Dict or None): 'constant', 'linear', or False / None (no detrending). One of 'constant', 'c', 'linear', 'l'. Default: 'constant'.
-func SignalWelchDetrend(v Value) Option {
-	return With("detrend", v)
-}
+func SignalWelchDetrend(v Value) Option { return With("detrend", v) }
 
 // SignalWelchReturnOnesided sets return_onesided: The one-sided spectrum of a real signal. Default: True.
-func SignalWelchReturnOnesided(v bool) Option {
-	return With("return_onesided", Bool(v))
-}
+func SignalWelchReturnOnesided(v bool) Option { return With("return_onesided", Bool(v)) }
 
 // SignalWelchScaling sets scaling: 'density' (V**2/Hz) or 'spectrum' (V**2). One of 'density', 'spectrum'. Default: 'density'.
-func SignalWelchScaling(v string) Option {
-	return With("scaling", Str(v))
-}
+func SignalWelchScaling(v string) Option { return With("scaling", Str(v)) }
 
 // SignalWelchAxis sets axis: The axis of the samples. Default: -1.
-func SignalWelchAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalWelchAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalWelchAverage sets average: 'mean' ('median' is refused by the entry). One of 'mean', 'median'. Default: 'mean'.
-func SignalWelchAverage(v string) Option {
-	return With("average", Str(v))
-}
+func SignalWelchAverage(v string) Option { return With("average", Str(v)) }
 
 // SignalWelchDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalWelchDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalWelchDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalWelchDeviceNone sets device to None.
-func SignalWelchDeviceNone() Option {
-	return With("device", None())
-}
+func SignalWelchDeviceNone() Option { return With("device", None()) }
 
 var fnSignalPeriodogram = &function{path: "signal.periodogram"}
 
@@ -18815,54 +13681,34 @@ func SignalPeriodogram(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalPeriodogramFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
-func SignalPeriodogramFs(v Value) Option {
-	return With("fs", v)
-}
+func SignalPeriodogramFs(v Value) Option { return With("fs", v) }
 
 // SignalPeriodogramWindow sets window (str|tuple|float|array|None: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, the window's values, or None (the boxcar). Default: 'boxcar'.
-func SignalPeriodogramWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalPeriodogramWindow(v Value) Option { return With("window", v) }
 
 // SignalPeriodogramNfft sets nfft: The FFT length (None: the signal's). Default: None.
-func SignalPeriodogramNfft(v int64) Option {
-	return With("nfft", Int(v))
-}
+func SignalPeriodogramNfft(v int64) Option { return With("nfft", Int(v)) }
 
 // SignalPeriodogramNfftNone sets nfft to None.
-func SignalPeriodogramNfftNone() Option {
-	return With("nfft", None())
-}
+func SignalPeriodogramNfftNone() Option { return With("nfft", None()) }
 
 // SignalPeriodogramDetrend sets detrend (str|bool|None: give a Value, such as Int, Float, Str, Dict or None): 'constant', 'linear', or False / None. One of 'constant', 'c', 'linear', 'l'. Default: 'constant'.
-func SignalPeriodogramDetrend(v Value) Option {
-	return With("detrend", v)
-}
+func SignalPeriodogramDetrend(v Value) Option { return With("detrend", v) }
 
 // SignalPeriodogramReturnOnesided sets return_onesided: The one-sided spectrum of a real signal. Default: True.
-func SignalPeriodogramReturnOnesided(v bool) Option {
-	return With("return_onesided", Bool(v))
-}
+func SignalPeriodogramReturnOnesided(v bool) Option { return With("return_onesided", Bool(v)) }
 
 // SignalPeriodogramScaling sets scaling: 'density' or 'spectrum'. One of 'density', 'spectrum'. Default: 'density'.
-func SignalPeriodogramScaling(v string) Option {
-	return With("scaling", Str(v))
-}
+func SignalPeriodogramScaling(v string) Option { return With("scaling", Str(v)) }
 
 // SignalPeriodogramAxis sets axis: The axis of the samples. Default: -1.
-func SignalPeriodogramAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalPeriodogramAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalPeriodogramDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalPeriodogramDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalPeriodogramDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalPeriodogramDeviceNone sets device to None.
-func SignalPeriodogramDeviceNone() Option {
-	return With("device", None())
-}
+func SignalPeriodogramDeviceNone() Option { return With("device", None()) }
 
 var fnSignalStft = &function{path: "signal.stft"}
 
@@ -18875,89 +13721,55 @@ func SignalStft(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalStftFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
-func SignalStftFs(v Value) Option {
-	return With("fs", v)
-}
+func SignalStftFs(v Value) Option { return With("fs", v) }
 
 // SignalStftWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann'.
-func SignalStftWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalStftWindow(v Value) Option { return With("window", v) }
 
 // SignalStftNperseg sets nperseg: The segment length (at most the signal's). Default: 256.
-func SignalStftNperseg(v int64) Option {
-	return With("nperseg", Int(v))
-}
+func SignalStftNperseg(v int64) Option { return With("nperseg", Int(v)) }
 
 // SignalStftNpersegNone sets nperseg to None.
-func SignalStftNpersegNone() Option {
-	return With("nperseg", None())
-}
+func SignalStftNpersegNone() Option { return With("nperseg", None()) }
 
 // SignalStftNoverlap sets noverlap: The overlap (None: nperseg // 2). Default: None.
-func SignalStftNoverlap(v int64) Option {
-	return With("noverlap", Int(v))
-}
+func SignalStftNoverlap(v int64) Option { return With("noverlap", Int(v)) }
 
 // SignalStftNoverlapNone sets noverlap to None.
-func SignalStftNoverlapNone() Option {
-	return With("noverlap", None())
-}
+func SignalStftNoverlapNone() Option { return With("noverlap", None()) }
 
 // SignalStftNfft sets nfft: The FFT length (None: nperseg). Default: None.
-func SignalStftNfft(v int64) Option {
-	return With("nfft", Int(v))
-}
+func SignalStftNfft(v int64) Option { return With("nfft", Int(v)) }
 
 // SignalStftNfftNone sets nfft to None.
-func SignalStftNfftNone() Option {
-	return With("nfft", None())
-}
+func SignalStftNfftNone() Option { return With("nfft", None()) }
 
 // SignalStftDetrend sets detrend (str|bool|None: give a Value, such as Int, Float, Str, Dict or None): False / None, 'constant' or 'linear' (boundary=None only). One of 'constant', 'c', 'linear', 'l'. Default: False.
-func SignalStftDetrend(v Value) Option {
-	return With("detrend", v)
-}
+func SignalStftDetrend(v Value) Option { return With("detrend", v) }
 
 // SignalStftReturnOnesided sets return_onesided: The one-sided spectrum of a real signal. Default: True.
-func SignalStftReturnOnesided(v bool) Option {
-	return With("return_onesided", Bool(v))
-}
+func SignalStftReturnOnesided(v bool) Option { return With("return_onesided", Bool(v)) }
 
 // SignalStftBoundary sets boundary: The extension at both ends: 'zeros', 'even', 'odd', 'constant' or None. One of 'zeros', 'even', 'odd', 'constant'. Default: 'zeros'.
-func SignalStftBoundary(v string) Option {
-	return With("boundary", Str(v))
-}
+func SignalStftBoundary(v string) Option { return With("boundary", Str(v)) }
 
 // SignalStftBoundaryNone sets boundary to None.
-func SignalStftBoundaryNone() Option {
-	return With("boundary", None())
-}
+func SignalStftBoundaryNone() Option { return With("boundary", None()) }
 
 // SignalStftPadded sets padded: Zero-pad to a whole number of segments. Default: True.
-func SignalStftPadded(v bool) Option {
-	return With("padded", Bool(v))
-}
+func SignalStftPadded(v bool) Option { return With("padded", Bool(v)) }
 
 // SignalStftAxis sets axis: The axis of the samples. Default: -1.
-func SignalStftAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalStftAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalStftScaling sets scaling: 'spectrum' or 'psd'. One of 'spectrum', 'psd'. Default: 'spectrum'.
-func SignalStftScaling(v string) Option {
-	return With("scaling", Str(v))
-}
+func SignalStftScaling(v string) Option { return With("scaling", Str(v)) }
 
 // SignalStftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalStftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalStftDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalStftDeviceNone sets device to None.
-func SignalStftDeviceNone() Option {
-	return With("device", None())
-}
+func SignalStftDeviceNone() Option { return With("device", None()) }
 
 var fnSignalIstft = &function{path: "signal.istft"}
 
@@ -18970,79 +13782,49 @@ func SignalIstft(zxx Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalIstftFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
-func SignalIstftFs(v Value) Option {
-	return With("fs", v)
-}
+func SignalIstftFs(v Value) Option { return With("fs", v) }
 
 // SignalIstftWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann'.
-func SignalIstftWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalIstftWindow(v Value) Option { return With("window", v) }
 
 // SignalIstftNperseg sets nperseg: The segment length (None: 2 (nfreq - 1)). Default: None.
-func SignalIstftNperseg(v int64) Option {
-	return With("nperseg", Int(v))
-}
+func SignalIstftNperseg(v int64) Option { return With("nperseg", Int(v)) }
 
 // SignalIstftNpersegNone sets nperseg to None.
-func SignalIstftNpersegNone() Option {
-	return With("nperseg", None())
-}
+func SignalIstftNpersegNone() Option { return With("nperseg", None()) }
 
 // SignalIstftNoverlap sets noverlap: The overlap (None: nperseg // 2). Default: None.
-func SignalIstftNoverlap(v int64) Option {
-	return With("noverlap", Int(v))
-}
+func SignalIstftNoverlap(v int64) Option { return With("noverlap", Int(v)) }
 
 // SignalIstftNoverlapNone sets noverlap to None.
-func SignalIstftNoverlapNone() Option {
-	return With("noverlap", None())
-}
+func SignalIstftNoverlapNone() Option { return With("noverlap", None()) }
 
 // SignalIstftNfft sets nfft: The FFT length (None: scipy's default). Default: None.
-func SignalIstftNfft(v int64) Option {
-	return With("nfft", Int(v))
-}
+func SignalIstftNfft(v int64) Option { return With("nfft", Int(v)) }
 
 // SignalIstftNfftNone sets nfft to None.
-func SignalIstftNfftNone() Option {
-	return With("nfft", None())
-}
+func SignalIstftNfftNone() Option { return With("nfft", None()) }
 
 // SignalIstftInputOnesided sets input_onesided: The input is one-sided (False is refused by the entry). Default: True.
-func SignalIstftInputOnesided(v bool) Option {
-	return With("input_onesided", Bool(v))
-}
+func SignalIstftInputOnesided(v bool) Option { return With("input_onesided", Bool(v)) }
 
 // SignalIstftBoundary sets boundary: The STFT was made with a boundary extension (cropped here). Default: True.
-func SignalIstftBoundary(v bool) Option {
-	return With("boundary", Bool(v))
-}
+func SignalIstftBoundary(v bool) Option { return With("boundary", Bool(v)) }
 
 // SignalIstftTimeAxis sets time_axis: The segments' axis (the last). Default: -1.
-func SignalIstftTimeAxis(v int64) Option {
-	return With("time_axis", Int(v))
-}
+func SignalIstftTimeAxis(v int64) Option { return With("time_axis", Int(v)) }
 
 // SignalIstftFreqAxis sets freq_axis: The frequencies' axis (the one before the last). Default: -2.
-func SignalIstftFreqAxis(v int64) Option {
-	return With("freq_axis", Int(v))
-}
+func SignalIstftFreqAxis(v int64) Option { return With("freq_axis", Int(v)) }
 
 // SignalIstftScaling sets scaling: 'spectrum' or 'psd'. One of 'spectrum', 'psd'. Default: 'spectrum'.
-func SignalIstftScaling(v string) Option {
-	return With("scaling", Str(v))
-}
+func SignalIstftScaling(v string) Option { return With("scaling", Str(v)) }
 
 // SignalIstftDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalIstftDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalIstftDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIstftDeviceNone sets device to None.
-func SignalIstftDeviceNone() Option {
-	return With("device", None())
-}
+func SignalIstftDeviceNone() Option { return With("device", None()) }
 
 var fnSignalSpectrogram = &function{path: "signal.spectrogram"}
 
@@ -19055,79 +13837,49 @@ func SignalSpectrogram(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalSpectrogramFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
-func SignalSpectrogramFs(v Value) Option {
-	return With("fs", v)
-}
+func SignalSpectrogramFs(v Value) Option { return With("fs", v) }
 
 // SignalSpectrogramWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'tukey0.25'.
-func SignalSpectrogramWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalSpectrogramWindow(v Value) Option { return With("window", v) }
 
 // SignalSpectrogramNperseg sets nperseg: The segment length (None: 256, at most the signal's). Default: None.
-func SignalSpectrogramNperseg(v int64) Option {
-	return With("nperseg", Int(v))
-}
+func SignalSpectrogramNperseg(v int64) Option { return With("nperseg", Int(v)) }
 
 // SignalSpectrogramNpersegNone sets nperseg to None.
-func SignalSpectrogramNpersegNone() Option {
-	return With("nperseg", None())
-}
+func SignalSpectrogramNpersegNone() Option { return With("nperseg", None()) }
 
 // SignalSpectrogramNoverlap sets noverlap: The overlap (None: nperseg // 8). Default: None.
-func SignalSpectrogramNoverlap(v int64) Option {
-	return With("noverlap", Int(v))
-}
+func SignalSpectrogramNoverlap(v int64) Option { return With("noverlap", Int(v)) }
 
 // SignalSpectrogramNoverlapNone sets noverlap to None.
-func SignalSpectrogramNoverlapNone() Option {
-	return With("noverlap", None())
-}
+func SignalSpectrogramNoverlapNone() Option { return With("noverlap", None()) }
 
 // SignalSpectrogramNfft sets nfft: The FFT length (None: nperseg). Default: None.
-func SignalSpectrogramNfft(v int64) Option {
-	return With("nfft", Int(v))
-}
+func SignalSpectrogramNfft(v int64) Option { return With("nfft", Int(v)) }
 
 // SignalSpectrogramNfftNone sets nfft to None.
-func SignalSpectrogramNfftNone() Option {
-	return With("nfft", None())
-}
+func SignalSpectrogramNfftNone() Option { return With("nfft", None()) }
 
 // SignalSpectrogramDetrend sets detrend (str|bool|None: give a Value, such as Int, Float, Str, Dict or None): 'constant', 'linear', or False / None. One of 'constant', 'c', 'linear', 'l'. Default: 'constant'.
-func SignalSpectrogramDetrend(v Value) Option {
-	return With("detrend", v)
-}
+func SignalSpectrogramDetrend(v Value) Option { return With("detrend", v) }
 
 // SignalSpectrogramReturnOnesided sets return_onesided: The one-sided spectrum of a real signal. Default: True.
-func SignalSpectrogramReturnOnesided(v bool) Option {
-	return With("return_onesided", Bool(v))
-}
+func SignalSpectrogramReturnOnesided(v bool) Option { return With("return_onesided", Bool(v)) }
 
 // SignalSpectrogramScaling sets scaling: 'density' or 'spectrum'. One of 'density', 'spectrum'. Default: 'density'.
-func SignalSpectrogramScaling(v string) Option {
-	return With("scaling", Str(v))
-}
+func SignalSpectrogramScaling(v string) Option { return With("scaling", Str(v)) }
 
 // SignalSpectrogramAxis sets axis: The axis of the samples. Default: -1.
-func SignalSpectrogramAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalSpectrogramAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalSpectrogramMode sets mode: 'psd' (the other modes are refused by the entry). One of 'psd', 'complex', 'magnitude', 'angle', 'phase'. Default: 'psd'.
-func SignalSpectrogramMode(v string) Option {
-	return With("mode", Str(v))
-}
+func SignalSpectrogramMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalSpectrogramDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalSpectrogramDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalSpectrogramDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalSpectrogramDeviceNone sets device to None.
-func SignalSpectrogramDeviceNone() Option {
-	return With("device", None())
-}
+func SignalSpectrogramDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCsd = &function{path: "signal.csd"}
 
@@ -19140,79 +13892,49 @@ func SignalCsd(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalCsdFs sets fs (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling frequency. Default: 1.0.
-func SignalCsdFs(v Value) Option {
-	return With("fs", v)
-}
+func SignalCsdFs(v Value) Option { return With("fs", v) }
 
 // SignalCsdWindow sets window (str|tuple|float|array: give a Value, such as Int, Float, Str, Dict or None): A window name, a text list (name, *params), a Kaiser beta, or the window's values (a number list or an array). Default: 'hann'.
-func SignalCsdWindow(v Value) Option {
-	return With("window", v)
-}
+func SignalCsdWindow(v Value) Option { return With("window", v) }
 
 // SignalCsdNperseg sets nperseg: The segment length. Default: None.
-func SignalCsdNperseg(v int64) Option {
-	return With("nperseg", Int(v))
-}
+func SignalCsdNperseg(v int64) Option { return With("nperseg", Int(v)) }
 
 // SignalCsdNpersegNone sets nperseg to None.
-func SignalCsdNpersegNone() Option {
-	return With("nperseg", None())
-}
+func SignalCsdNpersegNone() Option { return With("nperseg", None()) }
 
 // SignalCsdNoverlap sets noverlap: The overlap. Default: None.
-func SignalCsdNoverlap(v int64) Option {
-	return With("noverlap", Int(v))
-}
+func SignalCsdNoverlap(v int64) Option { return With("noverlap", Int(v)) }
 
 // SignalCsdNoverlapNone sets noverlap to None.
-func SignalCsdNoverlapNone() Option {
-	return With("noverlap", None())
-}
+func SignalCsdNoverlapNone() Option { return With("noverlap", None()) }
 
 // SignalCsdNfft sets nfft: The FFT length. Default: None.
-func SignalCsdNfft(v int64) Option {
-	return With("nfft", Int(v))
-}
+func SignalCsdNfft(v int64) Option { return With("nfft", Int(v)) }
 
 // SignalCsdNfftNone sets nfft to None.
-func SignalCsdNfftNone() Option {
-	return With("nfft", None())
-}
+func SignalCsdNfftNone() Option { return With("nfft", None()) }
 
 // SignalCsdDetrend sets detrend (str|bool|None: give a Value, such as Int, Float, Str, Dict or None): 'constant', 'linear', or False / None. One of 'constant', 'c', 'linear', 'l'. Default: 'constant'.
-func SignalCsdDetrend(v Value) Option {
-	return With("detrend", v)
-}
+func SignalCsdDetrend(v Value) Option { return With("detrend", v) }
 
 // SignalCsdReturnOnesided sets return_onesided: The one-sided spectrum of real signals. Default: True.
-func SignalCsdReturnOnesided(v bool) Option {
-	return With("return_onesided", Bool(v))
-}
+func SignalCsdReturnOnesided(v bool) Option { return With("return_onesided", Bool(v)) }
 
 // SignalCsdScaling sets scaling: 'density' or 'spectrum'. One of 'density', 'spectrum'. Default: 'density'.
-func SignalCsdScaling(v string) Option {
-	return With("scaling", Str(v))
-}
+func SignalCsdScaling(v string) Option { return With("scaling", Str(v)) }
 
 // SignalCsdAxis sets axis: The axis of the samples. Default: -1.
-func SignalCsdAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalCsdAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalCsdAverage sets average: 'mean' ('median' is refused by the entry). One of 'mean', 'median'. Default: 'mean'.
-func SignalCsdAverage(v string) Option {
-	return With("average", Str(v))
-}
+func SignalCsdAverage(v string) Option { return With("average", Str(v)) }
 
 // SignalCsdDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalCsdDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalCsdDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCsdDeviceNone sets device to None.
-func SignalCsdDeviceNone() Option {
-	return With("device", None())
-}
+func SignalCsdDeviceNone() Option { return With("device", None()) }
 
 var fnSignalDwt = &function{path: "signal.dwt"}
 
@@ -19225,29 +13947,19 @@ func SignalDwt(data Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalDwtWavelet sets wavelet: The wavelet's name: haar, db1 .. db8, sym2, sym3 (read by the entry). Required.
-func SignalDwtWavelet(v string) Option {
-	return With("wavelet", Str(v))
-}
+func SignalDwtWavelet(v string) Option { return With("wavelet", Str(v)) }
 
 // SignalDwtMode sets mode: The signal extension (pywt's names). One of 'zero', 'zpd', 'constant', 'cpd', 'symmetric', 'sym', 'reflect', 'periodic', 'ppd', 'antisymmetric', 'smooth', 'sp1', 'antireflect', 'periodization', 'per'. Default: 'symmetric'.
-func SignalDwtMode(v string) Option {
-	return With("mode", Str(v))
-}
+func SignalDwtMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalDwtAxis sets axis: The axis to transform along. Default: -1.
-func SignalDwtAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalDwtAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalDwtDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalDwtDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalDwtDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalDwtDeviceNone sets device to None.
-func SignalDwtDeviceNone() Option {
-	return With("device", None())
-}
+func SignalDwtDeviceNone() Option { return With("device", None()) }
 
 var fnSignalIdwt = &function{path: "signal.idwt"}
 
@@ -19260,29 +13972,19 @@ func SignalIdwt(cA Array, cD Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalIdwtWavelet sets wavelet: The wavelet's name. Required.
-func SignalIdwtWavelet(v string) Option {
-	return With("wavelet", Str(v))
-}
+func SignalIdwtWavelet(v string) Option { return With("wavelet", Str(v)) }
 
 // SignalIdwtMode sets mode: The signal extension. One of 'zero', 'zpd', 'constant', 'cpd', 'symmetric', 'sym', 'reflect', 'periodic', 'ppd', 'antisymmetric', 'smooth', 'sp1', 'antireflect', 'periodization', 'per'. Default: 'symmetric'.
-func SignalIdwtMode(v string) Option {
-	return With("mode", Str(v))
-}
+func SignalIdwtMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalIdwtAxis sets axis: The axis of the coefficients. Default: -1.
-func SignalIdwtAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalIdwtAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalIdwtDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalIdwtDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalIdwtDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalIdwtDeviceNone sets device to None.
-func SignalIdwtDeviceNone() Option {
-	return With("device", None())
-}
+func SignalIdwtDeviceNone() Option { return With("device", None()) }
 
 var fnSignalWavedec = &function{path: "signal.wavedec", forms: []outputForm{{name: "coeffs", nested: true}}}
 
@@ -19295,39 +13997,25 @@ func SignalWavedec(data Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalWavedecWavelet sets wavelet: The wavelet's name. Required.
-func SignalWavedecWavelet(v string) Option {
-	return With("wavelet", Str(v))
-}
+func SignalWavedecWavelet(v string) Option { return With("wavelet", Str(v)) }
 
 // SignalWavedecMode sets mode: The signal extension. One of 'zero', 'zpd', 'constant', 'cpd', 'symmetric', 'sym', 'reflect', 'periodic', 'ppd', 'antisymmetric', 'smooth', 'sp1', 'antireflect', 'periodization', 'per'. Default: 'symmetric'.
-func SignalWavedecMode(v string) Option {
-	return With("mode", Str(v))
-}
+func SignalWavedecMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalWavedecLevel sets level: The number of levels (None: dwt_max_level). Default: None.
-func SignalWavedecLevel(v int64) Option {
-	return With("level", Int(v))
-}
+func SignalWavedecLevel(v int64) Option { return With("level", Int(v)) }
 
 // SignalWavedecLevelNone sets level to None.
-func SignalWavedecLevelNone() Option {
-	return With("level", None())
-}
+func SignalWavedecLevelNone() Option { return With("level", None()) }
 
 // SignalWavedecAxis sets axis: The axis to transform along. Default: -1.
-func SignalWavedecAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalWavedecAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalWavedecDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalWavedecDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalWavedecDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalWavedecDeviceNone sets device to None.
-func SignalWavedecDeviceNone() Option {
-	return With("device", None())
-}
+func SignalWavedecDeviceNone() Option { return With("device", None()) }
 
 var fnSignalWaverec = &function{path: "signal.waverec"}
 
@@ -19342,29 +14030,19 @@ func SignalWaverec(coeffs []Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalWaverecWavelet sets wavelet: The wavelet's name. Required.
-func SignalWaverecWavelet(v string) Option {
-	return With("wavelet", Str(v))
-}
+func SignalWaverecWavelet(v string) Option { return With("wavelet", Str(v)) }
 
 // SignalWaverecMode sets mode: The signal extension. One of 'zero', 'zpd', 'constant', 'cpd', 'symmetric', 'sym', 'reflect', 'periodic', 'ppd', 'antisymmetric', 'smooth', 'sp1', 'antireflect', 'periodization', 'per'. Default: 'symmetric'.
-func SignalWaverecMode(v string) Option {
-	return With("mode", Str(v))
-}
+func SignalWaverecMode(v string) Option { return With("mode", Str(v)) }
 
 // SignalWaverecAxis sets axis: The axis of the coefficients. Default: -1.
-func SignalWaverecAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalWaverecAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalWaverecDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalWaverecDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalWaverecDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalWaverecDeviceNone sets device to None.
-func SignalWaverecDeviceNone() Option {
-	return With("device", None())
-}
+func SignalWaverecDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCwt = &function{path: "signal.cwt"}
 
@@ -19377,44 +14055,28 @@ func SignalCwt(data Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalCwtScales sets scales (int|float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The wavelet scales (positive). Required.
-func SignalCwtScales(v Value) Option {
-	return With("scales", v)
-}
+func SignalCwtScales(v Value) Option { return With("scales", v) }
 
 // SignalCwtWavelet sets wavelet: 'morl' or 'mexh' (read by the entry). Required.
-func SignalCwtWavelet(v string) Option {
-	return With("wavelet", Str(v))
-}
+func SignalCwtWavelet(v string) Option { return With("wavelet", Str(v)) }
 
 // SignalCwtSamplingPeriod sets sampling_period (int|float: give a Value, such as Int, Float, Str, Dict or None): The sampling period (the frequencies' unit). Default: 1.0.
-func SignalCwtSamplingPeriod(v Value) Option {
-	return With("sampling_period", v)
-}
+func SignalCwtSamplingPeriod(v Value) Option { return With("sampling_period", v) }
 
 // SignalCwtMethod sets method: 'conv'. One of 'conv'. Default: 'conv'.
-func SignalCwtMethod(v string) Option {
-	return With("method", Str(v))
-}
+func SignalCwtMethod(v string) Option { return With("method", Str(v)) }
 
 // SignalCwtAxis sets axis: The axis to transform along. Default: -1.
-func SignalCwtAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalCwtAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalCwtPrecision sets precision: The wavelet sampled on 2**precision points (1 .. 20). Default: 12.
-func SignalCwtPrecision(v int64) Option {
-	return With("precision", Int(v))
-}
+func SignalCwtPrecision(v int64) Option { return With("precision", Int(v)) }
 
 // SignalCwtDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalCwtDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalCwtDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCwtDeviceNone sets device to None.
-func SignalCwtDeviceNone() Option {
-	return With("device", None())
-}
+func SignalCwtDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCusum = &function{path: "signal.cusum"}
 
@@ -19427,29 +14089,19 @@ func SignalCusum(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalCusumTarget sets target (int|float: give a Value, such as Int, Float, Str, Dict or None): The target mean. Default: 0.0.
-func SignalCusumTarget(v Value) Option {
-	return With("target", v)
-}
+func SignalCusumTarget(v Value) Option { return With("target", v) }
 
 // SignalCusumK sets k (int|float: give a Value, such as Int, Float, Str, Dict or None): The slack (allowance). Default: 0.0.
-func SignalCusumK(v Value) Option {
-	return With("k", v)
-}
+func SignalCusumK(v Value) Option { return With("k", v) }
 
 // SignalCusumAxis sets axis: The axis of the samples. Default: -1.
-func SignalCusumAxis(v int64) Option {
-	return With("axis", Int(v))
-}
+func SignalCusumAxis(v int64) Option { return With("axis", Int(v)) }
 
 // SignalCusumDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalCusumDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalCusumDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalCusumDeviceNone sets device to None.
-func SignalCusumDeviceNone() Option {
-	return With("device", None())
-}
+func SignalCusumDeviceNone() Option { return With("device", None()) }
 
 var fnSignalOnlineChangepointDetection = &function{path: "signal.online_changepoint_detection"}
 
@@ -19462,39 +14114,25 @@ func SignalOnlineChangepointDetection(data Array, opts ...Option) (Outputs, erro
 }
 
 // SignalOnlineChangepointDetectionLam sets lam (int|float: give a Value, such as Int, Float, Str, Dict or None): The hazard's mean run length (at least 1). Default: 250.0.
-func SignalOnlineChangepointDetectionLam(v Value) Option {
-	return With("lam", v)
-}
+func SignalOnlineChangepointDetectionLam(v Value) Option { return With("lam", v) }
 
 // SignalOnlineChangepointDetectionAlpha sets alpha (int|float: give a Value, such as Int, Float, Str, Dict or None): The prior's alpha (positive). Default: 0.1.
-func SignalOnlineChangepointDetectionAlpha(v Value) Option {
-	return With("alpha", v)
-}
+func SignalOnlineChangepointDetectionAlpha(v Value) Option { return With("alpha", v) }
 
 // SignalOnlineChangepointDetectionBeta sets beta (int|float: give a Value, such as Int, Float, Str, Dict or None): The prior's beta (positive). Default: 0.01.
-func SignalOnlineChangepointDetectionBeta(v Value) Option {
-	return With("beta", v)
-}
+func SignalOnlineChangepointDetectionBeta(v Value) Option { return With("beta", v) }
 
 // SignalOnlineChangepointDetectionKappa sets kappa (int|float: give a Value, such as Int, Float, Str, Dict or None): The prior's kappa (positive). Default: 1.0.
-func SignalOnlineChangepointDetectionKappa(v Value) Option {
-	return With("kappa", v)
-}
+func SignalOnlineChangepointDetectionKappa(v Value) Option { return With("kappa", v) }
 
 // SignalOnlineChangepointDetectionMu sets mu (int|float: give a Value, such as Int, Float, Str, Dict or None): The prior's mean. Default: 0.0.
-func SignalOnlineChangepointDetectionMu(v Value) Option {
-	return With("mu", v)
-}
+func SignalOnlineChangepointDetectionMu(v Value) Option { return With("mu", v) }
 
 // SignalOnlineChangepointDetectionDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func SignalOnlineChangepointDetectionDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SignalOnlineChangepointDetectionDevice(v string) Option { return With("device", Str(v)) }
 
 // SignalOnlineChangepointDetectionDeviceNone sets device to None.
-func SignalOnlineChangepointDetectionDeviceNone() Option {
-	return With("device", None())
-}
+func SignalOnlineChangepointDetectionDeviceNone() Option { return With("device", None()) }
 
 var fnSignalCsdArrayMultitaper = &function{path: "signal.csd_array_multitaper"}
 
@@ -19507,114 +14145,70 @@ func SignalCsdArrayMultitaper(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalCsdArrayMultitaperSfreq sets sfreq: The sampling frequency in Hz. Required.
-func SignalCsdArrayMultitaperSfreq(v float64) Option {
-	return With("sfreq", Float(v))
-}
+func SignalCsdArrayMultitaperSfreq(v float64) Option { return With("sfreq", Float(v)) }
 
 // SignalCsdArrayMultitaperT0 sets t0: The time of the first sample, in seconds. Default: 0.0.
-func SignalCsdArrayMultitaperT0(v float64) Option {
-	return With("t0", Float(v))
-}
+func SignalCsdArrayMultitaperT0(v float64) Option { return With("t0", Float(v)) }
 
 // SignalCsdArrayMultitaperFmin sets fmin: The lowest frequency kept (0 Hz itself is never kept). Default: 0.0.
-func SignalCsdArrayMultitaperFmin(v float64) Option {
-	return With("fmin", Float(v))
-}
+func SignalCsdArrayMultitaperFmin(v float64) Option { return With("fmin", Float(v)) }
 
 // SignalCsdArrayMultitaperFmax sets fmax: The highest frequency kept (default: all). Default: inf.
-func SignalCsdArrayMultitaperFmax(v float64) Option {
-	return With("fmax", Float(v))
-}
+func SignalCsdArrayMultitaperFmax(v float64) Option { return With("fmax", Float(v)) }
 
 // SignalCsdArrayMultitaperTmin sets tmin: The start of the time window in seconds (None: the first sample). Default: None.
-func SignalCsdArrayMultitaperTmin(v float64) Option {
-	return With("tmin", Float(v))
-}
+func SignalCsdArrayMultitaperTmin(v float64) Option { return With("tmin", Float(v)) }
 
 // SignalCsdArrayMultitaperTminNone sets tmin to None.
-func SignalCsdArrayMultitaperTminNone() Option {
-	return With("tmin", None())
-}
+func SignalCsdArrayMultitaperTminNone() Option { return With("tmin", None()) }
 
 // SignalCsdArrayMultitaperTmax sets tmax: The end of the time window in seconds, included (None: the last sample). Default: None.
-func SignalCsdArrayMultitaperTmax(v float64) Option {
-	return With("tmax", Float(v))
-}
+func SignalCsdArrayMultitaperTmax(v float64) Option { return With("tmax", Float(v)) }
 
 // SignalCsdArrayMultitaperTmaxNone sets tmax to None.
-func SignalCsdArrayMultitaperTmaxNone() Option {
-	return With("tmax", None())
-}
+func SignalCsdArrayMultitaperTmaxNone() Option { return With("tmax", None()) }
 
 // SignalCsdArrayMultitaperChNames sets ch_names: MNE's channel names of the returned object; only None through C. Default: None.
-func SignalCsdArrayMultitaperChNames(v ...float64) Option {
-	return With("ch_names", Numbers(v...))
-}
+func SignalCsdArrayMultitaperChNames(v ...float64) Option { return With("ch_names", Numbers(v...)) }
 
 // SignalCsdArrayMultitaperChNamesNone sets ch_names to None.
-func SignalCsdArrayMultitaperChNamesNone() Option {
-	return With("ch_names", None())
-}
+func SignalCsdArrayMultitaperChNamesNone() Option { return With("ch_names", None()) }
 
 // SignalCsdArrayMultitaperNFft sets n_fft: The FFT length (the tapered window cropped or zero-padded to it; the frequencies are rfftfreq(n_fft)); None: the window's sample count. Default: None.
-func SignalCsdArrayMultitaperNFft(v int64) Option {
-	return With("n_fft", Int(v))
-}
+func SignalCsdArrayMultitaperNFft(v int64) Option { return With("n_fft", Int(v)) }
 
 // SignalCsdArrayMultitaperNFftNone sets n_fft to None.
-func SignalCsdArrayMultitaperNFftNone() Option {
-	return With("n_fft", None())
-}
+func SignalCsdArrayMultitaperNFftNone() Option { return With("n_fft", None()) }
 
 // SignalCsdArrayMultitaperBandwidth sets bandwidth: The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4). Default: None.
-func SignalCsdArrayMultitaperBandwidth(v float64) Option {
-	return With("bandwidth", Float(v))
-}
+func SignalCsdArrayMultitaperBandwidth(v float64) Option { return With("bandwidth", Float(v)) }
 
 // SignalCsdArrayMultitaperBandwidthNone sets bandwidth to None.
-func SignalCsdArrayMultitaperBandwidthNone() Option {
-	return With("bandwidth", None())
-}
+func SignalCsdArrayMultitaperBandwidthNone() Option { return With("bandwidth", None()) }
 
 // SignalCsdArrayMultitaperAdaptive sets adaptive: Weigh each signal's tapers by Thomson's adaptive weights (at least 3 tapers; fewer keep the fixed weights with MNE's warning). Default: False.
-func SignalCsdArrayMultitaperAdaptive(v bool) Option {
-	return With("adaptive", Bool(v))
-}
+func SignalCsdArrayMultitaperAdaptive(v bool) Option { return With("adaptive", Bool(v)) }
 
 // SignalCsdArrayMultitaperLowBias sets low_bias: Keep only the tapers with a concentration ratio above 0.9. Default: True.
-func SignalCsdArrayMultitaperLowBias(v bool) Option {
-	return With("low_bias", Bool(v))
-}
+func SignalCsdArrayMultitaperLowBias(v bool) Option { return With("low_bias", Bool(v)) }
 
 // SignalCsdArrayMultitaperProjs sets projs: MNE's projectors of the returned object; only None through C. Default: None.
-func SignalCsdArrayMultitaperProjs(v ...float64) Option {
-	return With("projs", Numbers(v...))
-}
+func SignalCsdArrayMultitaperProjs(v ...float64) Option { return With("projs", Numbers(v...)) }
 
 // SignalCsdArrayMultitaperProjsNone sets projs to None.
-func SignalCsdArrayMultitaperProjsNone() Option {
-	return With("projs", None())
-}
+func SignalCsdArrayMultitaperProjsNone() Option { return With("projs", None()) }
 
 // SignalCsdArrayMultitaperNJobs sets n_jobs: Accepted for MNE compatibility; the work always runs across every core (or on the device). Default: None.
-func SignalCsdArrayMultitaperNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func SignalCsdArrayMultitaperNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // SignalCsdArrayMultitaperNJobsNone sets n_jobs to None.
-func SignalCsdArrayMultitaperNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func SignalCsdArrayMultitaperNJobsNone() Option { return With("n_jobs", None()) }
 
 // SignalCsdArrayMultitaperMaxIter sets max_iter: The most iterations of the adaptive weights (read with adaptive=True). Default: 250.
-func SignalCsdArrayMultitaperMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func SignalCsdArrayMultitaperMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // SignalCsdArrayMultitaperVerbose sets verbose (bool|int|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for MNE compatibility; nothing is logged. Default: None.
-func SignalCsdArrayMultitaperVerbose(v Value) Option {
-	return With("verbose", v)
-}
+func SignalCsdArrayMultitaperVerbose(v Value) Option { return With("verbose", v) }
 
 var fnSignalCoherenceMultitaper = &function{path: "signal.coherence_multitaper"}
 
@@ -19627,59 +14221,37 @@ func SignalCoherenceMultitaper(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalCoherenceMultitaperSfreq sets sfreq: The sampling frequency in Hz. Required.
-func SignalCoherenceMultitaperSfreq(v float64) Option {
-	return With("sfreq", Float(v))
-}
+func SignalCoherenceMultitaperSfreq(v float64) Option { return With("sfreq", Float(v)) }
 
 // SignalCoherenceMultitaperT0 sets t0: The time of the first sample, in seconds. Default: 0.0.
-func SignalCoherenceMultitaperT0(v float64) Option {
-	return With("t0", Float(v))
-}
+func SignalCoherenceMultitaperT0(v float64) Option { return With("t0", Float(v)) }
 
 // SignalCoherenceMultitaperFmin sets fmin: The lowest frequency kept (0 Hz itself is never kept). Default: 0.0.
-func SignalCoherenceMultitaperFmin(v float64) Option {
-	return With("fmin", Float(v))
-}
+func SignalCoherenceMultitaperFmin(v float64) Option { return With("fmin", Float(v)) }
 
 // SignalCoherenceMultitaperFmax sets fmax: The highest frequency kept. Default: 1e+308.
-func SignalCoherenceMultitaperFmax(v float64) Option {
-	return With("fmax", Float(v))
-}
+func SignalCoherenceMultitaperFmax(v float64) Option { return With("fmax", Float(v)) }
 
 // SignalCoherenceMultitaperTmin sets tmin: The start of the time window (None: the first sample). Default: None.
-func SignalCoherenceMultitaperTmin(v float64) Option {
-	return With("tmin", Float(v))
-}
+func SignalCoherenceMultitaperTmin(v float64) Option { return With("tmin", Float(v)) }
 
 // SignalCoherenceMultitaperTminNone sets tmin to None.
-func SignalCoherenceMultitaperTminNone() Option {
-	return With("tmin", None())
-}
+func SignalCoherenceMultitaperTminNone() Option { return With("tmin", None()) }
 
 // SignalCoherenceMultitaperTmax sets tmax: The end of the time window, included (None: the last sample). Default: None.
-func SignalCoherenceMultitaperTmax(v float64) Option {
-	return With("tmax", Float(v))
-}
+func SignalCoherenceMultitaperTmax(v float64) Option { return With("tmax", Float(v)) }
 
 // SignalCoherenceMultitaperTmaxNone sets tmax to None.
-func SignalCoherenceMultitaperTmaxNone() Option {
-	return With("tmax", None())
-}
+func SignalCoherenceMultitaperTmaxNone() Option { return With("tmax", None()) }
 
 // SignalCoherenceMultitaperBandwidth sets bandwidth: The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4). Default: None.
-func SignalCoherenceMultitaperBandwidth(v float64) Option {
-	return With("bandwidth", Float(v))
-}
+func SignalCoherenceMultitaperBandwidth(v float64) Option { return With("bandwidth", Float(v)) }
 
 // SignalCoherenceMultitaperBandwidthNone sets bandwidth to None.
-func SignalCoherenceMultitaperBandwidthNone() Option {
-	return With("bandwidth", None())
-}
+func SignalCoherenceMultitaperBandwidthNone() Option { return With("bandwidth", None()) }
 
 // SignalCoherenceMultitaperLowBias sets low_bias: Keep only the tapers with a concentration ratio above 0.9. Default: True.
-func SignalCoherenceMultitaperLowBias(v bool) Option {
-	return With("low_bias", Bool(v))
-}
+func SignalCoherenceMultitaperLowBias(v bool) Option { return With("low_bias", Bool(v)) }
 
 var fnSignalTfrArrayMultitaper = &function{path: "signal.tfr_array_multitaper"}
 
@@ -19692,19 +14264,13 @@ func SignalTfrArrayMultitaper(data Array, freqs Array, opts ...Option) (Outputs,
 }
 
 // SignalTfrArrayMultitaperSfreq sets sfreq: The sampling frequency in Hz. Required.
-func SignalTfrArrayMultitaperSfreq(v float64) Option {
-	return With("sfreq", Float(v))
-}
+func SignalTfrArrayMultitaperSfreq(v float64) Option { return With("sfreq", Float(v)) }
 
 // SignalTfrArrayMultitaperNCycles sets n_cycles (float|list|tuple|array: give a Value, such as Int, Float, Str, Dict or None): The cycles of every wavelet: one number, or one per frequency. Default: 7.0.
-func SignalTfrArrayMultitaperNCycles(v Value) Option {
-	return With("n_cycles", v)
-}
+func SignalTfrArrayMultitaperNCycles(v Value) Option { return With("n_cycles", v) }
 
 // SignalTfrArrayMultitaperZeroMean sets zero_mean: Make every wavelet zero-mean. Default: True.
-func SignalTfrArrayMultitaperZeroMean(v bool) Option {
-	return With("zero_mean", Bool(v))
-}
+func SignalTfrArrayMultitaperZeroMean(v bool) Option { return With("zero_mean", Bool(v)) }
 
 // SignalTfrArrayMultitaperTimeBandwidth sets time_bandwidth: The time-bandwidth product of the tapers (floor(time_bandwidth - 1) tapers). Default: 4.0.
 func SignalTfrArrayMultitaperTimeBandwidth(v float64) Option {
@@ -19712,34 +14278,22 @@ func SignalTfrArrayMultitaperTimeBandwidth(v float64) Option {
 }
 
 // SignalTfrArrayMultitaperUseFft sets use_fft: MNE's choice of FFT or direct convolution; Mojolearn convolves directly on every column (the same values to rounding). Default: True.
-func SignalTfrArrayMultitaperUseFft(v bool) Option {
-	return With("use_fft", Bool(v))
-}
+func SignalTfrArrayMultitaperUseFft(v bool) Option { return With("use_fft", Bool(v)) }
 
 // SignalTfrArrayMultitaperDecim sets decim: Keep every decim-th time point (MNE's slice(None, None, decim): a negative decim walks back from the last sample; 0 is refused). Default: 1.
-func SignalTfrArrayMultitaperDecim(v int64) Option {
-	return With("decim", Int(v))
-}
+func SignalTfrArrayMultitaperDecim(v int64) Option { return With("decim", Int(v)) }
 
 // SignalTfrArrayMultitaperOutput sets output: 'complex' (MNE's default), 'phase', 'power', 'avg_power', 'itc' or 'avg_power_itc'. One of 'complex', 'phase', 'power', 'avg_power', 'itc', 'avg_power_itc'. Default: 'complex'.
-func SignalTfrArrayMultitaperOutput(v string) Option {
-	return With("output", Str(v))
-}
+func SignalTfrArrayMultitaperOutput(v string) Option { return With("output", Str(v)) }
 
 // SignalTfrArrayMultitaperNJobs sets n_jobs: Accepted for MNE compatibility; the work always runs across every core (or on the device). Default: None.
-func SignalTfrArrayMultitaperNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func SignalTfrArrayMultitaperNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // SignalTfrArrayMultitaperNJobsNone sets n_jobs to None.
-func SignalTfrArrayMultitaperNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func SignalTfrArrayMultitaperNJobsNone() Option { return With("n_jobs", None()) }
 
 // SignalTfrArrayMultitaperVerbose sets verbose (bool|int|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for MNE compatibility; nothing is logged. Default: None.
-func SignalTfrArrayMultitaperVerbose(v Value) Option {
-	return With("verbose", v)
-}
+func SignalTfrArrayMultitaperVerbose(v Value) Option { return With("verbose", v) }
 
 var fnSignalMultitaperJackknife = &function{path: "signal.multitaper_jackknife"}
 
@@ -19752,34 +14306,22 @@ func SignalMultitaperJackknife(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalMultitaperJackknifeSfreq sets sfreq: The sampling frequency in Hz. Required.
-func SignalMultitaperJackknifeSfreq(v float64) Option {
-	return With("sfreq", Float(v))
-}
+func SignalMultitaperJackknifeSfreq(v float64) Option { return With("sfreq", Float(v)) }
 
 // SignalMultitaperJackknifeFmin sets fmin: The lowest frequency kept. Default: 0.0.
-func SignalMultitaperJackknifeFmin(v float64) Option {
-	return With("fmin", Float(v))
-}
+func SignalMultitaperJackknifeFmin(v float64) Option { return With("fmin", Float(v)) }
 
 // SignalMultitaperJackknifeFmax sets fmax: The highest frequency kept. Default: 1e+308.
-func SignalMultitaperJackknifeFmax(v float64) Option {
-	return With("fmax", Float(v))
-}
+func SignalMultitaperJackknifeFmax(v float64) Option { return With("fmax", Float(v)) }
 
 // SignalMultitaperJackknifeBandwidth sets bandwidth: The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4). Default: None.
-func SignalMultitaperJackknifeBandwidth(v float64) Option {
-	return With("bandwidth", Float(v))
-}
+func SignalMultitaperJackknifeBandwidth(v float64) Option { return With("bandwidth", Float(v)) }
 
 // SignalMultitaperJackknifeBandwidthNone sets bandwidth to None.
-func SignalMultitaperJackknifeBandwidthNone() Option {
-	return With("bandwidth", None())
-}
+func SignalMultitaperJackknifeBandwidthNone() Option { return With("bandwidth", None()) }
 
 // SignalMultitaperJackknifeLowBias sets low_bias: Keep only the tapers with a concentration ratio above 0.9. Default: True.
-func SignalMultitaperJackknifeLowBias(v bool) Option {
-	return With("low_bias", Bool(v))
-}
+func SignalMultitaperJackknifeLowBias(v bool) Option { return With("low_bias", Bool(v)) }
 
 // SignalMultitaperJackknifeNormalization sets normalization: 'length' or 'full' (the PSD divided by sfreq). One of 'length', 'full'. Default: 'length'.
 func SignalMultitaperJackknifeNormalization(v string) Option {
@@ -19787,9 +14329,7 @@ func SignalMultitaperJackknifeNormalization(v string) Option {
 }
 
 // SignalMultitaperJackknifeAlpha sets alpha: One minus the confidence level of the interval. Default: 0.05.
-func SignalMultitaperJackknifeAlpha(v float64) Option {
-	return With("alpha", Float(v))
-}
+func SignalMultitaperJackknifeAlpha(v float64) Option { return With("alpha", Float(v)) }
 
 var fnSignalCovariances = &function{path: "signal.covariances"}
 
@@ -19802,9 +14342,7 @@ func SignalCovariances(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalCovariancesEstimator sets estimator: 'cov', 'scm', 'lwf', 'oas' or 'corr'. One of 'scm', 'cov', 'lwf', 'oas', 'corr'. Default: 'cov'.
-func SignalCovariancesEstimator(v string) Option {
-	return With("estimator", Str(v))
-}
+func SignalCovariancesEstimator(v string) Option { return With("estimator", Str(v)) }
 
 var fnSignalDpss = &function{path: "signal.dpss"}
 
@@ -19816,39 +14354,25 @@ func SignalDpss(opts ...Option) (Outputs, error) {
 }
 
 // SignalDpssM sets M: The length of each taper. Required.
-func SignalDpssM(v int64) Option {
-	return With("M", Int(v))
-}
+func SignalDpssM(v int64) Option { return With("M", Int(v)) }
 
 // SignalDpssNW sets NW: The standardized half-bandwidth (the time-half-bandwidth product); 2 NW tapers are well concentrated. Required.
-func SignalDpssNW(v float64) Option {
-	return With("NW", Float(v))
-}
+func SignalDpssNW(v float64) Option { return With("NW", Float(v)) }
 
 // SignalDpssKmax sets Kmax: The number of tapers; None returns one taper as a 1-D array. Default: None.
-func SignalDpssKmax(v int64) Option {
-	return With("Kmax", Int(v))
-}
+func SignalDpssKmax(v int64) Option { return With("Kmax", Int(v)) }
 
 // SignalDpssKmaxNone sets Kmax to None.
-func SignalDpssKmaxNone() Option {
-	return With("Kmax", None())
-}
+func SignalDpssKmaxNone() Option { return With("Kmax", None()) }
 
 // SignalDpssSym sets sym: True: the symmetric taper (filter design); False: the periodic one (spectral analysis). Default: True.
-func SignalDpssSym(v bool) Option {
-	return With("sym", Bool(v))
-}
+func SignalDpssSym(v bool) Option { return With("sym", Bool(v)) }
 
 // SignalDpssNorm sets norm (int|str|None: give a Value, such as Int, Float, Str, Dict or None): 2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it). One of 'approximate', 'subsample'. Default: None.
-func SignalDpssNorm(v Value) Option {
-	return With("norm", v)
-}
+func SignalDpssNorm(v Value) Option { return With("norm", v) }
 
 // SignalDpssReturnRatios sets return_ratios: Also return the concentration ratio of each taper. Default: False.
-func SignalDpssReturnRatios(v bool) Option {
-	return With("return_ratios", Bool(v))
-}
+func SignalDpssReturnRatios(v bool) Option { return With("return_ratios", Bool(v)) }
 
 var fnSignalLombscargle = &function{path: "signal.lombscargle"}
 
@@ -19861,24 +14385,16 @@ func SignalLombscargle(x Array, y Array, freqs Array, weights Array, opts ...Opt
 }
 
 // SignalLombscarglePrecenter sets precenter: Subtract the mean of y first. Default: False.
-func SignalLombscarglePrecenter(v bool) Option {
-	return With("precenter", Bool(v))
-}
+func SignalLombscarglePrecenter(v bool) Option { return With("precenter", Bool(v)) }
 
 // SignalLombscargleNormalize sets normalize (bool|str: give a Value, such as Int, Float, Str, Dict or None): False / 'power', True / 'normalize', or 'amplitude'. One of 'power', 'normalize', 'amplitude'. Default: 'power'.
-func SignalLombscargleNormalize(v Value) Option {
-	return With("normalize", v)
-}
+func SignalLombscargleNormalize(v Value) Option { return With("normalize", v) }
 
 // SignalLombscargleFloatingMean sets floating_mean: Fit a constant offset with the sinusoid at every frequency (the generalized periodogram). Default: False.
-func SignalLombscargleFloatingMean(v bool) Option {
-	return With("floating_mean", Bool(v))
-}
+func SignalLombscargleFloatingMean(v bool) Option { return With("floating_mean", Bool(v)) }
 
 // SignalLombscargleFrequencyUnit sets frequency_unit: 'angular' (radians per unit of x; SciPy's default) or 'cycles' (cycles per unit of x). One of 'angular', 'cycles'. Default: 'angular'.
-func SignalLombscargleFrequencyUnit(v string) Option {
-	return With("frequency_unit", Str(v))
-}
+func SignalLombscargleFrequencyUnit(v string) Option { return With("frequency_unit", Str(v)) }
 
 var fnSignalLombscargleModel = &function{path: "signal.lombscargle_model"}
 
@@ -19891,24 +14407,16 @@ func SignalLombscargleModel(x Array, y Array, xFit Array, weights Array, opts ..
 }
 
 // SignalLombscargleModelFrequency sets frequency: The frequency of the fit (angular unless frequency_unit='cycles'). Required.
-func SignalLombscargleModelFrequency(v float64) Option {
-	return With("frequency", Float(v))
-}
+func SignalLombscargleModelFrequency(v float64) Option { return With("frequency", Float(v)) }
 
 // SignalLombscargleModelPrecenter sets precenter: Fit y minus its mean, then add the mean back. Default: False.
-func SignalLombscargleModelPrecenter(v bool) Option {
-	return With("precenter", Bool(v))
-}
+func SignalLombscargleModelPrecenter(v bool) Option { return With("precenter", Bool(v)) }
 
 // SignalLombscargleModelFloatingMean sets floating_mean: Fit a constant offset (astropy's fit_mean, default True). Default: True.
-func SignalLombscargleModelFloatingMean(v bool) Option {
-	return With("floating_mean", Bool(v))
-}
+func SignalLombscargleModelFloatingMean(v bool) Option { return With("floating_mean", Bool(v)) }
 
 // SignalLombscargleModelFrequencyUnit sets frequency_unit: 'angular' (default) or 'cycles'. One of 'angular', 'cycles'. Default: 'angular'.
-func SignalLombscargleModelFrequencyUnit(v string) Option {
-	return With("frequency_unit", Str(v))
-}
+func SignalLombscargleModelFrequencyUnit(v string) Option { return With("frequency_unit", Str(v)) }
 
 var fnSignalLombscargleFalseAlarmProbability = &function{path: "signal.lombscargle_false_alarm_probability"}
 
@@ -19921,14 +14429,10 @@ func SignalLombscargleFalseAlarmProbability(power Array, x Array, dy Array, opts
 }
 
 // SignalLombscargleFalseAlarmProbabilityFmax sets fmax: The highest frequency searched (angular unless frequency_unit='cycles'). Required.
-func SignalLombscargleFalseAlarmProbabilityFmax(v float64) Option {
-	return With("fmax", Float(v))
-}
+func SignalLombscargleFalseAlarmProbabilityFmax(v float64) Option { return With("fmax", Float(v)) }
 
 // SignalLombscargleFalseAlarmProbabilityMethod sets method: 'baluev', 'davies', 'naive' or 'single'. One of 'baluev', 'davies', 'naive', 'single'. Default: 'baluev'.
-func SignalLombscargleFalseAlarmProbabilityMethod(v string) Option {
-	return With("method", Str(v))
-}
+func SignalLombscargleFalseAlarmProbabilityMethod(v string) Option { return With("method", Str(v)) }
 
 // SignalLombscargleFalseAlarmProbabilityNormalization sets normalization: The normalization of power: 'standard'. One of 'standard'. Default: 'standard'.
 func SignalLombscargleFalseAlarmProbabilityNormalization(v string) Option {
@@ -19951,74 +14455,46 @@ func SignalPsdArrayMultitaper(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalPsdArrayMultitaperSfreq sets sfreq: The sampling frequency in Hz. Required.
-func SignalPsdArrayMultitaperSfreq(v float64) Option {
-	return With("sfreq", Float(v))
-}
+func SignalPsdArrayMultitaperSfreq(v float64) Option { return With("sfreq", Float(v)) }
 
 // SignalPsdArrayMultitaperFmin sets fmin: The lowest frequency kept. Default: 0.0.
-func SignalPsdArrayMultitaperFmin(v float64) Option {
-	return With("fmin", Float(v))
-}
+func SignalPsdArrayMultitaperFmin(v float64) Option { return With("fmin", Float(v)) }
 
 // SignalPsdArrayMultitaperFmax sets fmax: The highest frequency kept (default: all). Default: inf.
-func SignalPsdArrayMultitaperFmax(v float64) Option {
-	return With("fmax", Float(v))
-}
+func SignalPsdArrayMultitaperFmax(v float64) Option { return With("fmax", Float(v)) }
 
 // SignalPsdArrayMultitaperBandwidth sets bandwidth: The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4). Default: None.
-func SignalPsdArrayMultitaperBandwidth(v float64) Option {
-	return With("bandwidth", Float(v))
-}
+func SignalPsdArrayMultitaperBandwidth(v float64) Option { return With("bandwidth", Float(v)) }
 
 // SignalPsdArrayMultitaperBandwidthNone sets bandwidth to None.
-func SignalPsdArrayMultitaperBandwidthNone() Option {
-	return With("bandwidth", None())
-}
+func SignalPsdArrayMultitaperBandwidthNone() Option { return With("bandwidth", None()) }
 
 // SignalPsdArrayMultitaperAdaptive sets adaptive: Combine the tapers with Thomson's adaptive weights. Default: False.
-func SignalPsdArrayMultitaperAdaptive(v bool) Option {
-	return With("adaptive", Bool(v))
-}
+func SignalPsdArrayMultitaperAdaptive(v bool) Option { return With("adaptive", Bool(v)) }
 
 // SignalPsdArrayMultitaperLowBias sets low_bias: Keep only the tapers with a concentration ratio above 0.9. Default: True.
-func SignalPsdArrayMultitaperLowBias(v bool) Option {
-	return With("low_bias", Bool(v))
-}
+func SignalPsdArrayMultitaperLowBias(v bool) Option { return With("low_bias", Bool(v)) }
 
 // SignalPsdArrayMultitaperNormalization sets normalization: 'length' or 'full' (the estimate divided by sfreq). One of 'length', 'full'. Default: 'length'.
-func SignalPsdArrayMultitaperNormalization(v string) Option {
-	return With("normalization", Str(v))
-}
+func SignalPsdArrayMultitaperNormalization(v string) Option { return With("normalization", Str(v)) }
 
 // SignalPsdArrayMultitaperRemoveDc sets remove_dc: Subtract each signal's mean first. Default: True.
-func SignalPsdArrayMultitaperRemoveDc(v bool) Option {
-	return With("remove_dc", Bool(v))
-}
+func SignalPsdArrayMultitaperRemoveDc(v bool) Option { return With("remove_dc", Bool(v)) }
 
 // SignalPsdArrayMultitaperOutput sets output: 'power' or 'complex'. One of 'power', 'complex'. Default: 'power'.
-func SignalPsdArrayMultitaperOutput(v string) Option {
-	return With("output", Str(v))
-}
+func SignalPsdArrayMultitaperOutput(v string) Option { return With("output", Str(v)) }
 
 // SignalPsdArrayMultitaperNJobs sets n_jobs: Accepted for MNE compatibility; the work always runs across every core (or on the device). Default: None.
-func SignalPsdArrayMultitaperNJobs(v int64) Option {
-	return With("n_jobs", Int(v))
-}
+func SignalPsdArrayMultitaperNJobs(v int64) Option { return With("n_jobs", Int(v)) }
 
 // SignalPsdArrayMultitaperNJobsNone sets n_jobs to None.
-func SignalPsdArrayMultitaperNJobsNone() Option {
-	return With("n_jobs", None())
-}
+func SignalPsdArrayMultitaperNJobsNone() Option { return With("n_jobs", None()) }
 
 // SignalPsdArrayMultitaperMaxIter sets max_iter: The most iterations of the adaptive weights. Default: 150.
-func SignalPsdArrayMultitaperMaxIter(v int64) Option {
-	return With("max_iter", Int(v))
-}
+func SignalPsdArrayMultitaperMaxIter(v int64) Option { return With("max_iter", Int(v)) }
 
 // SignalPsdArrayMultitaperVerbose sets verbose (bool|int|str|None: give a Value, such as Int, Float, Str, Dict or None): Accepted for MNE compatibility; nothing is logged. Default: None.
-func SignalPsdArrayMultitaperVerbose(v Value) Option {
-	return With("verbose", v)
-}
+func SignalPsdArrayMultitaperVerbose(v Value) Option { return With("verbose", v) }
 
 var fnSignalMultitaperFtest = &function{path: "signal.multitaper_ftest"}
 
@@ -20031,39 +14507,25 @@ func SignalMultitaperFtest(x Array, opts ...Option) (Outputs, error) {
 }
 
 // SignalMultitaperFtestSfreq sets sfreq: The sampling frequency in Hz. Required.
-func SignalMultitaperFtestSfreq(v float64) Option {
-	return With("sfreq", Float(v))
-}
+func SignalMultitaperFtestSfreq(v float64) Option { return With("sfreq", Float(v)) }
 
 // SignalMultitaperFtestFmin sets fmin: The lowest frequency kept. Default: 0.0.
-func SignalMultitaperFtestFmin(v float64) Option {
-	return With("fmin", Float(v))
-}
+func SignalMultitaperFtestFmin(v float64) Option { return With("fmin", Float(v)) }
 
 // SignalMultitaperFtestFmax sets fmax: The highest frequency kept (default: all). Default: inf.
-func SignalMultitaperFtestFmax(v float64) Option {
-	return With("fmax", Float(v))
-}
+func SignalMultitaperFtestFmax(v float64) Option { return With("fmax", Float(v)) }
 
 // SignalMultitaperFtestBandwidth sets bandwidth: The frequency bandwidth of the tapers in Hz (None: half-bandwidth 4). Default: None.
-func SignalMultitaperFtestBandwidth(v float64) Option {
-	return With("bandwidth", Float(v))
-}
+func SignalMultitaperFtestBandwidth(v float64) Option { return With("bandwidth", Float(v)) }
 
 // SignalMultitaperFtestBandwidthNone sets bandwidth to None.
-func SignalMultitaperFtestBandwidthNone() Option {
-	return With("bandwidth", None())
-}
+func SignalMultitaperFtestBandwidthNone() Option { return With("bandwidth", None()) }
 
 // SignalMultitaperFtestLowBias sets low_bias: Keep only the tapers with a concentration ratio above 0.9. Default: True.
-func SignalMultitaperFtestLowBias(v bool) Option {
-	return With("low_bias", Bool(v))
-}
+func SignalMultitaperFtestLowBias(v bool) Option { return With("low_bias", Bool(v)) }
 
 // SignalMultitaperFtestRemoveDc sets remove_dc: Subtract each signal's mean first. Default: True.
-func SignalMultitaperFtestRemoveDc(v bool) Option {
-	return With("remove_dc", Bool(v))
-}
+func SignalMultitaperFtestRemoveDc(v bool) Option { return With("remove_dc", Bool(v)) }
 
 var fnAdaptersSingleCellSingleCellPlan = &function{path: "adapters.single_cell.single_cell_plan"}
 
@@ -20075,24 +14537,16 @@ func AdaptersSingleCellSingleCellPlan(opts ...Option) (Outputs, error) {
 }
 
 // AdaptersSingleCellSingleCellPlanFunction sets function: The front-end function, by its namespace and name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'. Required.
-func AdaptersSingleCellSingleCellPlanFunction(v string) Option {
-	return With("function", Str(v))
-}
+func AdaptersSingleCellSingleCellPlanFunction(v string) Option { return With("function", Str(v)) }
 
 // AdaptersSingleCellSingleCellPlanArguments sets arguments: The call's arguments by their Scanpy names (an argument left out takes the function's default). A value that is not a JSON value is given as {"@object": i, "sparse": whether it is a sparse matrix} and comes back in the plan as given. Required.
-func AdaptersSingleCellSingleCellPlanArguments(v string) Option {
-	return With("arguments", Str(v))
-}
+func AdaptersSingleCellSingleCellPlanArguments(v string) Option { return With("arguments", Str(v)) }
 
 // AdaptersSingleCellSingleCellPlanContents sets contents: What the container holds, keyed by its own slot names (single_cell_containers.json): its embeddings slot (obsm / reducedDims: the keys), graphs slot (obsp / colPairs: {key: whether the graph is sparse}), cell columns (obs / colData: {column: whether it is categorical}), feature columns (var / rowData: the names), matrices (layers / assays: the keys), metadata (uns / metadata: {key: the entry's scalar members and those of its dict members, or true}), and modalities (a MuData object's modality names). Required.
-func AdaptersSingleCellSingleCellPlanContents(v string) Option {
-	return With("contents", Str(v))
-}
+func AdaptersSingleCellSingleCellPlanContents(v string) Option { return With("contents", Str(v)) }
 
 // AdaptersSingleCellSingleCellPlanContainer sets container: The container's word: 'anndata' (an AnnData object), 'mudata' (a MuData object's own joint slots) or 'sce' (a SingleCellExperiment); it selects the container's slot names, key names and refusal words, never the plan's logic. Another word is refused. Required.
-func AdaptersSingleCellSingleCellPlanContainer(v string) Option {
-	return With("container", Str(v))
-}
+func AdaptersSingleCellSingleCellPlanContainer(v string) Option { return With("container", Str(v)) }
 
 var fnAdaptersSingleCellNamePositions = &function{path: "adapters.single_cell.name_positions"}
 
@@ -20115,9 +14569,7 @@ func AdaptersSingleCellNamePositionsNames(v ...float64) Option {
 }
 
 // AdaptersSingleCellNamePositionsNamesNone sets names to None.
-func AdaptersSingleCellNamePositionsNamesNone() Option {
-	return With("names", None())
-}
+func AdaptersSingleCellNamePositionsNamesNone() Option { return With("names", None()) }
 
 // AdaptersSingleCellNamePositionsMissingText sets missing_text: The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}'). Default: None.
 func AdaptersSingleCellNamePositionsMissingText(v string) Option {
@@ -20125,9 +14577,7 @@ func AdaptersSingleCellNamePositionsMissingText(v string) Option {
 }
 
 // AdaptersSingleCellNamePositionsMissingTextNone sets missing_text to None.
-func AdaptersSingleCellNamePositionsMissingTextNone() Option {
-	return With("missing_text", None())
-}
+func AdaptersSingleCellNamePositionsMissingTextNone() Option { return With("missing_text", None()) }
 
 var fnAdaptersSingleCellIntersectNames = &function{path: "adapters.single_cell.intersect_names"}
 
@@ -20164,44 +14614,28 @@ func Mannwhitneyu(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // MannwhitneyuUseContinuity sets use_continuity (bool|int: give a Value, such as Int, Float, Str, Dict or None): Apply the continuity correction (1/2) to the asymptotic statistic (True / False, or 1 / 0). Default: True.
-func MannwhitneyuUseContinuity(v Value) Option {
-	return With("use_continuity", v)
-}
+func MannwhitneyuUseContinuity(v Value) Option { return With("use_continuity", v) }
 
 // MannwhitneyuAlternative sets alternative: The alternative hypothesis: 'two-sided', 'less' or 'greater' (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func MannwhitneyuAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func MannwhitneyuAlternative(v string) Option { return With("alternative", Str(v)) }
 
 // MannwhitneyuAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values of each input as one sample. Default: 0.
-func MannwhitneyuAxis(v Value) Option {
-	return With("axis", v)
-}
+func MannwhitneyuAxis(v Value) Option { return With("axis", v) }
 
 // MannwhitneyuMethod sets method (str|estimator: give a Value, such as Int, Float, Str, Dict or None): 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (made by name: the SPLIT family's PermutationMethod). Default: 'auto'.
-func MannwhitneyuMethod(v Value) Option {
-	return With("method", v)
-}
+func MannwhitneyuMethod(v Value) Option { return With("method", v) }
 
 // MannwhitneyuNanPolicy sets nan_policy: 'propagate' returns NaN for a feature holding NaN, 'omit' leaves NaNs out, 'raise' refuses. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func MannwhitneyuNanPolicy(v string) Option {
-	return With("nan_policy", Str(v))
-}
+func MannwhitneyuNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
 // MannwhitneyuKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one (the result fields' shapes). Default: False.
-func MannwhitneyuKeepdims(v Value) Option {
-	return With("keepdims", v)
-}
+func MannwhitneyuKeepdims(v Value) Option { return With("keepdims", v) }
 
 // MannwhitneyuDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MannwhitneyuDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MannwhitneyuDevice(v string) Option { return With("device", Str(v)) }
 
 // MannwhitneyuDeviceNone sets device to None.
-func MannwhitneyuDeviceNone() Option {
-	return With("device", None())
-}
+func MannwhitneyuDeviceNone() Option { return With("device", None()) }
 
 var fnRanksums = &function{path: "ranksums"}
 
@@ -20214,34 +14648,22 @@ func Ranksums(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // RanksumsAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func RanksumsAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func RanksumsAlternative(v string) Option { return With("alternative", Str(v)) }
 
 // RanksumsAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func RanksumsAxis(v Value) Option {
-	return With("axis", v)
-}
+func RanksumsAxis(v Value) Option { return With("axis", v) }
 
 // RanksumsNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func RanksumsNanPolicy(v string) Option {
-	return With("nan_policy", Str(v))
-}
+func RanksumsNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
 // RanksumsKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func RanksumsKeepdims(v Value) Option {
-	return With("keepdims", v)
-}
+func RanksumsKeepdims(v Value) Option { return With("keepdims", v) }
 
 // RanksumsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func RanksumsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func RanksumsDevice(v string) Option { return With("device", Str(v)) }
 
 // RanksumsDeviceNone sets device to None.
-func RanksumsDeviceNone() Option {
-	return With("device", None())
-}
+func RanksumsDeviceNone() Option { return With("device", None()) }
 
 var fnWilcoxon = &function{path: "wilcoxon"}
 
@@ -20254,49 +14676,31 @@ func Wilcoxon(x Array, y Array, opts ...Option) (Outputs, error) {
 }
 
 // WilcoxonZeroMethod sets zero_method: 'wilcox' drops zero differences, 'pratt' ranks them and drops their ranks, 'zsplit' splits their ranks. One of 'wilcox', 'pratt', 'zsplit'. Default: 'wilcox'.
-func WilcoxonZeroMethod(v string) Option {
-	return With("zero_method", Str(v))
-}
+func WilcoxonZeroMethod(v string) Option { return With("zero_method", Str(v)) }
 
 // WilcoxonCorrection sets correction (bool|int: give a Value, such as Int, Float, Str, Dict or None): Apply the continuity correction to the asymptotic statistic. Default: False.
-func WilcoxonCorrection(v Value) Option {
-	return With("correction", v)
-}
+func WilcoxonCorrection(v Value) Option { return With("correction", v) }
 
 // WilcoxonAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func WilcoxonAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func WilcoxonAlternative(v string) Option { return With("alternative", Str(v)) }
 
 // WilcoxonMethod sets method (str|estimator: give a Value, such as Int, Float, Str, Dict or None): 'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (sign flips of the differences). Default: 'auto'.
-func WilcoxonMethod(v Value) Option {
-	return With("method", v)
-}
+func WilcoxonMethod(v Value) Option { return With("method", v) }
 
 // WilcoxonAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func WilcoxonAxis(v Value) Option {
-	return With("axis", v)
-}
+func WilcoxonAxis(v Value) Option { return With("axis", v) }
 
 // WilcoxonNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func WilcoxonNanPolicy(v string) Option {
-	return With("nan_policy", Str(v))
-}
+func WilcoxonNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
 // WilcoxonKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func WilcoxonKeepdims(v Value) Option {
-	return With("keepdims", v)
-}
+func WilcoxonKeepdims(v Value) Option { return With("keepdims", v) }
 
 // WilcoxonDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func WilcoxonDevice(v string) Option {
-	return With("device", Str(v))
-}
+func WilcoxonDevice(v string) Option { return With("device", Str(v)) }
 
 // WilcoxonDeviceNone sets device to None.
-func WilcoxonDeviceNone() Option {
-	return With("device", None())
-}
+func WilcoxonDeviceNone() Option { return With("device", None()) }
 
 var fnTtestInd = &function{path: "ttest_ind"}
 
@@ -20309,54 +14713,34 @@ func TtestInd(a Array, b Array, opts ...Option) (Outputs, error) {
 }
 
 // TtestIndAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func TtestIndAxis(v Value) Option {
-	return With("axis", v)
-}
+func TtestIndAxis(v Value) Option { return With("axis", v) }
 
 // TtestIndEqualVar sets equal_var (bool|int: give a Value, such as Int, Float, Str, Dict or None): Assume equal population variances (Student); False is Welch's test. Default: True.
-func TtestIndEqualVar(v Value) Option {
-	return With("equal_var", v)
-}
+func TtestIndEqualVar(v Value) Option { return With("equal_var", v) }
 
 // TtestIndNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func TtestIndNanPolicy(v string) Option {
-	return With("nan_policy", Str(v))
-}
+func TtestIndNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
 // TtestIndAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func TtestIndAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func TtestIndAlternative(v string) Option { return With("alternative", Str(v)) }
 
 // TtestIndTrim sets trim (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Fraction trimmed from each end of each sample (int(trim * n) values), in [0, 0.5). Default: 0.
-func TtestIndTrim(v Value) Option {
-	return With("trim", v)
-}
+func TtestIndTrim(v Value) Option { return With("trim", v) }
 
 // TtestIndMethod sets method: None (the t distribution), or a PermutationMethod / MonteCarloMethod state handle (SPLIT family): the p-value from its null. Default: None.
-func TtestIndMethod(v Estimator) Option {
-	return With("method", Nested(v))
-}
+func TtestIndMethod(v Estimator) Option { return With("method", Nested(v)) }
 
 // TtestIndMethodNone sets method to None.
-func TtestIndMethodNone() Option {
-	return With("method", None())
-}
+func TtestIndMethodNone() Option { return With("method", None()) }
 
 // TtestIndKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func TtestIndKeepdims(v Value) Option {
-	return With("keepdims", v)
-}
+func TtestIndKeepdims(v Value) Option { return With("keepdims", v) }
 
 // TtestIndDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TtestIndDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TtestIndDevice(v string) Option { return With("device", Str(v)) }
 
 // TtestIndDeviceNone sets device to None.
-func TtestIndDeviceNone() Option {
-	return With("device", None())
-}
+func TtestIndDeviceNone() Option { return With("device", None()) }
 
 var fnTtestRel = &function{path: "ttest_rel"}
 
@@ -20369,34 +14753,22 @@ func TtestRel(a Array, b Array, opts ...Option) (Outputs, error) {
 }
 
 // TtestRelAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func TtestRelAxis(v Value) Option {
-	return With("axis", v)
-}
+func TtestRelAxis(v Value) Option { return With("axis", v) }
 
 // TtestRelNanPolicy sets nan_policy: How NaN values are handled (a pair with a NaN is left out under 'omit'). One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func TtestRelNanPolicy(v string) Option {
-	return With("nan_policy", Str(v))
-}
+func TtestRelNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
 // TtestRelAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func TtestRelAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func TtestRelAlternative(v string) Option { return With("alternative", Str(v)) }
 
 // TtestRelKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func TtestRelKeepdims(v Value) Option {
-	return With("keepdims", v)
-}
+func TtestRelKeepdims(v Value) Option { return With("keepdims", v) }
 
 // TtestRelDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func TtestRelDevice(v string) Option {
-	return With("device", Str(v))
-}
+func TtestRelDevice(v string) Option { return With("device", Str(v)) }
 
 // TtestRelDeviceNone sets device to None.
-func TtestRelDeviceNone() Option {
-	return With("device", None())
-}
+func TtestRelDeviceNone() Option { return With("device", None()) }
 
 var fnTtest1samp = &function{path: "ttest_1samp"}
 
@@ -20409,34 +14781,22 @@ func Ttest1samp(a Array, popmean Array, opts ...Option) (Outputs, error) {
 }
 
 // Ttest1sampAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which the samples run; None tests all values as one sample. Default: 0.
-func Ttest1sampAxis(v Value) Option {
-	return With("axis", v)
-}
+func Ttest1sampAxis(v Value) Option { return With("axis", v) }
 
 // Ttest1sampNanPolicy sets nan_policy: How NaN values are handled. One of 'propagate', 'omit', 'raise'. Default: 'propagate'.
-func Ttest1sampNanPolicy(v string) Option {
-	return With("nan_policy", Str(v))
-}
+func Ttest1sampNanPolicy(v string) Option { return With("nan_policy", Str(v)) }
 
 // Ttest1sampAlternative sets alternative: The alternative hypothesis (case-insensitive). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func Ttest1sampAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func Ttest1sampAlternative(v string) Option { return With("alternative", Str(v)) }
 
 // Ttest1sampKeepdims sets keepdims (bool|int: give a Value, such as Int, Float, Str, Dict or None): Keep the tested axis as a dimension of length one. Default: False.
-func Ttest1sampKeepdims(v Value) Option {
-	return With("keepdims", v)
-}
+func Ttest1sampKeepdims(v Value) Option { return With("keepdims", v) }
 
 // Ttest1sampDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func Ttest1sampDevice(v string) Option {
-	return With("device", Str(v))
-}
+func Ttest1sampDevice(v string) Option { return With("device", Str(v)) }
 
 // Ttest1sampDeviceNone sets device to None.
-func Ttest1sampDeviceNone() Option {
-	return With("device", None())
-}
+func Ttest1sampDeviceNone() Option { return With("device", None()) }
 
 var fnFalseDiscoveryControl = &function{path: "false_discovery_control"}
 
@@ -20449,24 +14809,16 @@ func FalseDiscoveryControl(ps Array, opts ...Option) (Outputs, error) {
 }
 
 // FalseDiscoveryControlAxis sets axis (int|bool|None: give a Value, such as Int, Float, Str, Dict or None): Axis along which each set of p-values runs; None adjusts all values together. Default: 0.
-func FalseDiscoveryControlAxis(v Value) Option {
-	return With("axis", v)
-}
+func FalseDiscoveryControlAxis(v Value) Option { return With("axis", v) }
 
 // FalseDiscoveryControlMethod sets method: 'bh' (Benjamini-Hochberg) or 'by' (Benjamini-Yekutieli). One of 'bh', 'by'. Default: 'bh'.
-func FalseDiscoveryControlMethod(v string) Option {
-	return With("method", Str(v))
-}
+func FalseDiscoveryControlMethod(v string) Option { return With("method", Str(v)) }
 
 // FalseDiscoveryControlDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func FalseDiscoveryControlDevice(v string) Option {
-	return With("device", Str(v))
-}
+func FalseDiscoveryControlDevice(v string) Option { return With("device", Str(v)) }
 
 // FalseDiscoveryControlDeviceNone sets device to None.
-func FalseDiscoveryControlDeviceNone() Option {
-	return With("device", None())
-}
+func FalseDiscoveryControlDeviceNone() Option { return With("device", None()) }
 
 var fnMultipletests = &function{path: "multipletests"}
 
@@ -20479,39 +14831,25 @@ func Multipletests(pvals Array, opts ...Option) (Outputs, error) {
 }
 
 // MultipletestsAlpha sets alpha (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): Family-wise error rate (or false discovery rate for the 'fdr' methods). Default: 0.05.
-func MultipletestsAlpha(v Value) Option {
-	return With("alpha", v)
-}
+func MultipletestsAlpha(v Value) Option { return With("alpha", v) }
 
 // MultipletestsMethod sets method: The correction (statsmodels' names and aliases, case-insensitive): bonferroni, sidak, holm-sidak, holm, simes-hochberg, hommel, fdr_bh, fdr_by, fdr_tsbh, fdr_tsbky, fdr_gbs. One of 'b', 'bonf', 'bonferroni', 's', 'sidak', 'h', 'holm', 'hs', 'holm-sidak', 'fdr_bh', 'fdr_i', 'fdr_p', 'fdri', 'fdrp', 'fdr_by', 'fdr_n', 'fdr_c', 'fdrn', 'fdrcorr', 'sh', 'simes-hochberg', 'ho', 'hommel', 'fdr_tsbh', 'fdr_2sbh', 'fdr_tsbky', 'fdr_2sbky', 'fdr_twostage', 'fdr_gbs'. Default: 'hs'.
-func MultipletestsMethod(v string) Option {
-	return With("method", Str(v))
-}
+func MultipletestsMethod(v string) Option { return With("method", Str(v)) }
 
 // MultipletestsMaxiter sets maxiter (int|float|bool|None: give a Value, such as Int, Float, Str, Dict or None): Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage. Default: 1.
-func MultipletestsMaxiter(v Value) Option {
-	return With("maxiter", v)
-}
+func MultipletestsMaxiter(v Value) Option { return With("maxiter", v) }
 
 // MultipletestsIsSorted sets is_sorted (bool|int: give a Value, such as Int, Float, Str, Dict or None): The p-values are already sorted ascending. Default: False.
-func MultipletestsIsSorted(v Value) Option {
-	return With("is_sorted", v)
-}
+func MultipletestsIsSorted(v Value) Option { return With("is_sorted", v) }
 
 // MultipletestsReturnsorted sets returnsorted (bool|int: give a Value, such as Int, Float, Str, Dict or None): Return the results in sorted order instead of the input's. Default: False.
-func MultipletestsReturnsorted(v Value) Option {
-	return With("returnsorted", v)
-}
+func MultipletestsReturnsorted(v Value) Option { return With("returnsorted", v) }
 
 // MultipletestsDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MultipletestsDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MultipletestsDevice(v string) Option { return With("device", Str(v)) }
 
 // MultipletestsDeviceNone sets device to None.
-func MultipletestsDeviceNone() Option {
-	return With("device", None())
-}
+func MultipletestsDeviceNone() Option { return With("device", None()) }
 
 var fnTtestConfidenceInterval = &function{path: "ttest_confidence_interval"}
 
@@ -20524,14 +14862,10 @@ func TtestConfidenceInterval(df Array, standardError Array, estimate Array, opts
 }
 
 // TtestConfidenceIntervalConfidenceLevel sets confidence_level (int|float|bool: give a Value, such as Int, Float, Str, Dict or None): The confidence level, in [0, 1]. Default: 0.95.
-func TtestConfidenceIntervalConfidenceLevel(v Value) Option {
-	return With("confidence_level", v)
-}
+func TtestConfidenceIntervalConfidenceLevel(v Value) Option { return With("confidence_level", v) }
 
 // TtestConfidenceIntervalAlternative sets alternative: The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite). One of 'two-sided', 'less', 'greater'. Default: 'two-sided'.
-func TtestConfidenceIntervalAlternative(v string) Option {
-	return With("alternative", Str(v))
-}
+func TtestConfidenceIntervalAlternative(v string) Option { return With("alternative", Str(v)) }
 
 var fnLogrankTest = &function{path: "logrank_test"}
 
@@ -20544,39 +14878,25 @@ func LogrankTest(durationsA Array, durationsB Array, eventObservedA Array, event
 }
 
 // LogrankTestT0 sets t_0 (int|float: give a Value, such as Int, Float, Str, Dict or None): Durations past t_0 are censored at t_0; -1 uses the whole follow-up. Default: -1.
-func LogrankTestT0(v Value) Option {
-	return With("t_0", v)
-}
+func LogrankTestT0(v Value) Option { return With("t_0", v) }
 
 // LogrankTestWeightings sets weightings: None is the log-rank test (code 0); 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington' weight the event times. One of 'wilcoxon', 'tarone-ware', 'peto', 'fleming-harrington'. Default: None.
-func LogrankTestWeightings(v string) Option {
-	return With("weightings", Str(v))
-}
+func LogrankTestWeightings(v string) Option { return With("weightings", Str(v)) }
 
 // LogrankTestWeightingsNone sets weightings to None.
-func LogrankTestWeightingsNone() Option {
-	return With("weightings", None())
-}
+func LogrankTestWeightingsNone() Option { return With("weightings", None()) }
 
 // LogrankTestP sets p (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The Fleming-Harrington exponent of S(t-) (required with that weighting; None is the absent-value flag, int 9). Default: None.
-func LogrankTestP(v Value) Option {
-	return With("p", v)
-}
+func LogrankTestP(v Value) Option { return With("p", v) }
 
 // LogrankTestQ sets q (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The Fleming-Harrington exponent of 1 - S(t-) (required with that weighting; None is the absent-value flag, int 10). Default: None.
-func LogrankTestQ(v Value) Option {
-	return With("q", v)
-}
+func LogrankTestQ(v Value) Option { return With("q", v) }
 
 // LogrankTestDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func LogrankTestDevice(v string) Option {
-	return With("device", Str(v))
-}
+func LogrankTestDevice(v string) Option { return With("device", Str(v)) }
 
 // LogrankTestDeviceNone sets device to None.
-func LogrankTestDeviceNone() Option {
-	return With("device", None())
-}
+func LogrankTestDeviceNone() Option { return With("device", None()) }
 
 var fnMultivariateLogrankTest = &function{path: "multivariate_logrank_test"}
 
@@ -20589,39 +14909,25 @@ func MultivariateLogrankTest(eventDurations Array, groups Array, eventObserved A
 }
 
 // MultivariateLogrankTestT0 sets t_0 (int|float: give a Value, such as Int, Float, Str, Dict or None): Durations past t_0 are censored at t_0; -1 uses the whole follow-up. Default: -1.
-func MultivariateLogrankTestT0(v Value) Option {
-	return With("t_0", v)
-}
+func MultivariateLogrankTestT0(v Value) Option { return With("t_0", v) }
 
 // MultivariateLogrankTestWeightings sets weightings: Weighting of the event times, as in logrank_test (None: code 0). One of 'wilcoxon', 'tarone-ware', 'peto', 'fleming-harrington'. Default: None.
-func MultivariateLogrankTestWeightings(v string) Option {
-	return With("weightings", Str(v))
-}
+func MultivariateLogrankTestWeightings(v string) Option { return With("weightings", Str(v)) }
 
 // MultivariateLogrankTestWeightingsNone sets weightings to None.
-func MultivariateLogrankTestWeightingsNone() Option {
-	return With("weightings", None())
-}
+func MultivariateLogrankTestWeightingsNone() Option { return With("weightings", None()) }
 
 // MultivariateLogrankTestP sets p (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The Fleming-Harrington exponent of S(t-) (None is the absent-value flag, int 9). Default: None.
-func MultivariateLogrankTestP(v Value) Option {
-	return With("p", v)
-}
+func MultivariateLogrankTestP(v Value) Option { return With("p", v) }
 
 // MultivariateLogrankTestQ sets q (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The Fleming-Harrington exponent of 1 - S(t-) (None is the absent-value flag, int 10). Default: None.
-func MultivariateLogrankTestQ(v Value) Option {
-	return With("q", v)
-}
+func MultivariateLogrankTestQ(v Value) Option { return With("q", v) }
 
 // MultivariateLogrankTestDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func MultivariateLogrankTestDevice(v string) Option {
-	return With("device", Str(v))
-}
+func MultivariateLogrankTestDevice(v string) Option { return With("device", Str(v)) }
 
 // MultivariateLogrankTestDeviceNone sets device to None.
-func MultivariateLogrankTestDeviceNone() Option {
-	return With("device", None())
-}
+func MultivariateLogrankTestDeviceNone() Option { return With("device", None()) }
 
 var fnConcordanceIndex = &function{path: "concordance_index"}
 
@@ -20634,14 +14940,10 @@ func ConcordanceIndex(eventTimes Array, predictedScores Array, eventObserved Arr
 }
 
 // ConcordanceIndexDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConcordanceIndexDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConcordanceIndexDevice(v string) Option { return With("device", Str(v)) }
 
 // ConcordanceIndexDeviceNone sets device to None.
-func ConcordanceIndexDeviceNone() Option {
-	return With("device", None())
-}
+func ConcordanceIndexDeviceNone() Option { return With("device", None()) }
 
 var fnConcordanceIndexCensored = &function{path: "concordance_index_censored"}
 
@@ -20654,19 +14956,13 @@ func ConcordanceIndexCensored(eventIndicator Array, eventTime Array, estimate Ar
 }
 
 // ConcordanceIndexCensoredTiedTol sets tied_tol (int|float: give a Value, such as Int, Float, Str, Dict or None): Risks within tied_tol of each other count one half (non-negative). Default: 1e-08.
-func ConcordanceIndexCensoredTiedTol(v Value) Option {
-	return With("tied_tol", v)
-}
+func ConcordanceIndexCensoredTiedTol(v Value) Option { return With("tied_tol", v) }
 
 // ConcordanceIndexCensoredDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConcordanceIndexCensoredDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConcordanceIndexCensoredDevice(v string) Option { return With("device", Str(v)) }
 
 // ConcordanceIndexCensoredDeviceNone sets device to None.
-func ConcordanceIndexCensoredDeviceNone() Option {
-	return With("device", None())
-}
+func ConcordanceIndexCensoredDeviceNone() Option { return With("device", None()) }
 
 var fnConcordanceIndexIpcw = &function{path: "concordance_index_ipcw"}
 
@@ -20679,24 +14975,16 @@ func ConcordanceIndexIpcw(survivalTrain Array, survivalTest Array, estimate Arra
 }
 
 // ConcordanceIndexIpcwTau sets tau (int|float|None: give a Value, such as Int, Float, Str, Dict or None): Test subjects at or past tau get weight 0 as the earlier subject (None: no truncation, the absent-value flag int 9). Default: None.
-func ConcordanceIndexIpcwTau(v Value) Option {
-	return With("tau", v)
-}
+func ConcordanceIndexIpcwTau(v Value) Option { return With("tau", v) }
 
 // ConcordanceIndexIpcwTiedTol sets tied_tol (int|float: give a Value, such as Int, Float, Str, Dict or None): Risks within tied_tol of each other count one half (non-negative). Default: 1e-08.
-func ConcordanceIndexIpcwTiedTol(v Value) Option {
-	return With("tied_tol", v)
-}
+func ConcordanceIndexIpcwTiedTol(v Value) Option { return With("tied_tol", v) }
 
 // ConcordanceIndexIpcwDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func ConcordanceIndexIpcwDevice(v string) Option {
-	return With("device", Str(v))
-}
+func ConcordanceIndexIpcwDevice(v string) Option { return With("device", Str(v)) }
 
 // ConcordanceIndexIpcwDeviceNone sets device to None.
-func ConcordanceIndexIpcwDeviceNone() Option {
-	return With("device", None())
-}
+func ConcordanceIndexIpcwDeviceNone() Option { return With("device", None()) }
 
 var fnCumulativeDynamicAuc = &function{path: "cumulative_dynamic_auc"}
 
@@ -20709,19 +14997,13 @@ func CumulativeDynamicAuc(survivalTrain Array, survivalTest Array, estimate Arra
 }
 
 // CumulativeDynamicAucTiedTol sets tied_tol (int|float: give a Value, such as Int, Float, Str, Dict or None): Risks within tied_tol of each other count one half (non-negative). Default: 1e-08.
-func CumulativeDynamicAucTiedTol(v Value) Option {
-	return With("tied_tol", v)
-}
+func CumulativeDynamicAucTiedTol(v Value) Option { return With("tied_tol", v) }
 
 // CumulativeDynamicAucDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func CumulativeDynamicAucDevice(v string) Option {
-	return With("device", Str(v))
-}
+func CumulativeDynamicAucDevice(v string) Option { return With("device", Str(v)) }
 
 // CumulativeDynamicAucDeviceNone sets device to None.
-func CumulativeDynamicAucDeviceNone() Option {
-	return With("device", None())
-}
+func CumulativeDynamicAucDeviceNone() Option { return With("device", None()) }
 
 var fnBrierScore = &function{path: "brier_score"}
 
@@ -20734,14 +15016,10 @@ func BrierScore(survivalTrain Array, survivalTest Array, estimate Array, times A
 }
 
 // BrierScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func BrierScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func BrierScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // BrierScoreDeviceNone sets device to None.
-func BrierScoreDeviceNone() Option {
-	return With("device", None())
-}
+func BrierScoreDeviceNone() Option { return With("device", None()) }
 
 var fnIntegratedBrierScore = &function{path: "integrated_brier_score"}
 
@@ -20754,14 +15032,10 @@ func IntegratedBrierScore(survivalTrain Array, survivalTest Array, estimate Arra
 }
 
 // IntegratedBrierScoreDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
-func IntegratedBrierScoreDevice(v string) Option {
-	return With("device", Str(v))
-}
+func IntegratedBrierScoreDevice(v string) Option { return With("device", Str(v)) }
 
 // IntegratedBrierScoreDeviceNone sets device to None.
-func IntegratedBrierScoreDeviceNone() Option {
-	return With("device", None())
-}
+func IntegratedBrierScoreDeviceNone() Option { return With("device", None()) }
 
 var fnKpssTest = &function{path: "kpss_test"}
 
@@ -20774,39 +15048,25 @@ func KpssTest(y Array, opts ...Option) (Outputs, error) {
 }
 
 // KpssTestD sets d: Order of simple differencing. Default: 0.
-func KpssTestD(v int64) Option {
-	return With("d", Int(v))
-}
+func KpssTestD(v int64) Option { return With("d", Int(v)) }
 
 // KpssTestDUpper sets D: Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2. Default: 0.
-func KpssTestDUpper(v int64) Option {
-	return With("D", Int(v))
-}
+func KpssTestDUpper(v int64) Option { return With("D", Int(v)) }
 
 // KpssTestS sets s: Seasonal period. Default: 0.
-func KpssTestS(v int64) Option {
-	return With("s", Int(v))
-}
+func KpssTestS(v int64) Option { return With("s", Int(v)) }
 
 // KpssTestPvalThreshold sets pval_threshold: Significance level. Default: 0.05.
-func KpssTestPvalThreshold(v float64) Option {
-	return With("pval_threshold", Float(v))
-}
+func KpssTestPvalThreshold(v float64) Option { return With("pval_threshold", Float(v)) }
 
 // KpssTestReturnStatistic sets return_statistic: Also return the test statistic (cuML returns the flags only). Default: False.
-func KpssTestReturnStatistic(v bool) Option {
-	return With("return_statistic", Bool(v))
-}
+func KpssTestReturnStatistic(v bool) Option { return With("return_statistic", Bool(v)) }
 
 // KpssTestDevice sets device: Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
-func KpssTestDevice(v string) Option {
-	return With("device", Str(v))
-}
+func KpssTestDevice(v string) Option { return With("device", Str(v)) }
 
 // KpssTestDeviceNone sets device to None.
-func KpssTestDeviceNone() Option {
-	return With("device", None())
-}
+func KpssTestDeviceNone() Option { return With("device", None()) }
 
 var fnSelectD = &function{path: "select_d"}
 
@@ -20819,39 +15079,25 @@ func SelectD(y Array, opts ...Option) (Outputs, error) {
 }
 
 // SelectDD sets D: Seasonal differencing applied before the test. Default: 0.
-func SelectDD(v int64) Option {
-	return With("D", Int(v))
-}
+func SelectDD(v int64) Option { return With("D", Int(v)) }
 
 // SelectDS sets s: Seasonal period. Default: 0.
-func SelectDS(v int64) Option {
-	return With("s", Int(v))
-}
+func SelectDS(v int64) Option { return With("s", Int(v)) }
 
 // SelectDDMax sets d_max: Largest d returned; None means 2 - D. Must satisfy 0 <= d_max <= 2 - D. Default: None.
-func SelectDDMax(v int64) Option {
-	return With("d_max", Int(v))
-}
+func SelectDDMax(v int64) Option { return With("d_max", Int(v)) }
 
 // SelectDDMaxNone sets d_max to None.
-func SelectDDMaxNone() Option {
-	return With("d_max", None())
-}
+func SelectDDMaxNone() Option { return With("d_max", None()) }
 
 // SelectDPvalThreshold sets pval_threshold: Significance level of the KPSS test. Default: 0.05.
-func SelectDPvalThreshold(v float64) Option {
-	return With("pval_threshold", Float(v))
-}
+func SelectDPvalThreshold(v float64) Option { return With("pval_threshold", Float(v)) }
 
 // SelectDDevice sets device: Where the computation runs: None uses this library's device; another column's device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
-func SelectDDevice(v string) Option {
-	return With("device", Str(v))
-}
+func SelectDDevice(v string) Option { return With("device", Str(v)) }
 
 // SelectDDeviceNone sets device to None.
-func SelectDDeviceNone() Option {
-	return With("device", None())
-}
+func SelectDDeviceNone() Option { return With("device", None()) }
 
 var fnVerifyLanes = &function{path: "verify_lanes"}
 
@@ -20863,69 +15109,43 @@ func VerifyLanes(opts ...Option) (Outputs, error) {
 }
 
 // VerifyLanesLanes sets lanes: The lanes to run, comma-separated (mojolearn_verify_name lists them). Default: every lane (or the profile's). Default: None.
-func VerifyLanesLanes(v string) Option {
-	return With("lanes", Str(v))
-}
+func VerifyLanesLanes(v string) Option { return With("lanes", Str(v)) }
 
 // VerifyLanesLanesNone sets lanes to None.
-func VerifyLanesLanesNone() Option {
-	return With("lanes", None())
-}
+func VerifyLanesLanesNone() Option { return With("lanes", None()) }
 
 // VerifyLanesProfile sets profile: Run the lanes whose name starts with this prefix (graph., distributed., partitioned.). Default: None.
-func VerifyLanesProfile(v string) Option {
-	return With("profile", Str(v))
-}
+func VerifyLanesProfile(v string) Option { return With("profile", Str(v)) }
 
 // VerifyLanesProfileNone sets profile to None.
-func VerifyLanesProfileNone() Option {
-	return With("profile", None())
-}
+func VerifyLanesProfileNone() Option { return With("profile", None()) }
 
 // VerifyLanesQuick sets quick: One lane per estimator family and per function module. Default: False.
-func VerifyLanesQuick(v bool) Option {
-	return With("quick", Bool(v))
-}
+func VerifyLanesQuick(v bool) Option { return With("quick", Bool(v)) }
 
 // VerifyLanesRepeats sets repeats: Runs per lane, 1 to 8; two or more also catch a lane that moves on this machine. Default: 1.
-func VerifyLanesRepeats(v int64) Option {
-	return With("repeats", Int(v))
-}
+func VerifyLanesRepeats(v int64) Option { return With("repeats", Int(v)) }
 
 // VerifyLanesTamper sets tamper: Move each lane's first input word one unit in its last place: every lane must then differ from its reference. Default: False.
-func VerifyLanesTamper(v bool) Option {
-	return With("tamper", Bool(v))
-}
+func VerifyLanesTamper(v bool) Option { return With("tamper", Bool(v)) }
 
 // VerifyLanesSmoke sets smoke: Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified. Default: False.
-func VerifyLanesSmoke(v bool) Option {
-	return With("smoke", Bool(v))
-}
+func VerifyLanesSmoke(v bool) Option { return With("smoke", Bool(v)) }
 
 // VerifyLanesOut sets out: Write the evidence document there. Default: None.
-func VerifyLanesOut(v string) Option {
-	return With("out", Str(v))
-}
+func VerifyLanesOut(v string) Option { return With("out", Str(v)) }
 
 // VerifyLanesOutNone sets out to None.
-func VerifyLanesOutNone() Option {
-	return With("out", None())
-}
+func VerifyLanesOutNone() Option { return With("out", None()) }
 
 // VerifyLanesAsJson sets as_json: Print the evidence document instead of the human report. Default: False.
-func VerifyLanesAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyLanesAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 // VerifyLanesUnits sets units: Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both. Default: None.
-func VerifyLanesUnits(v string) Option {
-	return With("units", Str(v))
-}
+func VerifyLanesUnits(v string) Option { return With("units", Str(v)) }
 
 // VerifyLanesUnitsNone sets units to None.
-func VerifyLanesUnitsNone() Option {
-	return With("units", None())
-}
+func VerifyLanesUnitsNone() Option { return With("units", None()) }
 
 var fnVerifyTamperTest = &function{path: "verify_tamper_test"}
 
@@ -20937,19 +15157,13 @@ func VerifyTamperTest(opts ...Option) (Outputs, error) {
 }
 
 // VerifyTamperTestLanes sets lanes: The lanes to test, comma-separated. Default: the first lane. Default: None.
-func VerifyTamperTestLanes(v string) Option {
-	return With("lanes", Str(v))
-}
+func VerifyTamperTestLanes(v string) Option { return With("lanes", Str(v)) }
 
 // VerifyTamperTestLanesNone sets lanes to None.
-func VerifyTamperTestLanesNone() Option {
-	return With("lanes", None())
-}
+func VerifyTamperTestLanesNone() Option { return With("lanes", None()) }
 
 // VerifyTamperTestAsJson sets as_json: Print the report as JSON. Default: False.
-func VerifyTamperTestAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyTamperTestAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 var fnVerifyCrossCheck = &function{path: "verify_cross_check"}
 
@@ -20961,34 +15175,22 @@ func VerifyCrossCheck(opts ...Option) (Outputs, error) {
 }
 
 // VerifyCrossCheckScope sets scope: quick, default or all. Default: 'default'.
-func VerifyCrossCheckScope(v string) Option {
-	return With("scope", Str(v))
-}
+func VerifyCrossCheckScope(v string) Option { return With("scope", Str(v)) }
 
 // VerifyCrossCheckLanes sets lanes: The lanes to compare, comma-separated (instead of the scope). Default: None.
-func VerifyCrossCheckLanes(v string) Option {
-	return With("lanes", Str(v))
-}
+func VerifyCrossCheckLanes(v string) Option { return With("lanes", Str(v)) }
 
 // VerifyCrossCheckLanesNone sets lanes to None.
-func VerifyCrossCheckLanesNone() Option {
-	return With("lanes", None())
-}
+func VerifyCrossCheckLanesNone() Option { return With("lanes", None()) }
 
 // VerifyCrossCheckLibrary sets library: The CPU column's core library by path (None: libmojolearn_core in MOJOLEARN_LIB_DIR). Default: None.
-func VerifyCrossCheckLibrary(v string) Option {
-	return With("library", Str(v))
-}
+func VerifyCrossCheckLibrary(v string) Option { return With("library", Str(v)) }
 
 // VerifyCrossCheckLibraryNone sets library to None.
-func VerifyCrossCheckLibraryNone() Option {
-	return With("library", None())
-}
+func VerifyCrossCheckLibraryNone() Option { return With("library", None()) }
 
 // VerifyCrossCheckAsJson sets as_json: Print the report as JSON. Default: False.
-func VerifyCrossCheckAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyCrossCheckAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 var fnVerifyCompare = &function{path: "verify_compare"}
 
@@ -21000,34 +15202,22 @@ func VerifyCompare(opts ...Option) (Outputs, error) {
 }
 
 // VerifyCompareA sets a: The first evidence document. Required.
-func VerifyCompareA(v string) Option {
-	return With("a", Str(v))
-}
+func VerifyCompareA(v string) Option { return With("a", Str(v)) }
 
 // VerifyCompareB sets b: The second evidence document. Required.
-func VerifyCompareB(v string) Option {
-	return With("b", Str(v))
-}
+func VerifyCompareB(v string) Option { return With("b", Str(v)) }
 
 // VerifyCompareCommitmentA sets commitment_a: The commitment published for the first document before the exchange. Default: None.
-func VerifyCompareCommitmentA(v string) Option {
-	return With("commitment_a", Str(v))
-}
+func VerifyCompareCommitmentA(v string) Option { return With("commitment_a", Str(v)) }
 
 // VerifyCompareCommitmentANone sets commitment_a to None.
-func VerifyCompareCommitmentANone() Option {
-	return With("commitment_a", None())
-}
+func VerifyCompareCommitmentANone() Option { return With("commitment_a", None()) }
 
 // VerifyCompareCommitmentB sets commitment_b: The same, for the second document. Default: None.
-func VerifyCompareCommitmentB(v string) Option {
-	return With("commitment_b", Str(v))
-}
+func VerifyCompareCommitmentB(v string) Option { return With("commitment_b", Str(v)) }
 
 // VerifyCompareCommitmentBNone sets commitment_b to None.
-func VerifyCompareCommitmentBNone() Option {
-	return With("commitment_b", None())
-}
+func VerifyCompareCommitmentBNone() Option { return With("commitment_b", None()) }
 
 // VerifyCompareChallengeCommitmentA sets challenge_commitment_a: The second line the first party published, over its challenge response. Default: None.
 func VerifyCompareChallengeCommitmentA(v string) Option {
@@ -21050,9 +15240,7 @@ func VerifyCompareChallengeCommitmentBNone() Option {
 }
 
 // VerifyCompareAsJson sets as_json: Print the comparison as JSON. Default: False.
-func VerifyCompareAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyCompareAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 var fnVerifyCommitment = &function{path: "verify_commitment"}
 
@@ -21064,9 +15252,7 @@ func VerifyCommitment(opts ...Option) (Outputs, error) {
 }
 
 // VerifyCommitmentDoc sets doc: Your evidence document (verify_lanes' out). Required.
-func VerifyCommitmentDoc(v string) Option {
-	return With("doc", Str(v))
-}
+func VerifyCommitmentDoc(v string) Option { return With("doc", Str(v)) }
 
 var fnVerifyChallenge = &function{path: "verify_challenge"}
 
@@ -21078,19 +15264,13 @@ func VerifyChallenge(opts ...Option) (Outputs, error) {
 }
 
 // VerifyChallengeDoc sets doc: Your evidence document, committed. Required.
-func VerifyChallengeDoc(v string) Option {
-	return With("doc", Str(v))
-}
+func VerifyChallengeDoc(v string) Option { return With("doc", Str(v)) }
 
 // VerifyChallengeChallengeFromA sets challenge_from_a: One of the two published commitments. Required.
-func VerifyChallengeChallengeFromA(v string) Option {
-	return With("challenge_from_a", Str(v))
-}
+func VerifyChallengeChallengeFromA(v string) Option { return With("challenge_from_a", Str(v)) }
 
 // VerifyChallengeChallengeFromB sets challenge_from_b: The other published commitment. Required.
-func VerifyChallengeChallengeFromB(v string) Option {
-	return With("challenge_from_b", Str(v))
-}
+func VerifyChallengeChallengeFromB(v string) Option { return With("challenge_from_b", Str(v)) }
 
 var fnVerifyReport = &function{path: "verify_report"}
 
@@ -21102,9 +15282,7 @@ func VerifyReport(opts ...Option) (Outputs, error) {
 }
 
 // VerifyReportAsJson sets as_json: Print the report as JSON. Default: False.
-func VerifyReportAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyReportAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 var fnVerifyEnv = &function{path: "verify_env"}
 
@@ -21116,9 +15294,7 @@ func VerifyEnv(opts ...Option) (Outputs, error) {
 }
 
 // VerifyEnvAsJson sets as_json: Print the block as JSON. Default: False.
-func VerifyEnvAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyEnvAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 var fnVerifyCheckFixture = &function{path: "verify_check_fixture"}
 
@@ -21130,19 +15306,13 @@ func VerifyCheckFixture(opts ...Option) (Outputs, error) {
 }
 
 // VerifyCheckFixtureExpect sets expect: Another installation's check-fixture answer to compare with. Default: None.
-func VerifyCheckFixtureExpect(v string) Option {
-	return With("expect", Str(v))
-}
+func VerifyCheckFixtureExpect(v string) Option { return With("expect", Str(v)) }
 
 // VerifyCheckFixtureExpectNone sets expect to None.
-func VerifyCheckFixtureExpectNone() Option {
-	return With("expect", None())
-}
+func VerifyCheckFixtureExpectNone() Option { return With("expect", None()) }
 
 // VerifyCheckFixtureAsJson sets as_json: Print the hashes as JSON. Default: False.
-func VerifyCheckFixtureAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyCheckFixtureAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 var fnVerifyInstallReference = &function{path: "verify_install_reference"}
 
@@ -21154,19 +15324,13 @@ func VerifyInstallReference(opts ...Option) (Outputs, error) {
 }
 
 // VerifyInstallReferenceProduced sets produced: The CPU column's evidence document. Required.
-func VerifyInstallReferenceProduced(v string) Option {
-	return With("produced", Str(v))
-}
+func VerifyInstallReferenceProduced(v string) Option { return With("produced", Str(v)) }
 
 // VerifyInstallReferenceConfirmed sets confirmed: The confirming column's evidence document. Required.
-func VerifyInstallReferenceConfirmed(v string) Option {
-	return With("confirmed", Str(v))
-}
+func VerifyInstallReferenceConfirmed(v string) Option { return With("confirmed", Str(v)) }
 
 // VerifyInstallReferenceOut sets out: Where the record file is written. Required.
-func VerifyInstallReferenceOut(v string) Option {
-	return With("out", Str(v))
-}
+func VerifyInstallReferenceOut(v string) Option { return With("out", Str(v)) }
 
 var fnVerifyIdentity = &function{path: "verify_identity"}
 
@@ -21178,39 +15342,25 @@ func VerifyIdentity(opts ...Option) (Outputs, error) {
 }
 
 // VerifyIdentityLanes sets lanes: The lanes to run, comma-separated. Default: every lane. Default: None.
-func VerifyIdentityLanes(v string) Option {
-	return With("lanes", Str(v))
-}
+func VerifyIdentityLanes(v string) Option { return With("lanes", Str(v)) }
 
 // VerifyIdentityLanesNone sets lanes to None.
-func VerifyIdentityLanesNone() Option {
-	return With("lanes", None())
-}
+func VerifyIdentityLanesNone() Option { return With("lanes", None()) }
 
 // VerifyIdentityKeep sets keep: Write the local column (the evidence document) there. Default: None.
-func VerifyIdentityKeep(v string) Option {
-	return With("keep", Str(v))
-}
+func VerifyIdentityKeep(v string) Option { return With("keep", Str(v)) }
 
 // VerifyIdentityKeepNone sets keep to None.
-func VerifyIdentityKeepNone() Option {
-	return With("keep", None())
-}
+func VerifyIdentityKeepNone() Option { return With("keep", None()) }
 
 // VerifyIdentityRepeats sets repeats: Runs per lane, 1 to 8. Default: 1.
-func VerifyIdentityRepeats(v int64) Option {
-	return With("repeats", Int(v))
-}
+func VerifyIdentityRepeats(v int64) Option { return With("repeats", Int(v)) }
 
 // VerifyIdentityCheck sets check: Resolve the verify table and its references and run nothing. Default: False.
-func VerifyIdentityCheck(v bool) Option {
-	return With("check", Bool(v))
-}
+func VerifyIdentityCheck(v bool) Option { return With("check", Bool(v)) }
 
 // VerifyIdentityAsJson sets as_json: Print the verdict as JSON. Default: False.
-func VerifyIdentityAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyIdentityAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 var fnVerifyGeneration = &function{path: "verify_generation"}
 
@@ -21222,29 +15372,19 @@ func VerifyGeneration(opts ...Option) (Outputs, error) {
 }
 
 // VerifyGenerationDevice sets device: 'cpu' or 'gpu': this library's column (None: the column). Default: None.
-func VerifyGenerationDevice(v string) Option {
-	return With("device", Str(v))
-}
+func VerifyGenerationDevice(v string) Option { return With("device", Str(v)) }
 
 // VerifyGenerationDeviceNone sets device to None.
-func VerifyGenerationDeviceNone() Option {
-	return With("device", None())
-}
+func VerifyGenerationDeviceNone() Option { return With("device", None()) }
 
 // VerifyGenerationOut sets out: Where the capture is written. Required.
-func VerifyGenerationOut(v string) Option {
-	return With("out", Str(v))
-}
+func VerifyGenerationOut(v string) Option { return With("out", Str(v)) }
 
 // VerifyGenerationExpect sets expect: Another capture to compare byte for byte. Default: None.
-func VerifyGenerationExpect(v string) Option {
-	return With("expect", Str(v))
-}
+func VerifyGenerationExpect(v string) Option { return With("expect", Str(v)) }
 
 // VerifyGenerationExpectNone sets expect to None.
-func VerifyGenerationExpectNone() Option {
-	return With("expect", None())
-}
+func VerifyGenerationExpectNone() Option { return With("expect", None()) }
 
 var fnVerifyCausalLm = &function{path: "verify_causal_lm"}
 
@@ -21256,54 +15396,34 @@ func VerifyCausalLm(opts ...Option) (Outputs, error) {
 }
 
 // VerifyCausalLmDevice sets device: 'cpu' or 'gpu': this library's column (None: the column). Default: None.
-func VerifyCausalLmDevice(v string) Option {
-	return With("device", Str(v))
-}
+func VerifyCausalLmDevice(v string) Option { return With("device", Str(v)) }
 
 // VerifyCausalLmDeviceNone sets device to None.
-func VerifyCausalLmDeviceNone() Option {
-	return With("device", None())
-}
+func VerifyCausalLmDeviceNone() Option { return With("device", None()) }
 
 // VerifyCausalLmFormats sets formats: float32, bfloat16 and int8, comma-separated (None: all three). Default: None.
-func VerifyCausalLmFormats(v string) Option {
-	return With("formats", Str(v))
-}
+func VerifyCausalLmFormats(v string) Option { return With("formats", Str(v)) }
 
 // VerifyCausalLmFormatsNone sets formats to None.
-func VerifyCausalLmFormatsNone() Option {
-	return With("formats", None())
-}
+func VerifyCausalLmFormatsNone() Option { return With("formats", None()) }
 
 // VerifyCausalLmOutput sets output: Where a fresh capture is written (it must not exist). Default: None.
-func VerifyCausalLmOutput(v string) Option {
-	return With("output", Str(v))
-}
+func VerifyCausalLmOutput(v string) Option { return With("output", Str(v)) }
 
 // VerifyCausalLmOutputNone sets output to None.
-func VerifyCausalLmOutputNone() Option {
-	return With("output", None())
-}
+func VerifyCausalLmOutputNone() Option { return With("output", None()) }
 
 // VerifyCausalLmCompareLeft sets compare_left: With compare_right: compare two captures instead of capturing. Default: None.
-func VerifyCausalLmCompareLeft(v string) Option {
-	return With("compare_left", Str(v))
-}
+func VerifyCausalLmCompareLeft(v string) Option { return With("compare_left", Str(v)) }
 
 // VerifyCausalLmCompareLeftNone sets compare_left to None.
-func VerifyCausalLmCompareLeftNone() Option {
-	return With("compare_left", None())
-}
+func VerifyCausalLmCompareLeftNone() Option { return With("compare_left", None()) }
 
 // VerifyCausalLmCompareRight sets compare_right: The second capture. Default: None.
-func VerifyCausalLmCompareRight(v string) Option {
-	return With("compare_right", Str(v))
-}
+func VerifyCausalLmCompareRight(v string) Option { return With("compare_right", Str(v)) }
 
 // VerifyCausalLmCompareRightNone sets compare_right to None.
-func VerifyCausalLmCompareRightNone() Option {
-	return With("compare_right", None())
-}
+func VerifyCausalLmCompareRightNone() Option { return With("compare_right", None()) }
 
 var fnVerifyGraph = &function{path: "verify_graph"}
 
@@ -21315,39 +15435,25 @@ func VerifyGraph(opts ...Option) (Outputs, error) {
 }
 
 // VerifyGraphVendor sets vendor: This library's vendor (checked); None: this library's. Default: None.
-func VerifyGraphVendor(v string) Option {
-	return With("vendor", Str(v))
-}
+func VerifyGraphVendor(v string) Option { return With("vendor", Str(v)) }
 
 // VerifyGraphVendorNone sets vendor to None.
-func VerifyGraphVendorNone() Option {
-	return With("vendor", None())
-}
+func VerifyGraphVendorNone() Option { return With("vendor", None()) }
 
 // VerifyGraphExpect sets expect: Another vendor's report to compare every output with. Default: None.
-func VerifyGraphExpect(v string) Option {
-	return With("expect", Str(v))
-}
+func VerifyGraphExpect(v string) Option { return With("expect", Str(v)) }
 
 // VerifyGraphExpectNone sets expect to None.
-func VerifyGraphExpectNone() Option {
-	return With("expect", None())
-}
+func VerifyGraphExpectNone() Option { return With("expect", None()) }
 
 // VerifyGraphOut sets out: Write the complete report there. Default: None.
-func VerifyGraphOut(v string) Option {
-	return With("out", Str(v))
-}
+func VerifyGraphOut(v string) Option { return With("out", Str(v)) }
 
 // VerifyGraphOutNone sets out to None.
-func VerifyGraphOutNone() Option {
-	return With("out", None())
-}
+func VerifyGraphOutNone() Option { return With("out", None()) }
 
 // VerifyGraphAsJson sets as_json: Print the report as JSON. Default: False.
-func VerifyGraphAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyGraphAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 var fnVerifyDistributedProgram = &function{path: "verify_distributed_program"}
 
@@ -21359,24 +15465,16 @@ func VerifyDistributedProgram(opts ...Option) (Outputs, error) {
 }
 
 // VerifyDistributedProgramCompare sets compare: A report from another install to compare each case's digest with. Default: None.
-func VerifyDistributedProgramCompare(v string) Option {
-	return With("compare", Str(v))
-}
+func VerifyDistributedProgramCompare(v string) Option { return With("compare", Str(v)) }
 
 // VerifyDistributedProgramCompareNone sets compare to None.
-func VerifyDistributedProgramCompareNone() Option {
-	return With("compare", None())
-}
+func VerifyDistributedProgramCompareNone() Option { return With("compare", None()) }
 
 // VerifyDistributedProgramOutput sets output: Where the complete report is written (required). Default: None.
-func VerifyDistributedProgramOutput(v string) Option {
-	return With("output", Str(v))
-}
+func VerifyDistributedProgramOutput(v string) Option { return With("output", Str(v)) }
 
 // VerifyDistributedProgramOutputNone sets output to None.
-func VerifyDistributedProgramOutputNone() Option {
-	return With("output", None())
-}
+func VerifyDistributedProgramOutputNone() Option { return With("output", None()) }
 
 var fnVerifyPartitionedProgram = &function{path: "verify_partitioned_program"}
 
@@ -21388,24 +15486,16 @@ func VerifyPartitionedProgram(opts ...Option) (Outputs, error) {
 }
 
 // VerifyPartitionedProgramCompare sets compare: A report from another install to compare each case's digest with. Default: None.
-func VerifyPartitionedProgramCompare(v string) Option {
-	return With("compare", Str(v))
-}
+func VerifyPartitionedProgramCompare(v string) Option { return With("compare", Str(v)) }
 
 // VerifyPartitionedProgramCompareNone sets compare to None.
-func VerifyPartitionedProgramCompareNone() Option {
-	return With("compare", None())
-}
+func VerifyPartitionedProgramCompareNone() Option { return With("compare", None()) }
 
 // VerifyPartitionedProgramOutput sets output: Where the complete report is written (required). Default: None.
-func VerifyPartitionedProgramOutput(v string) Option {
-	return With("output", Str(v))
-}
+func VerifyPartitionedProgramOutput(v string) Option { return With("output", Str(v)) }
 
 // VerifyPartitionedProgramOutputNone sets output to None.
-func VerifyPartitionedProgramOutputNone() Option {
-	return With("output", None())
-}
+func VerifyPartitionedProgramOutputNone() Option { return With("output", None()) }
 
 var fnConformanceExport = &function{path: "conformance_export"}
 
@@ -21417,24 +15507,16 @@ func ConformanceExport(opts ...Option) (Outputs, error) {
 }
 
 // ConformanceExportOut sets out: The bundle directory to create. Required.
-func ConformanceExportOut(v string) Option {
-	return With("out", Str(v))
-}
+func ConformanceExportOut(v string) Option { return With("out", Str(v)) }
 
 // ConformanceExportFromCard sets from_card: Assemble from this evidence document instead of running the lanes. Default: None.
-func ConformanceExportFromCard(v string) Option {
-	return With("from_card", Str(v))
-}
+func ConformanceExportFromCard(v string) Option { return With("from_card", Str(v)) }
 
 // ConformanceExportFromCardNone sets from_card to None.
-func ConformanceExportFromCardNone() Option {
-	return With("from_card", None())
-}
+func ConformanceExportFromCardNone() Option { return With("from_card", None()) }
 
 // ConformanceExportForce sets force: Write into a non-empty directory. Default: False.
-func ConformanceExportForce(v bool) Option {
-	return With("force", Bool(v))
-}
+func ConformanceExportForce(v bool) Option { return With("force", Bool(v)) }
 
 var fnConformanceValidate = &function{path: "conformance_validate"}
 
@@ -21446,19 +15528,13 @@ func ConformanceValidate(opts ...Option) (Outputs, error) {
 }
 
 // ConformanceValidateBundle sets bundle: The bundle directory. Required.
-func ConformanceValidateBundle(v string) Option {
-	return With("bundle", Str(v))
-}
+func ConformanceValidateBundle(v string) Option { return With("bundle", Str(v)) }
 
 // ConformanceValidateReport sets report: An external implementation's report to grade. Default: None.
-func ConformanceValidateReport(v string) Option {
-	return With("report", Str(v))
-}
+func ConformanceValidateReport(v string) Option { return With("report", Str(v)) }
 
 // ConformanceValidateReportNone sets report to None.
-func ConformanceValidateReportNone() Option {
-	return With("report", None())
-}
+func ConformanceValidateReportNone() Option { return With("report", None()) }
 
 var fnConformanceDiff = &function{path: "conformance_diff"}
 
@@ -21470,29 +15546,19 @@ func ConformanceDiff(opts ...Option) (Outputs, error) {
 }
 
 // ConformanceDiffBundle sets bundle: The bundle directory. Required.
-func ConformanceDiffBundle(v string) Option {
-	return With("bundle", Str(v))
-}
+func ConformanceDiffBundle(v string) Option { return With("bundle", Str(v)) }
 
 // ConformanceDiffReport sets report: The implementation's report. Default: None.
-func ConformanceDiffReport(v string) Option {
-	return With("report", Str(v))
-}
+func ConformanceDiffReport(v string) Option { return With("report", Str(v)) }
 
 // ConformanceDiffReportNone sets report to None.
-func ConformanceDiffReportNone() Option {
-	return With("report", None())
-}
+func ConformanceDiffReportNone() Option { return With("report", None()) }
 
 // ConformanceDiffSelfCheck sets self_check: Diff the bundle's run digests against its references (the corruption witness). Default: False.
-func ConformanceDiffSelfCheck(v bool) Option {
-	return With("self_check", Bool(v))
-}
+func ConformanceDiffSelfCheck(v bool) Option { return With("self_check", Bool(v)) }
 
 // ConformanceDiffAllLanes sets all_lanes: List every divergent lane, not only the first. Default: False.
-func ConformanceDiffAllLanes(v bool) Option {
-	return With("all_lanes", Bool(v))
-}
+func ConformanceDiffAllLanes(v bool) Option { return With("all_lanes", Bool(v)) }
 
 var fnVerifyShowPaths = &function{path: "verify_show_paths"}
 
@@ -21504,39 +15570,25 @@ func VerifyShowPaths(opts ...Option) (Outputs, error) {
 }
 
 // VerifyShowPathsLanes sets lanes: The lanes, comma-separated; None runs every lane. Default: None.
-func VerifyShowPathsLanes(v string) Option {
-	return With("lanes", Str(v))
-}
+func VerifyShowPathsLanes(v string) Option { return With("lanes", Str(v)) }
 
 // VerifyShowPathsLanesNone sets lanes to None.
-func VerifyShowPathsLanesNone() Option {
-	return With("lanes", None())
-}
+func VerifyShowPathsLanesNone() Option { return With("lanes", None()) }
 
 // VerifyShowPathsOut sets out: Where to write the evidence document with each lane's record. Default: None.
-func VerifyShowPathsOut(v string) Option {
-	return With("out", Str(v))
-}
+func VerifyShowPathsOut(v string) Option { return With("out", Str(v)) }
 
 // VerifyShowPathsOutNone sets out to None.
-func VerifyShowPathsOutNone() Option {
-	return With("out", None())
-}
+func VerifyShowPathsOutNone() Option { return With("out", None()) }
 
 // VerifyShowPathsFromDoc sets from_doc: A saved evidence document whose records are printed instead of running the lanes. Default: None.
-func VerifyShowPathsFromDoc(v string) Option {
-	return With("from_doc", Str(v))
-}
+func VerifyShowPathsFromDoc(v string) Option { return With("from_doc", Str(v)) }
 
 // VerifyShowPathsFromDocNone sets from_doc to None.
-func VerifyShowPathsFromDocNone() Option {
-	return With("from_doc", None())
-}
+func VerifyShowPathsFromDocNone() Option { return With("from_doc", None()) }
 
 // VerifyShowPathsAsJson sets as_json: Print the evidence document as JSON. Default: False.
-func VerifyShowPathsAsJson(v bool) Option {
-	return With("as_json", Bool(v))
-}
+func VerifyShowPathsAsJson(v bool) Option { return With("as_json", Bool(v)) }
 
 // functionsByPath is every function wrapper of this file by its core path (the conformance runner finds a
 // case's function by it).
