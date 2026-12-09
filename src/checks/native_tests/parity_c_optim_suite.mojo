@@ -1,0 +1,1354 @@
+# SPDX-License-Identifier: Apache-2.0
+"""OPTIMIZERS BOUND TO PARAMETER ARRAYS, PARAMETER GROUPS AND SCHEDULES AT THE CORE'S BOUNDARY (lane checks-c,
+2026-12-09, second run), from old tests with no successor check (parity-audit-E, verdict MISSING; the old tests are
+at 216b2387dc: bindings/mojolearn/tests/<file>.py, copies in ~/mojolearn-evidence/briefs-20261209/checks-c-work/old).
+Driven by name through checks/native_tests/parity_c_common2.mojo (module note 4: a training optimizer holds the
+caller's float32 arrays, `step` writes them in place; a ParamGroup is the lifted param_groups dict; a state dict is
+handed back as Python's flattened dict). Each reference is beside its check: a hand-computed dyadic step (the old
+test's written-out answer), a closed form, a refusal's `match=` words.
+
+  check_session_groups     test_nn_pg_boundary: param_group_optimizer's parameter names (189); the group refusals
+                           (188); optimizer_state_dict's form (190); a state of other groups refused (186); Program.fit
+                           with a parameter outside every group refused (187)
+  check_session_optimizer  test_ops_optimizer: step refusals and the optimizer kinds (232); optimizer_state's buffers
+                           exported, restored into another session, and stepping on from step 1 to 2 (230)
+  check_training_groups    test_nn_pg_boundary: SGD / Adam / AdamW group refusals (193), param_groups= as a keyword
+                           (192), AdamW groups' state_dict form, resume to the same bits, a short gradient list (191)
+  check_sequential_groups  test_nn_pgseq_boundary: compile(param_groups=) refusals (195), sgd group momentum (196),
+                           a grouped checkpoint resumed to the straight fit's params_ and optimizer_m_ for lamb and
+                           momentum (194)
+  check_adam_sgd           test_training_surface arm_adam (794), arm_adamw (795), arm_sgd (799), arm_split (800),
+                           arm_state (801): the hand-computed dyadic steps word for word
+  check_clip_loss          test_training_surface arm_clip (796) and arm_lossgrad (797): the two-level norm 85.0, the
+                           in-place scale, the closed-form cross-entropy gradient
+  check_refusals           test_training_surface arm_refusals (798)
+  check_schedules          test_x_sequence_sched (1000, 999); test_vdf_tail_d_device config() carrying device (988)
+                           and from_config without a device (989)
+  check_schedule_devices   test_vdf_sched_device (977 978 980) and test_vdf_tail_d_device (991 992): a schedule and its
+                           optimizer on the same, unnamed or other side
+
+PRODUCT GAPS (listed in checks-c-RESULT.md, never pinned): the per-group keys ParamGroup has no parameter for ('lrr',
+'colour', 'clip_grad_norm', 'schedule', 'max_grad_norm') are refused by the schema reader as an unexpected keyword
+(core/schema/nn_optim.json:593 ParamGroup), not in autograd/nn_pg.mojo:147-158's words; Adam(dropout=, distributed=)
+and cross_entropy(size_average=) likewise (training/optimizer_config.mojo:87-120 unreachable through C); a short
+gradient list says "parameter tensors", not "parameters across the groups" (training/optim_member.mojo:1361); a
+schedule's from_config ignores cfg['device'] (training/schedule_schema.mojo:84-125). The checks below take the part the
+core shares (the refusal naming the key) and leave the words to the list.
+Python-only halves left out: signatures through inspect, `type(x) is int / float / dict`, array('f').
+Light: arrays of at most 32 x 5; serial.
+"""
+from std.math import log, inf, nan
+from std.memory import bitcast
+from checks.native_tests.testsuite_cases import require
+from checks.native_tests.parity_b_common import (
+    Kw, Failures, pb_new, pb_free, pb_new_refusal, pb_attr, pb_set_params_refusal, f64s, has_words, fl,
+)
+from core.member_abi import MEMBER_F16, MEMBER_F64
+from core.schedule_words import SCHEMA_NONE_NAN_BITS
+from checks.native_tests.parity_c_common import (
+    Block, pc_call, pc_fit, call0, call0_refusal, field_at, field_values, field_text, data_names, put_ints,
+    put_floats, put_handle, put_handles, kw_int, kw_float, kw_text, kw_bool, ints1, ints2, int_tuple, refused_with,
+    accepted, attr_or_empty, seq_new, add_ok, add0, compile_refusal, save_checkpoint, from_checkpoint, scratch_path,
+    drop_file, grid, same64,
+)
+from checks.native_tests.parity_c_common2 import (
+    same_bytes, f32_words, bytes_of_f32, ses_new, first_int, ids_named, t32, t32g, t_fill, op, op_fields, op_refusal,
+    kx, kab, numpy_bytes, grad_bytes, backward, t_sum, prog_capture, free_all, OptArrays, opt_new, opt_bind,
+    opt_bind_refusal, opt_step, opt_step_refusal, group_new, group_params, state_fields, dict_value, flat_dict,
+    opt_load_state_refusal, JsonText, fn_call, fn_call_refusal,
+)
+from core.result_store import ResultArray
+from core.member_schema import schema_find
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_run import schema_method_find
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
+
+comptime _GPU_ABSENT = "needs a GPU build of mojolearn"
+comptime _MISMATCH = "was constructed with device='cpu'; give both the same device, or leave one of them None"
+
+
+def _side() -> String:
+    return String("cpu") if MEMBER_ROUTE_COLUMN_HOST else String("gpu")
+
+
+def _f2(a: Float32, b: Float32) -> List[Float32]:
+    var out: List[Float32] = [a, b]
+    return out^
+
+
+# ---------------------------------------------------------------------------------------------------------- Session
+
+
+def _pg(params: List[Int]) raises -> Int:
+    """A group dict {'params': [ids]}."""
+    var kw = Kw()
+    put_ints(kw, "params", params)
+    return group_new(kw)
+
+
+def _pg_kw(kw: Kw) raises -> Int:
+    return group_new(kw)
+
+
+def _pg_refusal(s: Int, group_kws: List[Kw], kind: String) raises -> String:
+    """param_group_optimizer(groups, kind): the words of the first refusal, from a group's construction (the lift of
+    its dict) or the optimizer's admission; "" when it was made."""
+    var groups = List[Int]()
+    var said = String("")
+    try:
+        for i in range(len(group_kws)):  # small-loop(a few groups)
+            try:
+                groups.append(group_new(group_kws[i]))
+            except error:
+                said = String(error)
+                break
+        if said.byte_length() == 0:
+            var kw = Kw()
+            put_handles(kw, "param_groups", groups)
+            kw.put_text("kind", kind)
+            said = op_refusal(s, "param_group_optimizer", kw)
+    finally:
+        free_all(groups)
+    return said^
+
+
+def _gk(params: List[Int]) -> Kw:
+    var kw = Kw()
+    put_ints(kw, "params", params)
+    return kw^
+
+
+def _two(a: Kw, b: Kw) -> List[Kw]:
+    var out = List[Kw]()
+    out.append(a.copy())
+    out.append(b.copy())
+    return out^
+
+
+def _one(a: Kw) -> List[Kw]:
+    var out = List[Kw]()
+    out.append(a.copy())
+    return out^
+
+
+def _check_signature() raises:
+    """189: Session.param_group_optimizer's parameters start param_groups, kind, lr and end clip_grad_norm,
+    clip_grad_value; learning_rates, optimizer_state_dict and load_optimizer_state_dict exist."""
+    ref e = schema_estimator_ref(schema_find(String("Session")))[]
+    var m = schema_method_find(e, String("param_group_optimizer"))
+    require(m >= 0, "Session has no param_group_optimizer")
+    var n = len(e.methods[m].params)
+    require(n >= 5, "param_group_optimizer has fewer than five parameters")
+    require(e.methods[m].params[0].name == "param_groups" and e.methods[m].params[1].name == "kind"
+            and e.methods[m].params[2].name == "lr", "param_group_optimizer does not start (param_groups, kind, lr)")
+    require(e.methods[m].params[n - 2].name == "clip_grad_norm" and e.methods[m].params[n - 1].name == "clip_grad_value",
+            "param_group_optimizer does not end (clip_grad_norm, clip_grad_value)")
+    var three: List[String] = ["learning_rates", "optimizer_state_dict", "load_optimizer_state_dict"]
+    for i in range(3):  # small-loop(3 methods)
+        require(schema_method_find(e, three[i]) >= 0, "Session has no " + three[i])
+
+
+def _p_values() -> List[Float32]:
+    """test_nn_pg_boundary _P [[1, -2], [0.5, -0.25]]."""
+    var v: List[Float32] = [1.0, -2.0, 0.5, -0.25]
+    return v^
+
+
+def _q_values() -> List[Float32]:
+    """_Q [[0.75, 0.125], [-1.5, 2]]."""
+    var v: List[Float32] = [0.75, 0.125, -1.5, 2.0]
+    return v^
+
+
+def check_session_groups() raises:
+    """test_nn_pg_boundary (rows 189 188 190 186 187)."""
+    _check_signature()
+    var s = ses_new(True)
+    try:
+        var p = t32g(s, _p_values(), ints2(2, 2))
+        var q = t32g(s, _q_values(), ints2(2, 2))
+        # 188: the group refusals (the old test's words; the keys ParamGroup has no parameter for: module note)
+        refused_with(_pg_refusal(s, _two(_gk(ints1(p)), _gk(ints2(p, q))), "adam"), "is also in param_groups[0]",
+                     "a parameter in two groups")
+        refused_with(_pg_refusal(s, _two(_gk(ints1(p)), _gk(List[Int]())), "adam"), "param_groups[1] has no parameters",
+                     "an empty group")
+        refused_with(_pg_refusal(s, _two(_gk(ints1(p)), kw_float("lr", 0.1)), "adam"),
+                     "param_groups[1] has no 'params'", "a group without params")
+        var mo = _gk(ints1(p))
+        mo.put_float("momentum", 0.9)
+        refused_with(_pg_refusal(s, _one(mo), "adam"), "the adam optimizer does not take 'momentum'",
+                     "adam group momentum")
+        var be = _gk(ints1(p))
+        put_floats(be, "betas", List[Float64](length=1, fill=0.9))
+        refused_with(_pg_refusal(s, _one(be), "adam"), "must be a pair (beta1, beta2)", "betas of one")
+        var keys: List[String] = ["lrr", "clip_grad_norm", "schedule"]
+        for k in range(3):  # small-loop(3 keys ParamGroup has no parameter for: PRODUCT GAP words)
+            var bad = _gk(ints1(p))
+            if k == 2:
+                bad.put_text(keys[k], "step")
+            else:
+                bad.put_float(keys[k], 1.0)
+            var said = _pg_refusal(s, _one(bad), "adam")
+            refused_with(said, "'" + keys[k] + "'", "group key " + keys[k])
+        var not_group = Kw()
+        put_handles(not_group, "param_groups", ints1(s))
+        not_group.put_text("kind", "adam")
+        refused_with(op_refusal(s, "param_group_optimizer", not_group), "param_groups",
+                     "a param_groups item that is not a group")
+        # 190: optimizer_state_dict's form after two clipped adamw steps
+        var a = t32(s, grid(4, 3, 7, 4), ints2(2, 2))
+        var b = t32(s, grid(4, 5, 9, 4), ints2(2, 2))
+        var g0 = _gk(ints1(p))
+        g0.put_float("lr", 0.01)
+        g0.put_float("weight_decay", 0.1)
+        var g1 = _gk(ints1(q))
+        g1.put_float("lr", 0.05)
+        g1.put_float("weight_decay", 0.0)
+        put_floats(g1, "betas", fl(0.8, 0.999))
+        var groups: List[Int] = [_pg_kw(g0), _pg_kw(g1)]
+        var ok = Kw()
+        put_handles(ok, "param_groups", groups)
+        ok.put_text("kind", "adamw")
+        ok.put_float("clip_grad_norm", 1.0)
+        var opt = first_int(op_fields(s, "param_group_optimizer", ok))
+        free_all(groups)
+        for _ in range(2):  # small-loop(2 steps)
+            backward(s, t_sum(s, op(s, "add", kab(op(s, "matmul", kab(a, p)), op(s, "matmul", kab(b, q))))), False)
+            var sk = kw_int("optimizer", opt)
+            put_ints(sk, "params", ints2(p, q))
+            _ = call0(s, String("step"), sk)
+            _ = call0(s, String("reset"), Kw())
+        var sd = call0(s, String("optimizer_state_dict"), kw_int("optimizer", opt))
+        var names = data_names(sd)
+        var saw_epoch = False
+        for i in range(len(names)):  # small-loop(a state dict's keys)
+            if names[i] == "epoch":
+                saw_epoch = True
+            require(names[i] == "epoch" or names[i].startswith("param_groups.") or names[i].startswith("state."),
+                    "optimizer_state_dict has key " + names[i] + " outside epoch / param_groups / state")
+        require(saw_epoch, "optimizer_state_dict has no epoch")
+        require(same64(field_values(sd, String("param_groups.0.params")), List[Float64](length=1, fill=0.0))
+                and same64(field_values(sd, String("param_groups.1.params")), List[Float64](length=1, fill=1.0)),
+                "optimizer_state_dict's params are not [[0], [1]]")
+        var betas = field_values(sd, String("param_groups.1.betas"))
+        require(len(betas) == 2 and betas[0] == Float64(Float32(0.8)) and betas[1] == Float64(Float32(0.999)),
+                "group 1's betas are not (float32 0.8, float32 0.999)")
+        # 186: a state with one group, loaded into an optimizer of two
+        var one_group = List[ResultArray]()
+        for i in range(len(sd)):  # small-loop(a state dict's fields)
+            if not sd[i].name.startswith("param_groups.1."):
+                one_group.append(sd[i].copy())
+        var block = Block()
+        var lk = kw_int("optimizer", opt)
+        lk.keys.append("state_dict")
+        lk.values.append(flat_dict(one_group, False, block))
+        refused_with(op_refusal(s, "load_optimizer_state_dict", lk),
+                     "the state has 1 parameter groups and this optimizer has 2", "a state of one group")
+    finally:
+        pb_free(s)
+    # 187: Program.fit with a parameter outside every group
+    var c = ses_new(False)
+    var prog = 0
+    try:
+        var w = t32(c, _p_values(), ints2(2, 2))
+        var v = t32(c, _q_values(), ints2(2, 2))
+        var xin = t_fill(c, ints2(4, 2), Float32(0.0))
+        prog = prog_capture(c, ints1(xin), ints1(op(c, "matmul", kab(op(c, "matmul", kab(xin, w)), v))))
+        var gw = _pg(ints1(w))
+        var ok = Kw()
+        put_handles(ok, "param_groups", ints1(gw))
+        ok.put_text("kind", "sgd")
+        ok.put_float("lr", 0.1)
+        var opt = first_int(op_fields(c, "param_group_optimizer", ok))
+        pb_free(gw)
+        var fk = kw_int("optimizer", opt)
+        fk.put_int("epochs", 1)
+        fk.put_bool("targets", True)
+        var fb = Block()
+        fb.f32(List[Float32](length=8, fill=Float32(1.0)), ints2(4, 2))
+        fb.f32(List[Float32](length=8, fill=Float32(1.0)), ints2(4, 2))
+        var none = List[Float32]()
+        var said = String("")
+        try:
+            _ = pc_call(prog, String("fit"), none, 0, 0, 0, fk, fb)
+        except error:
+            said = String(error)
+        refused_with(said, "Program.fit: the parameter is in no parameter group", "Program.fit outside the groups")
+    finally:
+        var held: List[Int] = [prog, c]
+        free_all(held)
+
+
+def _opt_kw(kind: String) -> Kw:
+    return kw_text("kind", kind)
+
+
+def _optimizer(s: Int, kw: Kw) raises -> Int:
+    return first_int(op_fields(s, "optimizer", kw))
+
+
+def _step_kw(opt: Int, params: List[Int]) -> Kw:
+    var k = kw_int("optimizer", opt)
+    put_ints(k, "params", params)
+    return k^
+
+
+def _mse_backward(s: Int, w: Int, x: Int, y: Int) raises:
+    var k = kw_int("prediction", op(s, "matmul", kab(x, w)))
+    k.put_int("target", y)
+    backward(s, op(s, "mse", k), False)
+
+
+def _opt_state(s: Int, opt: Int, w: Int) raises -> JsonText:
+    var k = kw_int("optimizer", opt)
+    k.put_int("param", w)
+    return JsonText(field_text(call0(s, String("optimizer_state"), k), String("state")))
+
+
+def check_session_optimizer() raises:
+    """test_ops_optimizer test_step_refusals (232) and the restore half of
+    test_optimizer_checkpoint_dict_and_owner_boundary (230)."""
+    var s = ses_new(True)
+    try:
+        var w = t32g(s, List[Float32](length=4, fill=Float32(1.0)), ints2(2, 2))
+        var c = t32(s, List[Float32](length=4, fill=Float32(1.0)), ints2(2, 2))
+        var opt = _optimizer(s, _opt_kw("adam"))
+        refused_with(op_refusal(s, "step", _step_kw(opt, ints1(w))), "", "step before a backward")
+        backward(s, t_sum(s, op(s, "matmul", kab(c, w))), False)
+        refused_with(op_refusal(s, "step", _step_kw(opt, ints1(c))), "", "step of a tensor that is not trainable")
+        refused_with(op_refusal(s, "step", _step_kw(opt, ints2(w, w))), "", "step of a tensor listed twice")
+        var other = op_refusal(s, "step", _step_kw(opt + 1, ints1(w)))
+        refused_with(other, "ValueError", "step of another optimizer id")
+        var nk = _opt_kw("sgd")
+        nk.put_bool("nesterov", True)
+        refused_with(op_refusal(s, "optimizer", nk), "", "sgd nesterov without momentum")
+        var lk = _opt_kw("adam")
+        lk.put_float("lr", 0.0)
+        refused_with(op_refusal(s, "optimizer", lk), "", "adam lr 0")
+        var kinds: List[String] = ["lion", "adamax", "nadam"]
+        for i in range(3):  # small-loop(3 kinds)
+            accepted(op_refusal(s, "optimizer", _opt_kw(kinds[i])), "Session.optimizer('" + kinds[i] + "')")
+        refused_with(op_refusal(s, "optimizer", _opt_kw("not_an_optimizer")), "ValueError", "an unknown kind")
+        var one = kw_int("optimizer", opt)
+        one.put_int("params", w)
+        _ = call0(s, String("step"), one)
+        require(_opt_state(s, opt, w).int_of(String("step")) == 1, "optimizer_state's step is not 1")
+    finally:
+        pb_free(s)
+    var r = ses_new(False)
+    try:
+        refused_with(op_refusal(r, "zero_grad", Kw()), "", "zero_grad in an inference session")
+    finally:
+        pb_free(r)
+    # 230: the exported buffers restore into another session (adam, and sgd with momentum)
+    var x_v: List[Float32] = [1.0, 0.5, -0.5, 1.0]
+    var w0: List[Float32] = [0.25, -0.125, 0.5, 0.25]
+    for which in range(2):  # small-loop(adam, sgd momentum)
+        var kind = String("adam") if which == 0 else String("sgd")
+        var buffers = List[String]()
+        var scalars = List[String]()
+        if which == 0:
+            buffers.append("exp_avg")
+            buffers.append("exp_avg_sq")
+            scalars.append("step")
+            scalars.append("beta1_power")
+            scalars.append("beta2_power")
+        else:
+            buffers.append("momentum_buffer")
+            scalars.append("step")
+        var saved = List[List[UInt8]]()
+        var saved_scalars = List[Float64]()
+        var weights = List[Float32]()
+        var a = ses_new(True)
+        try:
+            var w = t32g(a, w0, ints2(2, 2))
+            var x = t32(a, x_v, ints2(2, 2))
+            var y = t_fill(a, ints2(2, 2), Float32(0.0))
+            var ok = _opt_kw(kind)
+            ok.put_float("lr", 0.01 if which == 0 else 0.05)
+            if which == 1:
+                ok.put_float("momentum", 0.9)
+            var opt = _optimizer(a, ok)
+            _mse_backward(a, w, x, y)
+            _ = call0(a, String("step"), _step_kw(opt, ints1(w)))
+            var st = _opt_state(a, opt, w)
+            var names = st.names()
+            require(len(names) == len(buffers) + len(scalars), kind + ": optimizer_state has " + String(len(names))
+                    + " keys")
+            require(st.int_of(String("step")) == 1, kind + ": optimizer_state's step is not 1")
+            for k in range(len(buffers)):  # small-loop(the buffers)
+                var b = numpy_bytes(a, st.int_of(buffers[k]))
+                require(len(b) == 16, kind + ": " + buffers[k] + " is not (2, 2) float32")
+                saved.append(b^)
+            for k in range(len(scalars)):  # small-loop(the scalars)
+                saved_scalars.append(st.float_of(scalars[k]))
+            weights = f32_words(numpy_bytes(a, w))
+        finally:
+            pb_free(a)  # the exported arrays outlive their session
+        var b2 = ses_new(True)
+        try:
+            var w = t32g(b2, weights, ints2(2, 2))
+            var x = t32(b2, x_v, ints2(2, 2))
+            var y = t_fill(b2, ints2(2, 2), Float32(0.0))
+            var ok = _opt_kw(kind)
+            ok.put_float("lr", 0.01 if which == 0 else 0.05)
+            if which == 1:
+                ok.put_float("momentum", 0.9)
+            var opt = _optimizer(b2, ok)
+            var keys = List[String]()
+            var numbers = List[Float64]()
+            for k in range(len(buffers)):  # small-loop(the buffers): each a tensor of the new session
+                keys.append(buffers[k])
+                numbers.append(Float64(t32(b2, f32_words(saved[k]), ints2(2, 2))))
+            for k in range(len(scalars)):  # small-loop(the scalars)
+                keys.append(scalars[k])
+                numbers.append(saved_scalars[k])
+            var lk = kw_int("optimizer", opt)
+            lk.put_int("param", w)
+            lk.keys.append("state")
+            lk.values.append(dict_value(keys, numbers, List[String]()))
+            _ = call0(b2, String("load_optimizer_state"), lk)
+            require(_opt_state(b2, opt, w).int_of(String("step")) == 1, kind + ": the restored step is not 1")
+            _mse_backward(b2, w, x, y)
+            _ = call0(b2, String("step"), _step_kw(opt, ints1(w)))
+            require(_opt_state(b2, opt, w).int_of(String("step")) == 2, kind + ": the next step is not 2")
+        finally:
+            pb_free(b2)
+
+
+# ---------------------------------------------------------------------------------------------------------- training
+
+
+def _zeros(n: Int) -> List[Float32]:
+    return List[Float32](length=n, fill=Float32(0.0))
+
+
+def _train_group_refusal(name: String, group_kws: List[Kw], arrays: OptArrays, repeat_first: Bool) raises -> String:
+    """`<name>(groups)`: the refusal words of the groups' lift or bind_params (the arrays in group order; with
+    `repeat_first` the first array given again, at its own address, as the next group's first)."""
+    var h = opt_new(name, Kw())
+    var groups = List[Int]()
+    var said = String("")
+    try:
+        for i in range(len(group_kws)):  # small-loop(a few groups)
+            try:
+                groups.append(group_new(group_kws[i]))
+            except error:
+                said = String(error)
+                break
+        if said.byte_length() == 0:
+            var block = Block()
+            block.f32(arrays.params[0], arrays.shapes[0])
+            if repeat_first:
+                block.repeat(0)
+            for j in range(1, arrays.count()):  # small-loop(the remaining arrays)
+                block.f32(arrays.params[j], arrays.shapes[j])
+            var kw = Kw()
+            put_handles(kw, "groups", groups)
+            var none = List[Float32]()
+            try:
+                _ = pc_call(h, String("bind_params"), none, 0, 0, 0, kw, block)
+            except error:
+                said = String(error)
+    finally:
+        free_all(groups)
+        pb_free(h)
+    return said^
+
+
+def check_training_groups() raises:
+    """test_nn_pg_boundary test_training_refusals (193), test_training_param_groups_keyword_names_the_form (192),
+    test_training_groups_round_trip_same_bits (191)."""
+    var ab = OptArrays()
+    ab.add(_zeros(4), ints1(4))
+    ab.add(_zeros(3), ints1(3))
+    var a_only = OptArrays()
+    a_only.add(_zeros(4), ints1(4))
+    # 193: [{params: [a]}, {params: [a, b]}]: a in two groups (the same array: one address)
+    refused_with(_train_group_refusal(String("SGD"), _two(group_params(1), group_params(2)), ab, True),
+                 "is also in param_groups[0]", "SGD a parameter in two groups")
+    refused_with(_train_group_refusal(String("SGD"), _two(group_params(1), group_params(0)), a_only, False),
+                 "param_groups[1] has no parameters", "SGD an empty group")
+    refused_with(_train_group_refusal(String("SGD"), _two(group_params(1), kw_float("lr", 0.1)), a_only, False),
+                 "param_groups[1] has no 'params'", "SGD a group without params")
+    var mo = group_params(1)
+    mo.put_float("momentum", 0.9)
+    refused_with(_train_group_refusal(String("Adam"), _one(mo), a_only, False),
+                 "the adam optimizer does not take 'momentum'", "Adam group momentum")
+    var lrr = group_params(1)
+    lrr.put_float("lrr", 0.1)
+    refused_with(_train_group_refusal(String("AdamW"), _one(lrr), a_only, False), "'lrr'", "AdamW group key lrr")
+    var b1 = group_params(1)
+    b1.put_float("beta1", 0.8)
+    refused_with(_train_group_refusal(String("AdamW"), _one(b1), a_only, False), "give 'betas' as a pair",
+                 "AdamW group beta1")
+    # 192: param_groups= is not a keyword
+    var pk = Kw()
+    put_handles(pk, "param_groups", List[Int]())
+    refused_with(pb_new_refusal(String("SGD"), pk), "pass the parameter groups as `params`", "SGD(param_groups=[])")
+    # 191: AdamW groups: state_dict's form, a load into fresh groups steps to the same bits, a short gradient list
+    var w = OptArrays()
+    w.add(List[Float32](length=4, fill=Float32(0.5)), ints1(4))
+    w.add(List[Float32](length=3, fill=Float32(-0.25)), ints1(3))
+    var g: List[List[Float32]] = [[-1.0, -1.0 / 3.0, 1.0 / 3.0, 1.0], [2.0, 2.5, 3.0]]
+    var opt = opt_new(String("AdamW"), kw_float("weight_decay", 0.01))
+    var loaded = 0
+    var groups = List[Int]()
+    try:
+        var gk0 = group_params(1)
+        gk0.put_float("lr", 1e-3)
+        var gk1 = group_params(1)
+        gk1.put_float("lr", 1e-2)
+        gk1.put_float("weight_decay", 0.0)
+        groups.append(group_new(gk0))
+        groups.append(group_new(gk1))
+        opt_bind(opt, w, groups)
+        for _ in range(2):  # small-loop(2 steps)
+            var gs = g.copy()
+            _ = opt_step(opt, w, gs, 0.5)
+        var sd = state_fields(opt)
+        var names = data_names(sd)
+        for i in range(len(names)):  # small-loop(a state dict's keys)
+            require(names[i].startswith("param_groups.") or names[i].startswith("state."),
+                    "AdamW groups' state_dict has key " + names[i])
+        require(same64(field_values(sd, String("param_groups.0.params")), List[Float64](length=1, fill=0.0))
+                and same64(field_values(sd, String("param_groups.1.params")), List[Float64](length=1, fill=1.0)),
+                "AdamW groups' state_dict params are not [[0], [1]]")
+        var again = OptArrays()
+        again.add(w.params[0], ints1(4))
+        again.add(w.params[1], ints1(3))
+        loaded = opt_new(String("AdamW"), Kw())
+        free_all(groups)
+        groups = List[Int]()
+        groups.append(group_new(group_params(1)))
+        groups.append(group_new(group_params(1)))
+        opt_bind(loaded, again, groups)
+        accepted(opt_load_state_refusal(loaded, sd), "AdamW groups load_state_dict")
+        var g1 = g.copy()
+        _ = opt_step(opt, w, g1, 0.5)
+        var g2 = g.copy()
+        _ = opt_step(loaded, again, g2, 0.5)
+        for j in range(2):  # small-loop(2 tensors)
+            require(same_bytes(bytes_of_f32(w.params[j]), bytes_of_f32(again.params[j])),
+                    "a loaded AdamW's step differs from the straight one at tensor " + String(j))
+        var short: List[List[Float32]] = [g[0].copy()]
+        refused_with(opt_step_refusal(opt, w, short, -1.0), "1 gradients for 2 parameter",
+                     "a short gradient list")
+    finally:
+        free_all(groups)
+        var held: List[Int] = [loaded, opt]
+        free_all(held)
+
+
+# ---------------------------------------------------------------------------------------------------------- Sequential
+
+
+def _seq_model() raises -> Int:
+    """Sequential().linear(8).tanh().linear(1) (test_nn_pgseq_boundary `_model`)."""
+    var m = seq_new(List[Int]())
+    add_ok(m, "linear", kw_int("units", 8))
+    add0(m, "tanh")
+    add_ok(m, "linear", kw_int("units", 1))
+    return m
+
+
+def _layers_group(layers: List[Int]) -> Kw:
+    var kw = Kw()
+    kw.keys.append("layers")
+    kw.values.append(int_tuple(layers))
+    return kw^
+
+
+def _compile_groups_refusal(optimizer: String, group_kws: List[Kw]) raises -> String:
+    """_model().compile(optimizer=, param_groups=): the group lift's or compile's refusal words."""
+    var m = _seq_model()
+    var groups = List[Int]()
+    var said = String("")
+    try:
+        for i in range(len(group_kws)):  # small-loop(a few groups)
+            try:
+                groups.append(group_new(group_kws[i]))
+            except error:
+                said = String(error)
+                break
+        if said.byte_length() == 0:
+            var kw = kw_text("optimizer", optimizer)
+            put_handles(kw, "param_groups", groups)
+            said = compile_refusal(m, kw)
+    finally:
+        free_all(groups)
+        pb_free(m)
+    return said^
+
+
+def _pgseq_data() -> List[List[Float32]]:
+    """X (32, 5) and y = (X @ [1 .. 5]) * 0.1 in float32."""
+    var x = grid(160, 7, 23, 8)
+    var y = List[Float32](capacity=32)
+    for i in range(32):  # small-loop(32 rows)
+        var acc = Float32(0.0)
+        for j in range(5):  # small-loop(5 columns)
+            acc += x[i * 5 + j] * Float32(j + 1)
+        y.append(acc * Float32(0.1))
+    var out: List[List[Float32]] = [x^, y^]
+    return out^
+
+
+def _grouped_model(optimizer: String) raises -> Int:
+    var m = _seq_model()
+    var g = _layers_group(ints1(2))
+    g.put_float("lr", 0.05)
+    var gh = group_new(g)
+    try:
+        var kw = kw_text("optimizer", optimizer)
+        kw.put_float("lr", 0.005)
+        kw.put_text("no_decay", "bias")
+        put_handles(kw, "param_groups", ints1(gh))
+        var said = compile_refusal(m, kw)
+        require(said.byte_length() == 0, "compile(" + optimizer + ", param_groups) refused: " + said)
+    finally:
+        pb_free(gh)
+    return m
+
+
+def _fit_kw(m: Int, x: List[Float32], y: List[Float32], kw: Kw) raises:
+    var block = Block()
+    pc_fit(m, x, 32, 5, 1, y, 1, List[Int32](), kw, block)
+
+
+def check_sequential_groups() raises:
+    """test_nn_pgseq_boundary test_compile_refusals (195), test_sgd_group_momentum_refused (196),
+    test_checkpoint_round_trip lamb and momentum (194; adamw is COVERED by nn_pgseq.mojo:237-296)."""
+    refused_with(_compile_groups_refusal(String("adamw"), _one(kw_float("lr", 0.1))), "takes 'layers'",
+                 "a group with no layers")
+    var both = _layers_group(ints1(0))
+    var names: List[String] = ["0.weight"]
+    both.put_texts("params", names)
+    refused_with(_compile_groups_refusal(String("adamw"), _one(both)), "takes 'layers'", "layers and params")
+    refused_with(_compile_groups_refusal(String("adamw"), _one(_layers_group(List[Int]()))), "has no parameters",
+                 "layers []")
+    var mo = _layers_group(ints1(0))
+    mo.put_float("momentum", 0.5)
+    refused_with(_compile_groups_refusal(String("adamw"), _one(mo)), "the adamw optimizer does not take 'momentum'",
+                 "adamw group momentum")
+    var keys: List[String] = ["schedule", "max_grad_norm", "colour"]
+    for k in range(3):  # small-loop(3 keys ParamGroup has no parameter for: PRODUCT GAP words)
+        var bad = _layers_group(ints1(0))
+        if k == 0:
+            bad.put_text(keys[k], "step")
+        else:
+            bad.put_float(keys[k], 1.0)
+        refused_with(_compile_groups_refusal(String("adamw"), _one(bad)), "'" + keys[k] + "'", "group key " + keys[k])
+    var rates: List[Float64] = [-1.0, 1e-100, 1e100]
+    for k in range(3):  # small-loop(3 rates)
+        var lr = _layers_group(ints1(0))
+        lr.put_float("lr", rates[k])
+        refused_with(_compile_groups_refusal(String("adamw"), _one(lr)), "lr must be positive",
+                     "group lr " + String(rates[k]))
+    var sg = _layers_group(ints1(0))
+    sg.put_float("momentum", 0.9)
+    refused_with(_compile_groups_refusal(String("sgd"), _one(sg)), "compile with optimizer='momentum'",
+                 "sgd group momentum")
+    # 194: straight 4 epochs == 2 epochs, save_checkpoint, from_checkpoint, 2 more with resume
+    var data = _pgseq_data()
+    var optimizers: List[String] = ["lamb", "momentum"]
+    for o in range(2):  # small-loop(2 optimizers)
+        var straight = _grouped_model(optimizers[o])
+        var first = _grouped_model(optimizers[o])
+        var path = scratch_path("grouped-" + optimizers[o] + ".ckpt")
+        var loaded = 0
+        try:
+            var k4 = kw_int("epochs", 4)
+            k4.put_int("batch_size", 8)
+            k4.put_int("seed", 1)
+            _fit_kw(straight, data[0], data[1], k4)
+            var k2 = kw_int("epochs", 2)
+            k2.put_int("batch_size", 8)
+            k2.put_int("seed", 1)
+            _fit_kw(first, data[0], data[1], k2)
+            save_checkpoint(first, path)
+            loaded = from_checkpoint(path)
+            var kr = kw_int("epochs", 2)
+            kr.put_bool("resume", True)
+            _fit_kw(loaded, data[0], data[1], kr)
+            require(same64(pb_attr(loaded, String("params_")), pb_attr(straight, String("params_"))),
+                    optimizers[o] + ": the resumed params_ differ from the straight fit's")
+            require(same64(pb_attr(loaded, String("optimizer_m_")), pb_attr(straight, String("optimizer_m_"))),
+                    optimizers[o] + ": the resumed optimizer_m_ differs from the straight fit's")
+        finally:
+            var held: List[Int] = [loaded, first, straight]
+            free_all(held)
+            drop_file(path)
+
+
+# ---------------------------------------------------------------------------------------------------------- arms
+
+
+def _adam_kw(name: String, weight_decay: Float64) -> Kw:
+    """lr 0.5, betas (0.5, 0.75), eps 2.0 (the dyadic fixture: every value exact)."""
+    var kw = kw_float("lr", 0.5)
+    put_floats(kw, "betas", fl(0.5, 0.75))
+    kw.put_float("eps", 2.0)
+    kw.put_float("weight_decay", weight_decay)
+    return kw^
+
+
+def _adam_arrays(groups: List[Int]) -> OptArrays:
+    """The flat fixture p = [1, -2, 0.5, -0.75] cut into tensors of the given sizes."""
+    var flat: List[Float32] = [1.0, -2.0, 0.5, -0.75]
+    var out = OptArrays()
+    var at = 0
+    for i in range(len(groups)):  # small-loop(a few tensors)
+        var part = List[Float32]()
+        for k in range(groups[i]):  # small-loop(a tensor's values)
+            part.append(flat[at + k])
+        out.add(part, ints1(groups[i]))
+        at += groups[i]
+    return out^
+
+
+def _adam_grads(groups: List[Int]) -> List[List[Float32]]:
+    var flat: List[Float32] = [2.0, -6.0, 14.0, 2.0]
+    var out = List[List[Float32]]()
+    var at = 0
+    for i in range(len(groups)):  # small-loop(a few tensors)
+        var part = List[Float32]()
+        for k in range(groups[i]):  # small-loop(a tensor's values)
+            part.append(flat[at + k])
+        out.append(part^)
+        at += groups[i]
+    return out^
+
+
+def _flat(a: OptArrays) -> List[Float32]:
+    var out = List[Float32]()
+    for j in range(a.count()):  # small-loop(a few tensors)
+        for k in range(len(a.params[j])):  # small-loop(a tensor's values)
+            out.append(a.params[j][k])
+    return out^
+
+
+def _adam_run(name: String, weight_decay: Float64, groups: List[Int]) raises -> List[Float32]:
+    var h = opt_new(name, _adam_kw(name, weight_decay))
+    var arrays = _adam_arrays(groups)
+    try:
+        opt_bind(h, arrays, List[Int]())
+        var gs = _adam_grads(groups)
+        _ = opt_step(h, arrays, gs, -1.0)
+    finally:
+        pb_free(h)
+    return _flat(arrays)
+
+
+def _sgd(momentum: Float64, p: List[Float32]) raises -> Int:
+    """An SGD with lr 0.5 and `momentum`, bound to one tensor p (freed on a refused bind)."""
+    var kw = kw_float("lr", 0.5)
+    kw.put_float("momentum", momentum)
+    var h = opt_new(String("SGD"), kw)
+    var arrays = OptArrays()
+    arrays.add(p, ints1(len(p)))
+    try:
+        opt_bind(h, arrays, List[Int]())
+    except error:
+        pb_free(h)
+        raise error^
+    return h
+
+
+def _sgd_step(h: Int, p: List[Float32]) raises -> List[Float32]:
+    """One step of g = [0.5, 0.25] from params p: the new params."""
+    var arrays = OptArrays()
+    arrays.add(p, ints1(len(p)))
+    var g: List[List[Float32]] = [[0.5, 0.25]]
+    _ = opt_step(h, arrays, g, -1.0)
+    return arrays.params[0].copy()
+
+
+def check_adam_sgd() raises:
+    """test_training_surface arm_adam (794), arm_adamw (795), arm_sgd (799), arm_split (800), arm_state (801)."""
+    # 794: one Adam step against the hand-computed answer (adam_reference: p, m, v written out), t one-based, no
+    # clip reported, the gradient untouched without a clip
+    var h = opt_new(String("Adam"), _adam_kw(String("Adam"), 0.0))
+    try:
+        var sizes: List[Int] = [3, 1]
+        var arrays = _adam_arrays(sizes)
+        opt_bind(h, arrays, List[Int]())
+        var gs = _adam_grads(sizes)
+        var norm = opt_step(h, arrays, gs, -1.0)
+        require(len(norm) == 0 or (len(norm) == 1 and not (norm[0] == norm[0] and norm[0] >= 0.0)),
+                "step() with no max_norm reported a norm")
+        require(Int(pb_attr(h, String("t"))[0]) == 1, "Adam's t is not 1 after the first step")
+        var want_p: List[Float32] = [0.75, -1.625, 0.0625, -1.0]
+        require(same_bytes(bytes_of_f32(_flat(arrays)), bytes_of_f32(want_p)), "Adam's step differs from p")
+        require(same64(pb_attr(h, String("exp_avg")), fl(1.0, -3.0, 7.0, 1.0)), "exp_avg is not m")
+        require(same64(pb_attr(h, String("exp_avg_sq")), fl(1.0, 9.0, 49.0, 1.0)), "exp_avg_sq is not v")
+        var want_g = _adam_grads(sizes)
+        require(same_bytes(bytes_of_f32(gs[0]), bytes_of_f32(want_g[0])) and
+                same_bytes(bytes_of_f32(gs[1]), bytes_of_f32(want_g[1])), "the gradient moved with the clip off")
+    finally:
+        pb_free(h)
+    # 795: AdamW == Adam at weight_decay 0, != at 0.25
+    var g31: List[Int] = [3, 1]
+    require(same_bytes(bytes_of_f32(_adam_run(String("AdamW"), 0.0, g31)), bytes_of_f32(_adam_run(String("Adam"), 0.0, g31))),
+            "AdamW differs from Adam at weight_decay 0")
+    require(not same_bytes(bytes_of_f32(_adam_run(String("AdamW"), 0.25, g31)),
+                           bytes_of_f32(_adam_run(String("Adam"), 0.25, g31))),
+            "AdamW equals Adam at weight_decay 0.25 (the kind never reached the kernel)")
+    # 800: the same flat model regrouped gives the same Adam step
+    var base = bytes_of_f32(_adam_run(String("Adam"), 0.0, g31))
+    var splits: List[List[Int]] = [[4], [1, 1, 1, 1], [2, 2], [1, 3]]
+    for i in range(len(splits)):  # small-loop(4 groupings)
+        require(same_bytes(bytes_of_f32(_adam_run(String("Adam"), 0.0, splits[i])), base),
+                "grouping " + String(i) + " gives another Adam step")
+    # 799: SGD p - lr g; momentum: buf_initialized 0 then 1, step 1 copies g, step 2 the recurrence
+    var p0: List[Float32] = [1.0, -2.0]
+    var plain = _sgd(0.0, p0)
+    var mom = _sgd(0.5, p0)
+    try:
+        require(same_bytes(bytes_of_f32(_sgd_step(plain, p0)), bytes_of_f32(_f2(Float32(0.75), Float32(-2.125)))),
+                "SGD momentum 0 is not p - lr g")
+        var before = attr_or_empty(mom, String("buf_initialized"))
+        require(len(before) == 0 or Int(before[0]) == 0, "buf_initialized does not start at 0")
+        var p1 = _sgd_step(mom, p0)
+        require(Int(pb_attr(mom, String("buf_initialized"))[0]) == 1, "buf_initialized did not come back as 1")
+        require(same64(pb_attr(mom, String("exp_avg")), fl(0.5, 0.25)), "step 1 did not copy g")
+        _ = _sgd_step(mom, p1)
+        require(same64(pb_attr(mom, String("exp_avg")), fl(0.75, 0.375)), "step 2 is not the recurrence")
+    finally:
+        pb_free(plain)
+        pb_free(mom)
+    # 801: a state_dict round trip takes the same second step; buf_initialized is in it; without it, elsewhere
+    var a = _sgd(0.5, p0)
+    var b = 0
+    var c = 0
+    try:
+        var after1 = _sgd_step(a, p0)
+        var saved = state_fields(a)
+        var straight = _sgd_step(a, after1)
+        require(Int(field_values(saved, String("buf_initialized"))[0]) == 1,
+                "state_dict does not carry buf_initialized 1")
+        b = _sgd(0.5, after1)
+        accepted(opt_load_state_refusal(b, saved), "SGD load_state_dict")
+        require(same_bytes(bytes_of_f32(_sgd_step(b, after1)), bytes_of_f32(straight)),
+                "a resumed SGD takes another second step")
+        c = _sgd(0.5, after1)
+        require(not same_bytes(bytes_of_f32(_sgd_step(c, after1)), bytes_of_f32(straight)),
+                "an SGD that did not load the state lands on the same step")
+    finally:
+        var held: List[Int] = [a, b, c]
+        free_all(held)
+
+
+# ---------------------------------------------------------------------------------------------------------- clip, loss
+
+
+def _clip_block() -> Block:
+    """The three tensors [3, 4], [12, 0, 0], [84]: the two-level norm sqrt(5^2 + 12^2 + 84^2) = 85 exactly."""
+    var block = Block()
+    block.f32(_f2(Float32(3.0), Float32(4.0)), ints1(2))
+    var t1: List[Float32] = [12.0, 0.0, 0.0]
+    block.f32(t1, ints1(3))
+    block.f32(List[Float32](length=1, fill=Float32(84.0)), ints1(1))
+    return block^
+
+
+def _clip_values() -> List[Float32]:
+    var v: List[Float32] = [3.0, 4.0, 12.0, 0.0, 0.0, 84.0]
+    return v^
+
+
+def _block_values(block: Block) -> List[Float32]:
+    var out = List[Float32]()
+    for j in range(block.count()):  # small-loop(3 tensors)
+        var v = f32_words(block.bytes[j])
+        for k in range(len(v)):  # small-loop(a tensor's values)
+            out.append(v[k])
+    return out^
+
+
+def _grads_keys(n: Int) -> List[String]:
+    return List[String](length=n, fill=String("grads"))
+
+
+def check_clip_loss() raises:
+    """test_training_surface arm_clip (796) and arm_lossgrad (797)."""
+    var coef = Float32(8.5) / Float32(85.0)
+    var scaled = List[Float32]()
+    var raw = _clip_values()
+    for i in range(6):  # small-loop(6 values)
+        scaled.append(coef * raw[i])
+    # clip_grad_norm_(grads, 8.5): 85.0, scaled in place; 170: 85.0 and untouched
+    var b1 = _clip_block()
+    var r1 = fn_call(String("clip_grad_norm_"), kw_float("max_norm", 8.5), _grads_keys(3), b1)
+    require(Float32(field_values(r1, String("total_norm"))[0]) == Float32(85.0), "the two-level norm is not 85.0")
+    require(same_bytes(bytes_of_f32(_block_values(b1)), bytes_of_f32(scaled)),
+            "clip_grad_norm_ did not scale the gradients in place by 8.5 / 85")
+    var b2 = _clip_block()
+    var r2 = fn_call(String("clip_grad_norm_"), kw_float("max_norm", 170.0), _grads_keys(3), b2)
+    require(Float32(field_values(r2, String("total_norm"))[0]) == Float32(85.0), "the reported norm is not pre-clip")
+    require(same_bytes(bytes_of_f32(_block_values(b2)), bytes_of_f32(raw)), "a clamped coefficient moved a gradient")
+    # SGD(zeros, lr 0).step(gs, max_norm=8.5): the same norm, clip_coef_ < 1, the caller's gradients scaled
+    var h = opt_new(String("SGD"), kw_float("lr", 0.0))
+    try:
+        var arrays = OptArrays()
+        arrays.add(_zeros(2), ints1(2))
+        arrays.add(_zeros(3), ints1(3))
+        arrays.add(_zeros(1), ints1(1))
+        opt_bind(h, arrays, List[Int]())
+        var gs: List[List[Float32]] = [[3.0, 4.0], [12.0, 0.0, 0.0], [84.0]]
+        var norm = opt_step(h, arrays, gs, 8.5)
+        require(len(norm) == 1 and Float32(norm[0]) == Float32(85.0), "step(max_norm=8.5) did not report 85.0")
+        var coef_seen = pb_attr(h, String("clip_coef_"))
+        require(len(coef_seen) == 1 and coef_seen[0] >= 0.0 and coef_seen[0] < 1.0, "clip_coef_ is not below 1")
+        var flat = List[Float32]()
+        for j in range(3):  # small-loop(3 tensors)
+            for k in range(len(gs[j])):  # small-loop(a tensor's values)
+                flat.append(gs[j][k])
+        require(same_bytes(bytes_of_f32(flat), bytes_of_f32(scaled)), "step did not scale the caller's gradients")
+    finally:
+        pb_free(h)
+    # 797: cross_entropy over uniform logits (3, 4) 0.5 and targets [1, -100, 3]: dl = 0.125, -0.375 at the target,
+    # the ignored row +0.0 stored (loss_grad_reference)
+    var logits = List[Float32](length=12, fill=Float32(0.5))
+    var targets: List[Int] = [1, -100, 3]
+    var lk: List[String] = ["logits", "targets"]
+    var cb = Block()
+    cb.f32(logits, ints2(3, 4))
+    cb.i64(targets, ints1(3))
+    var r = fn_call(String("cross_entropy"), kw_bool("return_grad", True), lk, cb)
+    var at = field_at(r, String("dlogits"))
+    require(at >= 0 and r[at].rows == 3 and r[at].cols == 4, "dlogits is not (3, 4)")
+    var want = List[Float32](length=12, fill=Float32(0.125))
+    want[1] = Float32(-0.375)
+    want[11] = Float32(-0.375)
+    for k in range(4, 8):  # small-loop(the ignored row)
+        want[k] = Float32(0.0)
+    require(same_bytes(r[at].data, bytes_of_f32(want)), "dlogits differs from the closed form")
+    var mean = field_values(r, String("loss"))[0]
+    var nb = Block()
+    nb.f32(logits, ints2(3, 4))
+    nb.i64(targets, ints1(3))
+    var per_row = field_values(fn_call(String("cross_entropy"), kw_text("reduction", "none"), lk, nb), String("loss"))
+    require(len(per_row) == 3, "reduction='none' is not (3,)")
+    require(same_bytes(bytes_of_f32(List[Float32](length=1, fill=Float32(per_row[1]))),
+                       bytes_of_f32(List[Float32](length=1, fill=Float32(0.0)))), "the ignored row is not +0.0")
+    var sb = Block()
+    sb.f32(logits, ints2(3, 4))
+    sb.i64(targets, ints1(3))
+    var total = field_values(fn_call(String("cross_entropy"), kw_text("reduction", "sum"), lk, sb), String("loss"))[0]
+    require(Float32(total * 0.5) == Float32(mean), "mean is not sum / 2")
+    var log4 = log(Float64(4.0))  # reference: log(V) of a uniform row (arm_lossvalue, a tolerance, not bits)
+    require(mean - log4 < 1e-5 and log4 - mean < 1e-5, "a uniform row's mean loss is not log(4)")
+    var tilted = List[Float32](capacity=12)
+    var rows: List[Float32] = [1.0, 2.0, -1.0]
+    for i in range(3):  # small-loop(3 rows)
+        for v in range(4):  # small-loop(4 classes)
+            tilted.append(Float32(v) * rows[i])
+    var pb = Block()
+    pb.f32(tilted, ints2(3, 4))
+    pb.i64(targets, ints1(3))
+    var plain = field_values(fn_call(String("cross_entropy"), Kw(), lk, pb), String("loss"))[0]
+    var qb = Block()
+    qb.f32(tilted, ints2(3, 4))
+    qb.i64(targets, ints1(3))
+    var smoothed = field_values(fn_call(String("cross_entropy"), kw_float("label_smoothing", 0.25), lk, qb),
+                                String("loss"))[0]
+    var gap = smoothed - plain
+    require(gap > 1e-3 or gap < -1e-3, "label_smoothing did not reach the kernel")
+
+
+# ---------------------------------------------------------------------------------------------------------- refusals
+
+
+def _made_refusal(name: String, kw: Kw, arrays: OptArrays) raises -> String:
+    """`<name>(params, **kw)`: the construction's or bind's refusal words."""
+    var h = 0
+    try:
+        h = pb_new(name, kw)
+    except error:
+        return String(error)
+    var said = String("")
+    try:
+        said = opt_bind_refusal(h, arrays, List[Int]())
+    finally:
+        pb_free(h)
+    return said^
+
+
+def _arr(values: List[Float32]) -> OptArrays:
+    var a = OptArrays()
+    a.add(values, ints1(len(values)))
+    return a^
+
+
+def check_refusals() raises:
+    """test_training_surface arm_refusals (798)."""
+    var p = _arr(_zeros(4))
+    refused_with(_made_refusal(String("SGD"), kw_bool("nesterov", True), p), "nesterov=True needs momentum",
+                 "SGD nesterov without momentum")
+    var nd = kw_float("momentum", 0.9)
+    nd.put_float("dampening", 0.1)
+    nd.put_bool("nesterov", True)
+    refused_with(_made_refusal(String("SGD"), nd, p), "nesterov=True needs momentum", "SGD nesterov with dampening")
+    var ams = _made_refusal(String("Adam"), kw_bool("amsgrad", True), p)
+    comptime if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL:
+        refused_with(ams, "amsgrad", "Adam(amsgrad=True) in identical")
+    else:
+        if ams.byte_length() > 0:
+            refused_with(ams, "amsgrad", "Adam(amsgrad=True) on this column")
+    refused_with(_made_refusal(String("Adam"), kw_bool("foreach", True), p), "foreach", "Adam(foreach=True)")
+    refused_with(_made_refusal(String("Adam"), kw_float("learning_rate", 1.0), p), "unexpected keyword",
+                 "Adam(learning_rate=)")
+    refused_with(_made_refusal(String("Adam"), kw_float("dropout", 0.1), p), "'dropout'", "Adam(dropout=)")
+    refused_with(_made_refusal(String("Adam"), kw_bool("distributed", True), p), "'distributed'",
+                 "Adam(distributed=)")
+    # a float16 parameter ("MIXED PRECISION IS NOT COVERED") and a float64 one ("float32 only") are refused, not cast
+    var dtypes: List[Int] = [MEMBER_F16, MEMBER_F64]
+    var words: List[String] = ["MIXED PRECISION IS NOT COVERED", "float32 only"]
+    for d in range(2):  # small-loop(2 dtypes)
+        var hd = opt_new(String("Adam"), Kw())
+        try:
+            var bd = Block()
+            bd.raw(List[UInt8](length=8 * 4, fill=UInt8(0)), dtypes[d], ints1(4))
+            var none = List[Float32]()
+            var said = String("")
+            try:
+                _ = pc_call(hd, String("bind_params"), none, 0, 0, 0, Kw(), bd)
+            except error:
+                said = String(error)
+            refused_with(said, words[d], "a parameter of dtype word " + String(dtypes[d]))
+        finally:
+            pb_free(hd)
+    refused_with(_made_refusal(String("Adam"), Kw(), _arr(List[Float32]())), "REFUSED and not skipped",
+                 "an empty tensor")
+    refused_with(_made_refusal(String("Adam"), Kw(), OptArrays()), "is empty", "an empty registry")
+    var h = opt_new(String("Adam"), Kw())
+    try:
+        var arrays = _arr(_zeros(4))
+        opt_bind(h, arrays, List[Int]())
+        var g0: List[List[Float32]] = [_zeros(4)]
+        refused_with(opt_step_refusal(h, arrays, g0, 0.0), "max_norm must be > 0 or None", "step(max_norm=0)")
+        var two: List[List[Float32]] = [_zeros(2), _zeros(2)]
+        refused_with(opt_step_refusal(h, arrays, two, -1.0), "gradients for", "two gradients for one tensor")
+        var inf_g = _zeros(4)
+        inf_g[2] = inf[DType.float32]()
+        var gi: List[List[Float32]] = [inf_g^]
+        refused_with(opt_step_refusal(h, arrays, gi, -1.0), "REFUSED", "a non-finite gradient")
+    finally:
+        pb_free(h)
+    var gk = kw_float("max_norm", 1.0)
+    gk.put_float("norm_type", inf[DType.float64]())
+    var cb = Block()
+    cb.f32(_zeros(4), ints1(4))
+    refused_with(fn_call_refusal(String("clip_grad_norm_"), gk, _grads_keys(1), cb), "norm_type", "norm_type=inf")
+    var ek = kw_float("max_norm", 1.0)
+    ek.put_bool("error_if_nonfinite", False)
+    var eb = Block()
+    eb.f32(_zeros(4), ints1(4))
+    refused_with(fn_call_refusal(String("clip_grad_norm_"), ek, _grads_keys(1), eb), "error_if_nonfinite=False",
+                 "error_if_nonfinite=False")
+    var zb = Block()
+    zb.f32(_zeros(4), ints1(4))
+    refused_with(fn_call_refusal(String("clip_grad_norm_"), kw_float("max_norm", 0.0), _grads_keys(1), zb),
+                 "max_norm must be > 0", "clip max_norm 0")
+    var lk: List[String] = ["logits", "targets"]
+    var logits = List[Float32](length=12, fill=Float32(0.5))
+    var targets: List[Int] = [1, -100, 3]
+    var nk = kw_text("reduction", "none")
+    nk.put_bool("return_grad", True)
+    var b1 = Block()
+    b1.f32(logits, ints2(3, 4))
+    b1.i64(targets, ints1(3))
+    refused_with(fn_call_refusal(String("cross_entropy"), nk, lk, b1), "", "reduction='none' with return_grad")
+    var b2 = Block()
+    b2.f32(logits, ints2(3, 4))
+    b2.i64(targets, ints1(3))
+    refused_with(fn_call_refusal(String("cross_entropy"), kw_bool("size_average", True), lk, b2), "'size_average'",
+                 "cross_entropy(size_average=)")
+    var b3 = Block()
+    b3.f32(logits, ints2(3, 4))
+    b3.i64(targets, ints1(3))
+    refused_with(fn_call_refusal(String("cross_entropy"), kw_text("reduction", "avg"), lk, b3), "reduction",
+                 "reduction='avg'")
+    var b4 = Block()
+    b4.f32(logits, ints2(3, 4))
+    b4.i64(List[Int](length=12, fill=0), ints2(3, 4))
+    refused_with(fn_call_refusal(String("cross_entropy"), Kw(), lk, b4), "", "2-D targets")
+    var b5 = Block()
+    b5.f32(logits, ints2(3, 4))
+    var bad: List[Int] = [0, 9, 1]
+    b5.i64(bad, ints1(3))
+    refused_with(fn_call_refusal(String("cross_entropy"), Kw(), lk, b5), "REFUSED", "a target outside [0, 4)")
+    var nan_logits = logits.copy()
+    nan_logits[6] = nan[DType.float32]()
+    var b6 = Block()
+    b6.f32(nan_logits, ints2(3, 4))
+    b6.i64(targets, ints1(3))
+    refused_with(fn_call_refusal(String("cross_entropy"), Kw(), lk, b6), "REFUSED", "a non-finite logit")
+
+
+# ---------------------------------------------------------------------------------------------------------- schedules
+
+
+def _sched(name: String, device: String) raises -> Int:
+    """The old tests' tiny schedules: StepLR(0.1, step_size=3), ExponentialLR(0.1, gamma=0.9), the warmup three
+    (1e-3, warmup_steps=2, total_steps=10; ConstantLR without total_steps); device "" means None."""
+    var kw = Kw()
+    if name == "StepLR":
+        kw.put_float("base_lr", 0.1)
+        kw.put_int("step_size", 3)
+    elif name == "ExponentialLR":
+        kw.put_float("base_lr", 0.1)
+        kw.put_float("gamma", 0.9)
+    else:
+        kw.put_float("peak_lr", 1e-3)
+        kw.put_int("warmup_steps", 2)
+        if name != "ConstantLR":
+            kw.put_int("total_steps", 10)
+    if device.byte_length() > 0:
+        kw.put_text("device", device)
+    return pb_new(name, kw)
+
+
+def _lr_at(h: Int, t: Int) raises -> Float64:
+    return field_values(call0(h, String("lr_at"), kw_int("t", t)), String("lr"))[0]
+
+
+def check_schedules() raises:
+    """test_x_sequence_sched (1000, 999) and test_vdf_tail_d_device test_schedule_config_carries_device (988) and
+    test_schedule_from_config_without_device_and_with_a_bad_word (989)."""
+    # 1000: lr_at(t) is a float32 value; lr_values(4) == lr_at(1 .. 4)
+    var made = List[Int]()
+    try:
+        var sk = kw_float("base_lr", 0.1)
+        sk.put_int("step_size", 7)
+        sk.put_float("gamma", 0.5)
+        made.append(pb_new(String("StepLR"), sk))
+        var ek = kw_float("base_lr", 0.05)
+        ek.put_float("gamma", 0.9)
+        made.append(pb_new(String("ExponentialLR"), ek))
+        var ok = kw_float("max_lr", 0.2)
+        ok.put_int("total_steps", 40)
+        made.append(pb_new(String("OneCycleLR"), ok))
+        for i in range(3):  # small-loop(3 schedules)
+            var v = _lr_at(made[i], 3)
+            require(Float64(Float32(v)) == v, "lr_at(3) is not a float32 value")
+            var values = field_values(call0(made[i], String("lr_values"), kw_int("n", 4)), String("values"))
+            require(len(values) == 4, "lr_values(4) is not four values")
+            for t in range(4):  # small-loop(4 steps)
+                require(values[t] == _lr_at(made[i], t + 1), "lr_values differs from lr_at at " + String(t + 1))
+    finally:
+        free_all(made)
+    # 999: a schedule assigned to Adamax drives its learning rate: after 3 steps lr == ExponentialLR(1e-2, 0.5).lr_at(3)
+    var opt = opt_new(String("Adamax"), Kw())
+    var sched = 0
+    var ref_s = 0
+    try:
+        var arrays = _arr(List[Float32](length=4, fill=Float32(1.0)))
+        opt_bind(opt, arrays, List[Int]())
+        var ek = kw_float("base_lr", 1e-2)
+        ek.put_float("gamma", 0.5)
+        sched = pb_new(String("ExponentialLR"), ek)
+        ref_s = pb_new(String("ExponentialLR"), ek)
+        var set_kw = Kw()
+        put_handle(set_kw, "value", sched)
+        _ = call0(opt, String("set_lr_schedule"), set_kw)
+        for _ in range(3):  # small-loop(3 steps)
+            var g: List[List[Float32]] = [List[Float32](length=4, fill=Float32(1.0))]
+            _ = opt_step(opt, arrays, g, -1.0)
+        require(pb_attr(opt, String("lr"))[0] == _lr_at(ref_s, 3), "Adamax's lr is not the schedule's lr_at(3)")
+    finally:
+        var held: List[Int] = [opt, sched, ref_s]
+        free_all(held)
+    # 988 / 989: config() carries device; from_config of a config without device makes device None
+    var names: List[String] = ["ConstantLR", "WarmupLinearLR", "WarmupCosineLR"]
+    for i in range(3):  # small-loop(3 schedules)
+        for d in range(2):  # small-loop(None and this side)
+            var word = String("") if d == 0 else _side()
+            var h = _sched(names[i], word)
+            try:
+                var cfg = call0(h, String("config"), Kw())
+                var at = field_at(cfg, String("device"))
+                if d == 0:
+                    require(at < 0 or field_text(cfg, String("device")).byte_length() == 0,
+                            names[i] + ".config()['device'] is not None")
+                else:
+                    require(at >= 0 and field_text(cfg, String("device")) == word,
+                            names[i] + ".config()['device'] is not " + word)
+                # from_config(cfg without device): device None (cfg['device'] given is a PRODUCT GAP: module note)
+                var keys = List[String]()
+                var numbers = List[Float64]()
+                var texts = List[String]()
+                # None travels as the NONE NaN (training/schedule_schema.mojo module note); config() answers
+                # total_steps None as -1 or leaves it out (none_negative)
+                var none_nan = bitcast[DType.float64](SCHEMA_NONE_NAN_BITS)
+                var saw_total = False
+                for f in range(len(cfg)):  # small-loop(a config's six entries)
+                    if cfg[f].name == "device" or cfg[f].name.startswith("@"):
+                        continue
+                    keys.append(cfg[f].name.copy())
+                    if cfg[f].name == "kind":
+                        numbers.append(0.0)
+                        texts.append(field_text(cfg, String("kind")))
+                        continue
+                    var vals = f64s(cfg[f])
+                    var value = vals[0] if len(vals) > 0 else none_nan
+                    if cfg[f].name == "total_steps":
+                        saw_total = True
+                        if value < 0.0:
+                            value = none_nan
+                    numbers.append(value)
+                    texts.append(String(""))
+                if not saw_total:
+                    keys.append(String("total_steps"))
+                    numbers.append(none_nan)
+                    texts.append(String(""))
+                var fk = Kw()
+                fk.keys.append("cfg")
+                fk.values.append(dict_value(keys, numbers, texts))
+                var back = pb_new(names[i] + ".from_config", fk)
+                try:
+                    var bc = call0(back, String("config"), Kw())
+                    require(field_at(bc, String("device")) < 0 or field_text(bc, String("device")).byte_length() == 0,
+                            names[i] + ".from_config(cfg without device).device is not None")
+                    require(_lr_at(back, 3) == _lr_at(h, 3), names[i] + ".from_config(config()) is another schedule")
+                finally:
+                    pb_free(back)
+            finally:
+                pb_free(h)
+
+
+def check_schedule_devices() raises:
+    """test_vdf_sched_device (977 978 980) and test_vdf_tail_d_device (991 992)."""
+    var one = _arr(List[Float32](length=4, fill=Float32(1.0)))
+    var side = _side()
+    # 977: a 'cpu' schedule beside a 'gpu' SGD
+    var cpu_sched = 0
+    if not MEMBER_ROUTE_COLUMN_HOST:
+        cpu_sched = _sched(String("WarmupCosineLR"), String("cpu"))
+    try:
+        var kw = kw_text("device", "gpu")
+        if MEMBER_ROUTE_COLUMN_HOST:
+            refused_with(pb_new_refusal(String("SGD"), kw), _GPU_ABSENT, "SGD(device='gpu') on the CPU library")
+        else:
+            put_handle(kw, "lr_schedule", cpu_sched)
+            refused_with(_made_refusal(String("SGD"), kw, one),
+                         "mojolearn.SGD was given device='gpu' but its lr_schedule WarmupCosineLR " + _MISMATCH,
+                         "SGD(device='gpu', lr_schedule=<'cpu' schedule>)")
+    finally:
+        if cpu_sched != 0:
+            pb_free(cpu_sched)
+    # 978: (schedule side, SGD side), (schedule unnamed, SGD side), (schedule side, SGD unnamed) construct
+    for which in range(3):  # small-loop(3 pairings)
+        var sw = String("") if which == 1 else side
+        var ow = String("") if which == 2 else side
+        var sh = _sched(String("ConstantLR"), sw)
+        try:
+            var kw = Kw()
+            put_handle(kw, "lr_schedule", sh)
+            if ow.byte_length() > 0:
+                kw.put_text("device", ow)
+            accepted(_made_refusal(String("SGD"), kw, one), "SGD beside a same-side schedule (pairing "
+                     + String(which) + ")")
+        finally:
+            pb_free(sh)
+    # 980: set_params(lr_schedule=<'cpu' StepLR>) on a 'gpu' SGD / Adam / AdamW
+    var classes: List[String] = ["SGD", "Adam", "AdamW"]
+    for i in range(3):  # small-loop(3 classes)
+        if MEMBER_ROUTE_COLUMN_HOST:
+            refused_with(pb_new_refusal(classes[i], kw_text("device", "gpu")), _GPU_ABSENT,
+                         classes[i] + "(device='gpu') on the CPU library")
+            continue
+        var h = pb_new(classes[i], kw_text("device", "gpu"))
+        var sh = _sched(String("StepLR"), String("cpu"))
+        try:
+            var sk = Kw()
+            put_handle(sk, "lr_schedule", sh)
+            refused_with(pb_set_params_refusal(h, sk), "its lr_schedule StepLR " + _MISMATCH,
+                         classes[i] + ".set_params(lr_schedule=<'cpu' StepLR>)")
+        finally:
+            pb_free(sh)
+            pb_free(h)
+    # 991 / 992: the sequence optimizers
+    var seq: List[String] = ["RMSprop", "Adagrad", "Lion", "Adamax", "NAdam", "LAMB", "Adafactor"]
+    var w8 = _arr(_zeros(8))
+    for i in range(len(seq)):  # small-loop(7 optimizers)
+        if MEMBER_ROUTE_COLUMN_HOST:
+            refused_with(pb_new_refusal(seq[i], kw_text("device", "gpu")), _GPU_ABSENT,
+                         seq[i] + "(device='gpu') on the CPU library")
+        else:
+            var g = pb_new(seq[i], kw_text("device", "gpu"))
+            var cs = _sched(String("StepLR"), String("cpu"))
+            try:
+                opt_bind(g, w8, List[Int]())
+                var sk = Kw()
+                put_handle(sk, "value", cs)
+                refused_with(call0_refusal(g, String("set_lr_schedule"), sk),
+                             "mojolearn." + seq[i] + " was given device='gpu' but its lr_schedule StepLR " + _MISMATCH,
+                             seq[i] + ".lr_schedule = <'cpu' StepLR>")
+                var kept = attr_or_empty(g, String("lr_schedule"))
+                require(len(kept) == 0 or kept[0] == 0.0, seq[i] + ".lr_schedule is not None after the refusal")
+            finally:
+                pb_free(cs)
+                pb_free(g)
+        # 992: the same side and an unnamed schedule are taken; an unnamed optimizer takes a sided one, then None
+        var o = pb_new(seq[i], kw_text("device", side))
+        var u = pb_new(seq[i], Kw())
+        var e1 = _sched(String("ExponentialLR"), side)
+        var e2 = _sched(String("ExponentialLR"), String(""))
+        var e3 = _sched(String("StepLR"), side)
+        try:
+            opt_bind(o, w8, List[Int]())
+            opt_bind(u, w8, List[Int]())
+            var k1 = Kw()
+            put_handle(k1, "value", e1)
+            accepted(call0_refusal(o, String("set_lr_schedule"), k1), seq[i] + " takes a same-side schedule")
+            var k2 = Kw()
+            put_handle(k2, "value", e2)
+            accepted(call0_refusal(o, String("set_lr_schedule"), k2), seq[i] + " takes an unnamed schedule")
+            var k3 = Kw()
+            put_handle(k3, "value", e3)
+            accepted(call0_refusal(u, String("set_lr_schedule"), k3), "an unnamed " + seq[i] + " takes a sided schedule")
+            var k4 = Kw()
+            k4.put_none("value")
+            accepted(call0_refusal(u, String("set_lr_schedule"), k4), "del " + seq[i] + ".lr_schedule")
+            var kept = attr_or_empty(u, String("lr_schedule"))
+            require(len(kept) == 0 or kept[0] == 0.0, seq[i] + ".lr_schedule is not None after del")
+        finally:
+            var held: List[Int] = [o, u, e1, e2, e3]
+            free_all(held)
+
+
+def _run(mut failures: Failures, name: String, which: Int):
+    failures.ran += 1
+    try:
+        if which == 0:
+            check_session_groups()
+        elif which == 1:
+            check_session_optimizer()
+        elif which == 2:
+            check_training_groups()
+        elif which == 3:
+            check_sequential_groups()
+        elif which == 4:
+            check_adam_sgd()
+        elif which == 5:
+            check_clip_loss()
+        elif which == 6:
+            check_refusals()
+        elif which == 7:
+            check_schedules()
+        else:
+            check_schedule_devices()
+    except error:
+        failures.note(name, error)
+
+
+def run_checks() raises:
+    var failures = Failures()
+    var names: List[String] = ["session_groups", "session_optimizer", "training_groups", "sequential_groups",
+                               "adam_sgd", "clip_loss", "refusals", "schedules", "schedule_devices"]
+    for k in range(len(names)):  # small-loop(9 checks)
+        _run(failures, names[k], k)
+    failures.raise_if_any(String("parity_c optim"))
