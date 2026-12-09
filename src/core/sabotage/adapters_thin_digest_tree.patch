@@ -1,0 +1,12 @@
+diff --git a/core/member_param_tree.mojo b/core/member_param_tree.mojo
+--- a/core/member_param_tree.mojo
++++ b/core/member_param_tree.mojo
+@@ -322,7 +322,7 @@
+         if kind == SCHEMA_VALUE_NONE:
+             out.append(UInt8(78))  # N
+         elif kind == SCHEMA_VALUE_BOOL:
+-            out.append(UInt8(84) if value.numbers[j] != 0.0 else UInt8(70))  # T / F
++            out.append(UInt8(70) if value.numbers[j] != 0.0 else UInt8(84))  # SABOTAGE faults-adapters-thin-digest-tree (lane adapters-thin, 2026-12-09): a bool written as its opposite (both columns)
+         elif kind == SCHEMA_VALUE_INT:
+             _put_text(out, "i" + String(Int(tree_word(value, j))) + ";")
+         elif kind == TREE_BIGINT:

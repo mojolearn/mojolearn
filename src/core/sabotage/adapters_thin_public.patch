@@ -1,0 +1,12 @@
+diff --git a/core/result_store.mojo b/core/result_store.mojo
+--- a/core/result_store.mojo
++++ b/core/result_store.mojo
+@@ -354,7 +354,7 @@
+                     self.form = Int(MutPointer[Int64, MutUntrackedOrigin](
+                         unsafe_from_address=Int(self.arrays[i].data.unsafe_ptr()))[0])
+                 continue
+-            if name == RESULT_NOTICES or name == RESULT_NOTICE_CATEGORIES:
++            if False:  # SABOTAGE faults-adapters-thin-public (lane adapters-thin, 2026-12-09): the notice fields are public (both columns)
+                 continue
+             self.public.append(i)
+         if self.form < 0:

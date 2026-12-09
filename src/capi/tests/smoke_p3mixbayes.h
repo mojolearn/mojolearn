@@ -769,8 +769,9 @@ static void p3mb_mcmc_case(void) {
     OK(mojolearn_result_count(result, &count));
     CHECK(count == 7, "MCMC.summary of one site: %lld fields", (long long)count);
     double col[2];
-    static const char *const columns[7] = {"x__mean", "x__sd", "x__mcse_mean", "x__mcse_sd", "x__ess_bulk", "x__ess_tail",
-                                           "x__r_hat"};
+    /* lane adapters-thin (row 10): the dict of dicts by DOTTED names, the RESULT's one nesting grammar (was "x__mean") */
+    static const char *const columns[7] = {"x.mean", "x.sd", "x.mcse_mean", "x.mcse_sd", "x.ess_bulk", "x.ess_tail",
+                                           "x.r_hat"};
     for (int k = 0; k < 7; k++) {
         OK(mojolearn_result_get(result, columns[k], col, (int64_t)sizeof col, MOJOLEARN_DTYPE_F64, &rows, &cols, &dtype));
         CHECK(rows * (cols > 0 ? cols : 1) == 2 && isfinite(col[0]) && isfinite(col[1]), "MCMC.summary %s", columns[k]);

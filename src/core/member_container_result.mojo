@@ -96,6 +96,22 @@ def _texts_of(attr: SchemaAttributeRead) raises -> List[String]:
     return out^
 
 
+@always_inline
+def container_row_width(declared: Int, rank: Int, cols: Int) -> Int:
+    """THE ROWS' WIDTH of a "container_rows" read (module note): the stated "width", else a rank-2 read's columns, else
+    2 (a rank-1 read of pairs). Python's `_contain` rule, the one every adapter now reads."""
+    if declared > 0:
+        return declared
+    if rank == 2 and cols > 0:
+        return cols
+    return 2
+
+
+def container_item(var name: String, x: Float64, exact: Int64, integral: Bool, item_type: Int) -> ResultArray:
+    """One item in its stated type (module note; the native check reads it)."""
+    return _item(name^, x, exact, integral, item_type)
+
+
 def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
                             which: Int) raises -> List[ResultArray]:
     """The RESULT fields of container attribute `which` of the fitted `state` (module note). Once per read."""
@@ -104,7 +120,7 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
     if a.container == SCHEMA_CONTAINER_CSR:
         return _csr(plan, record, state, e, which)
     var attr = schema_attribute_read(plan, record, state, e, which)
-    if attr.none:
+    if attr.none or attr.dtype == MEMBER_NONE:
         out.append(ResultArray(a.name.copy(), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
         return out^
     var types = a.item_types.copy()
@@ -136,9 +152,7 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
         else:
             nesting.as_list(String(""), n)
     else:
-        var width = a.container_width
-        if width <= 0:
-            width = attr.cols if schema_attribute_rank(record, a) == 2 and attr.cols > 0 else 2
+        var width = container_row_width(a.container_width, schema_attribute_rank(record, a), attr.cols)
         if n % width != 0:
             raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " holds " + String(n)
                 + " values, not rows of " + String(width))

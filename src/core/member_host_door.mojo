@@ -2606,7 +2606,7 @@ def member_host_list_sizes(plan: MemberPlan, record: MemberSchemaRecord, state: 
         return out^
     ref e = schema_estimator_ref(record.index)[]
     var attr = schema_attribute_read(plan, record, state, e, attribute)
-    if attr.none:
+    if attr.none or attr.dtype == MEMBER_NONE:  # (a member's None block: a k-NN classifier fitted on one output)
         return out^
     var n = attr.rows * max(attr.cols, 1)
     if n <= 0:

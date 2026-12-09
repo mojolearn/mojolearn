@@ -1,0 +1,12 @@
+diff --git a/core/member_container_result.mojo b/core/member_container_result.mojo
+--- a/core/member_container_result.mojo
++++ b/core/member_container_result.mojo
+@@ -102,7 +102,7 @@
+     2 (a rank-1 read of pairs). Python's `_contain` rule, the one every adapter now reads."""
+     if declared > 0:
+         return declared
+-    if rank == 2 and cols > 0:
++    if False:  # SABOTAGE faults-adapters-thin-rows-width (lane adapters-thin, 2026-12-09): a matrix read in pairs (both columns)
+         return cols
+     return 2
+ 
