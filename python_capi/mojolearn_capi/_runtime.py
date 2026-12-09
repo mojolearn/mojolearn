@@ -2847,7 +2847,12 @@ def _nest_flat(fields):
         for p in (path.split(".") if path else ()):  # driver-loop: over the path's segments
             parent, key = node, (int(p) if p.isdigit() else p)
             node = node.get(key, {}) if isinstance(node, dict) else node[key]
-        items = [node.get(i, {}) if isinstance(node, dict) else node[i] for i in range(int(count))]
+        if not isinstance(node, dict) and hasattr(node, "tolist"):
+            # a LEAF (an array field listed as a list / tuple): its elements as Python numbers, as the grammar states
+            # (lane thin6-core: was numpy scalars; Python's own tuple / list of ints / floats, the old `_contain`'s)
+            items = node.reshape(-1).tolist()[:int(count)] if hasattr(node, "reshape") else node.tolist()[:int(count)]
+        else:
+            items = [node.get(i, {}) if isinstance(node, dict) else node[i] for i in range(int(count))]
         made = tuple(items) if int(form) == _W["NESTING_TUPLE"] else items
         if parent is None:
             out = made
@@ -4066,35 +4071,20 @@ def _tree_lists(v):
     return v
 
 
-def _contain(value, container, item_types=(), rows=False, keys=None):
-    """THE CONTAINER the plan decided (tools/ops/adapter_templates/plan.py `container_of`; lane parity-wiring): the
-    core's read as Python's tuple / list of scalars in `item_types` (cycled; empty: as read), one per row with `rows`,
-    or a dict over `keys` (the values of another read) of the read's items. None stays None. Layout only: each element
-    converted to its stated Python type, nothing computed."""
+def _keyed_states(value, keys, item_types=()):
+    """GLUE (plan.keyed_states: SurvivalX's fitters_ by causes_): Python's dict of two core reads, the states keyed by
+    the values of another read, each key in its stated Python type (`item_types` cycled: int(cause)). None stays None.
+    Lane thin6-core (item 1): was `_contain`'s "dict" form; its tuple / list / rows forms are the core's
+    (core/function_call.mojo `_contain_outputs`, core/member_container_result.mojo), so they are deleted here."""
     if value is None:
         return None
-    if container == "dict":
-        # (item_types type the KEYS here: fitters_ keyed by int(cause))
-        return dict(zip(_contain(keys, "list", item_types) if keys is not None else (), list(value)))
+    if keys is None:
+        return {}
     casts = [_ITEM_TYPES[t] for t in item_types]
-    make = tuple if container == "tuple" else list
-
-    def one(seq):
-        if casts:
-            return make(casts[k % len(casts)](v) for k, v in enumerate(seq))
-        return make(v.item() if hasattr(v, "item") else v for v in seq)
-
-    if hasattr(value, "tolist") and getattr(value, "ndim", 1) == 0:
-        value = [value]
-    if rows:
-        if getattr(value, "ndim", 2) == 1 and hasattr(value, "reshape"):
-            value = value.reshape(-1, 2)  # a flat output of pairs (split_descriptor's fold_sizes: n_train, n_test)
-        return [one(row) for row in value]
-    if hasattr(value, "ravel") and not isinstance(value, (list, tuple)):
-        value = value.ravel()
-    if not hasattr(value, "__iter__") or isinstance(value, (str, bytes)):
-        value = [value]
-    return one(value)
+    ks = keys.ravel().tolist() if hasattr(keys, "ravel") else list(keys)
+    if casts:
+        ks = [casts[k % len(casts)](v) for k, v in enumerate(ks)]
+    return dict(zip(ks, list(value)))
 
 
 # (Deleted, audit runtime-decisions: a first `_field`, shadowed at import by the `_field` defined later in this module,
@@ -4232,7 +4222,7 @@ class _Contained:
             shaped = _contain_more(value, self.container, self.item_types, self.item_keys, keys)
         # (Deleted, lane thin4-core D1 e: "records", "named", "ragged" and "rows_tuple" are the core's nested RESULT)
         else:
-            shaped = _contain(value, self.container, self.item_types, self.rows, keys)
+            shaped = _keyed_states(value, keys, self.item_types)  # the only other wrap: a "dict" of states
         if obj.__dict__.get(self.name) is value:
             obj.__dict__[self.name] = shaped
         return shaped
@@ -6481,8 +6471,8 @@ class _Function:
                  "follows",
                  # adapters4 (genfix4 G4-1): the outputs that are one RESULT field per key (read_h5ad's elements)
                  "by_key",
-                 # lane parity-wiring: the outputs' containers (plan.container_of), the RESULT's Python form
-                 "containers", "python_result",
+                 # lane thin6-core (item 1; was "containers"): the outputs the core answers nested, the RESULT's form
+                 "nested_outputs", "python_result",
                  # lane wiring-core: the outputs' Python forms (`forms`) and the function's (`fn_forms`)
                  "forms", "fn_forms",
                  # lane adapters-thin: the outputs the core cuts another by and leaves out of the RESULT
@@ -6490,7 +6480,7 @@ class _Function:
 
     def __init__(self, path, types, result_object=False, json_outputs=(), dtypes=None, lists=None,
                  list_outputs=None, sparse_outputs=(), star=None, result_class=None, texts=None, json_text=(),
-                 states=None, ints_exact=(), follows=None, by_key=(), containers=None, python_result=None,
+                 states=None, ints_exact=(), follows=None, by_key=(), nested_outputs=(), python_result=None,
                  forms=None, fn_forms=None, sizes_outputs=()):
         """ABI 11 (lane W2-GEN): `dtypes` {array: its manifest dtype names} (the dtypes passed by pointer as they are;
         an array not named takes the four core reals); `lists` {array: "list" | "named"} (an ARRAY LIST: the caller
@@ -6523,8 +6513,10 @@ class _Function:
         self.follows = dict(follows or {})
         self.by_key = frozenset(by_key)
         self.states = dict(states or {})
-        # lane parity-wiring (plan.container_of): {output: (container, item types, rows, split_by, split_minus)}
-        self.containers = dict(containers or {})
+        # lane thin6-core (item 1; was `containers`, wrapped by `_contain`): the outputs the core answers as a nested
+        # value of their own (a tuple / list, rows, a split output's tuple parts, a mapping by name: manifest
+        # "core_nested", core/function_call.mojo `_contain_outputs`), read by the one nested reader; never given a dst
+        self.nested_outputs = frozenset(nested_outputs)
         self.python_result = python_result  # "dict" | "namespace" | None (the manifest's "python_result")
         # lane wiring-core (manifest only, layout): {output: {"split_ends", "state_family", "python_in",
         # "python_fields", "none_when_result", "result_word", "optional", "given_param", "text"}}; and the function's
@@ -6567,6 +6559,7 @@ class _Function:
         # state or by-key form), decided once here (was five set lookups per output on every call)
         self.plain = tuple(n not in self.json_outputs and n not in self.list_outputs and n not in self.sparse_outputs
                            and n not in self.states and n not in self.by_key and n not in self.sizes_outputs
+                           and n not in self.nested_outputs  # (lane thin6-core: the core nests it in the RESULT)
                            for n in names)
         if self.result_object and names:
             # the Python function returns one result object: its outputs as attributes (made once here)
@@ -6835,6 +6828,10 @@ def _function_call(f, arrays, values, outs=()):
                     # every RESULT field no other output names, as {name: value} in the RESULT's order
                     outputs[k] = {name: _result_field(result.value, name) for name in _result_names(result.value)
                                   if name not in f.out_names} if result.value else {}
+                elif f.out_names[k] in f.nested_outputs and result.value:
+                    # lane thin6-core (item 1): the core's nested value of this output (a tuple / list of numbers,
+                    # its rows, a tuple of tuples, a dict by name): the one nested reader, by the output's name
+                    outputs[k] = _nested_output(result.value, f.out_names[k])
                 elif f.out_names[k] in f.list_outputs and result.value:
                     # ABI 11: a "list" / "per_item" output: its fields "<prefix><i>" (or a named item's name) in order
                     outputs[k] = _list_fields(result.value, f.list_outputs[f.out_names[k]])
@@ -6892,18 +6889,8 @@ def _function_call(f, arrays, values, outs=()):
                 # (a scalar I64 flag, has_fused / is_packed: parity-main G14 W3; a U8 output's "bool" is `texts`')
                 outputs[k] = bool(outputs[k].reshape(-1)[0] if hasattr(outputs[k], "reshape") else outputs[k])
     names = f.out_names
-    if f.containers:
-        # lane parity-wiring (plan.output_container): an output presented as a tuple / list of scalars
-        by = {names[k]: k for k in range(no)}
-        for name, (container, itypes, rows) in f.containers.items():
-            k = by.get(name)
-            if k is not None and outputs[k] is not None:
-                outputs[k] = _contain(outputs[k], container, itypes, rows)
-    for k in range(no):
-        if outputs[k] is not None and f.forms.get(names[k], {}).get("python_nested") == "tuple":
-            # lane wiring-core (G05 W3): Python's tuple of tuples of ints (butina_clustering's clusters), of the list the
-            # core cut (lane adapters-thin: the cut is the core's, `list_outputs`)
-            outputs[k] = tuple(tuple(int(x) for x in part) for part in outputs[k])
+    # (Deleted, lane thin6-core item 1: the `containers` wrap by `_contain` and the "python_nested" tuple of tuples;
+    # the core answers both nested, core/function_call.mojo `_contain_outputs`, read above by `_nested_output`)
     if f.sizes_outputs:
         # lane adapters-thin: the sizes outputs the core cut by are no part of the answer (they were the layout)
         keep = [k for k in range(no) if names[k] not in f.sizes_outputs]
@@ -6933,8 +6920,7 @@ def _function_call(f, arrays, values, outs=()):
                 w = outputs[by[word]]
                 if w is not None and _ints_of(w)[:1] == [int(form["none_when_result"])]:
                     outputs[k] = None
-            if form.get("python_fields") and outputs[k] is not None:
-                outputs[k] = {n: float(x) for n, x in zip(form["python_fields"], _ints_of(outputs[k], float))}
+            # (Deleted, lane thin6-core item 1: the "python_fields" dict; the core answers the mapping by name)
             nt = form.get("python_namedtuple")
             if nt and outputs[k] is not None:
                 # (lane old-python-core) a fixed-length output as Python's named tuple of floats (scipy's
@@ -7259,6 +7245,20 @@ def _result_int64s(result, key):
         if rc:
             _raise("result_get", rc)
     return rank.value, list(buf[:n])
+
+
+def _nested_output(result, name):
+    """THE ONE NESTED READER for one output of a function's RESULT (lane thin6-core, item 1): its field "<name>" or its
+    fields "<name>.<...>" with the core's "@nesting" words, as `_nest_flat` lays them out (a tuple / list leaf its
+    Python numbers, a mapping a dict). Only this output's fields are read. Layout only."""
+    count = _result_form(result)
+    head = name + "."
+    fields = {n: _result_field(result, n) for n in _result_names(result, count[1]) if n == name or n.startswith(head)}
+    if count[2]:
+        for n in ("@nesting", "@nesting_forms", "@nesting_counts"):
+            fields[n] = _result_field(result, n)
+    made = _nest_flat(fields)
+    return made.get(name) if isinstance(made, dict) else made
 
 
 def _list_fields(result, prefix):

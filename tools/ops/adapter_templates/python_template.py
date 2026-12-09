@@ -92,8 +92,10 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
              "setitem": "__setitem__"}
 # lane wiring-core: a function output's manifest-only Python forms (tools/ops/gen_function_schema.py OUTPUT_KEYS), read
 # by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
-FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "python_fields", "none_when_result",
-                         "result_word", "optional", "given_param", "handle_family", "text", "python_nested",
+# (lane thin6-core, item 1: "python_fields" and "python_nested" left this list: the core answers both nested,
+# core/function_call.mojo `_contain_outputs`, read by `nested_outputs`)
+FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "none_when_result",
+                         "result_word", "optional", "given_param", "handle_family", "text",
                          "python_namedtuple")
 FUNCTION_FORMS = ("python_zip", "python_bunch")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
@@ -2470,7 +2472,7 @@ def estimators_py(plans):
             "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
-            "                       _held_of, _Contained, _contain,",
+            "                       _held_of, _Contained,",  # (lane thin6-core: `_contain` deleted, the core's)
             # lane wiring-core: a method's Python answer forms (lane thin4-core D1 a / f: the rank forms and `_shaped`
             # are the core's)
             "                       _answer_form, _kw_given,",
@@ -2801,8 +2803,11 @@ def function_lines(f, def_name=None):
         # lane thin5-core (D3; was the `_per_key` wrapper): a dict of arrays goes as named items, the core loops the keys
         lists[dd["array"]] = "per_key"
     list_outputs = {}
+    # lane thin6-core (item 1): the outputs the core answers as a nested value of their own (a container, a split
+    # output's tuple parts, a mapping by name: manifest "core_nested"), read by the one nested reader by name, no dst
+    nested_outputs = tuple(o["name"] for o in f["outputs"] if o.get("core_nested"))
     for o in f["outputs"]:
-        if o["fields_by_key"]:
+        if o["fields_by_key"] or o.get("core_nested"):
             continue  # adapters4 (genfix4 G4-1): one field per key, never a "<prefix><i>" list (`by_key` below)
         if o.get("nested"):
             # lane adapters-thin (rows 2, 20; plan output "nested"): a per-item, list or split_by output arrives as the
@@ -2855,13 +2860,10 @@ def function_lines(f, def_name=None):
     if f["by_key_outputs"]:
         # adapters4 (genfix4 G4-1): an output that is one RESULT field per key (read_h5ad's elements), a dict
         extra.append("by_key=%s" % py_value(tuple(f["by_key_outputs"])))
-    containers = {o["name"]: (o["container_form"]["container"], tuple(o["container_form"]["item_types"]),
-                              o["container_form"]["rows"])
-                  for o in f["outputs"] if o.get("container_form")}
-    if containers:
-        # lane parity-wiring (plan.output_container): an output presented as a tuple / list of scalars (the cut by a
-        # lengths output is the core's since lane adapters-thin: `list_outputs`)
-        extra.append("containers=%s" % py_value(containers))
+    if nested_outputs:
+        # lane thin6-core (item 1; was `containers=`, the runtime's `_contain`, and the forms python_nested /
+        # python_fields): the core's nested answer of each such output
+        extra.append("nested_outputs=%s" % py_value(nested_outputs))
     if f.get("python_result") in ("dict", "namespace"):
         # lane parity-wiring: the RESULT as Python's dict / SimpleNamespace of its fields
         extra.append("python_result=%r" % f["python_result"])

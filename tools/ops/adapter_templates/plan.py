@@ -711,24 +711,23 @@ def core_nested(x):
     """True for an ATTRIBUTE the CORE answers as a nested RESULT (THE CORE FORMS above): a container attribute
     ("container" in CORE_CONTAINERS, not a state attribute: mojolearn_estimator_attribute_form answers
     MOJOLEARN_PRESENT_RESULT and mojolearn_estimator_result reads it); for an output plan (it carries "split_by" / "list"
-    / "per_item"): a function output cut by its sizes output or a list output (`output_plan` "nested"). The adapter
-    reads it with its one nested RESULT reader; nothing else. A method or function output's container is not the
-    core's this wave (`output_container`)."""
-    if x.get("split_by") or x.get("list") or x.get("per_item"):
+    / "per_item"): a function output cut by its sizes output or a list output (`output_plan` "nested"), and (lane
+    thin6-core, item 1) a function output the manifest marks "core_nested" (a tuple / list container, its rows, a split
+    output's tuple parts, a fixed-length output's mapping: core/function_call.mojo `_contain_outputs`). The adapter
+    reads it with its one nested RESULT reader; nothing else."""
+    if x.get("split_by") or x.get("list") or x.get("per_item") or x.get("core_nested"):
         return True
     return x.get("container") in CORE_CONTAINERS and not x.get("state")
 
 
 def output_container(o):
-    """The container an adapter still presents a FUNCTION OUTPUT in (THE CORE FORMS: the core nests container
-    ATTRIBUTES, split / list function outputs and, lane thin5-core D3, a METHOD output's container: `method_plan` turns
-    it into "nested"; a function output's container kept in the caller's form (model_selection's fold_sizes rows,
-    causal's band tuple: open decision 5 for Julia / R) stays the adapter's wrap), or None: {"container": "tuple" | "list" | "dict",
-    "item_types": [type names] (empty: as read), "rows": one container per row}."""
-    c = o.get("container")
-    if c not in ("tuple", "list", "dict") or o.get("split_by") or o.get("list") or o.get("per_item"):
-        return None
-    return {"container": c, "item_types": list(o.get("item_types") or []), "rows": bool(o.get("container_rows"))}
+    """Always None (lane thin6-core, item 1; decided item 2: the core's container everywhere). An attribute's,
+    a method output's (lane thin5-core D3) and now a FUNCTION output's container (causal's band tuple,
+    model_selection's fold_sizes rows) are the core's: the manifest marks the output "core_nested" and every adapter
+    reads it nested by name (`output_plan` "nested"). Kept, answering None, only until the language lanes delete their
+    last callers (thin6-core RESULT "FOR THE LANGUAGE LANES"); a template that still reads a container from here
+    wraps nothing."""
+    return None
 
 
 def keyed_states(a):
@@ -948,10 +947,12 @@ def output_plan(o):
         "item_list": bool(o.get("list") or o.get("per_item")) and not fields_by_key(o),
         # lane adapters-thin (THE CORE FORMS): the core answers this output nested in the RESULT (a "split_by" cut, a
         # list, a container kept in the RESULT): the adapter's one nested reader, by the output's name
-        "nested": bool(o.get("split_by") or o.get("list") or o.get("per_item")) and not fields_by_key(o),
-        # the container the adapter still presents this output in (`output_container`: a method output's, a function
-        # output's kept form), or None
-        "container_form": output_container(o),
+        # (lane thin6-core, item 1: and "core_nested", a function output's container / tuple parts / mapping by name,
+        # core/function_call.mojo `_contain_outputs`: no dst is given for it)
+        "nested": bool(o.get("split_by") or o.get("list") or o.get("per_item") or o.get("core_nested"))
+        and not fields_by_key(o),
+        # (lane thin6-core: no container is the adapter's any more; None, kept for the language lanes' last readers)
+        "container_form": None,
         # lane adapters-thin: the output a "split_by" output is cut by, which the core uses and leaves out of the RESULT
         # (no adapter offers it: `sizes_outputs` of the function plan), or None
         "split_by": o.get("split_by") if isinstance(o.get("split_by"), str) else None,
@@ -1027,12 +1028,12 @@ def method_plan(m):
               for i in m.get("inputs") or []]
     arrays = [array_plan(a) for a in m.get("arrays") or []]
     outputs = [output_plan(o) for o in m.get("outputs") or []]
-    for o in outputs:
-        if o["container_form"] is not None:
+    for o, raw in zip(outputs, m.get("outputs") or []):
+        if raw.get("container") in ("tuple", "list", "dict") and not (raw.get("split_by") or raw.get("list")
+                                                                      or raw.get("per_item")):
             # lane thin5-core (D3; was every adapter's wrap: python_capi `_contain`): a METHOD output's tuple / list is
             # the core's (core/member_container_result.mojo `member_result_container`: fields "<output>.<i>", the
             # output a TUPLE / LIST in "@nesting"), read by the adapter's one nested reader by the output's name
-            o["container_form"] = None
             o["nested"] = True
     positional = list(m.get("positional") or [])
     python_positional = positional_keywords(m)

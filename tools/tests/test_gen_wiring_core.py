@@ -54,9 +54,10 @@ def test_g18_w1_none_when_result_and_g18_w5_fields():
     text = functions_text(function(outputs=[
         {"name": "rate", "kind": "scalar", "none_when_result": 0, "result_word": "has"},
         {"name": "has", "kind": "scalar"},
-        {"name": "tests", "kind": "array", "python_fields": ["n", "mean"]}]))
+        {"name": "tests", "kind": "array", "python_fields": ["n", "mean"], "core_nested": True}]))
     assert "'none_when_result': 0" in text and "'result_word': 'has'" in text
-    assert "'python_fields': ['n', 'mean']" in text
+    # (lane thin6-core, item 1: the mapping by name is the core's; the output is read nested, no Python form)
+    assert "'python_fields'" not in text and "nested_outputs=('tests',)" in text
 
 
 def test_g14_w3_scalar_bool_is_a_form_not_a_text():
