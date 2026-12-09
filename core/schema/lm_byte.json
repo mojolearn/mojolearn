@@ -257,13 +257,13 @@
            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
            "stage": "call", "value": "str", "doc": "Destination file."}],
          "outputs": [{"name": "result", "kind": "none"}],
-         "note": "The JSON checkpoint (2 MiB bound), written atomically (training/byte_lm_checkpoint_codec.mojo `byte_json_checkpoint_bytes`, core/byte_checkpoint_native_run.mojo `byte_file_write`); the same bytes as mojolearn_model_save."},
+         "note": "The JSON checkpoint (2 MiB bound), written atomically (training/byte_lm_checkpoint_codec.mojo `byte_json_checkpoint_bytes`, training/byte_checkpoint_native_run.mojo `byte_file_write`); the same bytes as mojolearn_model_save."},
         {"name": "export_checkpoint_binary", "op": "PREDICT", "query": 13, "admit": "training/byte_lm_member.mojo byte_lm_member_v2",
          "params": [{"name": "path", "type": "ignored", "path": "write", "required": true, "default": null,
            "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"],
            "stage": "call", "value": "str", "doc": "Destination file."}],
          "outputs": [{"name": "sha256", "kind": "data", "dtype": "U8", "text": "utf8", "doc": "The file's SHA-256."}],
-         "note": "The streamed binary archive (mojolearn.byte-lm-stream.v1) for models of any size, written atomically (core/byte_checkpoint_native_run.mojo `byte_checkpoint_write`)."}
+         "note": "The streamed binary archive (mojolearn.byte-lm-stream.v1) for models of any size, written atomically (training/byte_checkpoint_native_run.mojo `byte_checkpoint_write`)."}
       ],
       "attributes": [
         {"name": "step_", "block": "SCALARS", "at": 0, "as": "I64", "shape": "scalar", "dtype": "F64", "doc": "Number of completed training steps."},

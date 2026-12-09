@@ -1,6 +1,6 @@
 {
   "module": "parallel_gaussian_process",
-  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_gaussian_process.py __all__; the old door bindings/parallel_shard_native_door.mojo `_gpc_admit` :529, `_fit_gpc` :554, `_predict_gpc` :609 and their typed rules core/parallel_shard_native_run.mojo (gpc_*). ONE typed entry: core/parallel_fn_entry.mojo (ops 10, 11), routed by core/function_rows_p1b.mojo. The fit is the member's own one-vs-rest fit under the device plan bound to the tuple; the prediction's row blocks go to the devices, each answered by its own fitted copy.",
+  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_gaussian_process.py __all__; the old door bindings/parallel_shard_native_door.mojo `_gpc_admit` :529, `_fit_gpc` :554, `_predict_gpc` :609 and their typed rules parallel/parallel_shard_native_run.mojo (gpc_*). ONE typed entry: parallel/parallel_fn_entry.mojo (ops 10, 11), routed by parallel/function_rows_p1b.mojo. The fit is the member's own one-vs-rest fit under the device plan bound to the tuple; the prediction's row blocks go to the devices, each answered by its own fitted copy.",
   "functions": [
     {
       "name": "fit_gaussian_process_classifier", "python": "bindings/mojolearn/parallel_gaussian_process.py fit_gaussian_process_classifier",

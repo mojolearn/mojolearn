@@ -477,7 +477,7 @@
                     {"name": "timeout", "type": "ignored", "default": 120.0, "keyword_only": true, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "float", "doc": "Seconds one network wait may take."}],
          "outputs": [],
          "doc": "Train across processes: join a cross_vendor.Coordinator's group as a Worker owning these logical shards. Every later fit minibatch is one Coordinator round; the shards' gradients are summed in logical order, so the group's result is the one-process result.",
-         "note": "lane dist-train: autograd/owned_program_member.mojo _join, autograd/distributed_join.mojo. lane driver-gaps: speaks mojolearn.cross-vendor.v2 (PROTOCOL_V2, core/cross_vendor_native_run.mojo CROSS_PROTOCOL_V2): a group of one version; a mixed or older peer is refused at admission in words; two-output programs train joined; the loss curve folds every shard of the group (autograd/distributed_join.mojo THE WHOLE-GROUP FOLD)."},
+         "note": "lane dist-train: autograd/owned_program_member.mojo _join, autograd/distributed_join.mojo. lane driver-gaps: speaks mojolearn.cross-vendor.v2 (PROTOCOL_V2, training/cross_vendor_native_run.mojo CROSS_PROTOCOL_V2): a group of one version; a mixed or older peer is refused at admission in words; two-output programs train joined; the loss curve folds every shard of the group (autograd/distributed_join.mojo THE WHOLE-GROUP FOLD)."},
         {"name": "leave", "op": "PREDICT", "query": 2208, "admit": "autograd/session_member.mojo session_member_v2", "params": [],
          "outputs": [{"name": "rounds", "kind": "int", "doc": "The Coordinator rounds taken."}],
          "doc": "End the membership after the Coordinator's last round."},

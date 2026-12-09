@@ -2,7 +2,7 @@
   "family": "XDECOMP",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "bindings/mojolearn/_decomp_ipca.py, _decomp_owner.py, _decomp_dl.py, _decomp_mcd.py, _decomp_manifold.py, _decomp_als.py (each class's __init__); the public doors of bindings/member_xdecomp_boundary_door.mojo: ipca_public_fit :4256, nmf_public_fit_transform :3249 (bindings/nmf_native_door.mojo `_validate` / `_beta` / `_seed`), rp_public_fit :2525 (`_rp_words` :301), ica_public_fit :2835 (`_ica_words` :412), fa_public_fit :3027 (`_fa_options` :1161, `_fa_words` :1170), dl_public_fit :4559 (bindings/dict_learning_native_unpack.mojo `_check_algos`, `_dict_words`, DL_CALLBACK_WORDS; `_dl_coding_words` :4457 at each query), coder_public_fit :4847 (`_coder_dictionary`), mcd_public_fit :3569 (bindings/mcd_native_door.mojo contamination), lda_public_fit :3917 (bindings/lda_native_door.mojo `_init_fields`, `_batch_size`; `_lda_words` :3776), iso_public_fit :5375 / lle_public_fit :5172 / mds_public_fit :5698 / cmds_public_fit :5616 (bindings/mani_decomp_native_door.mojo `mani_iso_plan`, `mani_lle_plan`, `_mani_metric_spec`, `_mani_eigen_solver`, `_mani_seed`), als_public_fit :5891; integers and floats are Python's int() / float() (bindings/decomp_owner_common_unpack.mojo, bindings/decomp_kit_native_door.mojo `decomp_int` / `decomp_float`; seeds `decomp_seed` / `decomp_seed_word`: None 0, a non-int or a bool refused, int & 0xFFFFFFFF); core/xdecomp_member.mojo (the NEW words of every kind, its fit's data-dependent refusals on every path)",
+  "source": "bindings/mojolearn/_decomp_ipca.py, _decomp_owner.py, _decomp_dl.py, _decomp_mcd.py, _decomp_manifold.py, _decomp_als.py (each class's __init__); the public doors of bindings/member_xdecomp_boundary_door.mojo: ipca_public_fit :4256, nmf_public_fit_transform :3249 (bindings/nmf_native_door.mojo `_validate` / `_beta` / `_seed`), rp_public_fit :2525 (`_rp_words` :301), ica_public_fit :2835 (`_ica_words` :412), fa_public_fit :3027 (`_fa_options` :1161, `_fa_words` :1170), dl_public_fit :4559 (bindings/dict_learning_native_unpack.mojo `_check_algos`, `_dict_words`, DL_CALLBACK_WORDS; `_dl_coding_words` :4457 at each query), coder_public_fit :4847 (`_coder_dictionary`), mcd_public_fit :3569 (bindings/mcd_native_door.mojo contamination), lda_public_fit :3917 (bindings/lda_native_door.mojo `_init_fields`, `_batch_size`; `_lda_words` :3776), iso_public_fit :5375 / lle_public_fit :5172 / mds_public_fit :5698 / cmds_public_fit :5616 (bindings/mani_decomp_native_door.mojo `mani_iso_plan`, `mani_lle_plan`, `_mani_metric_spec`, `_mani_eigen_solver`, `_mani_seed`), als_public_fit :5891; integers and floats are Python's int() / float() (bindings/decomp_owner_common_unpack.mojo, bindings/decomp_kit_native_door.mojo `decomp_int` / `decomp_float`; seeds `decomp_seed` / `decomp_seed_word`: None 0, a non-int or a bool refused, int & 0xFFFFFFFF); x_decomp/xdecomp_member.mojo (the NEW words of every kind, its fit's data-dependent refusals on every path)",
   "estimators": [
     {
       "name": "IncrementalPCA", "sklearn_tags": {"input_tags.sparse": true},
@@ -102,7 +102,7 @@
         {"name": "init", "type": "enum", "default": null, "pack": {"word": 2},
          "spellings": {"random": 0, "nndsvd": 1, "nndsvda": 2, "nndsvdar": 3, "custom": 4},
          "falsy_as": "default",
-         "note": "lane P3-M-XDEC: 'custom' is code 4 (x_decomp/nmf_owner.mojo NMF_INIT_GIVEN): W and H are the fit's keywords (the fit / fit_transform params below), read by the member from the fit's option words (core/xdecomp_member.mojo `_nmf_custom`); was c_refused.",
+         "note": "lane P3-M-XDEC: 'custom' is code 4 (x_decomp/nmf_owner.mojo NMF_INIT_GIVEN): W and H are the fit's keywords (the fit / fit_transform params below), read by the member from the fit's option words (x_decomp/xdecomp_member.mojo `_nmf_custom`); was c_refused.",
          "enum_text": "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)",
          "kind_texts": ["init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "init={repr} is not supported here (random, nndsvd, nndsvda, nndsvdar)", "", ""],
          "stage": "fit_xy", "value": "str|None", "doc": "Initialization: None picks 'nndsvda' when n_components <= min(n_samples, n_features), else 'random'."},
@@ -142,7 +142,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self",
-         "note": "lane P3-M-XDEC: W and H (init='custom') as Python's fit(X, y=None, **params) takes them; W is listed first so its header (words 3 .. 5) and values (from word 6) are packed before H's (header words 0 .. 2, values after W's): core/xdecomp_member.mojo `_nmf_custom` reads that layout",
+         "note": "lane P3-M-XDEC: W and H (init='custom') as Python's fit(X, y=None, **params) takes them; W is listed first so its header (words 3 .. 5) and values (from word 6) are packed before H's (header words 0 .. 2, values after W's): x_decomp/xdecomp_member.mojo `_nmf_custom` reads that layout",
          "params": [
            {"name": "W", "type": "array", "default": null, "pack": {"matrix_words": 3},
             "kind_texts": ["TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}", "", "TypeError: {estimator}: W takes an array or None, not {type}"],
@@ -172,7 +172,7 @@
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of components."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
         {"name": "reconstruction_err_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "The beta divergence between X and W @ H."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (x_decomp/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -340,7 +340,7 @@
          "stage": "fit_data", "value": "dict|None", "doc": "Arguments of `fun`: {'alpha': a} with a in [1, 2] for 'logcosh'."},
         {"name": "w_init", "type": "array", "default": null, "pack": {"matrix_words": 9},
          "ndim_text": "Expected 2D array, got 1D array instead (shape=({array_cols},)). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
-         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/ica_native_unpack.mojo:83-101: the admitted float32 matrix, its shape checked (nc, nc) in 'w_init has invalid shape -- should be (nc, nc)'): the member's header words [9] given, [10] rows, [11] cols, its values packed after the twelve words (core/xdecomp_member.mojo `_start_address`, the shape check in `_fit_ica_rows`). Was refused as not supported.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/ica_native_unpack.mojo:83-101: the admitted float32 matrix, its shape checked (nc, nc) in 'w_init has invalid shape -- should be (nc, nc)'): the member's header words [9] given, [10] rows, [11] cols, its values packed after the twelve words (x_decomp/xdecomp_member.mojo `_start_address`, the shape check in `_fit_ica_rows`). Was refused as not supported.",
          "kind_texts": ["TypeError: {estimator}: w_init takes an array or None, not {type}", "TypeError: {estimator}: w_init takes an array or None, not {type}", "TypeError: {estimator}: w_init takes an array or None, not {type}", "TypeError: {estimator}: w_init takes an array or None, not {type}", "", "TypeError: {estimator}: w_init takes an array or None, not {type}", "", "TypeError: {estimator}: w_init takes an array or None, not {type}"],
          "stage": "fit_data", "value": "array|None", "doc": "Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read."},
         {"name": "random_state", "type": "number", "default": null, "none": 0, "pack": {"word": 8}, "low_bits": 32,
@@ -378,7 +378,7 @@
         {"name": "whitening_", "block": "FAMILY+2", "shape": "[c,d]", "dtype": "F32", "doc": "The whitening matrix (whitening only)."},
         {"name": "mean_", "block": "FAMILY+3", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean (whitening only)."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of iterations run."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (x_decomp/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -414,7 +414,7 @@
          "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "int", "doc": "Maximum number of EM iterations."},
         {"name": "noise_variance_init", "type": "number_list", "default": null, "pack": {"count_tail": 5}, "text_read": "float",
-         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/fa_native_unpack.mojo:55-70 `_psi_init`: each value float()'d, the count checked against n_features at fit): the count at word 5 and the values from word 6, the member's own layout (core/xdecomp_member.mojo FactorAnalysis NEW words [5] and [6 .. 6 + c), `_fit_fa_rows` `fa_check_noise_init` in the door's words); None packs nothing and word 5 keeps its fixed -1 (ones). A str is refused as float() of its characters refused it (the door's list(given) then float(); the text shows the whole str, Python's its first character). Was refused as not supported.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/fa_native_unpack.mojo:55-70 `_psi_init`: each value float()'d, the count checked against n_features at fit): the count at word 5 and the values from word 6, the member's own layout (x_decomp/xdecomp_member.mojo FactorAnalysis NEW words [5] and [6 .. 6 + c), `_fit_fa_rows` `fa_check_noise_init` in the door's words); None packs nothing and word 5 keeps its fixed -1 (ones). A str is refused as float() of its characters refused it (the door's list(given) then float(); the text shows the whole str, Python's its first character). Was refused as not supported.",
          "kind_texts": ["TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "TypeError: '{type}' object is not iterable", "ValueError: could not convert string to float: {repr}", ""],
          "stage": "fit_xy", "value": "list|array|None", "doc": "Initial noise variance per feature; None uses ones."},
         {"name": "tol", "type": "number", "default": 0.01, "pack": {"word": 4},
@@ -438,7 +438,7 @@
         {"name": "score_samples", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n,o]"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
         {"name": "get_covariance", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
-         "note": "lane P3-M-XDEC: the member's derived block 1 (core/xdecomp_member.mojo `_derived_fa`, the public door's MEMBER_DERIVED form) named by its query; no X; the caller sizes dst n_features_in_ x n_features_in_"},
+         "note": "lane P3-M-XDEC: the member's derived block 1 (x_decomp/xdecomp_member.mojo `_derived_fa`, the public door's MEMBER_DERIVED form) named by its query; no X; the caller sizes dst n_features_in_ x n_features_in_"},
         {"name": "get_precision", "op": "TRANSFORM", "query": 2, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: the member's derived block 2 (`_derived_fa`) named by its query; no X"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "components_", "axis": 0},
@@ -450,8 +450,8 @@
         {"name": "noise_variance_", "block": "FAMILY+1", "shape": "[d]", "dtype": "F32", "doc": "Estimated noise variance per feature."},
         {"name": "mean_", "block": "FAMILY+2", "shape": "[d]", "dtype": "F32", "doc": "Per-feature mean."},
         {"name": "n_iter_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Number of EM iterations run."},
-        {"name": "loglike_", "block": "SCALARS", "stride": [4, 1], "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the EM log-likelihoods the member keeps after its four head scalars (core/xdecomp_member.mojo FactorAnalysis blocks), the list the Python door publishes at fit", "doc": "The log-likelihood at each EM iteration."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
+        {"name": "loglike_", "block": "SCALARS", "stride": [4, 1], "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the EM log-likelihoods the member keeps after its four head scalars (x_decomp/xdecomp_member.mojo FactorAnalysis blocks), the list the Python door publishes at fit", "doc": "The log-likelihood at each EM iteration."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (x_decomp/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -490,7 +490,7 @@
          "stage": "fit_xy", "value": "int|None", "doc": "Number of dictionary atoms; None uses `n_features`."},
         {"name": "code_init", "type": "array", "default": null, "pack": {"matrix_words": 17},
          "ndim_text": "mojolearn: code_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
-         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:123 `_matrix`, the run's shape checks): the member's header words [17] given, [18] rows, [19] cols, its values packed after the 23 words before dict_init's (listed first: core/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:123 `_matrix`, the run's shape checks): the member's header words [17] given, [18] rows, [19] cols, its values packed after the 23 words before dict_init's (listed first: x_decomp/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
          "kind_texts": ["TypeError: {estimator}: code_init takes an array or None, not {type}", "TypeError: {estimator}: code_init takes an array or None, not {type}", "TypeError: {estimator}: code_init takes an array or None, not {type}", "TypeError: {estimator}: code_init takes an array or None, not {type}", "", "TypeError: {estimator}: code_init takes an array or None, not {type}", "", "TypeError: {estimator}: code_init takes an array or None, not {type}"],
          "stage": "fit_data", "value": "array|None", "doc": "Initial code of shape (n_samples, n_components)."},
         {"name": "dict_init", "type": "array", "default": null, "pack": {"matrix_words": 20},
@@ -602,7 +602,7 @@
          "stage": "fit_xy", "value": "int|None", "doc": "Seed of the initial dictionary and the batch order."},
         {"name": "dict_init", "type": "array", "default": null, "pack": {"matrix_words": 20},
          "ndim_text": "mojolearn: dict_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
-         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:168-172): the member's header words [20] given, [21] rows, [22] cols, its values packed after the 23 words (core/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:168-172): the member's header words [20] given, [21] rows, [22] cols, its values packed after the 23 words (x_decomp/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
          "kind_texts": ["TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "", "TypeError: {estimator}: dict_init takes an array or None, not {type}", "", "TypeError: {estimator}: dict_init takes an array or None, not {type}"],
          "stage": "fit_data", "value": "array|None", "doc": "Initial dictionary of shape (n_components, n_features)."},
         {"name": "shuffle", "type": "truthy", "default": true, "pack": {"word": 11}, "kind_texts": ["", "", "", "", ""],
@@ -765,7 +765,7 @@
          "stage": "fit_xy", "value": "int|None", "doc": "Number of sparse components; None uses `n_features`."},
         {"name": "V_init", "type": "array", "default": null, "pack": {"matrix_words": 8},
          "ndim_text": "mojolearn: V_init must be 2-D, got 1-D shape ({array_cols},). Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample.",
-         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:301-302): the member's header words [8] given, [9] rows, [10] cols, its values packed after the 14 words before U_init's (listed first: core/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
+         "note": "lane parity-main G04: served again as origin/main's door read it (bindings/dict_learning_native_pack.mojo:301-302): the member's header words [8] given, [9] rows, [10] cols, its values packed after the 14 words before U_init's (listed first: x_decomp/xdecomp_member.mojo `_start_address`, `_kit_start`). Was refused as not supported.",
          "kind_texts": ["TypeError: {estimator}: V_init takes an array or None, not {type}", "TypeError: {estimator}: V_init takes an array or None, not {type}", "TypeError: {estimator}: V_init takes an array or None, not {type}", "TypeError: {estimator}: V_init takes an array or None, not {type}", "", "TypeError: {estimator}: V_init takes an array or None, not {type}", "", "TypeError: {estimator}: V_init takes an array or None, not {type}"],
          "stage": "fit_data", "value": "array|None", "doc": "Initial components of shape (n_components, n_features)."},
         {"name": "U_init", "type": "array", "default": null, "pack": {"matrix_words": 11},
@@ -927,7 +927,7 @@
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64"},
         {"name": "mahalanobis", "op": "SCORE_SAMPLES", "query": 2, "inputs": ["X:F32[n,d]"], "output": "F32[n]",
-         "note": "lane P3-M-XDEC: the squared distances (core/xdecomp_member.mojo `_query_mcd` under XDECOMP_MCD_MAHALANOBIS, the public door's form) named by query 2 (`_MCD_QUERY_MAHALANOBIS`)"},
+         "note": "lane P3-M-XDEC: the squared distances (x_decomp/xdecomp_member.mojo `_query_mcd` under XDECOMP_MCD_MAHALANOBIS, the public door's form) named by query 2 (`_MCD_QUERY_MAHALANOBIS`)"},
         {"name": "get_precision", "op": "TRANSFORM", "query": 1, "inputs": [], "output": "F32[d,d]",
          "note": "lane P3-M-XDEC: the fitted precision (`_derived_mcd`, the public door's MEMBER_DERIVED block 1) named by query 1; no X; dst n_features_in_ x n_features_in_"}
       ],
@@ -1036,7 +1036,7 @@
          "enum_text": "ValueError: numeric_mode must be fast, identical or None",
          "stage": "fit_xy", "value": "str|None", "doc": "Numeric mode for this estimator; None uses the package default."},
         {"name": "batch_size", "type": "hook", "hook": "x_decomp/xdecomp_schema.mojo lda_batch_size_hook", "default": 128, "pack": {"word": 5},
-         "note": "Lane AUDIT-P3-M-XDEC: the hook reads it where the Python door does (bindings/lda_native_door.mojo `_batch_size`, an int >= 1, not a bool; bindings/member_xdecomp_boundary_door.mojo `_lda_words` :3792): refused at an online fit, never at a batch fit; under 'batch' a value the door would refuse packs 0 and the member's partial_fit refuses it in the door's words (core/xdecomp_member.mojo `_lda_own_partial`). Lane P3-M-XDEC had a range_when and kind texts, which refused a bool / float / str at a batch fit that Python accepts.",
+         "note": "Lane AUDIT-P3-M-XDEC: the hook reads it where the Python door does (bindings/lda_native_door.mojo `_batch_size`, an int >= 1, not a bool; bindings/member_xdecomp_boundary_door.mojo `_lda_words` :3792): refused at an online fit, never at a batch fit; under 'batch' a value the door would refuse packs 0 and the member's partial_fit refuses it in the door's words (x_decomp/xdecomp_member.mojo `_lda_own_partial`). Lane P3-M-XDEC had a range_when and kind texts, which refused a bool / float / str at a batch fit that Python accepts.",
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "int", "doc": "Documents per online mini-batch."},
         {"name": "max_iter", "type": "number", "truncate": true, "default": 10, "pack": {"word": 6},
@@ -1081,9 +1081,9 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
-        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "lane P3-M-XDEC: THE STATE'S OWN PARTIAL FIT (core/xdecomp_member.mojo `_lda_own_partial_words`): the door's nineteen call words read from the state (NEW words incl. batch_size word 5 and total_samples word 13, the fitted priors and counters), the previous state the state itself"},
+        {"name": "partial_fit", "op": "PARTIAL_FIT", "inputs": ["X:F32[n,d]"], "output": "self", "note": "lane P3-M-XDEC: THE STATE'S OWN PARTIAL FIT (x_decomp/xdecomp_member.mojo `_lda_own_partial_words`): the door's nineteen call words read from the state (NEW words incl. batch_size word 5 and total_samples word 13, the fitted priors and counters), the previous state the state itself"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
-         "note": "lane P3-M-XDEC: Python's transform(X, *, normalize=True) (bindings/mojolearn/_decomp_owner.py:929): option word 0, read by core/xdecomp_member.mojo `_query_lda_rows` (the door's call word [17])",
+         "note": "lane P3-M-XDEC: Python's transform(X, *, normalize=True) (bindings/mojolearn/_decomp_owner.py:929): option word 0, read by x_decomp/xdecomp_member.mojo `_query_lda_rows` (the door's call word [17])",
          "params": [{"name": "normalize", "type": "truthy", "default": true, "pack": {"option": 0}, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Normalize each row of the document-topic distribution to sum to one."}]},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]",
          "note": "lane P3-M-XDEC: Python's fit_transform(X, y=None, *, normalize=True) (:945): the fit's option word 0, read by the transform of the fit",
@@ -1165,7 +1165,7 @@
          "text_read": "float", "kind_texts": ["", "", "", "ValueError: could not convert string to float: {repr}", "TypeError: float() argument must be a string or a real number, not 'NoneType'"],
          "stage": "fit_xy", "value": "float", "doc": "Power of the Minkowski metric."},
         {"name": "metric_params", "type": "ignored", "default": null,
-         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (core/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
+         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (x_decomp/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "dict|None", "doc": "Extra metric arguments; only {'p': value} is carried."},
         {"name": "n_components", "type": "number", "truncate": true, "default": 2, "pack": {"word": 8},
@@ -1181,7 +1181,7 @@
          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (bindings/manifold_lifecycle_native_door.mojo `manifold_ignored_target`): taken as given (any dtype), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (core/decomp_families_host_admit.mojo `manifold_ignored_y`); the member never reads it"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: y is ignored, as scikit-learn ignores it, but checked as the old door checked it (bindings/manifold_lifecycle_native_door.mojo `manifold_ignored_target`): taken as given (any dtype), a float y with NaN or infinity and a y whose length is not X's rows refused in its words (x_decomp/decomp_families_host_admit.mojo `manifold_ignored_y`); the member never reads it"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "reconstruction_error", "op": "SCORE", "query": 1, "inputs": [], "output": "F64",
@@ -1262,7 +1262,7 @@
          "stage": "fit", "value": "int|None", "doc": "Accepted for scikit-learn compatibility; the work runs on every core."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (core/decomp_families_host_admit.mojo `manifold_ignored_y`)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (x_decomp/decomp_families_host_admit.mojo `manifold_ignored_y`)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"},
         {"name": "transform", "op": "TRANSFORM", "inputs": ["X:F32[n,d]"], "output": "F32[n,c]"},
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "names": {"attribute": "embedding_", "axis": 1},
@@ -1304,7 +1304,7 @@
          "kind_texts": ["NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "", "NotImplementedError: MDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"],
          "stage": "fit_xy", "value": "str", "doc": "Dissimilarity metric, or 'precomputed'."},
         {"name": "metric_params", "type": "ignored", "default": null,
-         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (core/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
+         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (x_decomp/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "dict|None", "doc": "Extra metric arguments; only {'p': value} is carried."},
         {"name": "metric_mds", "type": "truthy", "default": true, "pack": {"word": 6}, "kind_texts": ["", "", "", "", ""],
@@ -1343,7 +1343,7 @@
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "python_positional": ["init"],
-         "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (core/decomp_families_host_admit.mojo `manifold_ignored_y`; the member reads call.y only for the public door's XDECOMP_MDS_INIT_LENT). lane P3-M-XDEC:Python's fit(X, y=None, init=None) / fit_transform(X, y=None, init=None) (bindings/mojolearn/_decomp_manifold.py:401, :442): the start array as the fit's option words (matrix_words 0), read in place by core/xdecomp_member.mojo `_fit_mds` (the public door lends it in call.y with XDECOMP_MDS_INIT_LENT); every fit form takes fit's keywords",
+         "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (x_decomp/decomp_families_host_admit.mojo `manifold_ignored_y`; the member reads call.y only for the public door's XDECOMP_MDS_INIT_LENT). lane P3-M-XDEC:Python's fit(X, y=None, init=None) / fit_transform(X, y=None, init=None) (bindings/mojolearn/_decomp_manifold.py:401, :442): the start array as the fit's option words (matrix_words 0), read in place by x_decomp/xdecomp_member.mojo `_fit_mds` (the public door lends it in call.y with XDECOMP_MDS_INIT_LENT); every fit form takes fit's keywords",
          "params": [{"name": "init", "type": "array", "default": null, "pack": {"matrix_words": 0},
                      "kind_texts": ["TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}", "", "TypeError: {estimator}: init takes an array or None, not {type}"],
                      "stage": "fit_xy", "value": "array|None", "doc": "Starting embedding of shape (n_samples, n_components); None uses the `init` parameter's start."}]},
@@ -1356,7 +1356,7 @@
         {"name": "dissimilarity_matrix_", "block": "FAMILY", "shape": "[n,n]", "dtype": "F32", "doc": "Pairwise dissimilarities of the training rows."},
         {"name": "embedding_", "block": "FAMILY+1", "shape": "[n,c]", "dtype": "F32", "doc": "The embedding of the training rows."},
         {"name": "stress_", "block": "SCALARS", "at": 3, "shape": "scalar", "dtype": "F64", "doc": "Final value of the stress."},
-        {"name": "n_iter_", "block": "SCALARS", "at": 8, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane P3-M-XDEC: the last scalar word (core/xdecomp_member.mojo `_mani_scalars`: four head words, (rows, cols) of the two matrices, then n_iter_)", "doc": "Number of iterations of the best start."},
+        {"name": "n_iter_", "block": "SCALARS", "at": 8, "shape": "scalar", "dtype": "F64", "as": "I64", "note": "lane P3-M-XDEC: the last scalar word (x_decomp/xdecomp_member.mojo `_mani_scalars`: four head words, (rows, cols) of the two matrices, then n_iter_)", "doc": "Number of iterations of the best start."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
       ]
     },
@@ -1388,7 +1388,7 @@
          "kind_texts": ["NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)", "", "NotImplementedError: ClassicalMDS: metric={repr} is not carried (euclidean, minkowski p, manhattan, chebyshev, cosine)"],
          "stage": "fit_xy", "value": "str", "doc": "Dissimilarity metric, or 'precomputed'."},
         {"name": "metric_params", "type": "ignored", "default": null,
-         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (core/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
+         "note": "lane parity-main G04: as origin/main's door (bindings/mani_decomp_native_door.mojo:169-180 `_mani_metric_spec`): a dict is accepted, its 'p' read and any other key refused ('metric_params [...] are not carried') by the metric's hook from the finals (x_decomp/xdecomp_schema.mojo manifold_metric_hook), as OPTICS's metric_params; was refused whole whenever truthy.",
          "kind_texts": ["", "", "", "", ""],
          "stage": "fit_xy", "value": "dict|None", "doc": "Extra metric arguments; only {'p': value} is carried."},
         {"name": "n_components", "type": "number", "truncate": true, "default": 2, "pack": {"word": 6},
@@ -1396,7 +1396,7 @@
          "stage": "fit_xy", "value": "int", "doc": "Embedding dimension."}
       ],
       "methods": [
-        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (core/decomp_families_host_admit.mojo `manifold_ignored_y`)"},
+        {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "self", "note": "lane old-python-core r2 F14: the ignored y checked as Isomap's note says (x_decomp/decomp_families_host_admit.mojo `manifold_ignored_y`)"},
         {"name": "fit_transform", "op": "FIT", "fit_output": "TRANSFORM", "inputs": ["X:F32[n,d]", "y:batch[n,c]?"], "output": "F32[n,c]"}
       ],
       "attributes": [
@@ -1457,7 +1457,7 @@
         {"name": "recommend", "op": "PREDICT", "query": 1, "inputs": [], "python_positional": ["userid", "user_items", "N", "filter_already_liked_items"],
          "outputs": [{"name": "ids", "kind": "data", "dtype": "I32", "block": "FAMILY+4099", "doc": "The top item ids, at most N."},
                      {"name": "scores", "kind": "data", "dtype": "F32", "block": "FAMILY+4100", "doc": "Their scores."}],
-         "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's recommend(userid, user_items, N=10, filter_already_liked_items=True) (bindings/mojolearn/_decomp_als.py:124) as a RESULT of two outputs, the member's `_query_als_result` (core/xdecomp_member.mojo: the door's checks in its order, then the same `_query_als` body into the state's result lists, exported by name: XDECOMP_BLOCK_ALS_IDS / _SCORES); userid option 0, N option 1, filter option 2, user_items matrix_words 3 (header words 3 .. 5, its values from word 6). Needs G1 (a method keyword's matrix_words) as NMF's W / H.",
+         "note": "lane AUDIT-P3-M-XDEC (was c_pending): Python's recommend(userid, user_items, N=10, filter_already_liked_items=True) (bindings/mojolearn/_decomp_als.py:124) as a RESULT of two outputs, the member's `_query_als_result` (x_decomp/xdecomp_member.mojo: the door's checks in its order, then the same `_query_als` body into the state's result lists, exported by name: XDECOMP_BLOCK_ALS_IDS / _SCORES); userid option 0, N option 1, filter option 2, user_items matrix_words 3 (header words 3 .. 5, its values from word 6). Needs G1 (a method keyword's matrix_words) as NMF's W / H.",
          "params": [
            {"name": "userid", "type": "number", "required": true, "default": null, "truncate": true, "pack": {"option": 0},
             "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"],
@@ -1489,8 +1489,8 @@
         {"name": "user_factors_", "block": "FAMILY", "shape": "[n,f]", "dtype": "F32", "doc": "The user factors (scikit-learn style name)."},
         {"name": "item_factors", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors."},
         {"name": "item_factors_", "block": "FAMILY+1", "shape": "[d,f]", "dtype": "F32", "doc": "The item factors (scikit-learn style name)."},
-        {"name": "training_loss_", "block": "FAMILY+4098", "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the losses recorded after the six head scalars (core/xdecomp_member.mojo XDECOMP_BLOCK_ALS_LOSS), refused as Python's missing attribute without calculate_training_loss", "doc": "The training loss after each sweep (with `calculate_training_loss`)."},
-        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (core/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
+        {"name": "training_loss_", "block": "FAMILY+4098", "shape": "[k]", "dtype": "F64", "note": "lane P3-M-XDEC: the losses recorded after the six head scalars (x_decomp/xdecomp_member.mojo XDECOMP_BLOCK_ALS_LOSS), refused as Python's missing attribute without calculate_training_loss", "doc": "The training loss after each sweep (with `calculate_training_loss`)."},
+        {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+4097", "shape": "[2]", "dtype": "F64", "note": "lane P3-M-XDEC: the member's float64 (iterations, milliseconds) block from its scalars' iteration and nanosecond words (x_decomp/xdecomp_member.mojo XDECOMP_BLOCK_FIT_LOOP, `_export_fit_loop`), the Python door's tuple; refused after an import, as a loaded model has no fit_loop_", "doc": "The iterations the last fit ran and the milliseconds its iteration loop took."}
       ]
     }
   ],

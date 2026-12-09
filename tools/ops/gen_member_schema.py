@@ -6085,10 +6085,20 @@ def model_formats():
     if not ARCHIVE_ENTRY.exists():
         return {}
     text = ARCHIVE_ENTRY.read_text()
+    # lane split-seams-b moved the save and load branches, unchanged, into one module per family unit
+    # (<family>/archive_unit_<unit>.mojo: archive_save_unit_<unit> / archive_load_unit_<unit>); the entry keeps the
+    # dispatch. The served classes and their tags are read from those bodies, in file order.
+    unit_texts = [q.read_text() for q in sorted(REPO.glob("*/archive_unit_*.mojo"))]
 
     def body(fn):
         found = re.search(r"^def %s\(.*?(?=^def |\Z)" % fn, text, re.M | re.S)
-        return found.group(0) if found else ""
+        own = found.group(0) if found else ""
+        unit_fn = {"_save_members": "archive_save_unit_", "_load_of": "archive_load_unit_"}.get(fn)
+        if unit_fn:
+            for unit_text in unit_texts:
+                for part in re.finditer(r"^def %s\w+\(.*?(?=^def |\Z)" % unit_fn, unit_text, re.M | re.S):
+                    own += "\n" + part.group(0)
+        return own
     served = set()
     names = []
     for line in body("_save_members").splitlines():

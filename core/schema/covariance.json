@@ -2,7 +2,7 @@
   "family": "COVARIANCE",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "scikit-learn 1.x sklearn/covariance/_empirical_covariance.py (EmpiricalCovariance: __init__(*, store_precision=True, assume_centered=False); fit, score, error_norm, mahalanobis, get_precision) and _shrunk_covariance.py (ShrunkCovariance(*, store_precision=True, assume_centered=False, shrinkage=0.1); LedoitWolf(*, store_precision=True, assume_centered=False, block_size=1000); OAS(*, store_precision=True, assume_centered=False)); the parameter refusals are scikit-learn's `_parameter_constraints` words (InvalidParameterError is a ValueError). New in Mojolearn (lane new-finance, 2026-12-06): core/covariance_member.mojo (NEW words: [0] kind, [1] store_precision, [2] assume_centered, [3] shrinkage, [4] block_size), covariance/run.mojo (the x_prep programs).",
+  "source": "scikit-learn 1.x sklearn/covariance/_empirical_covariance.py (EmpiricalCovariance: __init__(*, store_precision=True, assume_centered=False); fit, score, error_norm, mahalanobis, get_precision) and _shrunk_covariance.py (ShrunkCovariance(*, store_precision=True, assume_centered=False, shrinkage=0.1); LedoitWolf(*, store_precision=True, assume_centered=False, block_size=1000); OAS(*, store_precision=True, assume_centered=False)); the parameter refusals are scikit-learn's `_parameter_constraints` words (InvalidParameterError is a ValueError). New in Mojolearn (lane new-finance, 2026-12-06): covariance/covariance_member.mojo (NEW words: [0] kind, [1] store_precision, [2] assume_centered, [3] shrinkage, [4] block_size), covariance/run.mojo (the x_prep programs).",
   "estimators": [
     {
       "name": "EmpiricalCovariance",
@@ -32,10 +32,10 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self"},
         {"name": "score", "op": "SCORE", "inputs": ["X:F32[n,d]"], "output": "F64",
-         "note": "scikit-learn's score(X_test, y=None): the Gaussian log-likelihood of X_test under location_ and precision_ (core/covariance_member.mojo `_score`)."},
+         "note": "scikit-learn's score(X_test, y=None): the Gaussian log-likelihood of X_test under location_ and precision_ (covariance/covariance_member.mojo `_score`)."},
         {"name": "mahalanobis", "op": "SCORE_SAMPLES", "inputs": ["X:F32[n,d]"], "output": "F32[n]"},
         {"name": "error_norm", "op": "SCORE", "query": 1, "inputs": ["X:F32[n,d]"], "output": "F64",
-         "note": "query 1 is COV_QUERY_ERROR_NORM (core/covariance_member.mojo); X is scikit-learn's comp_cov, a features x features matrix.",
+         "note": "query 1 is COV_QUERY_ERROR_NORM (covariance/covariance_member.mojo); X is scikit-learn's comp_cov, a features x features matrix.",
          "params": [
            {"name": "norm", "type": "enum", "default": "frobenius", "pack": {"option": 0}, "spellings": {"frobenius": 0, "spectral": 1},
             "enum_text": "NotImplementedError: Only spectral and frobenius norms are implemented",
@@ -47,7 +47,7 @@
             "stage": "call", "value": "bool", "doc": "Return the squared norm (else its square root)."}
          ]},
         {"name": "get_precision", "op": "PREDICT", "query": 2, "inputs": [], "output": "F32[d,d]", "size_square": true,
-         "note": "query 2 is COV_QUERY_PRECISION (core/covariance_member.mojo): precision_ when stored, else pinvh(covariance_) (the same words)."}
+         "note": "query 2 is COV_QUERY_PRECISION (covariance/covariance_member.mojo): precision_ when stored, else pinvh(covariance_) (the same words)."}
       ],
       "attributes": [
         {"name": "location_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "The estimated location (zero with assume_centered)."},

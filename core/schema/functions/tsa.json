@@ -1,6 +1,6 @@
 {
   "module": "",
-  "source": "lane P3-F9 (2026-12-06): kpss_test and select_d (bindings/mojolearn/_tsa_impl.py:170, :259; their door bindings/tsa_public_native_door.mojo `tsa_kpss` / `tsa_select_d`, scalar admission bindings/tsa_admission_door.mojo `tsa_scalar` then Python's int() / float()), through tsa/fn_entry.mojo and the tsa operations entry of the library's column (core/function_rows_f9.mojo). Stages follow the door's order: kpss_test reads device, then y, then d, D, s, pval_threshold, return_statistic; select_d reads device, D and d_max, then y, then s and pval_threshold.",
+  "source": "lane P3-F9 (2026-12-06): kpss_test and select_d (bindings/mojolearn/_tsa_impl.py:170, :259; their door bindings/tsa_public_native_door.mojo `tsa_kpss` / `tsa_select_d`, scalar admission bindings/tsa_admission_door.mojo `tsa_scalar` then Python's int() / float()), through tsa/fn_entry.mojo and the tsa operations entry of the library's column (tsa/function_rows_f9.mojo). Stages follow the door's order: kpss_test reads device, then y, then d, D, s, pval_threshold, return_statistic; select_d reads device, D and d_max, then y, then s and pval_threshold.",
   "functions": [
     {
       "name": "kpss_test", "python": "bindings/mojolearn/_tsa_impl.py kpss_test",

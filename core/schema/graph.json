@@ -2,7 +2,7 @@
   "family": "GRAPH",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane N-GRAPH (pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.1): the five graph estimators of bindings/mojolearn/_neighbors_pagerank.py, _neighbors_community.py (Louvain, Leiden), _neighbors_paga.py and _neighbors_phenograph.py, whose public fits are adapters over the XNEIGHBORS member kinds 11-15 (bindings/xneighbors_public_door.mojo `_pagerank_public_fit` .. `_phenograph_public_fit`: the reads, refusals and NEW words cited per parameter); the C path's member x_neighbors/graph_member.mojo runs the same member entry with the same words (its module note gives the NEW words), the route core/member_route_rows_graph.mojo",
+  "source": "lane N-GRAPH (pass 3, 2026-12-06; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.1, 7.1): the five graph estimators of bindings/mojolearn/_neighbors_pagerank.py, _neighbors_community.py (Louvain, Leiden), _neighbors_paga.py and _neighbors_phenograph.py, whose public fits are adapters over the XNEIGHBORS member kinds 11-15 (bindings/xneighbors_public_door.mojo `_pagerank_public_fit` .. `_phenograph_public_fit`: the reads, refusals and NEW words cited per parameter); the C path's member x_neighbors/graph_member.mojo runs the same member entry with the same words (its module note gives the NEW words), the route x_neighbors/member_route_rows_graph.mojo",
   "stages": "Each parameter's stage is where the Python door reads it: before the graph (fit) or after it (fit_xy); the graph's own admission (square, CSR, PAGA's labels, PhenoGraph's k against the sample count) and the checks that read the graph (Leiden's Significance / Surprise check, PageRank's vectors against n) are the member's at its FIT, in the door's order among themselves (x_neighbors/graph_member.mojo). numeric_mode: fit; device: construct.",
   "estimators": [
     {
@@ -251,7 +251,7 @@
       ],
       "attributes": [
         {"name": "connectivities_", "container": "csr", "csr_shape": ["n_groups_", "n_groups_"], "block": "FAMILY", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
-         "note": "Python's record of the CSR arrays (indptr, indices, data) with shape (n_groups_, n_groups_): the three items in that order (core/xneighbors_member.mojo PA_BLOCK_CONN_PTR .. _VAL).",
+         "note": "Python's record of the CSR arrays (indptr, indices, data) with shape (n_groups_, n_groups_): the three items in that order (x_neighbors/xneighbors_member.mojo PA_BLOCK_CONN_PTR .. _VAL).",
          "doc": "Symmetric connectivity of every two groups joined by an edge, as a CSR graph (indptr, indices, data); the diagonal is empty."},
         {"name": "connectivities_tree_", "container": "csr", "csr_shape": ["n_groups_", "n_groups_"], "block": "FAMILY+3", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
          "doc": "The connectivities on the edges of the spanning tree, stored in both directions, as a CSR graph (indptr, indices, data)."},
@@ -391,7 +391,7 @@
          "note": "A TRAINING record (Louvain's n_levels_ note): neither an answer of the fit nor hashed by digest_.",
          "doc":"Louvain levels or Leiden iterations run."},
         {"name": "graph_", "container": "csr", "csr_shape": ["rows", "rows"], "block": "FAMILY+1", "list": {"count": 3, "dtypes": ["I32", "I32", "F32"]}, "shape": "[k]", "dtype": "F32",
-         "note": "Python's record of the CSR arrays (indptr, indices int32, data float32) with shape (n, n) and format 'csr': the three items in that order (core/xneighbors_member.mojo PH_BLOCK_INDPTR .. _DATA).",
+         "note": "Python's record of the CSR arrays (indptr, indices int32, data float32) with shape (n, n) and format 'csr': the three items in that order (x_neighbors/xneighbors_member.mojo PH_BLOCK_INDPTR .. _DATA).",
          "doc": "The symmetric weighted graph that was clustered, as a CSR graph (indptr, indices, data), columns sorted within each row."}
       ]
     }

@@ -2,7 +2,7 @@
   "family": "NN_LAYER",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane nn-graph (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.3, 8 family 64 kinds 12, 13, 15, 16). GCNConv / SAGEConv (bindings/mojolearn/_cnn_graph.py, door bindings/xcnn_graph_native_door.mojo), MoEBlock (bindings/mojolearn/_x_sequence_moe.py, door bindings/sequence_moe_native_door.mojo), Embedding (bindings/mojolearn/embedding.py, door bindings/embedding_layer_native_door.mojo). One member: sequence/nn_graph_layer_member.mojo (its module note); route rows core/member_route_rows_nngraph.mojo (asked by kind before lane NN2a's family-64 row). Methods with arrays are admit methods (C54 / C59, WIRE_WAVE1_CONTRACT.md A3): the arrays in the declared order, outputs into the caller's dst or a RESULT field. The verify lanes use the multi-call form (A6 `calls`); its JSON spelling here is this lane's (RESULT WIRING W4).",
+  "source": "lane nn-graph (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.2, 4.3, 8 family 64 kinds 12, 13, 15, 16). GCNConv / SAGEConv (bindings/mojolearn/_cnn_graph.py, door bindings/xcnn_graph_native_door.mojo), MoEBlock (bindings/mojolearn/_x_sequence_moe.py, door bindings/sequence_moe_native_door.mojo), Embedding (bindings/mojolearn/embedding.py, door bindings/embedding_layer_native_door.mojo). One member: sequence/nn_graph_layer_member.mojo (its module note); route rows x_cnn/member_route_rows_nngraph.mojo (asked by kind before lane NN2a's family-64 row). Methods with arrays are admit methods (C54 / C59, WIRE_WAVE1_CONTRACT.md A3): the arrays in the declared order, outputs into the caller's dst or a RESULT field. The verify lanes use the multi-call form (A6 `calls`); its JSON spelling here is this lane's (RESULT WIRING W4).",
   "estimators": [
     {
       "name": "GCNConv",
@@ -150,7 +150,7 @@
       "doc": "Embedding table with a reproducible gather and dense gradient, as torch.nn.Embedding.",
       "signature": ["num_embeddings", "embedding_dim", "padding_idx", "max_norm", "norm_type", "scale_grad_by_freq", "sparse", "weight", "plan", "*", "numeric_mode", "device"],
       "model_file": "mojolearn-embedding-1",
-      "note": "lane nn-graph2: save(path) / load(path, device=) are mojolearn_model_save / mojolearn_model_load (core/archive_member_embedding.mojo: the core's one writer and reader, the file Python's save writes) and the adapter's file write / read",
+      "note": "lane nn-graph2: save(path) / load(path, device=) are mojolearn_model_save / mojolearn_model_load (embedding/archive_member_embedding.mojo: the core's one writer and reader, the file Python's save writes) and the adapter's file write / read",
       "words": 9,
       "fixed": {"0": 16},
       "conformance_verify": {"construct": {"num_embeddings": 4, "embedding_dim": 3, "weight": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}, "fit": false, "calls": [{"method": "backward", "arrays": [{"name": "ids", "dtype": "I64", "shape": [5], "values": [0, 2, 2, 3, 1]}, {"name": "dy", "dtype": "F32", "shape": [5, 3], "values": [0.5, 1.0, -0.5, 0.25, -1.0, 2.0, 1.5, 0.75, -0.25, 1.0, 0.0, -1.5, 0.125, 0.5, 1.0]}], "digest": true}]},

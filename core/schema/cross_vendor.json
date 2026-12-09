@@ -2,7 +2,7 @@
   "family": "CROSS_VENDOR",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane P1c CROSS-VENDOR (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, 7.1 row P1c, Q5's recommendation taken: the coordination lives in core). bindings/mojolearn/cross_vendor.py Coordinator :89, BatchFeed :116, LearningRateTable :129; their door bindings/cross_vendor_native_door.mojo (`cross_vendor_coordinator_init` :531-580, `cross_vendor_coordinator_run` :761-795, `cross_vendor_drive` :694-750, `_cross_unpack_peers` :590-649, `_cross_row` :667-691, `cross_vendor_log` :882-894, `cross_vendor_feed_init` :797-820, `cross_vendor_feed_batch` :823-836, `cross_vendor_rates_init` :839-856, `cross_vendor_rate` :859-865; its admission helpers bindings/cross_vendor_admission_unpack.mojo cv_int :45, cv_float :51, cv_bool :61, cv_text :68, cv_sequence :75; bindings/cross_vendor_admission_pack.mojo cv_path :18; bindings/parallel_byte_native_door.mojo `_parallel_int` :336, `_parallel_float` :347). Door errors without a class word are ValueError (bindings/py_error_raise.mojo `native_error_raise`). THE MEMBER: core/cross_vendor_member.mojo (its module note gives every NEW word, query, option word and block). NEW WORDS: BatchFeed [0] 0, [1] start_step; LearningRateTable [0] 1, [1] start_step, [2] the rate count then the rates (count_tail 2); Coordinator [0] 2, [1] port, [2] workers, [3] logical_shards, [4] steps, [5] timeout, [6] accept_timeout, [7] max_gradient_bytes, [8] chained, [9] host's byte count, [10] log_path's byte count (-1 None), then the texts' bytes (core/cross_vendor_schema.mojo `cross_vendor_text_hook`). Every method is op TRANSFORM with a query (flags = query + 1), X-less, its keywords in the option words, its outputs a RESULT; BatchFeed's `batches` is fit's ARRAY BLOCK (construct_input; docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2, grammar C54: lane NN1's reader). CrossVendorMismatch (Python's exception class, spec 1.2 AO) is the class word of the protocol's refusals: 'CrossVendorMismatch: <reason>' (core/cross_vendor_native_run.mojo `cross_coordinator_refuse`).",
+  "source": "lane P1c CROSS-VENDOR (pass 3 wave 2, 2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, 7.1 row P1c, Q5's recommendation taken: the coordination lives in core). bindings/mojolearn/cross_vendor.py Coordinator :89, BatchFeed :116, LearningRateTable :129; their door bindings/cross_vendor_native_door.mojo (`cross_vendor_coordinator_init` :531-580, `cross_vendor_coordinator_run` :761-795, `cross_vendor_drive` :694-750, `_cross_unpack_peers` :590-649, `_cross_row` :667-691, `cross_vendor_log` :882-894, `cross_vendor_feed_init` :797-820, `cross_vendor_feed_batch` :823-836, `cross_vendor_rates_init` :839-856, `cross_vendor_rate` :859-865; its admission helpers bindings/cross_vendor_admission_unpack.mojo cv_int :45, cv_float :51, cv_bool :61, cv_text :68, cv_sequence :75; bindings/cross_vendor_admission_pack.mojo cv_path :18; bindings/parallel_byte_native_door.mojo `_parallel_int` :336, `_parallel_float` :347). Door errors without a class word are ValueError (bindings/py_error_raise.mojo `native_error_raise`). THE MEMBER: training/cross_vendor_member.mojo (its module note gives every NEW word, query, option word and block). NEW WORDS: BatchFeed [0] 0, [1] start_step; LearningRateTable [0] 1, [1] start_step, [2] the rate count then the rates (count_tail 2); Coordinator [0] 2, [1] port, [2] workers, [3] logical_shards, [4] steps, [5] timeout, [6] accept_timeout, [7] max_gradient_bytes, [8] chained, [9] host's byte count, [10] log_path's byte count (-1 None), then the texts' bytes (training/cross_vendor_schema.mojo `cross_vendor_text_hook`). Every method is op TRANSFORM with a query (flags = query + 1), X-less, its keywords in the option words, its outputs a RESULT; BatchFeed's `batches` is fit's ARRAY BLOCK (construct_input; docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2, grammar C54: lane NN1's reader). CrossVendorMismatch (Python's exception class, spec 1.2 AO) is the class word of the protocol's refusals: 'CrossVendorMismatch: <reason>' (training/cross_vendor_native_run.mojo `cross_coordinator_refuse`).",
   "estimators": [
     {
       "name": "BatchFeed",
@@ -26,7 +26,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": [], "output": "self",
          "arrays": [{"name": "batches", "role": "input", "dtypes": ["I32"], "rank": 4, "rank_text": "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]", "doc": "int32[steps, logical_shards, batch, length + 1]."}],
-         "note": "The C form of the constructor's data (construct_input); core/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md)."},
+         "note": "The C form of the constructor's data (construct_input); training/cross_vendor_member.mojo `_feed_fit` reads call.arrays (WIRING of p1c-RESULT.md)."},
         {"name": "call", "python_name": "__call__", "op": "TRANSFORM", "query": 0, "inputs": [],
          "params": [
            {"name": "step", "type": "number", "default": null, "required": true, "pack": {"option": 0},
@@ -39,7 +39,7 @@
          "outputs": [
            {"name": "batch", "kind": "data", "dtype": "I32", "block": "FAMILY", "doc": "The (batch, length + 1) int32 batch, an owned copy."}
          ],
-         "note": "bindings/cross_vendor_native_door.mojo:823-836; a step or shard outside the data is core/cross_vendor_native_run.mojo `cross_feed_address`'s 'BatchFeed step or shard falls outside its retained data' (ValueError)."}
+         "note": "bindings/cross_vendor_native_door.mojo:823-836; a step or shard outside the data is training/cross_vendor_native_run.mojo `cross_feed_address`'s 'BatchFeed step or shard falls outside its retained data' (ValueError)."}
       ],
       "attributes": []
     },
@@ -54,7 +54,7 @@
       "fixed": {"0": 1},
       "conformance_construct": {"rates": [0.5, 0.25, 0.125]},
       "conformance_verify": {"construct": {"rates": [0.5, 0.25, 0.125], "start_step": 10}, "call": {"method": "call", "keywords": {"step": 11}, "input": "none"}},
-      "note": "The door's checks in its order (bindings/cross_vendor_native_door.mojo:843-855): rates a list / tuple / range ('rates requires list, tuple or range; Python iteration hooks are not accepted'), at least one ('LearningRateTable requires at least one rate'), each a finite number within float32 ('learning rate must be finite', 'learning rate must be finite float32') and positive after the float32 rounding ('learning rates must be positive'), then start_step; core/cross_vendor_member.mojo `_rates_new` runs the value checks in that order.",
+      "note": "The door's checks in its order (bindings/cross_vendor_native_door.mojo:843-855): rates a list / tuple / range ('rates requires list, tuple or range; Python iteration hooks are not accepted'), at least one ('LearningRateTable requires at least one rate'), each a finite number within float32 ('learning rate must be finite', 'learning rate must be finite float32') and positive after the float32 rounding ('learning rates must be positive'), then start_step; training/cross_vendor_member.mojo `_rates_new` runs the value checks in that order.",
       "params": [
         {"name": "rates", "type": "number_list", "default": null, "required": true, "pack": {"count_tail": 2},
          "kind_texts": ["ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted", "", "", "ValueError: rates requires list, tuple or range; Python iteration hooks are not accepted"],
@@ -73,7 +73,7 @@
          "outputs": [
            {"name": "rate", "kind": "data", "dtype": "F64", "block": "FAMILY+1", "doc": "The step's float32 rate (Python's float of it)."}
          ],
-         "note": "bindings/cross_vendor_native_door.mojo:859-865; a step outside the table is core/cross_vendor_native_run.mojo `cross_rate`'s 'LearningRateTable step falls outside its retained schedule' (ValueError)."}
+         "note": "bindings/cross_vendor_native_door.mojo:859-865; a step outside the table is training/cross_vendor_native_run.mojo `cross_rate`'s 'LearningRateTable step falls outside its retained schedule' (ValueError)."}
       ],
       "attributes": []
     },
@@ -88,7 +88,7 @@
       "fixed": {"0": 2},
       "conformance_construct": {"port": 0, "workers": 1, "logical_shards": 2, "steps": 1},
       "conformance_verify": {"none": "Its run waits for worker processes on the network, which the core verify (one process, no peers) cannot give; capi/tests/smoke_p1c.h checks its construction and refusals."},
-      "note": "The door's checks in its order (bindings/cross_vendor_native_door.mojo:536-555): on_step (a callback is refused), workers and logical_shards (cv_int, then 1 <= workers <= logical_shards), port and steps (cv_int, then port in [0, 65535] and steps >= 0), host (cv_text), timeout and accept_timeout (cv_float: a number, finite), max_gradient_bytes (cv_int; then both timeouts positive and the bound nonnegative), chained (cv_bool), log_path (cv_path: str, bytes or a Path in Python; a str here). The schema refuses each wrong kind in its words; core/cross_vendor_member.mojo `_coordinator_new` runs the value checks in the door's order. THE C FORM OF run: one call that listens, accepts every worker, admits the group and drives the steps, as Python's run(); its rows come back as a RESULT of parallel arrays (core/cross_vendor_member.mojo module note THE ROW DICTS). Python's readiness event `ready` and the read-only mirrors (port, n_workers, K, peers, ...) are attributes no adapter reads; bound_port is MEMBER_BLOCK_SCALARS word 0 (-1 before run).",
+      "note": "The door's checks in its order (bindings/cross_vendor_native_door.mojo:536-555): on_step (a callback is refused), workers and logical_shards (cv_int, then 1 <= workers <= logical_shards), port and steps (cv_int, then port in [0, 65535] and steps >= 0), host (cv_text), timeout and accept_timeout (cv_float: a number, finite), max_gradient_bytes (cv_int; then both timeouts positive and the bound nonnegative), chained (cv_bool), log_path (cv_path: str, bytes or a Path in Python; a str here). The schema refuses each wrong kind in its words; training/cross_vendor_member.mojo `_coordinator_new` runs the value checks in the door's order. THE C FORM OF run: one call that listens, accepts every worker, admits the group and drives the steps, as Python's run(); its rows come back as a RESULT of parallel arrays (training/cross_vendor_member.mojo module note THE ROW DICTS). Python's readiness event `ready` and the read-only mirrors (port, n_workers, K, peers, ...) are attributes no adapter reads; bound_port is MEMBER_BLOCK_SCALARS word 0 (-1 before run).",
       "params": [
         {"name": "on_step", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null,
          "refuse_text": "ValueError: cross_vendor: on_step callbacks are not accepted; use drain_events or log_path",
@@ -138,7 +138,7 @@
            {"name": "timing_keys", "kind": "data", "dtype": "TEXT", "block": "FAMILY+10", "doc": "The names of the timing marks of a row."},
            {"name": "timing", "kind": "data", "dtype": "F64", "block": "FAMILY+11", "doc": "Each row's timing marks in seconds, rounded to 3 decimals (rows x marks)."}
          ],
-         "note": "bindings/cross_vendor_native_door.mojo:761-795 (accept, hello, drive), :694-750 (admit, steps, done), :667-691 (the row). A refusal of the group or of a step is 'CrossVendorMismatch: <reason>' after every worker is told (core/cross_vendor_native_run.mojo `cross_coordinator_refuse`); a hello without an integer completed step 'ValueError: cross_vendor: worker hello requires an integer completed step' (:713-714)."},
+         "note": "bindings/cross_vendor_native_door.mojo:761-795 (accept, hello, drive), :694-750 (admit, steps, done), :667-691 (the row). A refusal of the group or of a step is 'CrossVendorMismatch: <reason>' after every worker is told (training/cross_vendor_native_run.mojo `cross_coordinator_refuse`); a hello without an integer completed step 'ValueError: cross_vendor: worker hello requires an integer completed step' (:713-714)."},
         {"name": "drain_events", "op": "TRANSFORM", "query": 1, "inputs": [],
          "outputs": [
            {"name": "step", "kind": "data", "dtype": "I64", "block": "FAMILY+12", "doc": "As run's, for the rows committed since the last drain."},
@@ -162,7 +162,7 @@
       "name": "ParallelByteLanguageModelTrainer",
       "kind": 4,
       "role": "spec",
-      "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+      "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
       "python": "bindings/mojolearn/parallel_training.py",
       "doc": "Byte LM training over several GPUs, or in less GPU memory than one model: every schedule runs the same identical model kernels and sums the logical shards' gradients in a fixed left fold, so the logical shard count and order, not the number of physical devices, decide the result. 'replica' (default) keeps a resident replica on every device; 'model_pool' gives each device decoder layers to own; 'offload' keeps one decoder layer resident at a time on one device. No GPU is opened until the first step or export.",
       "signature": ["state", "*", "devices", "logical_shards", "pool_optimizer", "schedule"],
@@ -174,7 +174,7 @@
         "refs": {"state": 1}, "construct": {"devices": [0], "logical_shards": 1, "pool_optimizer": false}, "fit": false, "gpu_only": true,
         "call": {"method": "state_dict", "input": "none"},
         "note": "lane P1c2: a light LanguageModelTrainer state (168 parameters) admitted into a replica on device 0 and exported back through the session (admission, OPEN, EXPORT, the state's canonical text); the cooperative session lives in the GPU byte-LM code, so the lane runs on a GPU column only (as parallel.json's lanes). The trainer make's parameters are lm_byte.json's SmallByteLanguageModelTrainer lane's list (the 8-value cycle 21 times); its make refs make 0 (VerifyMake.refs). Fault arm: core/sabotage/p1c2_trainer_lr_double.patch (driver checks/native_tests/cross_vendor_trainer_c_check.mojo)."},
-      "note": "lane P1c2 (core/cross_vendor_trainer_member.mojo, its module note: the door bindings/parallel_byte_native_door.mojo's RUN, the session of core/parallel_byte_native_run.mojo over training/byte_lm_door_run.mojo `byte_lm_schedule_v1`). THE C FORM OF `state` is a LanguageModelTrainer state of this library (lane LM2's family 71: Python's state is that trainer's state_dict(), read once at construction); of checkpoint() a file (the named constructor from_checkpoint reads it). The door's checks in its order (:732-791): schedule, logical_shards (1 .. 1024), devices (count against the schedule, each 0 .. 2**31 - 1, distinct), pool_optimizer, the state (AdamW without Nesterov, the eight scalars as float32, the step range, finite / nonnegative / binary arrays), the model-pool device count. Every method is an admit method (grammar C59) with RESULT outputs; `into=` is the method's dst block. On the CPU library the trainer constructs and refuses at its first session operation in the door's by-design words.",
+      "note": "lane P1c2 (training/cross_vendor_trainer_member.mojo, its module note: the door bindings/parallel_byte_native_door.mojo's RUN, the session of parallel/parallel_byte_native_run.mojo over training/byte_lm_door_run.mojo `byte_lm_schedule_v1`). THE C FORM OF `state` is a LanguageModelTrainer state of this library (lane LM2's family 71: Python's state is that trainer's state_dict(), read once at construction); of checkpoint() a file (the named constructor from_checkpoint reads it). The door's checks in its order (:732-791): schedule, logical_shards (1 .. 1024), devices (count against the schedule, each 0 .. 2**31 - 1, distinct), pool_optimizer, the state (AdamW without Nesterov, the eight scalars as float32, the step range, finite / nonnegative / binary arrays), the model-pool device count. Every method is an admit method (grammar C59) with RESULT outputs; `into=` is the method's dst block. On the CPU library the trainer constructs and refuses at its first session operation in the door's by-design words.",
       "params": [
         {"name": "state", "type": "estimator", "family": "LM_BYTE", "kinds": ["SmallByteLanguageModelTrainer"], "fitted": "borrow", "required": true, "default": null, "pack": {"state_words": 5},
          "kind_texts": ["ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", "ValueError: Byte-LM state must be a dict", ""],
@@ -194,7 +194,7 @@
          "stage": "construct", "value": "str", "doc": "How the model is placed: 'replica', 'model_pool' or 'offload'; fixed at construction."}
       ],
       "methods": [
-        {"name": "train_step", "op": "PREDICT", "query": 40, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "train_step", "op": "PREDICT", "query": 40, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "arrays": [{"name": "shards", "dtypes": ["I32"], "rank": 3, "doc": "int32[logical_shards, batch, length + 1]: the step's microbatches in logical order, read in place."}],
          "outputs": [
            {"name": "losses", "kind": "data", "dtype": "F64", "doc": "One loss per logical shard, in logical order."},
@@ -202,7 +202,7 @@
            {"name": "logical_shards", "kind": "data", "dtype": "I64", "doc": "The shard count."},
            {"name": "reduction", "kind": "data", "dtype": "TEXT", "doc": "'ordered_sum'."}],
          "note": "Python's list of microbatches is one rank-3 block in C (bindings/parallel_byte_native_door.mojo:947-968: count, shape, int32)."},
-        {"name": "train_step_from", "op": "PREDICT", "query": 41, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "train_step_from", "op": "PREDICT", "query": 41, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [
            {"name": "batches", "type": "estimator", "family": "LM_TOKENIZER", "kinds": ["TokenBatches"], "fitted": "borrow", "required": true, "default": null,
             "kind_texts": ["TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", "TypeError: train_step_from: batches must be a TokenBatches", ""],
@@ -214,7 +214,7 @@
            {"name": "losses", "kind": "data", "dtype": "F64"}, {"name": "completed_steps", "kind": "data", "dtype": "I64"},
            {"name": "logical_shards", "kind": "data", "dtype": "I64"}, {"name": "reduction", "kind": "data", "dtype": "TEXT"}],
          "note": "bindings/lm_corpus_public_native_door.mojo `_batch_parallel_step` :355-383: the shards gathered once into one staging buffer, then one step."},
-        {"name": "state_dict", "op": "PREDICT", "query": 42, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "state_dict", "op": "PREDICT", "query": 42, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [{"name": "rank", "type": "number", "default": 0, "keyword_only": true,
            "kind_texts": ["", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer"],
            "stage": "call", "value": "int", "doc": "The replica to export ('replica'); 0 otherwise."}],
@@ -223,7 +223,7 @@
            {"name": "parameters", "kind": "data", "dtype": "F32"}, {"name": "m", "kind": "data", "dtype": "F32"},
            {"name": "v", "kind": "data", "dtype": "F32"}, {"name": "flags", "kind": "data", "dtype": "I32"}],
          "note": "The door's `parallel_byte_state` :891-898; LanguageModelTrainer.load_state_dict takes these five (lm_byte.json)."},
-        {"name": "export_raw", "op": "PREDICT", "query": 43, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "export_raw", "op": "PREDICT", "query": 43, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [{"name": "rank", "type": "number", "default": 0, "keyword_only": true,
            "kind_texts": ["", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer"],
            "stage": "call", "value": "int", "doc": "The replica to export."},
@@ -232,47 +232,47 @@
            {"name": "parameters", "kind": "data", "dtype": "F32", "dst": true}, {"name": "m", "kind": "data", "dtype": "F32", "dst": true},
            {"name": "v", "kind": "data", "dtype": "F32", "dst": true}, {"name": "flags", "kind": "data", "dtype": "I32", "dst": true}],
          "note": "Python's into= is the dst block (A3.2): each given output is written in place (float32[n_total] three times, int32[n_tensors]), the others come back as RESULT fields. No admission pass, as the door's."},
-        {"name": "set_lr", "op": "PREDICT", "query": 44, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "set_lr", "op": "PREDICT", "query": 44, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [{"name": "lr", "type": "number", "required": true, "default": null,
            "kind_texts": ["", "", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar", "ValueError: lr must be a finite float32 scalar"],
            "stage": "call", "value": "float", "doc": "The rate every replica uses at its next update (admitted as float32)."}],
          "outputs": [{"name": "lr", "kind": "data", "dtype": "F64", "doc": "The float32 rate stored."}]},
-        {"name": "export_gradients", "op": "PREDICT", "query": 45, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "export_gradients", "op": "PREDICT", "query": 45, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [{"name": "rank", "type": "number", "default": 0, "keyword_only": true,
            "kind_texts": ["", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer", "ValueError: rank must be an integer"],
            "stage": "call", "value": "int", "doc": "The replica."},
           {"name": "into", "type": "ignored", "default": null, "keyword_only": true, "c_refuse_unless_default": "TypeError: mojolearn core C API: export_gradients(into=) is the call's dst in C (the caller's float32[n_total] buffer as the method's dst 0), never a value", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "A caller-owned float32[n_total] buffer written in place and returned."}],
          "outputs": [{"name": "gradients", "kind": "data", "dtype": "F32", "dst": true, "doc": "The summed gradient of the last committed step."}]},
-        {"name": "shard_gradient", "op": "PREDICT", "query": 46, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "shard_gradient", "op": "PREDICT", "query": 46, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "arrays": [{"name": "ids", "dtypes": ["I32"], "rank": 2, "doc": "int32[batch, length + 1]."}],
          "outputs": [{"name": "loss", "kind": "data", "dtype": "F64"}, {"name": "gradient", "kind": "data", "dtype": "F32", "dst": true}],
          "note": "One logical shard's gradient from the current state, no update (devices=(d,), pool_optimizer=False, 'replica')."},
-        {"name": "apply_gradient", "op": "PREDICT", "query": 47, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "apply_gradient", "op": "PREDICT", "query": 47, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "arrays": [{"name": "total", "dtypes": ["F32"], "rank": 1, "doc": "float32[n_total]: the ordered fold of every shard's gradient (cross_vendor.ordered_fold)."}],
          "outputs": [{"name": "completed_steps", "kind": "data", "dtype": "I64"}]},
-        {"name": "fold_reset", "op": "PREDICT", "query": 48, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "fold_reset", "op": "PREDICT", "query": 48, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "arrays": [{"name": "prefix", "dtypes": ["F32"], "rank": 1, "optional": true, "doc": "An already folded run of the shards before this worker's block; none: empty."}],
          "outputs": [{"name": "result", "kind": "none"}]},
-        {"name": "shard_gradient_fold", "op": "PREDICT", "query": 49, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "shard_gradient_fold", "op": "PREDICT", "query": 49, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "arrays": [{"name": "ids", "dtypes": ["I32"], "rank": 2}],
          "outputs": [{"name": "loss", "kind": "data", "dtype": "F64"}]},
-        {"name": "fold_add", "op": "PREDICT", "query": 50, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "fold_add", "op": "PREDICT", "query": 50, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "arrays": [{"name": "gradient", "dtypes": ["F32"], "rank": 1}],
          "outputs": [{"name": "result", "kind": "none"}]},
-        {"name": "fold_export", "op": "PREDICT", "query": 51, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "fold_export", "op": "PREDICT", "query": 51, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [{"name": "into", "type": "ignored", "default": null, "keyword_only": true, "c_refuse_unless_default": "TypeError: mojolearn core C API: fold_export(into=) is the call's dst in C (the caller's float32[n_total] buffer as the method's dst 0), never a value", "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "array|None", "doc": "A caller-owned float32[n_total] buffer the total is written into, returned instead of the bytes (the call's dst)."}],
          "outputs": [{"name": "total", "kind": "data", "dtype": "F32", "dst": true, "doc": "The device fold's total (Python's bytes of it)."}]},
-        {"name": "optimizer_ownership", "op": "PREDICT", "query": 52, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "optimizer_ownership", "op": "PREDICT", "query": 52, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "outputs": [{"name": "ownership", "kind": "data", "dtype": "I64", "doc": "One row per owner: the device index, then the record's words."}, {"name": "fields", "kind": "data", "dtype": "TEXT", "doc": "The columns' names (Python's dict keys)."}]},
-        {"name": "model_ownership", "op": "PREDICT", "query": 53, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "model_ownership", "op": "PREDICT", "query": 53, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "outputs": [{"name": "ownership", "kind": "data", "dtype": "I64"}, {"name": "fields", "kind": "data", "dtype": "TEXT"}]},
-        {"name": "checkpoint", "op": "PREDICT", "query": 54, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "checkpoint", "op": "PREDICT", "query": 54, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "params": [{"name": "path", "type": "ignored", "path": "write", "default": null, "c_added": "return",
            "kind_texts": ["TypeError: path must be a str", "TypeError: path must be a str", "TypeError: path must be a str", "", "", "TypeError: path must be a str", "TypeError: path must be a str", "TypeError: path must be a str"],
            "stage": "call", "value": "str|None", "doc": "The file the checkpoint is written to (atomically); None (Python's form): the checkpoint is returned instead."}],
          "outputs": [{"name": "checkpoint", "kind": "data", "dtype": "TEXT", "text": "json", "doc": "The checkpoint {schema, logical_shards, reduction, state} as canonical JSON (absent when path is given: then the file holds it)."}],
-         "note": "Python returns the dict {schema, logical_shards, reduction, state}; the core answers it as canonical JSON text (the state's arrays as the byte-LM JSON checkpoint's hex descriptors), which the Python adapter decodes into the dict (layout); with path the C form writes that text to the file instead. from_checkpoint reads either (lane parity29, the orchestrator's item: core/cross_vendor_trainer_member.mojo PT_Q_CHECKPOINT and cross_trainer_from_checkpoint)."},
-        {"name": "close", "op": "PREDICT", "query": 55, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+         "note": "Python returns the dict {schema, logical_shards, reduction, state}; the core answers it as canonical JSON text (the state's arrays as the byte-LM JSON checkpoint's hex descriptors), which the Python adapter decodes into the dict (layout); with path the C form writes that text to the file instead. from_checkpoint reads either (lane parity29, the orchestrator's item: training/cross_vendor_trainer_member.mojo PT_Q_CHECKPOINT and cross_trainer_from_checkpoint)."},
+        {"name": "close", "op": "PREDICT", "query": 55, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "outputs": [{"name": "result", "kind": "none"}]}
       ],
       "attributes": [
@@ -316,7 +316,7 @@
       "name": "Worker",
       "kind": 3,
       "role": "spec",
-      "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+      "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
       "python": "bindings/mojolearn/cross_vendor.py",
       "doc": "One device's part of every step: connects to a Coordinator, computes its shards' gradients on its trainer and commits each agreed step; drain_events returns the committed metadata (losses and state hashes).",
       "signature": ["state", "*", "shards", "batches", "address", "name", "device", "trainer", "connect_timeout", "timeout", "chained", "lr_for_step", "on_commit", "log_path", "checkpoint_dir", "checkpoint_steps", "expected_commits", "retain_gradients", "hash_scheme"],
@@ -334,7 +334,7 @@
         ],
         "peer": {"estimator": "Worker", "method": "run", "refs": {"batches": 3, "trainer": 2}, "construct": {"shards": [0], "address": "127.0.0.1:{verify_port}", "hash_scheme": "sha256.v1", "name": "verify", "connect_timeout": 120.0, "timeout": 120.0}},
         "skip_fields": ["vendors", "timing_keys", "timing"]},
-      "note": "lane P1c2 (core/cross_vendor_trainer_member.mojo; the door bindings/cross_vendor_native_door.mojo `cross_vendor_worker_init` :987-1061, `cross_vendor_worker_run` :1231-1308, `cross_vendor_commit` :1095-1192). THE C FORMS: `state` a LanguageModelTrainer state of this library (used only when no trainer is given: a replica on `device`, one shard, no pooled optimizer, as the door builds it); `address` the text 'host:port' (Python's (host, port) pair; the last colon splits it); `expected_commits` the JSON text of Python's list of dicts; the BatchFeed, LearningRateTable and trainer are states of this family, HELD while the worker lives (C53 keep) and resolved once per run. on_commit is refused (the core calls no language): read drain_events or log_path. drain_events' None values are empty TEXT values and a missing number NaN.",
+      "note": "lane P1c2 (training/cross_vendor_trainer_member.mojo; the door bindings/cross_vendor_native_door.mojo `cross_vendor_worker_init` :987-1061, `cross_vendor_worker_run` :1231-1308, `cross_vendor_commit` :1095-1192). THE C FORMS: `state` a LanguageModelTrainer state of this library (used only when no trainer is given: a replica on `device`, one shard, no pooled optimizer, as the door builds it); `address` the text 'host:port' (Python's (host, port) pair; the last colon splits it); `expected_commits` the JSON text of Python's list of dicts; the BatchFeed, LearningRateTable and trainer are states of this family, HELD while the worker lives (C53 keep) and resolved once per run. on_commit is refused (the core calls no language): read drain_events or log_path. drain_events' None values are empty TEXT values and a missing number NaN.",
       "params": [
         {"name": "state", "type": "estimator", "family": "LM_BYTE", "kinds": ["SmallByteLanguageModelTrainer"], "fitted": "borrow", "default": null, "pack": {"state_words": 1},
          "kind_texts": ["ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", "", "ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", "ValueError: cross_vendor: state requires a native dict", ""],
@@ -393,10 +393,10 @@
          "stage": "construct", "value": "str", "doc": "How committed state and gradients are hashed."}
       ],
       "methods": [
-        {"name": "run", "op": "PREDICT", "query": 60, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "run", "op": "PREDICT", "query": 60, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "outputs": [{"name": "committed", "kind": "data", "dtype": "I64", "doc": "The steps committed."}],
          "note": "Serve until the coordinator says done (the door's :1231-1308)."},
-        {"name": "drain_events", "op": "PREDICT", "query": 61, "admit": "core/cross_vendor_member.mojo cross_vendor_member_v2",
+        {"name": "drain_events", "op": "PREDICT", "query": 61, "admit": "training/cross_vendor_member.mojo cross_vendor_member_v2",
          "outputs": [
            {"name": "step", "kind": "data", "dtype": "I64"}, {"name": "state", "kind": "data", "dtype": "TEXT"},
            {"name": "total_sha256", "kind": "data", "dtype": "TEXT"}, {"name": "losses", "kind": "data", "dtype": "F64"},

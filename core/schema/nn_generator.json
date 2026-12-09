@@ -2,7 +2,7 @@
   "family": "NN_GENERATOR",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane NN2b OPTIM-FN (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 8). bindings/mojolearn/_training_impl.py Generator :1122; its doors bindings/generator_state_native_pack.mojo (construct, state) and bindings/generator_draw_native_door.mojo (draws). THE ONE BODY: training/generator_member.mojo runs every draw through core/generator_draw_run.mojo `generator_draw_run` (the door's RUN) on the column's primitive table. NEW WORDS: [0] kind 0, [1] [2] seed (split32, randstreams/stream_schema.mojo rs_seed_hook). Method option words: training/generator_member.mojo GEN_O_*; outputs in its export blocks.",
+  "source": "lane NN2b OPTIM-FN (2026-12-07; docs/plans/C_LIBRARY_NN_SURFACE.md 2.3, 8). bindings/mojolearn/_training_impl.py Generator :1122; its doors bindings/generator_state_native_pack.mojo (construct, state) and bindings/generator_draw_native_door.mojo (draws). THE ONE BODY: training/generator_member.mojo runs every draw through training/generator_draw_run.mojo `generator_draw_run` (the door's RUN) on the column's primitive table. NEW WORDS: [0] kind 0, [1] [2] seed (split32, randstreams/stream_schema.mojo rs_seed_hook). Method option words: training/generator_member.mojo GEN_O_*; outputs in its export blocks.",
   "estimators": [
     {
       "name": "Generator",

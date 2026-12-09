@@ -1,6 +1,6 @@
 {
   "module": "parallel_graph",
-  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_graph.py __all__; the old cooperative driver bindings/parallel_public_native_door.mojo over the plans of bindings/mojolearn/_parallel_plans_graph.py (AgglomerativeClustering, SpectralClustering and UMAP fits; UMAP's transform). ONE typed entry: core/parallel_fn_entry.mojo (ops 12, 13), routed by core/function_rows_p1b.mojo. No CPU form: the CPU library refuses both in the old pool's words.",
+  "source": "lane P1b MULTI-GPU-REST (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 5.4, row P1b of section 7): the two functions of bindings/mojolearn/parallel_graph.py __all__; the old cooperative driver bindings/parallel_public_native_door.mojo over the plans of bindings/mojolearn/_parallel_plans_graph.py (AgglomerativeClustering, SpectralClustering and UMAP fits; UMAP's transform). ONE typed entry: parallel/parallel_fn_entry.mojo (ops 12, 13), routed by parallel/function_rows_p1b.mojo. No CPU form: the CPU library refuses both in the old pool's words.",
   "functions": [
     {
       "name": "fit_graph", "python": "bindings/mojolearn/parallel_graph.py fit_graph",

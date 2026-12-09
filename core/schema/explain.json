@@ -2,7 +2,7 @@
   "family": "EXPLAIN",
   "devices": ["cpu", "gpu"],
   "modes": ["identical", "fast"],
-  "source": "lane misc-a (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 TREEX, 5.1 EXPLAIN): ImportedTreeModel (bindings/mojolearn/_trees_import.py :131 __init__(model_file=None, *, model_str=None, format='auto', numeric_mode=None, device=None), :135 predict) as the EXPLAIN family's kind 3 (xtrees/import_member.mojo over the column's x_trees glue entry; the construction words packed by xtrees/import_schema.mojo `import_source_hook`; the route core/member_route_rows_explain.mojo). Moved here from core/schema/trees_extra.json, where it was c_pending. Lane misc-a2 (W-META-1): TreeExplainer, KernelExplainer and PermutationExplainer (bindings/mojolearn/_trees_explainers.py :61, :247, :342; the doors bindings/trees_explainer_native_door.mojo and bindings/trees_agnostic_native_door.mojo) as kinds 0 .. 2 (core/explain_member.mojo, late-bound; core/member_route_rows_explain.mojo `explain_route_kind`): the model a fitted copy the construction makes (its handle bits in NEW word 1), the background data the construction's matrix words (float32), every method an admit method (X as given, the values a RESULT field of rank 2 or 3).",
+  "source": "lane misc-a (2026-12-07; docs/plans/C_LIBRARY_PASS3_SPEC.md 1.6 TREEX, 5.1 EXPLAIN): ImportedTreeModel (bindings/mojolearn/_trees_import.py :131 __init__(model_file=None, *, model_str=None, format='auto', numeric_mode=None, device=None), :135 predict) as the EXPLAIN family's kind 3 (xtrees/import_member.mojo over the column's x_trees glue entry; the construction words packed by xtrees/import_schema.mojo `import_source_hook`; the route xtrees/member_route_rows_explain.mojo). Moved here from core/schema/trees_extra.json, where it was c_pending. Lane misc-a2 (W-META-1): TreeExplainer, KernelExplainer and PermutationExplainer (bindings/mojolearn/_trees_explainers.py :61, :247, :342; the doors bindings/trees_explainer_native_door.mojo and bindings/trees_agnostic_native_door.mojo) as kinds 0 .. 2 (xtrees/explain_member.mojo, late-bound; xtrees/member_route_rows_explain.mojo `explain_route_kind`): the model a fitted copy the construction makes (its handle bits in NEW word 1), the background data the construction's matrix words (float32), every method an admit method (X as given, the values a RESULT field of rank 2 or 3).",
   "estimators": [
     {
       "name": "TreeExplainer",
@@ -43,7 +43,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'."}
       ],
       "methods": [
-        {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "core/explain_member.mojo explain_member_v1",
+        {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "xtrees/explain_member.mojo explain_member_v1",
          "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2]}],
          "params": [
            {"name": "y", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "None", "doc": "Must be None."},
@@ -51,13 +51,13 @@
            {"name": "approximate", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Must be False."},
            {"name": "check_additivity", "type": "ignored", "default": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "bool", "doc": "Accepted; the exact values add up to the model output by construction."}],
          "outputs": [{"name": "shap_values", "kind": "data", "dtype": "F32", "rank": [2, 3], "doc": "(n_samples, n_features) for one output, else (n_samples, n_features, n_outputs), float32."}]},
-        {"name": "shap_interaction_values", "op": "PREDICT", "query": 2, "admit": "core/explain_member.mojo explain_member_v1",
+        {"name": "shap_interaction_values", "op": "PREDICT", "query": 2, "admit": "xtrees/explain_member.mojo explain_member_v1",
          "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2]}],
          "params": [
            {"name": "y", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "None", "doc": "Must be None."},
            {"name": "tree_limit", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|None", "doc": "None or -1: every tree is explained."}],
          "outputs": [{"name": "shap_interaction_values", "kind": "data", "dtype": "F32", "rank": [3, 4], "doc": "(n_samples, n_features, n_features) for one output, else with a last axis per output, float32."}]},
-        {"name": "close", "op": "PREDICT", "query": 3, "admit": "core/explain_member.mojo explain_member_v1", "arrays": [], "params": [],
+        {"name": "close", "op": "PREDICT", "query": 3, "admit": "xtrees/explain_member.mojo explain_member_v1", "arrays": [], "params": [],
          "outputs": [{"name": "none", "kind": "none"}]}
       ],
       "attributes": [
@@ -97,7 +97,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'."}
       ],
       "methods": [
-        {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "core/explain_member.mojo explain_member_v1",
+        {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "xtrees/explain_member.mojo explain_member_v1",
          "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2]}],
          "params": [
            {"name": "nsamples", "type": "ignored", "default": "auto", "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|str", "doc": "Coalitions per row; 'auto' is 2 * n_features + 2048 (capped at 2**n_features - 2 for 30 features or fewer)."},
@@ -137,7 +137,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'."}
       ],
       "methods": [
-        {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "core/explain_member.mojo explain_member_v1",
+        {"name": "shap_values", "op": "PREDICT", "query": 1, "admit": "xtrees/explain_member.mojo explain_member_v1",
          "arrays": [{"name": "X", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [2, 2]}],
          "params": [
            {"name": "npermutations", "type": "ignored", "default": 10, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int", "doc": "Random feature permutations per row; at least 1."}],

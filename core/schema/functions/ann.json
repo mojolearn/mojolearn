@@ -1,6 +1,6 @@
 {
   "module": "",
-  "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 3 public ANN functions of the top-level module (refine, knn_graph, neighbors_graph: bindings/mojolearn/_ann_refine.py, _ann_knn_graph.py) through the generic C function call, on the typed entry core/graph_fn_entry.mojo (ops 12-14: the door's sequence on the column's ANN and UMAP operations entries).",
+  "source": "lane P3-F7 FN-GRAPH (2026-12-06), docs/plans/C_LIBRARY_PASS3_SPEC.md section 4 and row F7 of 7.1: the 3 public ANN functions of the top-level module (refine, knn_graph, neighbors_graph: bindings/mojolearn/_ann_refine.py, _ann_knn_graph.py) through the generic C function call, on the typed entry x_neighbors/graph_fn_entry.mojo (ops 12-14: the door's sequence on the column's ANN and UMAP operations entries).",
   "note": "The four ANN index classes (IVFPQIndex, CagraIndex, IVFSQIndex, IVFRaBitQIndex) are estimators: lane M-NBR's (core/schema/ann.json is M-NBR's ESTIMATOR schema file; this file is core/schema/functions/ann.json, the functions only). X of knn_graph / neighbors_graph may be a CSR descriptor, made dense once as the door makes a SciPy X dense.",
   "functions": [
     {

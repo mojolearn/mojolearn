@@ -129,6 +129,6 @@
     {"module": "cross_vendor", "name": "PROTOCOL_V2", "python": "mojolearn.cross_vendor.PROTOCOL_V2",
      "doc": "The cross-vendor coordination protocol a joined DistributedProgram speaks (its replies carry each shard's loss denominator; the Coordinator relays every shard's).",
      "value": "mojolearn.cross-vendor.v2",
-     "note": "lane driver-gaps (W-DG4): CORE-FIRST, core/cross_vendor_native_run.mojo CROSS_PROTOCOL_V2; the public PROTOCOL stays v1 (optimizers, the cross-vendor trainer)"}
+     "note": "lane driver-gaps (W-DG4): CORE-FIRST, training/cross_vendor_native_run.mojo CROSS_PROTOCOL_V2; the public PROTOCOL stays v1 (optimizers, the cross-vendor trainer)"}
   ]
 }
