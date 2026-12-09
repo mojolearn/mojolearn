@@ -1354,6 +1354,14 @@ static void ml_tree_text(ml_tree *t, const char *s, size_t len) {
     t->texts[t->text_bytes++] = '\0';
 }
 
+/* thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): node j a TEXT leaf, its word 2 its UTF-8 byte length
+ * + 1, so a text holding NUL (a MATLAB char row may: ml_utf8 keeps it) reaches the core whole */
+static void ml_tree_leaf_text(ml_tree *t, int64_t j, const char *s, size_t len) {
+    t->words[2 * j] = MOJOLEARN_VALUE_TEXT;
+    t->words[2 * j + 1] = (int64_t)len + 1;
+    ml_tree_text(t, s, len);
+}
+
 static int64_t ml_tree_slot(ml_tree *t) {
     if (t->n == t->cap) {
         t->cap = t->cap ? t->cap * 2 : 16;
@@ -1399,8 +1407,7 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
     if (mxIsChar(x)) {
         size_t len = 0;
         char *s = ml_utf8(x, key, &len);
-        t->words[2 * j] = MOJOLEARN_VALUE_TEXT;
-        ml_tree_text(t, s, len);
+        ml_tree_leaf_text(t, j, s, len);
         return;
     }
     if (mxIsStruct(x) && mxGetNumberOfElements(x) == 1 && mxGetField(x, 0, "ml_estimator") != NULL) {
@@ -1416,8 +1423,7 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
         for (int f = 0; f < nf; f++) {
             const char *name = mxGetFieldNameByNumber(x, f);
             int64_t kj = ml_tree_slot(t);
-            t->words[2 * kj] = MOJOLEARN_VALUE_TEXT;
-            ml_tree_text(t, name, strlen(name));
+            ml_tree_leaf_text(t, kj, name, strlen(name));
             ml_tree_node(t, mxGetFieldByNumber(x, 0, f), key);
         }
         return;
@@ -1434,8 +1440,7 @@ static void ml_tree_node(ml_tree *t, const mxArray *x, const char *key) {  /* dr
             for (int f = 0; f < nf; f++) {
                 const char *name = mxGetFieldNameByNumber(x, f);
                 int64_t kj = ml_tree_slot(t);
-                t->words[2 * kj] = MOJOLEARN_VALUE_TEXT;
-                ml_tree_text(t, name, strlen(name));
+                ml_tree_leaf_text(t, kj, name, strlen(name));
                 ml_tree_node(t, mxGetFieldByNumber(x, (mwIndex)e, f), key);
             }
         }
@@ -1614,12 +1619,27 @@ static void ml_value_of_given(const mxArray *v, const char *key, const char *typ
             if (n) memcpy(words, mxGetData(w), 2 * n * sizeof(int64_t));
             double *numbers = (double *)mxMalloc(sizeof(double) * (n ? n : 1));
             if (n) memcpy(numbers, mxGetPr(nums), n * sizeof(double));
-            int64_t count = 0;
+            /* thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): the texts packed once, NUL-ended, and a
+             * TEXT node's word 2 set to its UTF-8 byte length + 1, so a char row holding NUL digests whole (as the old
+             * encoder's "s<hex>;"); any other node's text (hex, a class name) holds no NUL */
+            ml_tree packed = {0, 0, NULL, NULL, NULL, 0, 0};
+            for (size_t k = 0; k < n; k++) {  /* driver-loop: over the value's nodes */
+                const mxArray *e = mxGetCell(txt, (mwIndex)k);
+                if (e == NULL) ml_fail("%s: a laid-out tree is malformed", key);
+                size_t len = 0;
+                char *s = ml_utf8(e, key, &len);
+                if ((words[2 * k] & 255) == MOJOLEARN_VALUE_TEXT) {
+                    words[2 * k + 1] = (int64_t)len + 1;
+                } else if (memchr(s, '\0', len) != NULL) {
+                    ml_fail("%s holds a text with a NUL character, which the core cannot read as one value", key);
+                }
+                ml_tree_text(&packed, s, len);
+            }
             out->kinds[i] = MOJOLEARN_VALUE_TREE;
             out->integers[i] = (int64_t)n;
             out->handles[i] = words;
             out->tuples[i] = numbers;
-            out->texts[i] = ml_pack_texts(txt, key, &count, NULL);
+            out->texts[i] = packed.texts != NULL ? packed.texts : (char *)mxCalloc(1, 1);
             return;
         }
         if ((f = mxGetField(v, 0, "ml_datetime_ns")) != NULL) {
