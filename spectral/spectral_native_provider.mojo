@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Image-owned spectral descriptor entry over the established numerical providers."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.spectral_native_api import SPECTRAL_NATIVE_ABI, SpectralNativeKernels, spectral_native_dispatch
+from spectral.spectral_native_api import SPECTRAL_NATIVE_ABI, SpectralNativeKernels, spectral_native_dispatch
 
 
 def spectral_native_v1[K: SpectralNativeKernels](operation: Int,

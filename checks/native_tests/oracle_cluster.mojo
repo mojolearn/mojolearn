@@ -40,7 +40,7 @@ from checks.native_tests.oracle_fixture import (
 )
 from core.kmeans_native_api import KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest
 from core.kmeans_native_host import kmeans_host_native_v1
-from core.dbscan_native_api import DBSCANNativeDriver, DBSCANFitWorkspace, dbscan_native_v1
+from dbscan.dbscan_native_api import DBSCANNativeDriver, DBSCANFitWorkspace, dbscan_native_v1
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from cluster.dbscan_door_run import (
     dbscan_fit_request, dbscan_check_x, dbscan_check_eps, dbscan_check_min_samples, DBSCAN_EPS_NN_BRUTE_FORCE,
@@ -49,30 +49,30 @@ from core.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, MiniBatchFitRequest, BisectFitRequest,
 )
 from x_cluster.variants_host import kmeans_variants_host_v1
-from core.cluster_centroid_fit_api import CentroidFitDriver, CentroidFitResultSlot, MeanShiftFitRequest, AffinityFitRequest
+from x_cluster.cluster_centroid_fit_api import CentroidFitDriver, CentroidFitResultSlot, MeanShiftFitRequest, AffinityFitRequest
 from x_cluster.centroid_fit_host import cluster_centroid_fit_host_v1
-from core.optics_fit_api import OpticsFitDriver, OpticsFitRequest, OpticsFitResultSlot
+from x_cluster.optics_fit_api import OpticsFitDriver, OpticsFitRequest, OpticsFitResultSlot
 from cluster.cluster_fit_door_run import optics_minkowski_metric
 from x_cluster.optics_fit_host import optics_fit_host_v1
-from core.bgmm_native_api import BgmmDriver, BgmmFitRequest, BgmmResultSlot
+from x_cluster.bgmm_native_api import BgmmDriver, BgmmFitRequest, BgmmResultSlot
 from mixture.mixture_door_run import bgmm_entry_ints, bgmm_entry_floats
 from x_cluster.bgmm_native_host import bgmm_native_host_v1
-from core.hdbscan_fit_api import HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan
+from hdbscan.hdbscan_fit_api import HdbscanFitDriver, HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan
 from hdbscan.native_fit_host import hdbscan_fit_host_v1
-from core.agglo_native_api import (
+from hierarchy.agglo_native_api import (
     AggloSolverDriver, AggloClusterDriver, AggloSolverRequest, AggloClusterRequest, AggloSolverScratch,
     AggloClusterScratch,
 )
 from hierarchy.solver_descriptor_host import hierarchy_solver_host_v1
 from hierarchy.cluster_descriptor_host import hierarchy_cluster_host_v1
-from core.spectral_native_api import (
+from spectral.spectral_native_api import (
     SpectralDriver, SpectralInput, SpectralStateView, SpectralFitOptions, SpectralFitRequest, SPECTRAL_GRAPH,
 )
-from core.spectral_affinity_plan import SpectralRBFRequest, spectral_rbf_affinity
-from core.spectral_preparation_api import (
+from spectral.spectral_affinity_plan import SpectralRBFRequest, spectral_rbf_affinity
+from spectral.spectral_preparation_api import (
     SpectralPreparationDriver, SpectralCOOCountRequest, SpectralCOOFillRequest, spectral_preparation_native_v1,
 )
-from core.spectral_preparation_host import SpectralPreparationHost
+from spectral.spectral_preparation_host import SpectralPreparationHost
 from x_decomp.descriptor_host import x_decomp_host_v1
 from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_provider import spectral_native_v1

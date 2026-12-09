@@ -151,7 +151,7 @@ from bench.gemm_shapes import (
 from bench.gemm_shapes import OP_NN as TBL_OP_NN
 from bench.gemm_shapes import OP_NT as TBL_OP_NT
 from bench.gemm_shapes import OP_TN as TBL_OP_TN
-from core.gemm import PINNED_GEMM_TPB, pinned_gemm_nt_kernel
+from gemm.gemm import PINNED_GEMM_TPB, pinned_gemm_nt_kernel
 from gemm.checks.gemm_identical import (
     PLAN_FLAT,
     PLAN_SPLITK,

@@ -27,7 +27,7 @@ from core.member_route_rule import (
     member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from core.cross_vendor_member import cross_vendor_member_v2
+from training.cross_vendor_member import cross_vendor_member_v2
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
 comptime P1C_ROUTE_FAMILIES = "CrossVendor (77)"

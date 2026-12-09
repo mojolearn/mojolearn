@@ -33,9 +33,9 @@ from ensemble.forest_host_strict_run import (
 from ensemble.forest_host_groves_run import (
     forest_prepare_host_native, forest_predict_resident_host_native, forest_release_host_native,
 )
-from core.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, forest_export_verify_lists, fit_loop_put
+from ensemble.forest_fit_request import ForestFitArgs, XF_CAP_STRICT, forest_export_verify_lists, fit_loop_put
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
-from core.forest_entry_table import FOREST_TABLE_ET
+from ensemble.forest_entry_table import FOREST_TABLE_ET
 from core.native_descriptor_abi import NativeDescriptorError
 from extratrees.estimator import (
     ExtraTreesConfig,

@@ -213,7 +213,7 @@
         {
           "name": "max_features",
           "type": "hook",
-          "hook": "core/extra_trees_schema.mojo et_max_features_hook",
+          "hook": "extratrees/extra_trees_schema.mojo et_max_features_hook",
           "note": "FILE FIX max_features_slots: a hook (CONTRACT DEVIATION, schema-gen RESULT): the slot holds (spec as int64 bits, fraction): None (-3, 0.0), 'sqrt' (-1, 0.0), 'log2' (-2, 0.0), another str enum_text, a non-bool int (int, 0.0), else float() (0, f). No union form can write a slot's int64-bits word. bindings/trees_public_forest_door.mojo `_et_max_features` :981.",
           "default": "sqrt",
           "pack": {
@@ -765,7 +765,7 @@
         {
           "name": "max_features",
           "type": "hook",
-          "hook": "core/extra_trees_schema.mojo et_max_features_hook",
+          "hook": "extratrees/extra_trees_schema.mojo et_max_features_hook",
           "note": "FILE FIX max_features_slots (+ float_one_is_all): a hook (CONTRACT DEVIATION, schema-gen RESULT): the slot holds (spec as int64 bits, fraction): None (-3, 0.0), 'sqrt' (-1, 0.0), 'log2' (-2, 0.0), another str enum_text, a non-bool int (int, 0.0), else float() (0, f); the regressor's float 1.0 is None (float_one_is_all). No union form can write a slot's int64-bits word. bindings/trees_public_forest_door.mojo `_et_max_features` :981, `_et_derive` :504-507.",
           "default": 1.0,
           "pack": {

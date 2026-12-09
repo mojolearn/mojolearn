@@ -44,7 +44,7 @@ from gaussian_process.host.gpr_oracle import (
     gpr_host_validate_data,
 )
 from gemm.host.identical_gemm import OP_NN, OP_TN, gemm_oracle
-from core.host_gemm_simd import host_gemm_identical
+from gemm.host_gemm_simd import host_gemm_identical
 
 
 def gpr_host_sample_y(

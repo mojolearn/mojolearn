@@ -10,7 +10,7 @@ not fit another model to manufacture expected predictions.
 from std.math import exp, tanh
 from core.host_parallel import host_parallelize
 from core.labels_native_host import labels_host_fsum
-from core.svr_native_api import SvrNativeDriver, SvrFitPlan, SvrFitRequest, SvrQueryRequest
+from svm.svr_native_api import SvrNativeDriver, SvrFitPlan, SvrFitRequest, SvrQueryRequest
 from svm.host.svr_native_host import svr_host_native_v1
 from svm.svr_native_device import svr_device_native_v1
 from std.testing import TestSuite

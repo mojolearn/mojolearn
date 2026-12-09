@@ -14,7 +14,7 @@ from core.hostptr import f32_ptr, i32_ptr, u32_ptr
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.neighbors_entry_table import (
+from neighbors.neighbors_entry_table import (
     NB_OP_CLASSIFY, NB_OP_REGRESS, NB_CLASSIFY_FIXED, nb_ops_check_spans, nb_class_counts,
     NB_OP_RADIUS_COUNT, NB_OP_RADIUS_FILL,
     NB_OP_SEARCH, NB_OP_RBC_SEARCH, NB_OP_CLASSIFY_NEIGHBORS, NB_OP_REGRESS_NEIGHBORS,
@@ -25,7 +25,7 @@ from core.core_host_impl import (
     knn_search_host, rbc_knn_search_host, knn_classify_neighbors_host, knn_regress_neighbors_host,
 )
 # lane radius-est-1
-from core.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS
+from neighbors.neighbors_entry_table import NB_OP_RADIUS_CLASSIFY, NB_OP_RADIUS_REGRESS
 from neighbors.radius_vote import rn_request_from_words, radius_vote_host
 
 #: The query tile the host entries report: the value of

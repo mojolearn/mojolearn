@@ -7,7 +7,7 @@ from core.native_descriptor_call import native_descriptor_words, native_descript
 from transformer.block_options import BLOCK_OPTION_ADDRS, BLOCK_OPTION_PARAMS, BlockOptions
 from transformer.transformer_host_binding_impl import _run_forward, _backward_run
 from core.shared_slot import SharedSlot
-from core.neural_entry_table import NEURAL_BLOCK_OPERATIONS
+from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS
 
 
 def transformer_host_block_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:

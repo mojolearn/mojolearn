@@ -18,7 +18,7 @@ HostExec, sequence/exec.mojo), as the step ops' host arm
 """
 from std.memory import bitcast
 from sequence.ops import FP
-from core.generation_sampling_f32 import sampling_pick_f32
+from transformer.generation_sampling_f32 import sampling_pick_f32
 from core.host_parallel import host_parallelize
 from autograd.generation_ops import LM_PICK_SAMPLE
 

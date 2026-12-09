@@ -13,7 +13,7 @@ from core.neural_context import process_ctx
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.decomp_entry_table_pca import (
+from x_decomp.decomp_entry_table_pca import (
     PCA_OP_FIT_DEVICE_X, PCA_OP_FIT_OWNED, pca_ops_check_spans, pca_owned_check_spans, pca_device_x_check_spans,
     pca_status_word,
 )

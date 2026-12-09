@@ -11,8 +11,8 @@ refusal whose wording quotes the caller's value takes that text from the
 door. The requests, scratch and route plans are `core/agglo_native_api.mojo`
 and `core/agglo_native_state.mojo`'s. Nothing here imports Python.
 """
-from core.agglo_native_api import AggloSolverRequest, AggloClusterRequest, AggloZeroRowsRequest
-from core.agglo_native_state import (
+from hierarchy.agglo_native_api import AggloSolverRequest, AggloClusterRequest, AggloZeroRowsRequest
+from hierarchy.agglo_native_state import (
     AggloOptions, AggloTreePlan, AGGLO_PAIRWISE_MAX_ROWS, AGGLO_FULL_AUTO, AGGLO_FULL_TRUE, AGGLO_FULL_FALSE,
     agglo_connectivity_code, agglo_predicts,
 )

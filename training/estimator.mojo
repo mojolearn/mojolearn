@@ -412,7 +412,7 @@ def identical_optimizer_step_host(
 # TOMBSTONE: MOJOLEARN_IDN_OPT_SCRATCH_POOL_OFF (old path, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term (old path; owner elsewhere)
 # deleted 2026-11-15 by lane/expdel2-31-neural; code recoverable at 51b81017d7.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_OPT_SCRATCH_POOL_OFF.patch
-from core.neural_fast_nvamd import NF_OPT_SCRATCH_POOL  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+from autograd.neural_fast_nvamd import NF_OPT_SCRATCH_POOL  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime IDN_OPT_SCRATCH_POOL = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_OPT_SCRATCH_POOL)
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()
@@ -1445,7 +1445,7 @@ comptime _CE_DEV_POOL = "MojolearnDevPoolCeIdenticalV3" if GLOBAL_NUMERIC_MODE =
 # TOMBSTONE: MOJOLEARN_IDN_CE_PIPE_UP_OFF (old path, no A/B recorded) and the MOJOLEARN_IDN_ALL_OFF term (old path; owner elsewhere)
 # deleted 2026-11-15 by lane/expdel2-31-neural; code recoverable at 51b81017d7.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_CE_PIPE_UP_OFF.patch
-from core.neural_fast_nvamd import NF_CE_PIPE_UP  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+from autograd.neural_fast_nvamd import NF_CE_PIPE_UP  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime IDN_CE_PIPE_UP = (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_CE_PIPE_UP)
 
 

@@ -10,7 +10,7 @@ a fit's, a predict's or a step's path.
 """
 from core.member_families import MEMBER_FAMILY_EXPLAIN
 from core.member_late_entry import member_late_publish
-from core.explain_member import explain_member_v1
+from xtrees.explain_member import explain_member_v1
 
 
 @always_inline

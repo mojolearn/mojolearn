@@ -4,11 +4,11 @@ switch read and the typed input/output range descriptors. No Python import
 (tools/python_free_dirs.sh). Lane rs-shared-infra-b (2026-11-12): moved word
 for word; descriptor lists of one program, nothing to split across cores."""
 from std.memory import unsafe_memcpy, bitcast
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_metrics.descriptor_schema import MP_CAPABILITIES, MP_HAS_RANGES, MP_RUN, MP_RUN_OUT, MP_RUN_RANGES
-from core.metrics_program_plan import metric_merge_pairs as _merge_pairs  # the one body (was a copy here)
+from metrics.metrics_program_plan import metric_merge_pairs as _merge_pairs  # the one body (was a copy here)
 
 comptime _RUN_F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _STAGE_WORDS = 16

@@ -30,11 +30,11 @@ list); drop the `xt_word` argument of `gpc_predict_binary_host`'s call (case 4).
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from core.fold_x_word import fold_x_word
-from core.gp_native_api import (
+from gaussian_process.gp_native_api import (
     GPRFitRequest, GPRQueryRequest, GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPCFitRequest,
     GPCQueryRequest, GP_ROUTE_LIST,
 )
-from core.gp_native_storage import GPKernelStorage
+from gaussian_process.gp_native_storage import GPKernelStorage
 from gaussian_process.gp_native_device import GPDeviceKernels
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call

@@ -8,7 +8,7 @@ these checks at the point the public method made them, so the refusal order
 and wording are unchanged. Nothing here imports Python.
 """
 from core.host_finite_scan import host_all_finite_f32
-from core.mani_impl import mani_same_words
+from umap.mani_impl import mani_same_words
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BOOL, CAST_KIND_FLOAT
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

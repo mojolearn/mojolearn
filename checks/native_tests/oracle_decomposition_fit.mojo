@@ -19,10 +19,10 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from core.pca_native_api import PCANativeDriver, PCAFoldStore, PCAFitRequest, PCA_CAP_EXACT, PCA_CAP_FULL
-from core.pca_fit_run import pca_fit_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count
+from x_decomp.pca_native_api import PCANativeDriver, PCAFoldStore, PCAFitRequest, PCA_CAP_EXACT, PCA_CAP_FULL
+from x_decomp.pca_fit_run import pca_fit_route, pca_check_shape, pca_keep_mode, pca_keep_plan, pca_check_solver_count
 from decomposition.pca_native_host import pca_host_native_v1
-from core.tsvd_native_api import TSVDNativeDriver, TSVDFitRequest, TSVD_RANDOMIZED
+from x_decomp.tsvd_native_api import TSVDNativeDriver, TSVDFitRequest, TSVD_RANDOMIZED
 # The randomized route is the decomposition provider's (x_decomp_tsvd_randomized); the estimators image's
 # `tsvd_host_native_v1` serves the exact routes and refuses it (oracle-1, 2026-12-05: every TSVD case raised
 # "TruncatedSVD host estimator does not provide this fit route").

@@ -33,7 +33,7 @@ sequence/ops.mojo, so the dispatch adds no import cycle.
 """
 from std.math import fma as _std_fma, tanh as _std_tanh
 from checks.numerics import ftz
-from core.neural_fast_math import fast_sigmoid
+from autograd.neural_fast_math import fast_sigmoid
 from core.f32_pointer import FP
 
 #: The staging width of the identical body (sequence/ops.mojo GEMM_STAGE); kept equal so the fast body has the same

@@ -52,7 +52,7 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.expand_distances import expand_distances_kernel
-from core.gemm import fast_gram_output_rows, gemm_nt
+from gemm.gemm import fast_gram_output_rows, gemm_nt
 from core.row_norms import NORM_TPB, row_norm_kernel
 from hierarchy.checks.edge_order import (
     LINK_SAB_NONE,

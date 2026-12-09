@@ -41,7 +41,7 @@ from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.sha256 import Sha256, sha256_hex
 from core.native_archive_write import NativeArchiveMember, archive_owned
 from core.fitted_digest import fitted_digest_hex
-from core.byte_checkpoint_native_run import (
+from training.byte_checkpoint_native_run import (
     ByteCheckpointWriteFailure, ByteCheckpointArchive, byte_file_write, byte_file_read, byte_checkpoint_write,
     byte_checkpoint_read_header, byte_checkpoint_read_arrays,
 )

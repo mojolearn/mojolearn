@@ -10,34 +10,34 @@ from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
 # astro (core/astro_fn_entry.mojo; the family tables astro/host/native.mojo and astro/native.mojo)
-from core.astro_fn_entry import astro_fn_entry_v1, ASTRO_FN_ABI, ASTRO_FN_OPERATION_COUNT
+from astro.astro_fn_entry import astro_fn_entry_v1, ASTRO_FN_ABI, ASTRO_FN_OPERATION_COUNT
 from astro.host.native import astro_native_v1 as astro_table_host_v1
 from astro.native import astro_native_v1 as astro_table_device_v1
 # pde (core/pde_fn_entry.mojo; the family tables pde/host/native_entry.mojo and pde/native_entry.mojo)
-from core.pde_fn_entry import pde_fn_entry_v1, PDE_FN_ABI, PDE_FN_OPERATION_COUNT
+from pde.pde_fn_entry import pde_fn_entry_v1, PDE_FN_ABI, PDE_FN_OPERATION_COUNT
 from pde.host.native_entry import pde_host_native_v1
 from pde.native_entry import pde_native_v1
 # portfolio (core/portfolio_fn_entry.mojo; the family tables portfolio/host/native.mojo and portfolio/native.mojo)
-from core.portfolio_fn_entry import portfolio_fn_entry_v1, PORTFOLIO_FN_ABI, PORTFOLIO_FN_OPERATION_COUNT
+from portfolio.portfolio_fn_entry import portfolio_fn_entry_v1, PORTFOLIO_FN_ABI, PORTFOLIO_FN_OPERATION_COUNT
 from portfolio.host.native import portfolio_native_v1 as portfolio_table_host_v1
 from portfolio.native import portfolio_native_v1 as portfolio_table_device_v1
 # pharmadev (core/pharmadev_fn_entry.mojo; the family tables pharmadev/pharmadev_host.mojo and
 # pharmadev/pharmadev_device.mojo, the door's `pharmadev_native_api_v1`)
-from core.pharmadev_fn_entry import pharmadev_fn_entry_v1, PHARMADEV_FN_ABI, PHARMADEV_FN_OPERATION_COUNT
+from pharmadev.pharmadev_fn_entry import pharmadev_fn_entry_v1, PHARMADEV_FN_ABI, PHARMADEV_FN_OPERATION_COUNT
 from pharmadev.pharmadev_host import pharmadev_host_v1
 from pharmadev.pharmadev_device import pharmadev_device_v1
 # mcrisk (core/mcrisk_fn_entry.mojo; the family tables mcrisk/host.mojo and mcrisk/device.mojo, the door's
 # `mcrisk_native_api_v1`)
-from core.mcrisk_fn_entry import mcrisk_fn_entry_v1, MCRISK_FN_ABI, MCRISK_FN_OPERATION_COUNT
+from mcrisk.mcrisk_fn_entry import mcrisk_fn_entry_v1, MCRISK_FN_ABI, MCRISK_FN_OPERATION_COUNT
 from mcrisk.host import mcrisk_host_v1
 from mcrisk.device import mcrisk_device_v1
 # optimize (core/optimize_fn_entry.mojo; the family tables optimize/host/native.mojo and optimize/native.mojo)
-from core.optimize_fn_entry import optimize_fn_entry_v1, OPTIMIZE_FN_ABI, OPTIMIZE_FN_OPERATION_COUNT
+from optimize.optimize_fn_entry import optimize_fn_entry_v1, OPTIMIZE_FN_ABI, OPTIMIZE_FN_OPERATION_COUNT
 from optimize.host.native import optimize_native_v1 as optimize_table_host_v1
 from optimize.native import optimize_native_v1 as optimize_table_device_v1
 # pharmacometrics (core/pmx_fn_entry.mojo; TWO companions: the pkpd tables pkpd/pkpd_host.mojo and
 # pkpd/pkpd_device.mojo, and the pmx tables pmx/native_host.mojo and pmx/native_device.mojo)
-from core.pmx_fn_entry import pmx_fn_entry_v1, PMX_FN_ABI, PMX_FN_OPERATION_COUNT
+from pmx.pmx_fn_entry import pmx_fn_entry_v1, PMX_FN_ABI, PMX_FN_OPERATION_COUNT
 from pkpd.pkpd_host import pkpd_host_v1
 from pkpd.pkpd_device import pkpd_device_v1
 from pmx.native_host import pmx_host_native_v1

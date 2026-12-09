@@ -17,7 +17,7 @@ row is asked. The wiring lane adds the two dispatch lines to core/function_route
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.parallel_classical_fn_entry import (
+from parallel.parallel_classical_fn_entry import (
     parallel_classical_fn_entry_v1, parallel_resample_fn_entry_v1, PC_FN_ABI, PC_FN_OPERATION_COUNT, PR_FN_ABI,
     PR_FN_OPERATION_COUNT, PR_FN_TABLE_SLOT,
 )

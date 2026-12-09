@@ -10,7 +10,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
-from core.linear_entry_table_ext import (
+from x_linear.linear_entry_table_ext import (
     XL_OP_FLAGS,
     XL_OP_FIT,
     XL_OP_FIT_FOLD,

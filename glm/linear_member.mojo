@@ -55,14 +55,14 @@ workers, one handle each. Serial by nature here: the store's bookkeeping.
 from std.sys.info import size_of
 from core.device_route import DeviceRoute
 from core.entry_table import entry_ref_vendor, entry_ref_mode
-from core.linear_boundary_run import linear_predict_run
-from core.linear_fit_run import linear_ridge_run
-from core.linear_fit_types import LinearFitRequest, LinearFitResult, LinearOlsPlan
-from core.linear_model_state import LinearModelState, linear_state_predict_request
-from core.linear_ols_run import linear_ols_plan, linear_ols_one_entry, linear_ols_run
-from core.linear_score_run import linear_score_run
-from core.linear_fit_run import linear_ridge_targets_run
-from core.linear_boundary_run import linear_predict_targets_run, linear_r2_targets
+from glm.linear_boundary_run import linear_predict_run
+from glm.linear_fit_run import linear_ridge_run
+from glm.linear_fit_types import LinearFitRequest, LinearFitResult, LinearOlsPlan
+from glm.linear_model_state import LinearModelState, linear_state_predict_request
+from glm.linear_ols_run import linear_ols_plan, linear_ols_one_entry, linear_ols_run
+from glm.linear_score_run import linear_score_run
+from glm.linear_fit_run import linear_ridge_targets_run
+from glm.linear_boundary_run import linear_predict_targets_run, linear_r2_targets
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
@@ -75,7 +75,7 @@ from core.member_abi import (
     member_publish, member_call_from_spans, member_unsupported,
 )
 from core.member_families import MEMBER_FAMILY_LINEAR
-from core.linear_fit_types import LF_FLAGS, LF_HAS_SLOT_X
+from glm.linear_fit_types import LF_FLAGS, LF_HAS_SLOT_X
 from core.native_descriptor_call import native_descriptor_call
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32,

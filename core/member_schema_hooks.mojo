@@ -9,24 +9,24 @@ from autograd.sequential_admit import layer_norm_shape_hook, sequential_add_hook
 from autograd.sequential_compile_admit import sequential_compile_hook, sequential_language_model_hook
 from bayes.bayes_schema import bayes_extra_fields_hook, bayes_param_names_hook, bayes_program_hook, bayes_var_names_hook
 from causal.causal_schema import causal_given_hook
-from core.conformal_schema import conformal_levels_hook
-from core.cross_vendor_schema import cross_vendor_ints_hook, cross_vendor_text_hook
-from core.decomposition_schema import pca_n_components_hook
-from core.density_schema import kde_metric_params_hook, kde_name_hook
-from core.extra_trees_schema import et_max_features_hook
-from core.forecast_schema import arima_trend_hook
-from core.forecast_seq_schema import ets_spec_hook
-from core.gbdt_schema import gbdt_feature_freq_hook, gbdt_fit_hook, gbdt_host_hook, gbdt_learner_hook, gbdt_names_hook, gbdt_ordered_hook
-from core.gp_schema import gp_kernel_bounds_hook
-from core.manifold_schema import umap_metric_kwds_hook
-from core.nlme_nmtran_schema import nlme_nmtran_hook
-from core.nlme_schema import nlme_settings_hook, nlme_value_hook
-from core.nn_blocks_schema import nn_rope_scaling_hook
-from core.numeric_profile_spec import np_profile_block_hook
-from core.prep_schema_hooks import onehot_drop_hook, prep_categories_hook, rowtotal_columns_hook, spline_knots_hook, target_categories_hook
-from core.sequence_schema import sequence_optimizer_options_hook
-from core.xcluster_schema import affinity_preference_hook, bgmm_covariance_prior_hook, bgmm_mean_prior_hook, bgmm_warm_start_hook, harmony_reference_hook, meanshift_seeds_hook, minibatch_init_hook, optics_metric_hook, som_codes_hook, som_importance_hook
-from core.xdecomp_schema import ica_fun_args_hook, isomap_radius_hook, lda_batch_size_hook, lda_prior_hook, manifold_metric_hook
+from conformal.conformal_schema import conformal_levels_hook
+from training.cross_vendor_schema import cross_vendor_ints_hook, cross_vendor_text_hook
+from x_decomp.decomposition_schema import pca_n_components_hook
+from dbscan.density_schema import kde_metric_params_hook, kde_name_hook
+from extratrees.extra_trees_schema import et_max_features_hook
+from tsa.forecast_schema import arima_trend_hook
+from sequence.forecast_seq_schema import ets_spec_hook
+from gbdt.gbdt_schema import gbdt_feature_freq_hook, gbdt_fit_hook, gbdt_host_hook, gbdt_learner_hook, gbdt_names_hook, gbdt_ordered_hook
+from gaussian_process.gp_schema import gp_kernel_bounds_hook
+from umap.manifold_schema import umap_metric_kwds_hook
+from nlme.nlme_nmtran_schema import nlme_nmtran_hook
+from nlme.nlme_schema import nlme_settings_hook, nlme_value_hook
+from transformer.nn_blocks_schema import nn_rope_scaling_hook
+from transformer.numeric_profile_spec import np_profile_block_hook
+from x_prep.prep_schema_hooks import onehot_drop_hook, prep_categories_hook, rowtotal_columns_hook, spline_knots_hook, target_categories_hook
+from sequence.sequence_schema import sequence_optimizer_options_hook
+from x_cluster.xcluster_schema import affinity_preference_hook, bgmm_covariance_prior_hook, bgmm_mean_prior_hook, bgmm_warm_start_hook, harmony_reference_hook, meanshift_seeds_hook, minibatch_init_hook, optics_metric_hook, som_codes_hook, som_importance_hook
+from x_decomp.xdecomp_schema import ica_fun_args_hook, isomap_radius_hook, lda_batch_size_hook, lda_prior_hook, manifold_metric_hook
 from geostat.geostat_schema import geo_drift_hook, geo_model_hook, geo_nu_hook, geo_vparams_hook
 from mixedmodels.mixedmodels_schema import mm_cov_hook, mm_family_hook, mm_grid_hook, mm_groups_hook, mm_link_hook
 from randstreams.stream_schema import rs_seed_hook, rs_state_hook

@@ -10,7 +10,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
-from core.xseq_entry_table import (
+from sequence.xseq_entry_table import (
     XseqEntryKey, xseq_table_publish, xseq_glue_check_spans, xseq_glue_ints, xseq_glue_floats,
 )
 from sequence.exec import HostExec

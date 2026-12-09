@@ -148,7 +148,7 @@ def forest_gpu_resident_caps() -> Int:
     XF_CAPS (core/forest_fit_request.mojo; lane calltable-forest): the
     ordered word (`forest_ordered_resident`), the resident label query
     (`forest_predict_resident_labels_gpu`)."""
-    from core.forest_fit_request import XF_CAP_ORDERED_RESIDENT, XF_CAP_RESIDENT_LABELS
+    from ensemble.forest_fit_request import XF_CAP_ORDERED_RESIDENT, XF_CAP_RESIDENT_LABELS
     # TOMBSTONE: MOJOLEARN_TREES_T38_FUSED_LABELS (opt-in arm, no A/B recorded) deleted 2026-11-15 by lane/expdel2-04-base; code recoverable at 1caa34cfb3.
     # Restore: git apply experiments/removed/MOJOLEARN_TREES_T38_FUSED_LABELS.expdel2-04-base.patch; record in docs/TOMBSTONES.md.
     return XF_CAP_ORDERED_RESIDENT | XF_CAP_RESIDENT_LABELS

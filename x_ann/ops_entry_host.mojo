@@ -18,7 +18,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot
 from core.host_finite_scan import host_all_finite_f32, host_finite_status
-from core.neighbors_entry_table_ann import (
+from x_ann.neighbors_entry_table_ann import (
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH,
     ANN_OP_FILTER_TOPK, ANN_OP_TSNE_FIT, ANN_OP_IVF_PQ_BUILD, ANN_OP_IVF_SQ_BUILD, ANN_OP_IVF_RABITQ_BUILD,
     ANN_OP_CAGRA_BUILD, ANN_OP_REFINE, ANN_OP_KNN_GRAPH, ann_ops_check_spans, ann_span_list,

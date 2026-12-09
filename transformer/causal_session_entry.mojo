@@ -23,7 +23,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from transformer.native_session_group import NativeSessionGroup
 from core.shared_slot import SharedSlot
-from core.causal_lm_entry_table_sessions import (
+from transformer.causal_lm_entry_table_sessions import (
     causal_session_handle_word, causal_session_handle_of, CAUSAL_SESSIONS_SCHEMA, CAUSAL_SESSIONS_OPERATIONS,
     CAUSAL_SESSION_DECODE_CREATE, CAUSAL_SESSION_DECODE_OPEN, CAUSAL_SESSION_DECODE_OPEN15,
     CAUSAL_SESSION_DECODE_EXPORT, CAUSAL_SESSION_DECODE_LOAD, CAUSAL_SESSION_DECODE_CLOSE,

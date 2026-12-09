@@ -169,7 +169,7 @@ from core.member_abi import (
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
 from core.host_finite_scan import host_all_finite_f32_strided
 from core.host_helpers_impl import argmax_rows_f64
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.fp_run import FpRows, fp_pairs_run, fp_pairs_fitted_run, fp_fitted_width_check
 from x_neighbors.fp_cells import FP_TANIMOTO, FP_MINMAX
 from core.device_route import DEVICE_GPU
@@ -184,8 +184,8 @@ from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.svc_native_api import SvcDrivers
-from core.svr_native_api import SvrFitPlan, SvrFitRequest, SvrQueryRequest, SvrNativeDriver
+from svm.svc_native_api import SvcDrivers
+from svm.svr_native_api import SvrFitPlan, SvrFitRequest, SvrQueryRequest, SvrNativeDriver
 from svm.operation_metadata import SvcOperationSettings
 from svm.svc_kernel_fit_run import (
     SvcFitPlan, SvcFitResult, SvcPairFit, svc_fit_run, svc_fit_finish_run, svc_gamma_run, svc_bounds_run,

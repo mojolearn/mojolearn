@@ -13,7 +13,7 @@ not independent units and are not split across the host pool. Each fixture is
 a few hundred table operations on the calling thread.
 """
 from std.testing import TestSuite
-from core.weight_epoch import (
+from transformer.weight_epoch import (
     RegistryKey,
     registry_epoch,
     registry_epoch_bump,

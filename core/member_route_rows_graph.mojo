@@ -35,8 +35,8 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from x_neighbors.graph_member import graph_member_v2
-from x_neighbors.native_descriptor_host import xn_native_v1 as xn_native_host_v1
-from x_neighbors.native_descriptor_device import xn_native_v1 as xn_native_device_v1
+# the x_neighbors entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a split build)
+from neighbors.seam_entries import nbr_xn_host_entry, nbr_xn_device_entry
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
@@ -83,9 +83,9 @@ def graph_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     route.mode = m
     route.vendor = v
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(xn_native_host_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_xn_host_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
     else:
-        route.entry = EntryRef(xn_native_device_v1, entry_ref_word(m, v, XN_OPERATION_COUNT))
+        route.entry = EntryRef(nbr_xn_device_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
     plan.route = route
     plan.member = MemberRef(EntryRef(graph_member_v2, 0), 0)
     return plan^

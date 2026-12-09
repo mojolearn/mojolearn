@@ -8,7 +8,7 @@
       "doc": "Run one method of a fitted estimator on the GPU and on the CPU and compare the two answers bit for bit. This library answers on its own column; the other column's library (library=, else the CPU column's library in MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns Python's check report as JSON text: ran False with a reason when nothing was compared (fast mode, no GPU, a model that cannot cross), else both sides' records and the verdict (MATCH, or MISMATCH with the first differing element).",
       "signature": ["estimator", "X", "*", "method", "fit", "fit_both", "max_rows", "library", "result_class"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
-      "entry": {"table": "mojolearn.check.v1", "operation": 0, "host": "core/check_entry.mojo check_fn_entry_v1", "device": "core/check_entry.mojo check_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 11, "floats": 0},
+      "entry": {"table": "mojolearn.check.v1", "operation": 0, "host": "recipe/check_entry.mojo check_fn_entry_v1", "device": "recipe/check_entry.mojo check_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 11, "floats": 0},
       "takes_estimator": true,
       "dims": {"n": {"int": 1}, "d": {"int": 2}, "m": null},
       "arrays": [
@@ -44,7 +44,7 @@
       "doc": "Describe how a model is made, as a recipe that verify fits from scratch on every device and compares bit for bit: the estimator's class and parameters (random_state as the recipe's seed), the fit keywords, the data (a built-in generator, or X, y and X_test written beside path as an .npz named by its SHA-256) and what to compare (the fitted digest, the parameters, the predictions on stated rows, the score). Writes the recipe to path when given; returns it as JSON text.",
       "signature": ["model", "X", "y", "*", "data", "fit_params", "X_test", "method", "predict_on", "score", "digest", "parameters", "path"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
-      "entry": {"table": "mojolearn.recipe.v1", "operation": 0, "host": "core/recipe_entry.mojo recipe_fn_entry_v1", "device": "core/recipe_entry.mojo recipe_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 23, "floats": 0},
+      "entry": {"table": "mojolearn.recipe.v1", "operation": 0, "host": "recipe/recipe_entry.mojo recipe_fn_entry_v1", "device": "recipe/recipe_entry.mojo recipe_fn_entry_v1", "layout": "descriptor", "addresses": 9, "ints": 23, "floats": 0},
       "takes_estimator": true,
       "dims": {"n": {"int": 2}, "d": {"int": 3}, "ny": {"int": 6}, "ky": {"int": 7}, "nt": {"int": 10}, "dt": {"int": 11}, "m": null},
       "arrays": [

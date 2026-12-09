@@ -142,7 +142,7 @@ from core.verify_types import VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX
 # lane split-seams-a: the Coordinator's port word through core/seam_cross_vendor.mojo (a split front compiles no
 # cross_vendor member)
 from core.seam_cross_vendor import seam_cross_vendor_port_word
-from core.cross_vendor_socket_run import cross_socket_open
+from training.cross_vendor_socket_run import cross_socket_open
 from core.native_posix_transport_run import posix_close
 # lane verify-in-core round 2 (sub-lane P): a fit's keyword arrays, set_params, array refs between calls, kept INOUT
 # arrays, value tampers and binary files in a sub-directory of the scratch directory

@@ -7,7 +7,7 @@ The programs are the typed builders core/discriminant_member.mojo `_fit_lda`, `_
 `_pair_decision` and `_transform` build (bindings/prep_classify_prog_run.mojo), with the public attributes read
 where the door reads them (bindings/prep_classify_native_door.mojo), run by `prep_cls_host.cls_host_run`.
 """
-from core.prep_classify_prog_run import (
+from x_prep.prep_classify_prog_run import (
     ClsProgram, CLS_KIND_LDA, CLS_KIND_QDA, CLS_NONE,
     cls_lda_svd_program, cls_lda_cov_program, cls_qda_fit_program, cls_lda_transform_program, cls_lda_pair_program,
 )

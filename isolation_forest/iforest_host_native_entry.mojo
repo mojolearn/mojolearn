@@ -39,7 +39,7 @@ Mojo API NEVER call `publish_iforest_host_native`: their route (core/member_rout
 Cost: none on any existing path (nothing calls this file but a Python-free caller).
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.forest_fit_request import fit_loop_put
+from ensemble.forest_fit_request import fit_loop_put
 from core.hostptr import f64_ptr
 from core.iforest_entry import (
     IFEntryOwner, IFExportRequest, IFForestRunRequest, IFForestSpans, IFImage, IFRunRequest, IF_CAP_RESIDENT,

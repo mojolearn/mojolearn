@@ -48,7 +48,7 @@ from autograd.distributed_entries import (
     distributed_state_native, distributed_residency_native, distributed_save_native, distributed_close_native,
     DistributedResidency, distributed_join_native, distributed_leave_native,
 )
-from core.cross_vendor_member import cross_vendor_text  # lane dist-train: the hello's vendor word
+from training.cross_vendor_member import cross_vendor_text  # lane dist-train: the hello's vendor word
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
 from autograd.partition_entries import (
     partition, partition_open_native, partition_load_native, partition_run_native, partition_save_native,

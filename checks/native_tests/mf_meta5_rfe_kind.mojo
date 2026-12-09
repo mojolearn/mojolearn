@@ -36,7 +36,7 @@ from checks.native_tests.prep_cls_host import da_host_mode
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint_with, meta_plan_rfe, meta_plan_release, META_RFE_CLASSIFIER,
     META_RFE_WORDS, META_BLOCK_NESTED, META_BLOCK_RFE, META_PARAM_COUNT, META_BLOCK_FORWARD,
 )
@@ -48,8 +48,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_ENSEMBLE
 from core.discriminant_member import discriminant_member_v2
-from core.prep_classify_prog_run import ClsRunPlan
-from core.prep_select_run import RfeFitPlan, rfe_fit_run, rfe_member_source, RFE_SELECT_COUNT
+from x_prep.prep_classify_prog_run import ClsRunPlan
+from x_prep.prep_select_run import RfeFitPlan, rfe_fit_run, rfe_member_source, RFE_SELECT_COUNT
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from xtrees.glue_runs import publish_x_trees_glue

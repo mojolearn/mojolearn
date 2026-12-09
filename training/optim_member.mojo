@@ -132,7 +132,7 @@ from training.optimizer_cross_worker import (
     OptimizerWorker, optimizer_state_digest, optimizer_worker_join, optimizer_worker_exchange,
     optimizer_worker_commit, optimizer_worker_close, optimizer_worker_leave,
 )
-from core.cross_vendor_member import cross_vendor_text
+from training.cross_vendor_member import cross_vendor_text
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
 
 # ---- kinds (NEW word 0; docs/plans/C_LIBRARY_NN_SURFACE.md 8: 66.0 .. 66.10)

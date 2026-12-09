@@ -151,7 +151,7 @@ from core.column_stats import (
     column_mean_kernel,
     shift_columns_kernel,
 )
-from core.householder_qr import fold_and_broadcast, qr_factor, qr_slice_count, QR_TPB, qr_reflector_u1, qr_reflector_tau
+from x_decomp.householder_qr import fold_and_broadcast, qr_factor, qr_slice_count, QR_TPB, qr_reflector_u1, qr_reflector_tau
 from x_decomp.cells import F32Ptr, svd_rotation_significant
 from x_decomp.eigh_scale import enqueue_es_scale_rect, enqueue_es_unscale
 from decomposition.checks.jacobi_eigh_device import (

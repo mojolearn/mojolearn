@@ -40,7 +40,7 @@ Same kernels, same launch order and same bytes as the resident session
 bodies the op lifted. No arithmetic here.
 """
 from std.atomic import Atomic, Ordering
-from core.weight_epoch import weight_epoch
+from transformer.weight_epoch import weight_epoch
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.cast_in import CastIn
 from autograd.common.decode_slab import decode_slab_check, decode_slab_put, decode_slab_take

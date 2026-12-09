@@ -9,7 +9,7 @@ the caller has released the GIL and keeps every addressed buffer alive.
 """
 from core.native_call_output import NativeCallOutput
 from core.native_descriptor_call import native_descriptor_call_spans
-from core.neighbors_native_driver import XnDriver
+from neighbors.neighbors_native_driver import XnDriver
 from neighbors.neighbors_graph_run import XnOpRequest
 from x_neighbors.descriptor_schema import xn_operation_id
 

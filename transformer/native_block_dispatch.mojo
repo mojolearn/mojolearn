@@ -15,8 +15,8 @@ from transformer.transformer_binding_impl import (
 )
 from core.shared_slot import SharedSlot
 from core.state_registry import StateRegistry
-from core.neural_entry_table import NEURAL_BLOCK_OPERATIONS, NEURAL_BLOCK_SESSION_CREATE, NEURAL_BLOCK_SESSION_CLOSE
-from core.transformer_block_session import transformer_block_session_word, transformer_block_session_of
+from transformer.neural_entry_table import NEURAL_BLOCK_OPERATIONS, NEURAL_BLOCK_SESSION_CREATE, NEURAL_BLOCK_SESSION_CLOSE
+from transformer.transformer_block_session import transformer_block_session_word, transformer_block_session_of
 
 # 0 reserve, 1 release (caller GIL/lock held); 2 session fresh, 3 session
 # backward; 4 ephemeral fresh, 5 ephemeral backward; 11 session forward, 35

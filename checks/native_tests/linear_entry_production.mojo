@@ -15,9 +15,9 @@ No Python module, synthetic dispatcher or production call counter participates.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.linear_boundary_types import LINEAR_PREDICT_ABI
-from core.linear_entry_table import LinearEntryKey, LINEAR_TABLE_ESTIMATORS, linear_table_publish
-from core.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT
+from glm.linear_boundary_types import LINEAR_PREDICT_ABI
+from glm.linear_entry_table import LinearEntryKey, LINEAR_TABLE_ESTIMATORS, linear_table_publish
+from glm.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT
 from core.entry_table import EntryRef
 from core.member_abi import (
     MemberPlan, MemberRef, MemberCall, MemberMatrix, member_call, member_call_of, member_new, member_free,
@@ -27,7 +27,7 @@ from core.member_families import MEMBER_FAMILY_LINEAR
 from core.device_route import (
     DeviceRoute, DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL, device_code, device_installed,
 )
-from core.linear_route import linear_route_resolve
+from glm.linear_route import linear_route_resolve
 from core.native_descriptor_call import native_descriptor_call
 from glm.host.linear_fit_native import LINEAR_FIT_HOST_API, linear_fit_host_v1
 from glm.host.linear_predict_native import linear_predict_host_v1

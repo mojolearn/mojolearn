@@ -18,7 +18,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.device_pool import pool_give, pool_take
 from core.device_scan import device_first_nonfinite
-from core.householder_qr import qr_factor, qr_slice_count
+from x_decomp.householder_qr import qr_factor, qr_slice_count
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_decomp.cells import F32Ptr, I32Ptr
 from x_decomp.device import (

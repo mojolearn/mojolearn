@@ -14,7 +14,7 @@ the code (cases 1, 2); return the rows when `plan.all_one` (case 3: answers non-
 
 """
 from std.testing import TestSuite, assert_equal, assert_true, assert_raises
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     _tree_class_rows, META_CW_NONE, META_CW_BALANCED, META_CW_DICT,
 )
 

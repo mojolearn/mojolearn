@@ -6,19 +6,19 @@ from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_task_count, host_predict_task_count_work, host_predict_chunk
 from core.host_parallel import host_parallelize
 from core.host_helpers_impl import argmax_rows_f32
-from core.estimators_host_positive import _positive  # lane binding-split-2: the leaf it moved to
+from glm.estimators_host_positive import _positive  # lane binding-split-2: the leaf it moved to
 from glm.estimators_host_impl import qn_fit_host_run
 from core.classical_host_predict import (
     host_qn_decision_into, host_qn_decision_multi_into, host_qn_predict_binary_into,
     host_qn_sigmoid_into, host_qn_softmax_into, host_rows_log_inplace,
 )
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     LOGISTIC_NATIVE_ABI, QN_NATIVE_COUNT, QN_NATIVE_DECISION, QN_NATIVE_BINARY,
     QN_NATIVE_MULTICLASS, QN_NATIVE_PROBA, QN_NATIVE_SIGMOID, QN_NATIVE_SOFTMAX,
     QnFitRequest, QnQueryRequest, QnLinkRequest, QnNativeKernels, qn_native_dispatch,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.py2mojo_rows import ROWS_LOG, rows_call, rows_host
+from glm.py2mojo_rows import ROWS_LOG, rows_call, rows_host
 from core.shared_slot import SharedSlot
 
 

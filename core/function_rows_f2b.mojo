@@ -19,7 +19,7 @@ from survival.host_entry import (
     survival_fn_entry_v1, survival_run_host_v1, SURV_FN_ABI, SURV_FN_OPERATION_COUNT, SURV_FN_RUN_SLOT,
 )
 from survival.native_entry import survival_native_v1
-from core.scorecard_fn_entry import scorecard_fn_entry_v1, SC_FN_ABI, SC_FN_OPERATION_COUNT, SC_FN_TABLE_SLOT
+from survival.scorecard_fn_entry import scorecard_fn_entry_v1, SC_FN_ABI, SC_FN_OPERATION_COUNT, SC_FN_TABLE_SLOT
 # the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 

@@ -10,16 +10,16 @@ unchanged (lane rs-metrics-estimators, 2026-11-12). The TruncatedSVD
 transform and inverse-transform bodies and the decomposition member
 publication moved whole to decomposition/mojolearn_decomp_host_run.mojo with
 their entries (lane binding-split-2, 2026-11-28)."""
-from core.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_ESTIMATORS
-from core.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT
+from glm.linear_entry_table import LinearEntryKey, linear_table_publish, LINEAR_TABLE_ESTIMATORS
+from glm.linear_fit_types import LINEAR_FIT_ABI, LINEAR_FIT_OPERATION_COUNT
 from glm.linear_member import linear_member_publish
 from glm.logistic_member import logistic_member_publish
-from core.linear_svm_member import linear_svm_member_publish
-from core.linear_boundary_types import LINEAR_PREDICT_ABI
+from glm.linear_svm_member import linear_svm_member_publish
+from glm.linear_boundary_types import LINEAR_PREDICT_ABI
 from glm.host.linear_fit_native import linear_fit_host_v1, LINEAR_FIT_HOST_API
 from glm.host.linear_predict_native import linear_predict_host_v1
 from glm.host.logistic_native_host import LOGISTIC_HOST_API, qn_host_native_v1
-from core.estimators_entry_table import EstimatorsEntryKey, estimators_table_publish, ESTIMATORS_TABLE_QN
+from glm.estimators_entry_table import EstimatorsEntryKey, estimators_table_publish, ESTIMATORS_TABLE_QN
 from core.hostptr import f32_ptr, read_f32
 from checks.numerics import GLOBAL_NUMERIC_MODE
 

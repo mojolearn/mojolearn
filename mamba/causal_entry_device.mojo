@@ -9,9 +9,9 @@ vendor ("none") publishes nothing: its callers refuse with the table's
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from checks.vendor import COMPILED_VENDOR
-from core.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor, causal_table_publish, CAUSAL_TABLE_MAMBA
+from transformer.causal_lm_entry_table import CausalEntryKey, causal_entry_vendor, causal_table_publish, CAUSAL_TABLE_MAMBA
 from mamba.native_state_dispatch import NATIVE_MAMBA_STATE_API
-from core.causal_lm_entry_table_sessions import causal_sessions_publish, CAUSAL_SESSIONS_MAMBA
+from transformer.causal_lm_entry_table_sessions import causal_sessions_publish, CAUSAL_SESSIONS_MAMBA
 from mamba.causal_session_entry import NATIVE_CAUSAL_SESSIONS_MAMBA_API
 
 

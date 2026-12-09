@@ -13,7 +13,7 @@ resident-fold QN entry held by the same route, then copies the fitted coefficien
 into the buffers UNPACK allocated. Same request, same entries, same bits as
 before the split (lane doorsplit-linear, 2026-11-11)."""
 from core.entry_table import EntryRef
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     QnNativeDriver, QnFoldDriver, QnFitRequest, QnQueryRequest, QnFoldStore, QN_NATIVE_DECISION,
 )
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse

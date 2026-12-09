@@ -9,7 +9,7 @@ objects.
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.entry_table import entry_table_same_call
 from core.native_descriptor_call import native_descriptor_call
-from core.neighbors_entry_table import (
+from neighbors.neighbors_entry_table import (
     NeighborsEntryKey,
     NbFold,
     neighbors_ops_publish,

@@ -111,7 +111,7 @@ from checks.numerics import (
     identical_mul_add,
     identical_sqrt,
 )
-from core.householder_qr import (
+from x_decomp.householder_qr import (
     QR_TPB,
     fold_and_broadcast,
     qr_factor,

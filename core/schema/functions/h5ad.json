@@ -8,7 +8,7 @@
       "doc": "Read an AnnData .h5ad file: X (dense, or the CSR / CSC sparse form), obs and var (their index and columns; categorical columns as codes and categories), obsm, varm, obsp, varp, layers, uns and raw, every element by its key in the file ('X', 'obs', 'obs/cell_type', 'obsm/X_pca', 'uns/neighbors/params'). Returns the keys read, the kind of each, and one array per value, named by its key.",
       "signature": ["path", "*", "keys"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
-      "entry": {"table": "mojolearn.h5ad.functions.v1", "operation": 0, "host": "core/h5ad_entry.mojo h5ad_fn_entry_v1", "device": "core/h5ad_entry.mojo h5ad_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 4, "floats": 0},
+      "entry": {"table": "mojolearn.h5ad.functions.v1", "operation": 0, "host": "formats/h5ad_entry.mojo h5ad_fn_entry_v1", "device": "formats/h5ad_entry.mojo h5ad_fn_entry_v1", "layout": "descriptor", "addresses": 2, "ints": 4, "floats": 0},
       "dims": {}, "entry_result": true,
       "texts": [{"param": "path", "address": 0, "length": {"int": 0}}, {"param": "keys", "address": 1, "length": {"int": 1}, "count": {"int": 2}}],
       "arrays": [],

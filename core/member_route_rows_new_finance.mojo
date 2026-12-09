@@ -29,7 +29,7 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from core.naive_bayes_member import naive_bayes_route_image_flags
-from core.covariance_member import covariance_member_v2
+from covariance.covariance_member import covariance_member_v2
 # the transport (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device
 from x_prep.transport_abi import XP_OP_COUNT

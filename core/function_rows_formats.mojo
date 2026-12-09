@@ -8,7 +8,7 @@ p3-formats-RESULT.md). No state (a plan holds the row it returns)."""
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.import_formats_entry import import_formats_entry_v1, IMPORT_FORMATS_ABI, IMPORT_FORMATS_OPERATION_COUNT
+from formats.import_formats_entry import import_formats_entry_v1, IMPORT_FORMATS_ABI, IMPORT_FORMATS_OPERATION_COUNT
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_FORMATS_ROUTE_TABLES = "mojolearn.import.formats.v1"

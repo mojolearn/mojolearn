@@ -14,7 +14,7 @@ another call into the implementation. No Python objects.
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.entry_table import entry_table_same_call
-from core.solver_entry_table import (
+from solver.solver_entry_table import (
     SolverEntryKey,
     SV_OP_CD_FIT,
     solver_ops_publish,
@@ -23,14 +23,14 @@ from core.solver_entry_table import (
     solver_cd_predict_call,
     solver_vendor_word,
 )
-from core.estimators_entry_table import (
+from glm.estimators_entry_table import (
     EstimatorsEntryKey,
     estimators_table_publish,
     estimators_table_entry,
     ESTIMATORS_TABLE_QN,
     ESTIMATORS_TABLE_QN_FOLD,
 )
-from core.logistic_native_api import (
+from glm.logistic_native_api import (
     QnNativeDriver,
     QnFoldDriver,
     QnFitRequest,

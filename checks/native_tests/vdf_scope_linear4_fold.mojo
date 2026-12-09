@@ -36,19 +36,19 @@ from max.gpu.host import DeviceContext
 from core.neural_context import process_ctx
 from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_word, fold_x_slot
-from core.linear_fit_types import LF_PREP, ridge_fit_result_words
+from glm.linear_fit_types import LF_PREP, ridge_fit_result_words
 from glm.host.linear_fit_native import linear_fit_host_v1
 from x_linear.ridge_descriptor_host import ridge_fit_host_v1
 from x_linear.ridge_descriptor_device import ridge_fit_device_v1
 from glm.impl.ols_prep_device import ols_prep_device, OLS_PREP_SEPARATE
 from glm.p3_linear_impl import ols_predict_device_targets
 from core.entry_table import EntryRef, entry_ref_word
-from core.linear_score_run import member_r2_score, member_r2_score_slot
+from glm.linear_score_run import member_r2_score, member_r2_score_slot
 from x_metrics.descriptor_device import metrics_program_device_v1
 from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR, MP_OPERATION_COUNT
 from svm.impl.scale_gamma_device import scale_gamma_limbs_device
 from svm.impl.scale_gamma_limbs import SG_SLOTS
-from core.scale_gamma_exact import SGX_BAD
+from kernel_methods.scale_gamma_exact import SGX_BAD
 
 
 def _drop_error(context: Int, address: Int, count: Int) abi("C") -> NoneType:

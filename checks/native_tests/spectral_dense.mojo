@@ -11,7 +11,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.spectral_preparation_api import (
+from spectral.spectral_preparation_api import (
     SpectralPreparationDriver,
     SpectralCOOCountRequest,
     SpectralCOOFillRequest,
@@ -19,8 +19,8 @@ from core.spectral_preparation_api import (
     spectral_preparation_native_v1,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
-from core.spectral_preparation_host import SpectralPreparationHost
-from core.spectral_preparation_device import SpectralPreparationDevice
+from spectral.spectral_preparation_host import SpectralPreparationHost
+from spectral.spectral_preparation_device import SpectralPreparationDevice
 
 
 # The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).

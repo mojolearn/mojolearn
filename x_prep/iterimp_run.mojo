@@ -77,10 +77,10 @@ from std.builtin.sort import sort
 from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.prep_encode_prog_run import (
+from x_prep.prep_encode_prog_run import (
     EncProgram, enc_input, enc_col_stats, enc_mark_missing, enc_floats_of, enc_ii_rows)
-from core.prep_encode_kbins_run import enc_seed_words
-from core.prep_encode_imputer_run import (
+from x_prep.prep_encode_kbins_run import enc_seed_words
+from x_prep.prep_encode_imputer_run import (
     ImputerFit, ImputerApply, IMP_CONSTANT, imputer_fit_stage, imputer_transform_stage, imputer_transform_stage_kept)
 from core.normal_dist_helpers_run import truncnorm_draws
 from core.member_class_weight import member_cw_from_values, member_cw_values_refusal
@@ -90,7 +90,7 @@ from core.member_abi import (
     member_new, member_call_of, member_own, member_free,
 )
 from core.member_notices import member_notices_take
-from core.preprocessing_program import prep_program_stage as _stage
+from x_prep.preprocessing_program import prep_program_stage as _stage
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

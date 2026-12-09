@@ -9,7 +9,7 @@ Independent stdlib exp references preserve the original two-ULP bound.
 from std.memory import bitcast
 from std.math import isfinite
 from core.host_parallel import host_parallelize
-from core.gp_native_api import GPDriver, GPThetaRequest
+from gaussian_process.gp_native_api import GPDriver, GPThetaRequest
 from checks.native_tests.gp_native_data import reference_values, guards64, failures_clear, GP_GUARD64
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from gaussian_process.gp_native_provider import gp_native_v1

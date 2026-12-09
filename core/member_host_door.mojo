@@ -146,7 +146,7 @@ from core.member_families import (
     MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_TREE, MEMBER_FAMILY_EXTRA_TREES,
     MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_NEIGHBORS, member_family_name,
 )
-from core.member_outlier_label import outlier_label_block
+from neighbors.member_outlier_label import outlier_label_block
 #: core/neighbors_member.mojo NB_KIND_RADIUS_CLASSIFIER (that member is not on the door's import path)
 comptime _NB_RADIUS_CLASSIFIER = 4
 from core.host_parallel import host_parallelize
@@ -162,8 +162,8 @@ from core.member_partial_classes import (
     member_partial_classes_refused, member_partial_classes_codes, member_partial_labels, member_labels_given_order,
     member_labels_given_value, member_labels_in_order,
 )
-from core.split_grid import split_grid_words
-from core.prep_target_splits import PrepSplitsHeld, prep_target_splits, prep_target_cv_capture
+from model_selection.split_grid import split_grid_words
+from x_prep.prep_target_splits import PrepSplitsHeld, prep_target_splits, prep_target_cv_capture
 from core.gbdt_names import gbdt_schema_names  # lane split-seams-a: the model-free alias table (moved unchanged)
 from core.member_names import member_feature_names
 from core.member_schema_state import (
@@ -175,7 +175,7 @@ from core.member_schema_state import (
 from core.seam_metrics import (
     seam_score_accuracy, seam_score_accuracy_weighted, seam_score_r2, seam_score_r2_weighted,
 )
-from core.metrics_reg_run import reg_check_weights
+from metrics.metrics_reg_run import reg_check_weights
 from core.member_route_resolve import member_route_refusal, member_route_serves
 from core.member_labels import (
     MemberLabels, MEMBER_CLASSES_LABELS, member_labels_encode, member_labels_decode_rows, member_labels_codes,
@@ -207,7 +207,7 @@ from core.member_schema_text import schema_float_repr
 from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
 # sequence/xseq_neural_run.mojo, which the schema table above already imports)
-from core.member_sequence_steps import (
+from sequence.member_sequence_steps import (
     sequence_valid_step_classes, sequence_codes_valid, sequence_score_lengths, sequence_score_predict_words,
     sequence_step_weights,
 )
@@ -221,7 +221,7 @@ from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 # lane split-seams-a: through core/seam_sequence.mojo (inlined direct calls; the nnmodels unit in a split build)
 from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_state_dict
 # lane wire6 (genfix3's open item): Sequential.layers as the old package's tuples, names included
-from core.sequential_layers_result import sequential_layers_result, SEQUENTIAL_LAYERS_QUERY
+from autograd.sequential_layers_result import sequential_layers_result, SEQUENTIAL_LAYERS_QUERY
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR

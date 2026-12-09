@@ -4,7 +4,7 @@
 
 from max.gpu.host import DeviceBuffer, DeviceContext
 from std.atomic import Atomic
-from core.cc_label_bodies import cc_hook_edge, cc_jump_node
+from x_neighbors.cc_label_bodies import cc_hook_edge, cc_jump_node
 from max.gpu import block_dim, block_idx, thread_idx
 from std.memory import bitcast
 

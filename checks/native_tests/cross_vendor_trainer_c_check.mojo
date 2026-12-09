@@ -29,9 +29,9 @@ autograd/sabotage/p1c2_residency_pair.patch). Host column; independent cases acr
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, CPU_COLUMN_BUILD
 from training.byte_lm_trainer_core import ByteCoreData
-from core.parallel_byte_native_run import PARALLEL_REPLICA, PARALLEL_MODEL_POOL
-from core.cross_vendor_native_run import CrossWorkerState
-from core.cross_vendor_trainer_member import (
+from parallel.parallel_byte_native_run import PARALLEL_REPLICA, PARALLEL_MODEL_POOL
+from training.cross_vendor_native_run import CrossWorkerState
+from training.cross_vendor_trainer_member import (
     cross_trainer_new, cross_trainer_free, cross_trainer, cross_trainer_open, cross_worker_expected,
     cross_worker_log_line,
 )

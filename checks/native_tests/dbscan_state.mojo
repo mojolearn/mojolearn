@@ -11,8 +11,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from core.host_parallel import host_parallelize
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.dbscan_native_api import DBSCANNativeDriver, DBSCANFitWorkspace, DBSCAN_MODE
-from core.dbscan_native_state import DBSCANReferenceKey, DBSCANReferenceState
+from dbscan.dbscan_native_api import DBSCANNativeDriver, DBSCANFitWorkspace, DBSCAN_MODE
+from dbscan.dbscan_native_state import DBSCANReferenceKey, DBSCANReferenceState
 
 comptime DBSCAN_STATE_FIXTURES = 28
 

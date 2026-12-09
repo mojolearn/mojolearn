@@ -10,7 +10,7 @@ from checks.vendor import COMPILED_VENDOR
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
-from core.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
+from x_prep.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
 from core.shared_slot import SharedSlot
 from core.naive_bayes_member import naive_bayes_member_publish
 from core.discriminant_member import discriminant_member_publish

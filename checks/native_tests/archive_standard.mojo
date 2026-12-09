@@ -7,7 +7,7 @@ from std.memory import bitcast
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_read import NativeArchiveDecoded, NativeArchiveText
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_string
-from core.native_archive_standard import (
+from preprocessing.native_archive_standard import (
     NativeStandardArchiveSaved, native_standard_archive_plan, native_standard_vector_view,
     native_standard_scalar_count, native_standard_archive_members,
 )
