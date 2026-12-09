@@ -2403,7 +2403,7 @@ VERIFY_FIELD_DOCS = {"lane": "The lane: the estimator's class name or the functi
 
 def verify_rust(verify, top_level):
     """ABI 12 (lane CORE-VERIFY): `functions::verify(tamper)` and `functions::verify_coverage()`, from the manifest's
-    "verify" tables: one call each (src/runtime.rs `verify_columns`: the C call under the process lock, the RESULT's
+    "verify" tables: one call each (src/runtime.rs `verify_columns`: the C call, the core holding its process lock, the RESULT's
     fields read by name), one struct row per lane, the outcome and kind codes as the manifest's words. Nothing is
     compared or hashed here. [] for a manifest without the tables."""
     if not verify:

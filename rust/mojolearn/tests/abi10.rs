@@ -44,8 +44,9 @@ fn the_library_answers_its_version() -> TestResult {
 
 #[test]
 fn the_one_process_lock_lets_every_family_run_from_many_threads() {
-    // ABI 10 decision (b): one process-wide lock for every kind without GIL_FREE; two families from several threads at
-    // once must finish (a lock taken twice, or an order inverted against a state lock, hangs or fails here)
+    // ABI 10 decision (b), wave 6 decision 5: one process-wide lock for every kind without GIL_FREE, taken by the core
+    // itself (core/process_lock.mojo); two families from several threads at once must finish (a lock taken twice, or an
+    // order inverted against a state lock, hangs or fails here)
     let x = smoke_x();
     std::thread::scope(|s| {
         let workers: Vec<_> = (0..4)

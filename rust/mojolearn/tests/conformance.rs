@@ -941,7 +941,7 @@ fn report(mut failures: Vec<String>) {
 }
 
 /// The cases are independent: they run over every core of the machine (MOJOLEARN_TEST_WORKERS caps the workers,
-/// e.g. 4 on a laptop), each worker taking the next case; the crate's process lock serializes the calls of every kind
+/// e.g. 4 on a laptop), each worker taking the next case; the core's process lock serializes the calls of every kind
 /// that is not free-threaded (header "THREADS"; construction and the schema reads take none). Returns every failure.
 fn each_case(check: impl Fn(&'static Case, &mut Vec<String>) + Sync) -> Vec<String> {
     each(&cases().cases, check)
