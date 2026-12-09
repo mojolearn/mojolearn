@@ -284,22 +284,22 @@
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 13, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "entry_result": true,
-      "result_object": true,
+      "note": "lane gaps-core (2026-12-09): the answer is numpy's / the deleted door's (e8b04101e1^ bindings/mojolearn/_linalg_impl.py:644-673 `qr`): R alone for 'r', (Q, R) for 'reduced' and 'complete', (h, tau) for 'raw'. Each output exists only in the modes that give it (its `when`), so every language's generic reader answers the present outputs: one output itself, several a tuple in this order. mode's second spelling form writes int 1 = 1 (Q is given) beside its code at int 0; int 1 is no other qr word. It was a result object with the four attributes Q, R, h, tau in every mode.",
       "dims": {"r": null, "c": null},
       "arrays": [
         {"name": "a", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[r,c]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "dtype_text": "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want.", "doc": "The float32 matrix (M, N)."}
       ],
       "params": [
-        {"name": "mode", "type": "enum", "default": "r", "pack": {"int": 0}, "spellings": {"r": 0, "reduced": 1, "complete": 2, "raw": 3}, "enum_text": "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "kind_texts": ["mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "", "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"], "stage": "construct", "value": "str", "doc": "'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau)."},
+        {"name": "mode", "type": "union", "default": "r", "pack": {"int": 0}, "forms": [{"accept": "spelling", "spellings": {"r": 0, "raw": 3}}, {"accept": "spelling", "spellings": {"reduced": 1, "complete": 2}, "words": {"0": "code", "1": 1}, "enum_text": "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"}], "kind_texts": ["ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'", "", "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"], "stage": "construct", "value": "str", "doc": "'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau)."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
-        {"name": "Q", "kind": "data", "entry": true, "dtype": "F32", "doc": "Q: (M, K) for 'reduced', (M, M) for 'complete' (K = min(M, N))."},
-        {"name": "R", "kind": "data", "entry": true, "dtype": "F32", "doc": "R: (N, N) for 'r' of a tall matrix, (M, N) of a wide one; (K, N) for 'reduced', (M, N) for 'complete'."},
-        {"name": "h", "kind": "data", "entry": true, "dtype": "F32", "doc": "'raw': the factored matrix transposed, (N, M)."},
-        {"name": "tau", "kind": "data", "entry": true, "dtype": "F32", "doc": "'raw': the reflectors' scales, (K,)."}
+        {"name": "Q", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 1, "equals": 1}, "doc": "Q: (M, K) for 'reduced', (M, M) for 'complete' (K = min(M, N))."},
+        {"name": "R", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 0, "not": 3}, "doc": "R: (N, N) for 'r' of a tall matrix, (M, N) of a wide one; (K, N) for 'reduced', (M, N) for 'complete'."},
+        {"name": "h", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 0, "equals": 3}, "doc": "'raw': the factored matrix transposed, (N, M)."},
+        {"name": "tau", "kind": "data", "entry": true, "dtype": "F32", "when": {"int": 0, "equals": 3}, "doc": "'raw': the reflectors' scales, (K,)."}
       ],
-      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "economic", "text": "mojolearn.linalg.qr: unrecognized mode 'economic'; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"}}
+      "conformance": {"refusal": {"param": "mode", "kind": "str", "value": "economic", "text": "ValueError: mojolearn.linalg.qr: unrecognized mode 'economic'; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"}}
     },
     {
       "name": "eigh",
