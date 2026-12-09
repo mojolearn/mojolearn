@@ -406,8 +406,9 @@ def test_x_dtype_and_ragged_inputs():
                  x_dtype="U8", input_names={"X": "text"})
     text = estimators_text(manifest(estimator("B", role="spec", methods=[enc, one])))
     assert "def encode_batch(self, documents):" in text
-    assert "_x, _y = _ragged(documents, 'U8')" in text
-    assert "return self._apply(_M_B_encode_batch, _x, _y, None, None)" in text
+    # lane thin3-core (row 31): the items go as the call's array list; the core joins them and makes y their lengths
+    assert "_ragged(" not in text
+    assert "return self._apply(_M_B_encode_batch, _ragged_items(documents, 'U8'), None, None, None)" in text
     assert "return self._apply(_M_B_encode, _x_items(text, 'U8'), None, None, None)" in text
 
 

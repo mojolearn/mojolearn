@@ -3538,26 +3538,28 @@ def _x_items(x, form):
     return x
 
 
-def _ragged(items, form):
-    """lm1 G4 (manifest "ragged": {"X": "y"}): a list of items as (X, y): X every item back to back (1 x total, each
-    item as `_x_items` makes it), y their lengths (int64, d x 1). One join."""
-    parts = []
-    for it in items:
+class _Ragged(tuple):
+    """A ragged method's X as its ITEMS (lane thin3-core, row 31; manifest "ragged": {"X": "y"}): each item one vector
+    in the method's item dtype, sent as the ARRAY LIST of mojolearn_member_call_named's array block (`_named`); the
+    core joins them once and makes y their lengths (core/member_call_forms.mojo `member_call_ragged`). Was `_ragged`,
+    this adapter's join and its element loop over every id."""
+
+
+def _ragged_items(items, form):
+    """lm1 G4: Python's list of items (texts / byte strings for U8, id sequences for I64) as `_Ragged`: each item
+    converted to its C vector as the caller holds it (a text its UTF-8 bytes, bytes a view of them, ids an int64
+    array: no copy when already int64). The language's containers to C descriptors only: no join, no length."""
+    out = []
+    for it in items:  # driver-loop: over the call's items (one container conversion each; the join is the core's)
         if form == "U8":
-            parts.append(it.encode("utf-8") if isinstance(it, str) else bytes(it))
+            raw = it.encode("utf-8") if isinstance(it, str) else bytes(it)
+            out.append(_np.frombuffer(raw, dtype=_np.uint8) if _np is not None else _array_from_bytes(
+                raw, "|u1", (len(raw),)))
         else:
-            parts.append([int(v) for v in it])
-    lengths = [len(p) for p in parts]
-    if form == "U8":
-        x = _x_items(b"".join(parts), "U8")
-    else:
-        flat = [v for p in parts for v in p]
-        x = _x_items(flat, "I64")
-    if _np is not None:
-        y = _np.asarray(lengths, dtype=_np.int64).reshape(len(lengths), 1)
-    else:
-        y = _int64_buffer(lengths, "lengths")
-    return x, y
+            out.append(_np.asarray(it, dtype=_np.int64).reshape(-1) if _np is not None else _int64_buffer(it, "X"))
+    made = _Ragged(out)
+    made.form = form  # the item dtype's manifest name (the block's declared dtype)
+    return made
 
 
 def _ragged_labels(items):
@@ -5531,6 +5533,10 @@ class _Estimator:
         d = self.__dict__
         if slot.sparse_out and _sparse_layout(X) is not None:
             return self._sparse_call(slot, X, kw)
+        if isinstance(X, _Ragged):
+            # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST, answered in a RESULT (the joined
+            # X's sizes are the core's); one isinstance test for every other call
+            return self._named(slot, X, None, w, kw, inputs)
         # audit runtime-decisions: X given as its columns (`_Columns`: NonlinearMixedEffects.predict(ID, TIME)) goes as
         # named arrays the core stacks; the call's rows for the output's sizing are a column's length (a shape read)
         cols_x, cols_y = None, None
@@ -5595,7 +5601,14 @@ class _Estimator:
             cols_x, X = X, None
         if isinstance(y, _Columns):
             cols_y, y = y, None
-        x = _NO_IN if cols_x is not None else self._call_x(slot, X)
+        # lane thin3-core (row 31): a ragged X's items go as the call's ARRAY LIST (the core joins them, y their
+        # lengths: core/member_call_forms.mojo `member_call_ragged`); one isinstance test for every other call
+        block = (0, None, None, None, None, None, ())
+        ragged = isinstance(X, _Ragged)
+        if ragged:
+            block = _block_arrays((("X", 0, (X.form,), False, True),), (X,))
+            X = None
+        x = _NO_IN if (cols_x is not None or ragged) else self._call_x(slot, X)
         ya = _NO_IN if y is None or not slot.takes_y else _y_in(y)  # as the caller holds it (the core routes it)
         wa = _NO_IN if w is None else _weights_in(w)
         named = _keywords(kw)
@@ -5618,7 +5631,7 @@ class _Estimator:
             h = self._live()
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
                                     ya.cols, ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers,
-                                    texts, tuples, handles, 0, None, None, None, None, None, 0, None, None, None,
+                                    texts, tuples, handles, *block[:6], 0, None, None, None,
                                     None, (slot.fit_output if fit else slot.flags) | (x.steps << X_STEPS_SHIFT)
                                     | CALL_NOTICES, byref(value), byref(result))
             # (read before any other call on this thread; wire6 W6-2: MOJOLEARN_NOTICED is success)
