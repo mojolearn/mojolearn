@@ -37,7 +37,7 @@ TEXT, iterated as its characters where the door calls tuple() on it.
 
 Python-free; once per added layer (the model build: never inside a fit's loop). Serial by nature.
 """
-from std.math import isfinite
+from std.math import isfinite, inf
 from std.memory import bitcast
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
@@ -1080,6 +1080,513 @@ def seq_bare_code(name: String) -> Int:
     return -1
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# THE DEFAULTS TABLE (lane nn-gaps, 2026-12-09; checks-c PRODUCT GAPS 1-3): every Sequential layer kind that takes
+# arguments, its parameters in Python's order and each one's default (or REQUIRED), the old package's `_arguments`
+# tables (e8b04101e1^ bindings/sequential_description_pack.mojo `_sequential_add_named` :374-911, `_added_kind`
+# :915-1190, `_nn_attention_layer` :1733, `_nn_attention_container` :1812; the names and defaults are those of
+# core/schema/nn_sequential.json's layer methods, which take the same parameters). `Sequential.add('<name>')` with a
+# name alone reads it (`seq_add_named_words`), as the old `add(kind)` did with no further arguments:
+#   - a kind of 0.9.0 (`late` False): the defaults go through the kind's own admission (`seq_layer_words`, the body of
+#     its method), so `add('leaky_relu')` is `leaky_relu()`; a kind with a required parameter is refused in the old
+#     words "TypeError: <kind> is missing <parameter>" (`_arguments`' last loop: the first required name);
+#   - a kind added after 0.9.0 (`late` True): with every parameter defaulted, the same as above (hardtanh, celu,
+#     hardshrink, softshrink, softmin, glu: PyTorch's defaults; mamba2_block: dt_limit (0, inf)); with a required one,
+#     the old zero-word record ("a bare add of one is appended with zero words and refused when the description is
+#     parsed", the door :897-903): `add('threshold')` is accepted here and refused when the model is built in the old
+#     words "threshold and value are required" (autograd/nn_extra.mojo `nn_extra_shape`).
+# Once per added layer (the model build), never inside a fit's loop.
+
+
+struct SeqKindDefaults(Movable):
+    """One row of the defaults table: the kind's record code (-1: no Sequential layer of that name; 0: a container,
+    whose layers its own method adds), whether it was added after 0.9.0, its parameter names and default values in
+    Python's order, and how many leading parameters are required (their slot holds None)."""
+    var code: Int
+    var late: Bool
+    var names: List[String]
+    var defaults: List[SchemaValue]
+    var required: Int
+
+    def __init__(out self, code: Int, late: Bool):
+        self.code = code
+        self.late = late
+        self.names = List[String]()
+        self.defaults = List[SchemaValue]()
+        self.required = 0
+
+    def req(mut self, var name: String):
+        """A required parameter (no default)."""
+        self.names.append(name^)
+        self.defaults.append(_v_none())
+        self.required += 1
+
+    def opt(mut self, var name: String, var value: SchemaValue):
+        """A parameter and its default."""
+        self.names.append(name^)
+        self.defaults.append(value^)
+
+
+def _v_none() -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+
+
+def _v_int(x: Int) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_INT, Float64(x), Int64(x), String(""))
+
+
+def _v_float(x: Float64) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_FLOAT, x, String(""))
+
+
+def _v_bool(x: Bool) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_BOOL, Float64(1.0) if x else Float64(0.0), String(""))
+
+
+def _v_text(var x: String) -> SchemaValue:
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, x^)
+
+
+def _v_pair(lo: Float64, hi: Float64) -> SchemaValue:
+    """A tuple of two floats (a NUMBERS value: Python's (0.0, float('inf')))."""
+    var items: List[Float64] = [lo, hi]
+    return SchemaValue(items^)
+
+
+def _row_conv(code: Int, late: Bool, three: Bool) -> SeqKindDefaults:
+    """conv1d / conv2d (out_channels, kernel_size, stride, padding, bias, groups) and conv3d (out_channels,
+    kernel_size, stride, padding, dilation, groups, bias)."""
+    var t = SeqKindDefaults(code, late)
+    t.req("out_channels")
+    t.req("kernel_size")
+    t.opt("stride", _v_int(1))
+    t.opt("padding", _v_int(0))
+    if three:
+        t.opt("dilation", _v_int(1))
+        t.opt("groups", _v_int(1))
+        t.opt("bias", _v_bool(True))
+    else:
+        t.opt("bias", _v_bool(True))
+        t.opt("groups", _v_int(1))
+    return t^
+
+
+def _row_conv_transpose(code: Int, late: Bool) -> SeqKindDefaults:
+    """conv_transpose1d / 2d / 3d (out_channels, kernel_size, stride, padding, output_padding, groups, bias,
+    dilation)."""
+    var t = SeqKindDefaults(code, late)
+    t.req("out_channels")
+    t.req("kernel_size")
+    t.opt("stride", _v_int(1))
+    t.opt("padding", _v_int(0))
+    t.opt("output_padding", _v_int(0))
+    t.opt("groups", _v_int(1))
+    t.opt("bias", _v_bool(True))
+    t.opt("dilation", _v_int(1))
+    return t^
+
+
+def _row_norm(code: Int, late: Bool, batch: Bool) -> SeqKindDefaults:
+    """batch_norm1d / 2d / 3d (affine and track_running_stats True) and instance_norm1d / 2d / 3d (both False)."""
+    var t = SeqKindDefaults(code, late)
+    t.req("num_features")
+    t.opt("eps", _v_float(1e-5))
+    t.opt("momentum", _v_float(0.1))
+    t.opt("affine", _v_bool(batch))
+    t.opt("track_running_stats", _v_bool(batch))
+    return t^
+
+
+def _row_recurrent(lstm: Bool) -> SeqKindDefaults:
+    """rnn / gru (hidden_size, num_layers, bidirectional, dropout, output) and lstm / projected_lstm (+ proj_size)."""
+    var t = SeqKindDefaults(SEQ_RECURRENT, False)
+    t.req("hidden_size")
+    t.opt("num_layers", _v_int(1))
+    t.opt("bidirectional", _v_bool(False))
+    t.opt("dropout", _v_float(0.0))
+    t.opt("output", _v_text("sequence"))
+    if lstm:
+        t.opt("proj_size", _v_int(0))
+    return t^
+
+
+def _row_upsample(code: Int, late: Bool) -> SeqKindDefaults:
+    """upsample / upsample3d (size, scale_factor, mode, align_corners)."""
+    var t = SeqKindDefaults(code, late)
+    t.opt("size", _v_none())
+    t.opt("scale_factor", _v_none())
+    t.opt("mode", _v_text("nearest"))
+    t.opt("align_corners", _v_none())
+    return t^
+
+
+def _row_one(code: Int, late: Bool, var name: String, var value: SchemaValue) -> SeqKindDefaults:
+    """A kind of one parameter with a default."""
+    var t = SeqKindDefaults(code, late)
+    t.opt(name^, value^)
+    return t^
+
+
+def _row_required(code: Int, late: Bool, var first: String) -> SeqKindDefaults:
+    """A kind whose first parameter is required (the rest are read only once it is given)."""
+    var t = SeqKindDefaults(code, late)
+    t.req(first^)
+    return t^
+
+
+def seq_kind_defaults(name: String) -> SeqKindDefaults:
+    """THE DEFAULTS TABLE's row of kind `name` (lower case; section note); code -1 for a name that is no Sequential
+    layer and for the layers that take no arguments (`seq_bare_code` answers those)."""
+    # ---- the kinds of 0.9.0 (the door's `_sequential_add_named` branches, in its order)
+    if name == "linear":
+        var t = SeqKindDefaults(SEQ_LINEAR, False)
+        t.req("units")
+        t.opt("bias", _v_bool(True))
+        return t^
+    if name == "layer_norm":
+        return _row_one(SEQ_LAYER_NORM, False, "eps", _v_float(1e-5))
+    if name == "dropout":
+        return _row_required(SEQ_DROPOUT, False, "p")
+    if name == "residual":
+        return _row_one(SEQ_RESIDUAL, False, "source", _v_int(-1))
+    if name == "reshape":
+        return _row_required(SEQ_RESHAPE, False, "shape")
+    if name == "permute":
+        return _row_required(SEQ_PERMUTE, False, "axes")
+    if name == "conv2d":
+        return _row_conv(SEQ_CONV2D, False, False)
+    if name == "conv1d":
+        return _row_conv(SEQ_CONV1D, False, False)
+    if name == "max_pool2d" or name == "avg_pool2d":
+        var t = SeqKindDefaults(SEQ_MAX_POOL2D if name == "max_pool2d" else SEQ_AVG_POOL2D, False)
+        t.req("kernel_size")
+        t.opt("stride", _v_none())
+        return t^
+    if name == "max_pool1d" or name == "avg_pool1d":
+        var t = SeqKindDefaults(SEQ_MAX_POOL1D if name == "max_pool1d" else SEQ_AVG_POOL1D, False)
+        t.req("kernel_size")
+        t.opt("stride", _v_none())
+        t.opt("padding", _v_int(0))
+        return t^
+    if name == "adaptive_avg_pool1d":
+        return _row_one(SEQ_ADAPTIVE_AVG_POOL1D, False, "output_size", _v_int(1))
+    if name == "branch":
+        return _row_one(SEQ_BRANCH, False, "source", _v_int(-1))
+    if name == "concat":
+        var t = SeqKindDefaults(SEQ_CONCAT, False)
+        t.req("sources")
+        t.opt("axis", _v_int(0))
+        return t^
+    if name == "residual_block":
+        var t = SeqKindDefaults(0, False)
+        t.req("body")
+        t.opt("shortcut", _v_none())
+        return t^
+    if name == "parallel":
+        return SeqKindDefaults(0, False)  # its branches are positional (refused bare: `seq_add_named_words`)
+    if name == "gelu":
+        return _row_one(SEQ_GELU, False, "approximate", _v_text("none"))
+    if name == "rms_norm":
+        return _row_one(SEQ_RMS_NORM, False, "eps", _v_float(1e-6))
+    if name == "rotary":
+        var t = SeqKindDefaults(SEQ_ROTARY, False)
+        t.req("head_dim")
+        t.opt("theta", _v_float(10000.0))
+        return t^
+    if name == "multiply":
+        return _row_one(SEQ_MULTIPLY, False, "source", _v_int(-1))
+    if name == "narrow":
+        var t = SeqKindDefaults(SEQ_NARROW, False)
+        t.req("axis")
+        t.req("start")
+        t.req("length")
+        return t^
+    if name == "embedding":
+        var t = SeqKindDefaults(SEQ_EMBEDDING, False)
+        t.req("num_embeddings")
+        t.req("embedding_dim")
+        return t^
+    if name == "attention":
+        var t = SeqKindDefaults(SEQ_ATTENTION, False)
+        t.req("heads")
+        t.opt("kv_heads", _v_none())
+        t.opt("rotary", _v_bool(True))
+        t.opt("theta", _v_float(10000.0))
+        t.opt("window", _v_int(0))
+        t.opt("causal", _v_bool(True))
+        return t^
+    if name == "gated":
+        var t = SeqKindDefaults(0, False)
+        t.req("gate")
+        t.req("up")
+        return t^
+    if name == "selective_scan":
+        return _row_one(SEQ_SELECTIVE_SCAN, False, "d_state", _v_int(16))
+    if name == "ssd_scan":
+        return _row_required(SEQ_SSD_SCAN, False, "heads")
+    if name == "trapezoid_scan":
+        var t = SeqKindDefaults(SEQ_TRAPEZOID_SCAN, False)
+        t.req("heads")
+        t.req("d_state")
+        return t^
+    if name == "lm_head":
+        # (no required slot: vocab None with tie None is refused by the kind's own check, "lm_head is missing vocab")
+        var t = SeqKindDefaults(SEQ_LM_HEAD, False)
+        t.opt("vocab", _v_none())
+        t.opt("tie", _v_none())
+        return t^
+    if name == "rnn" or name == "gru":
+        return _row_recurrent(False)
+    if name == "lstm" or name == "projected_lstm":
+        return _row_recurrent(True)
+    if name == "batch_norm1d" or name == "batch_norm2d":
+        return _row_norm(SEQ_BATCH_NORM, False, True)
+    if name == "leaky_relu":
+        return _row_one(SEQ_LEAKY_RELU, False, "negative_slope", _v_float(0.01))
+    if name == "elu":
+        return _row_one(SEQ_ELU, False, "alpha", _v_float(1.0))
+    if name == "prelu":
+        var t = SeqKindDefaults(SEQ_PRELU, False)
+        t.opt("num_parameters", _v_int(1))
+        t.opt("init", _v_float(0.25))
+        return t^
+    if name == "conv3d":
+        return _row_conv(SEQ_CONV3D, False, True)
+    if name == "max_pool3d":
+        var t = SeqKindDefaults(SEQ_MAX_POOL3D, False)
+        t.req("kernel_size")
+        t.opt("stride", _v_none())
+        t.opt("padding", _v_int(0))
+        t.opt("dilation", _v_int(1))
+        t.opt("return_indices", _v_bool(False))
+        t.opt("ceil_mode", _v_bool(False))
+        return t^
+    if name == "avg_pool3d":
+        var t = SeqKindDefaults(SEQ_AVG_POOL3D, False)
+        t.req("kernel_size")
+        t.opt("stride", _v_none())
+        t.opt("padding", _v_int(0))
+        t.opt("ceil_mode", _v_bool(False))
+        t.opt("count_include_pad", _v_bool(True))
+        t.opt("divisor_override", _v_none())
+        return t^
+    if name == "adaptive_avg_pool3d":
+        return _row_required(SEQ_ADAPTIVE_AVG_POOL3D, False, "output_size")
+    if name == "multihead_attention":
+        var t = SeqKindDefaults(SEQ_MHA, False)
+        t.req("embed_dim")
+        t.req("num_heads")
+        t.opt("dropout", _v_float(0.0))
+        t.opt("bias", _v_bool(True))
+        t.opt("add_bias_kv", _v_bool(False))
+        t.opt("add_zero_attn", _v_bool(False))
+        t.opt("kdim", _v_none())
+        t.opt("vdim", _v_none())
+        t.opt("batch_first", _v_bool(True))
+        t.opt("source", _v_none())
+        t.opt("is_causal", _v_bool(False))
+        t.opt("attn_mask", _v_none())
+        t.opt("key_padding_mask", _v_bool(False))
+        return t^
+    if name == "positional_encoding":
+        var t = SeqKindDefaults(SEQ_POS_ENC, False)
+        t.req("d_model")
+        t.opt("dropout", _v_float(0.1))
+        t.opt("max_len", _v_int(5000))
+        return t^
+    if name == "transformer_encoder_layer" or name == "transformer_decoder_layer":
+        var decoder = name == "transformer_decoder_layer"
+        var t = SeqKindDefaults(0, False)
+        t.req("d_model")
+        t.req("nhead")
+        t.opt("dim_feedforward", _v_int(2048))
+        t.opt("dropout", _v_float(0.1))
+        t.opt("activation", _v_text("relu"))
+        t.opt("layer_norm_eps", _v_float(1e-5))
+        t.opt("batch_first", _v_bool(True))
+        t.opt("norm_first", _v_bool(False))
+        t.opt("bias", _v_bool(True))
+        if decoder:
+            t.opt("memory", _v_none())
+            t.opt("tgt_is_causal", _v_bool(False))
+            t.opt("tgt_key_padding_mask", _v_bool(False))
+            t.opt("memory_key_padding_mask", _v_bool(False))
+        else:
+            t.opt("is_causal", _v_bool(False))
+            t.opt("key_padding_mask", _v_bool(False))
+        return t^
+    if name == "transformer_encoder" or name == "transformer_decoder":
+        var t = SeqKindDefaults(0, False)
+        t.req(String("decoder_layer") if name == "transformer_decoder" else String("encoder_layer"))
+        t.req("num_layers")
+        if name == "transformer_decoder":
+            t.req("memory")
+        t.opt("norm", _v_none())
+        return t^
+    if name == "conv_transpose1d":
+        return _row_conv_transpose(SEQ_CONV_TRANSPOSE1D, False)
+    if name == "conv_transpose2d":
+        return _row_conv_transpose(SEQ_CONV_TRANSPOSE2D, False)
+    if name == "adaptive_avg_pool2d":
+        return _row_required(SEQ_ADAPTIVE_AVG_POOL2D, False, "output_size")
+    if name == "adaptive_max_pool2d":
+        return _row_required(SEQ_ADAPTIVE_MAX_POOL2D, False, "output_size")
+    if name == "adaptive_max_pool1d":
+        return _row_required(SEQ_ADAPTIVE_MAX_POOL1D, False, "output_size")
+    if name == "constant_pad1d" or name == "constant_pad2d":
+        var t = SeqKindDefaults(SEQ_CONSTANT_PAD, False)
+        t.req("padding")
+        t.req("value")
+        return t^
+    if name == "zero_pad1d" or name == "zero_pad2d":
+        return _row_required(SEQ_CONSTANT_PAD, False, "padding")
+    if name == "reflection_pad1d" or name == "reflection_pad2d":
+        return _row_required(SEQ_REFLECTION_PAD, False, "padding")
+    if name == "replication_pad1d" or name == "replication_pad2d":
+        return _row_required(SEQ_REPLICATION_PAD, False, "padding")
+    if name == "upsample":
+        return _row_upsample(SEQ_UPSAMPLE, False)
+    if name == "pixel_shuffle":
+        return _row_required(SEQ_PIXEL_SHUFFLE, False, "upscale_factor")
+    if name == "pixel_unshuffle":
+        return _row_required(SEQ_PIXEL_SHUFFLE, False, "downscale_factor")
+    if name == "group_norm":
+        var t = SeqKindDefaults(SEQ_GROUP_NORM, False)
+        t.req("num_groups")
+        t.req("num_channels")
+        t.opt("eps", _v_float(1e-5))
+        t.opt("affine", _v_bool(True))
+        return t^
+    if name == "instance_norm1d" or name == "instance_norm2d":
+        return _row_norm(SEQ_INSTANCE_NORM, False, False)
+    if name == "log_softmax":
+        return _row_one(SEQ_LOG_SOFTMAX, False, "dim", _v_int(-1))
+    # ---- the kinds added after 0.9.0 (the door's `_added_kind`)
+    if name == "conv_transpose3d":
+        return _row_conv_transpose(SEQ_CONV_TRANSPOSE3D, True)
+    if name == "upsample3d":
+        return _row_upsample(SEQ_UPSAMPLE3D, True)
+    if name == "batch_norm3d":
+        return _row_norm(SEQ_BATCH_NORM, True, True)
+    if name == "instance_norm3d":
+        return _row_norm(SEQ_INSTANCE_NORM, True, False)
+    if name == "flip":
+        return _row_required(SEQ_FLIP, True, "dims")
+    if name == "afno2d":
+        var t = SeqKindDefaults(SEQ_AFNO2D, True)
+        t.req("hidden_size")
+        t.opt("num_blocks", _v_int(8))
+        t.opt("sparsity_threshold", _v_float(0.01))
+        t.opt("hard_thresholding_fraction", _v_int(1))
+        t.opt("hidden_size_factor", _v_int(1))
+        return t^
+    if name == "hardtanh":
+        var t = SeqKindDefaults(SEQ_HARDTANH, True)
+        t.opt("min_val", _v_float(-1.0))
+        t.opt("max_val", _v_float(1.0))
+        return t^
+    if name == "threshold":
+        var t = SeqKindDefaults(SEQ_THRESHOLD, True)
+        t.req("threshold")
+        t.req("value")
+        return t^
+    if name == "celu":
+        return _row_one(SEQ_CELU, True, "alpha", _v_float(1.0))
+    if name == "hardshrink":
+        return _row_one(SEQ_HARDSHRINK, True, "lambd", _v_float(0.5))
+    if name == "softshrink":
+        return _row_one(SEQ_SOFTSHRINK, True, "lambd", _v_float(0.5))
+    if name == "softmin":
+        return _row_one(SEQ_SOFTMIN, True, "dim", _v_int(-1))
+    if name == "glu":
+        return _row_one(SEQ_GLU, True, "dim", _v_int(-1))
+    if name == "mamba2_block":
+        return _row_one(SEQ_MAMBA2_BLOCK, True, "dt_limit", _v_pair(0.0, inf[DType.float64]()))
+    if name == "transformer_block":
+        var t = SeqKindDefaults(SEQ_TRANSFORMER_BLOCK, True)
+        t.req("n_heads")
+        t.req("intermediate_size")
+        t.opt("n_kv_heads", _v_none())
+        t.opt("window", _v_int(0))
+        t.opt("rope_theta", _v_float(10000.0))
+        t.opt("rope_dim", _v_none())
+        t.opt("rope_scaling", _v_none())
+        t.opt("qkv_bias", _v_bool(False))
+        t.opt("o_bias", _v_bool(False))
+        t.opt("norm", _v_text("rmsnorm"))
+        t.opt("norm_eps", _v_float(1e-6))
+        t.opt("norm_bias", _v_bool(False))
+        t.opt("mlp", _v_text("swiglu"))
+        t.opt("mlp_bias", _v_bool(False))
+        t.opt("qk_norm", _v_bool(False))
+        t.opt("attn_softcap", _v_none())
+        return t^
+    if name == "moe":
+        var t = SeqKindDefaults(SEQ_MOE, True)
+        t.req("intermediate_size")
+        t.opt("num_experts", _v_int(8))
+        t.opt("top_k", _v_int(2))
+        t.opt("norm_topk_prob", _v_bool(True))
+        t.opt("hidden_act", _v_text("silu"))
+        return t^
+    if name == "gcn_conv":
+        var t = SeqKindDefaults(SEQ_GCN_CONV, True)
+        t.req("out_channels")
+        t.opt("improved", _v_bool(False))
+        t.opt("add_self_loops", _v_bool(True))
+        t.opt("normalize", _v_bool(True))
+        t.opt("bias", _v_bool(True))
+        return t^
+    if name == "sage_conv":
+        var t = SeqKindDefaults(SEQ_SAGE_CONV, True)
+        t.req("out_channels")
+        t.opt("bias", _v_bool(True))
+        return t^
+    if name == "gat_conv":
+        var t = SeqKindDefaults(SEQ_GAT_CONV, True)
+        t.req("out_channels")
+        t.opt("heads", _v_int(1))
+        t.opt("concat", _v_bool(True))
+        t.opt("negative_slope", _v_float(0.2))
+        t.opt("add_self_loops", _v_bool(True))
+        t.opt("bias", _v_bool(True))
+        return t^
+    if name == "gin_conv":
+        var t = SeqKindDefaults(SEQ_GIN_CONV, True)
+        t.req("hidden_channels")
+        t.req("out_channels")
+        t.opt("eps", _v_float(0.0))
+        return t^
+    if name == "spectral_conv1d":
+        var t = SeqKindDefaults(SEQ_SPECTRAL_CONV1D, True)
+        t.req("out_channels")
+        t.req("modes")
+        return t^
+    return SeqKindDefaults(-1, False)
+
+
+def seq_add_named_words(name: String) raises -> List[Float64]:
+    """`Sequential.add('<name>')` with the name alone (the old `add(kind)` with no further arguments; the defaults
+    table's note): a layer without arguments its record; a kind with arguments its defaults through its own admission,
+    or the old refusal of a missing required argument, or (a kind added after 0.9.0 with a required argument) the old
+    zero-word record its build refuses; any other name "kind must name a supported Sequential layer". Once per added
+    layer."""
+    var bare = seq_bare_code(name)
+    if bare >= 0:
+        return _rec(bare, 0, 0, 0.0, List[Int](length=6, fill=0))
+    var row = seq_kind_defaults(name)
+    if row.code < 0:
+        raise Error("ValueError: kind must name a supported Sequential layer")
+    if name == "parallel":
+        # the door's `_parallel` of no branches (:1347)
+        raise Error("ValueError: parallel takes 1 to 6 branches")
+    if row.required > 0:
+        if row.late:
+            return _rec(row.code, 0, 0, 0.0, List[Int](length=6, fill=0))
+        raise Error("TypeError: " + name + " is missing " + row.names[0])
+    return seq_layer_words(name, row.defaults)
+
+
 def _attention_layer(name: String, o: List[SchemaValue]) raises -> List[Float64]:
     """multihead_attention / positional_encoding (the door's `_nn_attention_layer`, :1733)."""
     if name == "positional_encoding":
@@ -1471,19 +1978,14 @@ def sequential_spec_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue],
 def sequential_add_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
                         validate: Bool) raises:
     """Sequential.add(kind) (the door's `sequential_add` :363, `_add_layer_object` :291): a layer specification's
-    handle (its words, read here from the state the handle names: SEQ_FORM_SPEC), or a layer name that takes no
-    arguments (its record). A name whose layer takes arguments is c_pending in the C form (call the layer's own
-    method). Once per added layer."""
+    handle (its words, read here from the state the handle names: SEQ_FORM_SPEC), or a layer name alone: its words
+    with the kind's defaults (`seq_add_named_words`, the defaults table; lane nn-gaps: was refused as "the C form does
+    not carry yet" for every layer that takes arguments). Once per added layer."""
     try:
         ref v = finals[at]
         if v.kind == SCHEMA_VALUE_TEXT:
-            var name = v.text.lower()
-            var code = seq_bare_code(name)
-            if code < 0:
-                raise Error("NotImplementedError: mojolearn core C API: Sequential.add('" + name + "') takes the "
-                    + "layer's arguments, which the C form does not carry yet; call Sequential." + name + "(...)")
-            var w = seq_record_words(code, 0, 0, 0.0, List[Int](length=6, fill=0))
-            for k in range(len(w)):  # small-loop(one record's words)
+            var w = seq_add_named_words(v.text.lower())
+            for k in range(len(w)):  # small-loop(one layer's option words)
                 schema_word_put(words, k, w[k])
             return
         if v.kind != SCHEMA_VALUE_ESTIMATOR or len(v.nested) < 1:
