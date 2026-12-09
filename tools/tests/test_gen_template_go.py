@@ -210,25 +210,26 @@ def test_containers_are_gos_slices_maps_and_csr():
              {"name": "graph_", "container": "csr", "csr_shape": ["n_", "n_"], "list": True, "dtype": "F32",
               "rank": 1, "shape": "[k]", "doc": "Graph."}]
     text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
-    assert ('func (e *T) FitLoop() ([]any, error) {\n\treturn attributeTuple(e.base(), "fit_loop_", '
-            '[]string{"int", "float"})\n}') in text
-    assert ('func (e *T) LossCurve() ([]float64, error) {\n\treturn attributeItems[float64](e.base(), '
-            '"loss_curve_")\n}') in text
-    assert 'attributeTupleRows(e.base(), "runs_", []string{"int", "int", "float"}, 3)' in text
-    assert 'func (e *T) CiLabels() ([]string, error) {\n\treturn attributeTexts(e.base(), "ci_labels_")\n}' in text
+    # lane adapters-thin (K4, plan attribute "nested"): every container the core writes is ONE nested read
+    for go, name in (("FitLoop", "fit_loop_"), ("LossCurve", "loss_curve_"), ("Runs", "runs_"),
+                     ("CiLabels", "ci_labels_"), ("Graph", "graph_")):
+        assert ('func (e *T) %s() (Output, error) {\n\treturn attributeNested(e.base(), "%s")\n}' % (go, name)) in text
+    assert "attributeTuple" not in text and "csrAttribute" not in text
+    # the one container the adapter still builds: a state attribute keyed by another (plan "keyed_states")
     assert "func (e *T) Fitters() (map[int64]Estimator, error) {" in text
     assert '\tkeys, err := attributeItems[int64](e.base(), "causes_")' in text
     assert '\tvalues, err := e.base().TypedEstimators("fitters_")' in text and "\treturn dictOf(keys, values)" in text
-    assert 'csrAttribute(e.base(), "graph_", [2]string{"n_", "n_"})' in text
 
 
 def test_function_outputs_split_and_container():
+    # lane adapters-thin (K3): the split output is the core's (nested), its sizes output the core's (not offered); the
+    # band tuple stays the adapter's wrap this wave (plan output "container_form")
     outputs = [{"name": "edges", "kind": "data", "dtype": "F32", "split_by": "n_bins", "split_minus": 1},
                {"name": "n_bins", "kind": "data", "dtype": "I64"},
                {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]
     text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
-    assert ('forms: []outputForm{{name: "edges", by: "n_bins", minus: 1}, {name: "band", container: "tuple", '
-            'items: []string{"float"}, rows: false, width: 0}}') in text
+    assert ('forms: []outputForm{{name: "edges", nested: true}, {name: "n_bins", sizes: true}, {name: "band", '
+            'container: "tuple", items: []string{"float"}, rows: false, width: 0}}') in text
 
 
 def test_round2_bool_outputs():
@@ -246,11 +247,13 @@ def test_round2_state_family_and_handle_family():
     assert '{name: "cv", handle: true, handleFamily: 7, given: "cv"}' in text
 
 
-def test_round2_split_ends():
+def test_split_ends_are_the_cores():
+    # lane adapters-thin (K3 (a)): the cut, its ends and offsets are the core's; the adapter reads the output whole
     outputs = [{"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets", "split_ends": "offsets"},
                {"name": "offsets", "kind": "data", "dtype": "I64"}]
     text = render(manifest(functions=[function(outputs=outputs)]))[FUNCTIONS]
-    assert '{name: "members", by: "offsets", minus: 0, ends: 2}' in text
+    assert '{name: "members", nested: true}' in text and '{name: "offsets", sizes: true}' in text
+    assert "ends:" not in text and "by:" not in text
 
 
 def test_round2_x_rank4():

@@ -323,23 +323,6 @@ func heldOf(e Estimator) []Array {
 	return e.base().heldArrays()
 }
 
-// namedCounts is a construction value given as named arrays (offer.dict_delivered: Python's dict form) as the DICT the
-// core takes at New (leftovers3 W-LO13: each name its element count, in namedArrays' order); the arrays themselves are
-// the construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method (adapters3,
-// wire6 W6-4; deleted: deliverNamed, the second delivering call). Layout only: names and sizes.
-func namedCounts(m map[string]Array) Value {
-	arrays, keys := namedArrays(m)
-	counts := make([]float64, len(keys))
-	for i, a := range arrays {
-		n := 1
-		for _, e := range a.Shape() {
-			n *= e
-		}
-		counts[i] = float64(n)
-	}
-	return Dict(keys, counts)
-}
-
 // TupleTexts is a keyword whose value is a list of tuples (offer.tuple_texts, nn1b W4): ONE TEXTS value, each tuple one
 // text, its fields joined by the unit separator "\x1f" (give an int field as strconv.FormatInt's text). The core splits
 // them.
@@ -372,131 +355,108 @@ func dictAttribute(m *Model, name string, keys []string) (map[string]float64, er
 	return out, nil
 }
 
-// DigestEntry is one (key, value) of a DigestDict.
-type DigestEntry struct {
-	Key   any
-	Value any
-}
-
-// DigestDict is a dict given to Digest in the caller's order (Python's dict); a Go map[string]any is taken too, in its
-// keys' sorted order (the core's walk hashes the leaves in name order, so a dict's order does not change the digest).
-type DigestDict []DigestEntry
-
-// DigestRecord is Python's result object given to Digest: its class name and its public fields in order.
-type DigestRecord struct {
-	Class  string
-	Fields []DigestEntry
-}
-
-// digestParts is THE ONE ENCODER of this adapter (offer.DIGEST_STRUCTURE, core/runtime_digest_value.mojo): a numeric
-// Array of float32 / float64 / int32 / int64 goes as the value itself (whole); any other value as its structure text
-// and the arrays inside it. It reads the value's structure only; nothing is computed.
-func digestParts(value any) (whole Array, structure string, items []Array) {
+// digestTree is digest(value)'s argument as the core takes it (lane adapters-thin, row 6, plan "tree_filled"): a
+// numeric Array of float32 / float64 / int32 / int64 goes as the value itself (whole); any other value as ONE TREE of
+// it (the runtime's one tree packer: the leaf kinds MOJOLEARN_TREE_BYTES / _BIGINT / _RECORD / _OTHER) and the arrays
+// inside it (an ARRAY node's word its index in items). The core writes the structure text from the tree. Go's values
+// map to the tree's nodes: nil, bool, the ints, *big.Int, the floats, string, []byte, []bool and an Array (array
+// items), []any (a list), map[string]any (a dict, its keys in sorted order: the core hashes a dict by name), a Value
+// tree (ValueList / ValueDict, in the caller's order), a struct (a record: its type's name and every exported field),
+// anything else by its type's name. (Deleted: DigestEntry / DigestDict / DigestRecord and the structure encoder.)
+func digestTree(value any) (whole Array, tree Value, items []Array, err error) {
 	if a, ok := value.(Array); ok && a != nil {
 		switch a.DType() {
 		case Float32, Float64, Int32, Int64:
-			return a, "", nil
+			return a, Value{}, nil, nil
 		}
 	}
-	var b strings.Builder
-	var node func(v any)
-	hexs := func(raw []byte) {
-		b.WriteString(hex.EncodeToString(raw))
-		b.WriteByte(';')
-	}
-	node = func(v any) {
+	var node func(v any) Value
+	node = func(v any) Value {
 		switch x := v.(type) {
 		case nil:
-			b.WriteByte('N')
+			return None()
+		case Value:
+			return x
 		case bool:
-			if x {
-				b.WriteByte('T')
-			} else {
-				b.WriteByte('F')
+			return Bool(x)
+		case int:
+			return Int(int64(x))
+		case int8:
+			return Int(int64(x))
+		case int16:
+			return Int(int64(x))
+		case int32:
+			return Int(int64(x))
+		case int64:
+			return Int(x)
+		case uint8:
+			return Int(int64(x))
+		case uint16:
+			return Int(int64(x))
+		case uint32:
+			return Int(int64(x))
+		case uint, uint64:
+			// an int beyond int64 as its digits (MOJOLEARN_TREE_BIGINT); within it an INT
+			if u := reflect.ValueOf(x).Uint(); u <= math.MaxInt64 {
+				return Int(int64(u))
 			}
-		case int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64:
-			fmt.Fprintf(&b, "i%d;", x)
+			return treeLeaf(C.MOJOLEARN_TREE_BIGINT, fmt.Sprintf("%d", x), 0)
 		case *big.Int:
-			b.WriteString("i" + x.String() + ";")
+			return treeLeaf(C.MOJOLEARN_TREE_BIGINT, x.String(), 0)
 		case float32:
-			fmt.Fprintf(&b, "f%016x", math.Float64bits(float64(x)))
+			return Float(float64(x))
 		case float64:
-			fmt.Fprintf(&b, "f%016x", math.Float64bits(x))
+			return Float(x)
 		case string:
-			b.WriteByte('s')
-			hexs([]byte(x))
+			return Str(x)
 		case []byte:
-			b.WriteByte('b')
-			hexs(x)
+			return treeLeaf(C.MOJOLEARN_TREE_BYTES, hex.EncodeToString(x), 0)
 		case []bool:
-			// ABI 14 (lane adapters2; WIRE_MOVE_CONTRACT.md A5): every array leaf is `a<k>;`, a bool array DESCRIBED with
-			// MOJOLEARN_DTYPE_BOOL (nonzero true: the caller's bytes as they are, no copy)
-			fmt.Fprintf(&b, "a%d;", len(items))
+			// a bool array DESCRIBED with MOJOLEARN_DTYPE_BOOL (the caller's bytes as they are, no copy)
 			items = append(items, BoolVector(x))
+			return treeLeaf(C.MOJOLEARN_TREE_ARRAY, "", int64(len(items)-1))
 		case Array:
-			fmt.Fprintf(&b, "a%d;", len(items))
 			items = append(items, x)
+			return treeLeaf(C.MOJOLEARN_TREE_ARRAY, "", int64(len(items)-1))
 		case []any:
-			fmt.Fprintf(&b, "l%d;", len(x))
-			for _, it := range x {
-				node(it)
+			list := make([]Value, len(x))
+			for i, it := range x {
+				list[i] = node(it)
 			}
-		case DigestDict:
-			fmt.Fprintf(&b, "d%d;", len(x))
-			for _, e := range x {
-				node(e.Key)
-				node(e.Value)
-			}
+			return ValueList(list...)
 		case map[string]any:
 			keys := make([]string, 0, len(x))
 			for k := range x {
 				keys = append(keys, k)
 			}
 			sort.Strings(keys)
-			fmt.Fprintf(&b, "d%d;", len(keys))
-			for _, k := range keys {
-				node(k)
-				node(x[k])
+			values := make([]Value, len(keys))
+			for i, k := range keys {
+				values[i] = node(x[k])
 			}
-		case DigestRecord:
-			// ABI 14 (lane adapters2; core-admission row 10): an object is the record node `r<hex class>;<n>;` and
-			// every (field, value) pair as given; the core applies the object rule (which fields count)
-			b.WriteByte('r')
-			hexs([]byte(x.Class))
-			fmt.Fprintf(&b, "%d;", len(x.Fields))
-			for _, e := range x.Fields {
-				node(e.Key)
-				node(e.Value)
-			}
-		default:
-			rv := reflect.ValueOf(v)
-			if rv.Kind() == reflect.Pointer && !rv.IsNil() && rv.Elem().Kind() == reflect.Struct {
-				rv = rv.Elem()
-			}
-			if rv.Kind() == reflect.Struct {
-				// a Go struct is an object: its type's name and every exported field as Go holds it (the core's rule)
-				t := rv.Type()
-				var fields []int
-				for i := 0; i < t.NumField(); i++ {
-					if t.Field(i).IsExported() {
-						fields = append(fields, i)
-					}
-				}
-				b.WriteByte('r')
-				hexs([]byte(t.Name()))
-				fmt.Fprintf(&b, "%d;", len(fields))
-				for _, i := range fields {
-					node(t.Field(i).Name)
-					node(rv.Field(i).Interface())
-				}
-				return
-			}
-			b.WriteByte('o')
-			hexs([]byte(fmt.Sprintf("%T", v)))
+			return ValueDict(keys, values)
 		}
+		rv := reflect.ValueOf(v)
+		if rv.Kind() == reflect.Pointer && !rv.IsNil() && rv.Elem().Kind() == reflect.Struct {
+			rv = rv.Elem()
+		}
+		if rv.Kind() == reflect.Struct {
+			// a Go struct is an object: its type's name and every exported field as Go holds it (the core's rule)
+			t := rv.Type()
+			var keys []string
+			var values []Value
+			for i := 0; i < t.NumField(); i++ {
+				if t.Field(i).IsExported() {
+					keys = append(keys, t.Field(i).Name)
+					values = append(values, node(rv.Field(i).Interface()))
+				}
+			}
+			return Value{kind: treeRecordKind, text: t.Name(), dictKeys: keys, list: values}
+		}
+		return treeLeaf(C.MOJOLEARN_TREE_OTHER, fmt.Sprintf("%T", v), 0)
 	}
-	node(value)
-	return nil, b.String(), items
+	root := node(value)
+	return nil, Value{kind: treeRootKind, list: []Value{root}}, items, nil
 }
 
 // CheckResultObject is the check of a RESULT OBJECT (Python's OptimizeResult, QPResult, OverlapResult ... .check()):

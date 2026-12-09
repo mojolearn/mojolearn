@@ -195,8 +195,10 @@ func TestNestedEstimatorValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer live.Close()
-	_, err = NewKMeans(With("random_state", NestedList(Item(live), NamedItem("b", live))))
-	expectOwnRefusal(t, err, "TypeError", "all (name, estimator) pairs or all estimators")
+	// lane adapters-thin (row 36): a half-named list is sent as given; the CORE refuses it in its words
+	if _, err = NewKMeans(With("random_state", NestedList(Item(live), NamedItem("b", live)))); err == nil {
+		t.Errorf("a half-named list of estimators was taken")
+	}
 	// a parameter that takes no estimator refuses one in the reader's words (docs/plans/C_LIBRARY_PASS3_SPEC.md 9.1
 	// D3; core/member_schema.mojo "is an estimator, which <param> does not take"): the handle reached the core and
 	// came back as an *Error, not a crash. n_clusters is checked at its stage, fit_xy (core/schema/kmeans.json, as
@@ -985,8 +987,8 @@ func TestWriteFileLeavesNoCutFile(t *testing.T) {
 // pinned with a pin of its own; a name given twice lends the last only; another holder (a clone, a meta-estimator, a
 // handed-out state) pins the same buffer under its own pin (pinLent).
 func TestLentValuesAreFlaggedAndPinned(t *testing.T) {
-	// lane LENT's rule: only a float64 ARRAY of >= 64 elements is lent (the caller's own row-major slice); a smaller
-	// array and an INTEGERS value go without the flag (the core copies them)
+	// lane adapters-thin (row 9): EVERY float64 ARRAY is lent (the caller's own row-major slice; the core decides view
+	// or copy); an INTEGERS value goes without the flag (the core copies it)
 	big := make([]float64, 64)
 	keys := []string{"a", "b", "c", "d"}
 	values := []Value{VectorValue(big), Str("x"), Integers(4, 5), VectorValue([]float64{1, 2, 3})}
@@ -996,14 +998,14 @@ func TestLentValuesAreFlaggedAndPinned(t *testing.T) {
 	}
 	defer p.free()
 	lent := lend(p, keys, values)
-	if int64(p.kinds[0]) != 6|256 || int64(p.kinds[1]) != 3 || int64(p.kinds[2]) != 11 || int64(p.kinds[3]) != 6 {
-		t.Errorf("kinds %v; want ARRAY|LENT, TEXT, INTEGERS, ARRAY", p.kinds)
+	if int64(p.kinds[0]) != 6|256 || int64(p.kinds[1]) != 3 || int64(p.kinds[2]) != 11 || int64(p.kinds[3]) != 6|256 {
+		t.Errorf("kinds %v; want ARRAY|LENT, TEXT, INTEGERS, ARRAY|LENT", p.kinds)
 	}
-	if len(lent) != 1 || lent["a"] == nil || &lent["a"].value.tuple[0] != &big[0] {
-		t.Fatalf("lent %v; want a alone, the caller's own slice", lent)
+	if len(lent) != 2 || lent["a"] == nil || &lent["a"].value.tuple[0] != &big[0] {
+		t.Fatalf("lent %v; want a and d, the caller's own slices", lent)
 	}
 	held := pinLent(nil, lent, "nested:")
-	if len(held) != 1 || held["nested:a"] == nil || held["nested:a"].pin == lent["a"].pin {
+	if len(held) != 2 || held["nested:a"] == nil || held["nested:a"].pin == lent["a"].pin {
 		t.Errorf("pinLent %v; want its own pin per value under the prefix", held)
 	}
 	unpinAll(held)
@@ -1027,15 +1029,16 @@ func TestLentValuesAreFlaggedAndPinned(t *testing.T) {
 // arrays bound at New and stepped in place, a class's constant).
 func TestTheSecondWaveForms(t *testing.T) {
 	keys := []string{"a", "b"}
-	values := []Value{LentValue(VectorValue([]float64{1, 2})), VectorValue([]float64{1, 2})}
+	// lane adapters-thin (row 9): every ARRAY is lent, whatever its size (the core decides view or copy)
+	values := []Value{VectorValue([]float64{1, 2}), VectorValue([]float64{1, 2, 3})}
 	p, err := pack(keys, values)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer p.free()
 	lent := lend(p, keys, values)
-	if int64(p.kinds[0]) != 6|256 || int64(p.kinds[1]) != 6 || len(lent) != 1 {
-		t.Errorf("kinds %v; want a lent at two elements, b not", p.kinds)
+	if int64(p.kinds[0]) != 6|256 || int64(p.kinds[1]) != 6|256 || len(lent) != 2 {
+		t.Errorf("kinds %v; want both lent", p.kinds)
 	}
 	unpinAll(lent)
 
@@ -1044,12 +1047,21 @@ func TestTheSecondWaveForms(t *testing.T) {
 		t.Errorf("TupleTexts %+v; want TEXTS of the joined fields", tt)
 	}
 
+	// lane adapters-thin (row 6): digest(value) is ONE TREE (bytes as hex, an ARRAY node's word its item index)
 	raw := &Matrix[uint8]{Rows: 1, Cols: 2, Data: []uint8{1, 2}}
-	whole, structure, items := digestParts([]any{nil, true, 3, "ab", []byte{0, 1}, 1.0, DigestDict{{"k", raw}}})
-	if whole != nil || structure != "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;" || len(items) != 1 {
-		t.Errorf("digestParts: %v %q %d", whole, structure, len(items))
+	whole, tree, items, err := digestTree([]any{nil, true, 3, "ab", []byte{0, 1}, 1.0,
+		ValueDict([]string{"k"}, []Value{treeLeaf(23, "", 0)}), map[string]any{"a": raw}})
+	if err != nil || whole != nil || len(items) != 1 {
+		t.Fatalf("digestTree: %v %v %d", err, whole, len(items))
 	}
-	if w, _, _ := digestParts(&Matrix[float64]{Rows: 1, Cols: 2, Data: []float64{1, 2}}); w == nil {
+	td := &treeData{}
+	if err := td.node(tree); err != nil {
+		t.Fatal(err)
+	}
+	if td.words[0] != 20|8<<8 || td.words[10] != 24 || td.words[18] != 23 || td.words[24] != 23 || td.words[25] != 0 {
+		t.Errorf("digestTree words %v", td.words)
+	}
+	if w, _, _, _ := digestTree(&Matrix[float64]{Rows: 1, Cols: 2, Data: []float64{1, 2}}); w == nil {
 		t.Errorf("a float64 array is digested whole")
 	}
 

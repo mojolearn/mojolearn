@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 
-// THE WAVE-4 FORMS (hand-written, generic; lane forms-a, 2026-12-08). Each form is decided ONCE in the plan layer
-// (tools/ops/adapter_templates/plan.py) and only rendered here, from the same plan entries the Python, Julia and R
-// runtimes read:
-//   - CONTAINERS (plan.container_of): a read the core answers as an array, presented in Go's natural container: a
-//     slice of the stated item type ([]int64, []float64, []string; a tuple of mixed items []any), one slice per row
-//     ([][]T), a map keyed by another read (dictOf), a CSR record (csrAttribute), a flat output cut into per-item
-//     arrays by its lengths output (splitBy). Element by element in the stated type: nothing computed.
-//   - FOLD_PAIRS (MOJOLEARN_VALUE_FOLD_PAIRS 17, ABI 15): explicit (train, test) folds given as `cv`, laid out as the
-//     header's folds words.
+// THE WAVE-4 FORMS (hand-written, generic; lane forms-a, 2026-12-08; lane adapters-thin, 2026-12-09: the containers of
+// ATTRIBUTES, the split and list function outputs, the folds layout and the digest encoder are the CORE's now, read
+// with the one nested reader: runtime.go resultOutputs / attributeNested):
+//   - OUTPUT CONTAINERS (plan output "container_form", the adapter's wrap this wave: a method output's tuple, a
+//     function output kept in its caller's form, fold_sizes' rows, causal's band): a read presented in Go's natural
+//     container: a slice of the stated item type ([]int64, []float64, []string; a tuple of mixed items []any), one
+//     slice per row ([][]T); a STATE map keyed by another read (dictOf, plan "keyed_states").
+//   - EXPLICIT FOLDS: (train, test) folds given as `cv`, sent as ONE TREE (FoldPairs).
 //   - LENT FLOAT32 (ABI 15, the NN blocks' in-place state): a float32 array described to the core and, on a
 //     construction, lent for the state's life (pinned by the model, as every lent value).
 //   - mojolearn_estimator_get_param_times (ABI 15): a datetimes parameter's ticks in Go's unit (the core converts).
@@ -142,13 +141,14 @@ func tupleOf(a Array, items []string) ([]any, error) {
 }
 
 // rowWidth is the items per row of a "rows" container: width when given (the plan's item types, one per column),
-// else the read's columns, a vector's items in pairs (model_selection's fold_sizes, n_train and n_test per fold, as
-// Python's reshape(-1, 2)).
+// else the read's columns when it is rank 2, else pairs (model_selection's fold_sizes, n_train and n_test per fold, as
+// Python's reshape(-1, 2); Python's rule, the core's for attributes).
 func rowWidth(a Array, width int) int {
 	if width > 0 {
 		return width
 	}
-	if s := a.Shape(); len(s) == 2 && s[0] > 1 && s[1] > 1 {
+	// (a Go Matrix holds a vector as n x 1: one column reads as a vector here)
+	if s := a.Shape(); len(s) == 2 && s[1] > 1 {
 		return s[1]
 	}
 	return 2
@@ -182,8 +182,88 @@ func tupleRowsOf(a Array, items []string, width int) ([][]any, error) {
 	return out, nil
 }
 
-// The generated accessors of container attributes: one presented read (Model.Attribute), then its container.
+// Windows is AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated":
+// LeavePOut.Split over SplitWindow): Python's generator as Go walks it. Next answers one window call's outputs (the
+// train / test lists, nested) of at most chunk splits, and false past the last split. The total is the core's (one
+// count call, made when it is made). Nothing is computed here.
+type Windows struct {
+	window func(start, count int64) (Outputs, error)
+	total  int64
+	chunk  int64
+	start  int64
+}
 
+func newWindows(window func(start, count int64) (Outputs, error), total, chunk int64) *Windows {
+	if chunk < 1 {
+		chunk = 1
+	}
+	return &Windows{window: window, total: total, chunk: chunk}
+}
+
+// Next answers the next window's outputs; ok false past the last split.
+func (w *Windows) Next() (out Outputs, ok bool, err error) {
+	if w.start >= w.total {
+		return nil, false, nil
+	}
+	out, err = w.window(w.start, w.chunk)
+	w.start += w.chunk
+	return out, err == nil, err
+}
+
+// Total is the number of splits in all (the core's count).
+func (w *Windows) Total() int64 { return w.total }
+
+// countOf is the one count an output holds (its Scalar, or its array's one element): an iterated answer's total.
+func countOf(o Outputs, name string) int64 {
+	x, ok := o.Get(name)
+	if !ok {
+		return 0
+	}
+	if x.Array != nil {
+		if w := elementsOf[int64](x.Array); len(w) > 0 {
+			return w[0]
+		}
+	}
+	return int64(x.Scalar)
+}
+
+// attributeNested is a CONTAINER ATTRIBUTE (lane adapters-thin, K4: the schema's tuple / list / csr container, which
+// mojolearn_estimator_attribute_form answers MOJOLEARN_PRESENT_RESULT): ONE mojolearn_estimator_result read by the one
+// nested reader (resultOutputs), as the core nested it: an Output whose Items are the tuple's / list's items in their
+// stated types (Tuple set for a tuple; one per row), or whose Sparse is the CSR matrix; Absent for Python's None.
+// (Deleted: attributeTuple / attributeRows / attributeTupleRows, listItemsOf, csrAttribute.)
+func attributeNested(m *Model, name string) (Output, error) {
+	if m == nil {
+		return Output{}, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return Output{}, err
+	}
+	cn := keyCString(name)
+	state := C.int64_t(m.state.Load())
+	var result C.int64_t
+	if err := m.do("estimator_result", func() C.int64_t {
+		return C.mojolearn_estimator_result(state, cn, &result)
+	}); err != nil {
+		return Output{}, err
+	}
+	defer C.mojolearn_result_free(result)
+	out, err := resultOutputs(result, nil)
+	if err != nil {
+		return Output{}, err
+	}
+	if len(out) == 1 {
+		o := out[0]
+		o.Name = name
+		return o, nil
+	}
+	return Output{Name: name, Map: out}, nil
+}
+
+// attributeItems: one presented read (Model.Attribute) as Go's slice of T: the keys of a keyed state map (plan
+// "keyed_states": causes_).
 func attributeItems[T int64 | float64](m *Model, name string) ([]T, error) {
 	a, err := m.Attribute(name)
 	if err != nil {
@@ -192,6 +272,7 @@ func attributeItems[T int64 | float64](m *Model, name string) ([]T, error) {
 	return vectorOf[T](a)
 }
 
+// attributeTexts: one presented text read as []string (the text keys of a keyed state map).
 func attributeTexts(m *Model, name string) ([]string, error) {
 	a, err := m.Attribute(name)
 	if err != nil {
@@ -200,32 +281,8 @@ func attributeTexts(m *Model, name string) ([]string, error) {
 	return textsOf(a)
 }
 
-func attributeTuple(m *Model, name string, items []string) ([]any, error) {
-	a, err := m.Attribute(name)
-	if err != nil {
-		return nil, err
-	}
-	return tupleOf(a, items)
-}
-
-func attributeRows[T int64 | float64](m *Model, name string, width int) ([][]T, error) {
-	a, err := m.Attribute(name)
-	if err != nil {
-		return nil, err
-	}
-	return rowsOf[T](a, width)
-}
-
-func attributeTupleRows(m *Model, name string, items []string, width int) ([][]any, error) {
-	a, err := m.Attribute(name)
-	if err != nil {
-		return nil, err
-	}
-	return tupleRowsOf(a, items, width)
-}
-
-// dictOf is Python's dict(zip(keys, values)) (plan "dict", "keys_from": CauseSpecificCoxFitter.fitters_ keyed by
-// causes_): a Go map of the two reads, which hold one value per key.
+// dictOf is Python's dict(zip(keys, values)) (plan "keyed_states": CauseSpecificCoxFitter.fitters_ keyed by causes_;
+// contract K4 "Kept"): a Go map of the two reads, which hold one value per key.
 func dictOf[K comparable, V any](keys []K, values []V) (map[K]V, error) {
 	if keys == nil && values == nil {
 		return nil, nil
@@ -241,156 +298,26 @@ func dictOf[K comparable, V any](keys []K, values []V) (map[K]V, error) {
 	return out, nil
 }
 
-// listItemsOf reads every item of a LIST attribute (MOJOLEARN_PRESENT_LIST) as a slice of T, the core converting
-// each once (dst dtype T).
-func listItemsOf[T int64 | float64](m *Model, name string) ([][]T, error) {
-	if m == nil {
-		return nil, nilModel()
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if err := m.live(); err != nil {
-		return nil, err
-	}
-	cn := keyCString(name)
-	state := C.int64_t(m.state.Load())
-	var form [6]C.int64_t
-	if err := m.do("attribute_form", func() C.int64_t {
-		return C.mojolearn_estimator_attribute_form(m.cname, state, cn, &form[0])
-	}); err != nil {
-		return nil, err
-	}
-	if form[0] == C.MOJOLEARN_PRESENT_NONE {
-		return nil, nil
-	}
-	var items C.int64_t
-	if err := m.do("attribute_items", func() C.int64_t {
-		return C.mojolearn_estimator_attribute_items(m.cname, state, cn, &items)
-	}); err != nil {
-		return nil, err
-	}
-	want := dtypeOf[T]()
-	out := make([][]T, int(items))
-	// driver-loop: over the attribute's items (three for a CSR record, once per read)
-	for i := C.int64_t(0); i < items; i++ {
-		var rows, cols, dt C.int64_t
-		if err := m.do("attribute_item", func() C.int64_t {
-			return C.mojolearn_estimator_attribute_item(m.cname, state, cn, i, nil, 0, -1, &rows, &cols, &dt)
-		}); err != nil {
-			return nil, err
-		}
-		cell := make([]T, int(rows*cols))
-		if len(cell) == 0 || dt == C.MOJOLEARN_DTYPE_NONE {
-			out[i] = cell
-			continue
-		}
-		ptr := unsafe.Pointer(unsafe.SliceData(cell))
-		bytes := C.int64_t(int64(len(cell)) * elemSize(int64(want)))
-		if err := m.do("attribute_item", func() C.int64_t {
-			return C.mojolearn_estimator_attribute_item(m.cname, state, cn, i, ptr, bytes, C.int64_t(want), &rows,
-				&cols, &dt)
-		}); err != nil {
-			return nil, err
-		}
-		out[i] = cell
-	}
-	return out, nil
-}
-
-// csrAttribute is a fitted graph presented as a *CSR (plan "csr": the core's (indptr, indices, data) list; the shape
-// read from the named attributes, "rows" the row count indptr gives; PAGA's connectivities_, PhenoGraph's graph_).
-// None: nil.
-func csrAttribute(m *Model, name string, shape [2]string) (*CSR, error) {
-	// one read of the three items as float64 (the row pointers and columns are counts, exact in float64)
-	reals, err := listItemsOf[float64](m, name)
-	if err != nil || reals == nil {
-		return nil, err
-	}
-	if len(reals) != 3 {
-		return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: %s's %s is a list of %d items, not (indptr, "+
-			"indices, data)", m.EstimatorName(), name, len(reals)))
-	}
-	s := &CSR{Indptr: convertAll[int64](reals[0]), Indices: convertAll[int64](reals[1]), Data: reals[2]}
-	dims := [2]int{}
-	for k, src := range shape {
-		if src == "rows" || src == "" {
-			dims[k] = len(s.Indptr) - 1
-			continue
-		}
-		n, err := attributeScalar[int64](m, src)
-		if err != nil {
-			return nil, err
-		}
-		dims[k] = int(n)
-	}
-	s.Rows, s.Cols = dims[0], dims[1]
-	return s, nil
-}
-
-// outputForm is one function output's presented form (generated from plan.container_of): a container of its items,
-// or ("by") cut into per-item arrays by the lengths output named so (less `minus` each), which then leaves the
-// outputs.
+// outputForm is one function output's form the adapter still applies this wave (generated): a container of its items
+// (plan output "container_form": fold_sizes' rows, causal's band); round 2 (lane wiring-core's function output keys):
+// boolean: a flag read as Go's bool (plan bool_outputs); family: the output of the member family of each state handle
+// this output holds (state_family); handleFamily / given: one handle of that family, the caller's own model when it is
+// the one given as that param (handle_family / given_param). Lane adapters-thin (K3 (a), (b)): nested: an output the
+// core answers nested in the RESULT (no dst; read whole, Output.Items / Map); sizes: the output another is cut by (no
+// dst; the core leaves it: not offered).
 type outputForm struct {
-	name      string
-	container string
-	items     []string
-	rows      bool
-	width     int
-	by        string
-	minus     int
-	// round 2 (lane wiring-core's function output keys): ends 1: `by` holds each item's END (split_ends), 2: a leading
-	// 0 then each END (CSR offsets); boolean: a flag read as Go's bool (plan bool_outputs); family: the output of the
-	// member family of each state handle this output holds (state_family); handleFamily / given: one handle of that
-	// family, the caller's own model when it is the one given as that param (handle_family / given_param)
-	ends         int
+	name         string
+	container    string
+	items        []string
+	rows         bool
+	width        int
 	boolean      bool
 	family       string
 	handle       bool
 	handleFamily int64
 	given        string
-}
-
-// cutMatrix is m's elements cut into consecutive vectors (views of m's data, no copy): by lengths (less minus), or
-// (ends) at each item's end, the next item starting where the last ended.
-func cutMatrix[T Number](m *Matrix[T], marks []int64, minus int, ends bool) ([]Array, error) {
-	out := make([]Array, 0, len(marks))
-	at := 0
-	for _, n := range marks { // small-loop(the items of one split output)
-		stop := at + int(n) - minus
-		if ends {
-			stop = int(n)
-		}
-		if stop < at || stop > len(m.Data) {
-			return nil, newError("RuntimeError", fmt.Sprintf("mojolearn: an output of %d elements cut by %v",
-				len(m.Data), marks))
-		}
-		out = append(out, &Matrix[T]{Rows: stop - at, Cols: 1, Data: m.Data[at:stop:stop]})
-		at = stop
-	}
-	return out, nil
-}
-
-// splitBy is a flat output cut into a list of per-item arrays by its lengths output (plan "split_by": scorecard's
-// splits / categories, CSI's edges with "split_minus" 1), or by its ends (ends 1; 2: CSR offsets, the leading 0
-// skipped). Views, no copy.
-func splitBy(flat, lengths Array, minus, ends int) ([]Array, error) {
-	ns := elementsOf[int64](lengths)
-	if ends == 2 && len(ns) > 0 {
-		ns = ns[1:]
-	}
-	switch v := flat.(type) {
-	case *Matrix[float32]:
-		return cutMatrix(v, ns, minus, ends > 0)
-	case *Matrix[float64]:
-		return cutMatrix(v, ns, minus, ends > 0)
-	case *Matrix[int32]:
-		return cutMatrix(v, ns, minus, ends > 0)
-	case *Matrix[int64]:
-		return cutMatrix(v, ns, minus, ends > 0)
-	case nil:
-		return nil, nil
-	}
-	return nil, newError("TypeError", fmt.Sprintf("mojolearn: an output of dtype %d cannot be split", flat.DType()))
+	nested       bool
+	sizes        bool
 }
 
 // firstWord is an output's one number (its Scalar, or the first element of its array): a flag or a handle.
@@ -451,13 +378,20 @@ func containerOf(a Array, f outputForm) (any, error) {
 	return tupleOf(a, f.items)
 }
 
-// applyForms presents a function's outputs in their forms (once per call, after the outputs are read): a container
-// in Output.Container, a split in Output.Parts (its lengths output then leaves the outputs); round 2: a flag as a bool
-// in Container, state handles as Estimators in Container ([]Estimator with their families output, which then leaves;
-// one Estimator for a handle_family output). keys / values: the call's named values (a given_param's model).
+// applyForms presents a function's outputs in their forms (once per call, after the outputs are read): a kept container
+// in Output.Container; round 2: a flag as a bool in Container, state handles as Estimators in Container ([]Estimator
+// with their families output, which then leaves; one Estimator for a handle_family output); a sizes output leaves (the
+// core's). keys / values: the call's named values (a given_param's model).
 func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) (Outputs, error) {
 	drop := map[string]bool{}
 	for _, f := range forms { // small-loop(the function's output forms, a handful)
+		if f.sizes {
+			drop[f.name] = true
+			continue
+		}
+		if f.nested {
+			continue // read whole, as the core nested it
+		}
 		k := -1
 		for i := range out {
 			if out[i].Name == f.name {
@@ -502,19 +436,6 @@ func applyForms(out Outputs, forms []outputForm, keys []string, values []Value) 
 		if out[k].Array == nil {
 			continue
 		}
-		if f.by != "" {
-			lengths, ok := out.Get(f.by)
-			if !ok || lengths.Array == nil {
-				continue
-			}
-			parts, err := splitBy(out[k].Array, lengths.Array, f.minus, f.ends)
-			if err != nil {
-				return nil, err
-			}
-			out[k].Parts = parts
-			drop[f.by] = true
-			continue
-		}
 		c, err := containerOf(out[k].Array, f)
 		if err != nil {
 			return nil, err
@@ -542,30 +463,22 @@ type FoldPair struct {
 }
 
 // FoldPairs is a cv given as explicit folds (scikit-learn's list of (train, test) index pairs; TargetEncoder's,
-// cross_validate's, a search's cv): MOJOLEARN_VALUE_FOLD_PAIRS (ABI 15), THE FOLDS WORDS [P, the P train counts, the P
-// test counts, every train side, every test side] built once here. The core makes its splitter of them (a function
-// call's for the call, a construction's for the model) and checks them in scikit-learn's words. The rows are 0-based,
-// as Go counts, so MOJOLEARN_VALUE_BASE1 (512: a 1-based language's rows) is never set here.
+// cross_validate's, a search's cv) as ONE TREE (lane adapters-thin, rows 7, 8: a list of pairs, each a list of two
+// lists of ints), the nested value any list is. The core recognises explicit folds in it, makes its splitter of them
+// and checks them in scikit-learn's words. The rows are 0-based, as Go counts. (Deleted: THE FOLDS WORDS.)
 func FoldPairs(pairs ...FoldPair) Value {
-	total := 1 + 2*len(pairs)
-	for _, p := range pairs {
-		total += len(p.Train) + len(p.Test)
+	side := func(rows []int64) Value {
+		items := make([]Value, len(rows))
+		for i, r := range rows { // small-loop(one side's rows, once per construction)
+			items[i] = Int(r)
+		}
+		return ValueList(items...)
 	}
-	words := make([]int64, 0, total)
-	words = append(words, int64(len(pairs)))
-	for _, p := range pairs {
-		words = append(words, int64(len(p.Train)))
+	folds := make([]Value, len(pairs))
+	for i, p := range pairs { // small-loop(the caller's folds)
+		folds[i] = ValueList(side(p.Train), side(p.Test))
 	}
-	for _, p := range pairs {
-		words = append(words, int64(len(p.Test)))
-	}
-	for _, p := range pairs {
-		words = append(words, p.Train...)
-	}
-	for _, p := range pairs {
-		words = append(words, p.Test...)
-	}
-	return Value{kind: C.MOJOLEARN_VALUE_FOLD_PAIRS, integer: int64(len(words)), ints: words}
+	return ValueList(folds...)
 }
 
 // ---- (3) lent float32 -----------------------------------------------------------------------------------------
