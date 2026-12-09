@@ -1206,32 +1206,34 @@ def keyed_state_cpp(a, attributes):
 
 def function_forms_cpp(f):
     """The detail::OutputForm items of a function (FunctionTable): each output the adapter still presents (a kept
-    container, a flag, states with their families, one handle: contract K3 (c) and K8) and, lane adapters-thin, each
-    output the core answers nested (`nested`: no dst, Outputs::nested) and each sizes output the core cuts by and
-    leaves (`sizes`: no dst, not offered), or [] when none. Fields: name, items, rows, width, boolean, family, handle,
-    handle_family, given, nested, sizes."""
+    container, a flag, NEW states, one handle: contract K3 (c) and K8) and, lane adapters-thin, each output the core
+    answers nested (`nested`: no dst, Outputs::nested) and each sizes output the core cuts by and leaves (`sizes`: no
+    dst, not offered), or [] when none. Fields: name, items, rows, width, boolean, state_rows, handle, handle_family,
+    given, nested, sizes. (lane thin3-g1, rows 16-17: a "state_family" output is answered by the core as int64 rows
+    (family, handle), `state_rows`; its families output is the plan's sizes output: it leaves, never read.)"""
     items = []
     bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
+    state_rows = set(f.get("state_rows_outputs") or [])
 
-    def form(name, kept=("", False, 0), boolean=False, family="", handle=False, handle_family=0, given="",
+    def form(name, kept=("", False, 0), boolean=False, rows_of_states=False, handle=False, handle_family=0, given="",
              nested=False, is_sizes=False):
         return "{%s, %s, %s, %d, %s, %s, %s, %d, %s, %s, %s}" % (
             cstr(name), cstr(kept[0]), "true" if kept[1] else "false", kept[2], "true" if boolean else "false",
-            cstr(family), "true" if handle else "false", handle_family, cstr(given), "true" if nested else "false",
-            "true" if is_sizes else "false")
+            "true" if rows_of_states else "false", "true" if handle else "false", handle_family, cstr(given),
+            "true" if nested else "false", "true" if is_sizes else "false")
 
     for o in f["outputs"]:
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states with their
-        # families output (state_family), one handle of a known family (handle_family / given_param)
+        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states as the
+        # core's (family, handle) rows (state_rows_outputs), one handle of a known family (handle_family / given_param)
         if o["name"] in sizes:
             items.append(form(o["name"], is_sizes=True))
             continue
         if o["name"] in bools:
             items.append(form(o["name"], boolean=True))
             continue
-        if o.get("state_family"):
-            items.append(form(o["name"], family=o["state_family"]))
+        if o["name"] in state_rows:
+            items.append(form(o["name"], rows_of_states=True))
             continue
         if "handle_family" in o:
             items.append(form(o["name"], handle=True, handle_family=int(o["handle_family"]),

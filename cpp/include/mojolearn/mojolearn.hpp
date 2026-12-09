@@ -2705,8 +2705,9 @@ inline Input record_part(const Outputs &record, std::string_view name) {
 /// One function output's form the adapter still applies this wave (the core side is not in this wave): a container
 /// (contract K3 (c): its item types "int", "float", "bool" comma-joined in `items`; one tuple per row when `rows`,
 /// `width` items each, 0: the read's columns, a vector's pairs); `boolean` a flag (K8 row 32, bool_outputs:
-/// Entry::flag); `family` the output of each state handle's family (K8 rows 16, 17, state_family: Entry::states,
-/// take_models; that output leaves); `handle` one handle of family `handle_family` (Entry::states), the caller's own
+/// Entry::flag); `state_rows` NEW states the core answers as int64 rows (family, handle), n x 2 (K8 rows 16, 17,
+/// state_family; lane thin3-g1: the core pairs them, its families output leaves as a `sizes` one: Entry::states,
+/// take_models); `handle` one handle of family `handle_family` (Entry::states), the caller's own
 /// model when it is the one given as `given` (Entry::given). lane adapters-thin (contract K3 (a), (b): the split by a
 /// sizes output and a list output are the core's): `nested` an output the core answers nested in the RESULT (no dst;
 /// Outputs::nested); `sizes` the output another is cut by, which the core uses and leaves (no dst; not offered).
@@ -2716,7 +2717,7 @@ struct OutputForm {
     bool rows = false;
     std::int64_t width = 0;
     bool boolean = false;
-    const char *family = "";
+    bool state_rows = false;
     bool handle = false;
     std::int64_t handle_family = 0;
     const char *given = "";
@@ -4883,16 +4884,13 @@ private:
         for (std::size_t f = 0; f < forms_.size(); ++f) {  // driver-loop: over the function's output forms (a handful)
             const OutputForm &form = forms_[f];
             Outputs::Entry *e = nullptr;
-            const Outputs::Entry *families = nullptr;
             for (Outputs::Entry &x : result.entries_) {
                 if (x.name == form.name) e = &x;
-                if (form.family != nullptr && *form.family != '\0' && x.name == form.family) families = &x;
             }
-            if (form.family != nullptr && *form.family != '\0') gone.emplace_back(form.family);
             if (form.sizes) gone.emplace_back(form.name);  // (lane adapters-thin: the core's, never offered)
             if (e == nullptr || !e->present || form.nested || form.sizes) continue;
-            // round 2 (lane wiring-core's output keys): a flag; one handle (the caller's own, or NEW); NEW states with
-            // their families (each owned by the entry until Outputs::take_models; 0 a failed fit: skipped there)
+            // round 2 (lane wiring-core's output keys): a flag; one handle (the caller's own, or NEW); NEW states as the
+            // core's (family, handle) rows (each owned by the entry until Outputs::take_models; 0 a failed fit: skipped)
             if (form.boolean) {
                 e->flag = first_word(*e) != 0;
                 continue;
@@ -4913,14 +4911,19 @@ private:
                 }
                 continue;
             }
-            if (form.family != nullptr && *form.family != '\0') {
-                if (families == nullptr || !families->present) continue;
-                const std::vector<double> hs = reals_of(e->array), fs = reals_of(families->array);
+            if (form.state_rows) {
+                // (lane thin3-g1, rows 16-17: the core's int64 rows (family, handle); deleted: the families output's
+                // lookup, its -1 fallback and the handles' read as doubles)
+                if (e->array.dtype() != MOJOLEARN_DTYPE_I64 || e->array.size() % 2 != 0) {
+                    throw Error("RuntimeError: mojolearn: the states of '" + e->name +
+                                "' are not the core's (family, handle) rows");
+                }
+                const std::int64_t *pairs = e->array.data<std::int64_t>();
+                const std::int64_t n = e->array.size() / 2;
                 auto states = std::make_shared<std::vector<Adopted>>();
-                states->reserve(hs.size());
-                for (std::size_t k = 0; k < hs.size(); ++k) {  // driver-loop: over the call's fitted models
-                    const std::int64_t h = static_cast<std::int64_t>(hs[k]);
-                    const std::int64_t fam = k < fs.size() ? static_cast<std::int64_t>(fs[k]) : -1;
+                states->reserve(static_cast<std::size_t>(n));
+                for (std::int64_t k = 0; k < n; ++k) {  // driver-loop: over the call's fitted models
+                    const std::int64_t fam = pairs[2 * k], h = pairs[2 * k + 1];
                     states->emplace_back(h != 0 ? state_class(h) : std::string(), fam, h, true);
                 }
                 e->states = std::move(states);
