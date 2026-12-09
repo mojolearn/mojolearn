@@ -71,8 +71,9 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA,
     MEMBER_CAN_EXPORT, MEMBER_FAMILY_QUERY, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_SCALARS, MEMBER_F32,
-    MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes,
+    MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes,
 )
+from core.sha256 import Sha256
 from core.member_host_door import MemberNamed, member_host_outputs, member_host_call, member_host_new_named, member_host_fit
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
@@ -136,6 +137,11 @@ comptime PAR_BLOCK_DEVICES = MEMBER_BLOCK_FAMILY + 8
 #: MEMBER_BLOCK_FAMILY + k (core/forest_member_run.mojo `_export`: a view of the copy's words, no copy), by name only,
 #: so the core's digest (core/member_digest.mojo) hashes the trees the holder predicts with. One export per read.
 comptime PAR_BLOCK_FOREST = MEMBER_BLOCK_FAMILY + 9
+#: lane rt4r2-rest (2026-12-08): DistributedIVFIndex's `_index_sha256`, the SHA-256 of the source index's five arrays
+#: (computed once by from_index: `_ivf_shard`), MEMBER_U8 1 x 65 (64 hex digits, NUL-ended), by name only, so the
+#: core's digest (core/member_digest.mojo) hashes the index content the searches answer from. Refused for other kinds.
+#: FAMILY + 14: PAR_BLOCK_FOREST .. PAR_BLOCK_FOREST + 4 hold FAMILY + 9 .. + 13.
+comptime PAR_BLOCK_INDEX_SHA = MEMBER_BLOCK_FAMILY + 14
 
 #: ParallelQueries.query (core/schema/parallel.json: op PREDICT, query PAR_QUERY_QUERY); its option words: [0] the
 #: method code (0 the estimator's first method, 1 kneighbors, 2 radius_neighbors, 3 predict, 4 predict_proba,
@@ -227,6 +233,9 @@ struct ParallelHolder(Movable):
     var k: Int
     var n_probes: Int
     var ivf_words: List[Float64]  # PAR_BLOCK_IVF_WORDS: [n_features, n_neighbors, metric], set by from_index
+    # PAR_BLOCK_INDEX_SHA (lane rt4r2-rest): the source index's SHA-256, 64 hex digits NUL-ended in U8 words, set once
+    # by from_index (empty otherwise); freed with the holder
+    var index_sha: List[UInt64]
 
     def __init__(out self, kind: Int, width: Int, ref_width: Int, var devices: List[Int]):
         self.kind = kind
@@ -256,6 +265,7 @@ struct ParallelHolder(Movable):
         self.k = 0
         self.n_probes = 0
         self.ivf_words = List[Float64]()
+        self.index_sha = List[UInt64]()
 
 
 comptime _HolderPtr = MutPointer[ParallelHolder, MutUntrackedOrigin]
@@ -1049,6 +1059,22 @@ def _ivf_shard(holder: _HolderPtr, entry: MemberStatePtr) raises:
     # once per construction: the three search words origin/main's holder mirrored on the instance
     var words: List[Float64] = [Float64(dim), Float64(holder[].k), Float64(metric)]
     holder[].ivf_words = words^
+    # lane rt4r2-rest (2026-12-08): `_index_sha256` (PAR_BLOCK_INDEX_SHA), once per construction while the five
+    # exported views are in hand (modelled on core/forest_member_run.mojo FM_BLOCK_MODEL_SHA): one SHA-256 over the
+    # arrays the searches answer from, in a fixed order (centers, offsets, indices, norms, list data), each its element
+    # bytes; the global-id map is a function of offsets and indices, so it adds nothing. The holder keeps no index
+    # content, so the core's digest (core/member_digest.mojo) hashes this. Never per search.
+    var hashed: List[MemberMatrix] = [centers, offsets, indices, norms, data]
+    var hash = Sha256()
+    for a in range(len(hashed)):  # driver-loop: over the five index arrays
+        hash.update(hashed[a].data, hashed[a].rows * hashed[a].cols * member_dtype_bytes(hashed[a].dtype))
+    var digest = hash.hexdigest()
+    var nhex = digest.byte_length()
+    holder[].index_sha = List[UInt64](length=nhex // 8 + 1, fill=0)
+    var sha_into = _U8P(unsafe_from_address=Int(holder[].index_sha.unsafe_ptr()))
+    var sha_src = _U8P(unsafe_from_address=Int(digest.unsafe_ptr()))
+    unsafe_memcpy(dest=sha_into, src=sha_src, count=nhex)
+    _ = digest.byte_length()  # keep the digest alive past the read through `sha_src`
     holder[].ivf_plan = entry[].plan.copy()
     var parts = ivf_parts_count(len(holder[].devices), n)
     var l1 = n_lists + 1
@@ -1324,6 +1350,12 @@ def _export(holder: _HolderPtr, call: _CallPtr) raises:
         ask.flags = 0
         _ = member_call(kept[].plan.member, MEMBER_OP_EXPORT, ask)
         call[].dst = ask.dst
+        return
+    if block == PAR_BLOCK_INDEX_SHA:
+        # lane rt4r2-rest: the source index's SHA-256 kept by from_index (a view of the holder's words, no copy)
+        if holder[].kind != PAR_KIND_IVF or len(holder[].index_sha) == 0:
+            raise Error("ValueError: mojolearn core: " + _kind_name(holder[].kind) + " has no block " + String(block))
+        call[].dst = MemberMatrix(Int(holder[].index_sha.unsafe_ptr()), 1, 65, MEMBER_U8)
         return
     raise Error("ValueError: mojolearn core: " + _kind_name(holder[].kind) + " has no block " + String(block))
 
