@@ -1809,15 +1809,15 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     y = pop!(given, "y", nothing)
     w = pop!(given, "sample_weight", nothing)
     xa, ya = _NO_ARR, _NO_ARR
-    if r.ragged && X !== nothing
-        # lm1 G4: the items back to back as X (bytes or int64 ids), their lengths as y (int64, d x 1)
-        parts = r.x_dtype === :U8 ? Vector{UInt8}[e isa AbstractVector{UInt8} ? Vector{UInt8}(e) :
-                                                  Vector{UInt8}(codeunits(String(e))) for e in X] :
-                Vector{Int64}[Vector{Int64}(e) for e in X]
-        flat = reduce(vcat, parts; init = r.x_dtype === :U8 ? UInt8[] : Int64[])
-        xa = _Arr(flat, Int64(1), Int64(length(flat)), r.x_dtype === :U8 ? _DTYPE_U8 : _DTYPE_I64, true)
-        lens = Int64[length(p) for p in parts]
-        ya = _Arr(lens, Int64(length(lens)), Int64(1), _DTYPE_I64, true)
+    # thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X is the array block's
+    # entries named "X", one vector per item (bytes, a text's UTF-8 bytes, or int64 ids), no y; the core joins them once.
+    # (Deleted: the items' join here and their lengths sent as y.)
+    ragged = r.ragged && X !== nothing ?
+             (r.x_dtype === :U8 ? Any[e isa Vector{UInt8} ? e : e isa AbstractVector{UInt8} ? Vector{UInt8}(e) :
+                                      Vector{UInt8}(codeunits(String(e))) for e in X] :
+                                  Any[e isa Vector{Int64} ? e : Vector{Int64}(e) for e in X]) : nothing
+    if ragged !== nothing
+        # (the items go in the array block below)
     elseif r.x_dtype === :U8 && X !== nothing
         bytes = X isa AbstractVector{UInt8} ? Vector{UInt8}(X) : Vector{UInt8}(codeunits(String(X)))
         xa = _Arr(bytes, Int64(1), Int64(length(bytes)), _DTYPE_U8, true)
@@ -1837,6 +1837,11 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
     function push_array!(key::String, a, dtypes)
         data, rank, shape, dtype = _rich_array(a, dtypes, key)
         push!(akeys, key); push!(adata, data); push!(aranks, rank); push!(ashapes, shape); push!(adtypes, dtype)
+    end
+    if ragged !== nothing
+        for item in ragged  # (one block entry per item: the caller's own vector where it is one)
+            push_array!("X", item, String[])
+        end
     end
     for (name, dtypes, optional, variadic) in r.arrays
         if name in r.held
