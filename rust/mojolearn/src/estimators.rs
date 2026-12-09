@@ -182,6 +182,7 @@
 //!   Sequential.pixel_unshuffle: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Sequential.compile: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   Sequential.add: Rust: returns the estimator from operation TRANSFORM: the header has no such call
+//!   Sequential.check: Rust: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //!   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   make_scorer: Rust: estimator make_scorer: 'make_scorer' is no Rust type name (the naming rule keeps a Python class name as it is: [A-Z][A-Za-z0-9]*)
@@ -209,7 +210,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1089375411091415482;
+pub const SCHEMA_HASH: i64 = 640546803926509016;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";

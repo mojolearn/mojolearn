@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 1089375411091415482,
+  "schema_hash": 640546803926509016,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -100097,7 +100097,7 @@
               "default": null,
               "keyword_only": false,
               "stage": "call",
-              "doc": "A layer name or a layer object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D).",
+              "doc": "A layer name, added with its default arguments (as the layer's own method called with none), or a layer object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D).",
               "required": true,
               "reading": "hook",
               "roles": [
@@ -100761,6 +100761,69 @@
                 1
               ],
               "optional": true,
+              "variadic": false
+            }
+          ]
+        },
+        {
+          "name": "check",
+          "op": "TRANSFORM",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "X"
+          ],
+          "query": 127,
+          "params": [
+            {
+              "name": "method",
+              "value": "str|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The method to check, for example 'predict' or 'predict_proba'. Default: predict."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "value",
+              "kind": "data",
+              "dtype": "U8",
+              "shape": null,
+              "role": "values",
+              "rank": [
+                1,
+                1
+              ],
+              "text": "json"
+            }
+          ],
+          "doc": "Run this fitted model on the GPU and on the CPU and compare the two answers bit for bit: the same report as check(model, X). The model is left as it is.",
+          "python_positional": [
+            "X"
+          ],
+          "arrays": [
+            {
+              "name": "X",
+              "role": "input",
+              "dtypes": [
+                "F32",
+                "F64",
+                "I32",
+                "I64"
+              ],
+              "rank": [
+                1,
+                8
+              ],
+              "optional": false,
               "variadic": false
             }
           ]

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1089375411091415482LL
+#define MOJOLEARN_SCHEMA_HASH 640546803926509016LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -8087,6 +8087,7 @@
  *   apply_gradients    MOJOLEARN_OP_TRANSFORM query 110 admit (grads[]) -> (self self)
  *   forward            MOJOLEARN_OP_TRANSFORM query 111 admit (X[], lengths[]) -> (output entry)
  *   evaluate           MOJOLEARN_OP_TRANSFORM query 112 admit (X[], y[], lengths[], target_lengths[]) -> (loss scalar)
+ *   check              MOJOLEARN_OP_TRANSFORM query 127 admit (X[], *, method=null) -> (value U8)
  *   next_tokens        MOJOLEARN_OP_TRANSFORM query 113 admit (X[], lengths[]) -> (tokens I32)
  *   predict_labels     MOJOLEARN_OP_TRANSFORM query 126 admit (X[], *, dtype="float32") -> (labels I32)
  *   state_dict         MOJOLEARN_OP_TRANSFORM query 114 admit () -> (state entry)

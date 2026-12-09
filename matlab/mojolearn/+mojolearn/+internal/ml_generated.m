@@ -50,6 +50,7 @@ function c = ml_generated()
 %   LayerNorm.forward_tensor: MATLAB: the name forward is also the method forward's; reach it with m.apply('forward_tensor', ...)
 %   LayerNorm.backward_tensor: MATLAB: the name backward is also the method backward's; reach it with m.apply('backward_tensor', ...)
 %   Sequential.reshape: MATLAB: the name reshape is the runtime's; reach it with m.apply('reshape', ...)
+%   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 %   Session.copy: MATLAB: the name copy is the runtime's; reach it with m.apply('copy', ...)
 %   Session.transpose: MATLAB: the name transpose is the runtime's; reach it with m.apply('transpose', ...)
 %   Session.reshape: MATLAB: the name reshape is the runtime's; reach it with m.apply('reshape', ...)
@@ -112,7 +113,7 @@ function c = ml_generated()
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '1089375411091415482';
+c.schema_hash = '640546803926509016';
 c.abi_version = 15;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768);

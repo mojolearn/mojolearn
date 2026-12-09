@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 1089375411091415482
+comptime SCHEMA_HASH = 640546803926509016
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -106069,16 +106069,24 @@ def _estimator_262() -> SchemaEstimator:
     m118.out_when.append(-1)
     m118.size_rule = -1
     e.methods.append(m118^)
-    var m119 = SchemaMethod("next_tokens", 9, 0, 256, 3, 0, 0)
-    m119.query = 113
-    m119.out_names.append("tokens")
-    m119.out_dtypes.append(2)
+    var m119 = SchemaMethod("check", 9, 0, 256, 3, 0, 0)
+    m119.query = 127
+    m119.options = 0
+    # check.method
+    var m119_p0 = SchemaParam("method", SCHEMA_IGNORED)
+    m119_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m119_p0.untyped_rule = 0
+    m119_p0.stage = SCHEMA_STAGE_CALL
+    m119_p0.value_stage = SCHEMA_STAGE_CALL
+    m119.params.append(m119_p0^)
+    m119.out_names.append("value")
+    m119.out_dtypes.append(4)
     m119.out_ranks.append(1)
     m119.out_blocks.append(-1)
+    m119.out_text_string = 1
     m119.out_roles.append(0)
     m119.admit = True
-    m119.arrays.append(SchemaArray("X", 0, 1631, 2, 2, False, False))
-    m119.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
+    m119.arrays.append(SchemaArray("X", 0, 15, 1, 8, False, False))
     m119.out_kinds.append(4)
     m119.out_state_index.append(-1)
     m119.out_state_family.append(-1)
@@ -106087,23 +106095,16 @@ def _estimator_262() -> SchemaEstimator:
     m119.out_when.append(-1)
     m119.size_rule = -1
     e.methods.append(m119^)
-    var m120 = SchemaMethod("predict_labels", 9, 0, 256, 3, 0, 0)
-    m120.query = 126
-    m120.options = 0
-    # predict_labels.dtype
-    var m120_p0 = SchemaParam("dtype", SCHEMA_IGNORED)
-    m120_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float32"))
-    m120_p0.untyped_rule = 0
-    m120_p0.stage = SCHEMA_STAGE_CALL
-    m120_p0.value_stage = SCHEMA_STAGE_CALL
-    m120.params.append(m120_p0^)
-    m120.out_names.append("labels")
+    var m120 = SchemaMethod("next_tokens", 9, 0, 256, 3, 0, 0)
+    m120.query = 113
+    m120.out_names.append("tokens")
     m120.out_dtypes.append(2)
-    m120.out_ranks.append(-3)
+    m120.out_ranks.append(1)
     m120.out_blocks.append(-1)
     m120.out_roles.append(0)
     m120.admit = True
-    m120.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
+    m120.arrays.append(SchemaArray("X", 0, 1631, 2, 2, False, False))
+    m120.arrays.append(SchemaArray("lengths", 0, 1631, 1, 1, True, False))
     m120.out_kinds.append(4)
     m120.out_state_index.append(-1)
     m120.out_state_family.append(-1)
@@ -106112,14 +106113,23 @@ def _estimator_262() -> SchemaEstimator:
     m120.out_when.append(-1)
     m120.size_rule = -1
     e.methods.append(m120^)
-    var m121 = SchemaMethod("state_dict", 9, 0, 256, 3, 0, 0)
-    m121.query = 114
-    m121.out_names.append("state")
-    m121.out_dtypes.append(-1)
+    var m121 = SchemaMethod("predict_labels", 9, 0, 256, 3, 0, 0)
+    m121.query = 126
+    m121.options = 0
+    # predict_labels.dtype
+    var m121_p0 = SchemaParam("dtype", SCHEMA_IGNORED)
+    m121_p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float32"))
+    m121_p0.untyped_rule = 0
+    m121_p0.stage = SCHEMA_STAGE_CALL
+    m121_p0.value_stage = SCHEMA_STAGE_CALL
+    m121.params.append(m121_p0^)
+    m121.out_names.append("labels")
+    m121.out_dtypes.append(2)
     m121.out_ranks.append(-3)
     m121.out_blocks.append(-1)
     m121.out_roles.append(0)
     m121.admit = True
+    m121.arrays.append(SchemaArray("X", 0, 1631, 2, 8, False, False))
     m121.out_kinds.append(4)
     m121.out_state_index.append(-1)
     m121.out_state_family.append(-1)
@@ -106128,75 +106138,15 @@ def _estimator_262() -> SchemaEstimator:
     m121.out_when.append(-1)
     m121.size_rule = -1
     e.methods.append(m121^)
-    var m122 = SchemaMethod("load_state_dict", 9, 0, 256, 3, 0, 0)
-    m122.query = 115
-    m122.options = 0
-    # load_state_dict.state
-    var m122_p0 = SchemaParam("state", SCHEMA_IGNORED)
-    m122_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m122_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND0)
-    m122_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND1)
-    m122_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND2)
-    m122_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND5)
-    m122_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND6)
-    m122_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND7)
-    m122_p0.stage = SCHEMA_STAGE_CALL
-    m122_p0.value_stage = SCHEMA_STAGE_CALL
-    m122_p0.path = 1
-    m122.params.append(m122_p0^)
-    # load_state_dict.source
-    var m122_p1 = SchemaParam("source", SCHEMA_IGNORED)
-    m122_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m122_p1.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND0)
-    m122_p1.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND1)
-    m122_p1.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND2)
-    m122_p1.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND5)
-    m122_p1.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND6)
-    m122_p1.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND7)
-    m122_p1.stage = SCHEMA_STAGE_CALL
-    m122_p1.value_stage = SCHEMA_STAGE_CALL
-    m122.params.append(m122_p1^)
-    # load_state_dict.names
-    var m122_p2 = SchemaParam("names", SCHEMA_IGNORED)
-    m122_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m122_p2.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND0)
-    m122_p2.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND1)
-    m122_p2.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND2)
-    m122_p2.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND3)
-    m122_p2.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND5)
-    m122_p2.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND6)
-    m122_p2.stage = SCHEMA_STAGE_CALL
-    m122_p2.value_stage = SCHEMA_STAGE_CALL
-    m122.params.append(m122_p2^)
-    # load_state_dict.prefix
-    var m122_p3 = SchemaParam("prefix", SCHEMA_IGNORED)
-    m122_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
-    m122_p3.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND0)
-    m122_p3.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND1)
-    m122_p3.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND2)
-    m122_p3.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND4)
-    m122_p3.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND5)
-    m122_p3.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND6)
-    m122_p3.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND7)
-    m122_p3.stage = SCHEMA_STAGE_CALL
-    m122_p3.value_stage = SCHEMA_STAGE_CALL
-    m122.params.append(m122_p3^)
-    # load_state_dict.strict
-    var m122_p4 = SchemaParam("strict", SCHEMA_IGNORED)
-    m122_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    m122_p4.untyped_rule = 0
-    m122_p4.stage = SCHEMA_STAGE_CALL
-    m122_p4.value_stage = SCHEMA_STAGE_CALL
-    m122.params.append(m122_p4^)
-    m122.out_names.append("self")
+    var m122 = SchemaMethod("state_dict", 9, 0, 256, 3, 0, 0)
+    m122.query = 114
+    m122.out_names.append("state")
     m122.out_dtypes.append(-1)
-    m122.out_ranks.append(0)
+    m122.out_ranks.append(-3)
     m122.out_blocks.append(-1)
     m122.out_roles.append(0)
     m122.admit = True
-    m122.arrays.append(SchemaArray("state", 0, 195, 1, 8, True, True))
-    m122.arrays_named = True
-    m122.out_kinds.append(7)
+    m122.out_kinds.append(4)
     m122.out_state_index.append(-1)
     m122.out_state_family.append(-1)
     m122.out_holds.append(0)
@@ -106204,15 +106154,73 @@ def _estimator_262() -> SchemaEstimator:
     m122.out_when.append(-1)
     m122.size_rule = -1
     e.methods.append(m122^)
-    var m123 = SchemaMethod("load_registry", 9, 0, 256, 3, 0, 0)
-    m123.query = 125
+    var m123 = SchemaMethod("load_state_dict", 9, 0, 256, 3, 0, 0)
+    m123.query = 115
+    m123.options = 0
+    # load_state_dict.state
+    var m123_p0 = SchemaParam("state", SCHEMA_IGNORED)
+    m123_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m123_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND0)
+    m123_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND1)
+    m123_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND2)
+    m123_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND5)
+    m123_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND6)
+    m123_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_STATE_KIND7)
+    m123_p0.stage = SCHEMA_STAGE_CALL
+    m123_p0.value_stage = SCHEMA_STAGE_CALL
+    m123_p0.path = 1
+    m123.params.append(m123_p0^)
+    # load_state_dict.source
+    var m123_p1 = SchemaParam("source", SCHEMA_IGNORED)
+    m123_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m123_p1.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND0)
+    m123_p1.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND1)
+    m123_p1.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND2)
+    m123_p1.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND5)
+    m123_p1.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND6)
+    m123_p1.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_SOURCE_KIND7)
+    m123_p1.stage = SCHEMA_STAGE_CALL
+    m123_p1.value_stage = SCHEMA_STAGE_CALL
+    m123.params.append(m123_p1^)
+    # load_state_dict.names
+    var m123_p2 = SchemaParam("names", SCHEMA_IGNORED)
+    m123_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m123_p2.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND0)
+    m123_p2.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND1)
+    m123_p2.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND2)
+    m123_p2.kind_texts[3] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND3)
+    m123_p2.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND5)
+    m123_p2.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_NAMES_KIND6)
+    m123_p2.stage = SCHEMA_STAGE_CALL
+    m123_p2.value_stage = SCHEMA_STAGE_CALL
+    m123.params.append(m123_p2^)
+    # load_state_dict.prefix
+    var m123_p3 = SchemaParam("prefix", SCHEMA_IGNORED)
+    m123_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String(""))
+    m123_p3.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND0)
+    m123_p3.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND1)
+    m123_p3.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND2)
+    m123_p3.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND4)
+    m123_p3.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND5)
+    m123_p3.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND6)
+    m123_p3.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_LOAD_STATE_DICT_PREFIX_KIND7)
+    m123_p3.stage = SCHEMA_STAGE_CALL
+    m123_p3.value_stage = SCHEMA_STAGE_CALL
+    m123.params.append(m123_p3^)
+    # load_state_dict.strict
+    var m123_p4 = SchemaParam("strict", SCHEMA_IGNORED)
+    m123_p4.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
+    m123_p4.untyped_rule = 0
+    m123_p4.stage = SCHEMA_STAGE_CALL
+    m123_p4.value_stage = SCHEMA_STAGE_CALL
+    m123.params.append(m123_p4^)
     m123.out_names.append("self")
     m123.out_dtypes.append(-1)
     m123.out_ranks.append(0)
     m123.out_blocks.append(-1)
     m123.out_roles.append(0)
     m123.admit = True
-    m123.arrays.append(SchemaArray("parameters", 0, 195, 1, 2, False, True))
+    m123.arrays.append(SchemaArray("state", 0, 195, 1, 8, True, True))
     m123.arrays_named = True
     m123.out_kinds.append(7)
     m123.out_state_index.append(-1)
@@ -106222,15 +106230,17 @@ def _estimator_262() -> SchemaEstimator:
     m123.out_when.append(-1)
     m123.size_rule = -1
     e.methods.append(m123^)
-    var m124 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
-    m124.query = 116
-    m124.out_names.append("state")
+    var m124 = SchemaMethod("load_registry", 9, 0, 256, 3, 0, 0)
+    m124.query = 125
+    m124.out_names.append("self")
     m124.out_dtypes.append(-1)
-    m124.out_ranks.append(-3)
+    m124.out_ranks.append(0)
     m124.out_blocks.append(-1)
     m124.out_roles.append(0)
     m124.admit = True
-    m124.out_kinds.append(4)
+    m124.arrays.append(SchemaArray("parameters", 0, 195, 1, 2, False, True))
+    m124.arrays_named = True
+    m124.out_kinds.append(7)
     m124.out_state_index.append(-1)
     m124.out_state_family.append(-1)
     m124.out_holds.append(0)
@@ -106238,8 +106248,8 @@ def _estimator_262() -> SchemaEstimator:
     m124.out_when.append(-1)
     m124.size_rule = -1
     e.methods.append(m124^)
-    var m125 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
-    m125.query = 117
+    var m125 = SchemaMethod("parameters", 9, 0, 256, 3, 0, 0)
+    m125.query = 116
     m125.out_names.append("state")
     m125.out_dtypes.append(-1)
     m125.out_ranks.append(-3)
@@ -106254,35 +106264,15 @@ def _estimator_262() -> SchemaEstimator:
     m125.out_when.append(-1)
     m125.size_rule = -1
     e.methods.append(m125^)
-    var m126 = SchemaMethod("to", 9, 0, 256, 3, 0, 0)
-    m126.query = 118
-    m126.options = 0
-    # to.device
-    var m126_p0 = SchemaParam("device", SCHEMA_IGNORED)
-    m126_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m126_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND0)
-    m126_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND1)
-    m126_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND2)
-    m126_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND5)
-    m126_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND6)
-    m126_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND7)
-    m126_p0.stage = SCHEMA_STAGE_CALL
-    m126_p0.value_stage = SCHEMA_STAGE_CALL
-    m126.params.append(m126_p0^)
-    # to.dtype
-    var m126_p1 = SchemaParam("dtype", SCHEMA_IGNORED)
-    m126_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m126_p1.untyped_rule = 0
-    m126_p1.stage = SCHEMA_STAGE_CALL
-    m126_p1.value_stage = SCHEMA_STAGE_CALL
-    m126.params.append(m126_p1^)
-    m126.out_names.append("self")
+    var m126 = SchemaMethod("named_parameters", 9, 0, 256, 3, 0, 0)
+    m126.query = 117
+    m126.out_names.append("state")
     m126.out_dtypes.append(-1)
-    m126.out_ranks.append(0)
+    m126.out_ranks.append(-3)
     m126.out_blocks.append(-1)
     m126.out_roles.append(0)
     m126.admit = True
-    m126.out_kinds.append(7)
+    m126.out_kinds.append(4)
     m126.out_state_index.append(-1)
     m126.out_state_family.append(-1)
     m126.out_holds.append(0)
@@ -106290,31 +106280,35 @@ def _estimator_262() -> SchemaEstimator:
     m126.out_when.append(-1)
     m126.size_rule = -1
     e.methods.append(m126^)
-    var m127 = SchemaMethod("save_checkpoint", 9, 0, 256, 3, 0, 0)
-    m127.query = 119
+    var m127 = SchemaMethod("to", 9, 0, 256, 3, 0, 0)
+    m127.query = 118
     m127.options = 0
-    # save_checkpoint.path
-    var m127_p0 = SchemaParam("path", SCHEMA_IGNORED)
+    # to.device
+    var m127_p0 = SchemaParam("device", SCHEMA_IGNORED)
     m127_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m127_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND0)
-    m127_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND1)
-    m127_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND2)
-    m127_p0.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND4)
-    m127_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND5)
-    m127_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND6)
-    m127_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND7)
-    m127_p0.required = True
+    m127_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND0)
+    m127_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND1)
+    m127_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND2)
+    m127_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND5)
+    m127_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND6)
+    m127_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_TO_DEVICE_KIND7)
     m127_p0.stage = SCHEMA_STAGE_CALL
     m127_p0.value_stage = SCHEMA_STAGE_CALL
-    m127_p0.path = 2
     m127.params.append(m127_p0^)
-    m127.out_names.append("result")
+    # to.dtype
+    var m127_p1 = SchemaParam("dtype", SCHEMA_IGNORED)
+    m127_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m127_p1.untyped_rule = 0
+    m127_p1.stage = SCHEMA_STAGE_CALL
+    m127_p1.value_stage = SCHEMA_STAGE_CALL
+    m127.params.append(m127_p1^)
+    m127.out_names.append("self")
     m127.out_dtypes.append(-1)
     m127.out_ranks.append(0)
     m127.out_blocks.append(-1)
     m127.out_roles.append(0)
     m127.admit = True
-    m127.out_kinds.append(8)
+    m127.out_kinds.append(7)
     m127.out_state_index.append(-1)
     m127.out_state_family.append(-1)
     m127.out_holds.append(0)
@@ -106322,19 +106316,19 @@ def _estimator_262() -> SchemaEstimator:
     m127.out_when.append(-1)
     m127.size_rule = -1
     e.methods.append(m127^)
-    var m128 = SchemaMethod("export", 9, 0, 256, 3, 0, 0)
-    m128.query = 120
+    var m128 = SchemaMethod("save_checkpoint", 9, 0, 256, 3, 0, 0)
+    m128.query = 119
     m128.options = 0
-    # export.path
+    # save_checkpoint.path
     var m128_p0 = SchemaParam("path", SCHEMA_IGNORED)
     m128_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m128_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND0)
-    m128_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND1)
-    m128_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND2)
-    m128_p0.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND4)
-    m128_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND5)
-    m128_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND6)
-    m128_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND7)
+    m128_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND0)
+    m128_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND1)
+    m128_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND2)
+    m128_p0.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND4)
+    m128_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND5)
+    m128_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND6)
+    m128_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_SAVE_CHECKPOINT_PATH_KIND7)
     m128_p0.required = True
     m128_p0.stage = SCHEMA_STAGE_CALL
     m128_p0.value_stage = SCHEMA_STAGE_CALL
@@ -106354,130 +106348,31 @@ def _estimator_262() -> SchemaEstimator:
     m128.out_when.append(-1)
     m128.size_rule = -1
     e.methods.append(m128^)
-    var m129 = SchemaMethod("sliding_window_inference", 9, 0, 256, 3, 0, 0)
-    m129.query = 121
+    var m129 = SchemaMethod("export", 9, 0, 256, 3, 0, 0)
+    m129.query = 120
     m129.options = 0
-    # sliding_window_inference.roi_size
-    var m129_p0 = SchemaParam("roi_size", SCHEMA_IGNORED)
+    # export.path
+    var m129_p0 = SchemaParam("path", SCHEMA_IGNORED)
     m129_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m129_p0.untyped_rule = 1
+    m129_p0.kind_texts[0] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND0)
+    m129_p0.kind_texts[1] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND1)
+    m129_p0.kind_texts[2] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND2)
+    m129_p0.kind_texts[4] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND4)
+    m129_p0.kind_texts[5] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND5)
+    m129_p0.kind_texts[6] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND6)
+    m129_p0.kind_texts[7] = String(SCHEMA_TEXT_SEQUENTIAL_EXPORT_PATH_KIND7)
+    m129_p0.required = True
     m129_p0.stage = SCHEMA_STAGE_CALL
     m129_p0.value_stage = SCHEMA_STAGE_CALL
+    m129_p0.path = 2
     m129.params.append(m129_p0^)
-    # sliding_window_inference.sw_batch_size
-    var m129_p1 = SchemaParam("sw_batch_size", SCHEMA_IGNORED)
-    m129_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 4.0, String(""))
-    m129_p1.untyped_rule = 1
-    m129_p1.stage = SCHEMA_STAGE_CALL
-    m129_p1.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p1^)
-    # sliding_window_inference.overlap
-    var m129_p2 = SchemaParam("overlap", SCHEMA_IGNORED)
-    m129_p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String(""))
-    m129_p2.untyped_rule = 0
-    m129_p2.stage = SCHEMA_STAGE_CALL
-    m129_p2.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p2^)
-    # sliding_window_inference.mode
-    var m129_p3 = SchemaParam("mode", SCHEMA_IGNORED)
-    m129_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
-    m129_p3.untyped_rule = 0
-    m129_p3.stage = SCHEMA_STAGE_CALL
-    m129_p3.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p3^)
-    # sliding_window_inference.sigma_scale
-    var m129_p4 = SchemaParam("sigma_scale", SCHEMA_IGNORED)
-    m129_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String(""))
-    m129_p4.untyped_rule = 0
-    m129_p4.stage = SCHEMA_STAGE_CALL
-    m129_p4.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p4^)
-    # sliding_window_inference.padding_mode
-    var m129_p5 = SchemaParam("padding_mode", SCHEMA_IGNORED)
-    m129_p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
-    m129_p5.untyped_rule = 0
-    m129_p5.stage = SCHEMA_STAGE_CALL
-    m129_p5.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p5^)
-    # sliding_window_inference.cval
-    var m129_p6 = SchemaParam("cval", SCHEMA_IGNORED)
-    m129_p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
-    m129_p6.untyped_rule = 0
-    m129_p6.stage = SCHEMA_STAGE_CALL
-    m129_p6.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p6^)
-    # sliding_window_inference.mirror_axes
-    var m129_p7 = SchemaParam("mirror_axes", SCHEMA_IGNORED)
-    m129_p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m129_p7.untyped_rule = 1
-    m129_p7.stage = SCHEMA_STAGE_CALL
-    m129_p7.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p7^)
-    # sliding_window_inference.dtype
-    var m129_p8 = SchemaParam("dtype", SCHEMA_IGNORED)
-    m129_p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float32"))
-    m129_p8.untyped_rule = 0
-    m129_p8.stage = SCHEMA_STAGE_CALL
-    m129_p8.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p8^)
-    # sliding_window_inference.progress
-    var m129_p9 = SchemaParam("progress", SCHEMA_IGNORED)
-    m129_p9.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    m129_p9.untyped_rule = 0
-    m129_p9.stage = SCHEMA_STAGE_CALL
-    m129_p9.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p9^)
-    # sliding_window_inference.process_fn
-    var m129_p10 = SchemaParam("process_fn", SCHEMA_IGNORED)
-    m129_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m129_p10.untyped_rule = 0
-    m129_p10.stage = SCHEMA_STAGE_CALL
-    m129_p10.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p10^)
-    # sliding_window_inference.buffer_steps
-    var m129_p11 = SchemaParam("buffer_steps", SCHEMA_IGNORED)
-    m129_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m129_p11.untyped_rule = 0
-    m129_p11.stage = SCHEMA_STAGE_CALL
-    m129_p11.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p11^)
-    # sliding_window_inference.with_coord
-    var m129_p12 = SchemaParam("with_coord", SCHEMA_IGNORED)
-    m129_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
-    m129_p12.untyped_rule = 0
-    m129_p12.stage = SCHEMA_STAGE_CALL
-    m129_p12.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p12^)
-    # sliding_window_inference.sw_device
-    var m129_p13 = SchemaParam("sw_device", SCHEMA_IGNORED)
-    m129_p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m129_p13.untyped_rule = 0
-    m129_p13.stage = SCHEMA_STAGE_CALL
-    m129_p13.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p13^)
-    # sliding_window_inference.device
-    var m129_p14 = SchemaParam("device", SCHEMA_IGNORED)
-    m129_p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m129_p14.untyped_rule = 0
-    m129_p14.stage = SCHEMA_STAGE_CALL
-    m129_p14.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p14^)
-    # sliding_window_inference.buffer_dim
-    var m129_p15 = SchemaParam("buffer_dim", SCHEMA_IGNORED)
-    m129_p15.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
-    m129_p15.untyped_rule = 1
-    m129_p15.stage = SCHEMA_STAGE_CALL
-    m129_p15.value_stage = SCHEMA_STAGE_CALL
-    m129.params.append(m129_p15^)
-    m129.out_names.append("output")
-    m129.out_dtypes.append(0)
-    m129.out_ranks.append(-3)
+    m129.out_names.append("result")
+    m129.out_dtypes.append(-1)
+    m129.out_ranks.append(0)
     m129.out_blocks.append(-1)
     m129.out_roles.append(0)
     m129.admit = True
-    m129.arrays.append(SchemaArray("X", 0, 1631, 3, 5, False, False))
-    m129.arrays.append(SchemaArray("roi_weight_map", 0, 67, 1, 3, True, False))
-    m129.out_kinds.append(4)
+    m129.out_kinds.append(8)
     m129.out_state_index.append(-1)
     m129.out_state_family.append(-1)
     m129.out_holds.append(0)
@@ -106485,6 +106380,137 @@ def _estimator_262() -> SchemaEstimator:
     m129.out_when.append(-1)
     m129.size_rule = -1
     e.methods.append(m129^)
+    var m130 = SchemaMethod("sliding_window_inference", 9, 0, 256, 3, 0, 0)
+    m130.query = 121
+    m130.options = 0
+    # sliding_window_inference.roi_size
+    var m130_p0 = SchemaParam("roi_size", SCHEMA_IGNORED)
+    m130_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m130_p0.untyped_rule = 1
+    m130_p0.stage = SCHEMA_STAGE_CALL
+    m130_p0.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p0^)
+    # sliding_window_inference.sw_batch_size
+    var m130_p1 = SchemaParam("sw_batch_size", SCHEMA_IGNORED)
+    m130_p1.default_value = SchemaValue(SCHEMA_VALUE_INT, 4.0, String(""))
+    m130_p1.untyped_rule = 1
+    m130_p1.stage = SCHEMA_STAGE_CALL
+    m130_p1.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p1^)
+    # sliding_window_inference.overlap
+    var m130_p2 = SchemaParam("overlap", SCHEMA_IGNORED)
+    m130_p2.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.25, String(""))
+    m130_p2.untyped_rule = 0
+    m130_p2.stage = SCHEMA_STAGE_CALL
+    m130_p2.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p2^)
+    # sliding_window_inference.mode
+    var m130_p3 = SchemaParam("mode", SCHEMA_IGNORED)
+    m130_p3.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
+    m130_p3.untyped_rule = 0
+    m130_p3.stage = SCHEMA_STAGE_CALL
+    m130_p3.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p3^)
+    # sliding_window_inference.sigma_scale
+    var m130_p4 = SchemaParam("sigma_scale", SCHEMA_IGNORED)
+    m130_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.125, String(""))
+    m130_p4.untyped_rule = 0
+    m130_p4.stage = SCHEMA_STAGE_CALL
+    m130_p4.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p4^)
+    # sliding_window_inference.padding_mode
+    var m130_p5 = SchemaParam("padding_mode", SCHEMA_IGNORED)
+    m130_p5.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("constant"))
+    m130_p5.untyped_rule = 0
+    m130_p5.stage = SCHEMA_STAGE_CALL
+    m130_p5.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p5^)
+    # sliding_window_inference.cval
+    var m130_p6 = SchemaParam("cval", SCHEMA_IGNORED)
+    m130_p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
+    m130_p6.untyped_rule = 0
+    m130_p6.stage = SCHEMA_STAGE_CALL
+    m130_p6.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p6^)
+    # sliding_window_inference.mirror_axes
+    var m130_p7 = SchemaParam("mirror_axes", SCHEMA_IGNORED)
+    m130_p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m130_p7.untyped_rule = 1
+    m130_p7.stage = SCHEMA_STAGE_CALL
+    m130_p7.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p7^)
+    # sliding_window_inference.dtype
+    var m130_p8 = SchemaParam("dtype", SCHEMA_IGNORED)
+    m130_p8.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("float32"))
+    m130_p8.untyped_rule = 0
+    m130_p8.stage = SCHEMA_STAGE_CALL
+    m130_p8.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p8^)
+    # sliding_window_inference.progress
+    var m130_p9 = SchemaParam("progress", SCHEMA_IGNORED)
+    m130_p9.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m130_p9.untyped_rule = 0
+    m130_p9.stage = SCHEMA_STAGE_CALL
+    m130_p9.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p9^)
+    # sliding_window_inference.process_fn
+    var m130_p10 = SchemaParam("process_fn", SCHEMA_IGNORED)
+    m130_p10.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m130_p10.untyped_rule = 0
+    m130_p10.stage = SCHEMA_STAGE_CALL
+    m130_p10.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p10^)
+    # sliding_window_inference.buffer_steps
+    var m130_p11 = SchemaParam("buffer_steps", SCHEMA_IGNORED)
+    m130_p11.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m130_p11.untyped_rule = 0
+    m130_p11.stage = SCHEMA_STAGE_CALL
+    m130_p11.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p11^)
+    # sliding_window_inference.with_coord
+    var m130_p12 = SchemaParam("with_coord", SCHEMA_IGNORED)
+    m130_p12.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
+    m130_p12.untyped_rule = 0
+    m130_p12.stage = SCHEMA_STAGE_CALL
+    m130_p12.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p12^)
+    # sliding_window_inference.sw_device
+    var m130_p13 = SchemaParam("sw_device", SCHEMA_IGNORED)
+    m130_p13.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m130_p13.untyped_rule = 0
+    m130_p13.stage = SCHEMA_STAGE_CALL
+    m130_p13.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p13^)
+    # sliding_window_inference.device
+    var m130_p14 = SchemaParam("device", SCHEMA_IGNORED)
+    m130_p14.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m130_p14.untyped_rule = 0
+    m130_p14.stage = SCHEMA_STAGE_CALL
+    m130_p14.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p14^)
+    # sliding_window_inference.buffer_dim
+    var m130_p15 = SchemaParam("buffer_dim", SCHEMA_IGNORED)
+    m130_p15.default_value = SchemaValue(SCHEMA_VALUE_INT, -1.0, String(""))
+    m130_p15.untyped_rule = 1
+    m130_p15.stage = SCHEMA_STAGE_CALL
+    m130_p15.value_stage = SCHEMA_STAGE_CALL
+    m130.params.append(m130_p15^)
+    m130.out_names.append("output")
+    m130.out_dtypes.append(0)
+    m130.out_ranks.append(-3)
+    m130.out_blocks.append(-1)
+    m130.out_roles.append(0)
+    m130.admit = True
+    m130.arrays.append(SchemaArray("X", 0, 1631, 3, 5, False, False))
+    m130.arrays.append(SchemaArray("roi_weight_map", 0, 67, 1, 3, True, False))
+    m130.out_kinds.append(4)
+    m130.out_state_index.append(-1)
+    m130.out_state_family.append(-1)
+    m130.out_holds.append(0)
+    m130.out_hold_params.append("")
+    m130.out_when.append(-1)
+    m130.size_rule = -1
+    e.methods.append(m130^)
     var a0 = SchemaAttribute("params_", 0, 64, 0, 1, 0)
     a0.dtype_from_block = True
     e.attributes.append(a0^)
@@ -106770,7 +106796,7 @@ def _estimator_266() -> SchemaEstimator:
     p1.keep_value = False
     p1.stage = SCHEMA_STAGE_CONSTRUCT
     p1.value_stage = SCHEMA_STAGE_CONSTRUCT
-    p1.delivered_by = 123
+    p1.delivered_by = 124
     e.params.append(p1^)
     # lr
     var p2 = SchemaParam("lr", SCHEMA_IGNORED)

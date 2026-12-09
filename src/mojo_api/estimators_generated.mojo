@@ -46,6 +46,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    TransformerDecodeSession.step: outputs of form rows through call_named: no Mojo form here yet
    TransformerDecodeSession.decode: outputs of form rows through call_named: no Mojo form here yet
    TransformerDecodeSession.forward: outputs of form rows through call_named: no Mojo form here yet
+   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
    HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
    HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
    LSTMRegressor.fit: outputs of form self through call_named: no Mojo form here yet
@@ -925,7 +926,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1089375411091415482
+comptime MOJO_API_SCHEMA_HASH = 640546803926509016
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -17224,9 +17225,10 @@ struct SmallByteLanguageModelTrainer(Movable):
             put(keys, values, "resident", resident.value().named())
         put(keys, values, "step_result", named_opt_text(step_result))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("SmallByteLanguageModelTrainer"), keys^, values^)
         if parameters_keys and parameters_arrays:
-            self.member.construct_block(parameters_arrays.value().copy(), parameters_keys.value(), False)
+            self.member = Member.with_block(String("SmallByteLanguageModelTrainer"), keys^, values^, parameters_arrays.value(), parameters_keys.value(), False, MemberMatrix())
+        else:
+            self.member = Member(String("SmallByteLanguageModelTrainer"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SmallByteLanguageModelTrainer (`load`, `clone`)."""
@@ -17422,9 +17424,10 @@ struct LanguageModelTrainer(Movable):
             put(keys, values, "resident", resident.value().named())
         put(keys, values, "step_result", named_opt_text(step_result))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("LanguageModelTrainer"), keys^, values^)
         if parameters_keys and parameters_arrays:
-            self.member.construct_block(parameters_arrays.value().copy(), parameters_keys.value(), False)
+            self.member = Member.with_block(String("LanguageModelTrainer"), keys^, values^, parameters_arrays.value(), parameters_keys.value(), False, MemberMatrix())
+        else:
+            self.member = Member(String("LanguageModelTrainer"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LanguageModelTrainer (`load`, `clone`)."""
@@ -17595,9 +17598,10 @@ struct LanguageModelInference(Movable):
             values.append(named_none())
         put(keys, values, "threaded", named_bool(threaded))
         put(keys, values, "threads", named_opt_int(threads))
-        self.member = Member(String("LanguageModelInference"), keys^, values^)
         if parameters_keys and parameters_arrays:
-            self.member.construct_block(parameters_arrays.value().copy(), parameters_keys.value(), False)
+            self.member = Member.with_block(String("LanguageModelInference"), keys^, values^, parameters_arrays.value(), parameters_keys.value(), False, MemberMatrix())
+        else:
+            self.member = Member(String("LanguageModelInference"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LanguageModelInference (`load`, `clone`)."""
@@ -17695,12 +17699,8 @@ struct CausalLM(Movable):
 
     @staticmethod
     def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], arrays: List[MemberMatrix]) raises -> CausalLM:
-        """Python's CausalLM(...) with its arrays: made by name from the named values, then the arrays handed to load_state_dict (by the caller's names)."""
-        var made = CausalLM(wrapped=Member(String("CausalLM"), keys^, values^))
-        var words = List[Int64]()
-        var flags = List[Bool]()
-        _ = made.member.call_admit_named(MEMBER_OP_PREDICT, 12, List[String](), List[SchemaValue](), arrays, array_keys, flags, words)
-        return made^
+        """Python's CausalLM(...) with its arrays: made by name from the named values and the arrays handed to load_state_dict (by the caller's names) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""
+        return CausalLM(wrapped=Member.with_block(String("CausalLM"), keys^, values^, arrays, array_keys, False, MemberMatrix()))
 
     def forward(mut self, ids: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: logits (data)."""
@@ -17958,7 +17958,7 @@ struct CausalLM(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
     def blocks(mut self, mut words_: List[Int64], mut states_: List[Int], *, index: Optional[Int] = None) raises -> NamedOutputs:
-        """`blocks` (the Python method blocks): a typed core admission. Outputs: block (state); output k's word (a tensor id, an int) is words_[k]; the new states (one of Mamba1Block/Mamba2Block/TransformerBlock (adopt_made_kind)) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
+        """`blocks` (the Python method blocks): a typed core admission. Outputs: block (state); output k's word (a tensor id, an int) is words_[k]; the new states (one of Mamba1Block/Mamba2Block/TransformerBlock (adopt_made_kind)) are states_[2j] (their handles, 0 when not made) and states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], class)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -17967,7 +17967,7 @@ struct CausalLM(Movable):
             values.append(named_int(index.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_, states_)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, 1, words_, states_)
 
     def kind(self) raises -> String:
         """'transformer', 'mamba1' or 'mamba2' (UTF-8 text)."""
@@ -18081,12 +18081,8 @@ struct ParallelCausalLM(Movable):
 
     @staticmethod
     def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], arrays: List[MemberMatrix]) raises -> ParallelCausalLM:
-        """Python's ParallelCausalLM(...) with its arrays: made by name from the named values, then the arrays handed to load_state_dict (by the caller's names)."""
-        var made = ParallelCausalLM(wrapped=Member(String("ParallelCausalLM"), keys^, values^))
-        var words = List[Int64]()
-        var flags = List[Bool]()
-        _ = made.member.call_admit_named(MEMBER_OP_PREDICT, 12, List[String](), List[SchemaValue](), arrays, array_keys, flags, words)
-        return made^
+        """Python's ParallelCausalLM(...) with its arrays: made by name from the named values and the arrays handed to load_state_dict (by the caller's names) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""
+        return ParallelCausalLM(wrapped=Member.with_block(String("ParallelCausalLM"), keys^, values^, arrays, array_keys, False, MemberMatrix()))
 
     def forward(mut self, ids: MemberMatrix) raises -> NamedOutputs:
         """`forward` (the Python method forward): a typed core admission. Outputs: logits (data)."""
@@ -18344,7 +18340,7 @@ struct ParallelCausalLM(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
     def blocks(mut self, mut words_: List[Int64], mut states_: List[Int], *, index: Optional[Int] = None) raises -> NamedOutputs:
-        """`blocks` (the Python method blocks): a typed core admission. Outputs: block (state); output k's word (a tensor id, an int) is words_[k]; the new states (one of Mamba1Block/Mamba2Block/TransformerBlock (adopt_made_kind)) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
+        """`blocks` (the Python method blocks): a typed core admission. Outputs: block (state); output k's word (a tensor id, an int) is words_[k]; the new states (one of Mamba1Block/Mamba2Block/TransformerBlock (adopt_made_kind)) are states_[2j] (their handles, 0 when not made) and states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], class)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -18353,7 +18349,7 @@ struct ParallelCausalLM(Movable):
             values.append(named_int(index.value()))
         var flags_ = List[Bool]()
         flags_.append(False)
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, words_, states_)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 16, keys, values, arrays_, flags_, 1, words_, states_)
 
     def kind(self) raises -> String:
         """'transformer', 'mamba1' or 'mamba2' (UTF-8 text)."""
@@ -18465,12 +18461,8 @@ struct CausalLMState(Movable):
 
     @staticmethod
     def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], arrays: List[MemberMatrix]) raises -> CausalLMState:
-        """Python's CausalLMState(...) with its arrays: made by name from the named values, then the arrays handed to load_layers (by the caller's names)."""
-        var made = CausalLMState(wrapped=Member(String("CausalLMState"), keys^, values^))
-        var words = List[Int64]()
-        var flags = List[Bool]()
-        _ = made.member.call_admit_named(MEMBER_OP_PREDICT, 0, List[String](), List[SchemaValue](), arrays, array_keys, flags, words)
-        return made^
+        """Python's CausalLMState(...) with its arrays: made by name from the named values and the arrays handed to load_layers (by the caller's names) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""
+        return CausalLMState(wrapped=Member.with_block(String("CausalLMState"), keys^, values^, arrays, array_keys, False, MemberMatrix()))
 
     def load_layers(mut self, array_keys_: List[String], layers: List[MemberMatrix]) raises -> NamedOutputs:
         """`load_layers` (the Python method load_layers): a typed core admission. Outputs: none (none)."""
@@ -28968,8 +28960,7 @@ struct SGD(Movable):
             put(keys, values, "resident", resident.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("SGD"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("SGD"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named SGD (`load`, `clone`)."""
@@ -29405,8 +29396,7 @@ struct Adam(Movable):
             put(keys, values, "resident", resident.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("Adam"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("Adam"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adam (`load`, `clone`)."""
@@ -29838,8 +29828,7 @@ struct AdamW(Movable):
             put(keys, values, "resident", resident.value().named())
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("AdamW"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("AdamW"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named AdamW (`load`, `clone`)."""
@@ -30267,8 +30256,7 @@ struct RMSprop(Movable):
         put(keys, values, "centered", named_bool(centered))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("RMSprop"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("RMSprop"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named RMSprop (`load`, `clone`)."""
@@ -30511,8 +30499,7 @@ struct Adagrad(Movable):
         put(keys, values, "eps", named_float(eps))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("Adagrad"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("Adagrad"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adagrad (`load`, `clone`)."""
@@ -30751,8 +30738,7 @@ struct Lion(Movable):
         put(keys, values, "weight_decay", named_float(weight_decay))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("Lion"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("Lion"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Lion (`load`, `clone`)."""
@@ -30993,8 +30979,7 @@ struct Adafactor(Movable):
         put(keys, values, "maximize", named_bool(maximize))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("Adafactor"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("Adafactor"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adafactor (`load`, `clone`)."""
@@ -31221,8 +31206,7 @@ struct LAMB(Movable):
         put(keys, values, "always_adapt", named_bool(always_adapt))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("LAMB"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("LAMB"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LAMB (`load`, `clone`)."""
@@ -31475,8 +31459,7 @@ struct Adamax(Movable):
         put(keys, values, "weight_decay", named_float(weight_decay))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("Adamax"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("Adamax"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named Adamax (`load`, `clone`)."""
@@ -31714,8 +31697,7 @@ struct NAdam(Movable):
         put(keys, values, "decoupled_weight_decay", named_bool(decoupled_weight_decay))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
         put(keys, values, "device", named_opt_text(device))
-        self.member = Member(String("NAdam"), keys^, values^)
-        self.member.construct_block(params.copy(), List[String](), True)
+        self.member = Member.with_block(String("NAdam"), keys^, values^, params, List[String](), True, MemberMatrix())
 
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named NAdam (`load`, `clone`)."""
@@ -36020,7 +36002,7 @@ struct Session(Movable):
         return self.member.call_admit(MEMBER_OP_PREDICT, 1119, keys, values, arrays_, flags_, words_)
 
     def load_control(mut self, mut words_: List[Int64], mut states_: List[Int], *, path: Optional[String] = None) raises -> NamedOutputs:
-        """`load_control` (the Python method load_control): a typed core admission. Outputs: body (state), condition (state), otherwise (state), kind (data), max_iterations (data), optimizer (data), seed (int); output k's word (a tensor id, an int) is words_[k]; the new states (Program, Program, Program) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
+        """`load_control` (the Python method load_control): a typed core admission. Outputs: body (state), condition (state), otherwise (state), kind (data), max_iterations (data), optimizer (data), seed (int); output k's word (a tensor id, an int) is words_[k]; the new states (Program, Program, Program) are states_[2j] (their handles, 0 when not made) and states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], class)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -36035,10 +36017,10 @@ struct Session(Movable):
         flags_.append(False)
         flags_.append(False)
         flags_.append(True)
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 18, keys, values, arrays_, flags_, words_, states_)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 18, keys, values, arrays_, flags_, 3, words_, states_)
 
     def load_training(mut self, mut words_: List[Int64], mut states_: List[Int], *, path: Optional[String] = None) raises -> NamedOutputs:
-        """`load_training` (the Python method load_training): a typed core admission. Outputs: program (state), optimizer (int), parameters (tensors); output k's word (a tensor id, an int) is words_[k]; the new states (Program) are states_[2j] (member handles, 0 when not made), each adopted with self.member.adopt_made(states_[2j], class)."""
+        """`load_training` (the Python method load_training): a typed core admission. Outputs: program (state), optimizer (int), parameters (tensors); output k's word (a tensor id, an int) is words_[k]; the new states (Program) are states_[2j] (their handles, 0 when not made) and states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], class)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         var arrays_ = List[MemberMatrix]()
@@ -36049,7 +36031,7 @@ struct Session(Movable):
         flags_.append(False)
         flags_.append(True)
         flags_.append(False)
-        return self.member.call_admit_states(MEMBER_OP_PREDICT, 1270, keys, values, arrays_, flags_, words_, states_)
+        return self.member.call_admit_states(MEMBER_OP_PREDICT, 1270, keys, values, arrays_, flags_, 1, words_, states_)
 
     def load_program(mut self, *, path: Optional[String] = None) raises -> Member:
         """`load_program` (the Python method load_program): a typed core admission answering a NEW Program as a Member this caller owns (`Program(wrapped=...)` makes the struct of it; keep this object alive while it is used)."""

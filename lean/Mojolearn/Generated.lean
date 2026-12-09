@@ -180,6 +180,7 @@
 --   Sequential.pixel_unshuffle: returns the model from an operation that is not a fit: the runtime has no such call
 --   Sequential.compile: returns the model from an operation that is not a fit: the runtime has no such call
 --   Sequential.add: returns the model from an operation that is not a fit: the runtime has no such call
+--   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 --   Sequential.load_state_dict: Lean: its argument state meets another argument or a name the wrapper uses
 --   Session.save_state: Lean: the name saveState is taken in Session's namespace
 --   Session.load_state: Lean: the name loadState is taken in Session's namespace

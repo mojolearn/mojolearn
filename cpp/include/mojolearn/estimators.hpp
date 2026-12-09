@@ -7,6 +7,7 @@
 //   ProphetForecaster: fit takes X of shape [o]: the runtime passes a matrix or a rank-3 array
 //   CausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
+//   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //   SplitConformalRegressor.estimator_ (attribute): a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet
@@ -215,7 +216,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1089375411091415482LL;
+inline constexpr std::int64_t schema_hash = 640546803926509016LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";

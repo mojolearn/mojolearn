@@ -433,6 +433,7 @@
 //   Sequential.pixel_unshuffle: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.compile: Go runtime: an output of form self has no call form in this runtime
 //   Sequential.add: Go runtime: an output of form self has no call form in this runtime
+//   Sequential.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
 //   Sequential.layers_: no accessor: its Go name Layers meets the method layers; read it with Attribute
 //   Session.close: Go name Close meets the embedded *Model
 //   Program.save: Go name Save meets the embedded *Model
@@ -532,7 +533,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1089375411091415482
+const schemaHash int64 = 640546803926509016
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
