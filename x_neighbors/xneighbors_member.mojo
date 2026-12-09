@@ -123,10 +123,9 @@ PolynomialCountSketch (kind 4). RUN: core/pcs_native_api.mojo
 `PCSNativeDriver.draw` / `.query` over the x_neighbors entry (`entry`), as
 the deleted door (bindings/neighbors_native_unpack.mojo `_pcs_fit` and
 bindings/neighbors_native_pack.mojo `_pcs_transform`) ran them. MEMBER_OP_NEW
-parameters (count 7): [0] kind 4, [1] degree, [2] n_components, [3] gamma,
-[4] coef0, [5] the seed word (`pcs_seed_unpack` of the door's `pcs_seed`:
-an exact int, or ONE native draw from a RandomState / None made at the
-admission), [6] reserved, 0 (was the old-items switch). Views: fit
+parameters (count 6, the schema's words: core/schema/xneighbors.json): [0]
+kind 4, [1] gamma, [2] degree, [3] coef0, [4] n_components, [5] random_state's
+int64 bits (None: 0, seed 0). Views: fit
 reads only the width of X; transform X float32 rows x features -> float32
 rows x n_components (host, dense). OUTPUTS answers n_components with no
 state. Blocks: 64 indexHash int32 degree x augmented, 65 bitHash int32 degree
