@@ -140,48 +140,9 @@ const char *case_file_path() {
     return given != nullptr && *given != '\0' ? given : MOJOLEARN_CASES_FILE;
 }
 
-/// One record's arena checked whole before any Node reads it (lane thin3-g1 audit: conformance_reader.h stops an array /
-/// object at the line's end and takes any token kind, so a short count or an unknown word would read past the items):
-/// every node's kind is one of the format's words, every container's items lie inside its own subtree and are as many
-/// as its count, every object item is keyed. A record that fails is a malformed case file: the run fails.
-bool well_formed(const cr_record &r, std::string &why) {
-    static const char words[] = "ntfidsao";
-    if (r.root < 0 || r.root >= r.n_nodes) {
-        why = std::string("a record of kind ") + r.kind + " holds no value";
-        return false;
-    }
-    for (std::int64_t n = 0; n < r.n_nodes; ++n) {  // small-loop(one record's nodes, once at load)
-        const cr_node &node = r.nodes[n];
-        if (node.kind == '\0' || std::strchr(words, node.kind) == nullptr) {
-            why = std::string("a record of kind ") + r.kind + " holds the unknown word <" + node.kind + ">";
-            return false;
-        }
-        if (node.next <= n || node.next > r.n_nodes) {
-            why = std::string("a record of kind ") + r.kind + " has a value outside the record";
-            return false;
-        }
-        if (node.kind != 'a' && node.kind != 'o') continue;
-        std::int64_t at = node.first;
-        for (std::int64_t k = 0; k < node.count; ++k) {  // small-loop(one container's items)
-            if (at <= n || at >= node.next) {
-                why = std::string("a record of kind ") + r.kind + " counts " + std::to_string(node.count) +
-                      " items and holds " + std::to_string(k);
-                return false;
-            }
-            if (node.kind == 'o' && r.nodes[at].key == nullptr) {
-                why = std::string("a record of kind ") + r.kind + " has an object item with no key";
-                return false;
-            }
-            at = r.nodes[at].next;
-        }
-        if (node.count < 0 || at != node.next) {
-            why = std::string("a record of kind ") + r.kind + " holds other items than its count " +
-                  std::to_string(node.count);
-            return false;
-        }
-    }
-    return true;
-}
+// (Deleted, thin4-g1: `well_formed`, this runner's own check of each record's arena: the shared reader is
+// bounds-checked now (thin3-core, src/capi/tests/conformance_reader.h: a malformed record prints its line, sets f.bad
+// and ends the reading), so `load` reads f.bad.)
 
 /// Reads the case file once: every record by its kind, the header's counts checked (a file replayed short fails).
 bool load(CaseFile &cases) {
@@ -195,11 +156,6 @@ bool load(CaseFile &cases) {
     while (cr_next(&f, &r)) {
         cases.records.push_back(r);  // the deque owns the record now (freed once, by ~CaseFile)
         const cr_record *held = &cases.records.back();
-        std::string why;
-        if (!well_formed(*held, why)) {
-            cases.error = why;
-            break;
-        }
         const Node root{held, held->root};
         switch (held->kind) {
         case 'F': cases.fixtures.push_back(root); break;
@@ -210,6 +166,8 @@ bool load(CaseFile &cases) {
         default: cases.error = std::string("a record of kind ") + held->kind; break;
         }
     }
+    // the shared reader's verdict: a malformed record (its line printed by cr_next) fails the run
+    if (cases.error.empty() && f.bad) cases.error = "the case file holds a malformed record (its line printed above)";
     const std::pair<char, std::size_t> kinds[] = {{'F', cases.fixtures.size()}, {'E', cases.members.size()},
                                                   {'S', cases.splits.size()}, {'V', cases.verify.size()},
                                                   {'X', cases.functions.size()}};
