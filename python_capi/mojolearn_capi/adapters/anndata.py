@@ -38,7 +38,9 @@ def _import_anndata():
     try:
         import anndata
     except ImportError as exc:
-        _refuse_missing(exc, "anndata", feature=__name__, package="AnnData", extra="anndata")
+        # the import name, as the old adapter said it ("... needs anndata.", e8b04101e1^ adapters/anndata.py:91;
+        # lane parity-tests restored it from the ported test_anndata_adapter.py)
+        _refuse_missing(exc, "anndata", feature=__name__, package="anndata", extra="anndata")
     import numpy
     import pandas  # an anndata dependency: present whenever anndata imports
     import scipy.sparse  # an anndata dependency: the CSR container of graph results only (`_csr`)

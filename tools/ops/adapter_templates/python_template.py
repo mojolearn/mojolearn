@@ -2408,8 +2408,11 @@ def estimators_py(plans):
             "                       _structured_y, _SplitFields, _lead_rows, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
             "                       _steps_answer,",
-            # lane old-python-core r2 F4: python_answer "torch" (ImportedProgram.run_torch)
-            "                       _torch_inputs, _torch_answer)", "",
+            # lane old-python-core r2 F4: python_answer "torch" (ImportedProgram.run_torch). Lane parity-tests
+            # (2026-12-09): run_torch is rendered through `_torch_run` (lane forms-c, c773c96e58), which also removed
+            # the runtime's `_torch_inputs`: importing that name failed `import mojolearn` and left `_torch_run`
+            # unimported (a NameError at run_torch)
+            "                       _torch_run, _torch_answer)", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     slots = []
     functions_of = {}  # estimator -> its methods' module-level forms ("python_function")

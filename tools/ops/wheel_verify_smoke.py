@@ -13,7 +13,7 @@ nothing across vendors, records nothing and never replaces the release's one ver
     wheel_verify_smoke.py adapters-install --python PY --out DIR --core-wheel W [--plugin-wheel P] --venv-root R
                                                              every extra's own venv (`pip install 'W[<extra>]' P`)
     wheel_verify_smoke.py adapters --python PY --out DIR --core-wheel W [--plugin-wheel P] --venv-root R
-                                   --tests-root bindings/mojolearn/tests
+                                   --tests-root python_capi/tests
                                                              every adapter with its extra (ADAPTERS below)
     wheel_verify_smoke.py step    --out DIR --name N -- CMD  one command, logged, its rc in SUMMARY.txt
     wheel_verify_smoke.py plan    [--gpu]                    the allocation and parallel plan header lines
@@ -1065,7 +1065,7 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #:   modules   the public adapter modules the extra makes importable; each is imported on every side
 #:   imports   the top-level packages the extra installs: a test of the extra skipped because one of them could not
 #:             be imported FAILS here (the extra is installed), it is never `env`
-#:   tests     the adapter's own pytest files (bindings/mojolearn/tests), one unit per file and side
+#:   tests     the adapter's own pytest files (python_capi/tests, the --tests-root), one unit per file and side
 #:   checkers  (unit, tools/<file>): the installed-wheel checkers of the front-ends (`--out DIR`), one unit per side
 #: Test-only packages (TEST_DEPS) are installed AFTER the import units ran, so a dependency the extra's metadata
 #: forgot fails the import instead of being supplied by a test package. The whole-model round trips of the framework
@@ -1080,15 +1080,18 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: (recoverable at 838ad63a2e). An extra the shipped pyproject declares gets its entry here with its tests.
 #: lane lost-mechanisms (2026-12-09): python_capi/pyproject.toml declares `torch` and `anndata` again (the old floors);
 #: their entries are back, with the installed-wheel checkers that survive (tools/check_anndata_adapter.py,
-#: check_mudata_adapter.py). Their old Python test files went with the old package and have no successor in
-#: python_capi/tests yet (tests=(): the extra still installs, imports and runs its checkers; the test files are the
-#: planned item "adapter tests" of ~/mojolearn-evidence/briefs-20261209/lost-mechanisms-RESULT.md). No `medimage`:
-#: NIfTI and DICOM are the core's own readers now (formats/formats_*.mojo), with no third-party package.
+#: check_mudata_adapter.py). Lane parity-tests (2026-12-09): their old test files are ported to python_capi/tests
+#: (the --tests-root of the adapters step), run against the installed package: the AnnData front-end in three files
+#: (three parallel units per side), the MuData one, and run_torch's PyTorch admission. No `medimage`: NIfTI and DICOM
+#: are the core's own readers now (formats/formats_*.mojo), with no third-party package.
 ADAPTER_EXTRAS = {
-    "torch": dict(modules=(), imports=("torch", "onnx", "onnxscript"), tests=(), checkers=()),
+    "torch": dict(modules=(), imports=("torch", "onnx", "onnxscript"),
+                  tests=("test_torch_program_module_admission.py",), checkers=()),
     # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python_capi/pyproject.toml)
     "anndata": dict(modules=("mojolearn.adapters.anndata", "mojolearn.adapters.mudata"),
-                    imports=("anndata", "mudata"), tests=(),
+                    imports=("anndata", "mudata"),
+                    tests=("test_anndata_adapter.py", "test_anndata_adapter_graphs.py",
+                           "test_anndata_adapter_spatial.py", "test_mudata_adapter.py"),
                     checkers=(("check-anndata", "check_anndata_adapter.py"), ("check-mudata", "check_mudata_adapter.py"))),
 }
 #: what the tests and checkers need beyond each extra (pytest pinned like the tests step), installed after the imports

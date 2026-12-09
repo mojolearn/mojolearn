@@ -151,9 +151,9 @@ from sequence.ops import OPT_SGD, OPT_LION, OPT_RMSPROP, OPT_ADAGRAD
 from training.param_group_spec import ParamGroupSpec, param_group_read
 # lane nn2b2: import_model and importers.onnx.read (their states are this family's kinds 2 and 3; a GraphIR is
 # nn1b's adopted reader state, `session_member_graph_adopt`: integ2 kept one GraphIR mechanism)
-from autograd.import_lower import OnnxImport, onnx_import, onnx_import_file, IMPORT_READ_FAILED
-from autograd.import_reader import onnx_read, onnx_info, onnx_buffers
-from autograd.import_refusal import import_refusal
+from autograd.import_lower import OnnxImport, onnx_import, onnx_import_file
+from autograd.import_reader import onnx_read, onnx_buffers
+from autograd.import_refusal import import_refusal, onnx_reader_refusal
 from core.member_schema_types import (
     SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_ESTIMATOR_LIST,
@@ -266,7 +266,7 @@ def _owned_make(slot: _SlotPtr, state: Int, query: Int, a: SessionArgs, mut sink
         sink.out_state = _mint(made^)
     except error:
         owned_close(kind, id)
-        raise error^
+        raise error
     sink.out_state_kind = kind
 
 
@@ -2486,7 +2486,7 @@ def session_member_graph_adopt(reader: Int, source: String) raises -> Int:
             onnx_close(reader)
         except:
             pass
-        raise error^
+        raise error
     made.reader = reader
     made.source = source  # lane nn2b2's import_model(source=graph) / verify_catalog_entry read it back
     return _mint(made^)
@@ -2673,7 +2673,7 @@ def session_gradcheck[E: Exec & Movable & Deinitable, KIND: Int](
         return result^
     except error:
         ops_session_close[E, KIND](sid)
-        raise error^
+        raise error
 
 
 # ---- the function entry of ops.gradcheck (core/schema/functions/nn_ops.json; core/function_rows_nn1.mojo)
@@ -2883,39 +2883,19 @@ def session_member_import[E: Exec & Movable & Deinitable, KIND: Int](
             _ = _lookup(session_state, True)
         except:
             pass  # the first refusal is raised
-        raise error^
+        raise error
 
 
 def session_member_graph_new(path: String) raises -> Int:
     """`importers.onnx.read(path)`: the reader's handle in a GraphIR slot (the file's bytes stay under it). The
-    reader's refusals in the door's words (`_header`: statuses 1-4 as the import's; 5 the problems listed)."""
+    reader's refusals in the door's words (autograd/import_refusal.mojo `onnx_reader_refusal`: statuses 1-4 as the
+    import's; 5 the problems as importers.UnsupportedModel, lane parity-tests)."""
     var h = onnx_read(path)
-    var info = onnx_info(h)
-    var status = info.words[2] if len(info.words) > 2 else -1
-    if status != 0:
-        try:
-            if status >= 1 and status <= 4:
-                var r = OnnxImport()
-                r.status = IMPORT_READ_FAILED
-                r.read_status = status
-                r.message = info.strs[info.words[3]] if len(info.words) > 3 else String("")
-                r.missing = len(info.words) > 4 and info.words[4] == 1
-                import_refusal(r, path)
-            if status == 5:
-                var message = String("ValueError: ") + String(info.words[3]) + (" problem" if info.words[3] == 1
-                    else " problems") + " in " + path + ":"
-                var at = 4
-                for i in range(info.words[3]):  # driver-loop: over the reader's refusal records
-                    message += "\n  " + info.strs[info.words[at]]
-                    var op = info.words[at + 1]
-                    if op >= 0:
-                        message += " (" + info.strs[op] + ")"
-                    message += ": " + info.strs[info.words[at + 2]]
-                    at += 3
-                raise Error(message)
-            raise Error("RuntimeError: the ONNX reader has another word layout")
-        finally:
-            onnx_close(h)
+    try:
+        onnx_reader_refusal(h, path)
+    except error:
+        onnx_close(h)
+        raise error
     # integ2: one GraphIR mechanism, lane nn1b's adopted reader (attribute blocks built once; closes h on a refusal)
     return session_member_graph_adopt(h, path)
 

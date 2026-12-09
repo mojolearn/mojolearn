@@ -141,7 +141,7 @@ elif [ -n "${SOURCE_COMMIT:-}" ] && git -C "$SOURCE_ROOT" rev-parse --git-dir >/
     "$SOURCE_COMMIT"*) ;;
     *) echo "source rc=1 SOURCE_ROOT $SOURCE_ROOT is at $src_head, not the wheel's commit $SOURCE_COMMIT" >> "$OUT/SUMMARY.txt"; exit 1 ;;
   esac
-  src_dirty=$(git -C "$SOURCE_ROOT" status --porcelain -- bindings/mojolearn/tests tools/identity_lanes 2>/dev/null | head -n 5)
+  src_dirty=$(git -C "$SOURCE_ROOT" status --porcelain -- python_capi/tests bindings/mojolearn/tests tools/identity_lanes 2>/dev/null | head -n 5)
   if [ -n "$src_dirty" ]; then
     echo "source rc=1 SOURCE_ROOT $SOURCE_ROOT has test files that differ from $SOURCE_COMMIT: $(echo "$src_dirty" | tr '\n' ' ')" >> "$OUT/SUMMARY.txt"
     exit 1
@@ -221,8 +221,10 @@ want test-deps && $HELPER step --out "$OUT" --name test-deps -- "$VPY" -m pip in
 want tests && $HELPER tests --python "$VPY" --out "$OUT" --tests-root "$SOURCE_ROOT/bindings/mojolearn/tests" $GPU_FLAG $(mem tests)
 [ -n "$adapters_pid" ] && wait "$adapters_pid"
 # shellcheck disable=SC2086
+# the adapters' own test files are python_capi/tests' (lane parity-tests: ADAPTER_EXTRAS names them; the old package's
+# bindings/mojolearn/tests went with it), run with `python -I` against the extra's venv's INSTALLED package
 want adapters && [ -e "$WHEEL" ] && $HELPER adapters "${ADAPTER_ARGS[@]}" \
-  --tests-root "$SOURCE_ROOT/bindings/mojolearn/tests" ${MEMORY_FROM:+--memory-dir "$MEMORY_FROM"} $GPU_FLAG
+  --tests-root "$SOURCE_ROOT/python_capi/tests" ${MEMORY_FROM:+--memory-dir "$MEMORY_FROM"} $GPU_FLAG
 
 # the verdict: every step named in STEPS must have a line, and every line rc=0
 failed=""
