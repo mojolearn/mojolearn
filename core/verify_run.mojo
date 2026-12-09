@@ -2305,6 +2305,15 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
         var words = String(error)
         if words.find("has no attribute 'save'") >= 0 or words.find("has no model file") >= 0:
             return
+        # lane verify-parts (fix-classical W3, smoke 2afcec3334: 11 lanes): the save's DOCUMENTED refusal of a
+        # configuration that has no model file is nothing to round trip either: DBSCAN / SpectralClustering fitted
+        # without prediction_data ("prediction data was not stored"), HDBSCAN without it ("Prediction data not yet
+        # generated", cuML's own refusal), AgglomerativeClustering with a linkage that has no predict rule (DEVIATION
+        # 2740). The same classes fitted with prediction_data=True (identity.dbscan, identity.hdbscan, ...) save and
+        # round trip; any other refusal of a save stays the lane's
+        if (words.find("prediction data was not stored") >= 0 or words.find("Prediction data not yet generated") >= 0
+                or words.find("has no predict rule to save") >= 0):
+            return
         raise error^
     var loaded = member_state_mint_made(archive_model_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
     _ = len(bytes)  # the load read these bytes: alive past it (AGENTS.md part 6)
