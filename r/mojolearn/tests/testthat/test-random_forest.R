@@ -44,11 +44,12 @@ test_that("text labels go to the core as TEXT: classes_ in code point order, pre
                "y has NA labels: a label must be a class", fixed = TRUE)
 })
 
-test_that("logical labels are numbers 0 / 1 to the core and come back logical", {
+test_that("logical labels go to the core as BOOL and come back logical: classes_ and predict", {
   x <- smoke_kmeans_x()
   y <- rep(c(FALSE, TRUE), each = 6L)
   m <- fit(random_forest("classifier", n_estimators = 10, random_state = 3), x, y)
-  expect_equal(as.vector(attribute(m, "classes_")), c(0, 1))
+  # the core's answer (BOOL -> R logical), the same rule as MATLAB's (thin6-g2)
+  expect_identical(as.vector(attribute(m, "classes_")), c(FALSE, TRUE))
   p <- predict(m, x)
   expect_type(p, "logical")
   expect_equal(score(m, x, y), mean(p == y))

@@ -59,7 +59,8 @@ be a character vector or a factor (its labels go to the core as text: the core e
 `attribute(model, "classes_")` is the labels SORTED AS PYTHON SORTS THEM, by code point, so `"B"` comes before `"a"`;
 a factor is read as its labels, so the classes follow that sorted order and not the factor's level order, and a
 level with no row is no class; `predict` returns a factor whose levels are the classes, `predict_proba`'s columns
-are in that order), a logical vector (FALSE / TRUE go to the core as 0 / 1; `predict` returns TRUE / FALSE) or a
+are in that order), a logical vector (the core keeps the labels as booleans: `classes_` is `c(FALSE, TRUE)`, `predict` returns
+TRUE / FALSE, as in MATLAB) or a
 NUMERIC vector of labels (ABI 6: the core encodes them, `predict` returns the labels as numbers, `classes_` the sorted
 classes; a non-integral or NaN label is refused in the core's words). A fit on text labels is not digested
 (`fitted_digest` is refused in words, as Python's `digest_` of a fit on str labels). `fit(model, X, y, feature_importances = TRUE)`: a fit's keywords go by name to the core (an unknown one
