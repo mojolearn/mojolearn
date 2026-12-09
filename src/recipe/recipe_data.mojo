@@ -22,7 +22,9 @@ Refusals are the old runner's words (Refused: the recipe is refused, never a ver
 CARE: verification tooling, once per verify call: the stream is drawn once, every array built once, hashed once. Serial
 by nature: one random stream is one recurrence (draw k+1 depends on draw k), as NumPy's is.
 """
-from std.math import tanh
+# lane mathlint (2026-12-09): the owned binary64 tanh (core/tails64.mojo, cephes), not the machine's libm, so every
+# column's host draws the same recipe data (recipe_run_entry `check_against` refuses two records of different data)
+from core.tails64 import tanh64
 from std.memory import unsafe_memcpy, bitcast
 from checks.numerics import pinned_mul_f64
 from randstreams.numpy_pcg64 import NumpyRng
@@ -407,7 +409,7 @@ def _gen_sequence(mut rng: NumpyRng, n: Int, shape: List[Int]) -> Tuple[RecipeAr
         var first = xs[i * width]
         var last = xs[i * width + width - 1]
         var mid = xs[i * width + width // 2]
-        y.append((pinned_mul_f64(0.5, first) - last) + pinned_mul_f64(0.25, tanh(mid)))
+        y.append((pinned_mul_f64(0.5, first) - last) + pinned_mul_f64(0.25, tanh64(mid)))
     return (_f32_array(String("X"), xs, n, width, 2), _f32_array(String("y"), y, n, 1, 2))
 
 
