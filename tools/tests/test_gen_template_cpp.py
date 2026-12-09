@@ -151,13 +151,12 @@ def test_containers_are_vectors_tuples_maps_and_csr():
              {"name": "graph_", "container": "csr", "csr_shape": ["n_", "n_"], "list": True, "dtype": "F32",
               "rank": 1, "shape": "[k]", "doc": "Graph."}]
     text = header(estimator([fit()], attrs))
-    assert ('std::tuple<std::int64_t, double> fit_loop_() { return tuple_attribute<std::int64_t, double>'
-            '("fit_loop_"); }') in text
-    assert 'std::vector<double> loss_curve_() { return items_attribute<double>("loss_curve_"); }' in text
-    assert "std::vector<std::tuple<std::int64_t, std::int64_t, double>> runs_()" in text
-    assert ('std::map<std::int64_t, Estimator> fitters_() { return detail::dict_of('
-            'items_attribute<std::int64_t>("causes_"), estimators_attribute("fitters_")); }') in text
-    assert 'SparseResult graph_() { return csr_attribute("graph_", {"n_", "n_"}); }' in text
+    # lane adapters-thin (K4, plan attribute "nested"): every container the core writes is ONE nested read
+    for a in ("fit_loop_", "loss_curve_", "runs_", "graph_"):
+        assert 'NestedValue %s() { return nested_attribute("%s"); }' % (a, a) in text
+    assert "items_attribute" not in text and "tuple_attribute" not in text and "csr_attribute" not in text
+    # the one container the adapter still builds: a state attribute keyed by another (plan "keyed_states")
+    assert ('std::map<double, Estimator> fitters_() { return keyed_states<double>("causes_", "fitters_"); }') in text
 
 
 def test_function_forms_and_the_record_sent_as_its_parts():
@@ -170,8 +169,12 @@ def test_function_forms_and_the_record_sent_as_its_parts():
                      {"name": "band", "kind": "array", "dtype": "F64", "container": "tuple", "item_types": ["float"]}]}
     top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
     text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
-    assert ('static const detail::FunctionTable table("chem.fp", {}, {}, {{"edges", "", false, 0, "n_bins", 1}, '
-            '{"band", "float", false, 0, "", 0}});') in text
+    # lane adapters-thin (K3): the split output is the core's (nested, no dst), its sizes output the core's (not
+    # offered); the band tuple stays the adapter's this wave (contract K3 (c))
+    assert ('static const detail::FunctionTable table("chem.fp", {}, {}, '
+            '{{"edges", "", false, 0, false, "", false, 0, "", true, false}, '
+            '{"n_bins", "", false, 0, false, "", false, 0, "", false, true}, '
+            '{"band", "float", false, 0, false, "", false, 0, "", false, false}});') in text
     assert "inline Outputs fp(const Outputs &molecules, const Keywords &keywords = Keywords()) {" in text
     assert 'return fp(Input(), detail::record_part(molecules, "atom_ptr"), keywords);' in text
 
@@ -187,22 +190,35 @@ def _fn_text(outputs):
 def test_round2_bool_outputs():
     text = _fn_text([{"name": "ok", "kind": "scalar", "dtype": "I64", "text": "bool"},
                      {"name": "n", "kind": "scalar", "dtype": "I64"}])
-    assert '{"ok", "", false, 0, "", 0, 0, true, "", false, 0, ""}' in text
+    assert '{"ok", "", false, 0, true, "", false, 0, "", false, false}' in text
 
 
 def test_round2_state_family_and_handle_family():
     text = _fn_text([{"name": "estimator", "kind": "data", "dtype": "I64", "state_family": "fam"},
                      {"name": "fam", "kind": "data", "dtype": "I64"},
                      {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}])
-    assert '{"estimator", "", false, 0, "", 0, 0, false, "fam", false, 0, ""}' in text
-    assert '{"cv", "", false, 0, "", 0, 0, false, "", true, 7, "cv"}' in text
+    assert '{"estimator", "", false, 0, false, "fam", false, 0, "", false, false}' in text
+    assert '{"cv", "", false, 0, false, "", true, 7, "cv", false, false}' in text
 
 
-def test_round2_split_ends():
+def test_split_ends_are_the_cores():
+    # lane adapters-thin (K3 (a)): the cut, its ends and offsets are the core's; the adapter reads the output nested
     text = _fn_text([{"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets",
                       "split_ends": "offsets"},
                      {"name": "offsets", "kind": "data", "dtype": "I64"}])
-    assert '{"members", "", false, 0, "offsets", 0, 2}' in text
+    assert '{"members", "", false, 0, false, "", false, 0, "", true, false}' in text
+    assert '{"offsets", "", false, 0, false, "", false, 0, "", false, true}' in text
+    assert "members (data, nested: Outputs::nested)" in text and "offsets (data" not in text
+
+
+def test_list_form_companion_makes_the_result_call():
+    # lane adapters-thin (K2): the one-array method is unchanged (the core refuses several outputs), the companion
+    # makes the RESULT call; nothing is read after the call
+    m = method("predict_proba", op="PREDICT_PROBA", split_by_attribute="n_classes_per_output_")
+    text = header(estimator([fit(), m]))
+    assert "std::vector<Matrix<T>> predict_proba_outputs(const Input &X" in text
+    assert "return call_list<T>(" in text
+    assert "split_refuse" not in text and "PerOutput" not in text
 
 
 def test_x_table_reads_the_plan_key():
@@ -223,7 +239,8 @@ def test_round2_method_keys():
 def test_round2_python_only_containers_keep_the_read():
     a = {"name": "last_state", "container": "named", "item_keys": ["a"], "dtype": "F64", "rank": 1, "shape": "[1]",
          "doc": "S."}
-    assert cpp.container_cpp(cpp.plan.attribute_plan(a)) is None
+    assert not cpp.attribute_nested(cpp.plan.attribute_plan(a))
+    assert cpp.attribute_form(cpp.plan.attribute_plan(a))[0] == "matrix"
 
 
 def test_conformance_never_raises_on_new_case_keys():

@@ -235,9 +235,9 @@ void values() {
     CHECK(list.handles().size() == 2 && list.handles()[0] == km.handle() &&
           list.handles()[1] == MOJOLEARN_HANDLE_DROP);
     CHECK(list.text() == std::string("a\x1f" "b"));
-    check::expect_error(__LINE__, [&] { (void)Value::estimators({{"a", km}, {km}}); },
-                        "ValueError: mojolearn: a list of estimators names every item or none",
-                        "a half-named list of estimators");
+    // lane adapters-thin (row 36): a half-named list is sent as given ("" for the unnamed item); the core refuses it
+    const Value half = Value::estimators({{"a", km}, {km}});
+    CHECK(half.text() == std::string("a\x1f"));
 }
 
 void generated_calls() {
@@ -733,25 +733,30 @@ void second_wave_forms() {
     CHECK(tt.kind() == MOJOLEARN_VALUE_TEXTS && tt.integer() == 2);
     CHECK(tt.items() == (std::vector<std::string>{std::string("w\x1f") + "1", std::string("b\x1f") + "2"}));
 
-    // "keep": false: an ARRAY of two elements is lent (always_lend), a plain one of two is not
+    // lane adapters-thin (row 9): a lending pack lends EVERY ARRAY, whatever its size (the core decides view or copy);
+    // a pack that does not lend lends none
     const Value small = Value::array({1.0, 2.0}, 0);
     mojolearn::detail::Pack lend(true);
-    lend.add("a", small, true);
-    lend.add("b", small);
-    CHECK((lend.kinds()[0] & MOJOLEARN_VALUE_LENT) != 0 && (lend.kinds()[1] & MOJOLEARN_VALUE_LENT) == 0);
-    CHECK(lend.lent().size() == 1);
+    lend.add("a", small);
+    mojolearn::detail::Pack plain;
+    plain.add("b", small);
+    CHECK((lend.kinds()[0] & MOJOLEARN_VALUE_LENT) != 0 && (plain.kinds()[0] & MOJOLEARN_VALUE_LENT) == 0);
+    CHECK(lend.lent().size() == 1 && plain.lent().empty());
 
-    // digest(value): the structure text of core/runtime_digest_value.mojo, the arrays inside lent by view
-    using mojolearn::DigestValue;
+    // digest(value) (lane adapters-thin, row 6): ONE TREE of the value (the leaf kinds BYTES, BIGINT, RECORD, OTHER),
+    // an ARRAY node's word its index in the value's array list; the core writes the structure text from it
     const std::vector<std::uint8_t> raw = {1, 2};
-    const DigestValue v(std::vector<DigestValue>{DigestValue(), true, 3, "ab", DigestValue::bytes(std::string("\0\x01", 2)),
-                                                1.0, DigestValue::dict({{"k", DigestValue(Input(raw.data(), {2}))}})});
-    const mojolearn::detail::DigestParts parts = mojolearn::detail::digest_parts(v);
-    CHECK(!parts.whole && parts.structure == "l7;NTi3;s6162;b0001;f3ff0000000000000d1;s6b;a0;");
-    CHECK(parts.items.size() == 1 && parts.items[0].data() == static_cast<const void *>(raw.data()));
-    const std::vector<double> arr = {1.0, 2.0};
-    CHECK(mojolearn::detail::digest_parts(DigestValue(Input(arr.data(), {2}))).whole);
-    CHECK(mojolearn::digest(DigestValue(std::vector<DigestValue>{1, "a"})).size() > 0);
+    const Value v = Value::list({Value(), true, 3, "ab", Value::byte_string(std::string("\0\x01", 2)), 1.0,
+                                 Value::map({{"k", Value::array_item(Input(raw.data(), {2}))}})});
+    CHECK(v.kind() == MOJOLEARN_VALUE_TREE && v.integer() == 10);
+    CHECK((v.handles()[0] & 255) == MOJOLEARN_TREE_LIST && (v.handles()[0] >> 8) == 7);
+    CHECK(v.handles()[10] == MOJOLEARN_TREE_BYTES);
+    CHECK(v.handles()[18] == MOJOLEARN_TREE_ARRAY && v.handles()[19] == 0);
+    CHECK(v.tree_items().size() == 1 && v.tree_items()[0].data() == static_cast<const void *>(raw.data()));
+    const Value two = Value::list({Value::array_item(Input(raw.data(), {2})), Value::array_item(Input(raw.data(), {1}))});
+    CHECK(two.handles()[3] == 0 && two.handles()[5] == 1 && two.tree_items().size() == 2);
+    CHECK(Value::tree_of(Value(3)).kind() == MOJOLEARN_VALUE_TREE && Value::tree_of(Value(3)).integer() == 1);
+    CHECK(mojolearn::digest(Value::list({1, "a"})).size() > 0);
 
     // held arrays: the optimizer keeps the caller's float32 arrays and steps them in place
     std::vector<float> p = {0.5f, -1.0f, 0.25f};
@@ -844,15 +849,15 @@ void table_x_and_todays_words() {
 }
 
 void fourth_wave_forms() {
-    // THE FOLDS WORDS (MOJOLEARN_VALUE_FOLD_PAIRS 17): [P, train counts, test counts, train rows, test rows]
+    // EXPLICIT FOLDS as ONE TREE (lane adapters-thin, rows 7, 8): a LIST of pairs, each a LIST of two LISTS of INT nodes
     const Value folds = Value::fold_pairs({{{0, 1}, {2}}, {{2}, {0, 1}}});
     const Keywords kw{{"cv", folds}};
     const mojolearn::detail::Pack p = mojolearn::detail::pack(kw);
-    const std::vector<std::int64_t> words = {2, 2, 1, 1, 2, 0, 1, 2, 2, 0, 1};
-    CHECK(p.kinds()[0] == MOJOLEARN_VALUE_FOLD_PAIRS && p.integers()[0] == 11);
-    CHECK(std::memcmp(p.tuples()[0], words.data(), words.size() * sizeof(std::int64_t)) == 0);
+    CHECK(p.kinds()[0] == MOJOLEARN_VALUE_TREE && p.integers()[0] == 13);
+    CHECK(p.handles()[0][0] == (MOJOLEARN_TREE_LIST | (2 << 8)) && p.handles()[0][2] == (MOJOLEARN_TREE_LIST | (2 << 8)));
+    CHECK(p.handles()[0][6] == MOJOLEARN_VALUE_INT && p.handles()[0][7] == 0);
 
-    // a float32 buffer DESCRIBED (ARRAY | STRIDED) and, in a lending pack, LENT from 64 elements under its f32 key
+    // a float32 buffer DESCRIBED (ARRAY | STRIDED) and, in a lending pack, LENT (every size) under its f32 key
     auto state = std::make_shared<std::vector<float>>(64, 0.5f);
     const Value lent = Value::float32(state, 8);
     const Value small = Value::float32(std::make_shared<std::vector<float>>(2, 1.0f));
@@ -860,24 +865,18 @@ void fourth_wave_forms() {
     lend.add("conv_state", lent);
     lend.add("x", small);
     const std::int64_t strided = MOJOLEARN_VALUE_ARRAY | MOJOLEARN_VALUE_STRIDED;
-    CHECK(lend.kinds()[0] == (strided | MOJOLEARN_VALUE_LENT) && lend.kinds()[1] == strided);
+    CHECK(lend.kinds()[0] == (strided | MOJOLEARN_VALUE_LENT) && lend.kinds()[1] == (strided | MOJOLEARN_VALUE_LENT));
     const auto *d = reinterpret_cast<const mojolearn_strided *>(lend.tuples()[0]);
     CHECK(d->data == state->data() && d->dtype == MOJOLEARN_DTYPE_F32 && d->rank == 2 && d->extent0 == 8 &&
           d->extent1 == 8 && d->stride0 == 32 && d->stride1 == 4);
-    CHECK(lend.lent().size() == 1 && lend.lent()[0].first == mojolearn::detail::f32_lent_key("conv_state"));
+    CHECK(lend.lent().size() == 2 && lend.lent()[0].first == mojolearn::detail::f32_lent_key("conv_state"));
     check::expect_error(__LINE__, [] { (void)Value::float32(std::make_shared<std::vector<float>>(3), 2); },
                         "ValueError: mojolearn: a float32 value of 3 elements does not have 2 columns",
                         "a float32 value not of whole rows");
 
-    // the containers' pieces: a tuple of mixed types, a dict of two reads
-    const double runs[3] = {10.0, 0.5, 1.0};
-    const auto t = mojolearn::detail::tuple_at<std::tuple<std::int64_t, double, bool>>(runs, std::index_sequence_for<int, int, int>{});
-    CHECK(std::get<0>(t) == 10 && std::get<1>(t) == 0.5 && std::get<2>(t));
-    const std::map<std::int64_t, double> dict = mojolearn::detail::dict_of(std::vector<std::int64_t>{1, 2},
-                                                                           std::vector<double>{0.25, 0.75});
-    CHECK(dict.size() == 2 && dict.at(1) == 0.25 && dict.at(2) == 0.75);
-    expect_any_error(__LINE__, [] { (void)mojolearn::detail::dict_of(std::vector<int>{1}, std::vector<int>{1, 2}); },
-                     "a dict of one key and two values");
+    // (lane adapters-thin: the containers' pieces are the core's: a container attribute is read nested, NestedValue;
+    // an empty RESULT handle reads as None)
+    CHECK(mojolearn::detail::read_nested(0).is_none());
 
     // THE RECORD SENT AS ITS PARTS: an absent part is an absent Input
     const mojolearn::Outputs empty_record;

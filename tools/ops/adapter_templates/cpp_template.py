@@ -123,10 +123,10 @@ RUNTIME_NAMES = {
     "Estimator", "Column", "column", "AnyArray", "Outputs", "TextLabels", "SavedModel", "detail", "generated",
     # lane A3-CPP (ABI 10): the sparse X, the model files
     "SparseMatrix", "load", "load_bytes", "model_format",
-    # lane adapt2: digest(value)'s value of any structure
-    "DigestValue",
-    # lane forms-a: a container output's item, the CSR record type
+    # lane forms-a: a function container output's item (contract K3 (c), kept this wave), the CSR record type
     "Item", "SparseResult",
+    # lane adapters-thin (THE CORE FORMS): the one nested reader's value; an answer read a window at a time
+    "NestedValue", "Windows",
     # lane forms-c: THE TABLE X (mojolearn.hpp)
     "Table", "TableColumn"}
 # The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
@@ -137,8 +137,8 @@ MODEL_MEMBERS = {
     "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
     "bytes_attribute", "save", "restore", "create", "rebind", "grid_value", "fit_with", "fit_output", "call_rows",
     "call_into", "call_scalar", "call_labels", "Params", "Model",
-    # lane forms-a: the container readers
-    "items_attribute", "rows_attribute", "tuple_attribute", "tuple_rows_attribute", "csr_attribute",
+    # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
+    "nested_attribute", "keyed_states", "call_list",
     "read_param_times",
     # lane A3-CPP (ABI 10): the runtime's new members, and each class's python_class
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
@@ -146,7 +146,7 @@ MODEL_MEMBERS = {
     # lane W2-GEN T-CR (ABI 11): the runtime's new members and each class's model-file words
     "call_names", "stored_attribute", "has_model_file", "file_format", "fit_output",
     # lane adapt2: the held arrays, the named-array delivery, the attribute answers
-    "held", "held_", "held_block", "named_counts", "with_value", "param_attribute", "dict_attribute", "optional_attribute",
+    "held", "held_", "held_block", "param_attribute", "dict_attribute", "optional_attribute",
     "call_admit", "call_sparse",
     # adapters4: another model's held arrays (G4-2), a rows output in the core's dtype (G4-4)
     "held_of", "call_rows_any"}
@@ -387,9 +387,8 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
             doc += " A grid: grid_value(Grid), or Value::map / Value::list."
         out.append("%s    /// %s" % (indent, comment(doc)))
         out.append("%s    std::optional<Value> %s;" % (indent, field))
-        # (lane adapt2, wire-gen2 A10.4: a "lent" param's ARRAY is lent at any size)
-        packs.append("%s        if (%s) pack_values.add(%s, *%s%s);" % (indent, field, cstr(p["name"]), field,
-                                                                     ", true" if lend and p.get("lent") else ""))
+        # (lane adapters-thin, row 9: a lending pack lends EVERY ARRAY; the "lent" key is the core's, no flag here)
+        packs.append("%s        if (%s) pack_values.add(%s, *%s);" % (indent, field, cstr(p["name"]), field))
     if kwargs:
         claim("%s::%s" % (scope, struct), names, "kwargs", "the pass-through keywords (\"kwargs\": true)")
         out.append("%s    /// Any other keyword by its name (Python's **kwargs: alias names pass through to the core, which "
@@ -398,8 +397,8 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
         packs.append("%s        pack_values.add_all(kwargs);" % indent)
     out.append("")
     out.append("%s    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the "
-               "call)%s." % (indent, "; ARRAY values of 64+ elements are LENT: the model holds their buffers, shared" if lend
-                             else ""))
+               "call)%s." % (indent, "; every ARRAY value is LENT (the core decides view or copy): the model holds its "
+                             "buffer, shared" if lend else ""))
     out.append("%s    detail::Pack pack() const {" % indent)
     out.append("%s        detail::Pack pack_values%s;" % (indent, "(true)" if lend else ""))
     if packs:
@@ -766,11 +765,11 @@ def with_extra(named):
 
 
 def cpp_split_offered(m):
-    """Lane adapter-split-key: True when a rows method's per-output form `<method>_outputs(X)` is written (plan
-    split_by_attribute on a method of X alone: no required y, no keyword argument, a fixed element type); the
-    conformance's split cases call only such a method."""
+    """Lane adapters-thin (THE LIST FORM, plan `list_form`): True when a rows method's typed companion
+    `<method>_outputs(X)` is written (a list-form method of X alone: no required y, no keyword argument, a fixed
+    element type); the conformance's split cases call only such a method."""
     y = input_of(m, "y")
-    return bool(m.get("split_by_attribute") and input_of(m, "X") is not None
+    return bool(plan.list_form(m) and input_of(m, "X") is not None
                 and (y is None or y.get("optional")) and not value_args(m)[0]
                 and not m.get("output_dtype_from_block"))
 
@@ -901,10 +900,16 @@ def admit_lines(cls, m, name, shown_name):
         return doc + ["    mojolearn::Estimator %s(%s) {" % (name, sig)] + body + [
             "        AdmitResult r_ = %s;" % call, "        return mojolearn::Estimator(std::move(r_.states[0]));", "    }"]
     if len(outs) == 1 and kinds[0] == "data" and output_container_cpp(outs[0]) is not None:
-        # lane forms-a (plan.container_of): the one data output in its container (Session.shape's tuple of ints)
+        # the one data output in its container (plan output "container_form": the adapter's wrap this wave,
+        # Session.shape's tuple of ints)
         ctype, elem = output_container_cpp(outs[0])
         return doc + ["    %s %s(%s) {" % (ctype, name, sig)] + body + [
             "        return detail::output_items<%s>(%s.outputs, %s);" % (elem, call, cstr(outs[0].get("name"))),
+            "    }"]
+    if len(outs) == 1 and kinds[0] == "data" and plan.output_plan(outs[0])["nested"]:
+        # lane adapters-thin (THE CORE FORMS, plan output "nested"): a list output as the core nested it
+        return doc + ["    NestedValue %s(%s) {" % (name, sig)] + body + [
+            "        return %s.outputs.take_nested(%s);" % (call, cstr(outs[0].get("name"))),
             "    }"]
     if kinds and set(kinds) <= {"tensors", "data"}:
         return doc + ["    Outputs %s(%s) {" % (name, sig)] + body + ["        return %s.outputs;" % call, "    }"]
@@ -1018,8 +1023,9 @@ def _method_lines(e, cls, m, form, names):
         out.append("    }")
     elif form == "result":
         protocol = m.get("protocol")
-        nested = (" Python's result[a][b] is outputs.at(a, b) (field \"a__b\")."
-                  if m.get("nested_result") == "__" else "")
+        # lane adapters-thin (row 10, plan "nested_answer"): the core answers the dict of dicts by dotted names, nested
+        # by the one reader (no "a__b" key split here)
+        nested = (" Python's result[a][b] is outputs.nested(a).at(b)." if m.get("nested_answer") else "")
         out.append("    /// %s(%s): %s, every output by name, in the outputs' order (Outputs: %s).%s" % (
             shown_name, shown, "runs the fit and answers" if m["op"] == "FIT" else "answers",
             ", ".join("%s %s" % (o["name"], o.get("dtype")) for o in (m.get("outputs") or [])) or "the RESULT's fields",
@@ -1084,28 +1090,21 @@ def _method_lines(e, cls, m, form, names):
         kextra = with_extra(knamed)
         first = ", ".join(p for p in [x_param, y_param] + kparams if p)
         lead = first + ", " if first else ""
-        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter; C++'s return type is one Matrix): a split
-        # method keeps its one-array forms, which refuse a fit of several outputs naming the per-output method
-        # (`split_refuse` after the call: one sizing read), and gains `<method>_outputs`, one view per output
-        sb = plan.split_by_attribute(m)
+        # lane adapters-thin (THE LIST FORM, plan `list_form`; C++'s return type is one Matrix): a list-form method keeps
+        # its one-array forms, whose dst call the CORE refuses for a fit of several outputs (in its words, naming the
+        # list), and gains `<method>_outputs`, the RESULT call answering one Matrix per output (call_list). Nothing is
+        # read after the call. (Deleted: split_refuse's counts read, call_split's column cut.)
+        sb = plan.list_form(m)
         split = cpp_name(shown_name + "_outputs", "method") if sb else None
         if sb and not cpp_split_offered(m):
-            raise Refused("cpp_template: %s.%s is cut per output (split_by_attribute) but has no C++ per-output form "
+            raise Refused("cpp_template: %s.%s answers a list of outputs (list_form) but has no C++ companion form "
                           "(a keyword argument or a dtype from the block)" % (e["name"], m["name"]))
-        refuse = ("        split_refuse(%s, %s);" % (cstr(sb), cstr(plan.split_refusal(e["name"], shown_name, split)))
-                  if sb else None)
         if sb:
             out.append("    /// %s" % plan.split_doc(sb, split + "()", "whole"))
         if m["output_dtype_from_block"]:
             # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
             out.append("    AnyArray %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        return call_rows_any(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
-        elif sb:
-            out.append("    template <class T = %s>" % element_of(e, m))
-            out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
-            out.append("        Matrix<T> answer = call_rows<T>(%s, %s, keywords%s%s);" % (lit, x_arg, y_arg, kextra))
-            out.append(refuse)
-            out.append("        return answer;")
         else:
             out.append("    template <class T = %s>" % element_of(e, m))
             out.append("    Matrix<T> %s(%sconst Keywords &keywords = Keywords()) {" % (name, lead))
@@ -1115,16 +1114,13 @@ def _method_lines(e, cls, m, form, names):
             # (the Output overload takes the keyword arguments' place: with them, `f(X, out)` would be ambiguous)
             out.append("    void %s(%sconst Output &out, const Keywords &keywords = Keywords()) {" % (name, lead))
             out.append("        call_into(%s, %s, out, keywords%s);" % (lit, x_arg, y_arg))
-            if sb:
-                out.append(refuse)
             out.append("    }")
         if sb:
-            claim("class %s" % cls, names, split, "the per-output form of method %s" % m["name"])
+            claim("class %s" % cls, names, split, "the list form of method %s" % m["name"])
             out.append("    /// %s(X): %s" % (split, plan.split_doc(sb, None, "parts")))
-            out.append("    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.")
             out.append("    template <class T = %s>" % element_of(e, m))
-            out.append("    PerOutput<T> %s(const Input &X, const Keywords &keywords = Keywords()) {" % split)
-            out.append("        return call_split<T>(%s, X, keywords, %s);" % (lit, cstr(sb)))
+            out.append("    std::vector<Matrix<T>> %s(const Input &X, const Keywords &keywords = Keywords()) {" % split)
+            out.append("        return call_list<T>(%s, X, keywords);" % lit)
             out.append("    }")
         if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
             text = cpp_name(shown_name + "_text", "method")
@@ -1154,114 +1150,93 @@ def _method_lines(e, cls, m, form, names):
 
 # ---- estimators: attributes ------------------------------------------------------------------------------------------
 
-#: lane forms-a (plan.container_of): the C++ element of one item type
+#: the C++ element of one container item type (plan output "container_form")
 CPP_ITEM = {"int": "std::int64_t", "float": "double", "bool": "bool"}
 
 
-def container_word(x):
-    """The one item word of a container read (plan item_types): "int" / "float" ("" as read: a number), "text" for a
-    text read, "mixed" for several item types, None for a labels list with no item types (the classes read already is
-    the sequence)."""
-    items = x["container_form"]["item_types"]
-    if x.get("dtype") == "text" and set(items) <= {"str"}:
-        return "text"
-    if not items and x.get("dtype") == "labels":
+def kept_container(o):
+    """(item types, rows, width) of a FUNCTION output whose container the adapter still presents this wave (plan
+    output "container_form", plan.output_container: causal's band tuple, model_selection's fold_sizes rows; open
+    decision 5), or None (a split, list or per_item output is the core's: read nested). Width: the stated "width",
+    else the item types when several, else 0 (the runtime's rule: the read's columns when rank 2, else pairs)."""
+    cf = plan.output_container(o)
+    if cf is None or cf["container"] not in ("tuple", "list"):
         return None
-    if len(set(items)) > 1:
-        return "mixed"
-    word = items[0] if items else "float"
-    if word == "str":
-        return "text"
-    return word if word in ("int", "float") else "mixed"
-
-
-def container_width(cf):
-    """The items per row of a "rows" container: the plan's item types when there are several, else 0 (the runtime's
-    rule: the read's columns, a vector's pairs)."""
-    return len(cf["item_types"]) if len(cf["item_types"]) > 1 else 0
-
-
-def container_cpp(a):
-    """(C++ type, the return expression) of an attribute presented in its container (plan.container_of; lane forms-a:
-    std::vector, std::tuple, std::map and a CSR record, from the same plan entry Python / Julia / R render), or None."""
-    cf = a.get("container_form")
-    if cf is None or cf["container"] not in plan.LANGUAGE_CONTAINERS:
-        return None  # (lane wiring-core: records / named / ragged / labels_dict are Python's: the read kept)
-    key = cstr(a["name"])
-    if cf["container"] == "csr":
-        shape = (list(cf["csr_shape"]) + ["rows", "rows"])[:2]
-        return "SparseResult", "csr_attribute(%s, {%s, %s})" % (key, cstr(shape[0]), cstr(shape[1]))
-    if cf["container"] == "dict":
-        items = cf["item_types"]
-        kword = items[0] if items else ""
-        ktype = {"int": "std::int64_t", "str": "std::string"}.get(kword, "double")
-        keys = cstr(cf["keys_from"])
-        read_keys = ("texts_attribute(%s)" % keys if kword == "str"
-                     else "items_attribute<%s>(%s)" % (ktype, keys))
-        if a.get("state"):
-            return ("std::map<%s, Estimator>" % ktype,
-                    "detail::dict_of(%s, estimators_attribute(%s))" % (read_keys, key))
-        return "std::map<%s, double>" % ktype, "detail::dict_of(%s, items_attribute<double>(%s))" % (read_keys, key)
-    word = container_word(a)
-    if word is None:
-        return None
-    if word == "text":
-        return "std::vector<std::string>", "texts_attribute(%s)" % key
-    if word == "mixed":
-        types = ", ".join(CPP_ITEM.get(w, "double") for w in cf["item_types"])
-        if cf["rows"]:
-            return "std::vector<std::tuple<%s>>" % types, "tuple_rows_attribute<%s>(%s)" % (types, key)
-        return "std::tuple<%s>" % types, "tuple_attribute<%s>(%s)" % (types, key)
-    elem = CPP_ITEM[word]
-    if cf["rows"]:
-        return ("std::vector<std::vector<%s>>" % elem,
-                "rows_attribute<%s>(%s, %d)" % (elem, key, container_width(cf)))
-    return "std::vector<%s>" % elem, "items_attribute<%s>(%s)" % (elem, key)
+    items = cf["item_types"]
+    width = o.get("width") if isinstance(o.get("width"), int) else (len(items) if len(items) > 1 else 0)
+    return items, cf["rows"], width
 
 
 def output_container_cpp(o):
-    """(C++ type, element) of an admit method's one data output presented in its container (Session.shape a tuple of
-    ints, learning_rates a list of floats), or None."""
-    cf = o.get("container_form")
-    if cf is None or cf["container"] not in ("tuple", "list") or cf["split_by"] or cf["rows"]:
+    """(C++ type, element) of an admit method's one data output in its container (plan output "container_form":
+    Session.shape a tuple of ints, learning_rates a list of floats; the adapter's wrap this wave), or None."""
+    cf = plan.output_container(o)
+    if cf is None or cf["container"] not in ("tuple", "list") or cf["rows"]:
         return None
-    word = container_word(o)
-    if word not in ("int", "float"):
+    items = set(cf["item_types"]) or {"float"}
+    if len(items) != 1 or next(iter(items)) not in ("int", "float"):
         return None
-    return "std::vector<%s>" % CPP_ITEM[word], CPP_ITEM[word]
+    elem = CPP_ITEM[next(iter(items))]
+    return "std::vector<%s>" % elem, elem
+
+
+def attribute_nested(a):
+    """True when an attribute is read NESTED (lane adapters-thin, K4: plan attribute "nested", a tuple / list / csr
+    container the core writes, MOJOLEARN_PRESENT_RESULT): `NestedValue name()`, the one nested reader."""
+    return bool(a.get("nested")) and not a.get("state")
+
+
+def keyed_state_cpp(a, attributes):
+    """(C++ map type, expression) of a STATE attribute keyed by another (plan "keyed_states": SurvivalX's fitters_ by
+    causes_), the one container the adapter still builds (two reads, Model::keyed_states), or None."""
+    keys = a.get("keyed_states")
+    if not keys:
+        return None
+    source = next((x for x in attributes if x.get("name") == keys), {})
+    ktype = "std::string" if source.get("dtype") == "text" else "double"
+    return ("std::map<%s, Estimator>" % ktype,
+            "keyed_states<%s>(%s, %s)" % (ktype, cstr(keys), cstr(a["name"])))
 
 
 def function_forms_cpp(f):
-    """The detail::OutputForm items of a function (lane forms-a; FunctionTable::apply_forms): each output the plan
-    presents in a container or cuts by its lengths output, or [] when none."""
+    """The detail::OutputForm items of a function (FunctionTable): each output the adapter still presents (a kept
+    container, a flag, states with their families, one handle: contract K3 (c) and K8) and, lane adapters-thin, each
+    output the core answers nested (`nested`: no dst, Outputs::nested) and each sizes output the core cuts by and
+    leaves (`sizes`: no dst, not offered), or [] when none. Fields: name, items, rows, width, boolean, family, handle,
+    handle_family, given, nested, sizes."""
     items = []
     bools = set(f.get("bool_outputs") or [])
-    # (round 2: the aggregate's later fields: ends, boolean, family, handle, handle_family, given)
-    tail = ", %d, %s, %s, %s, %d, %s"
+    sizes = set(f.get("sizes_outputs") or [])
+
+    def form(name, kept=("", False, 0), boolean=False, family="", handle=False, handle_family=0, given="",
+             nested=False, is_sizes=False):
+        return "{%s, %s, %s, %d, %s, %s, %s, %d, %s, %s, %s}" % (
+            cstr(name), cstr(kept[0]), "true" if kept[1] else "false", kept[2], "true" if boolean else "false",
+            cstr(family), "true" if handle else "false", handle_family, cstr(given), "true" if nested else "false",
+            "true" if is_sizes else "false")
+
     for o in f["outputs"]:
         # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states with their
         # families output (state_family), one handle of a known family (handle_family / given_param)
+        if o["name"] in sizes:
+            items.append(form(o["name"], is_sizes=True))
+            continue
         if o["name"] in bools:
-            items.append("{%s, \"\", false, 0, \"\", 0%s}" % (
-                cstr(o["name"]), tail % (0, "true", '""', "false", 0, '""')))
+            items.append(form(o["name"], boolean=True))
             continue
         if o.get("state_family"):
-            items.append("{%s, \"\", false, 0, \"\", 0%s}" % (
-                cstr(o["name"]), tail % (0, "false", cstr(o["state_family"]), "false", 0, '""')))
+            items.append(form(o["name"], family=o["state_family"]))
             continue
         if "handle_family" in o:
-            items.append("{%s, \"\", false, 0, \"\", 0%s}" % (
-                cstr(o["name"]), tail % (0, "false", '""', "true", int(o["handle_family"]),
-                                         cstr(o.get("given_param") or ""))))
+            items.append(form(o["name"], handle=True, handle_family=int(o["handle_family"]),
+                              given=o.get("given_param") or ""))
             continue
-        cf = o.get("container_form")
-        if cf is None or (cf["container"] not in ("tuple", "list") and not cf["split_by"]):
+        kept = kept_container(o)
+        if kept is not None:
+            items.append(form(o["name"], kept=(",".join(kept[0]), kept[1], kept[2])))
             continue
-        ends = {True: 1, "offsets": 2}.get(o.get("split_ends"), 0)
-        items.append("{%s, %s, %s, %d, %s, %d%s}" % (
-            cstr(o["name"]), cstr(",".join(cf["item_types"])), "true" if cf["rows"] else "false",
-            container_width(cf), cstr(cf["split_by"] or ""), int(o.get("split_minus", 0) or 0),
-            ", %d" % ends if ends else ""))
+        if o.get("nested"):
+            items.append(form(o["name"], nested=True))
     return items
 
 
@@ -1277,9 +1252,12 @@ def attribute_form(a):
     if a.get("result"):
         # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
         return None, "a RESULT attribute (mojolearn_estimator_result): no C++ reader of its fields here yet"
-    if container_cpp(a) is not None:
-        # lane forms-a (plan.container_of): std::vector / std::tuple / std::map / a CSR record (attribute_lines)
-        return "container", None
+    if a.get("keyed_states"):
+        # a state attribute keyed by another (plan "keyed_states"): std::map of the two reads (contract K4 "Kept")
+        return "keyed_states", None
+    if attribute_nested(a):
+        # lane adapters-thin (K4): a container the core writes nested (MOJOLEARN_PRESENT_RESULT): NestedValue
+        return "nested", None
     if a.get("none"):
         # ABI 11 (W2-GEN T-CR): always Python's None: no C read; C++'s none
         return "none", None
@@ -1355,13 +1333,15 @@ def attribute_lines(cls, a, form, element, names):
     elif form == "none":
         out.append("    /// Always Python's None (no core read).")
         out.append("    none_t %s() const noexcept { return none; }" % name)
-    elif form == "container":
-        # lane forms-a (plan.container_of): Python's tuple / list / dict / CSR record as C++ holds it
-        ctype, expr = container_cpp(a)
-        cf = a["container_form"]
-        out.append("    /// %s." % {"csr": "Python's CSR record (indptr, indices, data, shape)",
-                                    "dict": "Python's dict keyed by %s" % cf["keys_from"]}.get(
-            cf["container"], "Python's %s%s" % (cf["container"], ", one per row" if cf["rows"] else "")))
+    elif form == "nested":
+        # lane adapters-thin (K4): ONE mojolearn_estimator_result read by the one nested reader; each item in the type
+        # the core wrote, a row's width and a CSR's shape the core's (Model::nested_attribute)
+        out.append("    /// Python's %s as the core nests it (NestedValue: a tuple / list of items, one per row, or a "
+                   "sparse matrix: sparse())." % (a.get("container") or "container"))
+        out.append("    NestedValue %s() { return nested_attribute(%s); }" % (name, key))
+    elif form == "keyed_states":
+        ctype, expr = a["_keyed_cpp"]
+        out.append("    /// Python's dict of new models keyed by %s (two reads, in order)." % a["keyed_states"])
         out.append("    %s %s() { return %s; }" % (ctype, name, expr))
     elif form == "compose":
         comp = a["compose"]
@@ -1462,6 +1442,39 @@ def cpp_offered(plans):
     return estimators, left
 
 
+def iterated_cpp(e, m):
+    """(window method, total method, chunk) of a method answered lazily (manifest "iterated": {"window", "total",
+    "chunk"}: LeavePOut.split over split_window, as python_template.py's generator), or None (no "iterated", or its
+    window / total method not offered in C++)."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window") or not it.get("total"):
+        return None
+    offered = {x["name"]: x for x, _form in e.get("cpp_methods") or []}
+    window, total = offered.get(it["window"]), offered.get(it["total"])
+    if window is None or total is None:
+        return None
+    return window, total, int(it.get("chunk") or 1)
+
+
+def lazy_lines(cls, m, lazy, names):
+    """The public method of an iterated answer: detail::Windows over the window method's calls (start / count as its
+    keywords), its total the total method's first output, read once. Nothing computed here."""
+    window, total, chunk = lazy
+    name = method_name(m)
+    claim("class %s" % cls, names, name, "method %s (lazy)" % m["name"])
+    count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
+    return ["    /// %s(X): Python's %s, lazily: one window of at most %d splits read from the core at a time (%s); "
+            "walk it with next(Outputs &)." % (m["public"], m["public"], chunk, window["name"]),
+            "    Windows %s(const Input &X, const Keywords &keywords = Keywords()) {" % name,
+            "        const std::int64_t total_ = detail::count_of(%s(X), %s);" % (method_name(total), cstr(count)),
+            "        return Windows([this, X, keywords](std::int64_t start_, std::int64_t count_) {",
+            "            Keywords window_ = keywords;",
+            "            window_.set(\"start\", start_).set(\"count\", count_);",
+            "            return %s(X, window_);" % method_name(window),
+            "        }, total_, %d);" % chunk,
+            "    }"]
+
+
 def class_lines(e, top, left_classes=None):
     cls = cpp_name(e["name"], "estimator")
     claim("namespace mojolearn", top, cls, "estimator %s" % e["name"])
@@ -1530,17 +1543,16 @@ def class_lines(e, top, left_classes=None):
             out.append("        held_ = params.%s;" % field_name(p["name"], bool(e.get("kwargs"))))
         out.append("    }")
     for p, m in [(e["params"][d["param_index"]], {"name": d["method"]}) for d in e["dict_delivered"]]:
-        # lane adapt2 (lm2b GEN 3): the value's dict form, named arrays. adapters3 (wire6 W6-4): ONE call: the DICT
-        # naming each array's element count at NEW (leftovers3 W-LO13) and the arrays as the construction's block, which
-        # mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself (deleted: deliver_named)
+        # lane adapt2 (lm2b GEN 3): the value's dict form, named arrays, as the construction's block, which
+        # mojolearn_estimator_new_with_block delivers to the "delivered_by" method itself; lane adapters-thin (row 35):
+        # sent as given, the named block alone (the core takes the counts from it; deleted: named_counts' DICT)
         arg = cpp_name(p["name"], "parameter")
         out.append("")
         out.append("    /// Makes it with %s given as NAMED ARRAYS (Python's dict form), delivered to %s in the same "
                    "construction call (leave params.%s unset); the core checks both, in Python's words." % (
                        p["name"], m["name"], field_name(p["name"])))
         out.append("    %s(const Params &params, const std::vector<std::pair<std::string, Input>> &%s) : Model(%s, "
-                   "with_value(params.pack(), %s, named_counts(%s)), %s, Input()) {}" % (
-                       cls, arg, cstr(e["name"]), cstr(p["name"]), arg, arg))
+                   "params.pack(), %s, Input()) {}" % (cls, arg, cstr(e["name"]), arg))
     # lane A3-CPP (ABI 10): the class's Python name (mojolearn::load<%s>(path)) and a model of a state the core minted
     # (clone<%s>(), a model file's load), checked to be of this class (ABI 11: the class the core answers for the state)
     out.append("")
@@ -1592,6 +1604,19 @@ def class_lines(e, top, left_classes=None):
         if by_data and m is data_fit:
             continue  # its constructor runs it (construct_input data)
         out.append("")
+        lazy = iterated_cpp(e, m)
+        if lazy is not None:
+            # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the whole-answer
+            # method private, the public one Python's generator as C++ walks it (Windows: one window call per `chunk`)
+            try:
+                hidden_m = dict(m, public=m["public"] + "_all")
+                out += ["private:"] + method_lines(e, cls, hidden_m, form, names) + ["public:"]
+                out += lazy_lines(cls, m, lazy, names)
+            except (Refused, KeyError) as why:
+                if left_classes is not None:
+                    left_classes.add((e["name"], m["name"]))
+                out.append("    // LEFT: %s.%s: %s" % (e["name"], m["name"], comment(why)))
+            continue
         try:
             mlines = method_lines(e, cls, m, form, names)
             if mlines and not mlines[0].startswith("private:"):
@@ -1614,6 +1639,9 @@ def class_lines(e, top, left_classes=None):
             out.append("    // LEFT: %s.%s: %s" % (e["name"], m["name"], comment(why)))
     for a, form, element in e["cpp_attributes"]:
         out.append("")
+        if form == "keyed_states":
+            # (the keys' C++ type from the keys attribute's dtype: lane adapters-thin, plan "keyed_states")
+            a = dict(a, _keyed_cpp=keyed_state_cpp(a, e.get("attributes") or []))
         try:
             out += attribute_lines(cls, a, form, element, names)
         except (Refused, KeyError) as why:
@@ -1720,9 +1748,16 @@ def python_signature(f):
     return "%s(%s)" % (f["name"], ", ".join(parts))
 
 
-def function_lines(f, scope_names, scope):
+def function_lines(f, scope_names, scope, mode=None):
+    """The C++ wrapper of one function. A "tree_filled" function (digest(value)) is written twice (`mode` "array": the
+    source array as an Input; then "tree": any other value as ONE TREE, a Value): the name and the params struct are
+    claimed by the first."""
+    if f["tree_filled"] and mode is None:
+        return (function_lines(f, scope_names, scope, "array") + [""] +
+                function_lines(f, scope_names, scope, "tree"))
     name = cpp_name(f["name"], "function")
-    claim(scope, scope_names, name, "function %s" % f["path"])
+    if mode != "tree":
+        claim(scope, scope_names, name, "function %s" % f["path"])
     struct = None
     out = []
     for p in f["params"]:
@@ -1732,21 +1767,27 @@ def function_lines(f, scope_names, scope):
     # W2-GEN T-CR (manifest "dst_of", Python's out=): such a parameter is the caller's Output for that output, passed
     # as its dst, never a named value
     dst_params = [p for p in f["params"] if p.get("dst_of")]
-    # lane adapt2 (misc-b2 W-DIGEST, plan "filled_all"): the C-only arrays / params filled from one public argument (a
-    # DigestValue) by the runtime's one encoder, detail::digest_parts: no argument of their own
-    filled = f["filled_all"]
-    filled_arrays, filled_params = (set(filled[1]), set(filled[2])) if filled else (set(), set())
+    # lane adapters-thin (row 6, plan "tree_filled": digest(value)): (source array, structure param, items array). The
+    # function is written twice: the source ARRAY as itself (an Input), and any other value as ONE TREE (a Value, the
+    # runtime's one tree packer: Value::tree_of) under the structure param, its arrays (Value::array_item) as the items
+    # list. (Deleted: DigestValue and the structure encoder detail::digest_parts.)
+    filled = f["tree_filled"]
+    filled_params = {filled[1]} if filled else set()
     value_params = [p for p in f["params"] if not p.get("dst_of") and p["name"] not in filled_params]
     if value_params:
         struct = cpp_name(f["name"] + "_params", "function params struct")
-        claim(scope, scope_names, struct, "the params struct of function %s" % f["path"])
-        out.append("/// The parameters of %s (Python's names); a field left unset is not sent: the core's default "
-                   "applies." % f["name"])
-        out += params_struct(f, value_params, struct, "", "%s::%s" % (scope, struct))
-        out.append("")
+        if mode != "tree":
+            claim(scope, scope_names, struct, "the params struct of function %s" % f["path"])
+            out.append("/// The parameters of %s (Python's names); a field left unset is not sent: the core's default "
+                       "applies." % f["name"])
+            out += params_struct(f, value_params, struct, "", "%s::%s" % (scope, struct))
+            out.append("")
     arrays = {a["name"]: a for a in f["arrays"]}
     in_signature = [s["name"] for s in f["signature"] if s["array"]]
     order = in_signature + [a["name"] for a in f["arrays"] if a["name"] not in in_signature]
+    if filled:
+        # the array form sends the source array alone; the tree form sends the items list (the value's arrays) alone
+        order = [a for a in order if a == (filled[0] if mode == "array" else filled[2])]
     # (the wrapper's own locals; its outputs are `answer`, so Python's out= keeps its own name `out`)
     # lane adapter-fix (2026-12-06; the Go adapter's compile failed on train_test_split's `arrays`, which met its
     # wrapper's local): THE ARGUMENT RULE. An argument of a manifest name that meets one of the wrapper's own names (its
@@ -1763,19 +1804,23 @@ def function_lines(f, scope_names, scope):
     # array key once per item, in order ("<list>.<name>" per item of a named list)
     listed = any(arrays[a].get("list") or arrays[a].get("named") for a in order)
     argname = {}
-    local["parts_"] = 1
+    local["tree_"] = 1
+    tree_arg = None
+    if mode == "tree":
+        # the value of any structure as ONE TREE (Value::tree_of: a nested value as it is, a leaf as a one-node tree)
+        tree_arg = free_argument(cpp_name(filled[0], "array"), local)
+        local[tree_arg] = 1
+        params.append("const Value &%s" % tree_arg)
     for a in order:
-        if a in filled_arrays:
-            argname[a] = "parts_.items"  # (filled by the encoder: the arrays inside the value)
+        if mode == "tree" and a == filled[2]:
+            argname[a] = "tree_.tree_items()"  # (the tree's arrays, in its ARRAY nodes' index order)
             continue
         arg = free_argument(cpp_name(a, "array"), local)
         local[arg] = 1
         argname[a] = arg
         spec = arrays[a]
-        if filled and a == filled[0]:
-            # the value of any structure; one numeric array goes as itself (parts_.array), else as the encoder's parts
-            params.append("const DigestValue &%s" % arg)
-            argname[a] = "parts_.array"
+        if mode == "array" and a == filled[0]:
+            params.append("const Input &%s" % arg)
             continue
         if spec.get("named"):
             kind = "const std::vector<std::pair<std::string, Input>> &"
@@ -1823,8 +1868,11 @@ def function_lines(f, scope_names, scope):
         returns = "nothing"
     else:
         ret, tail = "Outputs", "    return answer;"
+        sizes = set(f.get("sizes_outputs") or [])
         returns = "the outputs by name: %s" % ", ".join(
-            "%s (%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "") for o in outputs)
+            "%s (%s%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "",
+                             ", nested: Outputs::nested" if o.get("nested") and kept_container(o) is None else "")
+            for o in outputs if o["name"] not in sizes)
     out.append("/// %s" % comment(f["doc"]))
     out.append("/// Python: %s. Returns %s.%s" % (python_signature(f), returns, renamed_note(f["name"], name)))
     out.append("inline %s %s(%s) {" % (ret, name, ", ".join(params)))
@@ -1842,11 +1890,9 @@ def function_lines(f, scope_names, scope):
         by_key += ", {%s}" % ", ".join(forms)
     out.append("    static const detail::FunctionTable table(%s%s);  // found once per process" % (cstr(f["path"]),
                                                                                                 by_key))
-    if filled:
-        src_arg = next(p.split("&")[-1] for p in params if p.startswith("const DigestValue &"))
-        out.append("    const detail::DigestParts parts_ = detail::digest_parts(%s);  // the one encoder, once" % src_arg)
-        # (the structure text, held for the call: the pack borrows its bytes)
-        out.append("    const Value structure_(parts_.structure);")
+    if mode == "tree":
+        # ONE TREE of the value (held for the call: the pack borrows its node words), its arrays the items list
+        out.append("    const Value tree_ = Value::tree_of(%s);" % tree_arg)
     if order and listed:
         # one key and view per item, built once per call (a named item's key "<list>.<name>" kept beside it)
         out.append("    std::vector<const char *> names;")
@@ -1884,8 +1930,8 @@ def function_lines(f, scope_names, scope):
     else:
         out.append("    detail::Pack values;")
     out.append("    values.add_all(keywords);")
-    for pname in sorted(filled_params):
-        out.append("    if (!parts_.whole) values.add(%s, structure_);" % cstr(pname))
+    if mode == "tree":
+        out.append("    values.add(%s, tree_);" % cstr(filled[1]))
     if order and listed:
         out.append("    Outputs answer = table.call(names.data(), arrays.data(), arrays.size(), values%s);" % given)
     elif order:
@@ -2907,8 +2953,9 @@ def identifiers(plans):
         except Refused:
             continue
         rows.append((scope, "function", f["name"], name))
-        filled = f["filled_all"]
-        filled_arrays, filled_params = (set(filled[1]), set(filled[2])) if filled else (set(), set())
+        # (lane adapters-thin: a tree_filled function's items array and structure param are no argument of their own)
+        filled = f["tree_filled"]
+        filled_arrays, filled_params = ({filled[2]}, {filled[1]}) if filled else (set(), set())
         values = [p for p in f["params"] if not p.get("dst_of") and p["name"] not in filled_params]
         if values:
             add(scope, "type", f["name"] + "_params", lambda: cpp_name(f["name"] + "_params", "function params struct"))

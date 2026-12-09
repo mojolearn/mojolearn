@@ -111,6 +111,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <limits>
@@ -1339,6 +1340,42 @@ private:
     std::int64_t dtype_ = MOJOLEARN_DTYPE_F32;
 };
 
+namespace detail {
+
+/// X AS THE CALL PASSES IT (lane adapters-thin, row 22): a dense row-major X of rank 3 (n x t x f, a sequence model's)
+/// is ONE `mojolearn_strided` descriptor of rank 3 (MOJOLEARN_LAYOUT_STRIDED), which the core reads as n rows of t * f
+/// with t steps; any other X as Input gives it. The descriptor lives on the caller's stack for the call (no
+/// allocation). (Deleted: the MOJOLEARN_X_STEPS(t) word this adapter computed into the flags.)
+struct XView {
+    mojolearn_strided desc{};
+    const void *data;
+    std::int64_t dtype;
+
+    explicit XView(const Input &X) noexcept : data(X.data()), dtype(X.dtype()) {
+        // (a plain element dtype only: a described, sparse or table X says its form itself)
+        const bool plain = X.dtype() >= 0 && X.dtype() < MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+        const std::int64_t es = plain ? element_size(X.dtype()) : 0;
+        if (X.present() && X.rank() == 3 && es > 0 && X.data() != nullptr) {
+            desc.data = X.data();
+            desc.dtype = X.dtype();
+            desc.rank = 3;
+            desc.unit = -1;
+            desc.extent0 = X.extent(0);
+            desc.extent1 = X.extent(1);
+            desc.extent2 = X.extent(2);
+            desc.stride2 = es;
+            desc.stride1 = es * X.extent(2);
+            desc.stride0 = es * X.extent(1) * X.extent(2);
+            data = &desc;
+            dtype = MOJOLEARN_LAYOUT_STRIDED;
+        }
+    }
+    XView(const XView &) = delete;
+    XView &operator=(const XView &) = delete;
+};
+
+} // namespace detail
+
 // ---- values: C++ values as the core's named values (capi/mojolearn_core.h MOJOLEARN_VALUE_*) --------------------------
 
 /// One estimator of a list of estimators: a model (its state handle), optionally named, or mojolearn::drop_step /
@@ -1501,26 +1538,20 @@ public:
         return v;
     }
 
-    /// EXPLICIT FOLDS (MOJOLEARN_VALUE_FOLD_PAIRS, ABI 15; lane forms-a): a `cv` given as scikit-learn's list of (train,
-    /// test) row pairs (TargetEncoder's, cross_validate's, a search's), laid out ONCE here as THE FOLDS WORDS [P, the P
-    /// train counts, the P test counts, every train side, every test side]. The core makes its splitter of them and
-    /// checks them in scikit-learn's words. The rows are 0-based, as C++ counts, so MOJOLEARN_VALUE_BASE1 (512: a
-    /// 1-based language's rows) is never set here.
+    /// EXPLICIT FOLDS: a `cv` given as scikit-learn's list of (train, test) row pairs (TargetEncoder's, cross_validate's,
+    /// a search's), sent as ONE TREE (lane adapters-thin, rows 7, 8: a LIST of pairs, each a LIST of two LISTS of INT
+    /// nodes), the nested value any list is. The core recognises explicit folds in it, makes its splitter of them and
+    /// checks them in scikit-learn's words (capi/mojolearn_core.h "EXPLICIT FOLDS AS A TREE"). The rows are 0-based,
+    /// as C++ counts. (Deleted: THE FOLDS WORDS layout, MOJOLEARN_VALUE_FOLD_PAIRS.)
     static Value fold_pairs(const std::vector<std::pair<std::vector<std::int64_t>, std::vector<std::int64_t>>> &pairs) {
-        std::size_t total = 1 + 2 * pairs.size();
-        for (const auto &p : pairs) total += p.first.size() + p.second.size();
-        auto words = std::make_shared<std::vector<std::int64_t>>();
-        words->reserve(total);
-        words->push_back(static_cast<std::int64_t>(pairs.size()));
-        for (const auto &p : pairs) words->push_back(static_cast<std::int64_t>(p.first.size()));
-        for (const auto &p : pairs) words->push_back(static_cast<std::int64_t>(p.second.size()));
-        for (const auto &p : pairs) words->insert(words->end(), p.first.begin(), p.first.end());
-        for (const auto &p : pairs) words->insert(words->end(), p.second.begin(), p.second.end());
-        Value v;
-        v.kind_ = MOJOLEARN_VALUE_FOLD_PAIRS;
-        v.integer_ = static_cast<std::int64_t>(words->size());
-        v.exact_ = std::move(words);
-        return v;
+        std::vector<Value> folds;
+        folds.reserve(pairs.size());
+        for (const auto &p : pairs) {  // driver-loop: over the caller's folds (once per construction)
+            const std::vector<Value> train(p.first.begin(), p.first.end());
+            const std::vector<Value> test(p.second.begin(), p.second.end());
+            folds.push_back(list({list(train), list(test)}));
+        }
+        return list(folds);
     }
 
     /// A FLOAT32 ARRAY (ABI 15, lane forms-a: an NN block's state piece, Mamba's conv / ssm state), row-major (`cols` 0:
@@ -1629,17 +1660,15 @@ public:
         return v;
     }
 
-    /// A list of estimators: every item named (a list of (name, estimator) pairs) or none.
+    /// A list of estimators, named (a list of (name, estimator) pairs) or not, sent as given: an unnamed item's name is
+    /// "" (lane adapters-thin, row 36: the core refuses a list naming some items but not all, in its words).
     static Value estimators(const std::vector<Nested> &items) {
         Value v;
         v.kind_ = MOJOLEARN_VALUE_ESTIMATOR_LIST;
         v.integer_ = static_cast<std::int64_t>(items.size());
-        std::size_t named = 0;
-        for (const Nested &item : items) named += item.name.empty() ? 0 : 1;
-        if (named != 0 && named != items.size()) {
-            throw Error("ValueError: mojolearn: a list of estimators names every item or none");
-        }
-        v.has_text_ = named != 0;
+        bool named = false;
+        for (const Nested &item : items) named = named || !item.name.empty();
+        v.has_text_ = named;
         v.handles_.reserve(items.size());
         for (std::size_t k = 0; k < items.size(); ++k) {
             v.handles_.push_back(items[k].handle);
@@ -1672,6 +1701,59 @@ public:
         }
         return v;
     }
+
+    // ---- THE TREE LEAVES OF ANY VALUE (lane adapters-thin, row 6: capi/mojolearn_core.h MOJOLEARN_TREE_BYTES ..
+    // MOJOLEARN_TREE_OTHER): what digest(value) takes inside a list / map (Python's bytes, a wider int, an object, any
+    // other value, an array). Each is a one-node TREE, joined into a list / map as any nested value.
+
+    /// Bytes (Python's bytes), any byte allowed: a MOJOLEARN_TREE_BYTES node, its text the bytes as lower-case hex.
+    static Value byte_string(const std::string &raw) {
+        static const char digits[] = "0123456789abcdef";
+        std::string hex;
+        hex.reserve(2 * raw.size());
+        for (unsigned char ch : raw) {  // driver-loop: over the value's bytes (its leaf text, once)
+            hex += digits[ch >> 4];
+            hex += digits[ch & 15];
+        }
+        return leaf(MOJOLEARN_TREE_BYTES, 0, hex);
+    }
+    /// An int of any size, as its decimal text (an optional '-'; Python's str(int)): a MOJOLEARN_TREE_BIGINT node.
+    static Value big_integer(std::string digits) { return leaf(MOJOLEARN_TREE_BIGINT, 0, digits); }
+    /// Any other value, by its type name (the core refuses it in Python's words where it is reached).
+    static Value other(std::string type_name) { return leaf(MOJOLEARN_TREE_OTHER, 0, type_name); }
+    /// A record (Python's result object, any object): its class name, then EVERY field in order (the core keeps the
+    /// public ones): a MOJOLEARN_TREE_RECORD node of the entries, a key node then its value node.
+    static Value record(const std::string &class_name, const std::vector<std::pair<std::string, Value>> &fields) {
+        no_nul(class_name);
+        Value v;
+        v.tree_begin(MOJOLEARN_TREE_RECORD, fields.size());
+        v.text_.assign(class_name);
+        v.text_ += '\0';
+        for (const auto &f : fields) {  // driver-loop: over the caller's fields (its structure, once)
+            v.tree_add(Value(f.first));
+            v.tree_add(f.second);
+        }
+        return v;
+    }
+    /// An array inside a nested value (a numeric or bool array, Input's views; viewed, never copied: the caller's
+    /// buffer outlives the call): a MOJOLEARN_TREE_ARRAY node whose word is its index in the value's array list
+    /// (tree_items(), passed beside the TREE: digest's `items`).
+    static Value array_item(const Input &a) {
+        Value v = leaf(MOJOLEARN_TREE_ARRAY, 0, std::string());
+        v.items_.push_back(a);
+        return v;
+    }
+    /// The value as ONE TREE (a nested value as it is; any other value as a one-node TREE: digest's `structure`).
+    static Value tree_of(const Value &x) {
+        if (x.kind_ == MOJOLEARN_VALUE_TREE) return x;
+        Value v;
+        v.kind_ = MOJOLEARN_VALUE_TREE;
+        v.has_text_ = true;
+        v.tree_add(x);
+        return v;
+    }
+    /// The arrays of a TREE's ARRAY nodes, in their index order.
+    const std::vector<Input> &tree_items() const noexcept { return items_; }
 
     /// MOJOLEARN_VALUE_*.
     std::int64_t kind() const noexcept { return kind_; }
@@ -1740,14 +1822,36 @@ private:
         ++integer_;
     }
 
+    /// A one-node TREE of a leaf kind (lane adapters-thin: BYTES, BIGINT, OTHER, ARRAY).
+    static Value leaf(std::int64_t kind, std::int64_t word, const std::string &text) {
+        no_nul(text);
+        Value v;
+        v.kind_ = MOJOLEARN_VALUE_TREE;
+        v.has_text_ = true;
+        v.tree_node(kind, word, 0.0, text);
+        return v;
+    }
+
     void tree_add(const Value &x) {
         switch (x.kind_) {
-        case MOJOLEARN_VALUE_TREE:
+        case MOJOLEARN_VALUE_TREE: {
+            // a nested value's ARRAY nodes index ITS arrays: their words move past the arrays this value holds already
+            const std::int64_t at = static_cast<std::int64_t>(handles_.size());
+            const std::int64_t offset = static_cast<std::int64_t>(items_.size());
             handles_.insert(handles_.end(), x.handles_.begin(), x.handles_.end());
+            if (!x.items_.empty()) {
+                for (std::size_t k = static_cast<std::size_t>(at); k + 1 < handles_.size(); k += 2) {
+                    // driver-loop: over the appended nodes (its structure, once)
+                    if ((handles_[k] & 255) == MOJOLEARN_TREE_ARRAY) handles_[k + 1] += offset;
+                }
+                items_.insert(items_.end(), x.items_.begin(), x.items_.end());
+            }
             numbers_.insert(numbers_.end(), x.numbers_.begin(), x.numbers_.end());
             text_ += x.text_;
             integer_ += x.integer_;
+            nested_lent_.insert(nested_lent_.end(), x.nested_lent_.begin(), x.nested_lent_.end());
             break;
+        }
         case MOJOLEARN_VALUE_INT: tree_node(MOJOLEARN_VALUE_INT, x.integer_, x.number_, std::string()); break;
         case MOJOLEARN_VALUE_FLOAT: tree_node(MOJOLEARN_VALUE_FLOAT, 0, x.number_, std::string()); break;
         case MOJOLEARN_VALUE_BOOL: tree_node(MOJOLEARN_VALUE_BOOL, 0, x.number_, std::string()); break;
@@ -1785,6 +1889,8 @@ private:
     std::shared_ptr<const std::vector<std::int64_t>> exact_;
     // lane forms-a (ABI 15, Value::float32): a described float32 array's SHARED buffer (the core may write it in place)
     std::shared_ptr<std::vector<float>> f32_;
+    // lane adapters-thin (row 6): a TREE's arrays (its ARRAY nodes' items, viewed), in index order
+    std::vector<Input> items_;
 };
 
 /// Keyword arguments by name, for a method (a fit's feature_importances, a transform's copy) or for an estimator made
@@ -1817,193 +1923,14 @@ private:
     std::vector<std::pair<std::string, Input>> arrays_;
 };
 
-class DigestValue;
-namespace detail {
-struct DigestParts;
-inline void digest_node(const DigestValue &v, DigestParts &p);
-} // namespace detail
-
-/// lane adapt2 (misc-b2 W-DIGEST, offer.filled_from): ANY VALUE given to mojolearn::digest (Python's digest(value)):
-/// None, a bool, an int (int64, or the decimal text of a wider one), a float, a text, bytes, a list (Python's list or
-/// tuple: the core hashes both alike), a dict (its entries in the order given), a record (Python's result object: its
-/// class name and public fields) and NUMERIC ARRAYS anywhere inside (viewed, never copied: the caller's buffers outlive
-/// the call). The adapter writes only the structure text of core/runtime_digest_value.mojo and lends the arrays; the
-/// core hashes.
-class DigestValue {
-public:
-    enum class Kind { none, boolean, integer, real, text, bytes, list, dict, array, bool_array, other, record };
-
-    DigestValue() noexcept = default;
-    DigestValue(none_t) noexcept {}
-    DigestValue(bool b) noexcept : kind_(Kind::boolean), flag_(b) {}
-    template <class I, std::enable_if_t<std::is_integral_v<I> && !std::is_same_v<I, bool> && !detail::is_char_v<I>,
-                                        int> = 0>
-    DigestValue(I i) : kind_(Kind::integer), text_(std::to_string(i)) {}
-    template <class F, std::enable_if_t<std::is_floating_point_v<F>, int> = 0>
-    DigestValue(F f) noexcept : kind_(Kind::real), real_(static_cast<double>(f)) {}
-    DigestValue(const char *text) : kind_(Kind::text), text_(text == nullptr ? "" : text) {}
-    DigestValue(std::string text) : kind_(Kind::text), text_(std::move(text)) {}
-    /// A numeric array (any rank; Input's views: a Matrix, a std::vector, a raw pointer and shape), viewed.
-    DigestValue(const Input &array) : kind_(Kind::array), array_(array) {}
-    /// A list (or tuple) of values.
-    DigestValue(std::vector<DigestValue> items) : kind_(Kind::list), items_(std::move(items)) {}
-
-    /// An int of any size, as its decimal text (an optional '-', no leading zeros: Python's str(int)).
-    static DigestValue big_integer(std::string digits) {
-        DigestValue v;
-        v.kind_ = Kind::integer;
-        v.text_ = std::move(digits);
-        return v;
-    }
-    /// Bytes (Python's bytes), any byte allowed.
-    static DigestValue bytes(std::string raw) {
-        DigestValue v;
-        v.kind_ = Kind::bytes;
-        v.text_ = std::move(raw);
-        return v;
-    }
-    /// A dict: (key, value) entries in the order given (a key is a text or an int, as Python's walk takes them).
-    static DigestValue dict(std::vector<std::pair<DigestValue, DigestValue>> entries) {
-        DigestValue v;
-        v.kind_ = Kind::dict;
-        for (auto &e : entries) {  // driver-loop: over the caller's entries (once)
-            v.items_.push_back(std::move(e.first));
-            v.items_.push_back(std::move(e.second));
-        }
-        return v;
-    }
-    /// A record (Python's result object, any object): its class name, then EVERY field in order (ABI 14, lane
-    /// adapters2; core-admission row 10: the record node `r<hex class>;<n>;`; the core applies the object rule).
-    static DigestValue record(std::string class_name, std::vector<std::pair<std::string, DigestValue>> fields) {
-        DigestValue v;
-        v.kind_ = Kind::record;
-        v.text_ = std::move(class_name);
-        for (auto &f : fields) {  // driver-loop: over the caller's fields (once)
-            v.items_.emplace_back(std::move(f.first));
-            v.items_.push_back(std::move(f.second));
-        }
-        return v;
-    }
-    /// A bool array: an Input of it (Input::bools: described as MOJOLEARN_DTYPE_BOOL, ABI 14), viewed; the node
-    /// `a<k>;` as every array's (WIRE_MOVE_CONTRACT.md A5).
-    static DigestValue bools(const Input &bools) {
-        DigestValue v;
-        v.kind_ = Kind::bool_array;
-        v.array_ = bools;
-        return v;
-    }
-    /// Any other value, by its type name (the core refuses it in Python's words when its walk reaches it).
-    static DigestValue other(std::string type_name) {
-        DigestValue v;
-        v.kind_ = Kind::other;
-        v.text_ = std::move(type_name);
-        return v;
-    }
-
-    Kind kind() const noexcept { return kind_; }
-    const Input &array() const noexcept { return array_; }
-
-private:
-    friend struct detail::DigestParts;
-    friend void detail::digest_node(const DigestValue &, detail::DigestParts &);
-
-    Kind kind_ = Kind::none;
-    bool flag_ = false;
-    double real_ = 0.0;
-    std::string text_;
-    std::vector<DigestValue> items_;  // a list's items; a dict's keys and values interleaved
-    Input array_;
-};
-
-namespace detail {
-
-/// The parts digest(value) lends to the C call (offer.filled_from): the value itself when it is ONE numeric array of
-/// float32 / float64 / int32 / int64 (`whole`, Python's own array path), else its structure text and the arrays inside it.
-struct DigestParts {
-    bool whole = false;
-    Input array;
-    std::string structure;
-    std::vector<Input> items;
-};
-
-inline void digest_hex(std::string &out, const unsigned char *p, std::size_t n) {
-    static const char digits[] = "0123456789abcdef";
-    for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the value's bytes (the structure text, once)
-        out += digits[p[k] >> 4];
-        out += digits[p[k] & 15];
-    }
-}
-
-/// THE ONE ENCODER of this adapter (core/runtime_digest_value.mojo's grammar, offer.DIGEST_STRUCTURE): one node per
-/// value, depth first; nothing computed, the value's structure only.
-inline void digest_node(const DigestValue &v, DigestParts &p) {
-    switch (v.kind_) {
-    case DigestValue::Kind::none: p.structure += 'N'; break;
-    case DigestValue::Kind::boolean: p.structure += v.flag_ ? 'T' : 'F'; break;
-    case DigestValue::Kind::integer: p.structure += 'i'; p.structure += v.text_; p.structure += ';'; break;
-    case DigestValue::Kind::real: {
-        std::uint64_t bits = 0;
-        std::memcpy(&bits, &v.real_, sizeof bits);
-        unsigned char be[8];
-        for (int k = 0; k < 8; ++k) be[k] = static_cast<unsigned char>(bits >> (56 - 8 * k));
-        p.structure += 'f';
-        digest_hex(p.structure, be, 8);
-        break;
-    }
-    case DigestValue::Kind::text:
-    case DigestValue::Kind::bytes:
-    case DigestValue::Kind::other:
-        p.structure += v.kind_ == DigestValue::Kind::text ? 's' : (v.kind_ == DigestValue::Kind::bytes ? 'b' : 'o');
-        digest_hex(p.structure, reinterpret_cast<const unsigned char *>(v.text_.data()), v.text_.size());
-        p.structure += ';';
-        break;
-    case DigestValue::Kind::list:
-        p.structure += 'l' + std::to_string(v.items_.size()) + ';';
-        for (const DigestValue &item : v.items_) digest_node(item, p);
-        break;
-    case DigestValue::Kind::dict:
-        p.structure += 'd' + std::to_string(v.items_.size() / 2) + ';';
-        for (const DigestValue &item : v.items_) digest_node(item, p);
-        break;
-    case DigestValue::Kind::array:
-        p.structure += 'a' + std::to_string(p.items.size()) + ';';
-        p.items.push_back(v.array_);
-        break;
-    case DigestValue::Kind::bool_array:  // ABI 14 (A5): `a<k>;`, the array described as MOJOLEARN_DTYPE_BOOL
-        p.structure += 'a' + std::to_string(p.items.size()) + ';';
-        p.items.push_back(v.array_);
-        break;
-    case DigestValue::Kind::record:  // ABI 14 (core-admission row 10): the record node and every (field, value) pair
-        p.structure += 'r';
-        digest_hex(p.structure, reinterpret_cast<const unsigned char *>(v.text_.data()), v.text_.size());
-        p.structure += ';' + std::to_string(v.items_.size() / 2) + ';';
-        for (const DigestValue &item : v.items_) digest_node(item, p);
-        break;
-    }
-}
-
-inline DigestParts digest_parts(const DigestValue &v) {
-    DigestParts p;
-    if (v.kind() == DigestValue::Kind::array) {
-        const std::int64_t d = v.array().dtype();
-        if (d == MOJOLEARN_DTYPE_F32 || d == MOJOLEARN_DTYPE_F64 || d == MOJOLEARN_DTYPE_I32 || d == MOJOLEARN_DTYPE_I64) {
-            p.whole = true;
-            p.array = v.array();
-            return p;
-        }
-    }
-    digest_node(v, p);
-    return p;
-}
-
-} // namespace detail
 
 /// A search's param_grid (or param_distributions): a list of dicts, each a list of (parameter, candidate values).
 using GridDict = std::vector<std::pair<std::string, std::vector<Value>>>;
 using Grid = std::vector<GridDict>;
 
-/// A grid as the ONE nested value a search's param_grid takes (ABI 14, lane adapters2; core-params row 18: a dict of
-/// candidate lists, or a list of such dicts; the core checks it in scikit-learn's words). Layout only.
+/// A grid as the ONE nested value a search's param_grid takes (ABI 14, lane adapters2; core-params row 18): the list of
+/// dicts as given (lane adapters-thin, row 34: a list of one dict is sent as that list; the core reads it as the dict
+/// and checks it in scikit-learn's words). Layout only.
 inline Value grid_value(const Grid &grid) {
     std::vector<Value> dicts;
     dicts.reserve(grid.size());
@@ -2013,7 +1940,7 @@ inline Value grid_value(const Grid &grid) {
         for (const auto &e : d) entries.emplace_back(e.first, Value::list(e.second));
         dicts.push_back(Value::map(entries));
     }
-    return dicts.size() == 1 ? dicts[0] : Value::list(dicts);
+    return Value::list(dicts);
 }
 
 namespace detail {
@@ -2037,18 +1964,11 @@ inline std::string f32_lent_key(const std::string &key) { return "\x1e" + key; }
 
 /// The named values of one call as the C API takes them (keys, kinds, numbers, integers, texts, tuples, handles): one
 /// entry per value, with every string and number list BORROWED from the Values (which outlive the call). A pack made
-/// to LEND (a constructor's, set_params') or-s MOJOLEARN_VALUE_LENT into the kind of every ARRAY and INTEGERS value and
-/// keeps a share of its buffer (lent()), which the model then holds: the core may keep the pointer for the state's life.
+/// to LEND (a constructor's, set_params') or-s MOJOLEARN_VALUE_LENT into the kind of EVERY ARRAY value (lane
+/// adapters-thin, row 9: whatever its size or param; the core alone decides view or copy) and keeps a share of its
+/// buffer (lent()), which the model then holds: the core may keep the pointer for the state's life.
 class Pack {
 public:
-    /// The fewest elements of an ARRAY the core VIEWS when it is lent (capi/mojolearn_core.h MOJOLEARN_LENT_MIN_ELEMENTS,
-    /// lane LENT; core/member_lent.mojo LENT_MIN_ELEMENTS): a smaller one is copied by the core and not lent here.
-#ifdef MOJOLEARN_LENT_MIN_ELEMENTS
-    static constexpr std::int64_t lent_min_elements = MOJOLEARN_LENT_MIN_ELEMENTS;
-#else
-    static constexpr std::int64_t lent_min_elements = 64;
-#endif
-
     explicit Pack(bool lend = false) noexcept : lend_(lend) {}
 
     void reserve(std::size_t n) {
@@ -2061,10 +1981,7 @@ public:
         handles_.reserve(n);
     }
 
-    /// `always_lend` (lane adapt2, wire-gen2 A10.4: a construction param the manifest marks "lent", schema "keep": false):
-    /// an ARRAY given to a lending pack is lent at ANY size (the core keeps the view, never a copy, and drops it from the
-    /// record), not only from lent_min_elements.
-    void add(const char *key, const Value &v, bool always_lend = false) {
+    void add(const char *key, const Value &v) {
         keys_.push_back(key);
         std::int64_t kind = v.kind_;
         numbers_.push_back(v.number_);
@@ -2074,8 +1991,8 @@ public:
         // the C type of `tuples` is double**, the words are read as int64 by the core); an ARRAY's at its shared doubles
         if (v.kind_ == (MOJOLEARN_VALUE_ARRAY | MOJOLEARN_VALUE_STRIDED) && v.f32_) {
             // lane forms-a (ABI 15, Value::float32): tuples[i] is one mojolearn_strided over the shared float32 buffer
-            // (row-major; a vector rank 1), held by this pack for the call; a lending pack LENDS it from
-            // lent_min_elements (or a "lent" param at any size) and keeps a share of the buffer for the model
+            // (row-major; a vector rank 1), held by this pack for the call; a lending pack LENDS it (the core decides
+            // view or copy) and keeps a share of the buffer for the model
             auto d = std::make_shared<mojolearn_strided>();
             *d = mojolearn_strided{};
             const std::int64_t n = static_cast<std::int64_t>(v.f32_->size());
@@ -2096,13 +2013,11 @@ public:
             }
             tuples_.push_back(reinterpret_cast<const double *>(d.get()));
             descs_.push_back(std::move(d));
-            if (lend_ && (always_lend || n >= lent_min_elements)) {
+            if (lend_) {
                 kind |= MOJOLEARN_VALUE_LENT;
                 lent_.emplace_back(f32_lent_key(key), std::shared_ptr<const void>(v.f32_));
             }
-        } else if (v.kind_ == MOJOLEARN_VALUE_INTEGERS || v.kind_ == MOJOLEARN_VALUE_DATETIMES ||
-                   v.kind_ == MOJOLEARN_VALUE_FOLD_PAIRS) {
-            // (lane forms-a: a FOLD_PAIRS value's folds words, laid out as INTEGERS)
+        } else if (v.kind_ == MOJOLEARN_VALUE_INTEGERS || v.kind_ == MOJOLEARN_VALUE_DATETIMES) {
             // (DATETIMES, ABI 11: laid out as INTEGERS, its int64 nanoseconds.) Never lent: the core converts an
             // INTEGERS / DATETIMES value into its own int64 copy (wiring-contracts "## LENT" (1)), so no flag and no
             // buffer kept
@@ -2113,10 +2028,9 @@ public:
             }
         } else if (v.kind_ == MOJOLEARN_VALUE_ARRAY) {
             // the ARRAY's shared buffer IS contiguous row-major float64 (Value::array takes a row-major vector, or
-            // copies a Matrix<double> row-major once), so it is lent as it is; the core views it only from
-            // lent_min_elements elements (below that it copies, and nothing needs keeping)
+            // copies a Matrix<double> row-major once), so it is lent as it is, every size (the core views or copies)
             tuples_.push_back(v.array_ && !v.array_->empty() ? v.array_->data() : nullptr);
-            if (lend_ && v.array_ && (always_lend || static_cast<std::int64_t>(v.array_->size()) >= lent_min_elements)) {
+            if (lend_ && v.array_) {
                 kind |= MOJOLEARN_VALUE_LENT;
                 lent_.emplace_back(key, std::shared_ptr<const void>(v.array_));
             }
@@ -2218,64 +2132,6 @@ struct ResultGuard {
 
 } // namespace detail
 
-/// A split method's answer (lane adapter-split-key: the manifest's "split_by_attribute", tools/ops/adapter_templates/plan.py
-/// SPLIT rule; MultiOutputClassifier's and a multi-output k-NN classifier's predict_proba_outputs): ONE column-major
-/// buffer of rows x (k_1 + ... + k_t) elements the core wrote (MOJOLEARN_LAYOUT_COLUMN_MAJOR in the dst dtype word,
-/// capi/mojolearn_core.h "WHAT THE CORE CONVERTS": the core writes it once), and one (rows, k_j) column-major view of
-/// it per output (output j's columns are contiguous there), k_j the core's per-output counts. A one-output fit has
-/// one part, the whole answer. Move-only; the views point into the buffer it owns and stay valid while it lives.
-template <class T>
-class PerOutput {
-public:
-    PerOutput() = default;
-    PerOutput(std::int64_t rows, std::int64_t cols)
-        : rows_(rows), cols_(cols),
-          data_(detail::checked_count(rows, cols) > 0 ? new T[static_cast<std::size_t>(rows * cols)] : nullptr) {}
-    PerOutput(PerOutput &&) noexcept = default;
-    PerOutput &operator=(PerOutput &&) noexcept = default;
-    PerOutput(const PerOutput &) = delete;
-    PerOutput &operator=(const PerOutput &) = delete;
-
-    /// The number of outputs.
-    std::size_t size() const noexcept { return parts_.size(); }
-    /// Output j's (rows, k_j) column-major view.
-    const MatrixView<const T> &operator[](std::size_t j) const { return parts_.at(j); }
-    typename std::vector<MatrixView<const T>>::const_iterator begin() const noexcept { return parts_.begin(); }
-    typename std::vector<MatrixView<const T>>::const_iterator end() const noexcept { return parts_.end(); }
-    /// The whole answer, rows x (sum k_j), column-major.
-    MatrixView<const T> whole() const { return MatrixView<const T>(data_.get(), rows_, cols_, Layout::column_major); }
-    /// The buffer the core writes (column-major rows x cols).
-    T *data() noexcept { return data_.get(); }
-
-    /// Cuts the buffer by the core's counts (offsets only); refused in words when they do not cover its columns
-    /// (tools/ops/adapter_templates/plan.py SPLIT_COVER_TEXT).
-    void cut(const std::vector<std::int64_t> &counts, const char *attribute) {
-        std::int64_t total = 0;
-        bool sound = true;
-        for (std::int64_t k : counts) {  // (the offsets' end)
-            sound = sound && k >= 0;
-            total += k;
-        }
-        if (!sound || total != cols_) {
-            throw Error(std::string("RuntimeError: mojolearn: the per-output counts of ") + attribute + " cover " +
-                        std::to_string(total) + " of the answer's " + std::to_string(cols_) + " columns");
-        }
-        std::int64_t at = 0;
-        parts_.clear();
-        parts_.reserve(counts.size());
-        for (std::int64_t k : counts) {  // (one view per output)
-            parts_.emplace_back(data_.get() + at * rows_, rows_, k, Layout::column_major);
-            at += k;
-        }
-    }
-
-private:
-    std::int64_t rows_ = 0;
-    std::int64_t cols_ = 0;
-    std::unique_ptr<T[]> data_;
-    std::vector<MatrixView<const T>> parts_;
-};
-
 // ---- outputs of any rank, by name: a function's, a method's RESULT ------------------------------------------------
 
 /// An owning array of any rank (0 .. 8) in the element type the core gave it (MOJOLEARN_DTYPE_*), row-major: a
@@ -2334,6 +2190,30 @@ private:
     std::unique_ptr<unsigned char[]> bytes_;
 };
 
+class Outputs;
+
+/// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
+/// split_window): Python's generator, as C++ walks it: next() asks the core for the next window of at most `chunk`
+/// splits (one window call) and answers its outputs (the "train" / "test" lists, nested); false past the last split.
+/// The total is the core's (one count call, made when the Windows is made). Nothing is computed here.
+class Windows {
+public:
+    Windows(std::function<Outputs(std::int64_t start, std::int64_t count)> window, std::int64_t total,
+            std::int64_t chunk)
+        : window_(std::move(window)), total_(total), chunk_(chunk > 0 ? chunk : 1) {}
+
+    /// The next window's outputs into `out`; false (and `out` untouched) past the last split.
+    bool next(Outputs &out);
+    /// The number of splits in all (the core's count).
+    std::int64_t total() const noexcept { return total_; }
+
+private:
+    std::function<Outputs(std::int64_t, std::int64_t)> window_;
+    std::int64_t total_ = 0;
+    std::int64_t chunk_ = 1;
+    std::int64_t start_ = 0;
+};
+
 /// A warning a fit or a RESULT left, as Python raises it: its category (MOJOLEARN_NOTICE_CATEGORY_*) and its text.
 struct Warning {
     std::int64_t category = 0;
@@ -2371,14 +2251,15 @@ class Outputs;
 namespace detail {
 class FunctionTable;
 struct Adopted;
+struct NestedBuild;
 inline Outputs read_result(std::int64_t handle);
 } // namespace detail
 
 /// The outputs of one call, by name: a function's visible outputs, or a method's (several outputs, data-sized ones
 /// kept in a RESULT, text ones): numbers, arrays of any rank and texts. An output absent for the call's values is not
 /// present (present false; a number reads NaN). Every field the call's RESULT kept is here once, read once: a visible
-/// output by its name, and the fields of no visible output after them (an ARRAY LIST's per-item outputs
-/// "<list>_<output>_<i>", an entry's own fields). A field of state handles (MOJOLEARN_DTYPE_ESTIMATOR: a function
+/// output by its name (a nested one, "<output>.<i>" fields, as one entry with its `tree`: nested(name)), and the
+/// fields of no visible output after them. A field of state handles (MOJOLEARN_DTYPE_ESTIMATOR: a function
 /// returning an estimator) holds NEW states owned here until take_models() makes them models (else freed with the
 /// Outputs). warnings(): the RESULT's warnings (mojolearn_result_notice), also given to the warning handler once.
 /// lane wire-gen2 (C60 "output" "same" / "csr"): a method's answer for a SparseMatrix X, in CSR form. When
@@ -2396,9 +2277,12 @@ struct SparseResult {
     std::vector<Warning> warnings;
 };
 
-/// lane forms-a (plan.container_of): one item of a container output (Python's int, float or bool, by the plan's item
-/// types).
+/// lane forms-a: one item of a FUNCTION output's container (Python's int, float or bool, by the plan's item types).
+/// Kept this wave (contract K3 (c): a container on a function output stays the flat field the core writes; its rows
+/// form is open decision 5), read by FunctionTable's forms.
 using Item = std::variant<std::int64_t, double, bool>;
+
+class NestedValue;
 
 class Outputs {
 public:
@@ -2406,7 +2290,7 @@ public:
         std::string name;
         std::int64_t kind = MOJOLEARN_OUTPUT_KIND_SCALAR;  // MOJOLEARN_OUTPUT_KIND_*
         bool present = false;
-        double number = std::numeric_limits<double>::quiet_NaN();  // a number; a one-element numeric array's value too
+        double number = std::numeric_limits<double>::quiet_NaN();  // a number (a rank-0 field's value)
         AnyArray array;
         std::vector<std::string> texts;  // a TEXT output (get_feature_names_out's names): its values
         // adapters3 (wire6 W6-3): a TEXT output the core declares of rank 0 (Sequential.layers' layer name) is ONE
@@ -2418,12 +2302,14 @@ public:
         // adapters4 (genfix4 G4-1, the manifest's "fields_by_key": read_h5ad's elements): one entry per key, named by
         // the key, each in its own dtype and rank (every RESULT field no other output names), in the RESULT's order
         std::vector<Entry> fields;
-        // lane forms-a (plan.container_of): Python's tuple / list of the output's items in their types (`items`), or
-        // one tuple per row (`rows`); a flat output cut into its per-item arrays by its lengths output (`parts`: the
-        // lengths output is then not among the outputs). `array` keeps the flat read.
+        // lane adapters-thin (THE CORE FORMS, rows 1, 2, 10, 20): a NESTED output (its fields "<name>.<...>" nested by
+        // the RESULT's "@nesting": a split function output, a list output, a nested_result method's dict of dicts):
+        // the value the one nested reader built (detail::read_result), else null
+        std::shared_ptr<const NestedValue> tree;
+        // lane forms-a (contract K3 (c), kept this wave): a function output's container items in their types
+        // (`items`), or one tuple per row (`rows`); `array` keeps the flat read
         std::vector<Item> items;
         std::vector<std::vector<Item>> rows;
-        std::vector<AnyArray> parts;
         // lane forms-a round 2: a flag output as a bool (plan bool_outputs); `given`: the handle answered is the one the
         // caller gave as this parameter (its own model: nothing new owned, `states` empty)
         std::optional<bool> flag;
@@ -2440,13 +2326,12 @@ public:
         throw Error("KeyError: mojolearn: no output '" + std::string(name) + "'");
     }
 
-    /// A NESTED output (a method whose Python result is a dict of dicts, the manifest's "nested_result": "__"): Python's
-    /// result[outer][inner], the field "outer__inner".
-    const Entry &at(std::string_view outer, std::string_view inner) const {
-        std::string key;
-        key.reserve(outer.size() + inner.size() + 2);
-        key.append(outer).append("__").append(inner);
-        return at(std::string_view(key));
+    /// A NESTED output by its name (lane adapters-thin: a list of arrays, a split output's parts, a dict of dicts:
+    /// nested(name)["inner"]), as the core nested it; an output that is not nested is refused in words.
+    const NestedValue &nested(std::string_view name) const {
+        const Entry &e = at(name);
+        if (!e.tree) throw Error("TypeError: mojolearn: the output '" + std::string(name) + "' is not a nested value");
+        return *e.tree;
     }
 
     double scalar(std::string_view name) const { return at(name).number; }
@@ -2457,10 +2342,11 @@ public:
     const std::string &text(std::string_view name) const { return at(name).text; }
     /// The fields of a fields-by-key output, one per key (adapters4, genfix4 G4-1: read_h5ad's elements).
     const std::vector<Entry> &fields(std::string_view name) const { return at(name).fields; }
-    /// lane forms-a: an output's container items, its rows, its per-item parts (see Entry).
+    /// A function output's container items, its rows (see Entry; contract K3 (c)).
     const std::vector<Item> &items(std::string_view name) const { return at(name).items; }
     const std::vector<std::vector<Item>> &rows(std::string_view name) const { return at(name).rows; }
-    const std::vector<AnyArray> &parts(std::string_view name) const { return at(name).parts; }
+    /// An output as a nested value, moved out: its `tree` when the core nested it, else the field itself (one field).
+    NestedValue take_nested(std::string_view name);
     /// The entry named `name`, or nullptr (lane forms-a: a record's part that may be absent).
     const Entry *find(std::string_view name) const noexcept {
         for (const Entry &e : entries_) {
@@ -2487,13 +2373,65 @@ private:
     std::vector<Warning> warnings_;
 };
 
+/// THE NESTED ANSWER (lane adapters-thin, THE CORE FORMS: capi/mojolearn_core.h mojolearn_result_form and the
+/// "@nesting" grammar of core/result_store.mojo): a value the core answers nested, as the core nested it, read by the
+/// one nested reader (detail::read_nested): None; one field (a number, a text, an array: `entry()`); a mapping of
+/// values by name (FIELDS: dotted names nested; a digit key stays its text); a list or tuple of values (a list form's
+/// arrays, a split output's parts, a container attribute's items in their stated types, its rows); a sparse matrix
+/// (CSR). Nothing is decided here: the core wrote each item in its type, the rows' width and the CSR's shape.
+/// Immutable; copies share the read.
+class NestedValue {
+public:
+    enum class Form { none, value, mapping, list, tuple, csr };
+
+    NestedValue() noexcept = default;
+
+    Form form() const noexcept { return form_; }
+    bool is_none() const noexcept { return form_ == Form::none; }
+
+    /// One field (Form::value): its array, its number (rank 0), its text(s) (Outputs::Entry).
+    const Outputs::Entry &entry() const {
+        if (form_ != Form::value || !leaf_) throw Error("TypeError: mojolearn: this nested value is not one field");
+        return *leaf_;
+    }
+    double number() const { return entry().number; }
+    const AnyArray &array() const { return entry().array; }
+    const std::string &text() const { return entry().text; }
+
+    /// A mapping's, list's or tuple's items (a mapping in the RESULT's order, with its keys).
+    std::size_t size() const noexcept { return items_.size(); }
+    const NestedValue &operator[](std::size_t k) const { return items_.at(k); }
+    const std::string &key(std::size_t k) const { return keys_.at(k); }
+    typename std::vector<NestedValue>::const_iterator begin() const noexcept { return items_.begin(); }
+    typename std::vector<NestedValue>::const_iterator end() const noexcept { return items_.end(); }
+    /// A mapping's item by its key.
+    const NestedValue &at(std::string_view key) const {
+        for (std::size_t k = 0; k < keys_.size(); ++k) {  // driver-loop: over one mapping's few keys
+            if (keys_[k] == key) return items_[k];
+        }
+        throw Error("KeyError: mojolearn: no item '" + std::string(key) + "'");
+    }
+
+    /// A sparse matrix (Form::csr): data, indices, indptr in the core's dtypes, its shape.
+    const SparseResult &sparse() const {
+        if (form_ != Form::csr || !csr_) throw Error("TypeError: mojolearn: this nested value is not a sparse matrix");
+        return *csr_;
+    }
+
+private:
+    friend struct detail::NestedBuild;
+
+    Form form_ = Form::none;
+    std::shared_ptr<const Outputs::Entry> leaf_;
+    std::vector<std::string> keys_;
+    std::vector<NestedValue> items_;
+    std::shared_ptr<const SparseResult> csr_;
+};
+
 namespace detail {
 
-// ---- the wave-4 forms (lane forms-a, 2026-12-08): each decided once in the plan layer (plan.container_of), rendered
-// here from the same plan entries the Python, Julia and R runtimes read. Element by element in the stated type, nothing
-// computed. Cost: one pass over one read's elements (per accessor call, as Python's per read).
-
-/// An array's elements as double, one pass (float32 / float64 / int32 / int64; empty for another dtype).
+/// An array's elements as double, one pass (float32 / float64 / int32 / int64; empty for another dtype): a handle
+/// output's words (FunctionTable's K8 forms, below).
 inline std::vector<double> reals_of(const AnyArray &a) {
     switch (a.dtype()) {
     case MOJOLEARN_DTYPE_F32: return std::vector<double>(a.data<float>(), a.data<float>() + a.size());
@@ -2504,8 +2442,8 @@ inline std::vector<double> reals_of(const AnyArray &a) {
     }
 }
 
-/// An admit method's one data output in its container (Session.shape a tuple of ints, learning_rates a list of
-/// floats): its elements as T, empty when absent.
+/// An admit method's one data output in its container (plan output "container_form", the adapter's wrap this wave:
+/// Session.shape a tuple of ints, learning_rates a list of floats): its elements as T, empty when absent.
 template <class T>
 std::vector<T> output_items(const Outputs &outputs, std::string_view name) {
     const Outputs::Entry *e = outputs.find(name);
@@ -2517,23 +2455,210 @@ std::vector<T> output_items(const Outputs &outputs, std::string_view name) {
     return out;
 }
 
-/// The tuple of `Tuple`'s types from the doubles at `v` (a tuple attribute's items; an int item cast from its count).
-template <class Tuple, std::size_t... K>
-Tuple tuple_at(const double *v, std::index_sequence<K...>) {
-    return Tuple(static_cast<std::tuple_element_t<K, Tuple>>(v[K])...);
+/// THE NESTING of one RESULT (its "@nesting" / "@nesting_forms" / "@nesting_counts" fields, read by name once): the
+/// paths whose form is not a mapping, each with its form (MOJOLEARN_NESTING_LIST / _TUPLE) and count.
+struct Nesting {
+    std::vector<std::string> paths;
+    std::vector<std::int64_t> forms;
+    std::vector<std::int64_t> counts;
+
+    /// The form of `path` (0: a mapping or an array, the default) and its count.
+    std::int64_t form_of(const std::string &path, std::int64_t *count) const {
+        for (std::size_t k = 0; k < paths.size(); ++k) {  // driver-loop: over the RESULT's few nested paths
+            if (paths[k] == path) {
+                *count = k < counts.size() ? counts[k] : 0;
+                return k < forms.size() ? forms[k] : 0;
+            }
+        }
+        *count = 0;
+        return 0;
+    }
+};
+
+/// THE ONE NESTED READER's builder: the RESULT's public fields (already read, each once: read_result) placed by their
+/// dotted names into the tree the grammar describes, moved, never copied (a listed rank-1 leaf becomes its elements as
+/// a list / tuple of numbers, the grammar's leaf rule: a copy of a few words).
+struct NestedBuild {
+    struct Node {
+        std::string key;
+        bool is_leaf = false;
+        std::shared_ptr<Outputs::Entry> leaf;
+        std::vector<Node> children;
+    };
+
+    static Node &child(Node &at, std::string_view key) {
+        for (Node &c : at.children) {  // driver-loop: over one container's few items
+            if (c.key == key) return c;
+        }
+        at.children.emplace_back();
+        at.children.back().key = std::string(key);
+        return at.children.back();
+    }
+
+    /// Every field placed by its path (segments joined by '.').
+    static Node place(std::vector<Outputs::Entry> &entries) {
+        Node root;
+        for (Outputs::Entry &e : entries) {  // driver-loop: over the RESULT's fields (once per read)
+            Node *at = &root;
+            std::string_view rest(e.name);
+            while (true) {
+                const std::size_t dot = rest.find('.');
+                at = &child(*at, rest.substr(0, dot));
+                if (dot == std::string_view::npos) break;
+                rest = rest.substr(dot + 1);
+            }
+            at->is_leaf = true;
+            at->leaf = std::make_shared<Outputs::Entry>(std::move(e));
+        }
+        return root;
+    }
+
+    static NestedValue leaf_value(std::shared_ptr<Outputs::Entry> e) {
+        NestedValue v;
+        v.form_ = e->present ? NestedValue::Form::value : NestedValue::Form::none;
+        v.leaf_ = std::move(e);
+        return v;
+    }
+
+    static NestedValue csr_value(std::shared_ptr<const SparseResult> csr) {
+        NestedValue v;
+        v.form_ = NestedValue::Form::csr;
+        v.csr_ = std::move(csr);
+        return v;
+    }
+
+    /// One element of a listed rank-1 leaf as a rank-0 field of its dtype.
+    static NestedValue element(const Outputs::Entry &e, std::int64_t k) {
+        auto one = std::make_shared<Outputs::Entry>();
+        one->name = e.name + "." + std::to_string(k);
+        one->kind = e.kind;
+        one->present = true;
+        const std::int64_t size = element_size(e.array.dtype());
+        one->array = AnyArray(e.array.dtype(), 0, nullptr);
+        if (size > 0) std::memcpy(one->array.raw(), static_cast<const unsigned char *>(e.array.raw()) + k * size,
+                                  static_cast<std::size_t>(size));
+        const std::vector<double> w = reals_of(one->array);
+        if (!w.empty()) one->number = w[0];
+        return leaf_value(std::move(one));
+    }
+
+    static NestedValue build(Node &node, const std::string &path, const Nesting &nesting) {
+        std::int64_t count = 0;
+        const std::int64_t form = nesting.form_of(path, &count);
+        NestedValue v;
+        if (node.is_leaf && node.children.empty()) {
+            if ((form == MOJOLEARN_NESTING_LIST || form == MOJOLEARN_NESTING_TUPLE) && node.leaf->present &&
+                node.leaf->array.rank() == 1) {
+                v.form_ = form == MOJOLEARN_NESTING_LIST ? NestedValue::Form::list : NestedValue::Form::tuple;
+                const std::int64_t n = node.leaf->array.size();
+                for (std::int64_t k = 0; k < n; ++k) {  // driver-loop: over one listed leaf's few elements
+                    v.keys_.push_back(std::to_string(k));
+                    v.items_.push_back(element(*node.leaf, k));
+                }
+                return v;
+            }
+            return leaf_value(std::move(node.leaf));
+        }
+        if (form == MOJOLEARN_NESTING_LIST || form == MOJOLEARN_NESTING_TUPLE) {
+            // a list / tuple: its items 0 .. count-1 in order (an item with no field: an empty mapping)
+            v.form_ = form == MOJOLEARN_NESTING_LIST ? NestedValue::Form::list : NestedValue::Form::tuple;
+            v.items_.reserve(static_cast<std::size_t>(count < 0 ? 0 : count));
+            for (std::int64_t k = 0; k < count; ++k) {  // driver-loop: over one container's items
+                const std::string key = std::to_string(k);
+                Node *found = nullptr;
+                for (Node &c : node.children) {
+                    if (c.key == key) found = &c;
+                }
+                v.keys_.push_back(key);
+                if (found == nullptr) {
+                    NestedValue empty;
+                    empty.form_ = NestedValue::Form::mapping;
+                    v.items_.push_back(std::move(empty));
+                } else {
+                    v.items_.push_back(build(*found, path.empty() ? key : path + "." + key, nesting));
+                }
+            }
+            return v;
+        }
+        v.form_ = NestedValue::Form::mapping;
+        v.items_.reserve(node.children.size());
+        for (Node &c : node.children) {  // driver-loop: over one mapping's keys
+            v.keys_.push_back(c.key);
+            v.items_.push_back(build(c, path.empty() ? c.key : path + "." + c.key, nesting));
+        }
+        return v;
+    }
+};
+
+} // namespace detail
+
+inline NestedValue Outputs::take_nested(std::string_view name) {
+    for (Entry &e : entries_) {  // driver-loop: over the call's few outputs
+        if (e.name != name) continue;
+        if (e.tree) return *e.tree;
+        return detail::NestedBuild::leaf_value(std::make_shared<Entry>(std::move(e)));
+    }
+    throw Error("KeyError: mojolearn: no output '" + std::string(name) + "'");
 }
 
-/// Python's dict(zip(keys, values)) as a std::map (plan "dict", "keys_from": CauseSpecificCoxFitter.fitters_ by
-/// causes_): the two reads, one value per key.
-template <class K, class V>
-std::map<K, V> dict_of(std::vector<K> keys, std::vector<V> values) {
-    if (keys.size() != values.size()) {
-        throw Error("RuntimeError: mojolearn: a dict of " + std::to_string(keys.size()) + " keys and " +
-                    std::to_string(values.size()) + " values");
+inline bool Windows::next(Outputs &out) {
+    if (start_ >= total_) return false;
+    out = window_(start_, chunk_);
+    start_ += chunk_;
+    return true;
+}
+
+namespace detail {
+
+/// The one count an output holds (a number, or its array's one element): an iterated answer's total.
+inline std::int64_t count_of(const Outputs &outputs, std::string_view name) {
+    const Outputs::Entry &e = outputs.at(name);
+    if (e.number == e.number) return static_cast<std::int64_t>(e.number);  // (not NaN)
+    const std::vector<double> w = reals_of(e.array);
+    return w.empty() ? 0 : static_cast<std::int64_t>(w[0]);
+}
+
+/// A TEXT field read by name (its NUL-ended values), or empty when the RESULT has no such field.
+inline std::vector<std::string> result_texts(std::int64_t handle, const char *name) {
+    std::int64_t rows = 0, cols = 0, dtype = 0;
+    if (mojolearn_result_get(handle, name, nullptr, 0, -1, &rows, &cols, &dtype) != 0 || dtype != MOJOLEARN_DTYPE_TEXT) {
+        return {};
     }
-    std::map<K, V> out;
-    for (std::size_t k = 0; k < keys.size(); ++k) out.emplace(std::move(keys[k]), std::move(values[k]));
+    std::string raw(static_cast<std::size_t>(cols > 0 ? cols : 0), '\0');
+    if (cols > 0) check(mojolearn_result_get(handle, name, &raw[0], cols, -1, &rows, &cols, &dtype), "result_get");
+    std::vector<std::string> out;
+    std::size_t start = 0;
+    while (start < raw.size()) {  // driver-loop: over the field's few texts
+        std::size_t end = raw.find('\0', start);
+        if (end == std::string::npos) end = raw.size();
+        out.emplace_back(raw, start, end - start);
+        start = end + 1;
+    }
+    // a rank-0 TEXT of "" is one empty path (the root)
+    if (out.empty() && rows > 0) out.emplace_back();
     return out;
+}
+
+/// An int64 field read by name, or empty.
+inline std::vector<std::int64_t> result_words(std::int64_t handle, const char *name) {
+    std::int64_t rows = 0, cols = 0, dtype = 0;
+    if (mojolearn_result_get(handle, name, nullptr, 0, -1, &rows, &cols, &dtype) != 0) return {};
+    std::vector<std::int64_t> out(static_cast<std::size_t>(checked_count(rows, cols == 0 ? 1 : cols)));
+    if (!out.empty()) {
+        check(mojolearn_result_get(handle, name, out.data(), static_cast<std::int64_t>(out.size() * 8),
+                                   MOJOLEARN_DTYPE_I64, &rows, &cols, &dtype),
+              "result_get");
+    }
+    return out;
+}
+
+/// The RESULT's nesting (mojolearn_result_form's form[2] 1: its three fields read by name, once).
+inline Nesting read_nesting(std::int64_t handle) {
+    Nesting n;
+    n.paths = result_texts(handle, "@nesting");
+    n.forms = result_words(handle, "@nesting_forms");
+    n.counts = result_words(handle, "@nesting_counts");
+    return n;
 }
 
 /// THE RECORD SENT AS ITS PARTS (parity-large-a W-b; the manifest's "part_of"): part `name` of a record given as a
@@ -2549,26 +2674,26 @@ inline Input record_part(const Outputs &record, std::string_view name) {
     return Input::raw(e->array.raw(), e->array.dtype(), e->array.rank(), shape.data());
 }
 
-/// One function output's presented form (generated from plan.container_of): its container's item types ("int",
-/// "float", "bool", comma-joined), one tuple per row (`width` items, 0: the read's columns, a vector's pairs), or (`by`
-/// non-empty) cut by the lengths output named so (less `minus` each), which then leaves the outputs.
-/// Round 2 (lane wiring-core's function output keys): `ends` 1 `by` holds each item's END (split_ends), 2 a leading 0
-/// then each END (CSR offsets); `boolean` a flag (bool_outputs: Entry::flag); `family` the output of each state
-/// handle's family (state_family: Entry::states, take_models; that output leaves); `handle` one handle of family
-/// `handle_family` (Entry::states), the caller's own model when it is the one given as `given` (Entry::given).
+/// One function output's form the adapter still applies this wave (the core side is not in this wave): a container
+/// (contract K3 (c): its item types "int", "float", "bool" comma-joined in `items`; one tuple per row when `rows`,
+/// `width` items each, 0: the read's columns, a vector's pairs); `boolean` a flag (K8 row 32, bool_outputs:
+/// Entry::flag); `family` the output of each state handle's family (K8 rows 16, 17, state_family: Entry::states,
+/// take_models; that output leaves); `handle` one handle of family `handle_family` (Entry::states), the caller's own
+/// model when it is the one given as `given` (Entry::given). lane adapters-thin (contract K3 (a), (b): the split by a
+/// sizes output and a list output are the core's): `nested` an output the core answers nested in the RESULT (no dst;
+/// Outputs::nested); `sizes` the output another is cut by, which the core uses and leaves (no dst; not offered).
 struct OutputForm {
     const char *name;
-    const char *items;
-    bool rows;
-    std::int64_t width;
-    const char *by;
-    std::int64_t minus;
-    std::int64_t ends = 0;
+    const char *items = "";
+    bool rows = false;
+    std::int64_t width = 0;
     bool boolean = false;
     const char *family = "";
     bool handle = false;
     std::int64_t handle_family = 0;
     const char *given = "";
+    bool nested = false;
+    bool sizes = false;
 };
 
 /// THE CLASS OF A STATE (ABI 11, mojolearn_estimator_class): the Python class name the core keeps for a state it made
@@ -2661,21 +2786,95 @@ inline void read_result_notices(std::int64_t handle, std::vector<Warning> &into)
     }
 }
 
-/// Every field of a RESULT handle (mojolearn_result_count / _name / _shape / _get), in the result's order: its rank
-/// and extents, then ONE copy in its own dtype (dst_dtype -1); a TEXT field (capi/mojolearn_core.h ABI 10 decision (a):
-/// *rows values, *cols bytes) split at its NULs; a NONE field (Python's None) not present; an ESTIMATOR field's NEW
-/// states owned at once (each handle's class and member family read, a detail::Adopted that frees it unless a model
-/// takes it: Outputs::take_models); the RESULT's warnings (mojolearn_result_notice) into warnings(), their two fields
-/// ("notices", "notice_categories") not repeated as outputs. A handle of 0 is no result: no fields. The caller holds
-/// the lock of the call that made it (a result may also be read from any thread: capi/mojolearn_core.h "RESULT
-/// HANDLES"); nothing here takes the runtime's lock (the class and describe reads take none). Once per call: a few C
-/// calls per field, nothing per element.
+/// Every PUBLIC field of a RESULT handle (mojolearn_result_count / _name / _shape / _get: the core lists no '@' form
+/// field and no notices; lane adapters-thin, rows 13-15), in the result's order: its rank and extents, then ONE copy
+/// in its own dtype (dst_dtype -1); a TEXT field (capi/mojolearn_core.h ABI 10 decision (a): *rows values, *cols
+/// bytes) split at its NULs; a NONE field (Python's None) not present; a rank-0 field's number; an ESTIMATOR field's
+/// NEW states owned at once (each handle's class and member family read, a detail::Adopted that frees it unless a model
+/// takes it: Outputs::take_models); the RESULT's warnings (mojolearn_result_notice) into warnings(). A NESTED RESULT
+/// (mojolearn_result_form's form[2]: it holds "@nesting") has its dotted fields nested by the grammar: each top-level
+/// name whose fields are nested is ONE entry of that name with its `tree` (Outputs::nested). A handle of 0 is no
+/// result: no fields. The caller holds the lock of the call that made it (a result may also be read from any thread:
+/// capi/mojolearn_core.h "RESULT HANDLES"); nothing here takes the runtime's lock (the class and describe reads take
+/// none). Once per call: a few C calls per field, nothing per element.
+inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t count);
+
 inline Outputs read_result(std::int64_t handle) {
     Outputs out;
     if (handle == 0) return out;
-    std::int64_t count = 0;
-    check(mojolearn_result_count(handle, &count), "result_count");
-    out.entries_.reserve(static_cast<std::size_t>(count < 0 ? 0 : count));
+    std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
+    check(mojolearn_result_form(handle, form), "result_form");
+    out.entries_ = read_fields(handle, form[1]);
+    // (the grammar: a dotted name is a path, its prefixes mappings unless "@nesting" says otherwise)
+    bool dotted = form[2] != 0;
+    for (const Outputs::Entry &e : out.entries_) dotted = dotted || e.name.find('.') != std::string::npos;
+    if (dotted) {
+        // the dotted fields placed by their paths; each top-level item stays an entry (a leaf as read, a container as
+        // one entry holding its nested value)
+        const Nesting nesting = form[2] != 0 ? read_nesting(handle) : Nesting();
+        NestedBuild::Node root = NestedBuild::place(out.entries_);
+        out.entries_.clear();
+        out.entries_.reserve(root.children.size());
+        for (NestedBuild::Node &c : root.children) {  // driver-loop: over the RESULT's top-level names
+            if (c.is_leaf && c.children.empty()) {
+                std::int64_t n = 0;
+                if (nesting.form_of(c.key, &n) == 0) {
+                    out.entries_.push_back(std::move(*c.leaf));
+                    continue;
+                }
+            }
+            Outputs::Entry e;
+            e.name = c.key;
+            e.kind = MOJOLEARN_OUTPUT_KIND_DATA;
+            e.present = true;
+            e.tree = std::make_shared<const NestedValue>(NestedBuild::build(c, c.key, nesting));
+            out.entries_.push_back(std::move(e));
+        }
+    }
+    read_result_notices(handle, out.warnings_);
+    return out;
+}
+
+/// THE ONE NESTED READER (lane adapters-thin, K1): a RESULT as the value its form says (mojolearn_result_form): VALUE
+/// the one field (None when it is MOJOLEARN_DTYPE_NONE), FIELDS a mapping by name (dotted names nested by the
+/// grammar; a root the nesting lists as a LIST / TUPLE is that list / tuple), CSR a sparse matrix of its fields data,
+/// indices, indptr and shape. The RESULT's warnings go to `warnings` when given. Once per read: a few C calls per field.
+inline NestedValue read_nested(std::int64_t handle, std::vector<Warning> *warnings = nullptr) {
+    NestedValue v;
+    if (handle == 0) return v;
+    std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
+    check(mojolearn_result_form(handle, form), "result_form");
+    std::vector<Outputs::Entry> fields = read_fields(handle, form[1]);
+    if (warnings != nullptr) read_result_notices(handle, *warnings);
+    if (form[0] == MOJOLEARN_RESULT_FORM_CSR) {
+        auto csr = std::make_shared<SparseResult>();
+        csr->same_structure = false;
+        for (Outputs::Entry &e : fields) {  // driver-loop: over the record's four fields
+            if (e.name == "data") {
+                csr->data = std::move(e.array);
+            } else if (e.name == "indices") {
+                csr->indices = std::move(e.array);
+            } else if (e.name == "indptr") {
+                csr->indptr = std::move(e.array);
+            } else if (e.name == "shape") {
+                const std::vector<double> s = reals_of(e.array);
+                csr->rows = s.size() > 0 ? static_cast<std::int64_t>(s[0]) : 0;
+                csr->cols = s.size() > 1 ? static_cast<std::int64_t>(s[1]) : 0;
+            }
+        }
+        return NestedBuild::csr_value(std::move(csr));
+    }
+    if (form[0] == MOJOLEARN_RESULT_FORM_VALUE && fields.size() == 1) {
+        return NestedBuild::leaf_value(std::make_shared<Outputs::Entry>(std::move(fields[0])));
+    }
+    const Nesting nesting = form[2] != 0 ? read_nesting(handle) : Nesting();
+    NestedBuild::Node root = NestedBuild::place(fields);
+    return NestedBuild::build(root, std::string(), nesting);
+}
+
+inline std::vector<Outputs::Entry> read_fields(std::int64_t handle, std::int64_t count) {
+    std::vector<Outputs::Entry> entries;
+    entries.reserve(static_cast<std::size_t>(count < 0 ? 0 : count));
     for (std::int64_t k = 0; k < count; ++k) {
         Outputs::Entry e;
         std::int64_t length = 0;
@@ -2683,7 +2882,6 @@ inline Outputs read_result(std::int64_t handle) {
         std::string name(static_cast<std::size_t>(length) + 1, '\0');
         check(mojolearn_result_name(handle, k, &name[0], length + 1, &length), "result_name");
         name.resize(static_cast<std::size_t>(length));
-        if (name == "notices" || name == "notice_categories") continue;  // read below, as warnings
         e.name = std::move(name);
         e.kind = MOJOLEARN_OUTPUT_KIND_DATA;
         e.present = true;
@@ -2692,7 +2890,7 @@ inline Outputs read_result(std::int64_t handle) {
         check(mojolearn_result_get(handle, e.name.c_str(), nullptr, 0, -1, &rows, &cols, &dtype), "result_get");
         if (dtype == MOJOLEARN_DTYPE_NONE) {
             e.present = false;  // Python's None: nothing to read (ABI 11)
-            out.entries_.push_back(std::move(e));
+            entries.push_back(std::move(e));
             continue;
         }
         if (dtype == MOJOLEARN_DTYPE_TEXT) {
@@ -2713,7 +2911,7 @@ inline Outputs read_result(std::int64_t handle) {
                 e.is_text = true;
                 e.text = e.texts.empty() ? std::string() : e.texts.front();
             }
-            out.entries_.push_back(std::move(e));
+            entries.push_back(std::move(e));
             continue;
         }
         check(mojolearn_result_shape(handle, e.name.c_str(), &rank, shape), "result_shape");
@@ -2738,28 +2936,14 @@ inline Outputs read_result(std::int64_t handle) {
                 e.states->emplace_back(std::move(cls), family, handles[i], true);
             }
         }
-        if (e.array.size() == 1) {
-            switch (dtype) {
-            case MOJOLEARN_DTYPE_F32:
-                e.number = static_cast<double>(e.array.data<float>()[0]);
-                break;
-            case MOJOLEARN_DTYPE_F64:
-                e.number = e.array.data<double>()[0];
-                break;
-            case MOJOLEARN_DTYPE_I32:
-                e.number = static_cast<double>(e.array.data<std::int32_t>()[0]);
-                break;
-            case MOJOLEARN_DTYPE_I64:
-                e.number = static_cast<double>(e.array.data<std::int64_t>()[0]);
-                break;
-            default:
-                break;
-            }
+        if (rank == 0) {
+            // a rank-0 field is a number (the core's form: no "one element is a number" rule of this adapter)
+            const std::vector<double> w = reals_of(e.array);
+            if (!w.empty()) e.number = w[0];
         }
-        out.entries_.push_back(std::move(e));
+        entries.push_back(std::move(e));
     }
-    read_result_notices(handle, out.warnings_);
-    return out;
+    return entries;
 }
 
 /// One mojolearn_model_load (defined with the model files, below; declared here for Model::restore): the state and
@@ -3237,86 +3421,23 @@ public:
         return result;
     }
 
-    // ---- lane forms-a (plan.container_of): an attribute in Python's container as C++ holds it --------------------------
-
-    /// A tuple / list of one item type as std::vector<T> (fit_loop_'s counts, loss_curve_, kernel_size), the core
-    /// converting once.
-    template <class T>
-    std::vector<T> items_attribute(const char *name) {
-        const Matrix<T> m = attribute<T>(name);
-        return std::vector<T>(m.begin(), m.end());
+    /// A CONTAINER ATTRIBUTE (lane adapters-thin, K4: the schema's tuple / list / csr container, which
+    /// mojolearn_estimator_attribute_form answers MOJOLEARN_PRESENT_RESULT): ONE mojolearn_estimator_result read by the
+    /// one nested reader, as the core nested it (each item in its stated type, a row's width, a CSR's shape: the
+    /// core's); Python's None is NestedValue's none. The RESULT is freed after the read.
+    NestedValue nested_attribute(const char *name) {
+        require();
+        const std::unique_lock<std::mutex> lock = serial();
+        detail::ResultGuard kept;
+        detail::check(mojolearn_estimator_result(state_, name, &kept.handle), "estimator_result");
+        return detail::read_nested(kept.handle);
     }
 
-    /// One std::vector<T> per row: `width` items each when given, else the read's columns, a vector's items in pairs.
-    template <class T>
-    std::vector<std::vector<T>> rows_attribute(const char *name, std::int64_t width) {
-        const Matrix<T> m = attribute<T>(name);
-        const std::int64_t w = width > 0 ? width : (m.rows() > 1 && m.cols() > 1 ? m.cols() : 2);
-        std::vector<std::vector<T>> out;
-        for (std::int64_t at = 0; at + w <= m.size(); at += w) {  // driver-loop: over one read's rows
-            out.emplace_back(m.data() + at, m.data() + at + w);
-        }
-        return out;
-    }
-
-    /// A tuple of mixed item types as std::tuple<T...> (fit_loop_ is (iterations, loss)): exactly sizeof...(T) items.
-    template <class... T>
-    std::tuple<T...> tuple_attribute(const char *name) {
-        const Matrix<double> m = attribute<double>(name);
-        if (m.size() != static_cast<std::int64_t>(sizeof...(T))) {
-            throw Error("RuntimeError: mojolearn: " + std::string(name) + " holds " + std::to_string(m.size()) +
-                        " items, not a tuple of " + std::to_string(sizeof...(T)));
-        }
-        return detail::tuple_at<std::tuple<T...>>(m.data(), std::index_sequence_for<T...>{});
-    }
-
-    /// One std::tuple<T...> per row (optimizer_runs_: (iterations, evaluations, stop, lml) per run).
-    template <class... T>
-    std::vector<std::tuple<T...>> tuple_rows_attribute(const char *name) {
-        const Matrix<double> m = attribute<double>(name);
-        constexpr std::int64_t w = static_cast<std::int64_t>(sizeof...(T));
-        if (w == 0 || m.size() % w != 0) {
-            throw Error("RuntimeError: mojolearn: " + std::string(name) + " holds " + std::to_string(m.size()) +
-                        " items, not rows of " + std::to_string(w));
-        }
-        std::vector<std::tuple<T...>> out;
-        out.reserve(static_cast<std::size_t>(m.size() / w));
-        for (std::int64_t at = 0; at < m.size(); at += w) {  // driver-loop: over one read's rows
-            out.push_back(detail::tuple_at<std::tuple<T...>>(m.data() + at, std::index_sequence_for<T...>{}));
-        }
-        return out;
-    }
-
-    /// A fitted graph as a CSR record (plan "csr": the core's (indptr, indices, data) list attribute; its shape read
-    /// from the named attributes, "rows" the row count indptr gives; PAGA's connectivities_): indptr / indices int64,
-    /// data float64 (same_structure false).
-    SparseResult csr_attribute(const char *name, std::array<const char *, 2> shape) {
-        std::vector<Matrix<double>> items = list_attribute(name);
-        if (items.size() != 3) {
-            throw Error("RuntimeError: mojolearn: " + std::string(name) + " is a list of " +
-                        std::to_string(items.size()) + " items, not (indptr, indices, data)");
-        }
-        SparseResult r;
-        r.same_structure = false;
-        const std::int64_t n_ptr = items[0].size(), nnz = items[1].size(), n_data = items[2].size();
-        r.indptr = AnyArray(MOJOLEARN_DTYPE_I64, 1, &n_ptr);
-        r.indices = AnyArray(MOJOLEARN_DTYPE_I64, 1, &nnz);
-        r.data = AnyArray(MOJOLEARN_DTYPE_F64, 1, &n_data);
-        auto *ptr = static_cast<std::int64_t *>(r.indptr.raw());
-        auto *idx = static_cast<std::int64_t *>(r.indices.raw());
-        auto *val = static_cast<double *>(r.data.raw());
-        for (std::int64_t k = 0; k < n_ptr; ++k) ptr[k] = static_cast<std::int64_t>(items[0][k]);
-        for (std::int64_t k = 0; k < nnz; ++k) idx[k] = static_cast<std::int64_t>(items[1][k]);
-        for (std::int64_t k = 0; k < n_data; ++k) val[k] = items[2][k];
-        std::int64_t dims[2] = {0, 0};
-        for (std::size_t k = 0; k < 2; ++k) {
-            dims[k] = std::string_view(shape[k]) == "rows" ? std::max<std::int64_t>(n_ptr - 1, 0)
-                                                            : integer_attribute(shape[k]);
-        }
-        r.rows = dims[0];
-        r.cols = dims[1];
-        return r;
-    }
+    /// A STATE attribute keyed by another attribute (the manifest's "keys_from": CauseSpecificCoxFitter's fitters_ by
+    /// causes_; contract K4 "Kept"): the new models (estimators_attribute) paired with the keys read, in order, as
+    /// std::map (two reads; a count that differs is refused in words). K: double (numeric keys) or std::string.
+    template <class K>
+    std::map<K, Estimator> keyed_states(const char *keys, const char *name);
 
     /// SAVE: the state as the core's ONE blob (ABI 14, core-state row 15: mojolearn_state_save, its two calls under
     /// one lock; fitted or not). The core refuses what it cannot save, in its words.
@@ -3522,52 +3643,55 @@ protected:
         return result;
     }
 
-    /// lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one
-    /// for every adapter): the per-output column counts of a split method, the values of the fitted integer attribute
-    /// `attribute` read from the core: one sizing read (all a one-output fit pays), then one copy of its t values;
-    /// std::nullopt when the core answers it as Python's None (MOJOLEARN_DTYPE_NONE: a fit on one output). The caller
-    /// holds the state's lock.
-    std::optional<std::vector<std::int64_t>> split_counts(const char *attribute) {
-        std::int64_t rows = 0, cols = 0, dtype = 0;
-        detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, nullptr, 0, -1, &rows, &cols, &dtype),
-                      "attribute");
-        if (dtype == MOJOLEARN_DTYPE_NONE) return std::nullopt;
-        std::vector<std::int64_t> ks(static_cast<std::size_t>(rows * cols > 0 ? rows * cols : 0));
-        if (!ks.empty()) {
-            detail::check(mojolearn_estimator_attribute(estimator_, state_, attribute, ks.data(),
-                                                        static_cast<std::int64_t>(ks.size() * 8), MOJOLEARN_DTYPE_I64,
-                                                        &rows, &cols, &dtype), "attribute");
-        }
-        return ks;
-    }
-
-    /// The SPLIT rule's typed form: a split method's one-array answer was just computed; a fit of several outputs (its
-    /// attribute not None) is refused with `text` (plan.py SPLIT_REFUSAL_TEXT, naming the per-output method). One
-    /// sizing read per call; a one-output fit pays nothing else.
-    void split_refuse(const char *attribute, const char *text) {
-        bool several = false;
+    /// THE LIST FORM's typed companion (lane adapters-thin, K2: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST; the
+    /// generated `<method>_outputs`): ONE RESULT call (mojolearn_member_call_named, n_dst 0), whose answer the core
+    /// cut: one Matrix of T per output (fields "<output>.0" .. "<output>.<t-1>", a LIST in "@nesting"), or the one
+    /// field of a one-output fit (a list of one). Each field copied once, converted to T by the core. Nothing is read
+    /// after the call (the counts are the core's).
+    template <class T>
+    std::vector<Matrix<T>> call_list(const detail::Method &m, const Input &X, const Keywords &keywords,
+                                     std::initializer_list<detail::Named> extra = {}) {
+        require();
+        std::vector<Matrix<T>> parts;
+        std::vector<Warning> notices;
         {
             const std::unique_lock<std::mutex> lock = serial();
-            several = split_counts(attribute).has_value();
+            const detail::Pack kw = detail::pack(keywords, extra);
+            const detail::XView x(X);
+            double value = std::numeric_limits<double>::quiet_NaN();
+            detail::ResultGuard kept;
+            detail::check(mojolearn_member_call_named(
+                              family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
+                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
+                              nullptr, nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, detail::query_flags(m),
+                              &value, &kept.handle),
+                          "call");
+            std::int64_t form[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
+            detail::check(mojolearn_result_form(kept.handle, form), "result_form");
+            parts.reserve(static_cast<std::size_t>(form[1] < 0 ? 0 : form[1]));
+            for (std::int64_t k = 0; k < form[1]; ++k) {  // driver-loop: over the fit's outputs (t fields)
+                std::int64_t length = 0;
+                detail::check(mojolearn_result_name(kept.handle, k, nullptr, 0, &length), "result_name");
+                std::string name(static_cast<std::size_t>(length) + 1, '\0');
+                detail::check(mojolearn_result_name(kept.handle, k, &name[0], length + 1, &length), "result_name");
+                name.resize(static_cast<std::size_t>(length));
+                std::int64_t rows = 0, cols = 0, dtype = 0;
+                detail::check(mojolearn_result_get(kept.handle, name.c_str(), nullptr, 0, -1, &rows, &cols, &dtype),
+                              "result_get");
+                Matrix<T> part(rows, cols == 0 ? 1 : cols);
+                if (part.size() > 0) {
+                    detail::check(mojolearn_result_get(kept.handle, name.c_str(), part.data(),
+                                                       part.size() * static_cast<std::int64_t>(sizeof(T)),
+                                                       detail::dtype_word<T>(), &rows, &cols, &dtype),
+                                  "result_get");
+                }
+                parts.push_back(std::move(part));
+            }
+            detail::read_result_notices(kept.handle, notices);
         }
-        if (several) throw Error(text);
-    }
-
-    /// The per-output method of a split method (the SPLIT rule): one operation's rows answer as one (n, k_j) view per
-    /// output (PerOutput: the core writes ONE column-major buffer, a documented dst layout, each output's columns
-    /// contiguous in it; no adapter copy), k_j read from the core under the same lock (`split_counts`); a fit on one
-    /// output gives one part, the whole answer.
-    template <class T>
-    PerOutput<T> call_split(const detail::Method &m, const Input &X, const Keywords &keywords, const char *attribute) {
-        require();
-        const std::unique_lock<std::mutex> lock = serial();
-        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, Input(), 0);
-        PerOutput<T> result(size.rows, size.cols);
-        invoke(m, X, Input(), Input(), result.data(), size.rows, size.cols,
-               detail::dtype_word<T>() | MOJOLEARN_LAYOUT_COLUMN_MAJOR, keywords, nullptr, {});
-        const std::optional<std::vector<std::int64_t>> ks = split_counts(attribute);
-        result.cut(ks ? *ks : std::vector<std::int64_t>{size.cols}, attribute);
-        return result;
+        detail::report(notices);
+        return parts;
     }
 
     /// One operation's rows output IN THE DTYPE THE CORE ANSWERS (adapters4, genfix4 G4-4: the manifest's output
@@ -3768,13 +3892,13 @@ protected:
         const std::int64_t *shapes[2] = {shape_a, shape_b};
         const std::int64_t dtypes[2] = {first_dtype, second_dtype};
         double value = std::numeric_limits<double>::quiet_NaN();
+        const detail::XView x(X);
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(
-                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(), y.cols(),
+                          family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           y.dtype(), nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
                           kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
-                          nullptr, 2, dsts, ranks, shapes, dtypes, detail::query_flags(m) | x_steps(X), &value,
-                          &kept.handle),
+                          nullptr, 2, dsts, ranks, shapes, dtypes, detail::query_flags(m), &value, &kept.handle),
                       "call");
         return out;
     }
@@ -3802,7 +3926,7 @@ protected:
             const std::unique_lock<std::mutex> lock = serial();
             std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
             const std::int64_t features = X.present() && X.rank() == 3 ? X.extent(2) : X.cols();
-            detail::check(mojolearn_member_output_form(family_, state_, m.op, detail::query_flags(m) | x_steps(X),
+            detail::check(mojolearn_member_output_form(family_, state_, m.op, detail::query_flags(m) | sizing_steps(X),
                                                        X.rows(), features, 0, -1, form),
                           "member_output_form");
             if (form[7] != MOJOLEARN_CALL_FORM_RESULT) {
@@ -3811,10 +3935,8 @@ protected:
             }
             out = named_result(m, X, Input(), Input(), keywords, extra);
         }
-        for (std::size_t k = 0; k < out.size(); ++k) {  // driver-loop: over the RESULT's fields (one)
-            const Outputs::Entry &e = out[k];
-            if (e.present && !e.name.empty() && e.name[0] != '@') return e.texts;
-        }
+        // (lane adapters-thin: the RESULT lists its public fields only: the labels are its one field)
+        if (out.size() == 1 && out[0].present) return out[0].texts;
         throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
                     " model was not fitted on text labels: its predict answers its labels themselves");
     }
@@ -3862,28 +3984,30 @@ private:
         return y.present() && y.data() == nullptr ? static_cast<const void *>(&empty) : y.data();
     }
 
-    /// y's dtype word for a FIT (ABI 15): MOJOLEARN_LAYOUT_Y_MATRIX or-ed in exactly when y is a dense matrix (rank 2,
-    /// one column included: a MatrixView, a Matrix, a rank-2 pointer view), never for a vector (a std::vector, a
-    /// std::array, a span, text labels), so a fit whose y is a vector raises scikit-learn's DataConversionWarning for an
-    /// (n, 1) y as Python does (MOJOLEARN_INPUT_Y_VECTOR). A described or sparse y says its form itself. A lookup.
+    /// y's dtype word, ONE RULE for the fit and the sizing ask (ABI 15; lane adapters-thin, row 21):
+    /// MOJOLEARN_LAYOUT_Y_MATRIX or-ed in exactly when y is a dense matrix (rank 2, one column included: a MatrixView,
+    /// a Matrix, a rank-2 pointer view), never for a vector (a std::vector, a std::array, a span, text labels), so a fit
+    /// whose y is a vector raises scikit-learn's DataConversionWarning for an (n, 1) y as Python does
+    /// (MOJOLEARN_INPUT_Y_VECTOR). A described or sparse y says its form itself. A lookup.
     static std::int64_t y_fit_word(const Input &y) noexcept {
+        return y_matrix(y) ? y.dtype() | MOJOLEARN_LAYOUT_Y_MATRIX : y.dtype();
+    }
+    /// The SIZING ask's step word of X (mojolearn_member_output_form has no X descriptor): MOJOLEARN_X_STEPS(t) for X
+    /// of rank 3 (n x t x f; t a shape read), 0 otherwise. The calls themselves pass X as ONE rank-3 strided
+    /// descriptor (detail::XView) and no step word (lane adapters-thin, row 22, contract correction).
+    static std::int64_t sizing_steps(const Input &X) noexcept {
+        return X.present() && X.rank() == 3 ? MOJOLEARN_X_STEPS(X.extent(1)) : 0;
+    }
+    static bool y_matrix(const Input &y) noexcept {
         const std::int64_t word = y.dtype();
         const bool described = (word & (MOJOLEARN_LAYOUT_STRIDED | MOJOLEARN_LAYOUT_SPARSE)) != 0;
-        return y.present() && y.rank() == 2 && !described && word != MOJOLEARN_DTYPE_TEXT
-                   ? word | MOJOLEARN_LAYOUT_Y_MATRIX
-                   : word;
+        return y.present() && y.rank() == 2 && !described && word != MOJOLEARN_DTYPE_TEXT;
     }
 
     /// A call made with MOJOLEARN_CALL_NOTICES in `flags`: its MOJOLEARN_NOTICED answer is success (its warnings are
     /// read after it: read_notices), any other answer as it is.
     static std::int64_t noticed(std::int64_t rc, std::int64_t flags) noexcept {
         return rc == MOJOLEARN_NOTICED && (flags & MOJOLEARN_CALL_NOTICES) != 0 ? 0 : rc;
-    }
-
-    /// The flags' step field of X: MOJOLEARN_X_STEPS(t) for X of rank 3 (n x t x f, passed as n rows of t * f columns:
-    /// Input::cols()), 0 for a matrix.
-    static std::int64_t x_steps(const Input &X) noexcept {
-        return X.present() && X.rank() == 3 ? MOJOLEARN_X_STEPS(X.extent(1)) : 0;
     }
 
     /// Is this state's kind traced (MOJOLEARN_GIL_FREE)? One mojolearn_member_capabilities; a refusal thrown. ABI 15:
@@ -4020,13 +4144,14 @@ private:
         const bool fit = m.op == MOJOLEARN_OP_FIT;
         // a FIT through this call: the flags' query field is the method's *fit_output (capi/mojolearn_core.h ABI 10);
         // ABI 15: it asks for its warnings (MOJOLEARN_CALL_NOTICES; MOJOLEARN_NOTICED is success, read below)
-        const std::int64_t flags =
-            fit ? m.fit_output | MOJOLEARN_CALL_NOTICES : detail::query_flags(m) | x_steps(X);
+        const std::int64_t flags = fit ? m.fit_output | MOJOLEARN_CALL_NOTICES : detail::query_flags(m);
         double value = std::numeric_limits<double>::quiet_NaN();
+        const detail::XView x(X);
         detail::ResultGuard kept;
         detail::check(noticed(mojolearn_member_call_named(
-                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(), y.cols(),
-                          y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
+                          family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
+                          fit ? y_fit_word(y) : y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(),
+                          kw.kinds(), kw.numbers(),
                           kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
                           nullptr, 0, nullptr, nullptr, nullptr, nullptr, flags, &value, &kept.handle), flags),
                       "call");
@@ -4086,6 +4211,7 @@ private:
         // success, read by read_notices below) and marks a matrix y (y_fit_word)
         flags |= MOJOLEARN_CALL_NOTICES;
         const std::int64_t y_word = y_fit_word(y);
+        const detail::XView x(X);
         if (!keywords.arrays().empty() && !out) {
             // lane wire-gen2 (lack-a2 W9 / W10; contract A3.1 (b)): the fit's keyword arrays in the array block of
             // mojolearn_member_call_named, op FIT, no RESULT (the plain fit); each array's view as given
@@ -4112,19 +4238,19 @@ private:
                 ashapes[k] = &extents[2 * k];
             }
             detail::check(noticed(mojolearn_member_call_named(
-                              family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(),
+                              family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(),
                               y.cols(), y_word, w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
                               kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
                               static_cast<std::int64_t>(n), akeys.data(), aptrs.data(), aranks.data(), ashapes.data(),
-                              adtypes.data(), 0, nullptr, nullptr, nullptr, nullptr, flags | x_steps(X), nullptr,
-                              nullptr), flags),
+                              adtypes.data(), 0, nullptr, nullptr, nullptr, nullptr, flags, nullptr, nullptr),
+                                  flags),
                           "call_named");
             read_notices();
             return;
         }
-        detail::check(noticed(mojolearn_member_fit(family_, state_, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y),
+        detail::check(noticed(mojolearn_member_fit(family_, state_, x.data, X.rows(), X.cols(), x.dtype, y_given(y),
                                                    y.rows(), y.cols(), y_word, w.data(), w.size(), w.dtype(), classes,
-                                                   flags | x_steps(X), out ? m.fit_output : 0,
+                                                   flags, out ? m.fit_output : 0,
                                                    out ? dst->data() : nullptr, out ? dst->rows() : 0,
                                                    out ? dst->cols() : 0, out ? dst->dtype() : 0, kw.size(), kw.keys(),
                                                    kw.kinds(), kw.numbers(), kw.integers(), kw.texts(), kw.tuples()),
@@ -4136,7 +4262,7 @@ private:
 
     /// ASK (the two-call protocol, capi/mojolearn_core.h mojolearn_member_outputs): the rows and columns of `op`'s output
     /// for this call's flags (its query + 1, MOJOLEARN_X_STEPS(t) of a rank-3 X, MOJOLEARN_SIZE_FIT_OUTPUT of a fit
-    /// output's ask), X's rows and features (a rank-3 X's per-step width, as the core reads it) and `targets` y columns.
+    /// output's ask), X's rows and features (a rank-3 X's per-step width) and `targets` y columns.
     /// A method WITHOUT X (a label transformer's transform(y) / fit_transform(y)) asks with y's rows, which the core
     /// sizes it by (core/member_host_door.mojo `member_host_outputs_sized`, `label_sized`) or refuses in words
     /// (audit-a3-cpp: X's absent rows, 0, were asked). Under the caller's lock.
@@ -4146,7 +4272,6 @@ private:
         // coming y's dtype word): rows and columns; an output the core answers in a RESULT (TEXT labels) is refused
         // here in words: its form is the model's predict_text / call_labels
         std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-        const std::int64_t features = X.present() && X.rank() == 3 ? X.extent(2) : X.cols();
         const std::int64_t asked = X.present() ? X.rows() : y.rows();
         // (adapters3, wire6 W6-7: a described y's element dtype in the low byte BESIDE MOJOLEARN_LAYOUT_STRIDED)
         const std::int64_t y_element =
@@ -4154,11 +4279,12 @@ private:
             : (y.dtype() & MOJOLEARN_LAYOUT_STRIDED) != 0 && y.data() != nullptr
                 ? ((static_cast<const mojolearn_strided *>(y.data())->dtype & 255) | MOJOLEARN_LAYOUT_STRIDED)
                 : (y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1));
-        const std::int64_t y_word = y.present()
-                                        ? y_element | (y.rank() == 2 && y.cols() > 1 ? MOJOLEARN_LAYOUT_Y_MATRIX : 0)
-                                        : -1;
-        detail::check(mojolearn_member_output_form(family_, state_, op, flags | x_steps(X), asked, features, targets,
-                                                   y_word, form),
+        // (lane adapters-thin, row 21: the fit's y rule, y_matrix; deleted: this ask's own "cols > 1" rule)
+        const std::int64_t y_word = y.present() ? y_element | (y_matrix(y) ? MOJOLEARN_LAYOUT_Y_MATRIX : 0) : -1;
+        // (the sizing ask has no X descriptor: a rank-3 X's steps travel in its flags, its per-step width as features)
+        const std::int64_t features = X.present() && X.rank() == 3 ? X.extent(2) : X.cols();
+        detail::check(mojolearn_member_output_form(family_, state_, op, flags | sizing_steps(X), asked, features,
+                                                   targets, y_word, form),
                       "member_output_form");
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT && form[3] == 2 && form[1] == 0 && form[0] > 0 &&
             form[2] != MOJOLEARN_DTYPE_TEXT) {
@@ -4178,14 +4304,15 @@ private:
     void invoke(const detail::Method &m, const Input &X, const Input &y, const Input &w, void *dst, std::int64_t rows,
                 std::int64_t cols, std::int64_t dst_dtype, const Keywords &keywords, double *value,
                 std::initializer_list<detail::Named> extra = {}) {
-        const std::int64_t flags = detail::query_flags(m) | x_steps(X);
+        const std::int64_t flags = detail::query_flags(m);
+        const detail::XView x(X);
         // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0); `output_extent` answers cols 0
         // for it, and no other output of this header has 0 columns) has no dst a C call can express (a dst of cols 0 is a
         // vector): it goes through mojolearn_member_call_named with n_dst 0, which checks the state and X in the core's
         // words and keeps a rows x 0 RESULT field the guard frees. One compare for every other call
         const bool zero_width = rows > 0 && cols == 0 && value == nullptr;
         if (keywords.empty() && detail::none_given(extra) && X.present() && !zero_width) {
-            detail::check(mojolearn_member_call(family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(),
+            detail::check(mojolearn_member_call(family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype,
                                                 y_given(y), y.rows(), y.cols(), y.dtype(), w.data(), w.size(), w.dtype(),
                                                 dst, rows, cols, dst_dtype, flags, value),
                           "call");
@@ -4203,7 +4330,7 @@ private:
         // read (detail::check builds the Error before the guard's destructor makes another C call on this thread).
         detail::ResultGuard kept;
         detail::check(mojolearn_member_call_named(
-                          family_, state_, m.op, X.data(), X.rows(), X.cols(), X.dtype(), y_given(y), y.rows(), y.cols(),
+                          family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(), y.cols(),
                           y.dtype(), w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(), kw.numbers(),
                           kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr, nullptr, nullptr,
                           nullptr, n_dst, n_dst ? dsts : nullptr, n_dst ? ranks : nullptr, n_dst ? shapes : nullptr,
@@ -4273,26 +4400,6 @@ protected:
         block.reserve(arrays.size());
         for (const Input &a : arrays) block.emplace_back(std::string(), a);  // driver-loop: over the kept arrays (once)
         return block;
-    }
-
-    /// lane adapt2 (lm2b GEN 3, offer.dict_delivered): a construction value given as NAMED ARRAYS (Python's dict form):
-    /// `values` with `key` set to the DICT naming each array's element count (leftovers3 W-LO13), the arrays then being
-    /// the construction's block, which mojolearn_estimator_new_with_block delivers to the "delivered_by" method in the
-    /// same call (adapters3, wire6 W6-4; deleted: deliver_named, the second delivering call). Layout only. The pack
-    /// BORROWS `counts` (Pack::add): pass `named_counts(...)` in the same full expression as the construction.
-    static Value named_counts(const std::vector<std::pair<std::string, Input>> &named) {
-        std::vector<std::pair<std::string, double>> counts;
-        counts.reserve(named.size());
-        for (const auto &item : named) {  // driver-loop: over the caller's named arrays (once, at construction)
-            std::int64_t n = 1;
-            for (std::int64_t j = 0; j < item.second.rank(); ++j) n *= item.second.shape()[j];  // driver-loop: extents
-            counts.emplace_back(item.first, static_cast<double>(n));
-        }
-        return Value::dict(counts);
-    }
-    static detail::Pack with_value(detail::Pack values, const char *key, const Value &v) {
-        values.add(key, v);
-        return values;
     }
 
     /// lane adapt2 (nn2b2 W2, attribute "param"): the attribute IS the construction value (get_params()[name], the
@@ -4484,6 +4591,25 @@ inline std::vector<Estimator> Model::estimators_attribute(const char *name) {
     return out;
 }
 
+template <class K>
+inline std::map<K, Estimator> Model::keyed_states(const char *keys, const char *name) {
+    std::vector<K> ks;
+    if constexpr (std::is_same_v<K, std::string>) {
+        ks = texts_attribute(keys);
+    } else {
+        const Matrix<double> m = attribute<double>(keys);
+        ks.assign(m.begin(), m.end());
+    }
+    std::vector<Estimator> models = estimators_attribute(name);
+    if (ks.size() != models.size()) {
+        throw Error("RuntimeError: mojolearn: " + std::string(name) + " holds " + std::to_string(models.size()) +
+                    " models for " + std::to_string(ks.size()) + " keys of " + std::string(keys));
+    }
+    std::map<K, Estimator> out;
+    for (std::size_t k = 0; k < ks.size(); ++k) out.emplace(std::move(ks[k]), std::move(models[k]));
+    return out;
+}
+
 inline std::vector<Estimator> Outputs::take_models(std::string_view name) {
     Entry *found = nullptr;
     for (Entry &e : entries_) {
@@ -4633,8 +4759,8 @@ public:
     /// RESULT field per key; every RESULT field no output names goes into that output's `fields`.
     /// `follows` (adapters4, wire6 W6-6; the manifest's "dtype_follows"): (output, input) of an output allocated in its
     /// input's dtype when that is float64 (matmul's product).
-    /// `forms` (lane forms-a; generated from plan.container_of): the outputs presented in a container (Entry::items /
-    /// rows) or cut by their lengths output (Entry::parts), once per call after it.
+    /// `forms` (contract K8: a flag, a handle, states with their families), once per call after it. (lane
+    /// adapters-thin: a container output, a split output and a list output are the core's: read nested, `tree`.)
     explicit FunctionTable(const char *path, std::initializer_list<const char *> by_key = {},
                            std::initializer_list<std::pair<const char *, const char *>> follows = {},
                            std::initializer_list<OutputForm> forms = {})
@@ -4683,8 +4809,8 @@ public:
     /// array of its own (the caller's holds it). A null Output is not given.
     /// ABI 11: an output of the ENTRY (sized rank -1: "ENTRY-MADE RESULTS") or with an extent known after the call (-1 on
     /// any axis, the counted one may be past the first) is kept in the RESULT, never given a dst; every field the RESULT
-    /// keeps is read once (detail::read_result): a visible output by its name, the rest (an ARRAY LIST's per-item fields
-    /// "<list>_<output>_<i>") after the visible ones. The RESULT's warnings (mojolearn_result_notice) are on the Outputs
+    /// keeps is read once (detail::read_result): a visible output by its name (a nested one with its `tree`), the rest
+    /// after the visible ones. The RESULT's warnings (mojolearn_result_notice) are on the Outputs
     /// and given to the warning handler once, after the lock is released.
     Outputs call(const char *const *names, const Input *arrays, std::size_t n_arrays, const Pack &values,
                  std::initializer_list<std::pair<const char *, const Output *>> given = {}) const {
@@ -4692,7 +4818,7 @@ public:
         {
             const std::unique_lock<std::mutex> lock = serial_lock(gil_free_);
             result = call_locked(names, arrays, n_arrays, values, given);
-            // lane forms-a (plan.container_of), once per call; under the lock: a state handle's class is a state read
+            // (contract K8 rows 16, 17, 32), once per call; under the lock: a state handle's class is a state read
             if (!forms_.empty()) apply_forms(result, values);
         }
         report(result.warnings_);
@@ -4700,8 +4826,6 @@ public:
     }
 
 private:
-    /// The outputs in their forms (lane forms-a): a container's items / rows, a split's parts (views copied once into
-    /// their own AnyArrays; the lengths output then leaves the outputs).
     /// An output's one word (its number, or the first element of its array): a flag or a handle.
     static std::int64_t first_word(const Outputs::Entry &e) {
         const std::vector<double> w = reals_of(e.array);
@@ -4713,15 +4837,14 @@ private:
         for (std::size_t f = 0; f < forms_.size(); ++f) {  // driver-loop: over the function's output forms (a handful)
             const OutputForm &form = forms_[f];
             Outputs::Entry *e = nullptr;
-            const Outputs::Entry *lengths = nullptr;
             const Outputs::Entry *families = nullptr;
             for (Outputs::Entry &x : result.entries_) {
                 if (x.name == form.name) e = &x;
-                if (form.by != nullptr && *form.by != '\0' && x.name == form.by) lengths = &x;
                 if (form.family != nullptr && *form.family != '\0' && x.name == form.family) families = &x;
             }
             if (form.family != nullptr && *form.family != '\0') gone.emplace_back(form.family);
-            if (e == nullptr || !e->present) continue;
+            if (form.sizes) gone.emplace_back(form.name);  // (lane adapters-thin: the core's, never offered)
+            if (e == nullptr || !e->present || form.nested || form.sizes) continue;
             // round 2 (lane wiring-core's output keys): a flag; one handle (the caller's own, or NEW); NEW states with
             // their families (each owned by the entry until Outputs::take_models; 0 a failed fit: skipped there)
             if (form.boolean) {
@@ -4758,29 +4881,7 @@ private:
                 continue;
             }
             if (e->array.dtype() < 0) continue;
-            if (form.by != nullptr && *form.by != '\0') {
-                if (lengths == nullptr || !lengths->present) continue;
-                std::vector<double> ns = reals_of(lengths->array);
-                if (form.ends == 2 && !ns.empty()) ns.erase(ns.begin());  // (CSR offsets: the leading 0)
-                const std::int64_t size = element_size(e->array.dtype());
-                const auto *flat = static_cast<const unsigned char *>(e->array.raw());
-                std::int64_t at = 0;
-                for (double n : ns) {  // driver-loop: over the split's items (one per feature)
-                    // by lengths (less minus), or at each item's END (the next item starting where the last ended)
-                    const std::int64_t k = form.ends != 0 ? static_cast<std::int64_t>(n) - at
-                                                          : static_cast<std::int64_t>(n) - form.minus;
-                    if (k < 0 || at + k > e->array.size()) {
-                        throw Error("RuntimeError: mojolearn: an output of " + std::to_string(e->array.size()) +
-                                    " elements cut by its lengths");
-                    }
-                    AnyArray part(e->array.dtype(), 1, &k);
-                    if (k > 0) std::memcpy(part.raw(), flat + at * size, static_cast<std::size_t>(k * size));
-                    e->parts.push_back(std::move(part));
-                    at += k;
-                }
-                gone.emplace_back(form.by);
-                continue;
-            }
+            // a container (contract K3 (c), kept this wave): the flat read's items in their types, or its rows
             const std::vector<std::string> &words = words_[f];
             const std::vector<double> reals = reals_of(e->array);
             std::vector<Item> flat;
@@ -4801,8 +4902,9 @@ private:
             }
             std::size_t width = static_cast<std::size_t>(form.width);
             if (width == 0) {
-                width = e->array.rank() == 2 && e->array.extent(0) > 1 && e->array.extent(1) > 1
-                            ? static_cast<std::size_t>(e->array.extent(1)) : 2;
+                // (Python's rule, the core's: the read's columns when it is rank 2, else pairs)
+                width = e->array.rank() == 2 && e->array.extent(1) > 0 ? static_cast<std::size_t>(e->array.extent(1))
+                                                                        : 2;
             }
             for (std::size_t at = 0; at + width <= flat.size(); at += width) {
                 e->rows.emplace_back(flat.begin() + static_cast<std::ptrdiff_t>(at),
@@ -4867,6 +4969,10 @@ private:
             // the call (-1 on its counted axis, which may be past the first: capi/mojolearn_core.h "THE SIZING CALL")
             bool after_call = out_ranks[k] < 0 || out_ranks[k] > MOJOLEARN_FUNCTION_RANK_MAX;
             for (std::int64_t a = 0; !after_call && a < out_ranks[k]; ++a) after_call = s[a] < 0;
+            // lane adapters-thin (contract K3): a nested output and the sizes output it is cut by are RESULT fields
+            for (const OutputForm &f : forms_) {  // driver-loop: over the function's few output forms
+                after_call = after_call || ((f.nested || f.sizes) && e.name == f.name);
+            }
             if (e.kind != MOJOLEARN_OUTPUT_KIND_ARRAY || !e.present || after_call) continue;
             const Output *mine = nullptr;
             for (const auto &g : given) {
@@ -4918,8 +5024,8 @@ private:
         if (kept.handle == 0) return result;
         // every field the RESULT kept, read ONCE (its rank and extents, one copy in its own dtype; TEXT split; NONE
         // absent; ESTIMATOR states owned), with its warnings: a visible output takes its field by name (an entry's
-        // output, a data-sized one, one an absent dst left there); the fields of no visible output (an ARRAY LIST's
-        // per-item fields "<list>_<output>_<i>") follow the visible outputs, in the RESULT's order
+        // output, a data-sized one, one an absent dst left there, a nested one); the fields of no visible output follow
+        // the visible outputs, in the RESULT's order
         Outputs kept_fields = read_result(kept.handle);
         result.warnings_ = std::move(kept_fields.warnings_);
         for (Outputs::Entry &field : kept_fields.entries_) {
@@ -4945,6 +5051,7 @@ private:
             visible->text = std::move(field.text);
             visible->is_text = field.is_text;
             visible->states = std::move(field.states);
+            visible->tree = std::move(field.tree);  // lane adapters-thin: a nested output (its fields "<name>.<...>")
         }
         return result;
     }
@@ -4956,8 +5063,8 @@ private:
     std::vector<std::int64_t> kinds_;
     std::vector<std::string> by_key_;  // the fields-by-key outputs (adapters4, genfix4 G4-1)
     std::vector<std::pair<std::string, std::string>> follows_;  // (output, input) (adapters4, wire6 W6-6)
-    std::vector<OutputForm> forms_;                 // lane forms-a: the outputs' presented forms
-    std::vector<std::vector<std::string>> words_;   // each form's item types, split once
+    std::vector<OutputForm> forms_;                // the outputs' forms the adapter still applies (see OutputForm)
+    std::vector<std::vector<std::string>> words_;  // each form's item types, split once
 };
 
 } // namespace detail
