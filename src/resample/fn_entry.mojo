@@ -29,8 +29,9 @@ the corners' count and rounding, the operation, and the result's fields.
 THE ARRAY LIST (audit p3-f6a, 2026-12-06; the ONE list form of audit-p3-f8-RESULT.md R2-F8e' / F0-F8e', amended there
 by this audit's N6' so one table serves both lanes): bootstrap's `data` and resample's `*arrays` are LIST arrays: the
 C caller gives the key once per array, in order; the call lends at address 0 a table of Int64 words: the item count,
-then RS_FN_ITEM_WORDS words per item: its address, its columns (0: a vector), its MEMBER dtype, the address and the
-capacity (elements) of each per-item output (resample: one, `resampled`; bootstrap: none), then its rows. bootstrap's
+then RS_FN_ITEM_WORDS words per item: its address, its columns (0: a vector), its MEMBER dtype, (resample's NAMED
+list only, lane doors-data P6) its name's address and bytes, the address and the capacity (elements) of each per-item
+output (resample: one, `resampled`; bootstrap: none), then its rows. bootstrap's
 items are cast to float32 by the call (its "cast"); resample's are taken AS GIVEN (float32, float64, int32, int64) and
 moved as bytes by table operation 8 (an int64 above 2**53 stays exact; the output keeps the item's dtype and rank, as
 Python's `resample` does). One item of data is the paired arm (Python's one ndarray); two with paired=False the
