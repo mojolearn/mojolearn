@@ -888,10 +888,10 @@ def member_labels_indicator_outputs(labels: List[MemberLabels]) raises:
             var binary: Bool
             if one.dtype == MEMBER_I64:
                 var w = bitcast[DType.int64](one.words[c])
-                binary = w == 0 or w == 1
+                binary = Bool(w == 0) or Bool(w == 1)
             else:
                 var f = bitcast[DType.float64](one.words[c])
-                binary = f == 0.0 or f == 1.0
+                binary = Bool(f == 0.0) or Bool(f == 1.0)
             if not binary:
                 raise Error("ValueError: multiclass-multioutput is not supported")
 
