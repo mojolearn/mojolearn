@@ -128,7 +128,7 @@ struct SessionMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[SessionMemberStore, "MojolearnNnSessionMemberStoreV3", 3]  # name V2 with version 2 (lane concurrency, THE RULE)
+comptime _STORE = SharedSlot[SessionMemberStore, "MojolearnNnSessionMemberStoreV3", 3]  # name and version change together (lane concurrency, THE RULE); V3 rt4r2-rest: exported
 comptime _SlotPtr = MutPointer[SessionSlot, MutUntrackedOrigin]
 
 

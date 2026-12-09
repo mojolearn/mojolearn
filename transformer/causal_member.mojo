@@ -117,6 +117,7 @@ from core.member_notices import MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_WORDS
 from mamba.nn_block_member import _mint as nn_block_mint
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
 from core.sha256 import Sha256, sha256_hex_text  # rt4r2-rest: `_content_sha256`
+from core.host_parallel import host_parallelize  # audit2-neural: a Checkpoint's shards hashed across the cores
 
 comptime LM_CAUSAL_KIND_CAUSAL_LM = 0
 comptime LM_CAUSAL_KIND_STATE = 1
@@ -319,7 +320,7 @@ struct LmCausalStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[LmCausalStore, "MojolearnLmCausalMemberStoreV4", 4]  # name V2 with version 2 (lane concurrency, THE RULE)
+comptime _STORE = SharedSlot[LmCausalStore, "MojolearnLmCausalMemberStoreV4", 4]  # name and version change together (lane concurrency, THE RULE); V4 rt4r2-rest: content_sha
 comptime _SlotPtr = MutPointer[LmCausalSlot, MutUntrackedOrigin]
 
 
@@ -2106,6 +2107,41 @@ def _file_sha256_hex(path: String) raises -> String:
     return hash.hexdigest()
 
 
+comptime _StrP = MutPointer[String, MutUntrackedOrigin]
+
+
+def _shards_sha256_hex(paths: List[String]) raises -> List[String]:
+    """audit2-neural (2026-12-09): each shard file's hex SHA-256 (`_file_sha256_hex`), the shards across the host's
+    cores (core/host_parallel.mojo `host_parallelize`: workers from the cores, at most one per shard; memory per worker
+    one `_SHA_CHUNK` piece). One task per shard writes its digest, or its error text, into its own pre-sized slot; the
+    caller raises the FIRST failing shard's error in shard order (the error a serial run gives) and joins the digests
+    in shard order, so the value is the serial loop's. Every shard is read whole even when an earlier one fails."""
+    var n = len(paths)
+    var digests = List[String](length=n, fill=String())
+    var errors = List[String](length=n, fill=String())
+    var failed = List[UInt8](length=max(n, 1), fill=UInt8(0))
+    var pa = Int(paths.unsafe_ptr())
+    var da = Int(digests.unsafe_ptr())
+    var ea = Int(errors.unsafe_ptr())
+    var fa = Int(failed.unsafe_ptr())
+
+    def task(p: Int) {imm pa, imm da, imm ea, imm fa}:
+        try:
+            _StrP(unsafe_from_address=da)[p] = _file_sha256_hex(_StrP(unsafe_from_address=pa)[p])
+        except error:
+            _StrP(unsafe_from_address=ea)[p] = String(error)
+            _U8P(unsafe_from_address=fa)[p] = UInt8(1)
+
+    host_parallelize(task, n)
+    _ = len(paths)  # read by the tasks through `pa`
+    _ = len(errors)  # written by the tasks through `ea`
+    for p in range(n):  # small-loop(the shards in order: the first failure is the serial run's)
+        if failed[p] != 0:
+            raise Error(errors[p])
+    _ = len(failed)
+    return digests^
+
+
 def _content_sha256(slot: _SlotPtr) raises -> String:
     """rt4r2-rest (2026-12-08): `_content_sha256` of a SafetensorsFile (the SHA-256 of its file, `sha256sum`'s value)
     or a Checkpoint (the SHA-256 of the ASCII concatenation of each shard file's hex SHA-256, in the shard order the
@@ -2118,9 +2154,11 @@ def _content_sha256(slot: _SlotPtr) raises -> String:
     if slot[].kind == LM_CAUSAL_KIND_SAFETENSORS:
         digest = _file_sha256_hex(slot[].file.path)
     else:
+        # the shards hashed across the cores (`_shards_sha256_hex`), joined in shard order as before: the same value
+        var shards = _shards_sha256_hex(slot[].checkpoint.paths)
         var joined = String()
-        for p in range(len(slot[].checkpoint.paths)):  # driver-loop: over the checkpoint's shard files
-            joined += _file_sha256_hex(slot[].checkpoint.paths[p])
+        for p in range(len(shards)):  # small-loop(the shard digests in order, 64 hex digits each)
+            joined += shards[p]
         digest = sha256_hex_text(joined)
     slot[].content_sha = digest.copy()
     return digest^
