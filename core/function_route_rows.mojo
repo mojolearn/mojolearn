@@ -39,7 +39,7 @@ from x_decomp.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B
 # lane F4: image, medimg, signal, neuralops
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
 # lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
-from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
+from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
 # lane F6a: conformal, causal, resample
 from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
 # lane F6b: bayes, chem, geostat functions
