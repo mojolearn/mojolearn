@@ -595,7 +595,10 @@ def build_helper(directory, cc=None):
     darwin = sys.platform == "darwin"
     output = directory / HELPER["macho" if darwin else "elf"]
     compiler = cc or os.environ.get("CC") or ("clang" if darwin else "cc")
-    args = [compiler, "-O2", "-ffp-contract=off", "-fno-fast-math"]
+    # -fno-stack-protector (audit of lane host-math): Ubuntu's GCC turns -fstack-protector-strong on by default, which
+    # would make a function with an addressable local import __stack_chk_fail (unversioned under -nostdlib: the old
+    # LIEF audit did not see it; this audit refuses any helper import). Code generation of the arithmetic is unchanged.
+    args = [compiler, "-O2", "-ffp-contract=off", "-fno-fast-math", "-fno-stack-protector"]
     if darwin:
         # Apple's dynamic linker requires libSystem even with no undefined symbols; no math symbol is imported from it
         args += ["-dynamiclib", "-arch", "arm64", "-mcpu=apple-m1", "-mmacosx-version-min=11.0",
