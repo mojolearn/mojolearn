@@ -33,6 +33,46 @@
      "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
                    {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2},
                    {"param": "hidden_act", "kind": "str", "value": "gelu"}],
-     "refusal": {"text": "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented"}}
+     "refusal": {"text": "NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented"}},
+
+    {"name": "p3nngraph2_embedding_case_to_device_cpu",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:241-244 ng2_embedding_case: Embedding(4, 3, padding_idx=1, weight).to_device(ones (5, 3), session=Session(record=False)) is refused on the CPU library in Python's CPU-build words (contains); on a GPU column it answers a tensor (the device steps stay in C)",
+     "estimator": "Embedding",
+     "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
+                   {"param": "padding_idx", "kind": "int", "value": 1},
+                   {"param": "weight", "kind": "array", "cols": 3, "value": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}],
+     "calls": [
+       {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$session"},
+       {"method": "to_device", "values": [{"key": "session", "ref": "$session"}],
+        "arrays": [{"key": "a", "dtype": "F32", "rows": 5, "cols": 3, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "refusal": {"contains": "RuntimeError: mojolearn Embedding: this binding has no device I/O entries", "column": "cpu"}}
+     ]},
+
+    {"name": "p3nngraph2_moe_case_to_device_cpu",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
+     "estimator": "MoEBlock",
+     "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
+                   {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2}],
+     "calls": [
+       {"make": {"estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}]}, "as": "$session"},
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "to_device", "values": [{"key": "session", "ref": "$session"}],
+        "arrays": [{"key": "a", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"contains": "RuntimeError: this native sequence binding has no device tensors", "column": "cpu"}}
+     ]},
+
+    {"name": "p3nngraph2_moe_case_set_weights",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:341-376 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X); set_weights(router = (E, D + 1) = (4, 4) of 0.01 * i) is TAKEN (Python's attribute assignment); the next forward is refused in _check's words (sequence_moe_native_door.mojo:231); set_weights(router (4, 3) of 0.01 * i) and the forward runs again. The C's 0.01f * (float)i are written as their decimals (no expectation reads them)",
+     "estimator": "MoEBlock",
+     "construct": [{"param": "hidden_size", "kind": "int", "value": 3}, {"param": "intermediate_size", "kind": "int", "value": 4},
+                   {"param": "num_experts", "kind": "int", "value": 4}, {"param": "top_k", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "set_weights", "arrays": [{"key": "router", "dtype": "F32", "rows": 4, "cols": 4, "data": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.15]}]},
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "ValueError: MoEBlock weight shape does not match the block"}},
+       {"method": "set_weights", "arrays": [{"key": "router", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11]}]},
+       {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]}
+     ]}
   ]
 }
