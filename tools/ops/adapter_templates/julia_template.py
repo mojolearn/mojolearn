@@ -1589,7 +1589,7 @@ def functions_jl(plans):
 def verify_jl(verify):
     """ABI 12 (lane CORE-VERIFY): `mojolearn_verify()` and `mojolearn_verify_coverage()` (the package's mojolearn_
     prefix, as mojolearn_column), from the manifest's "verify" tables: one call each (src/runtime.jl `_verify_columns`:
-    the C call under the process lock, the RESULT's fields read by name), the report as a column table (a NamedTuple
+    the C call, the core holding its process lock, the RESULT's fields read by name), the report as a column table (a NamedTuple
     of vectors, which Tables.jl and DataFrames take as is), the outcome and kind codes as the manifest's words. Nothing
     is compared or hashed here. [] for a manifest without the tables."""
     if not verify:

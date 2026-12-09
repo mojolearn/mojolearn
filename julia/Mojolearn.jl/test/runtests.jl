@@ -922,24 +922,6 @@ end
     @test_throws MojolearnError save_model(KMeans(n_clusters = 2))     # unfitted: the Python save's refusal
 end
 
-@testset "the one process-wide lock (ABI 10, decision (b)) for a kind without MOJOLEARN_GIL_FREE" begin
-    X = XS
-    km = KMeans(n_clusters = 2, random_state = 7)
-    if Mojolearn._gil_free(km)
-        @info "KMeans is MOJOLEARN_GIL_FREE in this library: its calls take its own lock, not the process lock"
-        @test true
-    else
-        # another task holding the one lock holds this call back, whatever the family (no lock per family)
-        lock(Mojolearn._PROCESS_LOCK)
-        t = @async fit!(km, X)
-        sleep(0.2)
-        @test !istaskdone(t)
-        unlock(Mojolearn._PROCESS_LOCK)
-        wait(t)
-        @test istaskdone(t) && km.fitted
-    end
-end
-
 @testset "values: INTEGERS, TEXTS; arrays: rank 3, sparse; functions: text labels" begin
     v = Mojolearn._Named()
     Mojolearn._pack!(v, "classes", Int64[3, 2^60 + 1], "integers|array")
