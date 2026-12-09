@@ -1036,13 +1036,18 @@ def main(argv=None, release=None):
         # still work, from this build's core wheel, on a free GitHub runner. Started here because this is where the
         # wheel exists (release-linux-build.yml uploads no wheel). One per commit: a B set shares its A set's source.
         # It reports and gates nothing, so a failure to start it is printed and the build still succeeds.
+        # THE LIBRARY UPLOAD (lane verify-in-core round 3, S3): dispatch() also uploads the build's C library
+        # (libmojolearn_core.so and its Mojo runtime, from the core wheel's mojolearn/lib/) for the smoke's core-verify
+        # step, and REFUSES in words when the wheel carries none (this flow packs the old package, which has none:
+        # tools/release_capi.py candidate is the C library's measurement build); then the line below says so.
         try:
             sys.path.insert(0, str(ROOT / "tools" / "ops"))
             import verify_smoke_dispatch
             verify_smoke_dispatch.dispatch(final, a.ref or cand.get("tooling_ref") or "", a.commit)
         except (Exception, SystemExit) as exc:
             print(f"VERIFY-SMOKE not started ({exc}); by hand: python3 tools/ops/verify_smoke_dispatch.py "
-                  f"--wheel-dir {final} --ref <pushed branch holding verify-smoke.yml>")
+                  f"--wheel-dir {final} [--core-lib-dir <the build's libmojolearn_core.so and its Mojo runtime>] "
+                  f"--ref <pushed branch holding verify-smoke.yml>")
         if not getattr(a, "no_cpu_coverage", False):
             # THE CPU COVERAGE SMOKE (lane fx-coverage-smokes, 2026-11-20): every public class and method of the same
             # core wheel on a CPU runner, identical (fast-trial.yml mode=coverage). It reports and gates nothing.

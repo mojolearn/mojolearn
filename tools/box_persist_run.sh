@@ -18,8 +18,8 @@
 #   box_persist_run.sh --snapshot <persist.json> <results-dir> [periodic|hard|final|flush]
 #       one upload now (flush-all uses it per job; the gpu_queue_box.sh idle delete uses it for the pod's queue dir).
 #       hard: a ring-slot upload like periodic, labelled `hard` in the manifest (the job stays running): a job that
-#       has finished the part its caller waits for publishes it at once (tools/ops/release_gate_job.sh phase
-#       hard-done; tools/ops/release_gate.py brings that slot home and returns while the job runs on).
+#       has finished the part its caller waits for publishes it at once (the caller brings that slot home and
+#       returns while the job runs on; the old release gate job was its first user).
 #       A running job's command finds this script and its json in MOJOLEARN_PERSIST_RUNNER / MOJOLEARN_PERSIST_JSON.
 #
 # <persist.json> is minted on the Mac by tools/box_persist.py (`mint`/`prepare`) and reaches the box on ssh
@@ -44,7 +44,7 @@
 #   pinned    every path matching a pattern of the json's "keeps" (box_persist.py mint --keep) or of a line of
 #             <results>/persist-keep.txt (the job's own list), plus evidence/* (the staged verification evidence
 #             parts, already capped by tools/verification_evidence.py): kept whole, whatever it is. A job pins only
-#             what a board, the paper or a release reads back (tools/ops/release_gate_job.sh pins its autograd set).
+#             what a board, the paper or a release reads back (the old release gate job pinned its autograd set).
 #   dropped   everything else: binaries, wheels, archives, arrays, models, build trees, source copies; directories
 #             venv*, .venv, *-venv, .pixi, .cache, .mojo_cache, __pycache__, node_modules, site-packages, .git are
 #             not walked; the job's persist json, *.persist.json and ts-urls.tsv (presigned URLs) never leave.

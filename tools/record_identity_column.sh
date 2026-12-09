@@ -55,7 +55,14 @@ args=(--target "$target" --mode identical --lib-dir "${LIB_DIR:-$ROOT/build/capi
 bash "$ROOT/tools/ops/core_verify_column.sh" "${args[@]}" "$col"
 rc=$?
 if [ "$target" = host ] && [ "$rc" -eq 0 ]; then
-    rec=(--record "$col/core-verify.json" --commit "${COMMIT:-$(git -C "$ROOT" rev-parse HEAD)}")
+    # the TREE's commit (a box tree synced by tools/dev_pod.sh has its HEAD at the merge base and the synced commit in
+    # its sync record; a detached build tree's HEAD is not the source commit): tools/ops/tree_commit.sh, as before
+    if [ -z "${COMMIT:-}" ]; then
+        . "$ROOT/tools/ops/tree_commit.sh"
+        COMMIT=$(tree_commit "$ROOT")
+    fi
+    export MOJOLEARN_COMMIT=$COMMIT
+    rec=(--record "$col/core-verify.json" --commit "$COMMIT")
     [ "${NEW_VERSION:-0}" = 1 ] && rec+=(--new-version)
     "${PYTHON:-python3}" "$ROOT/tools/ops/gen_verify_table.py" "${rec[@]}" > "$col/record.log" 2>&1
     rc=$?

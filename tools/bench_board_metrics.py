@@ -71,6 +71,8 @@ METRICS = (
     # classification scores
     ("roc_auc_score", "score", {}, _SK, _M),
     ("average_precision_score", "score", dict(average="macro", pos_label=1), _SK, _X),
+    # lane verify-in-core round 3: the bundle (NO_OPPONENT: our arm alone; roc_auc_score and average_precision_score race)
+    ("ranking_report", "score", dict(pos_label=1, include_curves=False), None, _M),
     ("roc_curve", "score", dict(pos_label=1, drop_intermediate=True), _SK, _X),
     ("precision_recall_curve", "score", dict(pos_label=1, drop_intermediate=False), _SK, _M),
     # det_curve / brier_score_loss: drop_intermediate and scale_by_half are newer than the pinned
@@ -91,6 +93,8 @@ METRICS = (
     ("max_error", "reg", {}, _SK, _X),
     ("explained_variance_score", "reg", dict(multioutput="uniform_average", force_finite=True), _SK, _X),
     ("r2_score", "reg", {}, _SK, _M),
+    # lane verify-in-core round 3: the bundle (NO_OPPONENT: our arm alone; its parts race above)
+    ("regression_report", "reg", dict(multioutput="uniform_average", force_finite=True), None, _M),
     ("d2_absolute_error_score", "reg", dict(multioutput="uniform_average"), _SK, _X),
     ("d2_pinball_score", "reg", dict(alpha=0.5, multioutput="uniform_average"), _SK, _X),
     ("mean_pinball_loss", "reg", dict(alpha=0.5, multioutput="uniform_average"), _SK, _X),
@@ -157,6 +161,13 @@ def slug(name):
     return "metric-" + name.replace("_", "-")
 
 
+#: lane verify-in-core round 3: the metric bundles no library implements as one call (regression_report: MSE, MAE and
+#: R^2 together; ranking_report: ROC AUC and average precision together): our arm alone on the board, each part's own
+#: opponent race is its own lane (mean_squared_error, mean_absolute_error, r2_score, roc_auc_score,
+#: average_precision_score); a harness-written bundle would be a broken race (AGENTS.md "Race fairness")
+NO_OPPONENT = frozenset(("regression_report", "ranking_report"))
+
+
 def spec_of(name):
     return next(m for m in METRICS if m[0] == name)
 
@@ -168,7 +179,7 @@ def register(add):
         other = {}
         if sk is not None:
             other["sklearn-cpu"] = "sklearn"
-        else:
+        elif name not in NO_OPPONENT:
             other["scipy-cpu"] = "scipy"
         if name in CUML:
             other["cuml-gpu"] = "cuml"

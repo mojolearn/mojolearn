@@ -20,7 +20,7 @@ One format, one reader, one writer: a file saved by the Python package loads thr
 model predicts; a file saved through C loads in the Python package. The per-format bodies are
 core/archive_member_{cluster,linear,decomp,trees,neighbors}.mojo; the shared part core/archive_member_common.mojo.
 
-THE FORMATS (40 tags: the 33 the core's reader and writer name, and the 7 the spec listed as Python-only, which the
+THE FORMATS (40 tags, and the later ones each named below with its lane: the 33 the core's reader and writer name, and the 7 the spec listed as Python-only, which the
 core's reader and writer already take by parameter: the two `-parallel-groves-1` forest tags by the groves word,
 `mojolearn-iforest-1` by the reader's format-1 branch, the four ANN index tags by the reader's layout table):
   served here (save and load): kmeans-1, scaler-1, linear-1 (load) / linear-2, cd-1, logistic-1, cholesky-1, pca-1,
@@ -34,6 +34,9 @@ core's reader and writer already take by parameter: the two `-parallel-groves-1`
     state's read and write, no fit); radius-1, ivf-flat-1, cagra-2, ivf-pq-1, ivf-rabitq-1 and ivf-sq-1 (lane
     lack-b2, core/archive_member_neighbors.mojo)
   and (lane nn-graph2) embedding-1 (core/archive_member_embedding.mojo: Embedding, family 64 kind 16)
+  and (lane verify-in-core round 3, P3-MF) module-1 (core/archive_member_module.mojo: Mamba1Block, Mamba2Block,
+    Mamba3Block, TransformerBlock, Conv1d, Conv2d, BatchNorm1d, BatchNorm2d, BasicBlock and the six recurrent
+    estimators by IMPORT of their blocks; GCNConv, SAGEConv and MoEBlock by their load_state_dict)
   refused in words, the owed work and its owner named (`archive_pending`): none today
   A loaded state refuses, in Python's words, every public attribute the file does not hold (`ArchiveLoad.not_held`)
 
@@ -70,6 +73,11 @@ from core.archive_member_common import (
 # the owning unit's entry in a split build (the front compiles no family's reader or writer)
 from core.seam_archive import seam_archive_save, seam_archive_load
 from core.archive_words import archive_pending, archive_tag_family
+# lane verify-in-core round 3 (P3-MF): the module classes' model file (blocks imported, or arrays delivered)
+from core.archive_member_module import (
+    ARCHIVE_MODULE_FORMAT, archive_module_class, archive_save_module, archive_load_module, archive_module_delivers,
+    archive_load_module_deliver,
+)
 from core.archive_member_common import ArchiveBlock
 from core.member_abi import MEMBER_U8
 # lane NN2a2 (2026-12-07): Sequential's model file is the MLCKPT01 checkpoint (autograd/model_checkpoint.mojo), not a
@@ -195,6 +203,8 @@ def archive_class_format(name: String) -> String:
         return String(SCVI_FILE_FORMAT)  # lane nn-scvi (W6; applied by lane wire-core2)
     if _embedding_class(name):
         return String("mojolearn-embedding-1")  # lane nn-graph2 (core/archive_member_embedding.mojo)
+    if archive_module_class(name):
+        return String(ARCHIVE_MODULE_FORMAT)  # lane verify-in-core r3 (core/archive_member_module.mojo)
     return String("")
 
 
@@ -219,6 +229,10 @@ def _save_members(plan: MemberPlan, record: MemberSchemaRecord, state: Int) rais
     """The file's members of a fitted state, by its class (the Python class whose `save` writes the format): the
     body of the state's family (core/seam_archive.mojo; lane split-seams-b: the branches moved unchanged to
     core/archive_unit_<unit>.mojo, a class of no family with a file refused in the same words)."""
+    # lane verify-in-core r3 (mojolearn-module-1; merged with the split: the module classes' file is written here, before
+    # the family dispatch; core/archive_member_module.mojo is owed a move into its family unit, see the layering check)
+    if archive_module_class(record.name):
+        return archive_save_module(plan, record, state)
     return seam_archive_save(plan, record, state)
 
 
@@ -295,10 +309,22 @@ def _load_of(members: List[NativeArchiveDecoded], tag: String, saved: String) ra
     unchanged to core/archive_unit_<unit>.mojo; a tag no family reads refused in `archive_pending`'s words, as
     before). The saved class's schema index is found here, once, as before."""
     var index = schema_find(saved)
+    if tag == ARCHIVE_MODULE_FORMAT:
+        # lane verify-in-core r3: the IMPORT form (a deliver file is loaded by `_made_of`, never reaches here)
+        return archive_load_module(members, saved)
     var family = archive_tag_family(tag)
     if family < 0:
         raise Error(archive_pending(tag))
     return seam_archive_load(family, members, tag, saved, index)
+
+
+def _made_of(members: List[NativeArchiveDecoded], tag: String, saved: String, device: Int) raises -> MemberNamed:
+    """The loaded state of a ZIP model file: a `mojolearn-module-1` file of the deliver form made and given its arrays
+    by its load_state_dict (lane verify-in-core r3: its member has no IMPORT), every other file through its format's
+    load body and the one tail. One compare for every other file."""
+    if tag == ARCHIVE_MODULE_FORMAT and archive_module_delivers(members):
+        return archive_load_module_deliver(members, saved, device)
+    return archive_load_state(_load_of(members, tag, saved), device)
 
 
 def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNamed:
@@ -332,8 +358,7 @@ def archive_model_load(bytes: Int, length: Int, device: Int) raises -> MemberNam
         seam_scvi_publish_late()
         return archive_load_state(seam_scvi_archive_load(bytes, length, MEMBER_BLOCK_FAMILY), device)
     var saved = archive_saved_text(members, String("estimator"))
-    var load = _load_of(members, tag, saved)
-    var made = archive_load_state(load^, device)
+    var made = _made_of(members, tag, saved, device)
     # lane old-python-core r2 F1: the header literals' invalid escapes the reader collected (core/native_archive_read
     # .mojo, per member) raised as the old door's DeprecationWarnings (bindings/classical_archive_output_door.mojo
     # `archive_events_pack`: member by member, in order) on the loaded state's per-call notice channel, which the

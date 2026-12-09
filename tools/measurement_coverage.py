@@ -13,8 +13,8 @@ inventory; --api is accepted and changes nothing) it answers, from the repositor
              the phases the lane clocks: fit (the lane's own clock) and infer (predict / transform / search
              on held-out rows, where the lane has one)
   smoke      whether every one of those recipes is in the gate smoke's plan
-             (gpu_gap_campaign.selected_plan(vendor, None, smoke=True, cpu_fallback=True), the selection
-             tools/gate_smoke_box.py smoke runs)
+             (gpu_gap_campaign.selected_plan(vendor, None, smoke=True, cpu_fallback=True), the selection the old
+             release gate's smoke ran)
   opponent   the planned opponent arms per vendor (nv:..., amd:...), "none" for an ours-only lane
   params_state  the stored main boards' board_pairing.params_state counts for those lanes'
              opponent cells (MATCHED / unchecked / refused), or "not raced" when no stored race exists
@@ -218,6 +218,12 @@ API_NOT_MEASURED = (
     ("mojolearn.verify*", "the verify command's own entries (a testing tool, never product work to time)"),
     ("mojolearn.conformance_*", "the cross-language conformance tooling; no compute"),
     ("mojolearn.check_verdict", "a verdict getter of the check tooling; no compute"),
+    # lane verify-in-core round 3
+    ("mojolearn.cross_vendor.trainer_state_hash", "the cross-vendor evidence's digest of a trainer's state (a SHA-256 "
+                                                  "over its blocks): identity tooling, no product compute to time"),
+    ("mojolearn.models.safetensors.widen_f16", "the safetensors loader's float16 -> float32 widening of one tensor, "
+                                              "timed inside every safetensors model load lane; alone it is a copy "
+                                              "with no library opponent (numpy astype is not a race)"),
     ("mojolearn.activity_*", "an activity marker pair; no compute"),
     ("mojolearn.*numeric_profile*", "getter or setter of the numeric profile; no compute"),
     ("mojolearn.set_numeric_mode", "a setter; no compute"),

@@ -6,7 +6,8 @@
 
 The smoke judges completion and the fields the board ingests, never speed. Until this file every board driver built
 its blocks from the board DATASETS (istella / taxi / higgs .npz, the corpora), so even a smoke staged gigabytes. Under
-`bench_board.py --smoke --inputs synthetic` (set by tools/release_measurement_smoke.py) THE SMOKE STAGES NO DATA AT
+`bench_board.py --smoke --inputs synthetic` (set by the old release gate job's measurement smoke, deleted in lane
+verify-in-core round 3) THE SMOKE STAGES NO DATA AT
 ALL (Andrew 2026-11-08): every recipe's inputs are generated on the box (docs/measurements/SMOKE_INPUTS.md lists them
 recipe by recipe):
 

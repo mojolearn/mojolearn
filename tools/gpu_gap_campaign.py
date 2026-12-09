@@ -1012,7 +1012,7 @@ def main(argv=None):
     ap.add_argument("--plan-only", action="store_true")
     ap.add_argument("--keep-going", action="store_true", default=True,
                     help="after a line fails (its evidence retained), record it and start the next line instead "
-                         "of stopping; an evidence upload failure still stops (tools/gate_smoke_box.py measure)")
+                         "of stopping; an evidence upload failure still stops (tools/full_do_measurement_worker.py)")
     ap.add_argument("--stop-on-error", dest="keep_going", action="store_false",
                     help="stop after a retained recipe failure; default records failures and continues")
     ap.add_argument("--cpu-fallback", action="store_true",

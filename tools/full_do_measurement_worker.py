@@ -30,6 +30,65 @@ def add_result(archive, path, arcname):
     archive.addfile(info, io.BytesIO(data))
 
 
+def bootstrap(B, vendor, version, runtime):
+    """The campaign's measured environment: bench_board's own setup of the published wheels of VERSION, the neural
+    opponents' pins, the GPU set and PyPI checks, a pip freeze. Returns (python, wheel manifest, cache). (It was the
+    old release gate's Gate.setup under its performance-campaign-v1 profile; that gate runner, which ran the old
+    package's installed checks, is deleted: lane verify-in-core round 3, sub-lane T3, 2026-12-08.)"""
+    out, cache = runtime/'setup', str(runtime/'cache')
+    (out/'logs').mkdir(parents=True, exist_ok=True)
+    args = B.build_parser().parse_args(['--vendor', vendor, '--out', str(out), '--cache', cache,
+                                        '--families', 'neural,algos,classical,classical2,trees',
+                                        '--mojolearn-version', version])
+    python, _ = B.setup_python(args, vendor, str(out), str(out/'logs/install.log'))
+    manifest = getattr(args, 'wheel_manifest', None) or str(out/'wheel-manifest.json')
+    with (out/'logs/neural-pins.log').open('w') as f:
+        if subprocess.run([python, '-m', 'pip', 'install', '--disable-pip-version-check'] + list(B.NEURAL_PINS),
+                          stdout=f, stderr=f).returncode:
+            raise SystemExit('campaign: neural dependency installation failed; see setup/logs/neural-pins.log')
+    if vendor == 'amd':
+        os.environ['LD_LIBRARY_PATH'] = ':'.join(
+            glob.glob(cache+'/venv/lib/python*/site-packages/*/lib64')
+            + glob.glob(str(runtime/'venv/lib/python*/site-packages/*/lib64'))
+            # Exactly ONE ROCm runtime: two HSA runtimes in one process fail with "Failed to initialize HSA runtime".
+            + [next((d for d in ('/opt/rocm-7.2.3/lib', '/opt/rocm-6.4.0/lib') if os.path.isdir(d)), '/opt/rocm/lib')])
+    refusal = B.gpu_set_refusal(python, vendor)
+    if refusal:
+        raise SystemExit(refusal)
+    _, refusal = B.PYPI.verify(manifest, python)
+    if refusal:
+        raise SystemExit(refusal)
+    with (out/'logs/pip-freeze.log').open('w') as f:
+        subprocess.run([python, '-m', 'pip', 'freeze', '--all'], stdout=f, stderr=f)
+    return python, manifest, cache
+
+
+def merge_boards(B, vendor, version, campaign):
+    """Every line's board.json (bench_board wrote it) merged into one board through bench_board:
+    <campaign>/board/board.json + BOARD.md. Returns its path or None when no line wrote a board."""
+    merged = None
+    for path in sorted(glob.glob(str(campaign/'measured'/'*'/'board.json'))):
+        try:
+            one = B.load_result(path)
+        except (OSError, ValueError):
+            continue
+        if not one:
+            continue
+        if merged is None:
+            merged = dict(one, races={})
+            merged['gate'] = {'vendor': vendor, 'version': version, 'lines': []}
+        for rid, rr in (one.get('races') or {}).items():
+            merged['races'][rid] = dict(rr, cells=B.add_ratios(list(rr.get('cells') or []), race=rr), gate_line=path)
+        merged['gate']['lines'].append(path)
+    if merged is None:
+        return None
+    bdir = campaign/'board'
+    bdir.mkdir(parents=True, exist_ok=True)
+    B.save_result(str(bdir/'board.json'), merged)
+    B.write_board(str(bdir), merged)
+    return str(bdir/'board.json')
+
+
 def run(root):
     root = Path(root)
     cfg = json.loads((root/'config.json').read_text())
@@ -66,15 +125,12 @@ def run(root):
     sys.path.insert(0, str(source/'tools'))
     import bench_board as B
     import bench_board_evidence as E
-    import gate_smoke_box as Gate
     os.environ['MOJOLEARN_NUMERIC_MODE'] = 'identical'
     os.environ['GBM_BENCH_DATA'] = '/root/datasets/gbm-bench'
     os.environ.pop('PYTHONPATH', None)
     os.environ.pop('PYTHONHOME', None)
     if cfg.get('bootstrap'):
-        setup = Gate.Gate(cfg['vendor'], cfg['version'], root/'runtime', profile='performance-campaign-v1')
-        setup.setup()
-        python, manifest, cache = setup.state['python'], setup.state['wheel_manifest'], setup.cache
+        python, manifest, cache = bootstrap(B, cfg['vendor'], cfg['version'], root/'runtime')
     else:
         python, manifest, cache = cfg['python'], cfg['wheel_manifest'], cfg['cache']
     if cfg['vendor'] == 'amd':
@@ -130,8 +186,7 @@ def run(root):
             # A completion event reaches the Mac only after R2 retention.
             print('CAMPAIGN_RECIPE_DONE '+json.dumps(event), flush=True)
         rc = proc.wait()
-    gate = Gate.Gate(cfg['vendor'], cfg['version'], root/'runtime', profile='performance-campaign-v1')
-    merged = gate.merge_boards(campaign)
+    merged = merge_boards(B, cfg['vendor'], cfg['version'], campaign)
     E.write(root/'exit.json', {'returncode': rc, 'finished': time.time(), 'board': merged})
     return rc
 

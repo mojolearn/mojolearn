@@ -39,8 +39,7 @@ def test_the_registered_framework_operators_stay_removed():
 
 
 def test_the_checkers_and_smoke_name_no_per_operation_tool():
-    for path in ("tools/adapter_wheel_smoke.py", "tools/adapter_gate.py", "tools/release_wheel_smoke.sh",
-                 "tools/check_native_adapters.py"):
+    for path in ("tools/adapter_wheel_smoke.py", "tools/adapter_gate.py", "tools/check_native_adapters.py"):
         text = (REPO / path).read_text()
         for gone in ("check_max_native_adapters", "check_native_adapter_abi", "check_native_adapter_transport",
                      "check_max_adapter_fault", "adapter_payload", "ops.mojolearn.operation(",

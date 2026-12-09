@@ -80,11 +80,10 @@ REASONED = (
     ("tools/release_requirements.json", "MEASUREMENT PATH: the build-tool inputs of the compile requirements list "
                                         "the old pypi_limits files"),
     ("tools/release_remote_pack.py", "MEASUREMENT PATH: the GitHub pack runner (a comment naming the twine image)"),
-    # gate inputs and the opt-in GPU route
+    # gate inputs (the old --gpu-smoke wheel smoke and its --from-index user-install checks are deleted with the old
+    # release gate, lane verify-in-core round 3: the published check is .github/workflows/published-check.yml)
     ("tools/pypi_wheel_install.py", "installs a published or candidate wheel for the boards and gates; one of "
                                     "release_publish_admission.POLICY_FILES (moving it changes the policy digest)"),
-    ("tools/release_wheel_smoke.sh", "the --gpu-smoke wheel smoke and its --from-index user install"),
-    ("tools/index_install_check.sh", "the two-vendor --from-index wrapper of tools/release_wheel_smoke.sh"),
     # the driver's shared tables that name the adapter's steps and evidence
     ("tools/release_evidence_set.py", "the record step: the evidence of every step, the adapter's included, by step "
                                       "name"),

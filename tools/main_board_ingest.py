@@ -690,7 +690,8 @@ def paired_observations(BB, specs, resolve, skips):
 
 
 def gate_observations(BB, specs, resolve, skips):
-    """THE RELEASE GATE'S BOARD (tools/gate_smoke_box.py measure, 2026-10-22): `--gate-board BOX=PATH`, the merged
+    """THE RELEASE GATE'S BOARD (the old gate runner's measure stage, 2026-10-22; that runner is deleted, and the full
+    measurement campaign's worker tools/full_do_measurement_worker.py merges the same board): `--gate-board BOX=PATH`, the merged
     board of one gate run (every plan line, one scored run per arm, ours from the PyPI wheel). A race that is a
     verified pair (parameter-checked own arm, complete worker evidence, source on main) enters exactly as a
     `--paired-board` race, its own opponents kept. Any other race is NOT refused wholesale (a whole-plan run
@@ -1439,7 +1440,7 @@ def build_parser():
     p.add_argument("--json-dir", help="directory of bench_board board.json files from lq jobs (optional)")
     p.add_argument("--paired-board", action="append", help="BOX=PATH verified paired board; preserves its actual opponents")
     p.add_argument("--gate-board", action="append",
-                   help="BOX=PATH the release gate's merged board (tools/gate_smoke_box.py measure): verified pairs "
+                   help="BOX=PATH a campaign's merged board (tools/full_do_measurement_worker.py merge_boards): verified pairs "
                         "keep their opponents, other races enter as our cell with its clock span")
     p.add_argument("--opponents", action="append", help="COLUMN=LABEL=PATH stored opponent board, priority order")
     p.add_argument("--columns", default=",".join(COLUMN_GPU))

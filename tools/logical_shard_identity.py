@@ -31,7 +31,8 @@ counter). The fixtures are sized from the dispatchers' split rules (see THE LIST
 of the largest arm receives a shard.
 
 UNCONDITIONAL: the release's one verification round runs it every time, on the NVIDIA and AMD boxes, against the
-exact wheel bytes (tools/ops/release_gate_job.sh phase `shardcheck`; the old tools/release_identity_wheels.py
+exact wheel bytes (the old release gate job's phase `shardcheck`, deleted in lane verify-in-core round 3 with no runner
+since; the old tools/release_identity_wheels.py
 `single_gate_ok`, deleted with the old Python verify at 838ad63a2e, refused a box job without a passing
 shardcheck.json). There is no change detection, no selector,
 no closure or identity-table planner here, by design: the list is the list.

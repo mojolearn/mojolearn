@@ -755,6 +755,26 @@ def array_bytes(a, where):
     dtype = a.get("dtype")
     if dtype not in DTYPE_CODES:
         raise TableError("%s: array %s of dtype %r" % (where, a.get("key"), dtype))
+    if "csr" in a:
+        # lane verify-in-core round 3 (sub-lane P3): a SPARSE CSR array (core/verify_types.mojo VERIFY_ARRAY_CSR): three
+        # int64 header words [nnz, the values' dtype code, the indices' dtype code], the values, the column indices and
+        # the row pointers, little-endian; its extents [rows, cols]
+        s = a["csr"]
+        index = a.get("index", "I64")
+        if dtype not in ("F32", "F64") or index not in ("I32", "I64"):
+            raise TableError("%s: CSR array %s is F32 / F64 with I32 / I64 indices" % (where, a.get("key")))
+        rows, cols = int(s["rows"]), int(s["cols"])
+        data, idx, ptr = list(s["data"]), list(s["indices"]), list(s["indptr"])
+        if len(ptr) != rows + 1 or ptr[0] != 0 or ptr[-1] != len(data) or len(idx) != len(data) \
+                or any(ptr[i] > ptr[i + 1] for i in range(rows)) or any(not 0 <= int(j) < cols for j in idx):
+            raise TableError("%s: CSR array %s's indptr / indices / data do not agree with %d x %d" % (
+                where, a.get("key"), rows, cols))
+        vfmt, ifmt = DTYPE_PACK[dtype], DTYPE_PACK[index]
+        raw = struct.pack("<qqq", len(data), DTYPE_CODES[dtype], DTYPE_CODES[index])
+        raw += b"".join(struct.pack(vfmt, float(x)) for x in data)
+        raw += b"".join(struct.pack(ifmt, int(j)) for j in idx)
+        raw += b"".join(struct.pack(ifmt, int(p)) for p in ptr)
+        return raw, [rows, cols]
     if "gen" in a or "bits" in a:
         # lane verify-in-core round 2 (sub-lane P): a GENERATED array (wide and boundary fixtures) or a RAW-WORD one
         # (NaN / infinity payloads), its bytes written here once
@@ -812,7 +832,8 @@ def array_line(owner, attr, a, where):
     """The Mojo line appending one case array (the data form) to `<owner>.<attr>`."""
     raw, shape = array_bytes(a, where)
     return "    %s.%s.append(VerifyArray(String(%s), %d, %s, verify_hex_bytes(String(%s))))" % (
-        owner, attr, mojo_string(a["key"]), DTYPE_CODES[a["dtype"]],
+        # lane verify-in-core round 3 (sub-lane P3): a CSR array's dtype word is core VERIFY_ARRAY_CSR (-9)
+        owner, attr, mojo_string(a["key"]), -9 if "csr" in a else DTYPE_CODES[a["dtype"]],
         "_shape([%s])" % ", ".join("Int64(%d)" % e for e in shape) if shape else "List[Int64]()",
         mojo_string(raw.hex()))
 
@@ -918,7 +939,19 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
     for k, call in enumerate(calls or []):
         var = "%s%d" % (prefix, k)
         w = "%s call %d" % (where, k)
-        out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call["method"])))
+        out.append("    var %s = VerifyCall(String(%s))" % (var, mojo_string(call.get("method", ""))))
+        if call.get("function"):
+            # lane verify-in-core round 3 (sub-lane P3): a public FUNCTION call inside the calls form (core
+            # VerifyCall.function: its values, arrays and refs as a method call's; no "on")
+            out.append("    %s.function = String(%s)" % (var, mojo_string(call["function"])))
+        elif call.get("make"):
+            # lane verify-in-core round 3: a MAKE call (core VerifyCall.make: a construction after the calls before it)
+            out.append("    %s.make = String(%s)" % (var, mojo_string(call["make"])))
+            if call.get("fit"):
+                # its FIT method on the lane's fixture right after the construction (core VerifyCall.make_fit)
+                out.append("    %s.make_fit = String(%s)" % (var, mojo_string(call["fit"])))
+        elif not call.get("method"):
+            raise TableError("%s: a call names a \"method\", a \"function\" or a \"make\"" % w)
         if call.get("as") in read_back:
             out.append("    %s.keep_result = True" % var)
         if call.get("inout"):
@@ -986,9 +1019,10 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
                 a = {"key": a["name"], "dtype": a["dtype"], "shape": a["shape"], "data": a["values"]}
             out.append(array_line(var, "arrays", fixture_array(a, fixture, w) if "from" in a else a, w))
         if call.get("digest"):
-            if digest >= 0:
-                raise TableError("%s: one call is digested" % w)
-            digest = k
+            # lane verify-in-core round 3 (sub-lane P3): several digested calls are chained in call order (core
+            # `_calls_digest`); `digest` stays the FIRST one's index (VerifyLane.digest_call)
+            if digest < 0:
+                digest = k
             out.append("    %s.digest = True" % var)
         if call.get("tamper"):
             # genfix3 (lane core-verify-commands W-VC2): the call whose first float32 word the tamper moves (core
@@ -1005,9 +1039,13 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
         if not isinstance(also, dict):
             raise TableError("%s: also is {\"$name\": \"made:<k>\" | \"field:<name>\"}" % w)
         for pick in also.values():
+            # lane verify-in-core round 3: "field:<name>#<i>" the field's i-th integer word (core `_keep_picks`)
             if not isinstance(pick, str) or not (
-                    (pick.startswith("made:") and pick[5:].isdigit()) or (pick.startswith("field:") and pick[6:])):
-                raise TableError("%s: an also pick is \"made:<k>\" or \"field:<name>\", got %r" % (w, pick))
+                    (pick.startswith("made:") and pick[5:].isdigit()) or (pick.startswith("field:") and pick[6:]
+                                                                          and (pick.rfind("#") <= 6
+                                                                               or pick[pick.rfind("#") + 1:].isdigit()))):
+                raise TableError("%s: an also pick is \"made:<k>\", \"field:<name>\" or \"field:<name>#<i>\", got %r"
+                                 % (w, pick))
             out.append("    %s.keep_picks.append(String(%s))" % (var, mojo_string(pick)))
         out.append("    %s.append(%s^)" % (target, var))
         if call.get("as"):

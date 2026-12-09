@@ -3,7 +3,8 @@
 # not retype them: the key kept out of every argv, the REST call, the body
 # reader, the DELETE that tries v1 then v2, the verify-gone that needs BOTH a
 # 404/TERMINATED GET and absence from the listing, and the Mac dead-man.
-# tools/release_wheel_smoke.sh uses it (2026-09-22). runpod_cpu_leg.sh still
+# tools/dev_pod.sh and tools/nvidia_central.sh use it (the old release wheel
+# smoke, its first user from 2026-09-22, is deleted). runpod_cpu_leg.sh still
 # carries its own copy; it can source this file once the CPU build-box lane
 # (lane/release-cpu-build-box), which edits that runner, has landed.
 #

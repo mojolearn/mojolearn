@@ -148,7 +148,8 @@ def prebinned_arm(lane, arm):
 #              it stays visible until the release gate re-races the line and --gate-board replaces it
 #   refused    its parameters differ, could not be read back, or the race recorded no check at all
 # The board (bench_board.save_result / render_board), the clock ratios (board_clock_audit), the neural
-# headline and the release gate (gate_smoke_box.gate_verdict) all judge pairs through params_state.
+# headline (and, until it was deleted in lane verify-in-core round 3, the old release gate's verdict) all judge pairs
+# through params_state.
 
 PAIR_MATCHED, PAIR_UNCHECKED, PAIR_REFUSED = "MATCHED", "unchecked", "refused"
 PAIR_FIELD = "params_pair"

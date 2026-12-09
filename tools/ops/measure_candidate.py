@@ -13,8 +13,8 @@ The wheels are the ones tools/release.py packs (its linux-pack step, Release.spl
 <version>/<commit12>/linux/final/, for a frozen release ~/mojolearn-evidence/release/<version>/<commit12>/linux/final/:
 the core and the vendor wheel. They are validated here first with tools/candidate_wheel_install.py build_manifest (wheel RECORD, metadata,
 tags, the frozen payload's source commit), then copied through the vendor wrapper's own channel and sha256-checked
-on the box by tools/ops/release_gate.py Runner.stage, the same code path the release gate uses for the same wheels
-(no second downloader; nothing is fetched from GitHub or R2 here). A B set (--b-arm, an A/B arm of
+on the box by tools/ops/box_stage.py Runner.stage (the staging half of the old release gate job, carried over when
+that job was deleted; no second downloader; nothing is fetched from GitHub or R2 here). A B set (--b-arm, an A/B arm of
 bench/results/paper_compare/owed-pre0867.json built from another commit the same way) goes beside them and into
 the PC_B_ARMS file.
 
@@ -96,7 +96,7 @@ sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import candidate_wheel_install as C  # noqa: E402
 import measure_owed as MO  # noqa: E402
 import paper_compare as PC  # noqa: E402
-import release_gate as RG  # noqa: E402
+import box_stage as BS  # noqa: E402  (the staging: Runner.stage, the vendor wrappers)
 import targeted_rows as TR  # noqa: E402
 
 RELEASE_ROOT = Path.home() / "mojolearn-evidence" / "release"
@@ -408,11 +408,11 @@ def pick_wheels(wheel_dir, vendor, version):
 
 
 class StagePlan:
-    """The duck-typed plan tools/ops/release_gate.py Runner.stage reads: sync, prepare, uploads, upload, verify."""
+    """The duck-typed plan tools/ops/box_stage.py Runner.stage reads: sync, prepare, uploads, upload, verify."""
 
     def __init__(self, vendor, lane, tree, indir, uploads):
         self.vendor, self.lane, self.tree, self.indir = vendor, lane, tree, indir
-        self.wrapper = RG.VENDORS[vendor]["wrapper"]
+        self.wrapper = BS.VENDORS[vendor]["wrapper"]
         self._uploads = uploads
         self.dirs = sorted({os.path.dirname(r) for _, r, _ in uploads})
 
@@ -906,7 +906,7 @@ def cmd_stage(a):
         if got.stdout.strip().splitlines()[-1:] != [head]:
             raise SystemExit(f"measure-candidate: the droplet's {AMD_TREE} is not at {head[:12]}; run "
                              f"`bash tools/do_amd_steward.sh update {head}` first (the branch must be pushed)")
-    runner = RG.Runner(a)
+    runner = BS.Runner(a)
     if vendor == "nvidia":
         check_queue(runner, plan, a.allow_running)       # before the sync: never move a tree a job is reading
     if plan.sync():

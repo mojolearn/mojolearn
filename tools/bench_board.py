@@ -2884,8 +2884,8 @@ def strip_our_cpu(result):
 # --inputs synthetic: the release measurement smoke's inputs, generated on the box (tools/smoke_inputs.py)
 # ---------------------------------------------------------------------------
 
-#: {race id: {input, verify_lanes, files}} from --inputs-map (tools/release_measurement_smoke.py smoke_inputs); empty
-#: outside the smoke's synthetic mode
+#: {race id: {input, verify_lanes, files}} from --inputs-map (written by the old release gate job's measurement smoke,
+#: deleted in lane verify-in-core round 3: no tool writes it now); empty outside the smoke's synthetic mode
 INPUT_MAP = {}
 INPUT_VERIFY = "verify fixture"
 #: a fixture race's data directories carry this after their rows tag, so its fixture blocks never meet the blocks a
@@ -2914,7 +2914,7 @@ def set_inputs(args):
     if not args.smoke:
         raise SystemExit("bench_board: --inputs synthetic is for --smoke runs (a timed board reads its datasets)")
     if not getattr(args, "inputs_map", None):
-        raise SystemExit("bench_board: --inputs synthetic needs --inputs-map (release_measurement_smoke.py writes it)")
+        raise SystemExit("bench_board: --inputs synthetic needs --inputs-map ({race id: {input, verify_lanes, files}})")
     with open(args.inputs_map) as fh:
         doc = json.load(fh)
     INPUT_MAP.clear()
@@ -5886,8 +5886,7 @@ def build_parser():
                         "file generated on the box in its own schema (tools/smoke_inputs.py); the timed board always "
                         "reads its datasets")
     p.add_argument("--inputs-map", default=None, metavar="JSON",
-                   help="with --inputs synthetic: {race id: {input, verify_lanes, files}} "
-                        "(tools/release_measurement_smoke.py smoke_inputs)")
+                   help="with --inputs synthetic: {race id: {input, verify_lanes, files}}")
     p.add_argument("--drop-race-scratch", action="store_true",
                    help="delete each race's driver scratch (work/) once its record is written to board.json; with "
                         "--smoke also its local evidence directory (the smoke judges the record only). A timed board "

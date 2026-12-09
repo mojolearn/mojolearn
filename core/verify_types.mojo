@@ -155,6 +155,21 @@ comptime VERIFY_PORT_MARK = "{verify_port}"
 #: VerifyCall.array_ref_calls names, in the order of the call's ref arrays (state_dict -> load_state_dict, encode ->
 #: decode, sync_state -> load_state); a field "*" stands for every field of that RESULT, in order, each one array
 comptime VERIFY_ARRAY_REF = -8
+#: lane verify-in-core round 3 (sub-lane P3; the old decomp.py:x-decomp-pca-csr and m_transform.py:umap-supplied-graph):
+#: a VerifyArray that is a SPARSE CSR matrix (its dtype word). `shape` is [rows, cols]; `bytes` hold, little-endian,
+#: three int64 words [nnz, the values' MEMBER dtype (F32 / F64), the indices' and pointers' MEMBER dtype (I32 / I64)],
+#: then the nnz values, the nnz column indices and the rows + 1 row pointers. The core hands it as the C caller hands a
+#: CSR (capi/mojolearn_core.h `mojolearn_sparse`: a twelve-word descriptor over these bytes, its dtype word
+#: MEMBER_LAYOUT_SPARSE; core/core_verify.mojo `_csr_words`); the tamper moves its first normal value
+comptime VERIFY_ARRAY_CSR = -9
+#: the three header words of a VERIFY_ARRAY_CSR array's bytes
+comptime VERIFY_CSR_HEAD = 24
+#: lane verify-in-core round 3 (sub-lane P3; the old verify's `--show-paths`, `paths_sample`, `_verify_paths.py`): a flag
+#: of a verify run (core/core_verify.mojo `verify_outcomes`): every selected lane runs on the calling thread between
+#: activity_begin and activity_end (core/launch_log.mojo: the process-wide activity record of GPU launches, uploads,
+#: downloads and host tasks) and its outcome keeps that record as JSON (VerifyOutcome.activity), so each side's work per
+#: lane is on the report. Never set by a plain run: no lane pays for it. Not a header word (no adapter names it yet).
+comptime VERIFY_FLAG_ACTIVITY = 2
 
 
 struct VerifyCall(Copyable, Movable):
@@ -202,6 +217,23 @@ struct VerifyCall(Copyable, Movable):
     var array_ref_fields: List[String]
     var keep_result: Bool
     var keep_inout: Bool
+    # lane verify-in-core round 3 (sub-lane P3): THE FUNCTION CALL. Non-empty: this call is not a method of a state but
+    # the public FUNCTION of this path (lowbit.pack / lowbit.unpack between a block's calls, set_numeric_profile around a
+    # call), run as a function lane's call runs it (core/function_route.mojo `function_run`) with this call's values,
+    # its references (made states, earlier products) and its arrays (ref arrays resolved; a ramp array filled); its
+    # RESULT is the call's kept fields (a later ref array reads them), its product its STATE output (negated, as a
+    # state's) or its RESULT's first int64 word. Written by the generator from a call's "function".
+    var function: String
+    # lane verify-in-core round 3 (sub-lane P3): THE MAKE CALL. Non-empty: this call CONSTRUCTS schema estimator `make`
+    # by name (core/core_verify.mojo `_made`) with this call's values, its references to makes and to EARLIER CALLS'
+    # products (a Program a call built and saved, a load-training state, a ParamGroup over tensors the lane's calls
+    # made), after the calls before it: the make a lane's `makes` cannot give (makes are made before every call). Its
+    # product is the made state (negated); the lane frees it. Written by the generator from a call's "make".
+    var make: String
+    # lane verify-in-core round 3: a MAKE call's FIT: non-empty, the made state is fitted right after its construction
+    # through this FIT method of its class on the lane's fixture (`_fixture_fit` with that method's inputs: an MCMC's
+    # run reads none, a ParticleFilter's filter one feature), as a lane's make with "fit" is. Written from "fit".
+    var make_fit: String
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -220,6 +252,9 @@ struct VerifyCall(Copyable, Movable):
         self.array_ref_fields = List[String]()
         self.keep_result = False
         self.keep_inout = False
+        self.function = String("")  # lane verify-in-core round 3: "" a method call (every call before)
+        self.make = String("")
+        self.make_fit = String("")
 
 
 struct VerifyLane(Movable):

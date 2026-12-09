@@ -97,6 +97,9 @@ from core.verify_table import (
 )
 # the ask of a lane's table (generated: the single library's direct calls; a split build stages the unit-entry form)
 from core.verify_lanes import verify_lanes_answer
+from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
+from core.launch_log import activity_begin, activity_end
+from core.runtime_fn_entry import runtime_activity_json
 from core.split_verify import (
     VerifyOutcome, VerifyAsk, VerifyAnswer, VERIFY_ASK_RUN, VERIFY_ASK_POOL, VERIFY_ASK_LANE, VERIFY_ASK_INPUT,
 )
@@ -256,9 +259,21 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
     """THE VERIFY: lane `which` (VERIFY_ALL: every lane, in lane order), with VERIFY_FLAG_TAMPER or 0; one outcome per
     lane run. Refused whole (in words) for a table of another schema, a fast library, an unknown lane or flag."""
     verify_ready()
-    if flags != 0 and flags != VERIFY_FLAG_TAMPER:
-        raise Error("ValueError: " + _WORDS + "flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER, got " + String(flags))
-    var tamper = flags == VERIFY_FLAG_TAMPER
+    # lane verify-in-core round 3 (sub-lane P3): VERIFY_FLAG_ACTIVITY beside the tamper bit (the old --show-paths)
+    var recorded = (flags & VERIFY_FLAG_ACTIVITY) != 0
+    var plain = flags - (flags & VERIFY_FLAG_ACTIVITY)
+    if plain != 0 and plain != VERIFY_FLAG_TAMPER:
+        raise Error("ValueError: " + _WORDS + "flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER (with "
+            + String(VERIFY_FLAG_ACTIVITY) + " for the activity record), got " + String(flags))
+    var tamper = plain == VERIFY_FLAG_TAMPER
+    if recorded:
+        var lanes = List[Int]()
+        if which == VERIFY_ALL:
+            lanes = verify_all_lanes()
+        else:
+            _ = verify_lane_kind(which)  # the range check, in its words
+            lanes.append(which)
+        return _outcomes_recorded(lanes, tamper)
     var out = List[VerifyOutcome]()
     if which != VERIFY_ALL:
         _ = verify_lane_kind(which)  # the range check, in its words
@@ -273,6 +288,40 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
             _same_as_pass(one, sames, out)  # lane core-verify-commands: a lane that names another is judged with it
         return out^
     return _outcomes_of(verify_all_lanes(), tamper, 1)
+
+
+def _outcomes_recorded(selected: List[Int], tamper: Bool) raises -> List[VerifyOutcome]:
+    """lane verify-in-core round 3 (sub-lane P3; the old `verify --show-paths` / `--from`, `_verify_all.paths_sample`,
+    `_verify_paths.py`: what each side did per lane): the lanes `selected` run ONE AFTER ANOTHER on the calling thread,
+    each between activity_begin and activity_end (core/launch_log.mojo: the record is process-wide, so two lanes at once
+    would count into one record: this run is serial BY NATURE of what it measures, and only a run that asks for the
+    record pays for it), its outcome keeping the record as JSON (VerifyOutcome.activity). The digests are the plain
+    run's (the record only counts). Once per such run."""
+    var out = List[VerifyOutcome](capacity=len(selected))
+    var sames = List[String](capacity=len(selected))
+    for i in range(len(selected)):  # driver-loop: over the selected lanes, serial (module note above)
+        var got = VerifyOutcome()
+        var same = String("")
+        try:
+            # merged with sub-lane split-verify: the lane's table (its unit in a split library) builds and runs the
+            # lane, as in `_outcomes_of`'s serial pass; the record brackets that one ask
+            activity_begin()
+            var answer = VerifyAnswer()
+            _ask(selected[i], VERIFY_ASK_RUN, tamper, 1, 0, False, answer, 0)
+            swap(same, answer.same_as)
+            swap(got, answer.outcome)
+            got.activity = runtime_activity_json(activity_end())
+        except error:
+            try:
+                _ = activity_end()  # the record stops with the lane, whatever refused
+            except:
+                pass
+            got = VerifyOutcome(VERIFY_OUTCOME_REFUSED, String(""), String(""), String(error))
+        out.append(got^)
+        sames.append(same^)
+    if not tamper:
+        _same_as_pass(selected, sames, out)
+    return out^
 
 
 def verify_all_lanes() -> List[Int]:
@@ -561,8 +610,13 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     var expected = List[String]()
     var texts = List[String]()
     var times = List[Int]()
+    var activities = List[String]()  # lane verify-in-core round 3: each lane's activity record ("" none)
+    var recorded = False
     var names = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     for k in range(len(outcomes)):  # small-loop(the report's rows: one a lane)
+        activities.append(outcomes[k].activity.copy())
+        if outcomes[k].activity.byte_length() > 0:
+            recorded = True
         var lane = ran[k] if k < len(ran) else -1
         lanes.append(names[lane].copy() if lane >= 0 and lane < len(names) else String(""))
         kinds.append(verify_lane_kind(lane))
@@ -581,6 +635,10 @@ def verify_report_of(ran: List[Int], outcomes: List[VerifyOutcome]) raises -> In
     # lane fixtures-fast round 2: each lane's wall time (VerifyOutcome.ns); a reader by name sees the six fields above
     # unchanged, and the report's digest is never a reference (core/verify_references.json holds lane digests only)
     fields.append(_int_field(String("ns"), times))
+    if recorded:
+        # lane verify-in-core round 3 (sub-lane P3): the run's per-lane activity records (VERIFY_FLAG_ACTIVITY only; a
+        # plain run's report has the seven fields above, unchanged)
+        fields.append(_text_field(String("activity"), activities))
     return result_mint(-1, fields^)
 
 

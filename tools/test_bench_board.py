@@ -1974,13 +1974,6 @@ def _pair_race(params_check, problems=(), copied=False):
     return rr
 
 
-def _gate():
-    spec = importlib.util.spec_from_file_location("gate_smoke_box", os.path.join(HERE, "gate_smoke_box.py"))
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def test_matched_pair_keeps_its_ratio():
     rr = _pair_race("MATCHED")
     opp = rr["cells"][1]
@@ -2041,49 +2034,8 @@ def test_neural_headline_skips_an_unmatched_torch_arm():
     assert bb.neural_headline(rr)["bf16"]["arm"] == "torch-eager-bf16"
 
 
-def _gate_state(pairs):
-    return {"smoke_finished": 1, "smoke_rc": 0, "counts": {"MATCHED": 3}, "smoke_cpu_fallback": True,
-            "autograd_finished": 1, "autograd_rc": 0, "measure_finished": 1, "measure_rc": 0,
-            "adapters_enabled": True, "adapters_finished": 1, "adapters": {"status": "PASSED", "ok": True},
-            "measure": {"pending": 0, "failed": [], "expected": 3, "planned_whole_plan": 3,
-                        "board": "/x/board.json", "pairs": pairs}}
-
-
-def test_gate_verdict_passes_when_every_pair_is_matched():
-    G = _gate()
-    rep = bb.pair_report({"races": {"r": _pair_race("MATCHED")}})
-    assert rep == {"matched": 1, "unchecked": [], "refused": []}
-    assert G.gate_verdict(_gate_state(rep)) == ("PASS", [])
-
-
-def test_gate_verdict_fails_and_lists_an_unmatched_pair():
-    G = _gate()
-    rr = _pair_race("REFUSED", problems=["cuml-gpu: tol is unset on ours and 0.0001 on cuml-gpu"])
-    rep = bb.pair_report({"races": {rr["id"]: rr}})
-    assert rep["matched"] == 0 and rep["refused"][0]["arm"] == "cuml-gpu"
-    verdict, why = G.gate_verdict(_gate_state(rep))
-    assert verdict == "FAIL"
-    assert any("opponent pair refused classical/kmeans/taxi/rows=full cuml-gpu: cuml-gpu: tol is unset" in w
-               for w in why)
-    # a gate board with no recorded pair check never passes
-    verdict, why = G.gate_verdict(_gate_state(None))
-    assert verdict == "FAIL" and "measure: gate board has no pair check recorded" in why
-
-
-def test_gate_verdict_fails_on_an_own_cell_that_was_not_built():
-    # measure-coverage (2026-10-24): an own cell that read "SKIPPED: not built yet" is listed and fails the gate
-    G = _gate()
-    board = {"races": {"algos/metric-f1-score/taxi/rows=full": {"cells": [
-        {"arm": "ours", "library": "mojolearn", "status": bb.ALGOS_SKIPPED,
-         "skip_reason": "SKIPPED: not built yet (mojolearn exports none of metrics.f1_score)"},
-        {"arm": "sklearn-cpu", "library": "sklearn", "status": "ok", "median_ms": 1.0}]}}}
-    rows = G.own_not_built(board)
-    assert rows == [{"race": "algos/metric-f1-score/taxi/rows=full", "arm": "ours",
-                     "reason": "SKIPPED: not built yet (mojolearn exports none of metrics.f1_score)"}]
-    state = _gate_state(bb.pair_report({"races": {"r": _pair_race("MATCHED")}}))
-    state["measure"]["own_not_built"] = rows
-    verdict, why = G.gate_verdict(state)
-    assert verdict == "FAIL" and any(w.startswith("measure: own arm not built algos/metric-f1-score") for w in why)
+# (the old release gate runner's verdict tests (gate_verdict / own_not_built) went with that runner: lane
+# verify-in-core round 3, sub-lane T3, 2026-12-08; bench_board.pair_report stays tested above)
 
 
 def _retained_measurement():

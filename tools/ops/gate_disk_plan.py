@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""THE RELEASE GATE JOB'S DISK PLAN: what one NVIDIA/AMD gate job (tools/ops/release_gate_job.sh) writes on its box,
-the free space the job refuses to start without, and the container disk a release pod is rented with.
+"""THE POD DISK PLAN: the container disk a RunPod pod is rented with (tools/dev_pod.sh DISK_GB, tools/nvidia_central.sh
+up), sized from what the old NVIDIA/AMD release gate job wrote on its box.
+
+That gate job (its box script, its measurement smoke and its Mac side) is deleted (lane verify-in-core round 3, sub-lane
+T3, 2026-12-08: the release runs the core verify's columns); its measured footprint stays the pods' disk size, the one
+live use of this file, until a measurement job's own DISK lines measure a new figure.
 
 0.8.66 run t (1x RTX 4090 RunPod pod, 80 GB overlay disk, 2026-11-08) filled the disk: the measurement smoke's work
 dir reached 35 GB beside the runtime qualifier's venv (6.3 GB), the smoke's fixture venv (4.7 GB) and measured venv
 (1 GB), the results dir (14 GB) and the out dir (14 GB); the smoke died, its final upload and the pod's lease writes
-failed. The figures below are those measurements; the smoke's share is now its cap (tools/release_measurement_smoke.py
---max-work-gb), never what it happens to write.
+failed. The figures below are those measurements; the smoke's share was its cap (--max-work-gb), never what it
+happened to write.
 
     python3 tools/ops/gate_disk_plan.py job-gb      # free GB a gate job needs at its start (GATE_DISK_NEED_GB)
     python3 tools/ops/gate_disk_plan.py pod-gb      # container disk GB to rent for a release pod (dev_pod.sh DISK_GB)
@@ -31,7 +35,7 @@ JOB_WRITES_GB = {
     "reports, results copy (persisted to R2)": 14.0,
 }
 #: the measurement smoke's footprint cap (the job passes it as GATE_MEASURE_SMOKE_MAX_GB): its work-dir budget
-#: (tools/release_measurement_smoke.py WORK_MAX_BYTES, 2 GB) since the smoke stages no data and generates its inputs
+#: (the smoke's WORK_MAX_BYTES, 2 GB) since the smoke stages no data and generates its inputs
 #: on the box (Andrew 2026-11-08); it was 8 GB (MAX_WORK_GB) while the smoke staged the board datasets
 SMOKE_CAP_GB = 2.0
 #: what is on a pod before the job: the image's writable layer, the tree and its pixi environment (bounded with the

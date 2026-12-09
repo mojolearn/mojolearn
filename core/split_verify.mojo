@@ -70,6 +70,10 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
     var expected: String
     var text: String
     var ns: Int
+    # lane verify-in-core round 3 (sub-lane P3; the old `verify --show-paths`): the lane's ACTIVITY RECORD as JSON (the
+    # GPU launches, uploads, downloads and host tasks its run made: core/runtime_fn_entry.mojo
+    # `runtime_activity_json`), taken only by a run with VERIFY_FLAG_ACTIVITY; "" for every other run. Never digested.
+    var activity: String
 
     def __init__(out self):
         self.outcome = VERIFY_OUTCOME_REFUSED
@@ -77,6 +81,7 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
         self.expected = String("")
         self.text = String("RuntimeError: " + _WORDS + "the lane did not run")
         self.ns = 0
+        self.activity = String("")
 
     def __init__(out self, outcome: Int, var digest: String, var expected: String, var text: String):
         self.outcome = outcome
@@ -84,6 +89,7 @@ struct VerifyOutcome(Copyable, Movable, Defaultable):
         self.expected = expected^
         self.text = text^
         self.ns = 0
+        self.activity = String("")
 
 
 struct VerifyAsk(Movable):

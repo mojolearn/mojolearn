@@ -232,22 +232,13 @@ class FastSmoke(unittest.TestCase):
             self.assertIn("quality 0.4 below", check("bad"))
             self.assertIn("no readable record", check("missing"))
 
-    def test_case_table(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("fast_smoke_by_path", smoke.FAST_TOOL)
-        tool = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(tool)
-        kinds = {spec["kind"] for spec in tool.CASES.values()}
-        self.assertEqual(kinds, {"fit", "refusal"})
-        for name, case in tool.CASES.items():
-            if case["kind"] == "fit":
-                self.assertIn(case["metric"], ("abs", "rel", "agree"), name)
-            else:
-                self.assertTrue(case["pattern"], name)
-        # the documented refusals, each once
-        for name in ("refuse-cpu-device", "refuse-host-fast-model", "refuse-digest", "no-fast-byte-lm",
-                     "no-fast-training-device-arrays"):
-            self.assertEqual(tool.CASES[name]["kind"], "refusal")
+    # (lane verify-in-core round 3: test_case_table read tools/ops/fast_smoke.py, the old package's fast cases, deleted
+    # with the old package; the fast step refuses in words until its C-library cases exist: test below)
+
+    def test_the_fast_step_refuses_without_its_tool(self):
+        if smoke.FAST_TOOL.exists():
+            self.skipTest("the fast smoke's tool exists")
+        self.assertIn("fast_smoke.py", str(smoke.FAST_TOOL))
 
 
 class CandidateLines(unittest.TestCase):
@@ -269,13 +260,14 @@ class AdaptersStep(unittest.TestCase):
     the framework adapters, and a skip for the extra's own package failing. Nothing is installed here."""
 
     def test_every_extra_of_the_package_metadata_is_listed(self):
-        text = (ROOT / "bindings" / "pyproject.toml").read_text()
+        # the SHIPPED package (lane verify-in-core round 3: python_capi, installed as `mojolearn`)
+        text = (ROOT / "python_capi" / "pyproject.toml").read_text()
         block = text.split("[project.optional-dependencies]", 1)[1].split("\n[", 1)[0]
         extras = {line.split("=", 1)[0].strip() for line in block.splitlines()
                   if "=" in line and not line.lstrip().startswith("#")}
-        # numpy and verify front no adapter; every other extra must be exercised by the step
-        self.assertEqual(extras - {"numpy", "verify"}, set(smoke.ADAPTER_EXTRAS))
-        tests = ROOT / "bindings" / "mojolearn" / "tests"
+        # numpy, verify and test front no adapter; every other extra must be exercised by the step
+        self.assertEqual(extras - {"numpy", "verify", "test"}, set(smoke.ADAPTER_EXTRAS))
+        tests = ROOT / "python_capi" / "tests"
         for extra, spec in smoke.ADAPTER_EXTRAS.items():
             for t in spec["tests"]:
                 self.assertTrue((tests / t).is_file(), f"{extra}: {t}")
@@ -294,16 +286,11 @@ class AdaptersStep(unittest.TestCase):
         self.assertIn("rocm", amd[1])
         self.assertEqual(amd[2:], ["--extra-index-url", smoke.PYPI_SIMPLE])
 
-    def test_the_torch_extra_is_run_torch_only(self):
-        # torch.ops.mojolearn.train was removed (2026-11-30): the torch extra has no adapter module and runs on every
-        # side (run_torch needs no shipped adapter file); the removed module refuses by name in the import step
-        spec = smoke.ADAPTER_EXTRAS["torch"]
-        self.assertEqual(spec["modules"], ())
-        self.assertNotIn("max", smoke.ADAPTER_EXTRAS)   # the MAX operations and the max extra were removed (2026-11-30)
-        # mojolearn.adapters.max is the MAX format converter: absent MAX is environment, refused by name
+    def test_no_extra_of_the_old_package_is_listed(self):
+        # lane verify-in-core round 3: the shipped package declares no adapter extra, so none is listed (the old
+        # package's torch / anndata / medimage extras went with it); the MAX converter still runs where MAX is installed
+        self.assertEqual(smoke.ADAPTER_EXTRAS, {})
         self.assertIn("needs MAX", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.max"][0])
-        self.assertNotIn("test_framework_version_metadata.py", spec["tests"])
-        self.assertIn("removed", smoke.IMPORT_ENVIRONMENT["mojolearn.adapters.torch"][0])
 
     def test_sides(self):
         self.assertEqual(smoke.adapter_sides(False), [("cpu", {})])
