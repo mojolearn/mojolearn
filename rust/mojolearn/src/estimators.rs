@@ -209,7 +209,7 @@ use crate::runtime::{count_of, dict_of, output_reals, output_wholes, split_pairs
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 1011137683273535775;
+pub const SCHEMA_HASH: i64 = 186942552183901118;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -20228,6 +20228,8 @@ impl NystroemBuilder {
         n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         /// Numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
         numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        /// Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+        device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -20369,6 +20371,8 @@ impl RBFSamplerBuilder {
         random_state(i64) c"random_state" => |value| Value::Int(value);
         /// Numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
         numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        /// Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+        device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -20504,6 +20508,8 @@ impl KernelRidgeBuilder {
         coef0(f64) c"coef0" => |value| Value::Float(value);
         /// Numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
         numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        /// Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+        device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -67689,6 +67695,8 @@ impl KernelPCABuilder {
         n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         /// Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`).
         numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        /// Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+        device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -67825,6 +67833,8 @@ impl PolynomialCountSketchBuilder {
         n_components(i64) c"n_components" => |value| Value::Int(value);
         /// Seed of the hash draws; None: seed 0. Python default: `None`.
         random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        /// Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`).
+        device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's

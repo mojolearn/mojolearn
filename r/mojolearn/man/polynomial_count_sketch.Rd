@@ -4,7 +4,7 @@
 \title{Polynomial kernel approximation by Tensor Sketch}
 \description{Polynomial kernel approximation by Tensor Sketch. The estimator PolynomialCountSketch of the mojolearn core.}
 \usage{
-polynomial_count_sketch(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 100, random_state = NULL)
+polynomial_count_sketch(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 100, random_state = NULL, device = NULL)
 }
 \arguments{
 \item{gamma}{Coefficient of the polynomial kernel (default 1.0).}
@@ -12,6 +12,7 @@ polynomial_count_sketch(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 
 \item{coef0}{Constant term of the polynomial kernel (default 0).}
 \item{n_components}{Dimension of the output feature space (default 100).}
 \item{random_state}{Seed of the hash draws; None: seed 0 (default NULL).}
+\item{device}{Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

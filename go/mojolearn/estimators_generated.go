@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 1011137683273535775
+const schemaHash int64 = 186942552183901118
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -18699,12 +18699,15 @@ type NystroemParams struct {
 
 	// NumericMode is numeric_mode: Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	NumericMode Opt[string]
+
+	// Device is device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Device Opt[string]
 }
 
-var nystroemParamsSpecs = []paramSpec{{"kernel", paramStr}, {"gamma", paramFloat}, {"degree", paramInt}, {"coef0", paramFloat}, {"n_components", paramInt}, {"random_state", paramInt}, {"n_jobs", paramInt}, {"numeric_mode", paramStr}}
+var nystroemParamsSpecs = []paramSpec{{"kernel", paramStr}, {"gamma", paramFloat}, {"degree", paramInt}, {"coef0", paramFloat}, {"n_components", paramInt}, {"random_state", paramInt}, {"n_jobs", paramInt}, {"numeric_mode", paramStr}, {"device", paramStr}}
 
 func (p NystroemParams) paramTable() ([]paramSpec, []optional) {
-	return nystroemParamsSpecs, []optional{p.Kernel, p.Gamma, p.Degree, p.Coef0, p.NComponents, p.RandomState, p.NJobs, p.NumericMode}
+	return nystroemParamsSpecs, []optional{p.Kernel, p.Gamma, p.Degree, p.Coef0, p.NComponents, p.RandomState, p.NJobs, p.NumericMode, p.Device}
 }
 
 var nystroemFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -18835,12 +18838,15 @@ type RBFSamplerParams struct {
 
 	// NumericMode is numeric_mode: Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	NumericMode Opt[string]
+
+	// Device is device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Device Opt[string]
 }
 
-var rBFSamplerParamsSpecs = []paramSpec{{"gamma", paramValue}, {"n_components", paramInt}, {"random_state", paramInt}, {"numeric_mode", paramStr}}
+var rBFSamplerParamsSpecs = []paramSpec{{"gamma", paramValue}, {"n_components", paramInt}, {"random_state", paramInt}, {"numeric_mode", paramStr}, {"device", paramStr}}
 
 func (p RBFSamplerParams) paramTable() ([]paramSpec, []optional) {
-	return rBFSamplerParamsSpecs, []optional{p.Gamma, p.NComponents, p.RandomState, p.NumericMode}
+	return rBFSamplerParamsSpecs, []optional{p.Gamma, p.NComponents, p.RandomState, p.NumericMode, p.Device}
 }
 
 var rBFSamplerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -18967,12 +18973,15 @@ type KernelRidgeParams struct {
 
 	// NumericMode is numeric_mode: Numeric mode for this estimator; None uses the process default. One of 'fast', 'identical'. Default: None.
 	NumericMode Opt[string]
+
+	// Device is device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Device Opt[string]
 }
 
-var kernelRidgeParamsSpecs = []paramSpec{{"alpha", paramFloat}, {"kernel", paramStr}, {"gamma", paramFloat}, {"degree", paramInt}, {"coef0", paramFloat}, {"numeric_mode", paramStr}}
+var kernelRidgeParamsSpecs = []paramSpec{{"alpha", paramFloat}, {"kernel", paramStr}, {"gamma", paramFloat}, {"degree", paramInt}, {"coef0", paramFloat}, {"numeric_mode", paramStr}, {"device", paramStr}}
 
 func (p KernelRidgeParams) paramTable() ([]paramSpec, []optional) {
-	return kernelRidgeParamsSpecs, []optional{p.Alpha, p.Kernel, p.Gamma, p.Degree, p.Coef0, p.NumericMode}
+	return kernelRidgeParamsSpecs, []optional{p.Alpha, p.Kernel, p.Gamma, p.Degree, p.Coef0, p.NumericMode, p.Device}
 }
 
 var kernelRidgeFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
@@ -71959,12 +71968,15 @@ type KernelPCAParams struct {
 
 	// NumericMode is numeric_mode: Numeric mode for this estimator. One of 'fast', 'identical'. Default: None.
 	NumericMode Opt[string]
+
+	// Device is device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Device Opt[string]
 }
 
-var kernelPCAParamsSpecs = []paramSpec{{"n_components", paramInt}, {"kernel", paramStr}, {"gamma", paramFloat}, {"degree", paramInt}, {"coef0", paramFloat}, {"kernel_params", paramValue}, {"alpha", paramFloat}, {"fit_inverse_transform", paramBool}, {"eigen_solver", paramStr}, {"tol", paramFloat}, {"max_iter", paramInt}, {"iterated_power", paramValue}, {"remove_zero_eig", paramBool}, {"random_state", paramInt}, {"copy_X", paramBool}, {"n_jobs", paramInt}, {"numeric_mode", paramStr}}
+var kernelPCAParamsSpecs = []paramSpec{{"n_components", paramInt}, {"kernel", paramStr}, {"gamma", paramFloat}, {"degree", paramInt}, {"coef0", paramFloat}, {"kernel_params", paramValue}, {"alpha", paramFloat}, {"fit_inverse_transform", paramBool}, {"eigen_solver", paramStr}, {"tol", paramFloat}, {"max_iter", paramInt}, {"iterated_power", paramValue}, {"remove_zero_eig", paramBool}, {"random_state", paramInt}, {"copy_X", paramBool}, {"n_jobs", paramInt}, {"numeric_mode", paramStr}, {"device", paramStr}}
 
 func (p KernelPCAParams) paramTable() ([]paramSpec, []optional) {
-	return kernelPCAParamsSpecs, []optional{p.NComponents, p.Kernel, p.Gamma, p.Degree, p.Coef0, p.KernelParams, p.Alpha, p.FitInverseTransform, p.EigenSolver, p.Tol, p.MaxIter, p.IteratedPower, p.RemoveZeroEig, p.RandomState, p.CopyX, p.NJobs, p.NumericMode}
+	return kernelPCAParamsSpecs, []optional{p.NComponents, p.Kernel, p.Gamma, p.Degree, p.Coef0, p.KernelParams, p.Alpha, p.FitInverseTransform, p.EigenSolver, p.Tol, p.MaxIter, p.IteratedPower, p.RemoveZeroEig, p.RandomState, p.CopyX, p.NJobs, p.NumericMode, p.Device}
 }
 
 var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
@@ -72085,12 +72097,15 @@ type PolynomialCountSketchParams struct {
 
 	// RandomState is random_state: Seed of the hash draws; None: seed 0. Default: None.
 	RandomState Opt[int]
+
+	// Device is device: Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'. Default: None.
+	Device Opt[string]
 }
 
-var polynomialCountSketchParamsSpecs = []paramSpec{{"gamma", paramFloat}, {"degree", paramInt}, {"coef0", paramFloat}, {"n_components", paramInt}, {"random_state", paramInt}}
+var polynomialCountSketchParamsSpecs = []paramSpec{{"gamma", paramFloat}, {"degree", paramInt}, {"coef0", paramFloat}, {"n_components", paramInt}, {"random_state", paramInt}, {"device", paramStr}}
 
 func (p PolynomialCountSketchParams) paramTable() ([]paramSpec, []optional) {
-	return polynomialCountSketchParamsSpecs, []optional{p.Gamma, p.Degree, p.Coef0, p.NComponents, p.RandomState}
+	return polynomialCountSketchParamsSpecs, []optional{p.Gamma, p.Degree, p.Coef0, p.NComponents, p.RandomState, p.Device}
 }
 
 var polynomialCountSketchFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}

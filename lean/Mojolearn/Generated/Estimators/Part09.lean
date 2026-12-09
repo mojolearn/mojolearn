@@ -3176,10 +3176,12 @@ structure Params where
   nJobs : Arg := .unset
   /-- Numeric mode for this estimator. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("n_components", p.nComponents), ("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("kernel_params", p.kernelParams), ("alpha", p.alpha), ("fit_inverse_transform", p.fitInverseTransform), ("eigen_solver", p.eigenSolver), ("tol", p.tol), ("max_iter", p.maxIter), ("iterated_power", p.iteratedPower), ("remove_zero_eig", p.removeZeroEig), ("random_state", p.randomState), ("copy_X", p.copyX), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode)]
+  #[("n_components", p.nComponents), ("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("kernel_params", p.kernelParams), ("alpha", p.alpha), ("fit_inverse_transform", p.fitInverseTransform), ("eigen_solver", p.eigenSolver), ("tol", p.tol), ("max_iter", p.maxIter), ("iterated_power", p.iteratedPower), ("remove_zero_eig", p.removeZeroEig), ("random_state", p.randomState), ("copy_X", p.copyX), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new KernelPCA "KernelPCA"
 

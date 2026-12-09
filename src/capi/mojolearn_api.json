@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 1011137683273535775,
+  "schema_hash": 186942552183901118,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -40091,6 +40091,18 @@
             "fast",
             "identical"
           ]
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
         }
       ],
       "methods": [
@@ -40332,6 +40344,18 @@
           "choices": [
             "fast",
             "identical"
+          ]
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library.",
+          "choices": [
+            "gpu",
+            "cpu"
           ]
         }
       ],
@@ -40583,6 +40607,18 @@
           "choices": [
             "fast",
             "identical"
+          ]
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library.",
+          "choices": [
+            "gpu",
+            "cpu"
           ]
         }
       ],
@@ -172289,6 +172325,18 @@
             "fast",
             "identical"
           ]
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
         }
       ],
       "methods": [
@@ -172525,6 +172573,18 @@
           "keyword_only": true,
           "stage": "fit_xy",
           "doc": "Seed of the hash draws; None: seed 0."
+        },
+        {
+          "name": "device",
+          "value": "str|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library.",
+          "choices": [
+            "gpu",
+            "cpu"
+          ]
         }
       ],
       "methods": [
@@ -200922,9 +200982,9 @@
           "doc": "'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau).",
           "choices": [
             "r",
+            "raw",
             "reduced",
-            "complete",
-            "raw"
+            "complete"
           ]
         },
         {
@@ -200969,7 +201029,7 @@
           "dtype": "F32",
           "shape": null,
           "rank": "any",
-          "conditional": false,
+          "conditional": true,
           "entry": true
         },
         {
@@ -200978,7 +201038,7 @@
           "dtype": "F32",
           "shape": null,
           "rank": "any",
-          "conditional": false,
+          "conditional": true,
           "entry": true
         },
         {
@@ -200987,7 +201047,7 @@
           "dtype": "F32",
           "shape": null,
           "rank": "any",
-          "conditional": false,
+          "conditional": true,
           "entry": true
         },
         {
@@ -200996,12 +201056,12 @@
           "dtype": "F32",
           "shape": null,
           "rank": "any",
-          "conditional": false,
+          "conditional": true,
           "entry": true
         }
       ],
       "takes_estimator": false,
-      "result_object": true,
+      "result_object": false,
       "entry_result": true,
       "fixture": null
     },

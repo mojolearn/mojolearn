@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 1011137683273535775,
+  "schema_hash": 186942552183901118,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -1403,7 +1403,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -1445,7 +1446,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -1487,7 +1489,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -1518,7 +1521,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -2281,7 +2285,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -2326,7 +2331,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -2365,7 +2371,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -2416,7 +2423,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -2467,7 +2475,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -2562,7 +2571,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -2613,7 +2623,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -2664,7 +2675,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -2749,7 +2761,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -2808,7 +2821,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -3281,7 +3295,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -3320,7 +3335,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -3359,7 +3375,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -3398,7 +3415,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4267,7 +4285,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4306,7 +4325,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4345,7 +4365,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4384,7 +4405,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4423,7 +4445,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4462,7 +4485,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4501,7 +4525,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4540,7 +4565,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4579,7 +4605,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -4618,7 +4645,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -4649,7 +4677,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -5787,7 +5816,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -5832,7 +5862,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6024,7 +6055,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6063,7 +6095,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6102,7 +6135,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6141,7 +6175,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6180,7 +6215,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6219,7 +6255,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6258,7 +6295,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6297,7 +6335,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6417,7 +6456,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6512,7 +6552,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6578,7 +6619,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6639,7 +6681,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -6697,7 +6740,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -6728,7 +6772,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6773,7 +6818,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6818,7 +6864,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6863,7 +6910,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6908,7 +6956,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -6953,7 +7002,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -7008,7 +7058,7 @@
         "kind": "str",
         "value": "bogus",
         "stage": "construct",
-        "text": "mojolearn: border_count must be an integer in 1..255"
+        "text": "ValueError: mojolearn: border_count must be an integer in 1..255"
       },
       "unknown_keyword": "TypeError: OrderedRMSE.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -7023,7 +7073,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -7071,7 +7122,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -7122,7 +7174,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -7208,7 +7261,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -7294,7 +7348,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -7380,7 +7435,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -7484,7 +7540,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -7515,7 +7572,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -7554,7 +7612,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8089,7 +8148,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8128,7 +8188,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8167,7 +8228,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8206,7 +8268,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8256,7 +8319,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8295,7 +8359,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8360,7 +8425,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8390,6 +8456,19 @@
       "labels": false,
       "targets": 0,
       "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "served": true,
+          "text": ""
+        }
+      },
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -8417,6 +8496,19 @@
       "labels": false,
       "targets": 0,
       "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "served": true,
+          "text": ""
+        }
+      },
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -8444,6 +8536,19 @@
       "labels": false,
       "targets": 2,
       "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "served": true,
+          "text": ""
+        }
+      },
       "mode": {
         "param": "numeric_mode",
         "stage": "fit",
@@ -8534,7 +8639,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8573,7 +8679,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -8612,7 +8719,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -12424,7 +12532,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -12463,7 +12572,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -12518,7 +12628,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -12649,7 +12760,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -12772,7 +12884,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -12900,7 +13013,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -13693,7 +13807,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -13743,7 +13858,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -13793,7 +13909,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -13832,7 +13949,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -13871,7 +13989,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -13902,7 +14021,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -13933,7 +14053,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -13964,7 +14085,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -13995,7 +14117,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -14026,7 +14149,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -14057,7 +14181,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -14088,7 +14213,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -14119,7 +14245,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -14150,7 +14277,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -14192,7 +14320,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -14286,7 +14415,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -17353,7 +17483,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -18601,7 +18732,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -18646,7 +18778,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -18691,7 +18824,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -18730,7 +18864,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -18769,7 +18904,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -18808,7 +18944,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -18839,7 +18976,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -18870,7 +19008,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -18901,7 +19040,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -18932,7 +19072,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -18963,7 +19104,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -18994,7 +19136,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19025,7 +19168,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19056,7 +19200,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19087,7 +19232,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19118,7 +19264,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19149,7 +19296,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19180,7 +19328,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19211,7 +19360,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19242,7 +19392,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19273,7 +19424,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19304,7 +19456,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19335,7 +19488,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "y_only",
@@ -19366,7 +19520,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "y_only",
@@ -19397,7 +19552,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "label_counts",
@@ -19439,7 +19595,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19580,7 +19737,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -19619,7 +19777,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -19781,7 +19940,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19818,7 +19978,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19849,7 +20010,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -19880,7 +20042,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -20211,7 +20374,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20250,7 +20414,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20289,7 +20454,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20328,7 +20494,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20367,7 +20534,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20406,7 +20574,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20445,7 +20614,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20484,7 +20654,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20523,7 +20694,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20562,7 +20734,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20601,7 +20774,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -20667,7 +20841,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -20704,7 +20879,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -21753,7 +21929,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -21784,7 +21961,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "y_column",
@@ -21821,7 +21999,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -21878,7 +22057,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "y_column",
@@ -21935,7 +22115,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -21987,7 +22168,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -22018,7 +22200,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -22049,7 +22232,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -22080,7 +22264,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -22111,7 +22296,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -22148,7 +22334,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "y_pairs",
@@ -22179,7 +22366,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22218,7 +22406,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22263,7 +22452,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22412,7 +22602,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22451,7 +22642,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22490,7 +22682,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22535,7 +22728,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22574,7 +22768,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22613,7 +22808,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22652,7 +22848,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22691,7 +22888,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22741,7 +22939,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22796,7 +22995,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22835,7 +23035,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22874,7 +23075,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22919,7 +23121,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -22964,7 +23167,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23003,7 +23207,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23042,7 +23247,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23081,7 +23287,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23120,7 +23327,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23177,7 +23385,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23216,7 +23425,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23255,7 +23465,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23294,7 +23505,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23334,7 +23546,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23374,7 +23587,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23413,7 +23627,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23452,7 +23667,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23497,7 +23713,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23536,7 +23753,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23575,7 +23793,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23614,7 +23833,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23653,7 +23873,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23692,7 +23913,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23731,7 +23953,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23770,7 +23993,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23809,7 +24033,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23848,7 +24073,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23893,7 +24119,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23932,7 +24159,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -23971,7 +24199,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24010,7 +24239,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24060,7 +24290,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24110,7 +24341,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24160,7 +24392,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24226,7 +24459,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -24257,7 +24491,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -24306,6 +24541,19 @@
       "labels": false,
       "targets": 0,
       "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "served": true,
+          "text": ""
+        }
+      },
       "mode": {
         "param": "numeric_mode",
         "stage": "fit_xy",
@@ -24323,16 +24571,29 @@
       "construct": [],
       "construct_defaults": true,
       "refusal": {
-        "param": "gamma",
-        "kind": "str",
-        "value": "bogus",
-        "stage": "fit_xy",
-        "text": "ValueError: could not convert string to float: 'bogus'"
+        "param": "device",
+        "kind": "bool",
+        "value": true,
+        "stage": "construct",
+        "text": "ValueError: device must be 'gpu', 'cpu' or None, got True"
       },
       "unknown_keyword": "TypeError: PolynomialCountSketch.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
       "targets": 0,
       "digest": true,
+      "device": {
+        "param": "device",
+        "stage": "construct",
+        "on_cpu": {
+          "value": "gpu",
+          "text": "ValueError: device='gpu' needs a GPU build of mojolearn, and this installation is CPU only. Use device='cpu', or leave device=None to run on this installation's device"
+        },
+        "on_gpu": {
+          "value": "cpu",
+          "served": true,
+          "text": ""
+        }
+      },
       "fit_form": "xy",
       "gpu_only": false
     },
@@ -24361,7 +24622,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24400,7 +24662,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24439,7 +24702,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24478,7 +24742,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {
@@ -24517,7 +24782,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "fit_form": "xy",
@@ -24548,7 +24814,8 @@
         },
         "on_gpu": {
           "value": "cpu",
-          "text": "ValueError: device='cpu' runs on the CPU column, and this library is a GPU column. Load libmojolearn_core (the CPU column) beside it for device='cpu', or leave device=None to run on this library's device"
+          "served": true,
+          "text": ""
         }
       },
       "mode": {

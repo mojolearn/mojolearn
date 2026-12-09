@@ -4,13 +4,14 @@
 \title{Approximate the RBF kernel with random Fourier features}
 \description{Approximate the RBF kernel with random Fourier features. The estimator RBFSampler of the mojolearn core.}
 \usage{
-rbf_sampler(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode = NULL)
+rbf_sampler(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{gamma}{RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero) (default 1.0).}
 \item{n_components}{Number of random features; must be positive (default 100).}
 \item{random_state}{Seed of the random draws (default 0).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{device}{Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

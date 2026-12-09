@@ -1079,7 +1079,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 1011137683273535775;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 186942552183901118;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -2729,7 +2729,7 @@ pub const MOJOLEARN_EST_NYSTROEM_FAMILY: i64 = MOJOLEARN_FAMILY_KERNEL_APPROX;
 /// `#define MOJOLEARN_EST_NYSTROEM_KIND` of the header.
 pub const MOJOLEARN_EST_NYSTROEM_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_NYSTROEM_PARAMS` of the header.
-pub const MOJOLEARN_EST_NYSTROEM_PARAMS: i64 = 8;
+pub const MOJOLEARN_EST_NYSTROEM_PARAMS: i64 = 9;
 /// `#define MOJOLEARN_EST_NYSTROEM_DEVICES` of the header.
 pub const MOJOLEARN_EST_NYSTROEM_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_NYSTROEM_MODES` of the header.
@@ -2741,7 +2741,7 @@ pub const MOJOLEARN_EST_RBFSAMPLER_FAMILY: i64 = MOJOLEARN_FAMILY_KERNEL_APPROX;
 /// `#define MOJOLEARN_EST_RBFSAMPLER_KIND` of the header.
 pub const MOJOLEARN_EST_RBFSAMPLER_KIND: i64 = 1;
 /// `#define MOJOLEARN_EST_RBFSAMPLER_PARAMS` of the header.
-pub const MOJOLEARN_EST_RBFSAMPLER_PARAMS: i64 = 4;
+pub const MOJOLEARN_EST_RBFSAMPLER_PARAMS: i64 = 5;
 /// `#define MOJOLEARN_EST_RBFSAMPLER_DEVICES` of the header.
 pub const MOJOLEARN_EST_RBFSAMPLER_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_RBFSAMPLER_MODES` of the header.
@@ -2753,7 +2753,7 @@ pub const MOJOLEARN_EST_KERNELRIDGE_FAMILY: i64 = MOJOLEARN_FAMILY_KERNEL_RIDGE;
 /// `#define MOJOLEARN_EST_KERNELRIDGE_KIND` of the header.
 pub const MOJOLEARN_EST_KERNELRIDGE_KIND: i64 = 0;
 /// `#define MOJOLEARN_EST_KERNELRIDGE_PARAMS` of the header.
-pub const MOJOLEARN_EST_KERNELRIDGE_PARAMS: i64 = 6;
+pub const MOJOLEARN_EST_KERNELRIDGE_PARAMS: i64 = 7;
 /// `#define MOJOLEARN_EST_KERNELRIDGE_DEVICES` of the header.
 pub const MOJOLEARN_EST_KERNELRIDGE_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_KERNELRIDGE_MODES` of the header.
@@ -6281,7 +6281,7 @@ pub const MOJOLEARN_EST_KERNELPCA_FAMILY: i64 = MOJOLEARN_FAMILY_XNEIGHBORS;
 /// `#define MOJOLEARN_EST_KERNELPCA_KIND` of the header.
 pub const MOJOLEARN_EST_KERNELPCA_KIND: i64 = 3;
 /// `#define MOJOLEARN_EST_KERNELPCA_PARAMS` of the header.
-pub const MOJOLEARN_EST_KERNELPCA_PARAMS: i64 = 17;
+pub const MOJOLEARN_EST_KERNELPCA_PARAMS: i64 = 18;
 /// `#define MOJOLEARN_EST_KERNELPCA_DEVICES` of the header.
 pub const MOJOLEARN_EST_KERNELPCA_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_KERNELPCA_MODES` of the header.
@@ -6293,7 +6293,7 @@ pub const MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_FAMILY: i64 = MOJOLEARN_FAMILY_XNE
 /// `#define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_KIND` of the header.
 pub const MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_KIND: i64 = 4;
 /// `#define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_PARAMS` of the header.
-pub const MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_PARAMS: i64 = 5;
+pub const MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_PARAMS: i64 = 6;
 /// `#define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_DEVICES` of the header.
 pub const MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_DEVICES: i64 = 3;
 /// `#define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_MODES` of the header.
@@ -6608,7 +6608,9 @@ extern "C" {
     pub fn mojolearn_core_column(device: *mut i64, vendor: *mut i64, mode: *mut i64) -> i64;
     /// 0 when this library routes `family` on `device` in numeric `mode` (MOJOLEARN_DEVICE_DEFAULT / MOJOLEARN_MODE_DEFAULT:
     /// the library's own; ABI 7 added `mode`); nonzero with the reason in mojolearn_core_last_error otherwise (the same
-    /// words mojolearn_member_new and a fit refuse with). Makes no state.
+    /// words mojolearn_member_new and a fit refuse with). Makes no state. MOJOLEARN_DEVICE_CPU asked of a GPU library is
+    /// answered by the CPU column's library beside it ("DEVICE AND NUMERIC MODE"); *devices of
+    /// mojolearn_member_capabilities then includes the CPU bit for a family that library serves.
     pub fn mojolearn_member_route_check(family: i64, device: i64, mode: i64) -> i64;
     /// NEW: an unfitted state of `family` from its hyperparameter words params[0 .. n_params) (borrowed for
     /// the call; the order is the family's, capi/README.md) on `device` (MOJOLEARN_DEVICE_DEFAULT or the library's own

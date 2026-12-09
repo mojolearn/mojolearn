@@ -23,6 +23,7 @@ classdef KernelPCA < mojolearn.Model
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator (str|None, default null). Kernels exist for: identical, fast.
+%     device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): eigenvalues_, eigenvectors_, X_fit_, K_fit_rows_, K_fit_all_, n_features_in_
 %

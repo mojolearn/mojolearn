@@ -11,6 +11,7 @@ classdef PolynomialCountSketch < mojolearn.Model
 %     coef0: Constant term of the polynomial kernel (float, default 0).
 %     n_components: Dimension of the output feature space (int, default 100).
 %     random_state: Seed of the hash draws; None: seed 0 (int|None, default null).
+%     device: Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): indexHash_, bitHash_, n_features_in_
 %

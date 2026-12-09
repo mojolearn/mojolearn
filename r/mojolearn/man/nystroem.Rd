@@ -4,7 +4,7 @@
 \title{Approximate a kernel map with the Nystroem method}
 \description{Approximate a kernel map with the Nystroem method. The estimator Nystroem of the mojolearn core.}
 \usage{
-nystroem(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100, random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL)
+nystroem(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100, random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{kernel}{One of 'linear', 'poly', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2' or 'additive_chi2' (default "rbf").}
@@ -15,6 +15,7 @@ nystroem(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 1
 \item{random_state}{Seed of the basis selection (default 0).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{device}{Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

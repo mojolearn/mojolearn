@@ -4382,7 +4382,7 @@ def matmul_int15(a, b, *, out=_FD_F_linalg_matmul_int15[0], device=_FD_F_linalg_
     """
     return _function_call(_F_linalg_matmul_int15, (('a', _whole_of(a)), ('b', _whole_of(b))), (('device', device, _FD_F_linalg_matmul_int15[1]),), (('product', out),))
 
-_F_linalg_qr = _Function('linalg.qr', {}, result_object=True, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
+_F_linalg_qr = _Function('linalg.qr', {}, dtypes={'a': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 _FD_F_linalg_qr = ('r', None)
 
 
@@ -4400,7 +4400,7 @@ def qr(a, mode=_FD_F_linalg_qr[0], *, device=_FD_F_linalg_qr[1]):
 
     Returns
     -------
-    one result object with the attributes Q, R, h, tau
+    a tuple of its outputs (Q, R, h, tau); an output given only for some arguments is left out otherwise
     """
     return _function_call(_F_linalg_qr, (('a', a),), (('mode', mode, _FD_F_linalg_qr[0]), ('device', device, _FD_F_linalg_qr[1])))
 

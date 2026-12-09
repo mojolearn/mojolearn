@@ -925,7 +925,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 1011137683273535775
+comptime MOJO_API_SCHEMA_HASH = 186942552183901118
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -15881,7 +15881,7 @@ struct Nystroem(Movable):
 
     var member: Member
 
-    def __init__(out self, kernel: String = "rbf", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, n_components: Int = 100, random_state: Int = 0, *, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, kernel: String = "rbf", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, n_components: Int = 100, random_state: Int = 0, *, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate a kernel map with the Nystroem method (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -15893,6 +15893,7 @@ struct Nystroem(Movable):
         put(keys, values, "random_state", named_int(random_state))
         put(keys, values, "n_jobs", named_opt_int(n_jobs))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("Nystroem"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -16001,7 +16002,7 @@ struct RBFSampler(Movable):
 
     var member: Member
 
-    def __init__(out self, gamma: Optional[Value] = None, n_components: Int = 100, random_state: Int = 0, *, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, gamma: Optional[Value] = None, n_components: Int = 100, random_state: Int = 0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Approximate the RBF kernel with random Fourier features (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: gamma=1.0; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16010,6 +16011,7 @@ struct RBFSampler(Movable):
         put(keys, values, "n_components", named_int(n_components))
         put(keys, values, "random_state", named_int(random_state))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("RBFSampler"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -16110,7 +16112,7 @@ struct KernelRidge(Movable):
 
     var member: Member
 
-    def __init__(out self, alpha: Float64 = 1.0, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, *, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, alpha: Float64 = 1.0, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1.0, *, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Kernel ridge regression (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -16120,6 +16122,7 @@ struct KernelRidge(Movable):
         put(keys, values, "degree", named_int(degree))
         put(keys, values, "coef0", named_float(coef0))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("KernelRidge"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -56375,7 +56378,7 @@ struct KernelPCA(Movable):
 
     var member: Member
 
-    def __init__(out self, n_components: Optional[Int] = None, *, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, alpha: Float64 = 1.0, fit_inverse_transform: Bool = False, eigen_solver: String = "auto", tol: Float64 = 0, max_iter: Optional[Int] = None, iterated_power: Optional[Value] = None, remove_zero_eig: Bool = False, random_state: Optional[Int] = None, copy_X: Bool = True, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None) raises:
+    def __init__(out self, n_components: Optional[Int] = None, *, kernel: String = "linear", gamma: Optional[Float64] = None, degree: Int = 3, coef0: Float64 = 1, kernel_params_keys: Optional[List[String]] = None, kernel_params_values: Optional[List[Float64]] = None, alpha: Float64 = 1.0, fit_inverse_transform: Bool = False, eigen_solver: String = "auto", tol: Float64 = 0, max_iter: Optional[Int] = None, iterated_power: Optional[Value] = None, remove_zero_eig: Bool = False, random_state: Optional[Int] = None, copy_X: Bool = True, n_jobs: Optional[Int] = None, numeric_mode: Optional[String] = None, device: Optional[String] = None) raises:
         """Kernel principal component analysis (the Python class's parameters, names, order and defaults; a parameter left None takes the core's default: kernel_params=None, iterated_power='auto'; `Value.none()` is Python's None)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56398,6 +56401,7 @@ struct KernelPCA(Movable):
         put(keys, values, "copy_X", named_bool(copy_X))
         put(keys, values, "n_jobs", named_opt_int(n_jobs))
         put(keys, values, "numeric_mode", named_opt_text(numeric_mode))
+        put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("KernelPCA"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -56490,7 +56494,7 @@ struct PolynomialCountSketch(Movable):
 
     var member: Member
 
-    def __init__(out self, *, gamma: Float64 = 1.0, degree: Int = 2, coef0: Float64 = 0, n_components: Int = 100, random_state: Optional[Int] = None) raises:
+    def __init__(out self, *, gamma: Float64 = 1.0, degree: Int = 2, coef0: Float64 = 0, n_components: Int = 100, random_state: Optional[Int] = None, device: Optional[String] = None) raises:
         """Polynomial kernel approximation by Tensor Sketch (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
@@ -56499,6 +56503,7 @@ struct PolynomialCountSketch(Movable):
         put(keys, values, "coef0", named_float(coef0))
         put(keys, values, "n_components", named_int(n_components))
         put(keys, values, "random_state", named_opt_int(random_state))
+        put(keys, values, "device", named_opt_text(device))
         self.member = Member(String("PolynomialCountSketch"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):

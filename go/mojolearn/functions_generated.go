@@ -6197,7 +6197,7 @@ func LinalgQr(a Array, opts ...Option) (Outputs, error) {
 	return fnLinalgQr.call([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
 
-// LinalgQrMode sets mode: 'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau). One of 'r', 'reduced', 'complete', 'raw'. Default: 'r'.
+// LinalgQrMode sets mode: 'r' (R only), 'reduced' (Q, R), 'complete' (Q, R) or 'raw' (h, tau). One of 'r', 'raw', 'reduced', 'complete'. Default: 'r'.
 func LinalgQrMode(v string) Option {
 	return With("mode", Str(v))
 }

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1011137683273535775LL
+#define MOJOLEARN_SCHEMA_HASH 186942552183901118LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3962,7 +3962,7 @@
 #define MOJOLEARN_EST_NYSTROEM "Nystroem"
 #define MOJOLEARN_EST_NYSTROEM_FAMILY MOJOLEARN_FAMILY_KERNEL_APPROX
 #define MOJOLEARN_EST_NYSTROEM_KIND 0
-#define MOJOLEARN_EST_NYSTROEM_PARAMS 8
+#define MOJOLEARN_EST_NYSTROEM_PARAMS 9
 #define MOJOLEARN_EST_NYSTROEM_DEVICES 3
 #define MOJOLEARN_EST_NYSTROEM_MODES 3
 /* Nystroem parameters:
@@ -3973,6 +3973,7 @@
  *   coef0                      number                 fit       default 1.0
  *   random_state               number                 fit       default 0
  *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
  *   n_jobs                     ignored                fit       default null
  * Nystroem methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
@@ -3992,7 +3993,7 @@
 #define MOJOLEARN_EST_RBFSAMPLER "RBFSampler"
 #define MOJOLEARN_EST_RBFSAMPLER_FAMILY MOJOLEARN_FAMILY_KERNEL_APPROX
 #define MOJOLEARN_EST_RBFSAMPLER_KIND 1
-#define MOJOLEARN_EST_RBFSAMPLER_PARAMS 4
+#define MOJOLEARN_EST_RBFSAMPLER_PARAMS 5
 #define MOJOLEARN_EST_RBFSAMPLER_DEVICES 3
 #define MOJOLEARN_EST_RBFSAMPLER_MODES 3
 /* RBFSampler parameters:
@@ -4000,6 +4001,7 @@
  *   n_components               number                 fit       default 100
  *   random_state               number                 fit       default 0
  *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
  * RBFSampler methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,q]
@@ -4016,11 +4018,12 @@
 #define MOJOLEARN_EST_KERNELRIDGE "KernelRidge"
 #define MOJOLEARN_EST_KERNELRIDGE_FAMILY MOJOLEARN_FAMILY_KERNEL_RIDGE
 #define MOJOLEARN_EST_KERNELRIDGE_KIND 0
-#define MOJOLEARN_EST_KERNELRIDGE_PARAMS 6
+#define MOJOLEARN_EST_KERNELRIDGE_PARAMS 7
 #define MOJOLEARN_EST_KERNELRIDGE_DEVICES 3
 #define MOJOLEARN_EST_KERNELRIDGE_MODES 3
 /* KernelRidge parameters:
  *   numeric_mode               mode                   fit       default null
+ *   device                     device                 construct default null
  *   kernel                     enum                   fit_xy    default "linear"
  *   degree                     number                 fit_xy    default 3
  *   gamma                      union                  fit_xy    default null
@@ -13227,7 +13230,7 @@
 #define MOJOLEARN_EST_KERNELPCA "KernelPCA"
 #define MOJOLEARN_EST_KERNELPCA_FAMILY MOJOLEARN_FAMILY_XNEIGHBORS
 #define MOJOLEARN_EST_KERNELPCA_KIND 3
-#define MOJOLEARN_EST_KERNELPCA_PARAMS 17
+#define MOJOLEARN_EST_KERNELPCA_PARAMS 18
 #define MOJOLEARN_EST_KERNELPCA_DEVICES 3
 #define MOJOLEARN_EST_KERNELPCA_MODES 3
 /* KernelPCA parameters:
@@ -13248,6 +13251,7 @@
  *   copy_X                     ignored                fit       default true
  *   n_jobs                     ignored                fit       default null
  *   numeric_mode               mode                   fit_xy    default null
+ *   device                     device                 construct default null
  * KernelPCA methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]
@@ -13265,7 +13269,7 @@
 #define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH "PolynomialCountSketch"
 #define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_FAMILY MOJOLEARN_FAMILY_XNEIGHBORS
 #define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_KIND 4
-#define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_PARAMS 5
+#define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_PARAMS 6
 #define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_DEVICES 3
 #define MOJOLEARN_EST_POLYNOMIALCOUNTSKETCH_MODES 3
 /* PolynomialCountSketch parameters:
@@ -13274,6 +13278,7 @@
  *   coef0                      number                 fit_xy    default 0
  *   n_components               number                 fit_xy    default 100
  *   random_state               number                 fit_xy    default null
+ *   device                     device                 construct default null
  * PolynomialCountSketch methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
  *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]

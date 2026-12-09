@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(1011137683273535775LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(186942552183901118LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -5516,7 +5516,7 @@ struct qr_params {
 };
 
 /// QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
-/// Python: qr(a, mode='r', *, device=None). Returns the outputs by name: Q (data), R (data), h (data), tau (data).
+/// Python: qr(a, mode='r', *, device=None). Returns the outputs by name: Q (data, when given), R (data, when given), h (data, when given), tau (data, when given).
 inline Outputs qr(const Input &a, const qr_params &params = qr_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("linalg.qr");  // found once per process
     static const char *const names[] = {"a"};

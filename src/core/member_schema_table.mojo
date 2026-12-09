@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 1011137683273535775
+comptime SCHEMA_HASH = 186942552183901118
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -6496,43 +6496,43 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTING_DEVICE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND0: StaticString = "mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND1: StaticString = "mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND2: StaticString = "mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND4: StaticString = "mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND0: StaticString = "ValueError: mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND1: StaticString = "ValueError: mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND2: StaticString = "ValueError: mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND4: StaticString = "ValueError: mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND5: StaticString = "TypeError: {estimator}: loss takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND6: StaticString = "TypeError: {estimator}: loss takes str, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_KIND7: StaticString = "TypeError: {estimator}: loss takes str, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_ENUM: StaticString = "mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LOSS_ENUM: StaticString = "ValueError: mojolearn: loss must be one of ('MultiClass', 'MultiClassOneVsAll', 'RMSE', 'Logloss', 'CrossEntropy', 'Quantile', 'MAE', 'LogLinQuantile', 'MAPE', 'Poisson', 'Lq', 'Expectile', 'Tweedie', 'Huber', 'QueryRMSE', 'PairLogit', 'YetiRank', 'MultiRMSE', 'lambdarank', 'rank_xendcg', 'QuerySoftMax'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_REG_ALPHA_KIND5: StaticString = "TypeError: {estimator}: reg_alpha takes float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_REG_ALPHA_KIND6: StaticString = "TypeError: {estimator}: reg_alpha takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_REG_ALPHA_KIND7: StaticString = "TypeError: {estimator}: reg_alpha takes float or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_OD_TYPE_KIND5: StaticString = "TypeError: {estimator}: od_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_OD_TYPE_KIND6: StaticString = "TypeError: {estimator}: od_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_OD_TYPE_KIND7: StaticString = "TypeError: {estimator}: od_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_KIND2: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_KIND3: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_KIND5: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_KIND2: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_KIND3: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_KIND5: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_KIND6: StaticString = "TypeError: {estimator}: max_delta_step takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_KIND7: StaticString = "TypeError: {estimator}: max_delta_step takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_LOW: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_HIGH: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND2: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND3: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND5: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_LOW: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DELTA_STEP_HIGH: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND2: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND3: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND5: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND6: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_KIND7: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_LOW: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_HIGH: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_LOW: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_PENALTY_HIGH: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_INTERACTION_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_INTERACTION_CONSTRAINTS_KIND7: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND0: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND1: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND2: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND0: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND1: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND2: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND5: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND6: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_KIND7: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_ENUM: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOTSTRAP_TYPE_ENUM: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SUBSAMPLE_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SUBSAMPLE_KIND5: StaticString = "TypeError: {estimator}: subsample takes float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SUBSAMPLE_KIND6: StaticString = "TypeError: {estimator}: subsample takes float or None, not an array"
@@ -6542,158 +6542,158 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTING_BAGGING_TEMPERATURE_KIND4: StaticString = 
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BAGGING_TEMPERATURE_KIND5: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BAGGING_TEMPERATURE_KIND6: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BAGGING_TEMPERATURE_KIND7: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND0: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND1: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND2: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND0: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND1: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND2: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND5: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND6: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_KIND7: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_ENUM: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND0: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND1: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND2: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_LEAF_ESTIMATION_METHOD_ENUM: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND0: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND1: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND2: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND5: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND6: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_KIND7: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_REFUSED_REGION: StaticString = "NotImplementedError: mojolearn: grow_policy='Region' is EGrowPolicy::Region, which no lane implements (greedy_search_helper.cpp:325-350); reachable values are ('SymmetricTree', 'Depthwise', 'Lossguide')"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_ENUM: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND2: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND3: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND4: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND5: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_GROW_POLICY_ENUM: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND2: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND3: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND4: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND5: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND6: StaticString = "TypeError: {estimator}: feature_fraction takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_KIND7: StaticString = "TypeError: {estimator}: feature_fraction takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_LOW: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_HIGH: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_LOW: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_FRACTION_HIGH: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_CAT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: cat_features takes array or tuple or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_ONE_HOT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: one_hot_features takes array or tuple or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND2: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND3: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND5: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND2: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND3: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND5: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND6: StaticString = "TypeError: {estimator}: min_split_gain takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_KIND7: StaticString = "TypeError: {estimator}: min_split_gain takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_LOW: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_SPLIT_GAIN_LOW: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DEPTH_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DEPTH_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DEPTH_KIND6: StaticString = "TypeError: {estimator}: max_depth takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DEPTH_KIND7: StaticString = "TypeError: {estimator}: max_depth takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DEPTH_LOW: StaticString = "mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DEPTH_HIGH: StaticString = "mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DEPTH_LOW: StaticString = "ValueError: mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_DEPTH_HIGH: StaticString = "ValueError: mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_LEAVES_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_LEAVES_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_LEAVES_KIND6: StaticString = "TypeError: {estimator}: max_leaves takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_LEAVES_KIND7: StaticString = "TypeError: {estimator}: max_leaves takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_LEAVES_LOW: StaticString = "mojolearn: max_leaves must be at least 2, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_LEAVES_LOW: StaticString = "ValueError: mojolearn: max_leaves must be at least 2, got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_DATA_IN_LEAF_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_DATA_IN_LEAF_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_DATA_IN_LEAF_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_DATA_IN_LEAF_KIND6: StaticString = "TypeError: {estimator}: min_data_in_leaf takes int, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_DATA_IN_LEAF_KIND7: StaticString = "TypeError: {estimator}: min_data_in_leaf takes int, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_DATA_IN_LEAF_LOW: StaticString = "mojolearn: min_data_in_leaf must be >= 0, got {str}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND0: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND1: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND2: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_DATA_IN_LEAF_LOW: StaticString = "ValueError: mojolearn: min_data_in_leaf must be >= 0, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND0: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND1: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND2: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND5: StaticString = "TypeError: {estimator}: score_function takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND6: StaticString = "TypeError: {estimator}: score_function takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_KIND7: StaticString = "TypeError: {estimator}: score_function takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_REFUSED_SOLARL2: StaticString = "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Its calcer exists only on the pointwise searcher (pointwise_scores.mojo:1569). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_REFUSED_LOOL2: StaticString = "NotImplementedError: mojolearn: score_function='LOOL2' is not honored here -- the greedy searcher this implementation runs has no LOOL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_REFUSED_SATL2: StaticString = "NotImplementedError: mojolearn: score_function='SatL2' is not honored here -- the greedy searcher this implementation runs has no SatL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_ENUM: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_KIND2: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_KIND3: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_KIND5: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCORE_FUNCTION_ENUM: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_KIND2: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_KIND3: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_KIND5: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_KIND6: StaticString = "TypeError: {estimator}: min_child_hessian takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_KIND7: StaticString = "TypeError: {estimator}: min_child_hessian takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_LOW: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_HIGH: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND0: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND1: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND2: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND4: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_LOW: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MIN_CHILD_HESSIAN_HIGH: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND0: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND1: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND2: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND4: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND5: StaticString = "TypeError: {estimator}: nan_mode takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND6: StaticString = "TypeError: {estimator}: nan_mode takes str, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_KIND7: StaticString = "TypeError: {estimator}: nan_mode takes str, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_ENUM: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND0: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND1: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND2: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND4: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_NAN_MODE_ENUM: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND0: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND1: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND2: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND4: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND5: StaticString = "TypeError: {estimator}: feature_border_type takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND6: StaticString = "TypeError: {estimator}: feature_border_type takes str, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_KIND7: StaticString = "TypeError: {estimator}: feature_border_type takes str, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_ENUM: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FEATURE_BORDER_TYPE_ENUM: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_USE_POINTWISE_SEARCHER_KIND5: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_USE_POINTWISE_SEARCHER_KIND6: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_USE_POINTWISE_SEARCHER_KIND7: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_KIND2: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_KIND3: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_KIND2: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_KIND3: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_KIND5: StaticString = "TypeError: {estimator}: random_strength takes float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_KIND6: StaticString = "TypeError: {estimator}: random_strength takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_KIND7: StaticString = "TypeError: {estimator}: random_strength takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_LOW: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_HIGH: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_LOW: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_RANDOM_STRENGTH_HIGH: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BORDER_BUILD_MAX_SAMPLES_KIND3: StaticString = "TypeError: '<' not supported between instances of 'str' and 'int'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BORDER_BUILD_MAX_SAMPLES_KIND4: StaticString = "TypeError: '<' not supported between instances of 'NoneType' and 'int'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BORDER_BUILD_MAX_SAMPLES_KIND5: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BORDER_BUILD_MAX_SAMPLES_KIND6: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BORDER_BUILD_MAX_SAMPLES_KIND7: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BORDER_BUILD_MAX_SAMPLES_LOW: StaticString = "mojolearn: border_build_max_samples must be >= 0 (0 means every row), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BORDER_BUILD_MAX_SAMPLES_LOW: StaticString = "ValueError: mojolearn: border_build_max_samples must be >= 0 (0 means every row), got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_CLASS_WEIGHTS_KIND7: StaticString = "TypeError: {estimator}: class_weights takes array or tuple or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND0: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND1: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND2: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND0: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND1: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND2: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND5: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND6: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_KIND7: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_ENUM: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND2: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND3: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND4: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND5: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_BOOSTING_TYPE_ENUM: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND2: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND3: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND4: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND5: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND6: StaticString = "TypeError: {estimator}: fold_len_multiplier takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_KIND7: StaticString = "TypeError: {estimator}: fold_len_multiplier takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_LOW: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_HIGH: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND1: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND2: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND3: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND5: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_LOW: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_LEN_MULTIPLIER_HIGH: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND1: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND2: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND3: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND5: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND6: StaticString = "TypeError: {estimator}: fold_permutation_block takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_KIND7: StaticString = "TypeError: {estimator}: fold_permutation_block takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_LOW: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_HIGH: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_LOW: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_FOLD_PERMUTATION_BLOCK_HIGH: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_PERMUTATION_COUNT_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_PERMUTATION_COUNT_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_PERMUTATION_COUNT_KIND6: StaticString = "TypeError: {estimator}: permutation_count takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_PERMUTATION_COUNT_KIND7: StaticString = "TypeError: {estimator}: permutation_count takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_PERMUTATION_COUNT_LOW: StaticString = "mojolearn: permutation_count must be >= 0 when given, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_PERMUTATION_COUNT_LOW: StaticString = "ValueError: mojolearn: permutation_count must be >= 0 when given, got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_CTR_ESTIMATION_PERMUTATION_ID_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_CTR_ESTIMATION_PERMUTATION_ID_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_CTR_ESTIMATION_PERMUTATION_ID_KIND6: StaticString = "TypeError: {estimator}: ctr_estimation_permutation_id takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_CTR_ESTIMATION_PERMUTATION_ID_KIND7: StaticString = "TypeError: {estimator}: ctr_estimation_permutation_id takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_CTR_ESTIMATION_PERMUTATION_ID_LOW: StaticString = "mojolearn: ctr_estimation_permutation_id must be >= 0 when given, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_CTR_ESTIMATION_PERMUTATION_ID_LOW: StaticString = "ValueError: mojolearn: ctr_estimation_permutation_id must be >= 0 when given, got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_CTR_COMPLEXITY_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_CTR_COMPLEXITY_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_CTR_COMPLEXITY_KIND6: StaticString = "TypeError: {estimator}: max_ctr_complexity takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_CTR_COMPLEXITY_KIND7: StaticString = "TypeError: {estimator}: max_ctr_complexity takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_CTR_COMPLEXITY_LOW: StaticString = "mojolearn: max_ctr_complexity must be >= 1 or None, got {str}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND0: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND1: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND2: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MAX_CTR_COMPLEXITY_LOW: StaticString = "ValueError: mojolearn: max_ctr_complexity must be >= 1 or None, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND0: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND1: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND2: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND5: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND6: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_KIND7: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_REFUSED_INTERMEDIATE: StaticString = "NotImplementedError: mojolearn: monotone_constraints_method='intermediate' is not implemented; use 'basic' (each split's two sides are bounded by their mid-point, XGBoost's method and LightGBM's 'basic')"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_REFUSED_ADVANCED: StaticString = "NotImplementedError: mojolearn: monotone_constraints_method='advanced' is not implemented; use 'basic' (each split's two sides are bounded by their mid-point, XGBoost's method and LightGBM's 'basic')"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_ENUM: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_KIND2: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_KIND3: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_KIND5: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_MONOTONE_CONSTRAINTS_METHOD_ENUM: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_KIND2: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_KIND3: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_KIND5: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: scale_pos_weight takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_KIND7: StaticString = "TypeError: {estimator}: scale_pos_weight takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_LOW: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_HIGH: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_LOW: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTING_SCALE_POS_WEIGHT_HIGH: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BEST_MODEL_MIN_TREES_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BEST_MODEL_MIN_TREES_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTING_BEST_MODEL_MIN_TREES_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
@@ -6801,29 +6801,29 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_REG_ALPHA_KIND7: StaticString = 
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_OD_TYPE_KIND5: StaticString = "TypeError: {estimator}: od_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_OD_TYPE_KIND6: StaticString = "TypeError: {estimator}: od_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_OD_TYPE_KIND7: StaticString = "TypeError: {estimator}: od_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_KIND2: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_KIND3: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_KIND5: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_KIND2: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_KIND3: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_KIND5: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_KIND6: StaticString = "TypeError: {estimator}: max_delta_step takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_KIND7: StaticString = "TypeError: {estimator}: max_delta_step takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_LOW: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_HIGH: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND2: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND3: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND5: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_LOW: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DELTA_STEP_HIGH: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND2: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND3: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND5: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND6: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_KIND7: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_LOW: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_HIGH: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_LOW: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_PENALTY_HIGH: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_INTERACTION_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_INTERACTION_CONSTRAINTS_KIND7: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND0: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND1: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND2: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND0: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND1: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND2: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND5: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND6: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_KIND7: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_ENUM: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOTSTRAP_TYPE_ENUM: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SUBSAMPLE_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SUBSAMPLE_KIND5: StaticString = "TypeError: {estimator}: subsample takes float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SUBSAMPLE_KIND6: StaticString = "TypeError: {estimator}: subsample takes float or None, not an array"
@@ -6833,141 +6833,141 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BAGGING_TEMPERATURE_KIND4: Stati
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BAGGING_TEMPERATURE_KIND5: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BAGGING_TEMPERATURE_KIND6: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BAGGING_TEMPERATURE_KIND7: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND0: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND1: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND2: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND0: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND1: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND2: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND5: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND6: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_KIND7: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_ENUM: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND0: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND1: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND2: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_LEAF_ESTIMATION_METHOD_ENUM: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND0: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND1: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND2: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND5: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND6: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_KIND7: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_REFUSED_REGION: StaticString = "NotImplementedError: mojolearn: grow_policy='Region' is EGrowPolicy::Region, which no lane implements (greedy_search_helper.cpp:325-350); reachable values are ('SymmetricTree', 'Depthwise', 'Lossguide')"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_ENUM: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND2: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND3: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND4: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND5: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_GROW_POLICY_ENUM: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND2: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND3: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND4: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND5: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND6: StaticString = "TypeError: {estimator}: feature_fraction takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_KIND7: StaticString = "TypeError: {estimator}: feature_fraction takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_LOW: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_HIGH: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_KIND2: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_KIND3: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_KIND5: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_LOW: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_FRACTION_HIGH: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_KIND2: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_KIND3: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_KIND5: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_KIND6: StaticString = "TypeError: {estimator}: min_split_gain takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_KIND7: StaticString = "TypeError: {estimator}: min_split_gain takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_LOW: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_SPLIT_GAIN_LOW: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DEPTH_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DEPTH_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DEPTH_KIND6: StaticString = "TypeError: {estimator}: max_depth takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DEPTH_KIND7: StaticString = "TypeError: {estimator}: max_depth takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DEPTH_LOW: StaticString = "mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DEPTH_HIGH: StaticString = "mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DEPTH_LOW: StaticString = "ValueError: mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_DEPTH_HIGH: StaticString = "ValueError: mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_LEAVES_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_LEAVES_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_LEAVES_KIND6: StaticString = "TypeError: {estimator}: max_leaves takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_LEAVES_KIND7: StaticString = "TypeError: {estimator}: max_leaves takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_LEAVES_LOW: StaticString = "mojolearn: max_leaves must be at least 2, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MAX_LEAVES_LOW: StaticString = "ValueError: mojolearn: max_leaves must be at least 2, got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_DATA_IN_LEAF_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_DATA_IN_LEAF_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_DATA_IN_LEAF_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_DATA_IN_LEAF_KIND6: StaticString = "TypeError: {estimator}: min_data_in_leaf takes int, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_DATA_IN_LEAF_KIND7: StaticString = "TypeError: {estimator}: min_data_in_leaf takes int, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_DATA_IN_LEAF_LOW: StaticString = "mojolearn: min_data_in_leaf must be >= 0, got {str}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND0: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND1: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND2: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_DATA_IN_LEAF_LOW: StaticString = "ValueError: mojolearn: min_data_in_leaf must be >= 0, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND0: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND1: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND2: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND5: StaticString = "TypeError: {estimator}: score_function takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND6: StaticString = "TypeError: {estimator}: score_function takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_KIND7: StaticString = "TypeError: {estimator}: score_function takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_REFUSED_SOLARL2: StaticString = "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Its calcer exists only on the pointwise searcher (pointwise_scores.mojo:1569). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_REFUSED_LOOL2: StaticString = "NotImplementedError: mojolearn: score_function='LOOL2' is not honored here -- the greedy searcher this implementation runs has no LOOL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_REFUSED_SATL2: StaticString = "NotImplementedError: mojolearn: score_function='SatL2' is not honored here -- the greedy searcher this implementation runs has no SatL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_ENUM: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_KIND2: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_KIND3: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_KIND5: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCORE_FUNCTION_ENUM: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_KIND2: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_KIND3: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_KIND5: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_KIND6: StaticString = "TypeError: {estimator}: min_child_hessian takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_KIND7: StaticString = "TypeError: {estimator}: min_child_hessian takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_LOW: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_HIGH: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND0: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND1: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND2: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND4: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_LOW: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MIN_CHILD_HESSIAN_HIGH: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND0: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND1: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND2: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND4: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND5: StaticString = "TypeError: {estimator}: nan_mode takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND6: StaticString = "TypeError: {estimator}: nan_mode takes str, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_KIND7: StaticString = "TypeError: {estimator}: nan_mode takes str, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_ENUM: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND0: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND1: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND2: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND4: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_NAN_MODE_ENUM: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND0: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND1: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND2: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND4: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND5: StaticString = "TypeError: {estimator}: feature_border_type takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND6: StaticString = "TypeError: {estimator}: feature_border_type takes str, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_KIND7: StaticString = "TypeError: {estimator}: feature_border_type takes str, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_ENUM: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FEATURE_BORDER_TYPE_ENUM: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_USE_POINTWISE_SEARCHER_KIND5: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_USE_POINTWISE_SEARCHER_KIND6: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_USE_POINTWISE_SEARCHER_KIND7: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_KIND2: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_KIND3: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_KIND2: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_KIND3: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_KIND5: StaticString = "TypeError: {estimator}: random_strength takes float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_KIND6: StaticString = "TypeError: {estimator}: random_strength takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_KIND7: StaticString = "TypeError: {estimator}: random_strength takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_LOW: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_HIGH: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_LOW: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_RANDOM_STRENGTH_HIGH: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BORDER_BUILD_MAX_SAMPLES_KIND3: StaticString = "TypeError: '<' not supported between instances of 'str' and 'int'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BORDER_BUILD_MAX_SAMPLES_KIND4: StaticString = "TypeError: '<' not supported between instances of 'NoneType' and 'int'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BORDER_BUILD_MAX_SAMPLES_KIND5: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BORDER_BUILD_MAX_SAMPLES_KIND6: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BORDER_BUILD_MAX_SAMPLES_KIND7: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BORDER_BUILD_MAX_SAMPLES_LOW: StaticString = "mojolearn: border_build_max_samples must be >= 0 (0 means every row), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BORDER_BUILD_MAX_SAMPLES_LOW: StaticString = "ValueError: mojolearn: border_build_max_samples must be >= 0 (0 means every row), got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_CLASS_WEIGHTS_KIND7: StaticString = "TypeError: {estimator}: class_weights takes array or tuple or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND0: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND1: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND2: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND0: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND1: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND2: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND5: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND6: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_KIND7: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_ENUM: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND2: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND3: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND4: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND5: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BOOSTING_TYPE_ENUM: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND2: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND3: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND4: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND5: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND6: StaticString = "TypeError: {estimator}: fold_len_multiplier takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_KIND7: StaticString = "TypeError: {estimator}: fold_len_multiplier takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_LOW: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_HIGH: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND1: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND2: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND3: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND5: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_LOW: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_LEN_MULTIPLIER_HIGH: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND1: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND2: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND3: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND5: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND6: StaticString = "TypeError: {estimator}: fold_permutation_block takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_KIND7: StaticString = "TypeError: {estimator}: fold_permutation_block takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_LOW: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_HIGH: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND0: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND1: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND2: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_LOW: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_FOLD_PERMUTATION_BLOCK_HIGH: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND0: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND1: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND2: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND5: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND6: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_KIND7: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_REFUSED_INTERMEDIATE: StaticString = "NotImplementedError: mojolearn: monotone_constraints_method='intermediate' is not implemented; use 'basic' (each split's two sides are bounded by their mid-point, XGBoost's method and LightGBM's 'basic')"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_REFUSED_ADVANCED: StaticString = "NotImplementedError: mojolearn: monotone_constraints_method='advanced' is not implemented; use 'basic' (each split's two sides are bounded by their mid-point, XGBoost's method and LightGBM's 'basic')"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_ENUM: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_KIND2: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_KIND3: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_KIND5: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_MONOTONE_CONSTRAINTS_METHOD_ENUM: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_KIND2: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_KIND3: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_KIND5: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: scale_pos_weight takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_KIND7: StaticString = "TypeError: {estimator}: scale_pos_weight takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_LOW: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_HIGH: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_LOW: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_SCALE_POS_WEIGHT_HIGH: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BEST_MODEL_MIN_TREES_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BEST_MODEL_MIN_TREES_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGCLASSIFIER_BEST_MODEL_MIN_TREES_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
@@ -7037,29 +7037,29 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_REG_ALPHA_KIND7: StaticString = "
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_OD_TYPE_KIND5: StaticString = "TypeError: {estimator}: od_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_OD_TYPE_KIND6: StaticString = "TypeError: {estimator}: od_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_OD_TYPE_KIND7: StaticString = "TypeError: {estimator}: od_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_KIND2: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_KIND3: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_KIND5: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_KIND2: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_KIND3: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_KIND5: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_KIND6: StaticString = "TypeError: {estimator}: max_delta_step takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_KIND7: StaticString = "TypeError: {estimator}: max_delta_step takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_LOW: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_HIGH: StaticString = "mojolearn: max_delta_step must be a finite number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND2: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND3: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND5: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_LOW: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DELTA_STEP_HIGH: StaticString = "ValueError: mojolearn: max_delta_step must be a finite number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND2: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND3: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND5: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND6: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_KIND7: StaticString = "TypeError: {estimator}: monotone_penalty takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_LOW: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_HIGH: StaticString = "mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_LOW: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_PENALTY_HIGH: StaticString = "ValueError: mojolearn: monotone_penalty must be a finite nonnegative number or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_INTERACTION_CONSTRAINTS_KIND5: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_INTERACTION_CONSTRAINTS_KIND7: StaticString = "TypeError: {estimator}: interaction_constraints takes array or str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND0: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND1: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND2: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND0: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND1: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND2: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND5: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND6: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_KIND7: StaticString = "TypeError: {estimator}: bootstrap_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_ENUM: StaticString = "mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOTSTRAP_TYPE_ENUM: StaticString = "ValueError: mojolearn: bootstrap_type must be one of ('Bayesian', 'Bernoulli', 'Poisson', 'No'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SUBSAMPLE_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SUBSAMPLE_KIND5: StaticString = "TypeError: {estimator}: subsample takes float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SUBSAMPLE_KIND6: StaticString = "TypeError: {estimator}: subsample takes float or None, not an array"
@@ -7069,140 +7069,140 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BAGGING_TEMPERATURE_KIND4: Static
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BAGGING_TEMPERATURE_KIND5: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BAGGING_TEMPERATURE_KIND6: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BAGGING_TEMPERATURE_KIND7: StaticString = "TypeError: {estimator}: bagging_temperature takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND0: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND1: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND2: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND0: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND1: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND2: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND5: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND6: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_KIND7: StaticString = "TypeError: {estimator}: leaf_estimation_method takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_ENUM: StaticString = "mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND0: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND1: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND2: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_LEAF_ESTIMATION_METHOD_ENUM: StaticString = "ValueError: mojolearn: leaf_estimation_method must be one of ('Gradient', 'Newton', 'Exact', 'Simple'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND0: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND1: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND2: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND5: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND6: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_KIND7: StaticString = "TypeError: {estimator}: grow_policy takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_REFUSED_REGION: StaticString = "NotImplementedError: mojolearn: grow_policy='Region' is EGrowPolicy::Region, which no lane implements (greedy_search_helper.cpp:325-350); reachable values are ('SymmetricTree', 'Depthwise', 'Lossguide')"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_ENUM: StaticString = "mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND2: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND3: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND4: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND5: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_GROW_POLICY_ENUM: StaticString = "ValueError: mojolearn: grow_policy must be one of ('SymmetricTree', 'Depthwise', 'Lossguide'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND2: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND3: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND4: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND5: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND6: StaticString = "TypeError: {estimator}: feature_fraction takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_KIND7: StaticString = "TypeError: {estimator}: feature_fraction takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_LOW: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_HIGH: StaticString = "mojolearn: feature_fraction must be finite and in (0, 1]"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_KIND2: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_KIND3: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_KIND5: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_LOW: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_FRACTION_HIGH: StaticString = "ValueError: mojolearn: feature_fraction must be finite and in (0, 1]"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_KIND2: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_KIND3: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_KIND5: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_KIND6: StaticString = "TypeError: {estimator}: min_split_gain takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_KIND7: StaticString = "TypeError: {estimator}: min_split_gain takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_LOW: StaticString = "mojolearn: min_split_gain must be finite and nonnegative or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_SPLIT_GAIN_LOW: StaticString = "ValueError: mojolearn: min_split_gain must be finite and nonnegative or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DEPTH_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DEPTH_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DEPTH_KIND6: StaticString = "TypeError: {estimator}: max_depth takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DEPTH_KIND7: StaticString = "TypeError: {estimator}: max_depth takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DEPTH_LOW: StaticString = "mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DEPTH_HIGH: StaticString = "mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DEPTH_LOW: StaticString = "ValueError: mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_DEPTH_HIGH: StaticString = "ValueError: mojolearn: max_depth must be in 0..16 (CatBoost's maximum tree depth), got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_LEAVES_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_LEAVES_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_LEAVES_KIND6: StaticString = "TypeError: {estimator}: max_leaves takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_LEAVES_KIND7: StaticString = "TypeError: {estimator}: max_leaves takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_LEAVES_LOW: StaticString = "mojolearn: max_leaves must be at least 2, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MAX_LEAVES_LOW: StaticString = "ValueError: mojolearn: max_leaves must be at least 2, got {str}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_DATA_IN_LEAF_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_DATA_IN_LEAF_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_DATA_IN_LEAF_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_DATA_IN_LEAF_KIND6: StaticString = "TypeError: {estimator}: min_data_in_leaf takes int, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_DATA_IN_LEAF_KIND7: StaticString = "TypeError: {estimator}: min_data_in_leaf takes int, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_DATA_IN_LEAF_LOW: StaticString = "mojolearn: min_data_in_leaf must be >= 0, got {str}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND0: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND1: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND2: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_DATA_IN_LEAF_LOW: StaticString = "ValueError: mojolearn: min_data_in_leaf must be >= 0, got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND0: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND1: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND2: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND5: StaticString = "TypeError: {estimator}: score_function takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND6: StaticString = "TypeError: {estimator}: score_function takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_KIND7: StaticString = "TypeError: {estimator}: score_function takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_REFUSED_SOLARL2: StaticString = "NotImplementedError: mojolearn: score_function='SolarL2' is not honored here -- the greedy searcher this implementation runs has no SolarL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Its calcer exists only on the pointwise searcher (pointwise_scores.mojo:1569). Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_REFUSED_LOOL2: StaticString = "NotImplementedError: mojolearn: score_function='LOOL2' is not honored here -- the greedy searcher this implementation runs has no LOOL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_REFUSED_SATL2: StaticString = "NotImplementedError: mojolearn: score_function='SatL2' is not honored here -- the greedy searcher this implementation runs has no SatL2 arm and falls through to Cosine (greedy_search_helper.mojo:3134-3162), so the fit would silently be a Cosine fit. Reachable values are ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2')."
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_ENUM: StaticString = "mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_KIND2: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_KIND3: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_KIND5: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCORE_FUNCTION_ENUM: StaticString = "ValueError: mojolearn: score_function must be one of ('Cosine', 'L2', 'NewtonCosine', 'NewtonL2'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_KIND2: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_KIND3: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_KIND5: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_KIND6: StaticString = "TypeError: {estimator}: min_child_hessian takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_KIND7: StaticString = "TypeError: {estimator}: min_child_hessian takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_LOW: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_HIGH: StaticString = "mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND0: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND1: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND2: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND4: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_LOW: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MIN_CHILD_HESSIAN_HIGH: StaticString = "ValueError: mojolearn: min_child_hessian must be finite nonnegative and <= Float32.MAX_FINITE or None"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND0: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND1: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND2: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND4: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND5: StaticString = "TypeError: {estimator}: nan_mode takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND6: StaticString = "TypeError: {estimator}: nan_mode takes str, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_KIND7: StaticString = "TypeError: {estimator}: nan_mode takes str, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_ENUM: StaticString = "mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND0: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND1: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND2: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND4: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_NAN_MODE_ENUM: StaticString = "ValueError: mojolearn: nan_mode must be one of ('Min', 'Max', 'Forbidden'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND0: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND1: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND2: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND4: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND5: StaticString = "TypeError: {estimator}: feature_border_type takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND6: StaticString = "TypeError: {estimator}: feature_border_type takes str, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_KIND7: StaticString = "TypeError: {estimator}: feature_border_type takes str, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_ENUM: StaticString = "mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FEATURE_BORDER_TYPE_ENUM: StaticString = "ValueError: mojolearn: feature_border_type must be one of ('GreedyLogSum', 'Median', 'Uniform', 'UniformAndQuantiles', 'MaxLogSum', 'MinEntropy', 'GreedyMinEntropy'), got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_USE_POINTWISE_SEARCHER_KIND5: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_USE_POINTWISE_SEARCHER_KIND6: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_USE_POINTWISE_SEARCHER_KIND7: StaticString = "TypeError: {estimator}: use_pointwise_searcher takes bool, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_KIND2: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_KIND3: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_KIND2: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_KIND3: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_KIND5: StaticString = "TypeError: {estimator}: random_strength takes float or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_KIND6: StaticString = "TypeError: {estimator}: random_strength takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_KIND7: StaticString = "TypeError: {estimator}: random_strength takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_LOW: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_HIGH: StaticString = "mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_LOW: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_RANDOM_STRENGTH_HIGH: StaticString = "ValueError: mojolearn: random_strength must be finite, nonnegative and <= Float32.MAX_FINITE"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BORDER_BUILD_MAX_SAMPLES_KIND3: StaticString = "TypeError: '<' not supported between instances of 'str' and 'int'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BORDER_BUILD_MAX_SAMPLES_KIND4: StaticString = "TypeError: '<' not supported between instances of 'NoneType' and 'int'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BORDER_BUILD_MAX_SAMPLES_KIND5: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BORDER_BUILD_MAX_SAMPLES_KIND6: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BORDER_BUILD_MAX_SAMPLES_KIND7: StaticString = "TypeError: {estimator}: border_build_max_samples takes int, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BORDER_BUILD_MAX_SAMPLES_LOW: StaticString = "mojolearn: border_build_max_samples must be >= 0 (0 means every row), got {str}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND0: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND1: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND2: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BORDER_BUILD_MAX_SAMPLES_LOW: StaticString = "ValueError: mojolearn: border_build_max_samples must be >= 0 (0 means every row), got {str}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND0: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND1: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND2: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND5: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND6: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_KIND7: StaticString = "TypeError: {estimator}: boosting_type takes str or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_ENUM: StaticString = "mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND2: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND3: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND4: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND5: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOSTING_TYPE_ENUM: StaticString = "ValueError: mojolearn: boosting_type must be one of ('Plain', 'Ordered') or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND2: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND3: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND4: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND5: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND6: StaticString = "TypeError: {estimator}: fold_len_multiplier takes float, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_KIND7: StaticString = "TypeError: {estimator}: fold_len_multiplier takes float, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_LOW: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_HIGH: StaticString = "mojolearn: fold len multiplier should be greater than 1, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND1: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND2: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND3: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND5: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_LOW: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_LEN_MULTIPLIER_HIGH: StaticString = "ValueError: mojolearn: fold len multiplier should be greater than 1, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND1: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND2: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND3: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND5: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND6: StaticString = "TypeError: {estimator}: fold_permutation_block takes int or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_KIND7: StaticString = "TypeError: {estimator}: fold_permutation_block takes int or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_LOW: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_HIGH: StaticString = "mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND0: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND1: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND2: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_LOW: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FOLD_PERMUTATION_BLOCK_HIGH: StaticString = "ValueError: mojolearn: fold_permutation_block must be an integer in 0..256 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND0: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND1: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND2: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND5: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND6: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_KIND7: StaticString = "TypeError: {estimator}: monotone_constraints_method takes str or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_REFUSED_INTERMEDIATE: StaticString = "NotImplementedError: mojolearn: monotone_constraints_method='intermediate' is not implemented; use 'basic' (each split's two sides are bounded by their mid-point, XGBoost's method and LightGBM's 'basic')"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_REFUSED_ADVANCED: StaticString = "NotImplementedError: mojolearn: monotone_constraints_method='advanced' is not implemented; use 'basic' (each split's two sides are bounded by their mid-point, XGBoost's method and LightGBM's 'basic')"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_ENUM: StaticString = "mojolearn: monotone_constraints_method must be 'basic', got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_KIND2: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_KIND3: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_KIND5: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_MONOTONE_CONSTRAINTS_METHOD_ENUM: StaticString = "ValueError: mojolearn: monotone_constraints_method must be 'basic', got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_KIND2: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_KIND3: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_KIND5: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_KIND6: StaticString = "TypeError: {estimator}: scale_pos_weight takes float or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_KIND7: StaticString = "TypeError: {estimator}: scale_pos_weight takes float or None, not a dict"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_LOW: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
-comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_HIGH: StaticString = "mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_LOW: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
+comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_SCALE_POS_WEIGHT_HIGH: StaticString = "ValueError: mojolearn: scale_pos_weight must be a finite number above 0 or None, got {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BEST_MODEL_MIN_TREES_KIND3: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BEST_MODEL_MIN_TREES_KIND4: StaticString = "TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BEST_MODEL_MIN_TREES_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
@@ -7250,49 +7250,49 @@ comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOST_FROM_AVERAGE_KIND6: StaticS
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_BOOST_FROM_AVERAGE_KIND7: StaticString = "TypeError: {estimator}: boost_from_average takes bool or None, not a dict"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FIT_EVAL_SET_KIND6: StaticString = "TypeError: {estimator}: eval_set takes tuple or list or None, not an array"
 comptime SCHEMA_TEXT_GRADIENTBOOSTINGREGRESSOR_FIT_EVAL_SET_KIND7: StaticString = "TypeError: {estimator}: eval_set takes tuple or list or None, not a dict"
-comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND1: StaticString = "mojolearn: n_estimators must be an integer in 1..2147483647"
-comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND2: StaticString = "mojolearn: n_estimators must be an integer in 1..2147483647"
-comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND3: StaticString = "mojolearn: n_estimators must be an integer in 1..2147483647"
-comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND4: StaticString = "mojolearn: n_estimators must be an integer in 1..2147483647"
-comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND5: StaticString = "mojolearn: n_estimators must be an integer in 1..2147483647"
+comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND1: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
+comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND2: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
+comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND3: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
+comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND4: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
+comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND5: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
 comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND6: StaticString = "TypeError: {estimator}: n_estimators takes int, not an array"
 comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_KIND7: StaticString = "TypeError: {estimator}: n_estimators takes int, not a dict"
-comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_LOW: StaticString = "mojolearn: n_estimators must be an integer in 1..2147483647"
-comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_HIGH: StaticString = "mojolearn: n_estimators must be an integer in 1..2147483647"
-comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND1: StaticString = "mojolearn: max_depth must be an integer in 1..8"
-comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND2: StaticString = "mojolearn: max_depth must be an integer in 1..8"
-comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND3: StaticString = "mojolearn: max_depth must be an integer in 1..8"
-comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND4: StaticString = "mojolearn: max_depth must be an integer in 1..8"
-comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND5: StaticString = "mojolearn: max_depth must be an integer in 1..8"
+comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_LOW: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
+comptime SCHEMA_TEXT_ORDEREDRMSE_N_ESTIMATORS_HIGH: StaticString = "ValueError: mojolearn: n_estimators must be an integer in 1..2147483647"
+comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND1: StaticString = "ValueError: mojolearn: max_depth must be an integer in 1..8"
+comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND2: StaticString = "ValueError: mojolearn: max_depth must be an integer in 1..8"
+comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND3: StaticString = "ValueError: mojolearn: max_depth must be an integer in 1..8"
+comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND4: StaticString = "ValueError: mojolearn: max_depth must be an integer in 1..8"
+comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND5: StaticString = "ValueError: mojolearn: max_depth must be an integer in 1..8"
 comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND6: StaticString = "TypeError: {estimator}: max_depth takes int, not an array"
 comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_KIND7: StaticString = "TypeError: {estimator}: max_depth takes int, not a dict"
-comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_LOW: StaticString = "mojolearn: max_depth must be an integer in 1..8"
-comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_HIGH: StaticString = "mojolearn: max_depth must be an integer in 1..8"
-comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND1: StaticString = "mojolearn: border_count must be an integer in 1..255"
-comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND2: StaticString = "mojolearn: border_count must be an integer in 1..255"
-comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND3: StaticString = "mojolearn: border_count must be an integer in 1..255"
-comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND4: StaticString = "mojolearn: border_count must be an integer in 1..255"
-comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND5: StaticString = "mojolearn: border_count must be an integer in 1..255"
+comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_LOW: StaticString = "ValueError: mojolearn: max_depth must be an integer in 1..8"
+comptime SCHEMA_TEXT_ORDEREDRMSE_MAX_DEPTH_HIGH: StaticString = "ValueError: mojolearn: max_depth must be an integer in 1..8"
+comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND1: StaticString = "ValueError: mojolearn: border_count must be an integer in 1..255"
+comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND2: StaticString = "ValueError: mojolearn: border_count must be an integer in 1..255"
+comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND3: StaticString = "ValueError: mojolearn: border_count must be an integer in 1..255"
+comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND4: StaticString = "ValueError: mojolearn: border_count must be an integer in 1..255"
+comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND5: StaticString = "ValueError: mojolearn: border_count must be an integer in 1..255"
 comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND6: StaticString = "TypeError: {estimator}: border_count takes int, not an array"
 comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_KIND7: StaticString = "TypeError: {estimator}: border_count takes int, not a dict"
-comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_LOW: StaticString = "mojolearn: border_count must be an integer in 1..255"
-comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_HIGH: StaticString = "mojolearn: border_count must be an integer in 1..255"
-comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND2: StaticString = "mojolearn: learning_rate must be finite float32 and positive"
-comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND3: StaticString = "mojolearn: learning_rate must be finite float32 and positive"
-comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND4: StaticString = "mojolearn: learning_rate must be finite float32 and positive"
-comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND5: StaticString = "mojolearn: learning_rate must be finite float32 and positive"
+comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_LOW: StaticString = "ValueError: mojolearn: border_count must be an integer in 1..255"
+comptime SCHEMA_TEXT_ORDEREDRMSE_BORDER_COUNT_HIGH: StaticString = "ValueError: mojolearn: border_count must be an integer in 1..255"
+comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND2: StaticString = "ValueError: mojolearn: learning_rate must be finite float32 and positive"
+comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND3: StaticString = "ValueError: mojolearn: learning_rate must be finite float32 and positive"
+comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND4: StaticString = "ValueError: mojolearn: learning_rate must be finite float32 and positive"
+comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND5: StaticString = "ValueError: mojolearn: learning_rate must be finite float32 and positive"
 comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND6: StaticString = "TypeError: {estimator}: learning_rate takes float, not an array"
 comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_KIND7: StaticString = "TypeError: {estimator}: learning_rate takes float, not a dict"
-comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_LOW: StaticString = "mojolearn: learning_rate must be finite float32 and positive"
-comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_HIGH: StaticString = "mojolearn: learning_rate must be finite float32 and positive"
-comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND2: StaticString = "mojolearn: l2_leaf_reg must be finite float32 and non-negative"
-comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND3: StaticString = "mojolearn: l2_leaf_reg must be finite float32 and non-negative"
-comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND4: StaticString = "mojolearn: l2_leaf_reg must be finite float32 and non-negative"
-comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND5: StaticString = "mojolearn: l2_leaf_reg must be finite float32 and non-negative"
+comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_LOW: StaticString = "ValueError: mojolearn: learning_rate must be finite float32 and positive"
+comptime SCHEMA_TEXT_ORDEREDRMSE_LEARNING_RATE_HIGH: StaticString = "ValueError: mojolearn: learning_rate must be finite float32 and positive"
+comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND2: StaticString = "ValueError: mojolearn: l2_leaf_reg must be finite float32 and non-negative"
+comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND3: StaticString = "ValueError: mojolearn: l2_leaf_reg must be finite float32 and non-negative"
+comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND4: StaticString = "ValueError: mojolearn: l2_leaf_reg must be finite float32 and non-negative"
+comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND5: StaticString = "ValueError: mojolearn: l2_leaf_reg must be finite float32 and non-negative"
 comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND6: StaticString = "TypeError: {estimator}: l2_leaf_reg takes float, not an array"
 comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_KIND7: StaticString = "TypeError: {estimator}: l2_leaf_reg takes float, not a dict"
-comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_LOW: StaticString = "mojolearn: l2_leaf_reg must be finite float32 and non-negative"
-comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_HIGH: StaticString = "mojolearn: l2_leaf_reg must be finite float32 and non-negative"
+comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_LOW: StaticString = "ValueError: mojolearn: l2_leaf_reg must be finite float32 and non-negative"
+comptime SCHEMA_TEXT_ORDEREDRMSE_L2_LEAF_REG_HIGH: StaticString = "ValueError: mojolearn: l2_leaf_reg must be finite float32 and non-negative"
 comptime SCHEMA_TEXT_ORDEREDRMSE_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_ORDEREDRMSE_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_ORDEREDRMSE_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -7307,13 +7307,13 @@ comptime SCHEMA_TEXT_ORDEREDRMSE_NUMERIC_MODE_KIND5: StaticString = "TypeError: 
 comptime SCHEMA_TEXT_ORDEREDRMSE_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_ORDEREDRMSE_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_ORDEREDRMSE_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
-comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND0: StaticString = "mojolearn: permutation must be an integer bijection of row ids"
-comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND1: StaticString = "mojolearn: permutation must be an integer bijection of row ids"
-comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND2: StaticString = "mojolearn: permutation must be an integer bijection of row ids"
-comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND3: StaticString = "mojolearn: permutation must be an integer bijection of row ids"
+comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND0: StaticString = "ValueError: mojolearn: permutation must be an integer bijection of row ids"
+comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND1: StaticString = "ValueError: mojolearn: permutation must be an integer bijection of row ids"
+comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND2: StaticString = "ValueError: mojolearn: permutation must be an integer bijection of row ids"
+comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND3: StaticString = "ValueError: mojolearn: permutation must be an integer bijection of row ids"
 comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND6: StaticString = "TypeError: {estimator}: permutation takes array or list or None, not an array"
 comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_KIND7: StaticString = "TypeError: {estimator}: permutation takes array or list or None, not a dict"
-comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_ELEMENT: StaticString = "mojolearn: permutation must be an integer bijection of row ids"
+comptime SCHEMA_TEXT_ORDEREDRMSE_FIT_PERMUTATION_ELEMENT: StaticString = "ValueError: mojolearn: permutation must be an integer bijection of row ids"
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -7336,10 +7336,10 @@ comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_RANDOM_STATE_KIND4: StaticS
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_RANDOM_STATE_KIND5: StaticString = "ValueError: invalid literal for int() with base 10: {repr}"
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_RANDOM_STATE_KIND6: StaticString = "TypeError: {estimator}: random_state takes int, not an array"
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_RANDOM_STATE_KIND7: StaticString = "TypeError: {estimator}: random_state takes int, not a dict"
-comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND0: StaticString = "mojolearn: sources must be integer indices"
-comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND1: StaticString = "mojolearn: sources must be integer indices"
-comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND2: StaticString = "mojolearn: sources must be integer indices"
-comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND4: StaticString = "mojolearn: sources must be integer indices"
+comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND0: StaticString = "ValueError: mojolearn: sources must be integer indices"
+comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND1: StaticString = "ValueError: mojolearn: sources must be integer indices"
+comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND2: StaticString = "ValueError: mojolearn: sources must be integer indices"
+comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND4: StaticString = "ValueError: mojolearn: sources must be integer indices"
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_SOURCES_KIND7: StaticString = "TypeError: {estimator}: sources takes array or tuple, not a dict"
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
 comptime SCHEMA_TEXT_EXPERIMENTALTWOLEVELFEATUREFREQ_NUMERIC_MODE_KIND1: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -8775,6 +8775,13 @@ comptime SCHEMA_TEXT_NYSTROEM_NUMERIC_MODE_KIND5: StaticString = "TypeError: {es
 comptime SCHEMA_TEXT_NYSTROEM_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_NYSTROEM_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_NYSTROEM_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_NYSTROEM_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_NYSTROEM_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_NYSTROEM_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_NYSTROEM_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_NYSTROEM_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_NYSTROEM_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_NYSTROEM_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND5: StaticString = "TypeError: {estimator}: n_jobs takes int or None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND6: StaticString = "TypeError: {estimator}: n_jobs takes int or None, not an array"
 comptime SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND7: StaticString = "TypeError: {estimator}: n_jobs takes int or None, not a dict"
@@ -8808,6 +8815,13 @@ comptime SCHEMA_TEXT_RBFSAMPLER_NUMERIC_MODE_KIND5: StaticString = "TypeError: {
 comptime SCHEMA_TEXT_RBFSAMPLER_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_RBFSAMPLER_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_RBFSAMPLER_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_RBFSAMPLER_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_RBFSAMPLER_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND6: StaticString = "TypeError: {estimator}: input_features takes list or None, not an array"
 comptime SCHEMA_TEXT_RBFSAMPLER_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: input_features takes list or None, not a dict"
 comptime SCHEMA_TEXT_KERNELRIDGE_NUMERIC_MODE_KIND0: StaticString = "ValueError: numeric_mode must be fast, identical or None"
@@ -8817,6 +8831,13 @@ comptime SCHEMA_TEXT_KERNELRIDGE_NUMERIC_MODE_KIND5: StaticString = "TypeError: 
 comptime SCHEMA_TEXT_KERNELRIDGE_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_KERNELRIDGE_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_KERNELRIDGE_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_KERNELRIDGE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND1: StaticString = "TypeError: mojolearn kernel methods: kernel must be a native int"
 comptime SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND2: StaticString = "TypeError: mojolearn kernel methods: kernel must be a native int"
 comptime SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND4: StaticString = "TypeError: mojolearn kernel methods: kernel must be a native int"
@@ -28525,15 +28546,15 @@ comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_N_COMPONENTS_KIND5: StaticString =
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_N_COMPONENTS_KIND6: StaticString = "TypeError: {estimator}: n_components takes int or str, not an array"
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_N_COMPONENTS_KIND7: StaticString = "TypeError: {estimator}: n_components takes int or str, not a dict"
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_N_COMPONENTS_FORM1LOW: StaticString = "n_components must be greater than 0, got {int}"
-comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND0: StaticString = "The JL bound is defined for eps in ]0, 1["
-comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND2: StaticString = "The JL bound is defined for eps in ]0, 1["
+comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND0: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
+comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND2: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND3: StaticString = "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND4: StaticString = "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND5: StaticString = "TypeError: {estimator}: eps takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND6: StaticString = "TypeError: {estimator}: eps takes float, not an array"
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_KIND7: StaticString = "TypeError: {estimator}: eps takes float, not a dict"
-comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_LOW: StaticString = "The JL bound is defined for eps in ]0, 1["
-comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_HIGH: StaticString = "The JL bound is defined for eps in ]0, 1["
+comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_LOW: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
+comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_EPS_HIGH: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_COMPUTE_INVERSE_COMPONENTS_KIND5: StaticString = "TypeError: {estimator}: compute_inverse_components takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_COMPUTE_INVERSE_COMPONENTS_KIND6: StaticString = "TypeError: {estimator}: compute_inverse_components takes bool, not an array"
 comptime SCHEMA_TEXT_GAUSSIANRANDOMPROJECTION_COMPUTE_INVERSE_COMPONENTS_KIND7: StaticString = "TypeError: {estimator}: compute_inverse_components takes bool, not a dict"
@@ -28565,15 +28586,15 @@ comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_N_COMPONENTS_KIND5: StaticString = "
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_N_COMPONENTS_KIND6: StaticString = "TypeError: {estimator}: n_components takes int or str, not an array"
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_N_COMPONENTS_KIND7: StaticString = "TypeError: {estimator}: n_components takes int or str, not a dict"
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_N_COMPONENTS_FORM1LOW: StaticString = "n_components must be greater than 0, got {int}"
-comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND0: StaticString = "The JL bound is defined for eps in ]0, 1["
-comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND2: StaticString = "The JL bound is defined for eps in ]0, 1["
+comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND0: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
+comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND2: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND3: StaticString = "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND4: StaticString = "TypeError: johnson_lindenstrauss_min_dim requires native real scalars without Python hooks"
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND5: StaticString = "TypeError: {estimator}: eps takes float, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND6: StaticString = "TypeError: {estimator}: eps takes float, not an array"
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_KIND7: StaticString = "TypeError: {estimator}: eps takes float, not a dict"
-comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_LOW: StaticString = "The JL bound is defined for eps in ]0, 1["
-comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_HIGH: StaticString = "The JL bound is defined for eps in ]0, 1["
+comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_LOW: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
+comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_EPS_HIGH: StaticString = "ValueError: The JL bound is defined for eps in ]0, 1["
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_DENSITY_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_DENSITY_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_SPARSERANDOMPROJECTION_DENSITY_KIND5: StaticString = "TypeError: {estimator}: density takes float or str, not a tuple of numbers; got {repr}"
@@ -30704,6 +30725,13 @@ comptime SCHEMA_TEXT_KERNELPCA_NUMERIC_MODE_KIND5: StaticString = "TypeError: {e
 comptime SCHEMA_TEXT_KERNELPCA_NUMERIC_MODE_KIND6: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_NUMERIC_MODE_KIND7: StaticString = "TypeError: {estimator}: numeric_mode takes str or None, not a dict"
 comptime SCHEMA_TEXT_KERNELPCA_NUMERIC_MODE_ENUM: StaticString = "ValueError: numeric_mode must be fast, identical or None"
+comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_KERNELPCA_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_KERNELPCA_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND6: StaticString = "TypeError: {estimator}: input_features takes list or None, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: input_features takes list or None, not a dict"
 comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_GAMMA_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
@@ -30732,6 +30760,13 @@ comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_RANDOM_STATE_KIND3: StaticString = "T
 comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_RANDOM_STATE_KIND5: StaticString = "TypeError: PolynomialCountSketch random_state requires an exact int, native numpy.random.RandomState, or None; Python RNG callbacks are not supported"
 comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_RANDOM_STATE_KIND6: StaticString = "TypeError: {estimator}: random_state takes int or None, not an array"
 comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_RANDOM_STATE_KIND7: StaticString = "TypeError: {estimator}: random_state takes int or None, not a dict"
+comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND5: StaticString = "TypeError: {estimator}: device takes str or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
+comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
+comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND6: StaticString = "TypeError: {estimator}: input_features takes list or None, not an array"
 comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: input_features takes list or None, not a dict"
 comptime SCHEMA_TEXT_ADDITIVECHI2SAMPLER_SAMPLE_INTERVAL_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
@@ -65254,16 +65289,29 @@ def _estimator_131() -> SchemaEstimator:
     p6.value_stage = SCHEMA_STAGE_FIT
     p6.fold = 2
     e.params.append(p6^)
-    # n_jobs
-    var p7 = SchemaParam("n_jobs", SCHEMA_IGNORED)
+    # device
+    var p7 = SchemaParam("device", SCHEMA_DEVICE)
     p7.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p7.kind_texts[5] = String(SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND5)
-    p7.kind_texts[6] = String(SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND6)
-    p7.kind_texts[7] = String(SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND7)
-    p7.untyped_rule = 1
-    p7.stage = SCHEMA_STAGE_FIT
-    p7.value_stage = SCHEMA_STAGE_FIT
+    p7.kind_texts[0] = String(SCHEMA_TEXT_NYSTROEM_DEVICE_KIND0)
+    p7.kind_texts[1] = String(SCHEMA_TEXT_NYSTROEM_DEVICE_KIND1)
+    p7.kind_texts[2] = String(SCHEMA_TEXT_NYSTROEM_DEVICE_KIND2)
+    p7.kind_texts[5] = String(SCHEMA_TEXT_NYSTROEM_DEVICE_KIND5)
+    p7.kind_texts[6] = String(SCHEMA_TEXT_NYSTROEM_DEVICE_KIND6)
+    p7.kind_texts[7] = String(SCHEMA_TEXT_NYSTROEM_DEVICE_KIND7)
+    p7.enum_text = String(SCHEMA_TEXT_NYSTROEM_DEVICE_ENUM)
+    p7.stage = SCHEMA_STAGE_CONSTRUCT
+    p7.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p7^)
+    # n_jobs
+    var p8 = SchemaParam("n_jobs", SCHEMA_IGNORED)
+    p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p8.kind_texts[5] = String(SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND5)
+    p8.kind_texts[6] = String(SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND6)
+    p8.kind_texts[7] = String(SCHEMA_TEXT_NYSTROEM_N_JOBS_KIND7)
+    p8.untyped_rule = 1
+    p8.stage = SCHEMA_STAGE_FIT
+    p8.value_stage = SCHEMA_STAGE_FIT
+    e.params.append(p8^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
     m0.sparse_rule = 3
     e.methods.append(m0^)
@@ -65395,6 +65443,19 @@ def _estimator_132() -> SchemaEstimator:
     p3.value_stage = SCHEMA_STAGE_FIT
     p3.fold = 2
     e.params.append(p3^)
+    # device
+    var p4 = SchemaParam("device", SCHEMA_DEVICE)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p4.kind_texts[0] = String(SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND0)
+    p4.kind_texts[1] = String(SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND1)
+    p4.kind_texts[2] = String(SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND2)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_RBFSAMPLER_DEVICE_KIND7)
+    p4.enum_text = String(SCHEMA_TEXT_RBFSAMPLER_DEVICE_ENUM)
+    p4.stage = SCHEMA_STAGE_CONSTRUCT
+    p4.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p4^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
     m0.sparse_rule = 3
     e.methods.append(m0^)
@@ -65454,113 +65515,126 @@ def _estimator_133() -> SchemaEstimator:
     p0.value_stage = SCHEMA_STAGE_FIT
     p0.fold = 2
     e.params.append(p0^)
-    # kernel
-    var p1 = SchemaParam("kernel", SCHEMA_ENUM)
-    p1.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear"))
-    p1.kind_texts[1] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND1)
-    p1.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND2)
-    p1.kind_texts[4] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND4)
-    p1.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND5)
-    p1.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND6)
-    p1.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND7)
-    p1.pack = SCHEMA_PACK_WORD
-    p1.index = 0
-    p1.untyped_rule = 0
-    p1.int_code = True
-    p1.spellings.append("linear")
-    p1.codes.append(0.0)
-    p1.spellings.append("poly")
-    p1.codes.append(1.0)
-    p1.spellings.append("polynomial")
-    p1.codes.append(1.0)
-    p1.spellings.append("rbf")
-    p1.codes.append(2.0)
-    p1.spellings.append("sigmoid")
-    p1.codes.append(3.0)
-    p1.spellings.append("precomputed")
-    p1.codes.append(4.0)
-    p1.spellings.append("laplacian")
-    p1.codes.append(5.0)
-    p1.spellings.append("cosine")
-    p1.codes.append(6.0)
-    p1.spellings.append("chi2")
-    p1.codes.append(7.0)
-    p1.spellings.append("additive_chi2")
-    p1.codes.append(8.0)
-    p1.enum_text = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_ENUM)
-    p1.stage = SCHEMA_STAGE_FIT_XY
-    p1.value_stage = SCHEMA_STAGE_FIT_XY
+    # device
+    var p1 = SchemaParam("device", SCHEMA_DEVICE)
+    p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p1.kind_texts[0] = String(SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND0)
+    p1.kind_texts[1] = String(SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND1)
+    p1.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND2)
+    p1.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND5)
+    p1.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND6)
+    p1.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_DEVICE_KIND7)
+    p1.enum_text = String(SCHEMA_TEXT_KERNELRIDGE_DEVICE_ENUM)
+    p1.stage = SCHEMA_STAGE_CONSTRUCT
+    p1.value_stage = SCHEMA_STAGE_CONSTRUCT
     e.params.append(p1^)
-    # degree
-    var p2 = SchemaParam("degree", SCHEMA_NUMBER)
-    p2.default_value = SchemaValue(SCHEMA_VALUE_INT, 3.0, String(""))
-    p2.kind_texts[1] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND1)
-    p2.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND2)
-    p2.kind_texts[3] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND3)
-    p2.kind_texts[4] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND4)
-    p2.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND5)
-    p2.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND6)
-    p2.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND7)
+    # kernel
+    var p2 = SchemaParam("kernel", SCHEMA_ENUM)
+    p2.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("linear"))
+    p2.kind_texts[1] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND1)
+    p2.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND2)
+    p2.kind_texts[4] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND4)
+    p2.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND5)
+    p2.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND6)
+    p2.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_KIND7)
     p2.pack = SCHEMA_PACK_WORD
-    p2.index = 1
+    p2.index = 0
+    p2.untyped_rule = 0
+    p2.int_code = True
+    p2.spellings.append("linear")
+    p2.codes.append(0.0)
+    p2.spellings.append("poly")
+    p2.codes.append(1.0)
+    p2.spellings.append("polynomial")
+    p2.codes.append(1.0)
+    p2.spellings.append("rbf")
+    p2.codes.append(2.0)
+    p2.spellings.append("sigmoid")
+    p2.codes.append(3.0)
+    p2.spellings.append("precomputed")
+    p2.codes.append(4.0)
+    p2.spellings.append("laplacian")
+    p2.codes.append(5.0)
+    p2.spellings.append("cosine")
+    p2.codes.append(6.0)
+    p2.spellings.append("chi2")
+    p2.codes.append(7.0)
+    p2.spellings.append("additive_chi2")
+    p2.codes.append(8.0)
+    p2.enum_text = String(SCHEMA_TEXT_KERNELRIDGE_KERNEL_ENUM)
     p2.stage = SCHEMA_STAGE_FIT_XY
     p2.value_stage = SCHEMA_STAGE_FIT_XY
     e.params.append(p2^)
-    # gamma
-    var p3 = SchemaParam("gamma", SCHEMA_UNION)
-    p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    p3.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND2)
-    p3.kind_texts[3] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND3)
-    p3.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND5)
-    p3.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND6)
-    p3.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND7)
-    p3.untyped_rule = 0
+    # degree
+    var p3 = SchemaParam("degree", SCHEMA_NUMBER)
+    p3.default_value = SchemaValue(SCHEMA_VALUE_INT, 3.0, String(""))
+    p3.kind_texts[1] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND1)
+    p3.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND2)
+    p3.kind_texts[3] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND3)
+    p3.kind_texts[4] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND4)
+    p3.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND5)
+    p3.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND6)
+    p3.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_DEGREE_KIND7)
+    p3.pack = SCHEMA_PACK_WORD
+    p3.index = 1
     p3.stage = SCHEMA_STAGE_FIT_XY
     p3.value_stage = SCHEMA_STAGE_FIT_XY
-    var p3_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
-    p3_f0.word_index.append(2)
-    p3_f0.word_what.append(4)
-    p3_f0.word_const.append(1.0)
-    p3.forms.append(p3_f0^)
-    var p3_f1 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
-    p3_f1.word_index.append(2)
-    p3_f1.word_what.append(4)
-    p3_f1.word_const.append(0.0)
-    p3_f1.word_index.append(3)
-    p3_f1.word_what.append(0)
-    p3_f1.word_const.append(0.0)
-    p3.forms.append(p3_f1^)
     e.params.append(p3^)
-    # coef0
-    var p4 = SchemaParam("coef0", SCHEMA_NUMBER)
-    p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    p4.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND2)
-    p4.kind_texts[3] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND3)
-    p4.kind_texts[4] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND4)
-    p4.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND5)
-    p4.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND6)
-    p4.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND7)
-    p4.pack = SCHEMA_PACK_WORD
-    p4.index = 4
+    # gamma
+    var p4 = SchemaParam("gamma", SCHEMA_UNION)
+    p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p4.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND2)
+    p4.kind_texts[3] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND3)
+    p4.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND5)
+    p4.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND6)
+    p4.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_GAMMA_KIND7)
     p4.untyped_rule = 0
     p4.stage = SCHEMA_STAGE_FIT_XY
     p4.value_stage = SCHEMA_STAGE_FIT_XY
+    var p4_f0 = SchemaForm(SCHEMA_ACCEPT_NONE)
+    p4_f0.word_index.append(2)
+    p4_f0.word_what.append(4)
+    p4_f0.word_const.append(1.0)
+    p4.forms.append(p4_f0^)
+    var p4_f1 = SchemaForm(SCHEMA_ACCEPT_NUMBER)
+    p4_f1.word_index.append(2)
+    p4_f1.word_what.append(4)
+    p4_f1.word_const.append(0.0)
+    p4_f1.word_index.append(3)
+    p4_f1.word_what.append(0)
+    p4_f1.word_const.append(0.0)
+    p4.forms.append(p4_f1^)
     e.params.append(p4^)
-    # alpha
-    var p5 = SchemaParam("alpha", SCHEMA_NUMBER)
+    # coef0
+    var p5 = SchemaParam("coef0", SCHEMA_NUMBER)
     p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
-    p5.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND2)
-    p5.kind_texts[3] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND3)
-    p5.kind_texts[4] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND4)
-    p5.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND5)
-    p5.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND6)
-    p5.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND7)
+    p5.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND2)
+    p5.kind_texts[3] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND3)
+    p5.kind_texts[4] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND4)
+    p5.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND5)
+    p5.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND6)
+    p5.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_COEF0_KIND7)
     p5.pack = SCHEMA_PACK_WORD
-    p5.index = 5
+    p5.index = 4
     p5.untyped_rule = 0
     p5.stage = SCHEMA_STAGE_FIT_XY
     p5.value_stage = SCHEMA_STAGE_FIT_XY
     e.params.append(p5^)
+    # alpha
+    var p6 = SchemaParam("alpha", SCHEMA_NUMBER)
+    p6.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String(""))
+    p6.kind_texts[2] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND2)
+    p6.kind_texts[3] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND3)
+    p6.kind_texts[4] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND4)
+    p6.kind_texts[5] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND5)
+    p6.kind_texts[6] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND6)
+    p6.kind_texts[7] = String(SCHEMA_TEXT_KERNELRIDGE_ALPHA_KIND7)
+    p6.pack = SCHEMA_PACK_WORD
+    p6.index = 5
+    p6.untyped_rule = 0
+    p6.stage = SCHEMA_STAGE_FIT_XY
+    p6.value_stage = SCHEMA_STAGE_FIT_XY
+    e.params.append(p6^)
     var m0 = SchemaMethod("fit", 3, 0, 4107, 0, -1, 0)
     m0.sparse_rule = 3
     e.methods.append(m0^)
@@ -165494,6 +165568,19 @@ def _estimator_427() -> SchemaEstimator:
     p16.value_stage = SCHEMA_STAGE_FIT_XY
     p16.fold = 2
     e.params.append(p16^)
+    # device
+    var p17 = SchemaParam("device", SCHEMA_DEVICE)
+    p17.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p17.kind_texts[0] = String(SCHEMA_TEXT_KERNELPCA_DEVICE_KIND0)
+    p17.kind_texts[1] = String(SCHEMA_TEXT_KERNELPCA_DEVICE_KIND1)
+    p17.kind_texts[2] = String(SCHEMA_TEXT_KERNELPCA_DEVICE_KIND2)
+    p17.kind_texts[5] = String(SCHEMA_TEXT_KERNELPCA_DEVICE_KIND5)
+    p17.kind_texts[6] = String(SCHEMA_TEXT_KERNELPCA_DEVICE_KIND6)
+    p17.kind_texts[7] = String(SCHEMA_TEXT_KERNELPCA_DEVICE_KIND7)
+    p17.enum_text = String(SCHEMA_TEXT_KERNELPCA_DEVICE_ENUM)
+    p17.stage = SCHEMA_STAGE_CONSTRUCT
+    p17.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p17^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
     m0.sparse_rule = 3
     e.methods.append(m0^)
@@ -165621,6 +165708,19 @@ def _estimator_428() -> SchemaEstimator:
     p4.stage = SCHEMA_STAGE_FIT_XY
     p4.value_stage = SCHEMA_STAGE_FIT_XY
     e.params.append(p4^)
+    # device
+    var p5 = SchemaParam("device", SCHEMA_DEVICE)
+    p5.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    p5.kind_texts[0] = String(SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND0)
+    p5.kind_texts[1] = String(SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND1)
+    p5.kind_texts[2] = String(SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND2)
+    p5.kind_texts[5] = String(SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND5)
+    p5.kind_texts[6] = String(SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND6)
+    p5.kind_texts[7] = String(SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_KIND7)
+    p5.enum_text = String(SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_DEVICE_ENUM)
+    p5.stage = SCHEMA_STAGE_CONSTRUCT
+    p5.value_stage = SCHEMA_STAGE_CONSTRUCT
+    e.params.append(p5^)
     var m0 = SchemaMethod("fit", 3, 0, 4097, 0, -1, 0)
     m0.sparse_rule = 3
     e.methods.append(m0^)

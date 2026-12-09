@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1011137683273535775LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 186942552183901118LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -2181,9 +2181,9 @@
 
 #define MOJOLEARN_FN_LINALG_QR "linalg.qr"
 /* linalg.qr: QR decomposition as numpy.linalg.qr; the default mode 'r' returns R only ('reduced' and 'complete' give Q and R, 'raw' h and tau).
- *   devices cpu, gpu, modes identical, fast; every output in the RESULT
+ *   devices cpu, gpu, modes identical, fast
  *   array  a                    x          F32/F64/I32/I64/BF16/I8 [r,c]
- *   value  mode                 enum                   construct default "r"
+ *   value  mode                 union                  construct default "r"
  *   value  device               device                 construct default null
  *   output Q                    data   F32 
  *   output R                    data   F32 

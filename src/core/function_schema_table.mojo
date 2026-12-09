@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 1011137683273535775
+comptime FUNCTION_SCHEMA_HASH = 186942552183901118
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -4886,14 +4886,14 @@ comptime SCHEMA_TEXT_FNLINALGMATMULINT15_DEVICE_KIND7: StaticString = "TypeError
 comptime SCHEMA_TEXT_FNLINALGMATMULINT15_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_LINALG_MATMUL_INT15_A_DTYPE_TEXT: StaticString = "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want."
 comptime SCHEMA_TEXT_FN_LINALG_MATMUL_INT15_B_DTYPE_TEXT: StaticString = "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want."
-comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND0: StaticString = "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
-comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND1: StaticString = "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
-comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND2: StaticString = "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
-comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND4: StaticString = "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
+comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND0: StaticString = "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
+comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND1: StaticString = "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
+comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND2: StaticString = "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
+comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND4: StaticString = "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
 comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND5: StaticString = "TypeError: {estimator}: mode takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND6: StaticString = "TypeError: {estimator}: mode takes str, not an array"
 comptime SCHEMA_TEXT_FNLINALGQR_MODE_KIND7: StaticString = "TypeError: {estimator}: mode takes str, not a dict"
-comptime SCHEMA_TEXT_FNLINALGQR_MODE_ENUM: StaticString = "mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
+comptime SCHEMA_TEXT_FNLINALGQR_MODE_FORM1ENUM: StaticString = "ValueError: mojolearn.linalg.qr: unrecognized mode {repr}; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
 comptime SCHEMA_TEXT_FNLINALGQR_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNLINALGQR_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNLINALGQR_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -4902,14 +4902,14 @@ comptime SCHEMA_TEXT_FNLINALGQR_DEVICE_KIND6: StaticString = "TypeError: {estima
 comptime SCHEMA_TEXT_FNLINALGQR_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNLINALGQR_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FN_LINALG_QR_A_DTYPE_TEXT: StaticString = "TypeError: mojolearn.linalg: {name} has dtype {dtype_name}, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray({name}, dtype=np.float32) if that is what you want."
-comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND0: StaticString = "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
-comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND1: StaticString = "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
-comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND2: StaticString = "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
-comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND4: StaticString = "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
+comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND0: StaticString = "ValueError: mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
+comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND1: StaticString = "ValueError: mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
+comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND2: StaticString = "ValueError: mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
+comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND4: StaticString = "ValueError: mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
 comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND5: StaticString = "TypeError: {estimator}: UPLO takes str, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND6: StaticString = "TypeError: {estimator}: UPLO takes str, not an array"
 comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_KIND7: StaticString = "TypeError: {estimator}: UPLO takes str, not a dict"
-comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_ENUM: StaticString = "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
+comptime SCHEMA_TEXT_FNLINALGEIGH_UPLO_ENUM: StaticString = "ValueError: mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
 comptime SCHEMA_TEXT_FNLINALGEIGH_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNLINALGEIGH_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_FNLINALGEIGH_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -37868,7 +37868,7 @@ def _params_159() -> SchemaEstimator:
     e.modes = 3
     e.tree_params = False
     # mode
-    var p0 = SchemaParam("mode", SCHEMA_ENUM)
+    var p0 = SchemaParam("mode", SCHEMA_UNION)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("r"))
     p0.kind_texts[0] = String(SCHEMA_TEXT_FNLINALGQR_MODE_KIND0)
     p0.kind_texts[1] = String(SCHEMA_TEXT_FNLINALGQR_MODE_KIND1)
@@ -37880,17 +37880,27 @@ def _params_159() -> SchemaEstimator:
     p0.pack = SCHEMA_PACK_WORD_BITS
     p0.index = 0
     p0.positional = True
-    p0.spellings.append("r")
-    p0.codes.append(0.0)
-    p0.spellings.append("reduced")
-    p0.codes.append(1.0)
-    p0.spellings.append("complete")
-    p0.codes.append(2.0)
-    p0.spellings.append("raw")
-    p0.codes.append(3.0)
-    p0.enum_text = String(SCHEMA_TEXT_FNLINALGQR_MODE_ENUM)
     p0.stage = SCHEMA_STAGE_CONSTRUCT
     p0.value_stage = SCHEMA_STAGE_CONSTRUCT
+    var p0_f0 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
+    p0_f0.spellings.append("r")
+    p0_f0.codes.append(0.0)
+    p0_f0.spellings.append("raw")
+    p0_f0.codes.append(3.0)
+    p0.forms.append(p0_f0^)
+    var p0_f1 = SchemaForm(SCHEMA_ACCEPT_SPELLING)
+    p0_f1.spellings.append("reduced")
+    p0_f1.codes.append(1.0)
+    p0_f1.spellings.append("complete")
+    p0_f1.codes.append(2.0)
+    p0_f1.enum_text = String(SCHEMA_TEXT_FNLINALGQR_MODE_FORM1ENUM)
+    p0_f1.word_index.append(0)
+    p0_f1.word_what.append(1)
+    p0_f1.word_const.append(0.0)
+    p0_f1.word_index.append(1)
+    p0_f1.word_what.append(4)
+    p0_f1.word_const.append(1.0)
+    p0.forms.append(p0_f1^)
     e.params.append(p0^)
     # device
     var p1 = SchemaParam("device", SCHEMA_DEVICE)
@@ -37927,17 +37937,25 @@ def _layout_159() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("Q"), 2, 0, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.when_slot = 1
+    o0.when_value = 1
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("R"), 2, 0, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.when_slot = 0
+    o1.when_value = 3
+    o1.when_equal = False
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("h"), 2, 0, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.when_slot = 0
+    o2.when_value = 3
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("tau"), 2, 0, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.when_slot = 0
+    o3.when_value = 3
     lay.outputs.append(o3^)
-    lay.result_object = True
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True

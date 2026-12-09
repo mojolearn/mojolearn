@@ -4,7 +4,7 @@
 \title{Kernel principal component analysis}
 \description{Kernel principal component analysis. The estimator KernelPCA of the mojolearn core.}
 \usage{
-kernel_pca(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3, coef0 = 1, kernel_params = NULL, alpha = 1.0, fit_inverse_transform = FALSE, eigen_solver = "auto", tol = 0, max_iter = NULL, iterated_power = "auto", remove_zero_eig = FALSE, random_state = NULL, copy_X = TRUE, n_jobs = NULL, numeric_mode = NULL)
+kernel_pca(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3, coef0 = 1, kernel_params = NULL, alpha = 1.0, fit_inverse_transform = FALSE, eigen_solver = "auto", tol = 0, max_iter = NULL, iterated_power = "auto", remove_zero_eig = FALSE, random_state = NULL, copy_X = TRUE, n_jobs = NULL, numeric_mode = NULL, device = NULL)
 }
 \arguments{
 \item{n_components}{Number of components; None keeps every non-zero one (default NULL).}
@@ -24,6 +24,7 @@ kernel_pca(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3
 \item{copy_X}{Accepted for scikit-learn compatibility; X is never modified (default TRUE).}
 \item{n_jobs}{Accepted for scikit-learn compatibility; ignored (default NULL).}
 \item{numeric_mode}{Numeric mode for this estimator. Kernels exist for: identical, fast; the installed core library runs one of them (mojolearn_column()) (default NULL).}
+\item{device}{Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

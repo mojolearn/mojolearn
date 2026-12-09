@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 1011137683273535775,
+  "schema_hash": 186942552183901118,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -14867,7 +14867,7 @@
         "param": "mode",
         "kind": "str",
         "value": "economic",
-        "text": "mojolearn.linalg.qr: unrecognized mode 'economic'; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
+        "text": "ValueError: mojolearn.linalg.qr: unrecognized mode 'economic'; numpy's modes are 'reduced', 'complete', 'r' and 'raw'"
       },
       "unknown_keyword": "TypeError: qr() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
@@ -14952,7 +14952,7 @@
         "param": "UPLO",
         "kind": "str",
         "value": "X",
-        "text": "mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
+        "text": "ValueError: mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'"
       },
       "unknown_keyword": "TypeError: eigh() got an unexpected keyword argument 'bogus'",
       "data_outputs": [],

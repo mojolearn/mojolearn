@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 1011137683273535775LL;
+inline constexpr std::int64_t schema_hash = 186942552183901118LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -13837,11 +13837,13 @@ public:
         std::optional<Value> n_jobs;
         /// str or None, default None: Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(8);
+            pack_values.reserve(9);
             if (kernel) pack_values.add("kernel", *kernel);
             if (gamma) pack_values.add("gamma", *gamma);
             if (degree) pack_values.add("degree", *degree);
@@ -13850,6 +13852,7 @@ public:
             if (random_state) pack_values.add("random_state", *random_state);
             if (n_jobs) pack_values.add("n_jobs", *n_jobs);
             if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
             return pack_values;
         }
     };
@@ -13936,15 +13939,18 @@ public:
         std::optional<Value> random_state;
         /// str or None, default None: Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(4);
+            pack_values.reserve(5);
             if (gamma) pack_values.add("gamma", *gamma);
             if (n_components) pack_values.add("n_components", *n_components);
             if (random_state) pack_values.add("random_state", *random_state);
             if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
             return pack_values;
         }
     };
@@ -14026,17 +14032,20 @@ public:
         std::optional<Value> coef0;
         /// str or None, default None: Numeric mode for this estimator; None uses the process default. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(6);
+            pack_values.reserve(7);
             if (alpha) pack_values.add("alpha", *alpha);
             if (kernel) pack_values.add("kernel", *kernel);
             if (gamma) pack_values.add("gamma", *gamma);
             if (degree) pack_values.add("degree", *degree);
             if (coef0) pack_values.add("coef0", *coef0);
             if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
             return pack_values;
         }
     };
@@ -47590,11 +47599,13 @@ public:
         std::optional<Value> n_jobs;
         /// str or None, default None: Numeric mode for this estimator. Kernels exist for: identical, fast; the linked core library runs one of them (mojolearn::column()).
         std::optional<Value> numeric_mode;
+        /// str or None, default None: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(17);
+            pack_values.reserve(18);
             if (n_components) pack_values.add("n_components", *n_components);
             if (kernel) pack_values.add("kernel", *kernel);
             if (gamma) pack_values.add("gamma", *gamma);
@@ -47612,6 +47623,7 @@ public:
             if (copy_X) pack_values.add("copy_X", *copy_X);
             if (n_jobs) pack_values.add("n_jobs", *n_jobs);
             if (numeric_mode) pack_values.add("numeric_mode", *numeric_mode);
+            if (device) pack_values.add("device", *device);
             return pack_values;
         }
     };
@@ -47700,16 +47712,19 @@ public:
         std::optional<Value> n_components;
         /// int or None, default None: Seed of the hash draws; None: seed 0.
         std::optional<Value> random_state;
+        /// str or None, default None: Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
+        std::optional<Value> device;
 
         /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
         detail::Pack pack() const {
             detail::Pack pack_values(true);
-            pack_values.reserve(5);
+            pack_values.reserve(6);
             if (gamma) pack_values.add("gamma", *gamma);
             if (degree) pack_values.add("degree", *degree);
             if (coef0) pack_values.add("coef0", *coef0);
             if (n_components) pack_values.add("n_components", *n_components);
             if (random_state) pack_values.add("random_state", *random_state);
+            if (device) pack_values.add("device", *device);
             return pack_values;
         }
     };

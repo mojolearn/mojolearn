@@ -17633,6 +17633,10 @@ class Nystroem(_Estimator):
     numeric_mode : str or None, default=None
         Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Kernels exist
         for: identical, fast; the loaded library runs one of them (mojolearn.column()).
+    device : str or None, default=None
+        Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU library. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of
+        the library it loaded (mojolearn.column()).
 
     Attributes
     ----------
@@ -17653,7 +17657,7 @@ class Nystroem(_Estimator):
     """
 
     _NAME = 'Nystroem'
-    _PARAMS = ('kernel', 'gamma', 'degree', 'coef0', 'n_components', 'random_state', 'n_jobs', 'numeric_mode')
+    _PARAMS = ('kernel', 'gamma', 'degree', 'coef0', 'n_components', 'random_state', 'n_jobs', 'numeric_mode', 'device')
     _ATTRIBUTE_NAMES = ('components_', 'component_indices_', 'normalization_', 'eigenvalues_', 'eigenvectors_', 'sweeps_', 'n_features_in_')
     _FIT = _M_Nystroem_fit
     _MODEL_FILE = True
@@ -17666,8 +17670,8 @@ class Nystroem(_Estimator):
         return str(self._read_attribute(b'model_sha256')[0])
 
 
-    def __init__(self, kernel='rbf', gamma=None, degree=3, coef0=1.0, n_components=100, random_state=0, *, n_jobs=None, numeric_mode=None):
-        self._construct((kernel, gamma, degree, coef0, n_components, random_state, n_jobs, numeric_mode), None, arrays=None, x=None, trees=None)
+    def __init__(self, kernel='rbf', gamma=None, degree=3, coef0=1.0, n_components=100, random_state=0, *, n_jobs=None, numeric_mode=None, device=None):
+        self._construct((kernel, gamma, degree, coef0, n_components, random_state, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17766,6 +17770,10 @@ class RBFSampler(_Estimator):
     numeric_mode : str or None, default=None
         Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Kernels exist
         for: identical, fast; the loaded library runs one of them (mojolearn.column()).
+    device : str or None, default=None
+        Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU library. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of
+        the library it loaded (mojolearn.column()).
 
     Attributes
     ----------
@@ -17782,7 +17790,7 @@ class RBFSampler(_Estimator):
     """
 
     _NAME = 'RBFSampler'
-    _PARAMS = ('gamma', 'n_components', 'random_state', 'numeric_mode')
+    _PARAMS = ('gamma', 'n_components', 'random_state', 'numeric_mode', 'device')
     _ATTRIBUTE_NAMES = ('random_weights_', 'random_offset_', 'sigma_', 'scale_', 'n_features_in_')
     _FIT = _M_RBFSampler_fit
     _MODEL_FILE = True
@@ -17795,8 +17803,8 @@ class RBFSampler(_Estimator):
         return str(self._read_attribute(b'model_sha256')[0])
 
 
-    def __init__(self, gamma=1.0, n_components=100, random_state=0, *, numeric_mode=None):
-        self._construct((gamma, n_components, random_state, numeric_mode), None, arrays=None, x=None, trees=None)
+    def __init__(self, gamma=1.0, n_components=100, random_state=0, *, numeric_mode=None, device=None):
+        self._construct((gamma, n_components, random_state, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -17896,6 +17904,10 @@ class KernelRidge(_Estimator):
     numeric_mode : str or None, default=None
         Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Kernels exist
         for: identical, fast; the loaded library runs one of them (mojolearn.column()).
+    device : str or None, default=None
+        Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU library. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of
+        the library it loaded (mojolearn.column()).
 
     Attributes
     ----------
@@ -17912,7 +17924,7 @@ class KernelRidge(_Estimator):
     """
 
     _NAME = 'KernelRidge'
-    _PARAMS = ('alpha', 'kernel', 'gamma', 'degree', 'coef0', 'numeric_mode')
+    _PARAMS = ('alpha', 'kernel', 'gamma', 'degree', 'coef0', 'numeric_mode', 'device')
     _estimator_type = 'regressor'
     _ATTRIBUTE_NAMES = ('dual_coef_', 'X_fit_', 'info_', 'n_features_in_', 'n_targets_')
     _FIT = _M_KernelRidge_fit
@@ -17926,8 +17938,8 @@ class KernelRidge(_Estimator):
         return str(self._read_attribute(b'model_sha256')[0])
 
 
-    def __init__(self, alpha=1.0, kernel='linear', gamma=None, degree=3, coef0=1.0, *, numeric_mode=None):
-        self._construct((alpha, kernel, gamma, degree, coef0, numeric_mode), None, arrays=None, x=None, trees=None)
+    def __init__(self, alpha=1.0, kernel='linear', gamma=None, degree=3, coef0=1.0, *, numeric_mode=None, device=None):
+        self._construct((alpha, kernel, gamma, degree, coef0, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y, sample_weight=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -66817,6 +66829,10 @@ class KernelPCA(_Estimator):
     numeric_mode : str or None, default=None
         Numeric mode for this estimator. One of: "fast", "identical". Kernels exist for: identical, fast; the loaded
         library runs one of them (mojolearn.column()).
+    device : str or None, default=None
+        Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu'
+        requires a GPU library. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of
+        the library it loaded (mojolearn.column()).
 
     Attributes
     ----------
@@ -66835,7 +66851,7 @@ class KernelPCA(_Estimator):
     """
 
     _NAME = 'KernelPCA'
-    _PARAMS = ('n_components', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'alpha', 'fit_inverse_transform', 'eigen_solver', 'tol', 'max_iter', 'iterated_power', 'remove_zero_eig', 'random_state', 'copy_X', 'n_jobs', 'numeric_mode')
+    _PARAMS = ('n_components', 'kernel', 'gamma', 'degree', 'coef0', 'kernel_params', 'alpha', 'fit_inverse_transform', 'eigen_solver', 'tol', 'max_iter', 'iterated_power', 'remove_zero_eig', 'random_state', 'copy_X', 'n_jobs', 'numeric_mode', 'device')
     _VALUE_TYPES = {'kernel_params': 'dict|None'}
     _SKLEARN_TAGS = {'input_tags.sparse': True}
     _ATTRIBUTE_NAMES = ('eigenvalues_', 'eigenvectors_', 'X_fit_', 'K_fit_rows_', 'K_fit_all_', 'n_features_in_')
@@ -66847,8 +66863,8 @@ class KernelPCA(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for KernelPCA')
     feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, n_components=None, *, kernel='linear', gamma=None, degree=3, coef0=1, kernel_params=None, alpha=1.0, fit_inverse_transform=False, eigen_solver='auto', tol=0, max_iter=None, iterated_power='auto', remove_zero_eig=False, random_state=None, copy_X=True, n_jobs=None, numeric_mode=None):
-        self._construct((n_components, kernel, gamma, degree, coef0, kernel_params, alpha, fit_inverse_transform, eigen_solver, tol, max_iter, iterated_power, remove_zero_eig, random_state, copy_X, n_jobs, numeric_mode), None, arrays=None, x=None, trees=None)
+    def __init__(self, n_components=None, *, kernel='linear', gamma=None, degree=3, coef0=1, kernel_params=None, alpha=1.0, fit_inverse_transform=False, eigen_solver='auto', tol=0, max_iter=None, iterated_power='auto', remove_zero_eig=False, random_state=None, copy_X=True, n_jobs=None, numeric_mode=None, device=None):
+        self._construct((n_components, kernel, gamma, degree, coef0, kernel_params, alpha, fit_inverse_transform, eigen_solver, tol, max_iter, iterated_power, remove_zero_eig, random_state, copy_X, n_jobs, numeric_mode, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class
@@ -66946,6 +66962,10 @@ class PolynomialCountSketch(_Estimator):
         Dimension of the output feature space.
     random_state : int or None, default=None
         Seed of the hash draws; None: seed 0.
+    device : str or None, default=None
+        Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library.
+        One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded
+        (mojolearn.column()).
 
     Attributes
     ----------
@@ -66958,7 +66978,7 @@ class PolynomialCountSketch(_Estimator):
     """
 
     _NAME = 'PolynomialCountSketch'
-    _PARAMS = ('gamma', 'degree', 'coef0', 'n_components', 'random_state')
+    _PARAMS = ('gamma', 'degree', 'coef0', 'n_components', 'random_state', 'device')
     _ATTRIBUTE_NAMES = ('indexHash_', 'bitHash_', 'n_features_in_')
     _FIT = _M_PolynomialCountSketch_fit
     _MODEL_FILE = False
@@ -66968,8 +66988,8 @@ class PolynomialCountSketch(_Estimator):
     load_bytes = _Unavailable('the core writes no model file for PolynomialCountSketch')
     feature_names_in_ = _Attribute('feature_names_in_', 1, -1, "Names of the features seen during fit (a DataFrame's string column names).")
 
-    def __init__(self, *, gamma=1.0, degree=2, coef0=0, n_components=100, random_state=None):
-        self._construct((gamma, degree, coef0, n_components, random_state), None, arrays=None, x=None, trees=None)
+    def __init__(self, *, gamma=1.0, degree=2, coef0=0, n_components=100, random_state=None, device=None):
+        self._construct((gamma, degree, coef0, n_components, random_state, device), None, arrays=None, x=None, trees=None)
 
     def fit(self, X, y=None):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class

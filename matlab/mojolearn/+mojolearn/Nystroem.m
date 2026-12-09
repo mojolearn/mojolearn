@@ -14,6 +14,7 @@ classdef Nystroem < mojolearn.Model
 %     random_state: Seed of the basis selection (int, default 0).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     numeric_mode: Numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
+%     device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): components_, component_indices_, normalization_, eigenvalues_, eigenvectors_, sweeps_, n_features_in_
 %

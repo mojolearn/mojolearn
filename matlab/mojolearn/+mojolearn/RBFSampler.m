@@ -10,6 +10,7 @@ classdef RBFSampler < mojolearn.Model
 %     n_components: Number of random features; must be positive (int, default 100).
 %     random_state: Seed of the random draws (int, default 0).
 %     numeric_mode: Numeric mode for this estimator; None uses the process default (str|None, default null). Kernels exist for: identical, fast.
+%     device: Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: get_feature_names_out
 %   Fitted attributes (properties): random_weights_, random_offset_, sigma_, scale_, n_features_in_
 %

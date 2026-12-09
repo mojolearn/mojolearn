@@ -742,7 +742,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "1011137683273535775"
+.ml_schema_hash <- "186942552183901118"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L)
@@ -1469,18 +1469,18 @@
     attributes = c("_offsets", "_feature", "_threshold", "_left", "_right", "offset_", "max_samples_", "n_features_in_", "fit_loop_"),
     model_file = TRUE),
   Nystroem = list(r_class = "mojolearn_nystroem", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "KERNEL_APPROX",
-    values = c(kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", n_components = "int", random_state = "int", n_jobs = "int|None", numeric_mode = "str|None"),
+    values = c(kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", n_components = "int", random_state = "int", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,q]"), fit_transform = list(output = "rows", shape = "[n,q]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("components_", "component_indices_", "normalization_", "eigenvalues_", "eigenvectors_", "sweeps_", "n_features_in_"),
     positions = c("component_indices_"),
     model_file = TRUE),
   RBFSampler = list(r_class = "mojolearn_rbf_sampler", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "KERNEL_APPROX",
-    values = c(gamma = "float|str", n_components = "int", random_state = "int", numeric_mode = "str|None"),
+    values = c(gamma = "float|str", n_components = "int", random_state = "int", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,q]"), fit_transform = list(output = "rows", shape = "[n,q]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("random_weights_", "random_offset_", "sigma_", "scale_", "n_features_in_"),
     model_file = TRUE),
   KernelRidge = list(r_class = "mojolearn_kernel_ridge", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "KERNEL_RIDGE",
-    values = c(alpha = "float", kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", numeric_mode = "str|None"),
+    values = c(alpha = "float", kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n,t]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("dual_coef_", "X_fit_", "info_", "n_features_in_", "n_targets_"),
     model_file = TRUE),
@@ -3073,12 +3073,12 @@
     positions = c("support_"),
     model_file = FALSE),
   KernelPCA = list(r_class = "mojolearn_kernel_pca", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
-    values = c(n_components = "int|None", kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", kernel_params = "dict|None", alpha = "float", fit_inverse_transform = "bool", eigen_solver = "str", tol = "float", max_iter = "int|None", iterated_power = "int|str", remove_zero_eig = "bool", random_state = "int|None", copy_X = "bool", n_jobs = "int|None", numeric_mode = "str|None"),
+    values = c(n_components = "int|None", kernel = "str", gamma = "float|None", degree = "int", coef0 = "float", kernel_params = "dict|None", alpha = "float", fit_inverse_transform = "bool", eigen_solver = "str", tol = "float", max_iter = "int|None", iterated_power = "int|str", remove_zero_eig = "bool", random_state = "int|None", copy_X = "bool", n_jobs = "int|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("eigenvalues_", "eigenvectors_", "X_fit_", "K_fit_rows_", "K_fit_all_", "n_features_in_"),
     model_file = FALSE),
   PolynomialCountSketch = list(r_class = "mojolearn_polynomial_count_sketch", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XNEIGHBORS",
-    values = c(gamma = "float", degree = "int", coef0 = "float", n_components = "int", random_state = "int|None"),
+    values = c(gamma = "float", degree = "int", coef0 = "float", n_components = "int", random_state = "int|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), fit_transform = list(output = "rows", shape = "[n,c]"), transform = list(output = "rows", shape = "[n,c]"), get_feature_names_out = list(output = "result", shape = NULL, params = c(input_features = "list|None"), call = "names")),
     attributes = c("indexHash_", "bitHash_", "n_features_in_"),
     model_file = FALSE),
@@ -3767,18 +3767,18 @@ isolation_forest <- function(..., n_estimators = 100, max_samples = "auto", max_
 }
 
 # nystroem: Approximate a kernel map with the Nystroem method. (man/nystroem.Rd)
-nystroem <- function(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100, random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL) {
-  .ml_model("Nystroem", c(list(kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode)[c(!missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(n_components), !missing(random_state), !missing(n_jobs), !missing(numeric_mode))], .ml_extra("nystroem", 6L, ...)))
+nystroem <- function(kernel = "rbf", gamma = NULL, degree = 3, coef0 = 1.0, n_components = 100, random_state = 0, ..., n_jobs = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("Nystroem", c(list(kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device)[c(!missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(n_components), !missing(random_state), !missing(n_jobs), !missing(numeric_mode), !missing(device))], .ml_extra("nystroem", 6L, ...)))
 }
 
 # rbf_sampler: Approximate the RBF kernel with random Fourier features. (man/rbf_sampler.Rd)
-rbf_sampler <- function(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode = NULL) {
-  .ml_model("RBFSampler", c(list(gamma = gamma, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode)[c(!missing(gamma), !missing(n_components), !missing(random_state), !missing(numeric_mode))], .ml_extra("rbf_sampler", 3L, ...)))
+rbf_sampler <- function(gamma = 1.0, n_components = 100, random_state = 0, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("RBFSampler", c(list(gamma = gamma, n_components = n_components, random_state = random_state, numeric_mode = numeric_mode, device = device)[c(!missing(gamma), !missing(n_components), !missing(random_state), !missing(numeric_mode), !missing(device))], .ml_extra("rbf_sampler", 3L, ...)))
 }
 
 # kernel_ridge: Kernel ridge regression. (man/kernel_ridge.Rd)
-kernel_ridge <- function(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0, ..., numeric_mode = NULL) {
-  .ml_model("KernelRidge", c(list(alpha = alpha, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, numeric_mode = numeric_mode)[c(!missing(alpha), !missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(numeric_mode))], .ml_extra("kernel_ridge", 5L, ...)))
+kernel_ridge <- function(alpha = 1.0, kernel = "linear", gamma = NULL, degree = 3, coef0 = 1.0, ..., numeric_mode = NULL, device = NULL) {
+  .ml_model("KernelRidge", c(list(alpha = alpha, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, numeric_mode = numeric_mode, device = device)[c(!missing(alpha), !missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(numeric_mode), !missing(device))], .ml_extra("kernel_ridge", 5L, ...)))
 }
 
 # svc: C-support vector classification. (man/svc.Rd)
@@ -5240,13 +5240,13 @@ one_class_svm <- function(..., kernel = "rbf", degree = 3, gamma = "scale", coef
 }
 
 # kernel_pca: Kernel principal component analysis. (man/kernel_pca.Rd)
-kernel_pca <- function(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3, coef0 = 1, kernel_params = NULL, alpha = 1.0, fit_inverse_transform = FALSE, eigen_solver = "auto", tol = 0, max_iter = NULL, iterated_power = "auto", remove_zero_eig = FALSE, random_state = NULL, copy_X = TRUE, n_jobs = NULL, numeric_mode = NULL) {
-  .ml_model("KernelPCA", c(list(n_components = n_components, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, kernel_params = kernel_params, alpha = alpha, fit_inverse_transform = fit_inverse_transform, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, iterated_power = iterated_power, remove_zero_eig = remove_zero_eig, random_state = random_state, copy_X = copy_X, n_jobs = n_jobs, numeric_mode = numeric_mode)[c(!missing(n_components), !missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(kernel_params), !missing(alpha), !missing(fit_inverse_transform), !missing(eigen_solver), !missing(tol), !missing(max_iter), !missing(iterated_power), !missing(remove_zero_eig), !missing(random_state), !missing(copy_X), !missing(n_jobs), !missing(numeric_mode))], .ml_extra("kernel_pca", 1L, ...)))
+kernel_pca <- function(n_components = NULL, ..., kernel = "linear", gamma = NULL, degree = 3, coef0 = 1, kernel_params = NULL, alpha = 1.0, fit_inverse_transform = FALSE, eigen_solver = "auto", tol = 0, max_iter = NULL, iterated_power = "auto", remove_zero_eig = FALSE, random_state = NULL, copy_X = TRUE, n_jobs = NULL, numeric_mode = NULL, device = NULL) {
+  .ml_model("KernelPCA", c(list(n_components = n_components, kernel = kernel, gamma = gamma, degree = degree, coef0 = coef0, kernel_params = kernel_params, alpha = alpha, fit_inverse_transform = fit_inverse_transform, eigen_solver = eigen_solver, tol = tol, max_iter = max_iter, iterated_power = iterated_power, remove_zero_eig = remove_zero_eig, random_state = random_state, copy_X = copy_X, n_jobs = n_jobs, numeric_mode = numeric_mode, device = device)[c(!missing(n_components), !missing(kernel), !missing(gamma), !missing(degree), !missing(coef0), !missing(kernel_params), !missing(alpha), !missing(fit_inverse_transform), !missing(eigen_solver), !missing(tol), !missing(max_iter), !missing(iterated_power), !missing(remove_zero_eig), !missing(random_state), !missing(copy_X), !missing(n_jobs), !missing(numeric_mode), !missing(device))], .ml_extra("kernel_pca", 1L, ...)))
 }
 
 # polynomial_count_sketch: Polynomial kernel approximation by Tensor Sketch. (man/polynomial_count_sketch.Rd)
-polynomial_count_sketch <- function(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 100, random_state = NULL) {
-  .ml_model("PolynomialCountSketch", c(list(gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state)[c(!missing(gamma), !missing(degree), !missing(coef0), !missing(n_components), !missing(random_state))], .ml_extra("polynomial_count_sketch", 0L, ...)))
+polynomial_count_sketch <- function(..., gamma = 1.0, degree = 2, coef0 = 0, n_components = 100, random_state = NULL, device = NULL) {
+  .ml_model("PolynomialCountSketch", c(list(gamma = gamma, degree = degree, coef0 = coef0, n_components = n_components, random_state = random_state, device = device)[c(!missing(gamma), !missing(degree), !missing(coef0), !missing(n_components), !missing(random_state), !missing(device))], .ml_extra("polynomial_count_sketch", 0L, ...)))
 }
 
 # additive_chi2_sampler: Approximate feature map for the additive chi2 kernel. (man/additive_chi2_sampler.Rd)

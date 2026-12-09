@@ -633,10 +633,12 @@ structure Params where
   nJobs : Arg := .unset
   /-- Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("n_components", p.nComponents), ("random_state", p.randomState), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode)]
+  #[("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("n_components", p.nComponents), ("random_state", p.randomState), ("n_jobs", p.nJobs), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new Nystroem "Nystroem"
 
@@ -700,10 +702,12 @@ structure Params where
   randomState : Arg := .unset
   /-- Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("gamma", p.gamma), ("n_components", p.nComponents), ("random_state", p.randomState), ("numeric_mode", p.numericMode)]
+  #[("gamma", p.gamma), ("n_components", p.nComponents), ("random_state", p.randomState), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new RBFSampler "RBFSampler"
 
@@ -765,10 +769,12 @@ structure Params where
   coef0 : Arg := .unset
   /-- Numeric mode for this estimator; None uses the process default. One of: "fast", "identical". Default: `none`. -/
   numericMode : Arg := .unset
+  /-- Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("alpha", p.alpha), ("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("numeric_mode", p.numericMode)]
+  #[("alpha", p.alpha), ("kernel", p.kernel), ("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("numeric_mode", p.numericMode), ("device", p.device)]
 
 mojolearn_new KernelRidge "KernelRidge"
 

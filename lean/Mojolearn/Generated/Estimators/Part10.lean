@@ -25,10 +25,12 @@ structure Params where
   nComponents : Arg := .unset
   /-- Seed of the hash draws; None: seed 0. Default: `none`. -/
   randomState : Arg := .unset
+  /-- Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of: "gpu", "cpu". Default: `none`. -/
+  device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("n_components", p.nComponents), ("random_state", p.randomState)]
+  #[("gamma", p.gamma), ("degree", p.degree), ("coef0", p.coef0), ("n_components", p.nComponents), ("random_state", p.randomState), ("device", p.device)]
 
 mojolearn_new PolynomialCountSketch "PolynomialCountSketch"
 
