@@ -1795,8 +1795,12 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             raise Error(scoped)
     # lane lack-a: SCHEMA_SCORE_MEMBER_OR_ACCURACY keeps the member's own SCORE (and its resident fold path) unless
     # sample_weight is given; the one added compare runs once per call, only for such a state's SCORE
+    # audit trees-multioutput E: a MULTI-OUTPUT labelled fit (RandomForestClassifier on rows x outputs labels) scores
+    # through the composed accuracy too, where scikit-learn's `_check_targets` typing runs (multiclass-multioutput
+    # refused in its words, as DecisionTreeClassifier's and the k-NN classifiers' score); one length test more, only
+    # for such a state's SCORE without sample_weight
     if operation == MEMBER_OP_SCORE and record.score != SCHEMA_SCORE_MEMBER and (
-            record.score != SCHEMA_SCORE_MEMBER_OR_ACCURACY or call.weights.rows > 0):
+            record.score != SCHEMA_SCORE_MEMBER_OR_ACCURACY or call.weights.rows > 0 or len(record.labels) > 1):
         _score_composed(plan, record, call, options)
         return
     var x_held = List[Float32]()
