@@ -47,6 +47,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was fourth)
+        _seam(aa, na, pp, np, result)
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_lmbyte_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmbyte.mojo)
         return
@@ -58,8 +61,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             raise split_not_here("lmbyte", "the function entry table '" + table[] + "'")
         split_put_function_route(split_int(aa, na, 1), fn_lm2b_route(table[]))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np, result)
     elif operation == SPLIT_OP_NEW_KIND:
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
