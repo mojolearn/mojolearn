@@ -51,6 +51,7 @@ from core.member_state_table import member_state_find
 from core.member_host_door import member_host_call_result
 from core.result_store import ResultArray
 from core.member_digest import member_digest_hex
+from core.member_used import MemberUsed, member_used
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -311,6 +312,40 @@ def pc_call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int,
     _ = len(x)
     block.keep()
     return kept^
+
+
+def pc_call_raw(handle: Int, method: String, x_addr: Int, x_dtype: Int, rows: Int, cols: Int, steps: Int,
+                y_addr: Int, y_rows: Int, y_cols: Int, kw: Kw, mut block: Block) raises -> List[ResultArray]:
+    """`pc_call` with X of any MEMBER dtype at an address (a float64 or uint16 X the admission must refuse or convert)
+    and a float32 Y view (a block's backward grad_output; y_rows 0: none). The caller keeps both buffers alive."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_method_find(e, method)
+    require(which >= 0, e.name + " has no method " + method + " in the core schema")
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(x_addr, rows, cols, x_dtype) if rows > 0 else MemberMatrix()
+    if rows > 0 and steps > 1:
+        call.x.steps = steps
+    call.y = MemberMatrix(y_addr, y_rows, y_cols, MEMBER_F32) if y_rows > 0 else MemberMatrix()
+    if y_rows > 0 and steps > 1:
+        call.y.steps = steps
+    call.weights = MemberMatrix()
+    call.flags = 0
+    if e.methods[which].query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = e.methods[which].query
+    if block.count() > 0:
+        block.seal(call)
+    var kept = List[ResultArray]()
+    member_host_call_result(entry[].plan, entry[].record, e.methods[which].op, call, kw.keys, kw.values, kept)
+    block.keep()
+    return kept^
+
+
+def used_of(handle: Int) raises -> MemberUsed:
+    """What the state runs on (vendor_used / numeric_mode_used: core/member_used.mojo)."""
+    var entry = member_state_find(handle)
+    return member_used(entry[].plan.route)
 
 
 def pc_call_refusal(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, steps: Int, kw: Kw,
