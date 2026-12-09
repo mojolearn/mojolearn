@@ -4039,6 +4039,95 @@ impl Estimator {
         Ok(outputs)
     }
 
+    /// A RAGGED X of byte strings (thin4-g1, after thin3-core row 31: the manifest's "ragged" with a U8 X, a tokenizer's
+    /// encode_batch / train): each item one entry of the call's array list named "X" (a view of the caller's bytes: no
+    /// copy, no join), no X and no y; the core joins them and answers a RESULT. (Deleted: `ragged_bytes`, the join into
+    /// one X and its lengths y.)
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn call_ragged_bytes<B: AsRef<[u8]>>(&self, info: MethodInfo, items: &[B], options: Option<&Options<'_>>) -> Result<Outputs> {
+        let parts: Vec<(*const c_void, i64)> = items.iter().map(|b| (b.as_ref().as_ptr().cast::<c_void>(), b.as_ref().len() as i64)).collect();
+        self.call_ragged(info, &parts, sys::MOJOLEARN_DTYPE_U8, options)
+    }
+
+    /// A RAGGED X of token-id sequences (an I64 X: decode_batch), as [`Estimator::call_ragged_bytes`].
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn call_ragged_ids<I: AsRef<[i64]>>(&self, info: MethodInfo, items: &[I], options: Option<&Options<'_>>) -> Result<Outputs> {
+        let parts: Vec<(*const c_void, i64)> = items.iter().map(|s| (s.as_ref().as_ptr().cast::<c_void>(), s.as_ref().len() as i64)).collect();
+        self.call_ragged(info, &parts, sys::MOJOLEARN_DTYPE_I64, options)
+    }
+
+    /// The ragged call: `parts` (each item's data and element count, borrowed from the caller's items for this call) as
+    /// the array block, every key "X", rank 1, dtype `dtype`; the RESULT read once.
+    fn call_ragged(&self, info: MethodInfo, parts: &[(*const c_void, i64)], dtype: i64, options: Option<&Options<'_>>) -> Result<Outputs> {
+        let n = parts.len();
+        let key = c"X";
+        let keys: Vec<*const c_char> = vec![key.as_ptr(); n];
+        let data: Vec<*const c_void> = parts.iter().map(|p| p.0).collect();
+        let lengths: Vec<i64> = parts.iter().map(|p| p.1).collect();
+        let shapes: Vec<*const i64> = lengths.iter().map(|l| l as *const i64).collect();
+        let ranks = vec![1i64; n];
+        let dtypes = vec![dtype; n];
+        let packed = match options {
+            Some(o) => Packed::params(&o.keywords)?,
+            None => Packed::empty(),
+        };
+        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        let mut value = f64::NAN;
+        let mut result = 0i64;
+        let rc = self.locked(&packed.nested, || {
+            // SAFETY: as named_handle's member_call_named, with no X and no y (NULL, 0 rows) and an array block of n
+            // entries: keys[i] the NUL-ended "X" (a static), data[i] the caller's item (borrowed past the call: the
+            // items outlive this function), ranks[i] 1, shapes[i] pointing at lengths[i] (its element count, not bytes),
+            // dtypes[i] the items' dtype; all n long and alive past the call; n_dst 0; value and result live locals.
+            unsafe {
+                sys::mojolearn_member_call_named(
+                    family,
+                    state,
+                    op,
+                    ptr::null(),
+                    0,
+                    0,
+                    sys::MOJOLEARN_DTYPE_F32,
+                    ptr::null(),
+                    0,
+                    0,
+                    sys::MOJOLEARN_DTYPE_F32,
+                    ptr::null(),
+                    0,
+                    sys::MOJOLEARN_DTYPE_F32,
+                    packed.n(),
+                    packed.keys(),
+                    packed.kinds(),
+                    packed.numbers(),
+                    packed.integers(),
+                    packed.texts(),
+                    packed.tuples(),
+                    packed.handles(),
+                    n as i64,
+                    or_null(&keys),
+                    or_null(&data),
+                    or_null(&ranks),
+                    or_null(&shapes),
+                    or_null(&dtypes),
+                    0,
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    flags,
+                    &mut value,
+                    &mut result,
+                )
+            }
+        });
+        let result = ResultHandle(result); // freed at the end, after the error text is read below
+        check("member_call_named", rc)?;
+        if result.0 == 0 {
+            return Ok(Outputs::default());
+        }
+        read_fields(result.0)
+    }
+
     /// lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form,
     /// called with the sparse X and its answer kept in a RESULT: the fields `data`, `indices`, `indptr` and `shape`,
     /// each copied once; an absent structure field is X's own (`None`: the result shares X's structure, no copy).
@@ -6785,17 +6874,8 @@ impl Estimator {
     }
 }
 
-/// A list of byte strings laid out as the core's ragged pair (lm1 G4, manifest "ragged": {"X": "y"}): the items back
-/// to back (X, 1 x total bytes) and their lengths (y). A layout, no arithmetic on the data.
-pub fn ragged_bytes<B: AsRef<[u8]>>(items: &[B]) -> (Vec<u8>, Vec<i64>) {
-    let mut bytes = Vec::new();
-    let mut lengths = Vec::with_capacity(items.len());
-    for it in items {
-        bytes.extend_from_slice(it.as_ref());
-        lengths.push(it.as_ref().len() as i64);
-    }
-    (bytes, lengths)
-}
+// (Deleted, thin4-g1: `ragged_bytes`, the join of a ragged X's items into one X and its lengths y: the core joins the
+// items the generated method sends as the call's array list, Estimator::call_ragged_bytes / call_ragged_ids.)
 
 // ---- the wave-4 forms (lane forms-a, 2026-12-08) -------------------------------------------------------------------
 //

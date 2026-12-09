@@ -1280,6 +1280,23 @@ def method_rs_lines(e, m, kind, detail, cell, names):
                 "        self.inner.get_feature_names_out(input_features)",
                 "    }",
                 ""]
+    if kind == "result" and m.get("ragged"):
+        # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items (byte strings for a
+        # U8 X, token-id sequences for an I64 X), each one entry of the call's array list named "X" (no join, no
+        # lengths y here; deleted: `ragged_bytes`, the caller's join into one X and its lengths y)
+        u8 = str(m.get("x_dtype") or "").upper() == "U8"
+        bound, fn = ("B: AsRef<[u8]>", "call_ragged_bytes") if u8 else ("B: AsRef<[i64]>", "call_ragged_ids")
+        what = "byte strings (`&[&str]`, `&[Vec<u8>]`, ...)" if u8 else "token-id sequences (`&[Vec<i64>]`, ...)"
+        head = "    /// `%s` of the Python class: X the %s, one item each -> its named outputs ([`Outputs`]: %s)." % (
+            public, what, ", ".join("`%s`" % o["name"] for o in m.get("outputs") or []) or "its fields")
+        out = [head, "    pub fn %s<%s>(&self, items: &[B]) -> Result<Outputs> {" % (name, bound),
+               "        self.inner.%s(%s.get()?, items, None)" % (fn, cell), "    }", ""]
+        if keywords:
+            with_ = names.take(name + "_with", "method %s" % m["name"])
+            out += [head, "    ///", "    /// With [`Options`]: the method's keywords."] + keywords_doc(m, "    ") + [
+                "    pub fn %s<'a, %s>(&self, items: &[B], options: &Options<'a>) -> Result<Outputs> {" % (with_, bound),
+                "        self.inner.%s(%s.get()?, items, Some(options))" % (fn, cell), "    }", ""]
+        return out
     if m.get("result_object") and kind not in ("fit", "partial"):
         raise TemplateError("%s returns a result object from a %s call, which the Rust form gives for a fit only"
                             % (where, kind))
