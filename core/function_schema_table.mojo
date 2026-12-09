@@ -22625,7 +22625,7 @@ def _layout_31() -> FunctionLayout:
     lay.dim_slots.append(1)
     lay.dims.append(String("k"))
     lay.dim_slots.append(2)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, 3, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_2_OR_3, 0)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dim1 = 1
@@ -22762,7 +22762,7 @@ def _layout_32() -> FunctionLayout:
     lay.dim_slots.append(1)
     lay.dims.append(String("k"))
     lay.dim_slots.append(2)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, 3, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_2_OR_3, 0)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dim1 = 1
@@ -22844,7 +22844,7 @@ def _layout_33() -> FunctionLayout:
     lay.dim_slots.append(1)
     lay.dims.append(String("k"))
     lay.dim_slots.append(2)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, 3, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_2_OR_3, 0)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dim1 = 1
@@ -22904,7 +22904,7 @@ def _layout_34() -> FunctionLayout:
     lay.dim_slots.append(1)
     lay.dims.append(String("k"))
     lay.dim_slots.append(2)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, 3, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_2_OR_3, 0)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dim1 = 1

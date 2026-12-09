@@ -13,7 +13,7 @@
       "entry": {"table": "mojolearn.bayes.functions.v1", "operation": 0, "host": "bayes/host_entry.mojo bayes_fn_v1", "layout": "descriptor", "addresses": 11, "ints": 7, "floats": 2},
       "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
       "arrays": [
-        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.rhat: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n] or [m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.rhat: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
       ],
       "params": [
         {"name": "method", "type": "enum", "default": "rank", "pack": {"int": 3}, "spellings": {"rank": 0, "split": 1, "folded": 2, "z_scale": 3, "identity": 4}, "enum_text": "ValueError: mojolearn.bayes.rhat: method must be 'rank', 'split', 'folded', 'z_scale' or 'identity', not {repr}", "kind_texts": ["TypeError: mojolearn.bayes.rhat: method must be a string", "TypeError: mojolearn.bayes.rhat: method must be a string", "TypeError: mojolearn.bayes.rhat: method must be a string", "", "TypeError: mojolearn.bayes.rhat: method must be a string", "TypeError: mojolearn.bayes.rhat: method must be a string"], "stage": "construct", "value": "str", "doc": "'rank' (the larger of the bulk and folded rank-normalized split R-hat), 'split', 'folded', 'z_scale' or 'identity'."},
@@ -36,7 +36,7 @@
       "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
       "aux_counts": [{"address": 9, "count": {"int": 6}}],
       "arrays": [
-        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.ess: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n] or [m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.ess: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
       ],
       "params": [
         {"name": "method", "type": "enum", "default": "bulk", "pack": {"int": 3}, "spellings": {"bulk": 0, "tail": 1, "mean": 2, "sd": 3, "median": 4, "identity": 5, "quantile": 6, "local": 7, "z_scale": 8, "folded": 9, "mad": 10}, "enum_text": "ValueError: mojolearn.bayes.ess: method must be 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity', not {repr}", "kind_texts": ["TypeError: mojolearn.bayes.ess: method must be a string", "TypeError: mojolearn.bayes.ess: method must be a string", "TypeError: mojolearn.bayes.ess: method must be a string", "", "TypeError: mojolearn.bayes.ess: method must be a string", "TypeError: mojolearn.bayes.ess: method must be a string"], "stage": "construct", "value": "str", "doc": "Which effective sample size: 'bulk', 'tail', 'quantile', 'local', 'mean', 'sd', 'median', 'mad', 'z_scale', 'folded' or 'identity'."},
@@ -60,7 +60,7 @@
       "entry": {"table": "mojolearn.bayes.functions.v1", "operation": 2, "host": "bayes/host_entry.mojo bayes_fn_v1", "layout": "descriptor", "addresses": 11, "ints": 7, "floats": 2},
       "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
       "arrays": [
-        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.mcse: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n] or [m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.mcse: data must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened)."}
       ],
       "params": [
         {"name": "method", "type": "enum", "default": "mean", "pack": {"int": 3}, "spellings": {"mean": 0, "sd": 1}, "enum_text": "ValueError: mojolearn.bayes.mcse: method must be 'mean' or 'sd' ('median' and 'quantile' are not available), not {repr}", "kind_texts": ["TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string", "", "TypeError: mojolearn.bayes.mcse: method must be a string", "TypeError: mojolearn.bayes.mcse: method must be a string"], "stage": "construct", "value": "str", "doc": "'mean' or 'sd': which estimate's standard error."},
@@ -83,7 +83,7 @@
       "dims": {"m": {"int": 0}, "n": {"int": 1}, "k": {"int": 2}},
       "result_object": true,
       "arrays": [
-        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.summary: x must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened). Refusals name this array 'x'."}
+        {"name": "data", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[m,n] or [m,n,k]", "pack": {"address": 0}, "shape_text": "ValueError: mojolearn.bayes.summary: x must have shape (chain, draw, *shape)", "doc": "The draws, (chains, draws, parameters) in C order (the parameter axes flattened). Refusals name this array 'x'."}
       ],
       "params": [
         {"name": "var_names", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", ""], "refuse_when": [{"if": {"param": "var_names", "none": false}, "text": "ValueError: mojolearn.bayes.summary: var_names selects keys of a dict of arrays; leave it None for one array"}], "stage": "fit", "value": "list|tuple|str|None", "doc": "The keys of a dict of arrays; C takes one array a call, so only None."},
