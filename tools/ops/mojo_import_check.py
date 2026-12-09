@@ -114,7 +114,9 @@ def generated_text(rel):
 
 
 def generated_module(module):
-    rel = module.replace(".", "/") + ".mojo"
+    # GENERATED_SOURCES keys are repository-relative (src/...) since the src/ move; a module name is import-root-relative
+    # (audit of lane src-no-python, 2026-12-09: without the prefix no generated import was recognised)
+    rel = "src/" + module.replace(".", "/") + ".mojo"
     return rel if rel in bincache.GENERATED_SOURCES else None
 
 

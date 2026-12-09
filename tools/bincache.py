@@ -541,7 +541,11 @@ ALWAYS_KEYED_ENV = ("MOJOLEARN_BUILD_PIXI_ENV",)
 #: Build-time generated sources -> (generator directory, tracked pin). The same
 #: table as tools/generated_sources.py GENERATED/GENERATOR_DIRS (a test holds
 #: them equal); repeated here so this file stays stdlib-only on a box overlay.
+#: (audit of lane src-no-python, 2026-12-09: the NFC tables of lane lm3b were in generated_sources.GENERATED and not
+#: here, so tools/test_bincache.py GeneratedTableTests failed and an NFC import was keyed by the ignored file's bytes)
 GENERATED_SOURCES = {"src/tokenizer/impl/unicode_table_generated.mojo":
+                     ("tools/tokenizer", "src/tokenizer/impl/unicode_class.mojo"),
+                     "src/tokenizer/impl/unicode_nfc_generated.mojo":
                      ("tools/tokenizer", "src/tokenizer/impl/unicode_class.mojo"),
                      "src/core/archive_unicode_names_generated.mojo":
                      ("tools/gen_archive_unicode.py", "src/core/native_archive_unicode_names.mojo")}

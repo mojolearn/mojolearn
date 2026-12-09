@@ -68,6 +68,22 @@ def test_docs_or_outside_paths_cannot_count_as_implementation(tmp_path, path):
         p.read_manifest(manifest, tmp_path)
 
 
+def test_import_root_relative_sources_resolve_under_src(tmp_path):
+    # the Mojo sources live under src/ (2026-12-09): a manifest's `gemm/...` names src/gemm/...; a repository path
+    # wins when it exists; a source in neither place is still refused
+    (tmp_path / "src/gemm/experiments").mkdir(parents=True)
+    (tmp_path / "src/gemm/experiments/probe_check.mojo").write_text("def main():\n    pass\n")
+    manifest, _ = recipe(tmp_path, implementation_paths=["gemm/experiments/probe_check.mojo"],
+                         validation_paths=["gemm/experiments/probe_check.mojo"])
+    p.read_manifest(manifest, tmp_path)
+    assert p.inside(tmp_path, "gemm/experiments/probe_check.mojo") == tmp_path / "src/gemm/experiments/probe_check.mojo"
+    assert p.inside(tmp_path, "experiments/performance_ideas/I01/probe.mojo") == \
+        tmp_path / "experiments/performance_ideas/I01/probe.mojo"
+    missing, _ = recipe(tmp_path, implementation_paths=["gemm/experiments/absent.mojo"])
+    with pytest.raises(p.ExperimentError, match="missing implementation source"):
+        p.read_manifest(missing, tmp_path)
+
+
 def test_blocker_requires_real_explanation(tmp_path):
     manifest, _ = recipe(tmp_path, status="blocked_toolchain", implementation_paths=[], blocker=None)
     with pytest.raises(p.ExperimentError, match="factual blocker"):
