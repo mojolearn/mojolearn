@@ -8,6 +8,10 @@ from std.testing import TestSuite
 from checks.native_tests.parity_a_device_check_suite import run_checks as device_checks
 from checks.native_tests.parity_a_rank_genes_check_suite import run_checks as rank_genes_checks
 from checks.native_tests.parity_a_meta_check_suite import run_checks as meta_checks
+from checks.native_tests.parity_a_gbdt_defaults_check_suite import run_checks as gbdt_defaults_checks
+from checks.native_tests.parity_a_stats_public_check_suite import run_checks as stats_public_checks
+from checks.native_tests.parity_a_image_check_suite import run_checks as image_checks
+from checks.native_tests.parity_a_ivf_check_suite import run_checks as ivf_checks
 
 
 def test_device_boundary() raises:
@@ -20,6 +24,22 @@ def test_rank_genes_groups() raises:
 
 def test_meta_boundary() raises:
     meta_checks()
+
+
+def test_gbdt_catboost_defaults() raises:
+    gbdt_defaults_checks()
+
+
+def test_stats_public() raises:
+    stats_public_checks()
+
+
+def test_image_resample() raises:
+    image_checks()
+
+
+def test_ivf_index() raises:
+    ivf_checks()
 
 
 def main() raises:
