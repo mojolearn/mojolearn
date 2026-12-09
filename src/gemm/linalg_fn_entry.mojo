@@ -1213,9 +1213,10 @@ def _eigh(a: _IntP, q: _IntP) raises:
     var rows = shape[0]
     var cols = shape[1]
     if rows != cols:
-        raise Error("mojolearn.linalg.eigh: a must be square, got " + String(rows) + " x " + String(cols))
+        # ValueError, as numpy / the deleted door raised it (lane gaps-core: the class word was lost)
+        raise Error("ValueError: mojolearn.linalg.eigh: a must be square, got " + String(rows) + " x " + String(cols))
     if q[0] != 1 and q[0] != 2:
-        raise Error("mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'")
+        raise Error("ValueError: mojolearn.linalg.eigh: UPLO argument must be 'L' or 'U'")
     if not a[LINALG_FN_OUT0] or not a[LINALG_FN_OUT0 + 1]:
         _layout()
     var kit = _kit(a)

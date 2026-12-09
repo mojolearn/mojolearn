@@ -539,7 +539,7 @@ def class_labels_case(unit: Int) raises:
             _ = iterimp_class_values(Int(y.unsafe_ptr()), m)
         except problem:
             raised = String(problem)
-        var want = String("Input y contains NaN.")
+        var want = String("ValueError: Input y contains NaN.")
         if unit == 2:
             want = String(II_CONTINUOUS_WORDS)
         require(raised == want, label + ": raised '" + raised + "' expected '" + want + "'")

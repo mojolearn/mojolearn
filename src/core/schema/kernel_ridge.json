@@ -11,8 +11,8 @@
       "role": "regressor",
       "python": "bindings/mojolearn/kernel_methods.py",
       "doc": "Kernel ridge regression.",
-      "signature": ["alpha", "kernel", "gamma", "degree", "coef0", "*", "numeric_mode"],
-      "added_at_import": ["numeric_mode"],
+      "signature": ["alpha", "kernel", "gamma", "degree", "coef0", "*", "numeric_mode", "device"],
+      "added_at_import": ["numeric_mode", "device"],
       "words": 6,
       "fixed": {},
       "params": [
@@ -23,6 +23,14 @@
           "note": "genfix3 (2026-12-08): C28's one numeric_mode wording for every kind (the generator's rule zero); parity-main G12 had origin/main's TypeError words for a non-str (bindings/kernel_methods_boundary_unpack.mojo:289-290 `km_extension`), which a mode param cannot carry; a str other than the two modes keeps :294-295's ValueError.",
           "stage": "fit", "value": "str|None",
           "doc": "Numeric mode for this estimator; None uses the process default."
+        },
+        {
+          "name": "device", "type": "device", "default": null,
+          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
+          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
+          "note": "lane gaps-core (2026-12-09): restored. The deleted package gave every class that declares `_mojolearn_device` the keyword device= at import (e8b04101e1^ bindings/mojolearn/_mode.py `install_device`; kernel_methods.py:104 `_KernelMethodBase._mojolearn_device = True`, 'device=\"cpu\" runs beside a GPU set'); the C schema had dropped it.",
+          "stage": "construct", "value": "str|None",
+          "doc": "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library."
         },
         {
           "name": "kernel", "type": "enum", "default": "linear", "pack": {"word": 0}, "int_code": true,

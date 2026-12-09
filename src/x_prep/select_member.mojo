@@ -666,7 +666,7 @@ def _fit_kbest(slot: _Slot, call: _Call) raises:
     # SELECT_Y_OF_ROWS: y is the fold's own targets (one per indexed row), else the whole X's.
     var y_of_rows = (call[].flags & SELECT_Y_OF_ROWS) != 0
     if call[].y.rows != (n if y_of_rows else call[].x.rows):
-        raise Error("mojolearn: X and y have different numbers of rows")
+        raise Error("ValueError: mojolearn: X and y have different numbers of rows")
     # Under a row index y is the whole X's target: the fold's words, once.
     var fold_y = List[Int32]()
     var y_at = call[].y.data
@@ -715,7 +715,7 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
         call[].out_cols = plan.pvalues
     if score == SELECT_SCORE_CHI2 and ap[plan.extra] != 0:
         # the device's count of negative column minima (one word)
-        raise Error("mojolearn: Input X must be non-negative.")
+        raise Error("ValueError: mojolearn: Input X must be non-negative.")
     if at != 0 and len(slot[].words) == SELECT_KBEST_SCORE_COUNT:
         # A public score function's run (audit lane A6g, class A): its caller takes the scores and p-values from its
         # own arena (the door's `_take1`) and frees this state at once, so nothing is kept (no per-call copy of the
@@ -731,7 +731,7 @@ def _kbest_scores_run(slot: _Slot, call: _Call, mut prog: EncProgram, plan: Kbes
     if not k_ok:
         # After the scores are kept (the state stays unfitted): the door published scores_ / pvalues_ before this
         # refusal; SELECT_EXPORT_REFUSED reads them.
-        raise Error("mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
+        raise Error("ValueError: mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
     slot[].support = List[Float32](length=d, fill=Float32(1))
     if not keep_all:
         for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
@@ -817,7 +817,7 @@ def _kbest_mi_run(slot: _Slot, call: _Call, mut prog: EncProgram, staged: KbestS
     if not k_ok:
         # After the scores are kept (the state stays unfitted): the door published scores_ (and pvalues_ None)
         # before this refusal; SELECT_EXPORT_REFUSED reads them.
-        raise Error("mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
+        raise Error("ValueError: mojolearn: k should be 0 <= k <= n_features = " + String(d) + "; got " + String(k))
     slot[].support = List[Float32](length=d, fill=Float32(1))
     if not keep_all:
         for j in range(d):  # driver-loop: the device's top-k mask (feature metadata)
@@ -956,7 +956,7 @@ def _transform_select(slot: _Slot, call: _Call) raises:
     var n = prep_rows(call)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var k = len(slot[].columns)
     var columns_at = Int(slot[].columns.unsafe_ptr())
@@ -972,7 +972,7 @@ def _transform_select(slot: _Slot, call: _Call) raises:
         for i in range(k):  # driver-loop: over the kept columns (feature metadata)
             var j = words[i]
             if not (j >= 0 and j < Float32(d)):
-                raise Error("mojolearn: a kept column index is out of range for X's " + String(d) + " features")
+                raise Error("ValueError: mojolearn: a kept column index is out of range for X's " + String(d) + " features")
     var layout = select_dst_arena(n, d, k)
     var in_arena = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
     if in_arena:
@@ -1081,7 +1081,7 @@ def _import(slot: _Slot, call: _Call) raises:
     slot[].features = d
     _keep_columns(slot)
     if len(slot[].columns) == 0 and slot[].kind() != SELECT_KIND_KBEST:
-        raise Error("mojolearn: no features were selected")
+        raise Error("ValueError: mojolearn: no features were selected")
     slot[].fitted = True
 
 

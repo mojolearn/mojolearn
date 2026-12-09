@@ -158,6 +158,7 @@ from transformer.numeric_profile_parts_sabotage import np_parts_sabotage_device,
 # audit fault-arms (2026-12-09): a model's None reads the process default (`set_numeric_profile`, the environment)
 from core.numeric_profile_table import (
     np_default, np_profile_index, np_family_index, np_row_computes, np_row_default_for, NP_USE_INFERENCE,
+    np_canonical,
 )
 
 comptime _SlotPtr = MutPointer[NNBlockSlot, MutUntrackedOrigin]
@@ -820,7 +821,11 @@ def _profile_code(kind_name: String, requested: String, given: Bool, mask: Int) 
         return requested.copy()
     var name = String(requested.strip())
     if given and name != "fp32_v1" and name != "fixed15_v1":
-        raise Error("numeric_profile=" + name + " is not offered: not a registered numeric profile")
+        # lane gaps-core: the profile door's `_canonical` words first (an unregistered or rejected name, ValueError),
+        # as the deleted door's `resolve` raised them before `_model_profile` (e8b04101e1^
+        # bindings/causal_lm_construct_door.mojo:250-270); a registered name no inference row offers is a ValueError
+        name = np_canonical(name, String("numeric_profile"))
+        raise Error("ValueError: numeric_profile=" + name + " is not offered: not a registered numeric profile")
     if given and name == "fixed15_v1" and kind_name != "transformer":
         raise Error("NotImplementedError: numeric_profile=fixed15_v1 does not compute the " + kind_name + " family")
     if given:

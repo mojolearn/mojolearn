@@ -468,9 +468,9 @@ def iterimp_class_values(y: Int, m: Int) raises -> List[Float32]:
     for u in range(units):  # driver-loop: over the label tasks (one flag word each)
         seen = seen | flags[u]
     if (seen & 1) != 0:
-        raise Error("Input y contains NaN.")
+        raise Error("ValueError: Input y contains NaN.")
     if (seen & 2) != 0:
-        raise Error("Input y contains infinity or a value too large for dtype('float32').")
+        raise Error("ValueError: Input y contains infinity or a value too large for dtype('float32').")
     if (seen & 4) != 0:
         raise Error(II_CONTINUOUS_WORDS)
     var merged = List[Float32]()
@@ -637,7 +637,7 @@ def _neighbours[R: IterImpRunner](mut runner: R, xf: Int, n: Int, dk: Int, js: L
         var got = _iword(a, picked + c * (k + 1) + k)
         if got < k:
             runner.release(h)
-            raise Error("mojolearn: IterativeImputer: no feature left to draw")
+            raise Error("ValueError: mojolearn: IterativeImputer: no feature left to draw")
         var picks = List[Int]()
         for i in range(got):  # driver-loop: over one step's drawn features
             picks.append(_iword(a, picked + c * (k + 1) + i))
@@ -816,7 +816,7 @@ def iterimp_prepare[R: IterImpRunner](mut runner: R, r: IterImpFit, mut fitted: 
     var scale = Float64(_word(a3, sc))
     if not isfinite(scale) and scale == scale and scale > 0.0:
         runner.release(h3)
-        raise Error("Input X contains infinity or a value too large for dtype('float64').")
+        raise Error("ValueError: Input X contains infinity or a value too large for dtype('float64').")
     for e in range(len(fitted.empty)):  # driver-loop: over the kept columns with no observed value at fit
         # sklearn's `np.max(np.abs(X[~mask_missing_values]))` reads such a
         # column's fill as observed values (`Xt[:, empty] = X_filled[:, empty]`)

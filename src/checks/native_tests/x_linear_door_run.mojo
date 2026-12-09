@@ -159,7 +159,7 @@ def row_weights_fixture() raises:
         xl_row_weights_check(Int(zeros.unsafe_ptr()), 3)
     except error:
         text = String(error)
-    require(text == "Sample weights must contain at least one non-zero number.", "all-zero refusal changed: " + text)
+    require(text == "ValueError: Sample weights must contain at least one non-zero number.", "all-zero refusal changed: " + text)
     weights[1] = Float32(0.0) / Float32(0.0)
     text = String("")
     try:

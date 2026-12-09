@@ -1936,7 +1936,7 @@ def _transform_stateless(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var kind = slot[].kind()
     var layout = prep_dst_arena(kind, n, d, False, call[].route.flags)
@@ -2016,7 +2016,7 @@ def _apply_begin(slot: _Slot, call: _Call, out_cols: Int) raises:
     _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     if call[].dst.rows != _rows(call) or call[].dst.cols != out_cols:
         raise Error("ValueError: the output buffer holds " + String(out_cols) + " values per row of X")
@@ -2087,7 +2087,7 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var fortran = (call[].flags & MEMBER_DST_F_ORDER) != 0
     var layout = prep_poly_dst_arena(n, d, len(slot[].center), len(slot[].scale), fortran, call[].route.flags)
@@ -2198,7 +2198,7 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var nq = Int(slot[].scalars[1])
     var given = _dst_arena_given(call, prep_quantile_dst_arena(n, d, nq, call[].route.flags), n, d, estimator)
@@ -2269,7 +2269,7 @@ def _fit_power(slot: _Slot, call: _Call) raises:
         var base = _F32P(unsafe_from_address=Int(arena.unsafe_ptr()))
         for j in range(d):  # driver-loop: over the per-column minima (feature metadata)
             if base[st + 3 * d + j] <= 0:
-                raise Error("mojolearn: The Box-Cox transformation can only be applied to strictly positive data")
+                raise Error("ValueError: mojolearn: The Box-Cox transformation can only be applied to strictly positive data")
     slot[].clear()
     slot[].extra = _take(arena, lam, d)
     if centered and standardize:
@@ -2300,7 +2300,7 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var method = Int(slot[].words[1])
     var standardize = len(slot[].center) > 0
@@ -2571,7 +2571,7 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
     var own_rows = (call[].flags & PREP_WEIGHTS_OF_ROWS) != 0 and call[].row_index.rows > 0
     var expect = call[].row_index.rows if own_rows else call[].x.rows
     if call[].weights.rows != expect:
-        raise Error("mojolearn: sample_weight has " + String(call[].weights.rows) + " entries; X has "
+        raise Error("ValueError: mojolearn: sample_weight has " + String(call[].weights.rows) + " entries; X has "
                     + String(expect) + " rows")
     out.given = True
     out.address = call[].weights.data
@@ -2592,9 +2592,9 @@ def _weights_check(call: _Call, n: Int, estimator: String, blocked: Bool, work: 
     _ = len(check.consts_f)  # the program's own input words live past the run
     # a NaN is not counted by col_stats
     if Int(count) != n or low < 0:
-        raise Error("mojolearn: " + estimator + " sample_weight must be nonnegative")
+        raise Error("ValueError: mojolearn: " + estimator + " sample_weight must be nonnegative")
     if out.positive == 0:
-        raise Error("mojolearn: " + estimator + " sample_weight is all zero")
+        raise Error("ValueError: mojolearn: " + estimator + " sample_weight is all zero")
     return out^
 
 
@@ -2699,9 +2699,9 @@ def _fit_kbins(slot: _Slot, call: _Call) raises:
         smallest = min(smallest, bins[j])
         nbmax = max(nbmax, bins[j])
     if len(bins) != d or smallest < 2:
-        raise Error("mojolearn: n_bins must be >= 2 per feature")
+        raise Error("ValueError: mojolearn: n_bins must be >= 2 per feature")
     if weighted and strat != 0 and strat != 1 and strat != 3 and strat != 4:
-        raise Error("mojolearn: When fitting with strategy='quantile' and sample weights, quantile_method "
+        raise Error("ValueError: mojolearn: When fitting with strategy='quantile' and sample weights, quantile_method "
                     + "should either be set to 'averaged_inverted_cdf' or 'inverted_cdf', got "
                     + "quantile_method='" + _kbins_method(strat) + "' instead.")
     var prog = EncProgram(work)
@@ -2751,7 +2751,7 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
             blocks = len(widths)
             if blocks < d:
                 # The door's block starts held one word per entry and its one-hot stage read d of them.
-                raise Error("mojolearn: n_bins_ holds " + String(blocks) + " entries; " + estimator
+                raise Error("ValueError: mojolearn: n_bins_ holds " + String(blocks) + " entries; " + estimator
                             + " was fitted with " + String(d) + " features")
         else:
             widths = _kbins_widths(slot)
@@ -2764,7 +2764,7 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var n = _rows(call)
     var layout = prep_kbins_dst_arena(n, d, len(slot[].center), len(slot[].scale), onehot, cols, call[].route.flags,
@@ -2818,7 +2818,7 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
         # The door's columns are the n_bins_ entries it read (lane pyout-w4i-L6); more than the fitted features
         # made its kernel read past `_edges`.
         if len(widths) > d:
-            raise Error("mojolearn: n_bins_ holds " + String(len(widths)) + " entries; " + estimator
+            raise Error("ValueError: mojolearn: n_bins_ holds " + String(len(widths)) + " entries; " + estimator
                         + " was fitted with " + String(d) + " features")
         d = len(widths)
     else:
@@ -2828,14 +2828,14 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
     var why = String("hold codes that name no bin")
     if ordinal:
         if cols != slot[].features:
-            raise Error("mojolearn: X has " + String(cols) + " features, " + estimator + " was fitted with "
+            raise Error("ValueError: mojolearn: X has " + String(cols) + " features, " + estimator + " was fitted with "
                         + String(slot[].features))
     else:
         var total = 0
         for j in range(len(widths)):  # driver-loop: over the per-column bin counts (feature metadata)
             total += widths[j]
         if cols != total:
-            raise Error("mojolearn: X has " + String(cols) + " columns, expected " + String(total))
+            raise Error("ValueError: mojolearn: X has " + String(cols) + " columns, expected " + String(total))
         why = "can not be inverted because they contain all zeros"
     var layout = prep_kbins_inverse_dst_arena(n, cols, d, len(slot[].center), ordinal, call[].route.flags)
     var given = (call[].flags & MEMBER_DST_ARENA) != 0 and layout.words > 0
@@ -2860,7 +2860,7 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
             text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
-        raise Error("mojolearn: samples " + text + "] " + why)
+        raise Error("ValueError: mojolearn: samples " + text + "] " + why)
     if prog.out_words == 0 and not given:
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
             src=_F32P(unsafe_from_address=Int(arena.unsafe_ptr())) + plan.centers, count=n * d)
@@ -2900,23 +2900,23 @@ def _spline_fit_request(w: MutPointer[Float64, MutUntrackedOrigin], n: Int, d: I
         nk = Int(w[12])
         var given_cols = Int(w[13])
         if nk < 2:
-            raise Error("mojolearn: Number of knots, knots.shape[0], must be >= 2.")
+            raise Error("ValueError: mojolearn: Number of knots, knots.shape[0], must be >= 2.")
         if given_cols != d:
-            raise Error("mojolearn: knots.shape[1] == n_features is violated.")
+            raise Error("ValueError: mojolearn: knots.shape[1] == n_features is violated.")
         var table = w + PREP_SPLINE_HEADER
         for c in range(d):  # driver-loop: over the knots columns (feature count)
             for i in range(1, nk):  # driver-loop: over one knots column
                 if not (Float32(table[i * d + c]) > Float32(table[(i - 1) * d + c])):
-                    raise Error("mojolearn: knots must be sorted without duplicates.")
+                    raise Error("ValueError: mojolearn: knots must be sorted without duplicates.")
         cols = List[Float64](capacity=d * nk)
         for c in range(d):  # driver-loop: packs the user knots column-major (feature count)
             for i in range(nk):  # driver-loop: over one knots column
                 cols.append(table[i * d + c])
     elif nk < 2:
-        raise Error("mojolearn: SplineTransformer needs n_knots >= 2")
+        raise Error("ValueError: mojolearn: SplineTransformer needs n_knots >= 2")
     var periodic = extrap == SPL_PERIODIC
     if periodic and nk <= k:
-        raise Error("mojolearn: Periodic splines require degree < n_knots. Got n_knots=" + String(nk) + " and "
+        raise Error("ValueError: mojolearn: Periodic splines require degree < n_knots. Got n_knots=" + String(nk) + " and "
                     + "degree=" + String(k) + ".")
     return SplineFit(n, d, 0, k, nk, kind, cols^, extrap, bias, weighted, 1 if weighted else -1, positive, fused,
                      blocked, apply)
@@ -2964,8 +2964,8 @@ def _fit_spline(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = call[].x.cols
     if n < 2:
-        raise Error("Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", " + String(d)
-                    + ")) while a minimum of 2 is required by SplineTransformer.")
+        raise Error("ValueError: Found array with " + String(n) + " sample(s) (shape=(" + String(n) + ", "
+                    + String(d) + ")) while a minimum of 2 is required by SplineTransformer.")
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var k = Int(w[1])
     var fused = w[8] != 0.0
@@ -3045,7 +3045,7 @@ def _spline_no_nan_at(address: Int, stats: Int, d: Int, n: Int) raises:
     var ap = _F32P(unsafe_from_address=address)
     for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
         if Int(ap[stats + j]) != n:
-            raise Error("mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
+            raise Error("ValueError: mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
                         + "error in this case (handle_missing='error'). To avoid this error, set "
                         + "handle_missing='zeros' to encode missing values as splines with value 0 or ensure "
                         + "no missing values in X.")
@@ -3072,7 +3072,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var n = _rows(call)
     var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(slot[].words.unsafe_ptr()))
@@ -3116,7 +3116,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     if missing_error:
         for j in range(d):  # driver-loop: over the per-column non-NaN counts (feature metadata)
             if Int(ap[plan.stats + j]) != n:
-                raise Error("mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
+                raise Error("ValueError: mojolearn: Input X contains NaN values and `SplineTransformer` is configured to "
                             + "error in this case (handle_missing='error'). To avoid this error, set "
                             + "handle_missing='zeros' to encode missing values as splines with value 0 or ensure "
                             + "no missing values in X.")
@@ -3126,7 +3126,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
             var low = limits[j] if limits_given else Float64(slot[].center[j * wd + k])
             var high = limits[d + j] if limits_given else Float64(slot[].center[j * wd + k + nk - 1])
             if Float64(ap[plan.stats + 3 * d + j]) < low or Float64(ap[plan.stats + 4 * d + j]) > high:
-                raise Error("mojolearn: X contains values beyond the limits of the knots")
+                raise Error("ValueError: mojolearn: X contains values beyond the limits of the knots")
     if prog.out_words == 0 and not given:
         var at = plan.transposed if fortran else plan.applied
         unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data),
@@ -3205,7 +3205,7 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var mark = slot[].words[2] != 0.0
     var missing = slot[].words[3]
@@ -3416,7 +3416,7 @@ def _given_state(slot: _Slot, call: _Call, who: String) raises -> CatAuto:
     var lists = _given_lists(slot)
     var d = call[].x.cols
     if len(lists) != d:
-        raise Error("mojolearn: " + who + " categories has " + String(len(lists)) + " lists; X has " + String(d)
+        raise Error("ValueError: mojolearn: " + who + " categories has " + String(len(lists)) + " lists; X has " + String(d)
                     + " features")
     var columns = List[List[Float32]](capacity=d)
     for j in range(d):  # driver-loop: validates the given categories (user category lists)
@@ -3438,7 +3438,7 @@ def _given_state(slot: _Slot, call: _Call, who: String) raises -> CatAuto:
     var bad = _unknown_text(arena, codes.unknown, d)
     _ = arena^
     if bad.byte_length() > 0:
-        raise Error("mojolearn: " + who + " found unknown categories in column(s) " + bad + " during fit")
+        raise Error("ValueError: mojolearn: " + who + " found unknown categories in column(s) " + bad + " during fit")
     return state^
 
 
@@ -3774,7 +3774,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var n = _rows(call)
     if not e.given and (call[].dst.rows != n or call[].dst.cols != d):
@@ -3810,7 +3810,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     if w[4] == 0.0:
         var bad = _unknown_text_at(base, plan.unknown, d)
         if bad.byte_length() > 0:
-            raise Error("mojolearn: OrdinalEncoder found unknown categories in column(s) " + bad + " during transform")
+            raise Error("ValueError: mojolearn: OrdinalEncoder found unknown categories in column(s) " + bad + " during transform")
     if e.given:
         call[].value = Float64(plan.encoded)
         call[].out_cols = plan.unknown
@@ -3837,7 +3837,7 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     var e = _enc_words(slot, call, True, d)
     var n = _rows(call)
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     if not e.given and (call[].dst.rows != n or call[].dst.cols != d):
         raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
@@ -3865,7 +3865,7 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
             text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
-        raise Error("mojolearn: rows " + text + "] hold codes that name no category")
+        raise Error("ValueError: mojolearn: rows " + text + "] hold codes that name no category")
     if e.given:
         call[].value = Float64(plan.values)
         call[].out_cols = -1
@@ -3913,7 +3913,7 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var n = _rows(call)
     if not e.given:
@@ -3959,7 +3959,7 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     if handle == PREP_ONEHOT_ERROR:
         var bad = _unknown_text_at(base, plan.unknown, d)
         if bad.byte_length() > 0:
-            raise Error("mojolearn: OneHotEncoder found unknown categories in column(s) " + bad + " during transform")
+            raise Error("ValueError: mojolearn: OneHotEncoder found unknown categories in column(s) " + bad + " during transform")
     elif not e.given and (handle == PREP_ONEHOT_WARN or Int(w[5]) != OH_DROP_NONE):
         var ap = _F32P(unsafe_from_address=base)
         var zeros = 1.0 if handle == PREP_ONEHOT_IGNORE else 0.0
@@ -4001,7 +4001,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     var d = slot[].features
     var n = _rows(call)
     if call[].x.cols != total:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " columns, expected " + String(total))
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " columns, expected " + String(total))
     if not e.given and (call[].dst.rows != n or call[].dst.cols != d):
         raise Error("ValueError: the output buffer holds " + String(d) + " values per row of X")
     if n == 0:
@@ -4032,7 +4032,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
         var text = String("[")
         for i in range(min(k, 10)):  # driver-loop: over at most ten reported rows
             text += (", " if i > 0 else "") + String(Int(words[plan.bad_rows + i]))
-        raise Error("mojolearn: samples " + text + "] can not be inverted when drop=None and "
+        raise Error("ValueError: mojolearn: samples " + text + "] can not be inverted when drop=None and "
                     + "handle_unknown='error' because they contain all zeros")
     if e.given:
         call[].value = Float64(plan.values)
@@ -4158,7 +4158,7 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
     var n = _rows(call)
     var d = slot[].features
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var target_words = call[].y.rows * call[].y.cols
     if not call[].y.dense_host(MEMBER_F32 if continuous else MEMBER_I32) or (continuous and target_words != n):
@@ -4200,7 +4200,7 @@ def _fit_target_run(slot: _Slot, call: _Call) raises:
     _ = len(prog.consts_i)
     var ap = _F32P(unsafe_from_address=at)
     if plan.flag >= 0 and ap[plan.flag] != 0:
-        raise Error("mojolearn: n_splits=" + String(F) + " cannot be greater than the number of members in "
+        raise Error("ValueError: mojolearn: n_splits=" + String(F) + " cannot be greater than the number of members in "
                     + "each class")
     var words = d * cmax * T
     var enc_word = plan.enc + F * words
@@ -4392,7 +4392,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
     # a splitter's or explicit folds' splits (MEMBER_SPLITS_GIVEN, lane parity-large-a): no integer-cv words
     var splits = project and (call[].flags & MEMBER_SPLITS_GIVEN) != 0
     if project and not splits and n < cv:
-        raise Error("mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
+        raise Error("ValueError: mojolearn: cv=" + String(cv) + " folds need at least " + String(cv) + " rows")
     var given_folds = List[Int32]()
     if splits:
         cv = _target_given_folds(call, n, given_folds)  # the old door read its splits before the target
@@ -4400,7 +4400,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
         call[].column_index = MemberMatrix()
         call[].flags = call[].flags & ~MEMBER_SPLITS_GIVEN
     if y.rows * y.cols != n or (y.cols != 1 and y.rows != 1):
-        raise Error("mojolearn: X and y have different numbers of rows")
+        raise Error("ValueError: mojolearn: X and y have different numbers of rows")
     # y's form (section note): the core's class codes, else the caller's numbers as given (PREP_Y_AS_GIVEN)
     var ints = not labelled and (y.dense_host(MEMBER_I32) or y.dense_host(MEMBER_I64))
     var floats = not labelled and (y.dense_host(MEMBER_F32) or y.dense_host(MEMBER_F64))
@@ -4411,7 +4411,7 @@ def _fit_target_c(slot: _Slot, call: _Call) raises:
             + "or labels the core encodes (classes = MOJOLEARN_CLASSES_LABELS, TEXT included)")
     if labelled and tt == 2:
         # the door's `_target_info` with target_type='continuous' reads y as numbers, never as labels
-        raise Error("mojolearn: a continuous TargetEncoder target must be numeric")
+        raise Error("ValueError: mojolearn: a continuous TargetEncoder target must be numeric")
     var saved_flags = call[].flags
     var saved_dst = call[].dst
     var saved_params = call[].params
@@ -4546,7 +4546,7 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     # columns with the whole category block and size words (lane pyout-w6-L6c).
     var d = _enc_x_width(slot, call, True)
     if call[].x.cols != d:
-        raise Error("mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
+        raise Error("ValueError: mojolearn: X has " + String(call[].x.cols) + " features, " + estimator + " was fitted with "
                     + String(d))
     var n = _rows(call)
     var T = Int(slot[].scalars[2])
@@ -6419,7 +6419,7 @@ def _transform_label_c_indicator(slot: _Slot, call: _Call, K: Int) raises:
             if c > 0:
                 shown += ", "
             shown += String(c)
-        raise Error("mojolearn: classes " + shown + "] mismatch with the " + String(y.cols) + " label columns in y")
+        raise Error("ValueError: mojolearn: classes " + shown + "] mismatch with the " + String(y.cols) + " label columns in y")
     _label_c_dst(call, n, K, String("LabelBinarizer"))
     if n == 0:
         return
@@ -6490,9 +6490,9 @@ def _transform_label_c(slot: _Slot, call: _Call) raises:
         var indicator = _label_c_indicator_given(call)
         var fitted_indicator = _label_c_multilabel(slot)
         if indicator and not fitted_indicator:
-            raise Error("mojolearn: The object was not fitted with multilabel input.")
+            raise Error("ValueError: mojolearn: The object was not fitted with multilabel input.")
         if fitted_indicator and not indicator:
-            raise Error("mojolearn: y is not a multilabel indicator; the binarizer was fitted with one")
+            raise Error("ValueError: mojolearn: y is not a multilabel indicator; the binarizer was fitted with one")
         if fitted_indicator:
             _transform_label_c_indicator(slot, call, K)
             return
@@ -6570,7 +6570,7 @@ def _inverse_label_c(slot: _Slot, call: _Call) raises:
     var W = K if multilabel else (1 if K <= 2 else K)
     _dense(x, "Y", est)
     if x.cols != W:
-        raise Error("mojolearn: Y has " + String(x.cols) + " columns, expected " + String(W))
+        raise Error("ValueError: mojolearn: Y has " + String(x.cols) + " columns, expected " + String(W))
     var n = _rows(call)
     _label_c_dst(call, n, K if multilabel else 1, est)
     if n == 0:
