@@ -28,7 +28,10 @@ THE AFFINE (get_affine, origin 'scanner'): PSL_TO_RAS . (Rx Ry Rz, euler2mat, fr
 CARE: once per file: one read of each file, one pass over the PAR's lines, one stable sort of the image rows; the
 voxels are read where they lie in the REC file's bytes, the planes mapped in nifti_fill's PAR body. State: none."""
 from std.os.path import isfile
-from std.math import cos, sin
+# the angulations' sin and cos: the tree's own float64 sin(pi x) and cos(pi x) (signal/sig_math.mojo: exact reduction,
+# pinned products), not the host libm, whose sin/cos (and the glibc `sincos` the compiler fused them into) differ in the
+# last bits between machines (audit of lane host-math, 2026-12-09: the formats unit imported `sincos`)
+from signal.sig_math import sinpi64, cospi64
 from std.builtin.sort import sort
 from core.member_schema_text import schema_parse_float
 from formats.formats_io import mi_file_bytes, mi_ends_with, mi_ascii
@@ -218,25 +221,25 @@ def parrec_affine(hdr: ParHeader, shape: List[Int], zooms: List[Float64], orient
         permute[8] = 1.0
     else:
         raise Error("ValueError: nibabel.parrec.PARRECError: Unknown slice orientation (" + String(orientation) + ").")
-    var deg = 3.141592653589793 / 180.0
-    var ap = hdr.angulation[0] * deg
-    var fh = hdr.angulation[1] * deg
-    var rl = hdr.angulation[2] * deg
+    # the angles in half turns (degrees / 180): sin(pi x) and cos(pi x) of them are the rotations' entries
+    var ap = hdr.angulation[0] / 180.0
+    var fh = hdr.angulation[1] / 180.0
+    var rl = hdr.angulation[2] / 180.0
     var mx = _eye4()  # euler2mat(x=ap)
-    mx[5] = cos(ap)
-    mx[6] = -sin(ap)
-    mx[9] = sin(ap)
-    mx[10] = cos(ap)
+    mx[5] = cospi64(ap)
+    mx[6] = -sinpi64(ap)
+    mx[9] = sinpi64(ap)
+    mx[10] = cospi64(ap)
     var my = _eye4()  # euler2mat(y=fh)
-    my[0] = cos(fh)
-    my[2] = sin(fh)
-    my[8] = -sin(fh)
-    my[10] = cos(fh)
+    my[0] = cospi64(fh)
+    my[2] = sinpi64(fh)
+    my[8] = -sinpi64(fh)
+    my[10] = cospi64(fh)
     var mz = _eye4()  # euler2mat(z=rl)
-    mz[0] = cos(rl)
-    mz[1] = -sin(rl)
-    mz[4] = sin(rl)
-    mz[5] = cos(rl)
+    mz[0] = cospi64(rl)
+    mz[1] = -sinpi64(rl)
+    mz[4] = sinpi64(rl)
+    mz[5] = cospi64(rl)
     # nibabel: euler2mat(*ang_rad[::-1]) = euler2mat(z=rl, y=fh, x=ap) = reduce(np.dot, [Rz, Ry, Rx][::-1]) = (Rx . Ry)
     # . Rz (the rotations about z, then y, then x); was Rz . Rx . Ry
     var rot = _mat4(_mat4(mx, my), mz)
