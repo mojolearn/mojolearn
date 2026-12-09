@@ -1254,10 +1254,7 @@ def method_forms_doc(m):
         out.append("    /// [`Options::keyword`] passes a fit keyword of the estimator given as `%s` (Python's "
                    "**fit_params): the core forwards it and refuses an unknown name in that estimator's words."
                    % m["fit_keywords_of"])
-    if isinstance(m.get("exog_rows"), dict):
-        src = m["exog_rows"].get("series_from")
-        out.append("    /// `exog` goes as the core's rows: (series x steps) x n_exog, the series as %s holds them (one "
-                   "regressor: one column)." % ("y" if src == "y" else "`%s`" % src))
+    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
     return out
 
 

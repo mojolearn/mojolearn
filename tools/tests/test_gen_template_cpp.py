@@ -213,11 +213,11 @@ def test_x_table_reads_the_plan_key():
 
 
 def test_round2_method_keys():
-    m = fit(x_rank4=True, fit_keywords_of="estimator", exog_rows={"series_from": "y"})
+    m = fit(x_rank4=True, fit_keywords_of="estimator")
     text = header(estimator([m]))
     assert "Input(data, {n, c, h, w}) goes as n rows of c*h*w values in C order (MOJOLEARN_INPUT_X4)" in text
     assert "fit keywords of the estimator given as estimator (Python's **fit_params)" in text
-    assert "exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them" in text
+    assert "exog goes as the core's rows" not in text  # (lane runtime-decisions: the core lays exog out)
 
 
 def test_round2_python_only_containers_keep_the_read():

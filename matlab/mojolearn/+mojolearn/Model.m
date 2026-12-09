@@ -1354,32 +1354,9 @@ classdef Model < handle
             end
         end
 
-        function e = exog_rows(e, series)
-            % lane forms-b round 2 (the manifest's "exog_rows"; Python's `_exog_rows`, origin/main's `_exog_array`
-            % rules): exog as the C form's (series * steps) x n_exog rows: a vector one series, one regressor (a column);
-            % (n_obs, n_exog) as it is; (series, n_obs) with that many series one regressor, series-major; (series,
-            % n_obs, n_exog) series-major rows. Layout only (one reorder, as Python's reshape of C-order memory).
-            if isempty(e) || ~(isnumeric(e) || islogical(e))
-                return;
-            end
-            if ndims(e) == 3
-                e = reshape(permute(e, [2 1 3]), [], size(e, 3));
-            elseif series > 1 && size(e, 1) == series
-                e = reshape(e.', [], 1);
-            elseif isvector(e)
-                e = e(:);
-            end
-        end
-
-        function n = series_of(v)
-            % lane forms-b round 2: the series count of a forecaster's y as given (a vector one series) or of a fitted
-            % per-series attribute (its rows). Shape only.
-            if isempty(v) || isvector(v)
-                n = 1;
-            else
-                n = size(v, 1);
-            end
-        end
+        % (Deleted, lane runtime-decisions: exog_rows and series_of, the regressors' layout by the series count; the
+        % core takes exog in any rank: core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo
+        % forecast_exog_rows.)
 
         function [y, form] = labels(y)
             % Any y in MATLAB's types the gateway passes (THE LABELS RULE: no adapter encodes; ABI 14: nothing routed,
@@ -1745,19 +1722,8 @@ classdef Model < handle
                 end
             end
             [X, y, w, kw] = mojolearn.Model.method_args(args, core(3), mi);
-            if isfield(mi, 'exog_series_from')
-                % lane forms-b round 2 (the manifest's "exog_rows"): a given exog laid out as the C form's rows, the
-                % series count from y or the named fitted attribute (read only when exog is given)
-                k = find(strcmp(kw(1, :), 'exog'), 1);
-                if ~isempty(k) && ~isempty(kw{2, k})
-                    if strcmp(mi.exog_series_from, 'y')
-                        src = y;
-                    else
-                        src = obj.attribute(mi.exog_series_from);
-                    end
-                    kw{2, k} = mojolearn.Model.exog_rows(kw{2, k}, mojolearn.Model.series_of(src));
-                end
-            end
+            % (lane runtime-decisions: exog goes as given; the core lays it out from any rank. Deleted: the
+            % "exog_series_from" layout and its attribute read.)
             if isfield(mi, 'sparse_out') && mi.sparse_out && issparse(X)
                 % lane wire-gen2 (C60 "output" "same" / "csr"): a sparse X answered sparse, from the RESULT
                 varargout = {obj.sparse_answer(core, mi, X, kw)};

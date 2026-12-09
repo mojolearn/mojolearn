@@ -204,11 +204,11 @@ def test_x_table_reads_the_plan_key():
 
 
 def test_round2_method_keys():
-    m = fit(x_rank4=True, fit_keywords_of="estimator", exog_rows={"series_from": "y"})
+    m = fit(x_rank4=True, fit_keywords_of="estimator")
     text = text_of(estimator([m]))
     assert "give it as [`View::images`]" in text and "MOJOLEARN_INPUT_X4" in text
     assert "a fit keyword of the estimator given as `estimator`" in text
-    assert "`exog` goes as the core's rows: (series x steps) x n_exog, the series as y holds them" in text
+    assert "`exog` goes as the core's rows" not in text  # (lane runtime-decisions: the core lays exog out)
 
 
 def test_round2_python_only_containers_keep_the_read():

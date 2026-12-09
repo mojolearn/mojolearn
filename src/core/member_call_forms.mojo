@@ -20,6 +20,9 @@ as the named BOOL keyword; a block keyword's arrays as NAMED entries of the call
   member_call_alias(names, targets, mut call, keys, values)
                                        an alias keyword given as the named ARRAY of its own name becomes the input it
                                        names (y) when the input itself is not given; a view of the value, no copy
+  member_call_exog(e, operation, query, fit, mut call, mut keys, mut values, mut held)
+                                       a method declaring the `exog` input takes the named ARRAY "exog" as X (its
+                                       float32 words, laid out by the member); lane runtime-decisions
   member_call_block_keywords(items, flags, counts, block_names, mut keys, mut values)
                                        each block keyword's flag (given) and count (its arrays) derived from the named
                                        block, appended as the method's named values
@@ -32,7 +35,8 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64
+from core.member_schema_types import SCHEMA_INPUT_EXOG  # lane runtime-decisions: member_call_exog
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_F32
 from core.member_lent import lent_len, lent_f64_ptr
 
 
@@ -107,6 +111,50 @@ def member_call_alias(names: List[String], targets: List[String], mut call: Memb
             var rows = count if cols == 0 else count // cols
             call.y = MemberMatrix(Int(lent_f64_ptr(values[j])), rows, 1 if cols == 0 else cols, MEMBER_F64)
             break
+
+
+def member_call_exog(e: SchemaEstimator, operation: Int, query: Int, fit: Bool, mut call: MemberCall,
+                     mut keys: List[String], mut values: List[SchemaValue], mut held: List[Float32]) raises:
+    """THE REGRESSORS GIVEN BY NAME (lane runtime-decisions; was python_capi `_exog_rows` / `_series_of` and the
+    template's `inputs=(('exog', ...),)`, which no core step read: the keyword was refused as unexpected): a method
+    whose schema inputs declare `exog` (SCHEMA_INPUT_EXOG: ARIMA's fit, forecast, predict) takes the named ARRAY
+    "exog" as its regressors, X of the C form, in whatever rank the caller holds it: its float32 words (one copy into
+    `held`, which the caller keeps alive past the member call) as one column, laid out (series x steps) x n_exog by the
+    member, which knows the series and steps (tsa/forecast_member.mojo `forecast_exog_rows`). An "exog" of None is
+    dropped; given together with X it is refused. The keyword leaves `keys` / `values` (it is no param). One compare
+    per keyword for every other call."""
+    var at = -1
+    for j in range(len(keys)):  # small-loop(the call's keywords)
+        if keys[j] == "exog":
+            at = j
+            break
+    if at < 0:
+        return
+    var takes = False
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per call given "exog")
+        ref m = e.methods[i]
+        if m.op == operation and (m.fit_output == query if fit else m.query == query) and (
+                m.inputs & SCHEMA_INPUT_EXOG) != 0:
+            takes = True
+            break
+    if not takes:
+        return  # an "exog" PARAM of another method (MixedLM.predict's): the schema reads it
+    var v = values[at].copy()
+    _ = keys.pop(at)
+    _ = values.pop(at)
+    if v.kind == SCHEMA_VALUE_NONE:
+        return
+    if v.kind != SCHEMA_VALUE_ARRAY:
+        raise Error("TypeError: " + e.name + ": exog must be an array of regressors")
+    if call.x.rows > 0:
+        raise Error("TypeError: " + e.name + ": the regressors are given twice (X and exog)")
+    var count = lent_len(v)
+    var src = lent_f64_ptr(v)
+    held = List[Float32](capacity=count)
+    for k in range(count):  # small-loop(the regressors' elements, once per call: the one float32 cast X takes)
+        held.append(Float32(src[k]))
+    call.x = MemberMatrix(Int(held.unsafe_ptr()), count, 1, MEMBER_F32)
+    _ = v.kind  # the value (and its words) alive past the copy
 
 
 def member_call_block_keywords(items: List[String], flags: List[String], counts: List[String],

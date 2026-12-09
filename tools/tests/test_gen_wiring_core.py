@@ -117,10 +117,11 @@ def test_g01_w1_rfe_forwards_fit_keywords():
     assert "**fit_params" in text and "_kw_given(" in text
 
 
-def test_g02_w3_exog_rows_reads_the_series_count():
-    fit = method(inputs=("y", inp("exog", optional=True)), exog_rows={"series_from": "y"})
+def test_g02_w3_exog_goes_as_given():
+    # lane runtime-decisions: the core lays exog out from any rank (member_call_exog); the adapter sends it as given
+    fit = method(inputs=("y", inp("exog", optional=True)))
     text = estimators_text(estimator(methods=[fit]))
-    assert "_exog_rows(exog, _series_of(y))" in text
+    assert "('exog', exog)" in text and "_exog_rows(" not in text and "_series_of(" not in text
 
 
 def test_g10_w3_g11_w1_g16_w4_g08_w7_x_forms():

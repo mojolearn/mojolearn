@@ -271,11 +271,11 @@ def test_round2_fit_keywords_of():
     assert "a fit keyword of the estimator given as estimator (Python's **fit_params)" in text
 
 
-def test_round2_exog_rows():
-    fit = method(inputs=[x_input(), {"name": "exog", "dtype": "F32", "shape": "[n,e]"}],
-                 exog_rows={"series_from": "y"})
+def test_round2_exog_goes_as_given():
+    # lane runtime-decisions: the core lays exog out from any rank; no "exog_rows" doc line is left
+    fit = method(inputs=[x_input(), {"name": "exog", "dtype": "F32", "shape": "[n,e]"}])
     text = render(manifest([estimator(methods=[fit])]))[ESTIMATORS]
-    assert "exog goes as the core's rows: (series x steps) x n_exog, the series as y holds them" in text
+    assert "exog goes as the core's rows" not in text
 
 
 def test_round2_python_only_containers_keep_the_read():

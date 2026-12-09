@@ -731,34 +731,9 @@ def shapeOutputs (splits : Array (String × String × Int × Nat))
     | some (_, c, types, rows) => contain c types rows other
     | Option.none => other
 
-/-- The series count of a forecaster's y as given (rank below 2: one series) or of a fitted per-series attribute (its
-rows): lane forms-b round 2 (wiring-core's "exog_rows"). Shape only. -/
-def seriesOfNd (a : Option NDArray) : Nat :=
-  match a with
-  | some x => if x.shape.size < 2 then 1 else x.shape[0]!
-  | Option.none => 1
-
-/-- `seriesOfNd` of an answer (an attribute read). -/
-def seriesOf (v : Value) : Nat :=
-  match v with
-  | .array a => seriesOfNd (some a)
-  | _ => 1
-
-/-- exog as the C form's (series * steps) x n_exog rows by Python's `_exog_array` rules: #[n_obs] one series, one
-regressor; #[n_obs, n_exog] as it is; #[series, n_obs] with that many series, one regressor; #[series, n_obs, n_exog].
-A row-major NDArray already holds those rows: a change of shape only, never of data. -/
-def exogRows (series : Nat) (a : NDArray) : NDArray :=
-  match a.shape.size with
-  | 1 => { a with shape := #[a.shape[0]!, 1] }
-  | 3 => { a with shape := #[a.shape[0]! * a.shape[1]!, a.shape[2]!] }
-  | 2 => if series > 1 && a.shape[0]! == series then { a with shape := #[a.size, 1] } else a
-  | _ => a
-
-/-- A given exog laid out by `exogRows`, the series count read only when exog is given. -/
-def exogFrom (exog : Option NDArray) (series : IO Nat) : IO (Option NDArray) :=
-  match exog with
-  | some e => do return some (exogRows (← series) e)
-  | Option.none => pure Option.none
+-- (Deleted, lane runtime-decisions: seriesOfNd, seriesOf, exogRows and exogFrom, the regressors' layout by the series
+-- count; the core takes exog in any rank: core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo
+-- forecast_exog_rows.)
 
 /-- A function's scalar I64 flags (lane forms-b round 2, plan `bool_outputs`: has_fused, is_packed) as `.bool`. -/
 def boolsOf (names : Array String) (v : Value) : Value :=

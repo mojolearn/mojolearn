@@ -3282,32 +3282,9 @@ def _in_shape(value, shape):
     return value.reshape(shape) if value.size == int(_np.prod(shape)) else value
 
 
-def _series_of(v):
-    """Lane wiring-core (parity-main G02 W3): the series count of a forecaster's y as given (a 1-D y one series) or of
-    a fitted per-series attribute (its rows). Shape only."""
-    if v is None:
-        return 1
-    shape = getattr(v, "shape", None)
-    if shape is None and _np is not None:
-        shape = _np.shape(v)
-    return 1 if shape is None or len(shape) < 2 else int(shape[0])
-
-
-def _exog_rows(exog, series):
-    """Lane wiring-core (parity-main G02 W3): exog laid out as the C form's (series * steps) x n_exog rows by
-    origin/main's `_exog_array` rules: (n_obs,) one series, one regressor; (n_obs, n_exog) one series; (batch, n_obs)
-    with batch the series count, one regressor; (batch, n_obs, n_exog). A view of C-order memory (numpy lays out any
-    other once, as the matrix rule does); anything else passed as given, for the core's words. Layout only."""
-    if exog is None or _np is None:
-        return exog
-    a = _np.asarray(exog)
-    if a.ndim == 1:
-        return a.reshape(-1, 1)
-    if a.ndim == 3:
-        return a.reshape(-1, a.shape[2])
-    if a.ndim == 2 and series > 1 and a.shape[0] == series:
-        return a.reshape(-1, 1)
-    return a
+# (Deleted, lane runtime-decisions: `_series_of` and `_exog_rows`, the regressors' layout by the series count; the core
+# takes exog in the caller's rank and lays it out: core/member_call_forms.mojo `member_call_exog`,
+# tsa/forecast_member.mojo `forecast_exog_rows`, for every adapter.)
 
 
 def _kw_given(given, mapping):

@@ -83,7 +83,7 @@ RUNTIME_NAMES = {
     "apply_plain", "attribute_plain", "contain", "cell_items", "typed_row", "typed_item", "split_outputs",
     "is_fold_pairs", "fold_pairs", "datetimes",
     # lane forms-b round 2: exog rows, the series count, a function's flags, states and handles
-    "exog_rows", "series_of", "function_forms",
+    "function_forms",
     # handle
     "delete", "addlistener", "listener", "notify", "findobj", "findprop", "isvalid", "eq", "ne", "lt", "le", "gt", "ge",
     # any object
@@ -579,8 +579,7 @@ def method_forms_doc(m):
     if m.get("fit_keywords_of"):
         # "fit_keywords_of" (RFE.fit(**fit_params)): any other name-value pair goes to that estimator's fit
         extra += " Other name-value pairs are the fit keywords of the estimator given as %s." % m["fit_keywords_of"]
-    if isinstance(m.get("exog_rows"), dict):
-        extra += " exog as Python takes it: (n_obs), (n_obs, n_exog), (series, n_obs) or (series, n_obs, n_exog)."
+    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
     return extra
 
 
@@ -721,11 +720,7 @@ def method_info(m):
     # lane forms-b (plan.container_of): the one output's container (Model.apply), only where the plan gives one
     cf = method_container(m)
     container = (", 'container', %s" % container_spec(cf)) if cf else ""
-    er = m.get("exog_rows") if isinstance(m.get("exog_rows"), dict) else None
-    if er:
-        # lane forms-b round 2 (wiring-core's "exog_rows"): exog laid out by Python's _exog_array rules into the C
-        # form's rows, the series count from y or the named fitted attribute (Model.exog_rows); only where stated
-        container += ", 'exog_series_from', %s" % m_str(er.get("series_from") or "y")
+    # (lane runtime-decisions: "exog_series_from" and Model.exog_rows are gone: the core lays exog out from any rank)
     if m.get("x_table"):
         # lane forms-c (plan `x_table`, TABLE_FORM): the method's X may be a MATLAB table (Model.method_args /
         # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then

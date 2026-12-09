@@ -10,7 +10,10 @@ adapter, checked on the host column through the core bodies the C library calls:
   plain predict keeps its vector or matrix rank;
   the shaped draw (an output's "shape_block"; was `_shaped`): a field is laid out at the extents an integer block holds
   (rank 2, rank 3, rank 0 for none) and extents that do not cover its values are refused
-  (core/member_result.mojo `member_result_shaped_by`).
+  (core/member_result.mojo `member_result_shaped_by`);
+  the regressors (was `_exog_rows` / `_series_of`): a forecaster's exog given by name is its X, its float32 words
+  copied once and the keyword taken out (core/member_call_forms.mojo `member_call_exog`), and any of Python's ranks
+  is laid out (series * steps) x n_exog by the element count (tsa/forecast_member.mojo `forecast_exog_rows`).
 
 Fault arm (tools/identity_lanes/native_faults.checks): runtime-decisions-stages (`_stages_of` answers no stage count:
 the staged answer falls back to the matrix rank, test_staged_answer_is_rank3 fails).
@@ -18,9 +21,14 @@ Cost: two eight-row fits. Serial: each test makes and frees states in the one pr
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_FIT
 from core.member_result import member_result_shaped_by
 from core.result_store import ResultArray
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_types import SCHEMA_VALUE_ARRAY
+from core.member_call_forms import member_call_exog
+from tsa.forecast_member import forecast_exog_rows
+from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_schema import schema_find
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit
@@ -116,6 +124,49 @@ def test_shape_block_lays_out_the_field() raises:
     _ = len(three)
     _ = len(none)
     _ = len(short)
+
+
+def test_exog_layout_from_any_rank() raises:
+    # (series 2, n_obs 3, n_exog 2) as the X_STEPS rows 2 x 6, (series 2, n_obs 3) as 2 x 3, one column of 6: the same
+    # row-major words, laid out (series * steps) x n_exog by the element count
+    var words = List[Float32](length=12, fill=Float32(0.0))
+    var cube = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 2, 6, MEMBER_F32), 6)
+    require(cube.rows == 6 and cube.cols == 2 and cube.stride == 2, "(2, 3, 2) laid out as " + String(cube.rows)
+            + " x " + String(cube.cols))
+    var batch = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 2, 3, MEMBER_F32), 6)
+    require(batch.rows == 6 and batch.cols == 1, "(2, 3) of two series laid out as " + String(batch.rows) + " x "
+            + String(batch.cols))
+    var column = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 6, 1, MEMBER_F32), 3)
+    require(column.rows == 3 and column.cols == 2, "six values over three rows laid out as " + String(column.rows)
+            + " x " + String(column.cols))
+    var odd = forecast_exog_rows(MemberMatrix(Int(words.unsafe_ptr()), 5, 1, MEMBER_F32), 3)
+    require(odd.rows == 5 and odd.cols == 1, "five values over three rows were not left as given")
+    _ = len(words)
+
+
+def test_exog_by_name_is_the_regressors() raises:
+    var index = schema_find(String("ARIMA"))
+    ref e = schema_estimator_ref(index)[]
+    var keys: List[String] = [String("exog")]
+    var values = List[SchemaValue]()
+    var cells: List[Float64] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+    values.append(SchemaValue(SCHEMA_VALUE_ARRAY, cells^, 2, List[String]()))
+    var call = MemberCall(DeviceRoute(DEVICE_CPU))
+    var held = List[Float32]()
+    member_call_exog(e, MEMBER_OP_FIT, 0, True, call, keys, values, held)
+    require(len(keys) == 0 and len(values) == 0, "the exog keyword was left among the keywords")
+    require(call.x.rows * call.x.cols == 6 and call.x.dtype == MEMBER_F32, "the regressors came as "
+            + String(call.x.rows) + " x " + String(call.x.cols))
+    require(len(held) == 6 and held[5] == Float32(6.0), "the regressors' words were not copied in order")
+    # a method that does not declare the exog input keeps its "exog" keyword (MixedLM.predict's param)
+    var other: List[String] = [String("exog")]
+    var other_values = List[SchemaValue]()
+    var more: List[Float64] = [1.0]
+    other_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, more^, 0, List[String]()))
+    var plain = MemberCall(DeviceRoute(DEVICE_CPU))
+    var none_held = List[Float32]()
+    member_call_exog(e, MEMBER_OP_PREDICT, 99, False, plain, other, other_values, none_held)
+    require(len(other) == 1 and plain.x.rows == 0, "a method without the exog input took the keyword")
 
 
 def main() raises:

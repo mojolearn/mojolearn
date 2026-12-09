@@ -264,6 +264,7 @@ from core.member_host_params import (
     member_host_lift_groups, member_host_free_minted, member_host_param_names, member_host_framework_state,
 )
 from core.member_call_forms import member_call_flag_choice, member_call_alias, member_call_block_keywords
+from core.member_call_forms import member_call_exog  # lane runtime-decisions (was python_capi `_exog_rows`)
 
 #: the reserved keyword of the caller's column names (lane core-admission W-ADM8, NOT_IN_CORE row 32; no schema param)
 comptime _FEATURE_NAMES_KEYWORD = "feature_names_in"
@@ -748,15 +749,22 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         # keyword; nothing without keywords), kept by the fit below
         var fit_names = List[String]()
         var names_mode = FEATURE_NAMES_EXACT
+        var exog_held = List[Float32]()
         if n_keywords > 0:
             fit_names = _take_feature_names(fit, names_mode)
+            # lane runtime-decisions (was python_capi `_exog_rows`): a forecaster's regressors given by name are its X,
+            # in the caller's rank (one compare per keyword otherwise)
+            member_call_exog(schema_estimator_ref(entry[].record.index)[], MEMBER_OP_FIT, fit_output, True, call,
+                             fit.keys, fit.values, exog_held)
         # a partial step of a fitted state warns as the old package's partial_fit did (`_check_width`); one Bool read
         var step_of_fitted = operation == MEMBER_OP_PARTIAL_FIT and entry[].record.fitted
         # THE CORE HALF OF THE FIT (lane CORE-VERIFY: moved, unchanged, to core/member_state_ops.mojo
         # `member_state_fit`, so the core verify fits a lane's state through the same steps): the META fit-time
         # admission, the member FIT or PARTIAL_FIT with the lifetime rule, what the fit changed kept in the entry
-        member_state_fit(entry, call, operation, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), fit.keys,
-                         fit.values)
+        var exog_given = len(exog_held) > 0  # (lane runtime-decisions: X is the named regressors' words)
+        member_state_fit(entry, call, operation, call.x.rows if exog_given else _x_rows(call, x_dtype, rows),
+                         call.x.cols if exog_given else _x_cols(call, x_dtype, cols), fit.keys, fit.values)
+        _ = len(exog_held)  # the regressors' float32 words, read by the member through call.x: alive past the fit
         var noticed = False
         if operation != MEMBER_OP_PARTIAL_FIT:
             _feature_names_after_fit(entry, fit_names, names_mode)
@@ -1611,6 +1619,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if len(fma.alias_names) > 0:
                 # core-params W7 (a), row 26: an alias keyword (PLS's Y) is the input when the input is not given
                 member_call_alias(fma.alias_names, fma.alias_targets, call, named.keys, named.values)
+        var exog_held = List[Float32]()
+        if n_keywords > 0 and entry[].record.named():
+            # lane runtime-decisions (was python_capi `_exog_rows`): a forecaster's regressors given by name are its X,
+            # in the caller's rank, laid out by the member (one compare per keyword otherwise)
+            member_call_exog(schema_estimator_ref(entry[].record.index)[], op, method_query, op == MEMBER_OP_FIT, call,
+                             named.keys, named.values, exog_held)
         call.dst = first
         call.flags = 0
         var kept = List[ResultArray]()
@@ -1790,6 +1804,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(strided.y)
         _ = len(strided.weights)
         _ = len(names_held)
+        _ = len(exog_held)  # lane runtime-decisions: the named regressors' float32 words, read through call.x
         # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; a fit's is
         # member_state_fit's). Two compares for every other call
         if (op != MEMBER_OP_FIT and member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1)
@@ -2475,9 +2490,13 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
         accept = 1 << MEMBER_I64
     elif kind == CAPI_VALUE_DATETIMES:
         accept = 1 << MEMBER_DATETIME_NS
-    var a = admission_array(desc, accept, ADMIT_RANK_1_OR_2, name, True, False, held)
+    # lane runtime-decisions: an ARRAY of rank 3 .. 8 is taken in the X_STEPS form (rows its leading axis, cols the
+    # rest, row-major: the form python_capi's `_pack_array` sends a dense one in), so no adapter reshapes it first (a
+    # forecaster's (series, n_obs, n_exog) regressors: Lean's `exogRows`, MATLAB's `exog_rows`); other kinds 1 or 2
+    var ranks = 0x1FE if kind == SCHEMA_VALUE_ARRAY else ADMIT_RANK_1_OR_2
+    var a = admission_array(desc, accept, ranks, name, True, False, held)
     var count = a.rows * a.cols
-    var columns = a.cols if a.rank == 2 else 0
+    var columns = a.cols if a.rank >= 2 else 0
     var fortran = (a.dtype & ADMIT_LAYOUT_COLUMN_MAJOR) != 0
     var views = List[Float64](capacity=count)
     var exact = List[Int64]()

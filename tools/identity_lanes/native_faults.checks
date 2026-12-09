@@ -1455,3 +1455,7 @@ checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions
 # with r = c (both columns); every RandomStream draw of a 2-D size. Caught by test_shape_block_lays_out_the_field.
 # C smoke: none
 checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_shape_block.patch
+# faults-runtime-decisions-exog-rows: tsa/forecast_member.mojo:315 forecast_exog_rows reads every regressor block as
+# one column (both columns); every ARIMA fit / forecast / predict given exog of two or more regressors. Caught by
+# test_exog_layout_from_any_rank. C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	tsa/sabotage/runtime_decisions_exog_rows.patch

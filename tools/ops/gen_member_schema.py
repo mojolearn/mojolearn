@@ -776,10 +776,8 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # estimator given as this param (RFE.fit(**fit_params): SchemaMethod.fit_keywords_of); Python's def
                # takes **fit_params, the core reads them by that estimator's fit view
                "fit_keywords_of",
-               # lane wiring-core (parity-main G02 W3; manifest only): the exog input laid out by origin/main's
-               # `_exog_array` rules into the C form's rows, the series count from "y" or a fitted attribute's rows
-               # ({"series_from": "y" | <attribute>})
-               "exog_rows",
+               # (lane runtime-decisions: "exog_rows" is gone; the core lays a forecaster's exog out from any rank,
+               # core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo forecast_exog_rows)
                # lane wiring-core (manifest only, layout): a rank-1 X is ONE row (1, d) and the one answer a Python
                # scalar (G10 W3 copulas); a rank-1 X (or a number) is n x 1 and the answer comes back in X's rank (G11 W1
                # Cholesky.solve, KaplanMeierFitter)
@@ -3064,14 +3062,6 @@ def check_wave1_method(e, m, w):
                                                          for s in m.get("inputs", []))
                          or ("x_vector_row" in m and "x_vector_column" in m)):
             problem(w, "%s takes true, on a method taking X (not both forms)" % key)
-    if "exog_rows" in m:
-        er = m["exog_rows"]
-        ins = [s.split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
-        attrs = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
-        if (not isinstance(er, dict) or set(er) != {"series_from"} or "exog" not in ins
-                or not (er["series_from"] == "y" and "y" in ins or er["series_from"] in attrs)):
-            problem(w, "exog_rows is {\"series_from\": \"y\" (a method taking y) | <an attribute>}, on a method "
-                       "taking exog")
     if "fit_keywords_of" in m:
         fk = m["fit_keywords_of"]
         est_params = {p.get("name"): p for p in e.get("params", []) if isinstance(p, dict)}
@@ -5966,7 +5956,7 @@ def manifest_method(m):
                 "python_answer",
                 # lane wiring-core: a fit's forwarded keywords (**fit_params). (lane runtime-decisions: "python_rank3"
                 # left the manifest: the core presents a staged answer at rank 3, schema "staged_by")
-                "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
+                "fit_keywords_of", "x_vector_row", "x_vector_column", "x_any_rank",
                 "y_structured", "split_by_attribute", "x_lead_rows"):
         if key in m:
             out[key] = copy.deepcopy(m[key])

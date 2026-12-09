@@ -805,11 +805,7 @@ def method_forms_doc(m):
         # the nested estimator's fit keywords (Python's **fit_params), forwarded by the core by that estimator's names
         out += (" Keyword(name, v) passes a fit keyword of the estimator given as %s (Python's **fit_params): the "
                 "core forwards it and refuses an unknown name in that estimator's words." % m["fit_keywords_of"])
-    if isinstance(m.get("exog_rows"), dict):
-        # the C form of exog: (series x steps) x n_exog rows, the series count from y or the named attribute
-        out += (" exog goes as the core's rows: (series x steps) x n_exog, the series as %s holds them (one "
-                "regressor: one column)." % ("y" if m["exog_rows"].get("series_from") == "y"
-                                             else m["exog_rows"].get("series_from")))
+    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
     return out
 
 

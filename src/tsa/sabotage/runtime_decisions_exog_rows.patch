@@ -1,0 +1,12 @@
+diff --git a/tsa/forecast_member.mojo b/tsa/forecast_member.mojo
+--- a/tsa/forecast_member.mojo
++++ b/tsa/forecast_member.mojo
+@@ -312,7 +312,7 @@
+     if total % rows != 0:
+         return out^
+     out.rows = rows
+-    out.cols = total // rows
++    out.cols = 1  # SABOTAGE faults-runtime-decisions-exog-rows (lane runtime-decisions, 2026-12-09): every regressor block read as one column (both columns)
+     out.stride = out.cols
+     return out^
+

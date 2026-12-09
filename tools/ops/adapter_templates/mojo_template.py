@@ -616,8 +616,7 @@ def mojo_forms_doc(m):
     if m.get("fit_keywords_of"):
         extra += (" fit_params_keys / fit_params_values: the fit keywords of the estimator given as %s."
                   % m["fit_keywords_of"])
-    if isinstance(m.get("exog_rows"), dict):
-        extra += " exog: the (series * steps) x exog_cols rows, row-major, series-major."
+    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core lays exog out)
     return extra
 
 
