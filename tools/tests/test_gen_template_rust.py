@@ -247,17 +247,21 @@ def test_builder_setters_are_one_macro_table():
     assert "pub fn alpha(mut self" not in text
 
 
-def test_conformance_never_raises_on_new_case_keys():
-    conf = {"schema_hash": 7, "fixtures": {"shared": {"rows": 2, "cols": 1, "x": [0.0, 1.0], "y": [0.0, 1.0]},
-                                           "records": {"x": "not numbers"}},
-            "estimators": [{"name": "Toy", "unknown_keyword": "bogus", "fit_form": 4},
-                           {"name": "Toy", "unknown_keyword": "bogus", "before_fit": "PARTIAL_FIT"},
-                           {"name": "Toy", "fixture": "records"}]}
-    fc = {"schema_hash": 7, "functions": [{"function": "nowhere.f"}]}
-    text = rs.cases_text(conf, manifest([estimator([fit()])]), fc)
-    assert "FIXTURES_LEFT" in text and '("records",' in text
-    assert "y_pairs" in text and "before_fit" in text
-    assert '("nowhere.f",' in text
+def test_layer3_no_case_data_only_the_hidden_registry():
+    # lane thin2-g1 (adapters-dedup-PLAN.md Layer 3): tests/conformance.rs reads src/capi/tests/conformance.cases; the
+    # template writes no case file, only `estimators::registry` (hidden: no documented API added)
+    text = text_of(estimator([fit()]))
+    assert not hasattr(rs, "cases_text") and not hasattr(rs, "CASES_OUT")
+    assert "#[doc(hidden)]\npub mod registry {" in text
+    assert '    pub static FITS: &[&str] = &["Toy"];' in text
+    assert "    pub static BEFORE_FIT: &[(&str, &str)] = &[];" in text
+    assert "    pub static SPLITS: &[SplitCall] = &[" in text
+    assert "Fixture" not in text and "CASES" not in text  # no case data
+    # a type's one X-less PARTIAL_FIT method is its before_fit (by name)
+    partial = method("partial_fit", op="PARTIAL_FIT", form="self", inputs=[{"name": "y", "shape": "[n]"}])
+    text = text_of(estimator([fit(), partial]))
+    if "pub struct Toy " in text or "pub struct Toy {" in text:
+        assert '    pub static BEFORE_FIT: &[(&str, &str)] = &[("Toy", "partial_fit")];' in text
 
 
 # ---- THE ONE NAME RULE (lane adapter-names: names.ident("rust", ...) through rust_ident / type_ident / camel) ---------

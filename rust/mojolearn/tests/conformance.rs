@@ -1,65 +1,789 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Replays the language-neutral conformance cases (capi/tests/conformance.json and function_conformance.json, as Rust
-//! data in tests/generated/conformance_cases.rs) through the crate's by-name API, as the R package's
-//! tests/testthat/test-conformance.R replays them: every served estimator constructs with its defaults, one invalid
-//! value per estimator is refused with the core's exact text at the stage Python refuses it, an unknown fit keyword
-//! is refused in Python's words, numeric labels round-trip through the core, a target axis gives one output column
-//! per target, and the column cases (digest, device, numeric mode) hold on the linked library.
+//! Replays the language-neutral conformance cases from THE ONE SHARED CASE FILE, src/capi/tests/conformance.cases
+//! (tools/ops/conformance_cases.py writes it; $MOJOLEARN_CASES names another copy, the sabotage arm's; lane thin2-g1,
+//! adapters-dedup-PLAN.md Layer 3), through the crate's by-name API, as the R package's tests/testthat/test-conformance.R
+//! replays them: every served estimator constructs with its defaults, one invalid value per estimator is refused with
+//! the core's exact text at the stage Python refuses it, an unknown fit keyword is refused in Python's words, numeric
+//! labels round-trip through the core, a target axis gives one output column per target, the column cases (digest,
+//! device, numeric mode) hold on the linked library, every function's inline cases replay, and a list-form method cuts
+//! a fit of several outputs. What the file does not hold and only the generated types know (the types with a fit, a
+//! type's before_fit method, the list-form calls) is `mojolearn::estimators::registry` (generated, hidden); what the
+//! core answers (a fit's inputs, has_method / has_attribute, a function's arrays) is read from the core.
+//! (Deleted: tests/generated/conformance_cases.rs, the cases as Rust data.)
 //!
-//! Each test collects every failing case and reports them together (one failure does not hide the next).
-
-#[path = "generated/conformance_cases.rs"]
-mod cases;
+//! The file is read ONCE per test binary (a `OnceLock`); each test collects every failing case and reports them
+//! together (one failure does not hide the next).
 
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::OnceLock;
 
-use cases::{
-    Case, CaseValue, Fixture, FnArray, FnCase, CASES, CONSTRUCT_ONLY, FIXTURES, FUNCTION_CASES, REFUSED_BY_NAME,
-    SCHEMA_HASH,
-};
+use mojolearn::estimators::registry;
 use mojolearn::{
     call_function, column, ArrayData, ArrayRef, Attribute, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
     Mode, Options, Output, Outputs, PackedText, Params, SavedState, Target, Value,
 };
 
+// ---- the case file -----------------------------------------------------------------------------------------------
+
+/// One JSON value of a record (the file's format: one record per line, its kind, then the value as pre-order
+/// TAB-separated tokens: n, t, f, i<int>, d<float> ("nan", "inf", "-inf"), s<text>, a<n>, o<n> with k<key> before each
+/// entry's value; texts escape \\ \t \n \r \xNN).
+#[derive(Clone, Debug)]
+enum Node {
+    Null,
+    Bool(bool),
+    Int(i64),
+    Float(f64),
+    Str(String),
+    Array(Vec<Node>),
+    Object(Vec<(String, Node)>),
+}
+
+static NULL: Node = Node::Null;
+
+impl Node {
+    /// An object's entry by key, or null (Python's dict.get).
+    fn get(&self, key: &str) -> &Node {
+        match self {
+            Node::Object(entries) => entries.iter().find(|(k, _)| k == key).map_or(&NULL, |(_, v)| v),
+            _ => &NULL,
+        }
+    }
+
+    fn has(&self, key: &str) -> bool {
+        matches!(self, Node::Object(entries) if entries.iter().any(|(k, _)| k == key))
+    }
+
+    fn items(&self) -> &[Node] {
+        match self {
+            Node::Array(items) => items,
+            _ => &[],
+        }
+    }
+
+    fn entries(&self) -> &[(String, Node)] {
+        match self {
+            Node::Object(entries) => entries,
+            _ => &[],
+        }
+    }
+
+    fn text(&self) -> Option<&str> {
+        match self {
+            Node::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+
+    fn str_or<'a>(&'a self, otherwise: &'a str) -> &'a str {
+        self.text().unwrap_or(otherwise)
+    }
+
+    fn number(&self) -> Option<f64> {
+        match self {
+            Node::Int(i) => Some(*i as f64),
+            Node::Float(f) => Some(*f),
+            _ => None,
+        }
+    }
+
+    fn int(&self) -> Option<i64> {
+        match self {
+            Node::Int(i) => Some(*i),
+            Node::Float(f) if f.is_finite() && f.fract() == 0.0 => Some(*f as i64),
+            _ => None,
+        }
+    }
+
+    fn usize(&self) -> usize {
+        self.int().map_or(0, |i| usize::try_from(i).unwrap_or(0))
+    }
+
+    /// Python's truth of the value.
+    fn truthy(&self) -> bool {
+        match self {
+            Node::Null => false,
+            Node::Bool(b) => *b,
+            Node::Int(i) => *i != 0,
+            Node::Float(f) => *f != 0.0,
+            Node::Str(s) => !s.is_empty(),
+            Node::Array(v) => !v.is_empty(),
+            Node::Object(e) => !e.is_empty(),
+        }
+    }
+}
+
+fn unescape(s: &str) -> String {
+    if !s.contains('\\') {
+        return s.to_owned();
+    }
+    let bytes = s.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let c = bytes[i];
+        if c != b'\\' || i + 1 >= bytes.len() {
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        i += 1;
+        match bytes[i] {
+            b't' => out.push(b'\t'),
+            b'n' => out.push(b'\n'),
+            b'r' => out.push(b'\r'),
+            b'x' if i + 2 < bytes.len() => {
+                match std::str::from_utf8(&bytes[i + 1..i + 3]).ok().and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                    Some(v) => {
+                        out.push(v);
+                        i += 2;
+                    }
+                    None => out.push(b'x'),
+                }
+            }
+            other => out.push(other),
+        }
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn parse(toks: &[&str], at: &mut usize) -> Result<Node, String> {
+    let tok = *toks.get(*at).ok_or("the record ends inside a value")?;
+    *at += 1;
+    let (head, rest) = tok.split_at(tok.char_indices().nth(1).map_or(tok.len(), |(k, _)| k));
+    Ok(match head {
+        "n" => Node::Null,
+        "t" => Node::Bool(true),
+        "f" => Node::Bool(false),
+        "i" => Node::Int(rest.parse().map_err(|_| format!("an int token {tok:?}"))?),
+        "d" => Node::Float(match rest {
+            "nan" => f64::NAN,
+            "inf" => f64::INFINITY,
+            "-inf" => f64::NEG_INFINITY,
+            _ => rest.parse().map_err(|_| format!("a float token {tok:?}"))?,
+        }),
+        "s" => Node::Str(unescape(rest)),
+        "a" | "o" => {
+            let count: usize = rest.parse().map_err(|_| format!("a count token {tok:?}"))?;
+            if head == "a" {
+                let mut items = Vec::with_capacity(count);
+                for _ in 0..count {
+                    items.push(parse(toks, at)?);
+                }
+                Node::Array(items)
+            } else {
+                let mut entries = Vec::with_capacity(count);
+                for _ in 0..count {
+                    let key = toks.get(*at).and_then(|k| k.strip_prefix('k')).ok_or("an object entry without its k<key> token")?;
+                    *at += 1;
+                    let key = unescape(key);
+                    entries.push((key, parse(toks, at)?));
+                }
+                Node::Object(entries)
+            }
+        }
+        _ => return Err(format!("a token {tok:?} of no kind")),
+    })
+}
+
+/// A construct or refusal value of a case, as the file states it read AS ITS KIND (plan.stated_value).
+#[derive(Clone, Debug)]
+enum CaseValue {
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+    Str(String),
+    None,
+    Numbers(Vec<f64>),
+    Array { data: Vec<f64>, cols: usize },
+    Texts(Vec<String>),
+    Integers(Vec<i64>),
+}
+
+/// A number, or the words inf / -inf / nan (the function cases' spelling).
+fn stated_float(v: &Node) -> Option<f64> {
+    match v {
+        Node::Str(s) => match s.trim().to_ascii_lowercase().as_str() {
+            "inf" | "+inf" => Some(f64::INFINITY),
+            "-inf" => Some(f64::NEG_INFINITY),
+            "nan" => Some(f64::NAN),
+            w => w.parse().ok(),
+        },
+        other => other.number(),
+    }
+}
+
+fn stated_int(v: &Node) -> Option<i64> {
+    match v {
+        Node::Str(s) => s.trim().parse().ok(),
+        other => other.int(),
+    }
+}
+
+fn stated_bool(v: &Node) -> Option<bool> {
+    match v {
+        Node::Bool(b) => Some(*b),
+        Node::Int(_) | Node::Float(_) => match v.number() {
+            Some(x) if x == 0.0 || x == 1.0 => Some(x == 1.0),
+            _ => None,
+        },
+        Node::Str(s) => match s.trim().to_ascii_lowercase().as_str() {
+            "true" | "1" | "yes" => Some(true),
+            "false" | "0" | "no" => Some(false),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn numbers_of(v: &Node, words: bool) -> Option<Vec<f64>> {
+    v.items().iter().map(|x| if words { stated_float(x) } else { x.number() }).collect()
+}
+
+/// A conformance value (kind, value, cols); Err: a value of no Rust form (the caller makes it a LEFT reason).
+fn case_value(kind: &str, v: &Node, cols: usize) -> Result<CaseValue, String> {
+    let no = || format!("the stated value {v:?} of kind {kind} has no Rust form");
+    Ok(match kind {
+        "None" | "none" => CaseValue::None,
+        "int" => CaseValue::Int(stated_int(v).ok_or_else(no)?),
+        "float" => CaseValue::Float(stated_float(v).ok_or_else(no)?),
+        "bool" => CaseValue::Bool(stated_bool(v).ok_or_else(no)?),
+        "str" => CaseValue::Str(v.text().ok_or_else(no)?.to_owned()),
+        "numbers" => CaseValue::Numbers(numbers_of(v, false).ok_or_else(no)?),
+        "array" => {
+            let rows = v.items();
+            if rows.iter().all(|r| matches!(r, Node::Array(_))) && !rows.is_empty() {
+                let width = if cols > 0 { cols } else { rows[0].items().len() };
+                let mut data = Vec::new();
+                for row in rows {
+                    if row.items().len() != width {
+                        return Err(format!("an array value whose rows are not {width} numbers each"));
+                    }
+                    data.extend(numbers_of(row, false).ok_or_else(no)?);
+                }
+                CaseValue::Array { data, cols: width }
+            } else if cols > 0 {
+                return Err(format!("an array value whose rows are not {cols} numbers each"));
+            } else {
+                CaseValue::Array { data: numbers_of(v, false).ok_or_else(no)?, cols: 0 }
+            }
+        }
+        _ => return Err(format!("a conformance value of kind {kind:?} the Rust runner does not map")),
+    })
+}
+
+fn pairs_of(list: &Node) -> Result<Vec<(String, CaseValue)>, String> {
+    list.items()
+        .iter()
+        .map(|item| {
+            let param = item.get("param").str_or("").to_owned();
+            case_value(item.get("kind").str_or(""), item.get("value"), item.get("cols").usize())
+                .map(|v| (param.clone(), v))
+                .map_err(|e| format!("{param}: {e}"))
+        })
+        .collect()
+}
+
+/// A fixture: X row-major, y, class codes and their count.
+#[derive(Debug)]
+struct Fixture {
+    name: String,
+    rows: usize,
+    cols: usize,
+    x: Vec<f64>,
+    y: Vec<f64>,
+    y_codes: Vec<i32>,
+    classes: usize,
+}
+
+/// One value refused at a stage, with the core's exact text.
+#[derive(Debug)]
+struct Refusal {
+    param: String,
+    value: CaseValue,
+    stage: String,
+    text: String,
+}
+
+/// The device case: the other column's device is refused with this text.
+#[derive(Debug)]
+struct DeviceCase {
+    param: String,
+    stage: String,
+    on_cpu: String,
+    on_gpu: String,
+}
+
+/// The mode case: a fast library refuses `identical` with this text.
+#[derive(Debug)]
+struct ModeCase {
+    param: String,
+    on_fast: String,
+}
+
+/// One estimator's cases.
+#[derive(Debug)]
+struct Case {
+    estimator: String,
+    fixture: String,
+    construct: Vec<(String, CaseValue)>,
+    refusal: Option<Refusal>,
+    unknown_keyword: String,
+    labels: bool,
+    targets: i64,
+    digest: bool,
+    device: Option<DeviceCase>,
+    mode: Option<ModeCase>,
+    /// "xy", "y_only", "label_counts", "y_column" or "y_pairs".
+    fit_form: String,
+    gpu_only: bool,
+    fit_keywords: Vec<(String, CaseValue)>,
+    /// The X-less PARTIAL_FIT method every fit of the case runs first, by name (the registry's BEFORE_FIT).
+    before_fit: Option<&'static str>,
+}
+
+/// An array of a function case: its key, dtype word, rows, cols (0: a vector), elements (numbers; complex: 2 x count
+/// (re, im) parts; TEXT: `texts`) and extents (empty: the rows x cols view).
+#[derive(Debug)]
+struct FnArray {
+    key: String,
+    dtype: String,
+    rows: usize,
+    cols: usize,
+    data: Vec<f64>,
+    texts: Vec<String>,
+    shape: Vec<usize>,
+}
+
+/// An expected output: its name, values and tolerance (0: the same bits); a TEXT field's exact first value; the
+/// field's dtype word and extents where the case states them.
+#[derive(Debug)]
+struct FnExpect {
+    name: String,
+    values: Vec<f64>,
+    tolerance: f64,
+    text: Option<String>,
+    dtype: Option<String>,
+    shape: Option<Vec<usize>>,
+}
+
+/// One inline case of a function: its values and arrays, then its expectations or its exact refusal text.
+#[derive(Debug)]
+struct FnCase {
+    source: String,
+    values: Vec<(String, CaseValue)>,
+    arrays: Vec<FnArray>,
+    expect: Vec<FnExpect>,
+    refusal: Option<String>,
+}
+
+/// One function's generic case.
+#[derive(Debug)]
+struct FunctionCase {
+    path: String,
+    skip: Option<String>,
+    unknown_keyword: String,
+    refusal: Option<Refusal>,
+    twice: bool,
+    cases: Vec<FnCase>,
+}
+
+/// The case file as the tests replay it.
+#[derive(Debug, Default)]
+struct Cases {
+    schema_hash: i64,
+    fixtures: Vec<Fixture>,
+    cases: Vec<Case>,
+    /// (estimator, why) of every E record with no case here (never silent).
+    skipped: Vec<(String, String)>,
+    refused_by_name: Vec<String>,
+    /// The specifications (skip "spec": no fit): each constructs with its defaults.
+    construct_only: Vec<String>,
+    functions: Vec<FunctionCase>,
+    /// (function, why) of every function case or stated refusal the runner cannot carry.
+    function_left: Vec<(String, String)>,
+    splits: Vec<Node>,
+    /// The file's records by kind, and the header's counts.
+    records: Vec<(char, usize, usize)>,
+}
+
+/// The kinds of the C array dtypes the crate hands as given (BF16 has no element type here); an expectation may name
+/// BF16 too.
+const ARRAY_DTYPES: [&str; 10] = ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "TEXT"];
+
+fn case_path() -> String {
+    std::env::var("MOJOLEARN_CASES")
+        .ok()
+        .filter(|p| !p.is_empty())
+        .unwrap_or_else(|| format!("{}/../../src/capi/tests/conformance.cases", env!("CARGO_MANIFEST_DIR")))
+}
+
+fn cases() -> &'static Cases {
+    static CASES: OnceLock<Cases> = OnceLock::new();
+    CASES.get_or_init(|| match load() {
+        Ok(c) => c,
+        Err(e) => panic!("the case file {}: {e}", case_path()),
+    })
+}
+
+fn load() -> Result<Cases, String> {
+    let path = case_path();
+    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
+    let mut out = Cases::default();
+    let mut header = std::collections::HashMap::new();
+    let mut by_kind: std::collections::HashMap<char, Vec<Node>> = std::collections::HashMap::new();
+    for (n, line) in text.lines().enumerate() {
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix('#') {
+            let words: Vec<&str> = rest.split_whitespace().collect();
+            if words.len() == 3 && words[0] == "count" && words[1].len() == 1 {
+                header.insert(words[1].chars().next().unwrap_or(' '), words[2].parse::<usize>().map_err(|e| e.to_string())?);
+            }
+            if words.len() >= 2 && words[0] == "schema_hash" {
+                out.schema_hash = words[1].parse().map_err(|_| format!("line {}: a schema_hash line", n + 1))?;
+            }
+            continue;
+        }
+        let toks: Vec<&str> = line.split('\t').collect();
+        let kind = toks[0].chars().next().unwrap_or(' ');
+        let mut at = 1;
+        let v = parse(&toks, &mut at).map_err(|e| format!("line {}: {e}", n + 1))?;
+        if at != toks.len() {
+            return Err(format!("line {}: {} tokens after the value", n + 1, toks.len() - at));
+        }
+        by_kind.entry(kind).or_default().push(v);
+    }
+    for kind in ['F', 'E', 'S', 'V', 'X'] {
+        let got = by_kind.get(&kind).map_or(0, Vec::len);
+        let want = header.get(&kind).copied().unwrap_or(0);
+        out.records.push((kind, got, want));
+        if got != want {
+            return Err(format!("{got} {kind} records, the header counts {want}"));
+        }
+    }
+    let fixtures = by_kind.remove(&'F').unwrap_or_default();
+    let [fixtures] = <[Node; 1]>::try_from(fixtures).map_err(|_| "the file holds no single fixture record".to_owned())?;
+    let mut fixtures_left = std::collections::HashMap::new();
+    for (name, fx) in fixtures.entries() {
+        // a fixture the Rust Fixture cannot hold (no rows / cols, a non-numeric x) is LEFT with its reason, and the
+        // cases naming it are skipped
+        let x = numbers_of(fx.get("x"), false);
+        let y = numbers_of(fx.get("y"), false);
+        let codes: Option<Vec<i32>> = fx.get("y_codes").items().iter().map(|c| c.int().and_then(|c| i32::try_from(c).ok())).collect();
+        match (fx.get("rows").int(), fx.get("cols").int(), x, y, codes) {
+            (Some(rows), Some(cols), Some(x), Some(y), Some(y_codes)) => {
+                let classes = fx.get("classes").int().map_or_else(
+                    || y_codes.iter().collect::<std::collections::BTreeSet<_>>().len(),
+                    |c| usize::try_from(c).unwrap_or(0),
+                );
+                out.fixtures.push(Fixture {
+                    name: name.clone(),
+                    rows: usize::try_from(rows).unwrap_or(0),
+                    cols: usize::try_from(cols).unwrap_or(0),
+                    x,
+                    y,
+                    y_codes,
+                    classes,
+                });
+            }
+            _ => {
+                fixtures_left.insert(name.clone(), "no rows / cols, or values that are no numbers".to_owned());
+            }
+        }
+    }
+    for e in by_kind.remove(&'E').unwrap_or_default() {
+        member_record(&e, &fixtures_left, &mut out);
+    }
+    for f in by_kind.remove(&'X').unwrap_or_default() {
+        function_record(&f, &mut out);
+    }
+    out.splits = by_kind.remove(&'S').unwrap_or_default();
+    Ok(out)
+}
+
+/// E record `e`: a whole skip (spec: construct only; c_pending, unrouted: refused by name; nested, own_smoke), a case
+/// the Rust replay leaves (with its reason), or the case.
+fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, String>, out: &mut Cases) {
+    let name = e.get("name").str_or("").to_owned();
+    let skip = match e.get("skip") {
+        Node::Int(5) => "nested".to_owned(),
+        Node::Int(6) => "own_smoke".to_owned(),
+        other => other.str_or("").to_owned(),
+    };
+    if ["c_pending", "unrouted", "spec", "nested", "own_smoke"].contains(&skip.as_str()) {
+        if skip == "c_pending" || skip == "unrouted" {
+            out.refused_by_name.push(name.clone());
+        }
+        if skip == "spec" {
+            // a specification (a GP kernel, a scorer): no fit; what the runner can replay is its construction
+            out.construct_only.push(name.clone());
+        }
+        out.skipped.push((name, skip));
+        return;
+    }
+    let fixture = e.get("fixture").str_or("shared").to_owned();
+    if let Some(why) = fixtures_left.get(&fixture) {
+        out.skipped.push((name, format!("LEFT: its fixture {fixture}: {why}")));
+        return;
+    }
+    if !registry::FITS.contains(&name.as_str()) {
+        out.skipped.push((name, "its fit is not offered by the Rust adapter (estimators.rs lists why)".to_owned()));
+        return;
+    }
+    let left = |why: String| (name.clone(), format!("LEFT: the Rust case form: {why}"));
+    let form = match e.get("fit_form") {
+        Node::Int(k) => ["xy", "y_only", "label_counts", "y_column", "y_pairs"].get(usize::try_from(*k).unwrap_or(9)).map_or_else(|| k.to_string(), |s| (*s).to_owned()),
+        other => other.str_or("xy").to_owned(),
+    };
+    if !["xy", "y_only", "label_counts", "y_column", "y_pairs"].contains(&form.as_str()) {
+        out.skipped.push(left(format!("fit_form {form:?}, which tests/conformance.rs does not replay")));
+        return;
+    }
+    let before_fit = if e.get("before_fit").truthy() {
+        match registry::BEFORE_FIT.iter().find(|(c, _)| *c == name) {
+            Some((_, m)) => Some(*m),
+            None => {
+                out.skipped.push(left("before_fit names an X-less PARTIAL_FIT method, and the type has none (or two)".to_owned()));
+                return;
+            }
+        }
+    } else {
+        None
+    };
+    let (construct, fit_keywords) = match (pairs_of(e.get("construct")), pairs_of(e.get("fit_keywords"))) {
+        (Ok(c), Ok(k)) => (c, k),
+        (Err(why), _) | (_, Err(why)) => {
+            out.skipped.push(left(why));
+            return;
+        }
+    };
+    let r = e.get("refusal");
+    let refusal = if matches!(r, Node::Null) {
+        None
+    } else {
+        match case_value(r.get("kind").str_or(""), r.get("value"), 0) {
+            Ok(value) => Some(Refusal {
+                param: r.get("param").str_or("").to_owned(),
+                value,
+                stage: r.get("stage").str_or("").to_owned(),
+                text: r.get("text").str_or("").to_owned(),
+            }),
+            Err(why) => {
+                out.skipped.push(left(format!("its refusal: {why}")));
+                return;
+            }
+        }
+    };
+    let dev = e.get("device");
+    let md = e.get("mode");
+    out.cases.push(Case {
+        estimator: name.clone(),
+        fixture,
+        construct,
+        refusal,
+        unknown_keyword: e.get("unknown_keyword").str_or("").to_owned(),
+        labels: e.get("labels").truthy(),
+        targets: e.get("targets").int().unwrap_or(0),
+        digest: e.get("digest").truthy(),
+        device: dev.truthy().then(|| DeviceCase {
+            param: dev.get("param").str_or("").to_owned(),
+            stage: dev.get("stage").str_or("").to_owned(),
+            on_cpu: dev.get("on_cpu").get("text").str_or("").to_owned(),
+            on_gpu: dev.get("on_gpu").get("text").str_or("").to_owned(),
+        }),
+        mode: md.truthy().then(|| ModeCase {
+            param: md.get("param").str_or("").to_owned(),
+            on_fast: md.get("on_fast").get("text").str_or("").to_owned(),
+        }),
+        fit_form: form,
+        gpu_only: e.get("gpu_only").truthy(),
+        fit_keywords,
+        before_fit,
+    });
+}
+
+/// A function case's named value {key, kind, integer | number | text | tuple | texts | integers}.
+fn fn_case_value(v: &Node) -> Result<CaseValue, String> {
+    let kind = v.get("kind").str_or("");
+    match kind {
+        "texts" => v
+            .get("texts")
+            .items()
+            .iter()
+            .map(|s| s.text().map(str::to_owned).ok_or_else(|| "a texts value gives its texts".to_owned()))
+            .collect::<Result<_, _>>()
+            .map(CaseValue::Texts),
+        "integers" => v
+            .get("integers")
+            .items()
+            .iter()
+            .map(|x| match x {
+                Node::Int(i) => Ok(*i),
+                _ => Err("an integers value gives its integers".to_owned()),
+            })
+            .collect::<Result<_, _>>()
+            .map(CaseValue::Integers),
+        "numbers" => numbers_of(v.get("tuple"), true).map(CaseValue::Numbers).ok_or_else(|| "a tuple that is no numbers".to_owned()),
+        "None" => Ok(CaseValue::None),
+        "int" | "bool" | "float" | "str" => {
+            let field = match kind {
+                "int" | "bool" => "integer",
+                "float" => "number",
+                _ => "text",
+            };
+            let mut raw = v.get(field);
+            if matches!(raw, Node::Null) && kind == "bool" {
+                raw = v.get("number");
+            }
+            if matches!(raw, Node::Null) {
+                // absent: the kind's zero
+                return Ok(match kind {
+                    "int" => CaseValue::Int(0),
+                    "bool" => CaseValue::Bool(false),
+                    "float" => CaseValue::Float(0.0),
+                    _ => CaseValue::Str(String::new()),
+                });
+            }
+            case_value(kind, raw, 0).map_err(|why| format!("value {}: {why}", v.get("key").str_or("")))
+        }
+        _ => Err(format!("a function case value of kind {kind:?} the Rust runner does not map")),
+    }
+}
+
+fn fn_case(c: &Node) -> Result<FnCase, String> {
+    let values = c
+        .get("values")
+        .items()
+        .iter()
+        .map(|v| fn_case_value(v).map(|cv| (v.get("key").str_or("").to_owned(), cv)))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut arrays = Vec::new();
+    for a in c.get("arrays").items() {
+        let dtype = a.get("dtype").str_or("").to_owned();
+        if !ARRAY_DTYPES.contains(&dtype.as_str()) {
+            // BF16: the crate has no bfloat16 element type (ArrayElement), so it cannot hand such an array as given
+            return Err(format!("array {} has dtype {dtype:?} (the Rust case form takes {})", a.get("key").str_or(""), ARRAY_DTYPES.join(" / ")));
+        }
+        let text = dtype == "TEXT";
+        arrays.push(FnArray {
+            key: a.get("key").str_or("").to_owned(),
+            rows: a.get("rows").usize(),
+            cols: a.get("cols").usize(),
+            data: if text { Vec::new() } else { numbers_of(a.get("data"), true).ok_or("an array element that is no number")? },
+            texts: if text { a.get("data").items().iter().map(|s| s.str_or("").to_owned()).collect() } else { Vec::new() },
+            shape: a.get("shape").items().iter().map(Node::usize).collect(),
+            dtype,
+        });
+    }
+    let mut expect = Vec::new();
+    for x in c.get("expect").items() {
+        let dtype = x.get("dtype").text().map(str::to_owned);
+        if let Some(d) = &dtype {
+            if !ARRAY_DTYPES.contains(&d.as_str()) && d != "BF16" {
+                return Err(format!("expects {} of dtype {d:?}, which the Rust case form does not name", x.get("name").str_or("")));
+            }
+        }
+        let tolerance = match x.get("tolerance") {
+            Node::Null => 0.0,
+            t => stated_float(t).ok_or("a tolerance that is no number")?,
+        };
+        expect.push(FnExpect {
+            name: x.get("name").str_or("").to_owned(),
+            values: numbers_of(x.get("values"), true).ok_or("an expected value that is no number")?,
+            tolerance,
+            text: x.get("text").text().map(str::to_owned),
+            dtype,
+            shape: matches!(x.get("shape"), Node::Array(_)).then(|| x.get("shape").items().iter().map(Node::usize).collect()),
+        });
+    }
+    Ok(FnCase {
+        source: c.get("source").str_or("").to_owned(),
+        values,
+        arrays,
+        expect,
+        refusal: c.get("refusal").text().filter(|t| !t.is_empty()).map(str::to_owned),
+    })
+}
+
+fn function_record(f: &Node, out: &mut Cases) {
+    let path = f.get("function").str_or("").to_owned();
+    let r = f.get("refusal");
+    let refusal = if r.truthy() {
+        match case_value(r.get("kind").str_or(""), r.get("value"), 0) {
+            Ok(value) => Some(Refusal {
+                param: r.get("param").str_or("").to_owned(),
+                value,
+                stage: r.get("stage").str_or("").to_owned(),
+                text: r.get("text").str_or("").to_owned(),
+            }),
+            Err(why) => {
+                out.function_left.push((path.clone(), format!("its stated refusal: {why}")));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let mut cases = Vec::new();
+    for (n, k) in f.get("cases").items().iter().enumerate() {
+        match fn_case(k) {
+            Ok(c) => cases.push(c),
+            Err(why) => out.function_left.push((path.clone(), format!("case {n} ({}): {why}", k.get("source").str_or("")))),
+        }
+    }
+    let skip = f.get("skip");
+    out.functions.push(FunctionCase {
+        skip: skip.truthy().then(|| skip.text().map_or_else(|| format!("{skip:?}"), str::to_owned)),
+        unknown_keyword: f.get("unknown_keyword").str_or("").to_owned(),
+        refusal,
+        twice: f.get("twice").truthy(),
+        cases,
+        path,
+    });
+}
+
+// ---- the replay ----------------------------------------------------------------------------------------------------
+
 /// True when the case's fit needs a GPU kernel and the linked library is a CPU column: its fit is refused in words
-/// (conformance.json "gpu_only": IVFIndex), so the fit-based checks give way to that one refusal.
+/// (the record's "gpu_only": IVFIndex), so the fit-based checks give way to that one refusal.
 fn gpu_only_here(case: &Case) -> bool {
     case.gpu_only && column().map_or(true, |c| c.device == Device::Cpu)
 }
 
 fn fixture(case: &Case) -> &'static Fixture {
-    match FIXTURES.iter().find(|f| f.name == case.fixture) {
+    match cases().fixtures.iter().find(|f| f.name == case.fixture) {
         Some(f) => f,
         None => panic!("{}: no fixture {}", case.estimator, case.fixture),
     }
 }
 
 fn x_of(fx: &'static Fixture) -> MatrixView<'static, f64> {
-    match MatrixView::new(fx.x, fx.rows, fx.cols) {
+    match MatrixView::new(&fx.x, fx.rows, fx.cols) {
         Ok(x) => x,
         Err(e) => panic!("fixture {}: {e}", fx.name),
     }
 }
 
 fn value(v: &CaseValue) -> Value {
-    match *v {
-        CaseValue::Int(i) => Value::Int(i),
-        CaseValue::Float(f) => Value::Float(f),
-        CaseValue::Bool(b) => Value::Bool(b),
+    match v {
+        CaseValue::Int(i) => Value::Int(*i),
+        CaseValue::Float(f) => Value::Float(*f),
+        CaseValue::Bool(b) => Value::Bool(*b),
         CaseValue::Str(s) => Value::Text(repository_text(s)),
         CaseValue::None => Value::None,
-        CaseValue::Numbers(n) => Value::Numbers(n.to_vec()),
-        CaseValue::Array { data, cols } => Value::Array { data: data.to_vec(), cols },
+        CaseValue::Numbers(n) => Value::Numbers(n.clone()),
+        CaseValue::Array { data, cols } => Value::Array { data: data.clone(), cols: *cols },
         CaseValue::Texts(t) => Value::texts(t),
         CaseValue::Integers(i) => Value::integers(i),
     }
 }
 
 /// A case text naming a repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus,
-/// rank file and cache in capi/tests/function_conformance.json) is relative to the repository root, and `cargo test`
-/// runs in this crate's directory (rust/mojolearn, two levels below the root): it is resolved against the root
-/// (parity-api audit, 2026-12-09; was: passed as it stood, a file the core could not open from rust/mojolearn).
+/// rank file and cache) is relative to the repository root, and `cargo test` runs in this crate's directory
+/// (rust/mojolearn, two levels below the root): it is resolved against the root.
 fn repository_text(s: &str) -> String {
     if s.starts_with("src/") || s.starts_with("build/") {
         format!("{}/../../{s}", env!("CARGO_MANIFEST_DIR"))
@@ -71,7 +795,7 @@ fn repository_text(s: &str) -> String {
 /// The case's construct values with `extra` added (`extra` wins), as test-conformance.R `case_params`.
 fn params(case: &Case, extra: Option<(&str, Value)>) -> Params {
     let mut p = Params::new();
-    for (k, v) in case.construct {
+    for (k, v) in &case.construct {
         p.set(k, value(v));
     }
     if let Some((k, v)) = extra {
@@ -85,24 +809,23 @@ fn params(case: &Case, extra: Option<(&str, Value)>) -> Params {
 fn y_of(est: &Estimator, fx: &'static Fixture) -> Result<Option<Target<'static>>, Error> {
     let fit = est.method_info("fit")?;
     Ok(if fit.takes_class_codes() {
-        Some(Target::codes(fx.y_codes, fx.classes))
+        Some(Target::codes(&fx.y_codes, fx.classes))
     } else if fit.takes_y() {
-        Some(Target::from(fx.y))
+        Some(Target::from(&fx.y[..]))
     } else {
         None
     })
 }
 
 fn fit_case(case: &Case, p: &Params) -> Result<Estimator, Error> {
-    let mut est = Estimator::new(case.estimator, p)?;
+    let mut est = Estimator::new(&case.estimator, p)?;
     fit_by_form(case, &mut est, &Options::new())?;
     Ok(est)
 }
 
-/// The case's fit in its fit form (conformance.json "fit_form"): X and y; y alone (fit without X); X a column of ones
-/// beside y (a label-count fit); y_column (no X, the fixture's y as rows x 1); y_pairs (X, and y rows x 2 float32: the
-/// fixture's code, its y). Its fit keywords ("fit_keywords") join `options`; its "before_fit" method (an X-less
-/// PARTIAL_FIT, by name) runs first.
+/// The case's fit in its fit form: X and y; y alone (fit without X); X a column of ones beside y (a label-count fit);
+/// y_column (no X, the fixture's y as rows x 1); y_pairs (X, and y rows x 2 float32: the fixture's code, its y). Its
+/// fit keywords join `options`; its before_fit method (an X-less PARTIAL_FIT, by name) runs first.
 fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Result<(), Error> {
     let fx = fixture(case);
     if let Some(method) = case.before_fit {
@@ -110,7 +833,7 @@ fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Resul
     }
     let options = case.fit_keywords.iter().fold(options.clone(), |o, (k, v)| o.keyword(k, value(v)));
     let options = &options;
-    match case.fit_form {
+    match case.fit_form.as_str() {
         "y_only" => {
             let y = y_of(est, fx)?;
             est.fit_without_x(y, options)
@@ -120,10 +843,10 @@ fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Resul
             let ones = vec![1.0f64; fx.rows];
             est.fit(MatrixView::new(&ones, fx.rows, 1)?, y, options)
         }
-        "y_column" => est.fit_without_x(Some(Target::from(MatrixView::new(fx.y, fx.rows, 1)?)), options),
+        "y_column" => est.fit_without_x(Some(Target::from(MatrixView::new(&fx.y, fx.rows, 1)?)), options),
         "y_pairs" => {
             let pairs: Vec<f32> =
-                fx.y_codes.iter().zip(fx.y).flat_map(|(&code, &y)| [code as f32, y as f32]).collect();
+                fx.y_codes.iter().zip(&fx.y).flat_map(|(&code, &y)| [code as f32, y as f32]).collect();
             est.fit(x_of(fx), Some(Target::from(MatrixView::new(&pairs, fx.rows, 2)?)), options)
         }
         _ => {
@@ -152,7 +875,7 @@ fn report(mut failures: Vec<String>) {
 /// e.g. 4 on a laptop), each worker taking the next case; the crate's process lock serializes the calls of every kind
 /// that is not free-threaded (header "THREADS"; construction and the schema reads take none). Returns every failure.
 fn each_case(check: impl Fn(&'static Case, &mut Vec<String>) + Sync) -> Vec<String> {
-    each(CASES, check)
+    each(&cases().cases, check)
 }
 
 fn each<T: Sync>(items: &'static [T], check: impl Fn(&'static T, &mut Vec<String>) + Sync) -> Vec<String> {
@@ -186,35 +909,42 @@ fn each<T: Sync>(items: &'static [T], check: impl Fn(&'static T, &mut Vec<String
 }
 
 #[test]
-fn the_cases_are_of_the_crates_schema() {
-    assert_eq!(SCHEMA_HASH, mojolearn::SCHEMA_HASH);
+fn the_case_file_is_whole_and_of_the_crates_schema() {
+    let c = cases();
+    assert_eq!(c.schema_hash, mojolearn::SCHEMA_HASH);
+    for (kind, got, want) in &c.records {
+        println!("cases {kind} {got} (the header: {want})");
+    }
+    for (name, why) in c.skipped.iter().chain(&c.function_left) {
+        println!("LEFT: {name}: {why}");
+    }
 }
 
 #[test]
 fn every_estimator_constructs_and_refuses_as_the_core_does() {
     report(each_case(|case, failures| {
-        if let Err(e) = Estimator::new(case.estimator, &params(case, None)) {
+        if let Err(e) = Estimator::new(&case.estimator, &params(case, None)) {
             failures.push(format!("{}: the defaults are refused: {e}", case.estimator));
             return;
         }
         let Some(r) = &case.refusal else { return }; // skip kind no_refusal: its other cases replay
-        let p = params(case, Some((r.param, value(&r.value))));
+        let p = params(case, Some((r.param.as_str(), value(&r.value))));
         let what = format!("{} {}={:?} at {}", case.estimator, r.param, r.value, r.stage);
         let got = if r.stage == "construct" {
-            Estimator::new(case.estimator, &p).map(|_| ())
+            Estimator::new(&case.estimator, &p).map(|_| ())
         } else if gpu_only_here(case) {
             return; // its fit is refused for want of a GPU first (the_abi_6 test checks that refusal)
         } else {
             fit_case(case, &p).map(|_| ())
         };
-        expect_refused(failures, &what, got, r.text);
+        expect_refused(failures, &what, got, &r.text);
     }));
 }
 
 #[test]
 fn every_specification_constructs_with_its_defaults() {
-    // conformance.json "skip": spec (a GP kernel, a scorer: no fit): what the runner can replay is the construction
-    report(each(CONSTRUCT_ONLY, |name, failures| {
+    // the record's "skip": spec (a GP kernel, a scorer: no fit): what the runner can replay is the construction
+    report(each(&cases().construct_only, |name, failures| {
         if let Err(e) = Estimator::new(name, &Params::new()) {
             failures.push(format!("{name}: the defaults are refused: {e}"));
         }
@@ -223,8 +953,8 @@ fn every_specification_constructs_with_its_defaults() {
 
 #[test]
 fn an_estimator_the_c_path_does_not_serve_is_refused_by_name() {
-    // conformance.json "skip": c_pending or unrouted: mojolearn_estimator_new_named refuses it before any parameter
-    report(each(REFUSED_BY_NAME, |name, failures| {
+    // the record's "skip": c_pending or unrouted: mojolearn_estimator_new_named refuses it before any parameter
+    report(each(&cases().refused_by_name, |name, failures| {
         if Estimator::new(name, &Params::new()).is_ok() {
             failures.push(format!("{name}: made, and the library should refuse it by name"));
         }
@@ -247,10 +977,10 @@ fn shape(out: &Output) -> (usize, usize) {
 fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
     // test-conformance.R:67-114
     report(each_case(|case, failures| {
-        let est = case.estimator;
+        let est = &case.estimator;
         let fx = fixture(case);
         if gpu_only_here(case) {
-            // conformance.json "gpu_only": constructed, its fit refused for want of a GPU, in words
+            // the record's "gpu_only": constructed, its fit refused for want of a GPU, in words
             match fit_case(case, &params(case, None)) {
                 Err(e) if e.text().contains("GPU") => {}
                 other => failures.push(format!("{est}: fit on a CPU library gave {:?}, expected its GPU refusal", other.map(|_| ()))),
@@ -259,7 +989,7 @@ fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
         }
         let got = Estimator::new(est, &params(case, None))
             .and_then(|mut model| fit_by_form(case, &mut model, &Options::new().keyword("bogus", true)));
-        expect_refused(failures, &format!("{est} fit(bogus=True)"), got, case.unknown_keyword);
+        expect_refused(failures, &format!("{est} fit(bogus=True)"), got, &case.unknown_keyword);
         if case.labels {
             if let Err(e) = labels_case(case, fx) {
                 failures.push(format!("{est}: numeric labels: {e}"));
@@ -278,7 +1008,7 @@ fn the_abi_6_cases_unknown_fit_keyword_numeric_labels_target_axis() {
 
 /// Numeric labels: the core encodes them, keeps classes_ and predicts them back (test-conformance.R:83-99).
 fn labels_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
-    let est = case.estimator;
+    let est = &case.estimator;
     let x = x_of(fx);
     let labels: Vec<f64> = fx.y_codes.iter().map(|&c| f64::from(c) * 10.0).collect();
     let mut m = Estimator::new(est, &params(case, None)).map_err(|e| e.to_string())?;
@@ -318,7 +1048,7 @@ const TEXT_CLASSES: [&[&str]; 5] = [&[], &["b"], &["B", "b"], &["B", "b", "é"],
 /// Text labels (capi/mojolearn_core.h "THE LABELS RULE"): fit on strings, classes_ in Python's order, predict gives
 /// the strings, score takes them, and a save / restore (through bytes) predicts the same strings.
 fn text_labels_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
-    let est = case.estimator;
+    let est = &case.estimator;
     let x = x_of(fx);
     // up to four classes: the mixed-case and UTF-8 labels above, their order written out; more classes: "c000",
     // "c001", ... (zero-padded decimal, so code-point order IS the code order: a derivation, nothing sorted here)
@@ -365,10 +1095,10 @@ fn text_labels_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
 /// A target axis: y of two columns is fitted; it gives predictions of two columns where the estimator has predict, and
 /// one intercept per target where it has intercept_ (test-conformance.R:100-112).
 fn targets_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
-    let est = case.estimator;
+    let est = &case.estimator;
     let x = x_of(fx);
     let mut y2 = Vec::with_capacity(fx.rows * 2);
-    for &v in fx.y {
+    for &v in &fx.y {
         y2.push(v);
         y2.push(2.0 * v);
     }
@@ -376,8 +1106,8 @@ fn targets_case(case: &Case, fx: &'static Fixture) -> Result<(), String> {
     let mut m = Estimator::new(est, &params(case, None)).map_err(|e| e.to_string())?;
     m.fit(x, Some(Target::from(y)), &Options::new()).map_err(|e| e.to_string())?;
     // one prediction column per target where the estimator has a predict (the core's answer: has_method asks
-    // mojolearn_estimator_method): `targets` is set from the fit's y alone (tools/ops/gen_member_schema.py
-    // admit_cases), and UMAP's supervised fit takes a target axis with no predict, as in Python
+    // mojolearn_estimator_method): `targets` is set from the fit's y alone, and UMAP's supervised fit takes a target
+    // axis with no predict, as in Python
     if m.has_method("predict") {
         let p = m.call("predict", x, None, &Options::new()).map_err(|e| e.to_string())?;
         if shape(&p) != (fx.rows, 2) {
@@ -411,13 +1141,12 @@ fn the_abi_7_cases_column_device_mode_digest() {
         Err(e) => panic!("column: {e}"),
     };
     report(each_case(|case, failures| {
-        let est = case.estimator;
+        let est = &case.estimator;
         let fits = !gpu_only_here(case); // a GPU-only fit on a CPU library is refused (the_abi_6 test checks it)
         if case.digest && fits {
             let a = fit_case(case, &params(case, None)).and_then(|m| m.digest());
             if col.mode == Mode::Fast {
                 // a fast library's model has no digest, in digest_'s words (fast promises no identical bits)
-                // the case carries no text for it: the words of digest_'s refusal (test-conformance.R:155-158)
                 match a {
                     Err(e) if e.text().contains("digest_ exists in identical mode only") => {}
                     other => failures.push(format!("{est} digest: {other:?}, expected digest_'s fast-mode refusal")),
@@ -431,15 +1160,15 @@ fn the_abi_7_cases_column_device_mode_digest() {
             }
         }
         if let Some(d) = &case.device {
-            let own = params(case, Some((d.param, Value::from(col.device.as_str()))));
+            let own = params(case, Some((d.param.as_str(), Value::from(col.device.as_str()))));
             if let Err(e) = Estimator::new(est, &own) {
                 failures.push(format!("{est}: {}={} refused: {e}", d.param, col.device.as_str()));
             }
             let (other, text) = match col.device {
-                Device::Cpu => ("gpu", d.on_cpu),
-                Device::Gpu => ("cpu", d.on_gpu),
+                Device::Cpu => ("gpu", &d.on_cpu),
+                Device::Gpu => ("cpu", &d.on_gpu),
             };
-            let bad = params(case, Some((d.param, Value::from(other))));
+            let bad = params(case, Some((d.param.as_str(), Value::from(other))));
             let got = if d.stage == "construct" {
                 Estimator::new(est, &bad).map(|_| ())
             } else {
@@ -454,10 +1183,10 @@ fn the_abi_7_cases_column_device_mode_digest() {
                 Mode::Fast => Mode::Identical,
                 Mode::Identical => Mode::Fast,
             };
-            let p = params(case, Some((md.param, Value::from(other.as_str()))));
+            let p = params(case, Some((md.param.as_str(), Value::from(other.as_str()))));
             let got = fit_case(case, &p).map(|_| ());
             if col.mode == Mode::Fast {
-                expect_refused(failures, &format!("{est} {}=identical", md.param), got, md.on_fast);
+                expect_refused(failures, &format!("{est} {}=identical", md.param), got, &md.on_fast);
             } else if let Err(e) = got {
                 // an identical library answers `fast` with its identical kernels, on every platform: the fit runs
                 failures.push(format!("{est}: {}=fast refused on an identical library: {e}", md.param));
@@ -484,7 +1213,7 @@ enum CaseArray {
 impl CaseArray {
     fn of(a: &FnArray) -> Result<CaseArray, Error> {
         // the case's integers are written as JSON numbers: `as` reads them back exactly
-        Ok(match a.dtype {
+        Ok(match a.dtype.as_str() {
             "F32" => CaseArray::F32(a.data.iter().map(|&v| v as f32).collect()),
             "I32" => CaseArray::I32(a.data.iter().map(|&v| v as i32).collect()),
             "I64" => CaseArray::I64(a.data.iter().map(|&v| v as i64).collect()),
@@ -493,17 +1222,17 @@ impl CaseArray {
             "I8" => CaseArray::I8(a.data.iter().map(|&v| v as i8).collect()),
             "C64" => CaseArray::C64(a.data.chunks_exact(2).map(|p| [p[0] as f32, p[1] as f32]).collect()),
             "C128" => CaseArray::C128(a.data.chunks_exact(2).map(|p| [p[0], p[1]]).collect()),
-            "TEXT" => CaseArray::Text(PackedText::new(a.texts)?),
-            _ => CaseArray::F64(a.data.to_vec()),
+            "TEXT" => CaseArray::Text(PackedText::new(&a.texts)?),
+            _ => CaseArray::F64(a.data.clone()),
         })
     }
 
-    fn view<'a>(&'a self, a: &FnArray) -> Result<ArrayRef<'a>, Error> {
+    fn view<'a>(&'a self, a: &'a FnArray) -> Result<ArrayRef<'a>, Error> {
         // the case's extents (rank 0 .. 8), else its rows x cols view. One named array, sliced: a temporary in an `if`
         // branch outlives the `let` only from Rust 1.79 (rust-version is 1.77)
         let extents = [a.rows, a.cols];
-        let shape = if !a.shape.is_empty() {
-            a.shape
+        let shape: &[usize] = if !a.shape.is_empty() {
+            &a.shape
         } else if a.cols == 0 {
             &extents[..1]
         } else {
@@ -527,11 +1256,11 @@ impl CaseArray {
 
 /// The function called with the case's arrays and values (plus `extra`, a keyword or the refused value).
 fn call_case(path: &str, case: Option<&FnCase>, extra: Option<(&str, Value)>) -> Result<Outputs, Error> {
-    let arrays = case.map_or(&[][..], |c| c.arrays);
+    let arrays = case.map_or(&[][..], |c| &c.arrays[..]);
     let owned: Vec<CaseArray> = arrays.iter().map(CaseArray::of).collect::<Result<_, Error>>()?;
-    let views = arrays.iter().zip(&owned).map(|(a, o)| Ok((a.key, o.view(a)?))).collect::<Result<Vec<_>, Error>>()?;
+    let views = arrays.iter().zip(&owned).map(|(a, o)| Ok((a.key.as_str(), o.view(a)?))).collect::<Result<Vec<_>, Error>>()?;
     let mut values: Vec<(&str, Value)> =
-        case.map(|c| c.values.iter().map(|(k, v)| (*k, value(v))).collect()).unwrap_or_default();
+        case.map(|c| c.values.iter().map(|(k, v)| (k.as_str(), value(v))).collect()).unwrap_or_default();
     if let Some(extra) = extra {
         values.push(extra);
     }
@@ -624,6 +1353,36 @@ fn dtype_word(name: &str) -> Option<i64> {
     })
 }
 
+/// How many of the function's arrays the core describes as required (mojolearn_function_array's optional word 0).
+fn required_arrays(path: &str) -> Result<usize, String> {
+    use mojolearn_sys as sys;
+    let name = std::ffi::CString::new(path).map_err(|e| e.to_string())?;
+    let (mut id, mut n_params, mut n_arrays, mut n_outputs, mut devices, mut modes, mut flags) = (0i64, 0, 0, 0, 0, 0, 0);
+    // SAFETY: `name` is a live NUL-ended C string and every output pointer is a live local, for the call only
+    let found = unsafe { sys::mojolearn_function_find(name.as_ptr(), &mut id) };
+    // SAFETY: as above
+    let described = unsafe {
+        sys::mojolearn_function_describe(id, &mut n_params, &mut n_arrays, &mut n_outputs, &mut devices, &mut modes, &mut flags)
+    };
+    if found != 0 || described != 0 {
+        return Err(format!("{path}: the core does not describe it"));
+    }
+    let mut buf: Vec<std::os::raw::c_char> = vec![0; 1024];
+    let mut n = 0;
+    for k in 0..n_arrays {
+        let (mut dtypes, mut rank, mut optional) = (0i64, 0i64, 0i64);
+        // SAFETY: `buf` holds 1024 bytes, its length passed as the cap; the outputs are live locals
+        let rc = unsafe { sys::mojolearn_function_array(id, k, buf.as_mut_ptr(), 1024, &mut dtypes, &mut rank, &mut optional) };
+        if rc != 0 {
+            return Err(format!("{path}: array {k} is not described"));
+        }
+        if optional == 0 {
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
 /// tolerance 0 is the same bits (NaN where NaN is expected); else within the tolerance.
 fn close(got: f64, want: f64, tolerance: f64) -> bool {
     if want.is_nan() {
@@ -638,18 +1397,18 @@ fn close(got: f64, want: f64, tolerance: f64) -> bool {
 
 #[test]
 fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
-    // capi/tests/function_conformance.json, its cases INLINE (lane P3-W1B): each case's values and arrays, then its
-    // expected outputs (tolerance 0: the same bits) or its exact refusal; the same call twice gives the same outputs;
-    // the schema's refusal and the unknown keyword in the function's words, with the first case's arrays where the
-    // function requires arrays (a function with required arrays and no case owes one: owes_case, its C smoke covers it)
-    report(each(FUNCTION_CASES, |f, failures| {
+    // each case's values and arrays, then its expected outputs (tolerance 0: the same bits) or its exact refusal; the
+    // same call twice gives the same outputs; the schema's refusal and the unknown keyword in the function's words,
+    // with the first case's arrays where the function requires arrays (a function with required arrays and no case
+    // owes one: owes_case, its C smoke covers it)
+    report(each(&cases().functions, |f, failures| {
         if f.skip.is_some() {
             return;
         }
         for (k, case) in f.cases.iter().enumerate() {
             let what = format!("{} case {k} ({})", f.path, case.source);
-            let got = call_case(f.path, Some(case), None);
-            if let Some(text) = case.refusal {
+            let got = call_case(&f.path, Some(case), None);
+            if let Some(text) = &case.refusal {
                 expect_refused(failures, &what, got.map(|_| ()), text);
                 continue;
             }
@@ -660,8 +1419,8 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                     continue;
                 }
             };
-            for x in case.expect {
-                match out.get(x.name) {
+            for x in &case.expect {
+                match out.get(&x.name) {
                     None => failures.push(format!("{what}: no output {}", x.name)),
                     // ABI 11 (THE ONE LIST row 5): a TEXT field compared exactly, as the C smoke compares it (its
                     // first value, up to its NUL)
@@ -671,24 +1430,24 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                             FunctionOutput::Text(t) => Some(t.as_str()),
                             _ => None,
                         };
-                        if got != x.text {
+                        if got != x.text.as_deref() {
                             failures.push(format!("{what}: {} is {o:?}, expected the text {:?}", x.name, x.text));
                         }
                     }
                     Some(o) => {
-                        if let (Some(want), FunctionOutput::Array(a)) = (x.dtype, o) {
+                        if let (Some(want), FunctionOutput::Array(a)) = (&x.dtype, o) {
                             if dtype_word(want) != Some(a.dtype()) {
                                 failures.push(format!("{what}: {} has dtype {}, expected {want}", x.name, a.dtype()));
                             }
                         }
-                        if let (Some(want), FunctionOutput::Array(a)) = (x.shape, o) {
-                            if a.shape() != want {
+                        if let (Some(want), FunctionOutput::Array(a)) = (&x.shape, o) {
+                            if a.shape() != &want[..] {
                                 failures.push(format!("{what}: {} has shape {:?}, expected {want:?}", x.name, a.shape()));
                             }
                         }
                         let got = numbers(o);
                         let ok = got.len() == x.values.len()
-                            && got.iter().zip(x.values).all(|(&g, &w)| close(g, w, x.tolerance));
+                            && got.iter().zip(&x.values).all(|(&g, &w)| close(g, w, x.tolerance));
                         if !ok {
                             failures.push(format!("{what}: {} is {got:?}, expected {:?} (tolerance {})", x.name, x.values, x.tolerance));
                         }
@@ -696,28 +1455,95 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                 }
             }
             if f.twice {
-                match call_case(f.path, Some(case), None) {
+                match call_case(&f.path, Some(case), None) {
                     Ok(again) if same_bits(&again, &out) => {}
                     other => failures.push(format!("{what}: the same call twice gave {other:?}")),
                 }
             }
         }
         let first = f.cases.first();
-        if f.required_arrays > 0 && first.is_none() {
-            return; // owes_case: no arrays to call it with
+        if first.is_none() {
+            match required_arrays(&f.path) {
+                Ok(0) => {}
+                Ok(_) => return, // owes_case: no arrays to call it with
+                Err(e) => {
+                    failures.push(e);
+                    return;
+                }
+            }
         }
-        let got = call_case(f.path, first, Some(("bogus", Value::Bool(true)))).map(|_| ());
-        expect_refused(failures, &format!("{} bogus=True", f.path), got, f.unknown_keyword);
+        let got = call_case(&f.path, first, Some(("bogus", Value::Bool(true)))).map(|_| ());
+        expect_refused(failures, &format!("{} bogus=True", f.path), got, &f.unknown_keyword);
         if let Some(r) = &f.refusal {
-            let got = call_case(f.path, first, Some((r.param, value(&r.value)))).map(|_| ());
-            expect_refused(failures, &format!("{} {}={:?}", f.path, r.param, r.value), got, r.text);
+            let got = call_case(&f.path, first, Some((r.param.as_str(), value(&r.value)))).map(|_| ());
+            expect_refused(failures, &format!("{} {}={:?}", f.path, r.param, r.value), got, &r.text);
         }
     }));
 }
 
-/// Lane adapter-split-key: a fit on rows x outputs labels answers a split method's per-output form
-/// (split_by_attribute) as one (n, k_j) view per output, k_j the core's counts; one output gives one part, the whole.
+/// A fit on rows x outputs labels answers a list-form method's per-output form as one (n, k_j) part per output, k_j the
+/// core's counts; the one-array form refuses that fit; one output gives one part, the whole. Each through the
+/// generated `<method>_outputs` (the registry's SPLITS).
 #[test]
 fn a_split_method_answers_one_view_per_output() {
-    report(cases::split_cases());
+    let mut failures = Vec::new();
+    for s in &cases().splits {
+        let (est, method) = (s.get("estimator").str_or(""), s.get("method").str_or(""));
+        let what = format!("{est}.{method}");
+        let Some(call) = registry::SPLITS.iter().find(|c| c.estimator == est && c.method == method) else {
+            println!("LEFT: {what}: no Rust per-output form");
+            continue;
+        };
+        let (rows, cols, t) = (s.get("rows").usize(), s.get("cols").usize(), s.get("outputs").usize());
+        let (Some(x), Some(y), Some(counts)) = (
+            numbers_of(s.get("x"), false),
+            numbers_of(s.get("y"), false),
+            s.get("counts").items().iter().map(|c| c.int().and_then(|c| usize::try_from(c).ok())).collect::<Option<Vec<_>>>(),
+        ) else {
+            failures.push(format!("{what}: the S record's x, y or counts are no numbers"));
+            continue;
+        };
+        if t == 0 || x.len() != rows * cols || y.len() != rows * t || counts.len() != t {
+            failures.push(format!("{what}: the S record's x, y and counts do not match its rows, cols and outputs"));
+            continue;
+        }
+        let first: Vec<f64> = (0..rows).map(|i| y[i * t]).collect();
+        let run = || -> mojolearn::Result<Vec<String>> {
+            let mut bad = Vec::new();
+            let xv = MatrixView::new(&x, rows, cols)?;
+            // a META's case is made from its nested base, handed over by reference (the core clones it)
+            let nested = s.get("nested");
+            let base = match nested.get("estimator").text() {
+                Some(name) => Some(Estimator::new(name, &Params::new())?),
+                None => None,
+            };
+            let params: Vec<(&str, Value)> =
+                base.iter().map(|b| (nested.get("param").str_or(""), Value::from(b))).collect();
+            let (parts, refused) = (call.call)(&params, xv, MatrixView::new(&y, rows, t)?)?;
+            if !refused {
+                bad.push(format!("{what}: the one-array form answered a fit of several outputs"));
+            }
+            if parts.len() != counts.len() {
+                bad.push(format!("{what}: {} parts, want {}", parts.len(), counts.len()));
+            }
+            for (j, (r, c)) in parts.iter().enumerate() {
+                if *r != rows || Some(c) != counts.get(j) {
+                    bad.push(format!("{what}: part {j} is {r} x {c}"));
+                }
+            }
+            if !s.has("whole") || s.get("whole").truthy() {
+                let (whole, _) = (call.call)(&[], xv, MatrixView::new(&first, rows, 1)?)?;
+                if whole.len() != 1 || whole[0] != (rows, counts[0]) {
+                    bad.push(format!("{what}: one output gives {} parts", whole.len()));
+                }
+            }
+            // (else a META fits a 2-D label matrix only: no one-output answer)
+            Ok(bad)
+        };
+        match run() {
+            Ok(bad) => failures.extend(bad),
+            Err(e) => failures.push(format!("{what}: {e}")),
+        }
+    }
+    report(failures);
 }

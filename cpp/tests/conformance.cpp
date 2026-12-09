@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// Replays the language-neutral conformance cases (capi/tests/conformance.json, as C++ data in the generated
-// conformance_generated.hpp), as r/mojolearn/tests/testthat/test-conformance.R replays them for R:
+// Replays the language-neutral conformance cases from THE ONE SHARED CASE FILE, src/capi/tests/conformance.cases
+// (tools/ops/conformance_cases.py writes it; $MOJOLEARN_CASES names another copy, the sabotage arm's), read through
+// src/capi/tests/conformance_reader.h (lane thin2-g1, adapters-dedup-PLAN.md Layer 3), as
+// r/mojolearn/tests/testthat/test-conformance.R replays them for R:
 //   - every offered method's words in the generated classes are the core's (mojolearn_estimator_method);
 //   - every served estimator constructs with its defaults (and its case's construct values), and one invalid value per
 //     estimator is refused with the core's exact text at the stage Python refuses it (construct: the constructor;
@@ -10,31 +12,55 @@
 //     TEXT labels are encoded by the core in code-point order (classes_text()), predicted back as the texts and scored
 //     as texts; a target axis; the column, the device and numeric_mode by the library's rule, the fitted digest;
 //   - an estimator the C path does not serve yet is refused by name;
-//   - every served function's inline cases (capi/tests/function_conformance.json): the outputs by name to their
-//     tolerance (0: the same bits), the refusal texts, the unknown keyword, the same call twice.
+//   - every served function's inline cases: the outputs by name to their tolerance (0: the same bits), the refusal
+//     texts, the unknown keyword, the same call twice;
+//   - a list-form method's per-output cut (the S records), through the generated `<method>_outputs`.
+// What the case file does not hold and only the generated C++ knows (the classes offered with a fit, each offered
+// method's words, the functions offered, the per-output calls) is the template's REGISTRY, tests/registry_generated.hpp
+// (test-only). What the core answers (a fit's inputs: its y kind and rank-3 X; whether score / intercept_ exist; a
+// function's required arrays) is read from the core here. (Deleted: conformance_generated.hpp, the cases as C++ data.)
 //
-//     mojolearn_cpp_conformance [shard count]      runs the cases whose index % count == shard (default: all)
+//     mojolearn_cpp_conformance [shard count]      runs the records whose index % count == shard (default: all)
 //
-// PARALLEL PLAN (AGENTS.md, hard rule of 2026-11-07): the cases are independent units; ctest runs one process per
+// PARALLEL PLAN (AGENTS.md, hard rule of 2026-11-07): the records are independent units; ctest runs one process per
 // shard, as many shards as the host has cores (cpp/CMakeLists.txt MOJOLEARN_CPP_TEST_SHARDS). Processes, not threads:
-// the C library lets a family without MOJOLEARN_GIL_FREE run one operation at a time per process.
+// the C library lets a family without MOJOLEARN_GIL_FREE run one operation at a time per process. The case file is read
+// once per process (one pass, seconds), then each shard replays its records.
+#include <cctype>
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
+#include <fstream>
 #include <limits>
 #include <memory>
 #include <string>
+#include <type_traits>
+#include <utility>
+#include <variant>
 #include <vector>
 
 #include "check.hpp"
-#include "conformance_generated.hpp"
 #include "mojolearn/estimators.hpp"
+#include "registry_generated.hpp"
 
-using conformance::Case;
-using conformance::FitY;
-using conformance::Served;
+// the shared C reader (header-only, static functions: those this runner does not call are not warned about)
+#if defined(__GNUC__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wunused-function"
+#endif
+#include "tests/conformance_reader.h"
+#if defined(__GNUC__)
+#pragma GCC diagnostic pop
+#endif
+
+#ifndef MOJOLEARN_CASES_FILE
+#define MOJOLEARN_CASES_FILE "src/capi/tests/conformance.cases"
+#endif
+
 using mojolearn::Estimator;
 using mojolearn::Input;
 using mojolearn::Keywords;
@@ -42,10 +68,515 @@ using mojolearn::Value;
 
 namespace {
 
-Input case_x(const Case &c) { return Input(c.fixture->x, c.fixture->rows, c.fixture->cols); }
+// ---- the case file ----------------------------------------------------------------------------------------------------
+
+/// One JSON value of a record (a node of conformance_reader.h's arena).
+struct Node {
+    const cr_record *r = nullptr;
+    std::int64_t i = -1;
+
+    char kind() const { return i < 0 ? 'n' : r->nodes[i].kind; }
+    bool null() const { return kind() == 'n'; }
+    /// An object's entry by key, or null (Python's dict.get).
+    Node get(const char *key) const { return Node{r, i < 0 ? -1 : cr_get(r, i, key)}; }
+    bool has(const char *key) const { return i >= 0 && cr_get(r, i, key) >= 0; }
+    /// An array's items, an object's values (each with its key), in the file's order.
+    std::vector<Node> items() const {
+        std::vector<Node> out;
+        if (kind() != 'a' && kind() != 'o') return out;
+        std::int64_t at = r->nodes[i].first;
+        for (std::int64_t k = 0; k < r->nodes[i].count; ++k) {  // small-loop(one container's items)
+            out.push_back(Node{r, at});
+            at = r->nodes[at].next;
+        }
+        return out;
+    }
+    std::string key() const { return i >= 0 && r->nodes[i].key != nullptr ? r->nodes[i].key : ""; }
+    std::string text() const {
+        const char *s = cr_str(r, i);
+        return s != nullptr ? s : "";
+    }
+    bool is_number() const { return kind() == 'i' || kind() == 'd'; }
+    /// A number's value (an int's too; true 1), 0 otherwise.
+    double number() const {
+        switch (kind()) {
+        case 'i': return static_cast<double>(r->nodes[i].integer);
+        case 'd': return r->nodes[i].number;
+        case 't': return 1.0;
+        default: return 0.0;
+        }
+    }
+    std::int64_t integer() const { return cr_int(r, i); }
+    /// Python's truth of the value.
+    bool truthy() const {
+        switch (kind()) {
+        case 't': return true;
+        case 'i': return r->nodes[i].integer != 0;
+        case 'd': return r->nodes[i].number != 0.0;
+        case 's': return r->nodes[i].count > 0;
+        case 'a':
+        case 'o': return r->nodes[i].count > 0;
+        default: return false;
+        }
+    }
+};
+
+struct CaseFile {
+    std::deque<cr_record> records;  // (a deque: a record's address never moves, its Nodes point at it)
+    std::vector<Node> fixtures, members, splits, verify, functions;
+    std::int64_t schema_hash = 0;
+    std::string error;
+
+    CaseFile() = default;
+    CaseFile(const CaseFile &) = delete;
+    CaseFile &operator=(const CaseFile &) = delete;
+    ~CaseFile() {
+        for (cr_record &r : records) cr_free(&r);
+    }
+};
+
+const char *case_file_path() {
+    const char *given = std::getenv("MOJOLEARN_CASES");
+    return given != nullptr && *given != '\0' ? given : MOJOLEARN_CASES_FILE;
+}
+
+/// Reads the case file once: every record by its kind, the header's counts checked (a file replayed short fails).
+bool load(CaseFile &cases) {
+    cr_file f;
+    if (!cr_open(&f, MOJOLEARN_CASES_FILE)) {
+        cases.error = std::string("cannot open the case file ") + case_file_path();
+        return false;
+    }
+    cr_record r;
+    while (cr_next(&f, &r)) {
+        cases.records.push_back(r);  // the deque owns the record now (freed once, by ~CaseFile)
+        const cr_record *held = &cases.records.back();
+        const Node root{held, held->root};
+        switch (held->kind) {
+        case 'F': cases.fixtures.push_back(root); break;
+        case 'E': cases.members.push_back(root); break;
+        case 'S': cases.splits.push_back(root); break;
+        case 'V': cases.verify.push_back(root); break;
+        case 'X': cases.functions.push_back(root); break;
+        default: cases.error = std::string("a record of kind ") + held->kind; break;
+        }
+    }
+    const std::pair<char, std::size_t> kinds[] = {{'F', cases.fixtures.size()}, {'E', cases.members.size()},
+                                                  {'S', cases.splits.size()}, {'V', cases.verify.size()},
+                                                  {'X', cases.functions.size()}};
+    for (const auto &k : kinds) {
+        if (cr_count(&f, k.first) != static_cast<std::int64_t>(k.second)) {
+            cases.error = std::string("the header counts ") + std::to_string(cr_count(&f, k.first)) + " " + k.first +
+                          " records, the file holds " + std::to_string(k.second);
+        }
+    }
+    cr_close(&f);
+    // the header's "# schema_hash <n> function_schema_hash <n>" (the reader keeps only the counts)
+    std::ifstream in(case_file_path());
+    std::string line;
+    while (std::getline(in, line) && !line.empty() && line[0] == '#') {
+        const std::string word = "# schema_hash ";
+        if (line.compare(0, word.size(), word) == 0) {
+            cases.schema_hash = std::strtoll(line.c_str() + word.size(), nullptr, 10);
+        }
+    }
+    if (cases.fixtures.size() != 1) cases.error = "the case file holds no single fixture record";
+    return cases.error.empty();
+}
+
+/// What the runner leaves out, with its reason (a skip is never silent): printed, never counted as a pass or a failure.
+void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
+
+// ---- values (a value read AS ITS KIND first: plan.stated_value) -------------------------------------------------------
+
+bool stated_int(const Node &v, std::int64_t &out) {
+    if (v.kind() == 'i') {
+        out = v.integer();
+        return true;
+    }
+    if (v.kind() == 'd' && std::isfinite(v.number()) && v.number() == std::trunc(v.number())) {
+        out = static_cast<std::int64_t>(v.number());
+        return true;
+    }
+    if (v.kind() == 's') {
+        const std::string t = v.text();
+        char *end = nullptr;
+        const long long n = std::strtoll(t.c_str(), &end, 10);
+        if (!t.empty() && end != nullptr && *end == '\0') {
+            out = static_cast<std::int64_t>(n);
+            return true;
+        }
+    }
+    return false;
+}
+
+/// A number, or the words inf / -inf / nan (the function cases' spelling).
+bool stated_float(const Node &v, double &out) {
+    if (v.is_number()) {
+        out = v.number();
+        return true;
+    }
+    if (v.kind() != 's') return false;
+    std::string w = v.text();
+    for (char &ch : w) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+    if (w == "inf" || w == "+inf") {
+        out = std::numeric_limits<double>::infinity();
+    } else if (w == "-inf") {
+        out = -std::numeric_limits<double>::infinity();
+    } else if (w == "nan") {
+        out = std::numeric_limits<double>::quiet_NaN();
+    } else {
+        char *end = nullptr;
+        out = std::strtod(w.c_str(), &end);
+        return !w.empty() && end != nullptr && *end == '\0';
+    }
+    return true;
+}
+
+bool stated_bool(const Node &v, bool &out) {
+    if (v.kind() == 't' || v.kind() == 'f') {
+        out = v.kind() == 't';
+        return true;
+    }
+    if (v.is_number() && (v.number() == 0.0 || v.number() == 1.0)) {
+        out = v.number() == 1.0;
+        return true;
+    }
+    if (v.kind() == 's') {
+        const std::string w = v.text();
+        if (w == "true" || w == "True" || w == "1" || w == "yes") {
+            out = true;
+            return true;
+        }
+        if (w == "false" || w == "False" || w == "0" || w == "no") {
+            out = false;
+            return true;
+        }
+    }
+    return false;
+}
+
+/// A construct / fit keyword / refusal value (kind, value, cols) as the Value the call passes; false (with `why`) for a
+/// value of no C++ form (the caller makes it a LEFT reason).
+bool case_value(const std::string &kind, const Node &v, std::int64_t cols, Value &out, std::string &why) {
+    why = "the stated value of kind " + kind + " has no C++ form";
+    if (kind == "None") {
+        out = Value();
+        return true;
+    }
+    if (kind == "int") {
+        std::int64_t n = 0;
+        if (!stated_int(v, n)) return false;
+        out = Value(n);
+        return true;
+    }
+    if (kind == "float") {
+        double d = 0.0;
+        if (!stated_float(v, d)) return false;
+        out = Value(d);
+        return true;
+    }
+    if (kind == "bool") {
+        bool b = false;
+        if (!stated_bool(v, b)) return false;
+        out = Value(b);
+        return true;
+    }
+    if (kind == "str") {
+        if (v.kind() != 's') return false;
+        out = Value(v.text());
+        return true;
+    }
+    if (kind == "numbers") {
+        std::vector<double> d;
+        for (const Node &x : v.items()) {
+            if (!x.is_number()) return false;
+            d.push_back(x.number());
+        }
+        if (v.kind() != 'a') return false;
+        out = Value::numbers(std::move(d));
+        return true;
+    }
+    if (kind == "array") {
+        if (v.kind() != 'a') return false;
+        const std::vector<Node> rows = v.items();
+        bool nested = !rows.empty();
+        for (const Node &row : rows) nested = nested && row.kind() == 'a';
+        std::vector<double> flat;
+        if (!nested) {
+            if (cols != 0) {
+                why = "a flat array value with " + std::to_string(cols) + " columns stated";
+                return false;
+            }
+            for (const Node &x : rows) {
+                if (!x.is_number()) return false;
+                flat.push_back(x.number());
+            }
+            out = Value::array(std::move(flat), 0);
+            return true;
+        }
+        const std::size_t width = rows[0].items().size();
+        for (const Node &row : rows) {
+            const std::vector<Node> xs = row.items();
+            if (xs.size() != width) {
+                why = "an array value that is no matrix of numbers";
+                return false;
+            }
+            for (const Node &x : xs) {
+                if (!x.is_number()) {
+                    why = "an array value that is no matrix of numbers";
+                    return false;
+                }
+                flat.push_back(x.number());
+            }
+        }
+        out = Value::array(std::move(flat), cols != 0 ? cols : static_cast<std::int64_t>(width));
+        return true;
+    }
+    return false;
+}
+
+/// A {param, kind, value, cols} list as Keywords; false (with `why`) when one has no C++ form.
+bool keywords_of(const Node &list, Keywords &out, std::string &why) {
+    static const char *const kinds[] = {"int", "float", "bool", "str", "None", "numbers", "array"};
+    for (const Node &item : list.items()) {
+        const std::string kind = item.get("kind").text(), param = item.get("param").text();
+        bool known = false;
+        for (const char *k : kinds) known = known || kind == k;
+        if (!known) {
+            why = param + " has kind " + kind + ", which the C++ replay does not pass";
+            return false;
+        }
+        Value v;
+        if (!case_value(kind, item.get("value"), item.get("cols").integer(), v, why)) {
+            why = param + ": " + why;
+            return false;
+        }
+        out.set(param, v);
+    }
+    return true;
+}
+
+// ---- the fixtures (the F record) --------------------------------------------------------------------------------------
+
+struct Fixture {
+    std::string name;
+    std::int64_t rows = 0;
+    std::int64_t cols = 0;
+    std::vector<double> x;
+    std::vector<double> y;
+    std::vector<std::int32_t> y_codes;
+};
+
+std::vector<Fixture> fixtures_of(const Node &record) {
+    std::vector<Fixture> out;
+    for (const Node &fx : record.items()) {
+        // a fixture the C++ Fixture cannot hold (no rows / cols, a non-numeric x, y or y_codes) is LEFT with its reason;
+        // the cases naming it are LEFT too
+        Fixture f;
+        f.name = fx.key();
+        bool held = fx.get("rows").is_number() && fx.get("cols").is_number();
+        f.rows = fx.get("rows").integer();
+        f.cols = fx.get("cols").integer();
+        for (const Node &v : fx.get("x").items()) {
+            held = held && v.is_number();
+            f.x.push_back(v.number());
+        }
+        for (const Node &v : fx.get("y").items()) {
+            held = held && v.is_number();
+            f.y.push_back(v.number());
+        }
+        for (const Node &v : fx.get("y_codes").items()) {
+            held = held && v.is_number();
+            f.y_codes.push_back(static_cast<std::int32_t>(v.integer()));
+        }
+        if (!held) {
+            note("fixture " + f.name + ": the C++ Fixture cannot hold it (no rows / cols, or values that are no numbers)");
+            continue;
+        }
+        out.push_back(std::move(f));
+    }
+    return out;
+}
+
+// ---- the member cases (the E records) ---------------------------------------------------------------------------------
+
+enum class FitY { none, targets, labels };
+enum class Served { served, absent, pending };
+enum class FitForm { xy, y_only, label_counts };
+
+/// A device or mode case: the parameter, its stage, the value given and the refusal text expected.
+struct ColumnCase {
+    std::string param;
+    std::string stage;
+    std::string value;
+    std::string text;
+};
+
+struct Case {
+    std::string estimator;
+    const Fixture *fixture = nullptr;
+    Keywords construct;
+    bool has_refusal = false;
+    std::string param;
+    Value value;
+    std::string stage;
+    std::string text;
+    std::string unknown_keyword;
+    bool labels = false;
+    std::int64_t targets = 0;
+    bool digest = false;
+    FitY fit_y = FitY::none;
+    Served score = Served::absent;
+    Served intercept = Served::absent;
+    bool has_device = false;
+    ColumnCase device_on_cpu;
+    ColumnCase device_on_gpu;
+    bool has_mode = false;
+    ColumnCase mode_on_fast;
+    FitForm fit_form = FitForm::xy;
+    bool gpu_only = false;  // its fit is refused on a CPU library (needs a GPU)
+    bool x3 = false;        // its fit takes X of rank 3: the fixture as n x cols x 1
+    Keywords fit_keywords;  // passed on every fit of the case
+};
+
+ColumnCase column_case(const Node &entry, const char *side) {
+    const Node s = entry.get(side);
+    const Node v = s.get("value");
+    return ColumnCase{entry.get("param").text(), entry.get("stage").text(),
+                      v.kind() == 's' ? v.text() : (v.kind() == 't' ? "True" : v.kind() == 'f' ? "False" : ""),
+                      s.get("text").text()};
+}
+
+/// Is `name` offered by estimators.hpp with a fit (the registry)?
+bool fits_in_cpp(const std::string &name) {
+    for (const char *n : registry::fits) {  // small-loop(the registry's class names, once per case)
+        if (name == n) return true;
+    }
+    return false;
+}
+
+/// The core's answer for a method / attribute of a class: present (served), absent (Python's AttributeError words) or
+/// another refusal (pending: the core names why).
+Served method_served(const std::string &est, const char *method) {
+    try {
+        (void)mojolearn::detail::method_of(est.c_str(), method);
+        return Served::served;
+    } catch (const mojolearn::Error &e) {
+        return e.kind() == "AttributeError" ? Served::absent : Served::pending;
+    }
+}
+
+Served attribute_served(const std::string &est, const char *attribute) {
+    try {
+        mojolearn::detail::check(mojolearn_estimator_attribute_info(est.c_str(), attribute, 0, nullptr, 0, nullptr,
+                                                                    nullptr, nullptr),
+                                 "estimator_attribute_info");
+        return Served::served;
+    } catch (const mojolearn::Error &e) {
+        return e.kind() == "AttributeError" ? Served::absent : Served::pending;
+    }
+}
+
+/// The case of E record `e`, or false with the reason it is left (noted by the caller). Only the facts the core
+/// answers are read from it (the fit's inputs; score / intercept_), at the case's own turn.
+bool member_case(const Node &e, const std::vector<Fixture> &fixtures, Case &c, std::string &left) {
+    c.estimator = e.get("name").text();
+    const std::string &name = c.estimator;
+    if (!fits_in_cpp(name)) {
+        left = name + ": not offered with a fit by the C++ adapter (estimators.hpp lists why)";
+        return false;
+    }
+    const std::string fixture = e.has("fixture") ? e.get("fixture").text() : "shared";
+    for (const Fixture &f : fixtures) {
+        if (f.name == fixture) c.fixture = &f;
+    }
+    if (c.fixture == nullptr) {
+        left = name + ": its fixture " + fixture + " is not one the C++ Fixture holds";
+        return false;
+    }
+    std::string why;
+    if (!keywords_of(e.get("construct"), c.construct, why)) {
+        left = name + ": a construct value: " + why;
+        return false;
+    }
+    if (!keywords_of(e.get("fit_keywords"), c.fit_keywords, why)) {
+        left = name + ": a fit keyword: " + why;
+        return false;
+    }
+    if (e.get("before_fit").truthy()) {
+        // an X-less PARTIAL_FIT before the fit: no C++ form passes it (mojolearn_member_call_named refuses PARTIAL_FIT
+        // and the generic Estimator has no X-less partial fit), and a replay without it would fit another model
+        left = name + ": its before_fit (an X-less partial fit first), which the C++ Estimator cannot call";
+        return false;
+    }
+    mojolearn::detail::Method fit{};
+    try {
+        fit = mojolearn::detail::method_of(name.c_str(), "fit");
+    } catch (const mojolearn::Error &err) {
+        left = name + ": the core describes no fit: " + err.what();
+        return false;
+    }
+    // the fit's form: its number (0 xy, 1 y_only, 2 label_counts, 3 y_column, 4 y_pairs) or its word; a fit that takes
+    // no X (a forecaster's fit(y)) is y_only whatever the record says (capi_smoke.c `case_fit_of` reads NO_X the same way)
+    const Node form = e.get("fit_form");
+    static const char *const numbered[] = {"xy", "y_only", "label_counts", "y_column", "y_pairs"};
+    std::string word = form.kind() == 's' ? form.text() : "xy";
+    if (form.kind() == 'i') {
+        word = form.integer() >= 0 && form.integer() < 5 ? numbered[form.integer()] : std::to_string(form.integer());
+    }
+    if ((fit.inputs & MOJOLEARN_INPUT_X) == 0 && word != "y_column" && word != "y_pairs") word = "y_only";
+    if (word == "xy") {
+        c.fit_form = FitForm::xy;
+    } else if (word == "y_only") {
+        c.fit_form = FitForm::y_only;
+    } else if (word == "label_counts") {
+        c.fit_form = FitForm::label_counts;
+    } else {
+        left = name + ": fit_form " + word + " has no replay in cpp/tests/conformance.cpp";
+        return false;
+    }
+    // the fit's y as the core describes it: class codes (a classifier), targets, or none
+    c.fit_y = (fit.inputs & MOJOLEARN_INPUT_Y) == 0
+                  ? FitY::none
+                  : ((fit.inputs & MOJOLEARN_INPUT_Y_CODES) != 0 ? FitY::labels : FitY::targets);
+    c.x3 = (fit.inputs & MOJOLEARN_INPUT_X3) != 0;
+    const Node r = e.get("refusal");
+    if (!r.null()) {
+        if (case_value(r.get("kind").text(), r.get("value"), 0, c.value, why)) {
+            c.has_refusal = true;
+            c.param = r.get("param").text();
+            c.stage = r.get("stage").text();
+            c.text = r.get("text").text();
+        } else {
+            note(name + ": its refusal case: " + why);
+        }
+    }
+    c.unknown_keyword = e.get("unknown_keyword").text();
+    c.labels = e.get("labels").truthy();
+    c.targets = e.get("targets").integer();
+    c.digest = e.get("digest").truthy();
+    c.gpu_only = e.get("gpu_only").truthy();
+    const Node device = e.get("device");
+    if (device.truthy()) {
+        c.has_device = true;
+        c.device_on_cpu = column_case(device, "on_cpu");
+        c.device_on_gpu = column_case(device, "on_gpu");
+    }
+    const Node mode = e.get("mode");
+    if (mode.truthy()) {
+        c.has_mode = true;
+        c.mode_on_fast = column_case(mode, "on_fast");
+    }
+    c.score = method_served(name, "score");
+    c.intercept = attribute_served(name, "intercept_");
+    return true;
+}
+
+Input case_x(const Case &c) { return Input(c.fixture->x.data(), c.fixture->rows, c.fixture->cols); }
 
 /// The case's construct values with `param` set to `value` (the case's own value replaced, never repeated).
-Keywords with(const Case &c, const char *param, const Value &value) {
+Keywords with(const Case &c, const std::string &param, const Value &value) {
     Keywords k;
     for (const auto &item : c.construct.items()) {
         if (item.first != param) k.set(item.first, item.second);
@@ -64,39 +595,38 @@ const std::vector<float> &ones_of(const Case &c) {
 
 /// The fit of a case: a classifier's y is the fixture's class codes 0 .. classes-1 given as NUMERIC int32 labels (the
 /// core encodes them: the same classes, in the same order), a regressor's y the fixture's targets, else no y. The fit's
-/// form (lane A3-CPP, the case's fit_form): y only (no X: a label transformer's labels; a forecaster's series, one row
-/// of targets as capi_smoke.c passes it), or the label counts of a column of ones.
+/// form: y only (no X: a label transformer's labels; a forecaster's series, one row of targets as capi_smoke.c passes
+/// it), or the label counts of a column of ones.
 void fit_case(Estimator &m, const Case &c, const Keywords &extra = Keywords()) {
-    // the case's fit_keywords on EVERY fit (capi_smoke.c's FK values; lane AUDIT-W2-GEN), then the call's own
+    // the case's fit_keywords on EVERY fit (capi_smoke.c's FK values), then the call's own
     Keywords keywords = c.fit_keywords;
     for (const auto &item : extra.items()) keywords.set(item.first, item.second);
+    const Fixture &fx = *c.fixture;
     Input X = case_x(c);
     if (c.x3) {
         // X of rank 3 (n x t x f): the fixture's rows x cols as n x cols x 1 (MOJOLEARN_X_STEPS(cols), as capi_smoke.c)
-        X = Input(c.fixture->x, {c.fixture->rows, c.fixture->cols, 1});
+        X = Input(fx.x.data(), {fx.rows, fx.cols, 1});
     }
-    if (c.fit_form == conformance::FitForm::y_only) {
+    if (c.fit_form == FitForm::y_only) {
         X = Input();
-    } else if (c.fit_form == conformance::FitForm::label_counts) {
-        X = Input(ones_of(c).data(), c.fixture->rows, 1);
+    } else if (c.fit_form == FitForm::label_counts) {
+        X = Input(ones_of(c).data(), fx.rows, 1);
     }
+    const std::int64_t n_y = static_cast<std::int64_t>(fx.y.size());
     if (c.fit_y == FitY::labels) {
-        m.fit(X, Input(c.fixture->y_codes, {c.fixture->n_codes}), Input(), keywords);
-    } else if (c.fit_y == FitY::targets && c.fit_form == conformance::FitForm::y_only) {
-        m.fit(X, Input(c.fixture->y, 1, c.fixture->n_y), Input(), keywords);
+        m.fit(X, Input(fx.y_codes.data(), {static_cast<std::int64_t>(fx.y_codes.size())}), Input(), keywords);
+    } else if (c.fit_y == FitY::targets && c.fit_form == FitForm::y_only) {
+        m.fit(X, Input(fx.y.data(), 1, n_y), Input(), keywords);
     } else if (c.fit_y == FitY::targets) {
-        m.fit(X, Input(c.fixture->y, {c.fixture->n_y}), Input(), keywords);
+        m.fit(X, Input(fx.y.data(), {n_y}), Input(), keywords);
     } else {
         m.fit(X, Input(), Input(), keywords);
     }
 }
 
-/// What the runner leaves out, with its reason (a skip is never silent): printed, never counted as a pass or a failure.
-void note(const std::string &left) { std::printf("LEFT: %s\n", left.c_str()); }
-
 void method_words(std::size_t shard, std::size_t count) {
-    for (std::size_t k = shard; k < conformance::methods.size(); k += count) {
-        const conformance::MethodRow &row = conformance::methods[k];
+    for (std::size_t k = shard; k < registry::methods.size(); k += count) {
+        const registry::MethodRow &row = registry::methods[k];
         const std::string what = std::string(row.estimator) + "." + row.method;
         std::int64_t op = 0, fit_output = 0, inputs = 0, output = 0, dtype = 0, role = 0, query = -1, rank = 0;
         const std::int64_t rc = mojolearn_estimator_method(row.estimator, row.method, 0, nullptr, 0, nullptr, &op,
@@ -132,6 +662,7 @@ void method_words(std::size_t shard, std::size_t count) {
 void one_case(const Case &c, const mojolearn::Column &col) {
     const std::string est = c.estimator;
     const Input X = case_x(c);
+    const Fixture &fx = *c.fixture;
 
     // every estimator constructs with its defaults
     check::expect_ok(__LINE__, [&] { Estimator m(est, c.construct); }, est + ": construct with defaults");
@@ -153,7 +684,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
         note(est + ": GPU-only; its fit cases need a GPU library");
         return;
     }
-    const bool xy = c.fit_form == conformance::FitForm::xy && !c.x3;
+    const bool xy = c.fit_form == FitForm::xy && !c.x3;
     if (!xy && (c.labels || c.targets > 0)) {
         note(est + ": its labels / target-axis cases fit and predict a matrix X, which its fit form (y only, label "
                    "counts, or X of rank 3) does not take");
@@ -162,7 +693,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
     // one invalid value, refused at its stage with the core's text
     if (c.has_refusal) {
         const Keywords bad = with(c, c.param, c.value);
-        if (std::string(c.stage) == "construct") {
+        if (c.stage == "construct") {
             check::expect_error(__LINE__, [&] { Estimator m(est, bad); }, c.text, est + ": the construct refusal");
         } else {
             check::expect_error(
@@ -190,13 +721,13 @@ void one_case(const Case &c, const mojolearn::Column &col) {
             __LINE__,
             [&] {
                 std::vector<double> labels;
-                for (std::int64_t i = 0; i < c.fixture->n_codes; ++i) labels.push_back(10.0 * c.fixture->y_codes[i]);
+                for (std::int32_t code : fx.y_codes) labels.push_back(10.0 * code);
                 Estimator m(est, c.construct);
                 m.fit(X, labels, Input(), c.fit_keywords);
                 const mojolearn::Matrix<double> classes = m.attribute<double>("classes_");
                 CHECK(classes.size() == 2 && classes[0] == 0.0 && classes[1] == 10.0);
                 const mojolearn::Matrix<double> p = m.call<double>("predict", X);
-                CHECK(p.size() == c.fixture->rows);
+                CHECK(p.size() == fx.rows);
                 std::int64_t hits = 0;
                 bool only_labels = true;
                 for (std::int64_t i = 0; i < p.size(); ++i) {
@@ -222,15 +753,13 @@ void one_case(const Case &c, const mojolearn::Column &col) {
             __LINE__,
             [&] {
                 std::vector<std::string> labels;
-                for (std::int64_t i = 0; i < c.fixture->n_codes; ++i) {
-                    labels.push_back(c.fixture->y_codes[i] == 0 ? "beta" : "Alpha");
-                }
+                for (std::int32_t code : fx.y_codes) labels.push_back(code == 0 ? "beta" : "Alpha");
                 const mojolearn::TextLabels packed(labels);
                 Estimator m(est, c.construct);
                 m.fit(X, packed, Input(), c.fit_keywords);
                 CHECK(m.classes_text() == (std::vector<std::string>{"Alpha", "beta"}));
                 const std::vector<std::string> p = m.call_text("predict", X);
-                CHECK(static_cast<std::int64_t>(p.size()) == c.fixture->rows);
+                CHECK(static_cast<std::int64_t>(p.size()) == fx.rows);
                 std::int64_t hits = 0;
                 bool only_labels = true;
                 for (std::size_t i = 0; i < p.size(); ++i) {
@@ -253,26 +782,23 @@ void one_case(const Case &c, const mojolearn::Column &col) {
     }
 
     // a target axis: the fit takes two targets; one prediction column per target where the estimator has a predict
-    // (`targets` is set from the fit's y alone, tools/ops/gen_member_schema.py admit_cases: UMAP's supervised fit takes
-    // a target axis and UMAP has no predict, as in Python); one intercept per target where there is an intercept_
+    // (`targets` is set from the fit's y alone: UMAP's supervised fit takes a target axis and UMAP has no predict, as
+    // in Python); one intercept per target where there is an intercept_
     if (c.targets > 0 && xy) {
         check::expect_ok(
             __LINE__,
             [&] {
-                const std::int64_t n = c.fixture->n_y;
+                const std::int64_t n = static_cast<std::int64_t>(fx.y.size());
                 std::vector<double> Y(static_cast<std::size_t>(2 * n));
                 for (std::int64_t i = 0; i < n; ++i) {
-                    Y[static_cast<std::size_t>(2 * i)] = c.fixture->y[i];
-                    Y[static_cast<std::size_t>(2 * i + 1)] = 2.0 * c.fixture->y[i];
+                    Y[static_cast<std::size_t>(2 * i)] = fx.y[static_cast<std::size_t>(i)];
+                    Y[static_cast<std::size_t>(2 * i + 1)] = 2.0 * fx.y[static_cast<std::size_t>(i)];
                 }
                 Estimator m(est, c.construct);
                 m.fit(X, Input(Y.data(), n, 2), Input(), c.fit_keywords);
-                const bool predicts = mojolearn_estimator_method(c.estimator, "predict", 0, nullptr, 0, nullptr, nullptr,
-                                                                 nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                                 nullptr) == 0;
-                if (predicts) {
+                if (method_served(est, "predict") == Served::served) {
                     const mojolearn::Matrix<double> p = m.call<double>("predict", X);
-                    CHECK(p.rows() == c.fixture->rows && p.cols() == 2);
+                    CHECK(p.rows() == fx.rows && p.cols() == 2);
                 }
                 if (c.intercept == Served::served) {
                     CHECK(m.attribute<double>("intercept_").size() == 2);
@@ -316,11 +842,11 @@ void one_case(const Case &c, const mojolearn::Column &col) {
 
     // device by the library's rule: its own device runs; the other column's is refused in words
     if (c.has_device) {
-        const conformance::ColumnCase &side = col.device == "cpu" ? c.device_on_cpu : c.device_on_gpu;
+        const ColumnCase &side = col.device == "cpu" ? c.device_on_cpu : c.device_on_gpu;
         check::expect_ok(__LINE__, [&] { Estimator m(est, with(c, side.param, Value(col.device))); },
                          est + ": device of the library's own column");
         const Keywords other = with(c, side.param, Value(side.value));
-        if (std::string(side.stage) == "construct") {
+        if (side.stage == "construct") {
             check::expect_error(__LINE__, [&] { Estimator m(est, other); }, side.text, est + ": the other device");
         } else {
             check::expect_error(
@@ -355,40 +881,315 @@ void one_case(const Case &c, const mojolearn::Column &col) {
     }
 }
 
-// ---- the function cases ----
-
-/// A case array as the call takes it: its extents when the case gives a "shape" (rank 0 .. 8), else rows x cols (a
-/// vector when cols is 0). The case's own pointer: nothing copied.
-template <class T>
-Input case_array(const T *data, const conformance::FunctionArray &a) {
-    if (!a.shape.empty()) return Input::shaped(data, a.shape);
-    if (a.cols > 0) return Input(data, {a.rows, a.cols});
-    return Input(data, {a.rows});
+/// E record `e`: a whole skip (spec, nested, own_smoke: noted; c_pending, unrouted: refused by name), a case the C++
+/// replay leaves (noted with its reason), or the case replayed.
+void member_record(const Node &e, const std::vector<Fixture> &fixtures, const mojolearn::Column &col) {
+    const std::string name = e.get("name").text();
+    const Node skip = e.get("skip");
+    std::string word = skip.text();
+    if (skip.kind() == 'i') word = skip.integer() == 5 ? "nested" : skip.integer() == 6 ? "own_smoke" : "";
+    if (word == "c_pending" || word == "unrouted") {
+        // refused by name, before any parameter is read: in the record's words where it holds them
+        const std::string text = e.get("text").text();
+        if (!text.empty()) {
+            check::expect_error(__LINE__, [&] { Estimator m(name); }, text, name + ": refused by name in its words");
+        } else {
+            check::expect_refused(__LINE__, [&] { Estimator m(name); },
+                                  name + ": refused by name (no route in this library)");
+        }
+        return;
+    }
+    if (word == "spec" || word == "nested" || word == "own_smoke") {
+        note(name + ": " + word);  // a spec value (no fit), a nested-only or own-smoke case: never silent
+        return;
+    }
+    Case c;
+    std::string left;
+    if (!member_case(e, fixtures, c, left)) {
+        note(left);
+        return;
+    }
+    one_case(c, col);
 }
 
-Input function_input(const conformance::FunctionArray &a) {
-    switch (a.dtype) {
-    case MOJOLEARN_DTYPE_F32:
-        return case_array(static_cast<const float *>(a.data), a);
-    case MOJOLEARN_DTYPE_F64:
-        return case_array(static_cast<const double *>(a.data), a);
-    case MOJOLEARN_DTYPE_I32:
-        return case_array(static_cast<const std::int32_t *>(a.data), a);
-    case MOJOLEARN_DTYPE_U8:
-        return case_array(static_cast<const std::uint8_t *>(a.data), a);
-    case MOJOLEARN_DTYPE_U32:
-        return case_array(static_cast<const std::uint32_t *>(a.data), a);
-    case MOJOLEARN_DTYPE_I8:
-        return case_array(static_cast<const std::int8_t *>(a.data), a);
-    case MOJOLEARN_DTYPE_C64:  // (re, im) float parts: std::complex<float>'s layout
-        return case_array(static_cast<const std::complex<float> *>(a.data), a);
-    case MOJOLEARN_DTYPE_C128:
-        return case_array(static_cast<const std::complex<double> *>(a.data), a);
-    case MOJOLEARN_DTYPE_TEXT:  // rows NUL-ended values, viewed
-        return Input::texts(static_cast<const char *>(a.data), a.rows);
-    default:
-        return case_array(static_cast<const std::int64_t *>(a.data), a);
+// ---- the function cases (the X records) -------------------------------------------------------------------------------
+
+/// The MOJOLEARN_DTYPE_* word of a case dtype name (-2: none).
+std::int64_t dtype_word(const std::string &name) {
+    static const std::pair<const char *, std::int64_t> words[] = {
+        {"F32", MOJOLEARN_DTYPE_F32}, {"F64", MOJOLEARN_DTYPE_F64}, {"I32", MOJOLEARN_DTYPE_I32},
+        {"I64", MOJOLEARN_DTYPE_I64}, {"U8", MOJOLEARN_DTYPE_U8},   {"U32", MOJOLEARN_DTYPE_U32},
+        {"I8", MOJOLEARN_DTYPE_I8},   {"C64", MOJOLEARN_DTYPE_C64}, {"C128", MOJOLEARN_DTYPE_C128},
+        {"TEXT", MOJOLEARN_DTYPE_TEXT}, {"text", MOJOLEARN_DTYPE_TEXT}, {"BF16", MOJOLEARN_DTYPE_BF16}};
+    for (const auto &w : words) {
+        if (name == w.first) return w.second;
     }
+    return -2;
+}
+
+/// One array of a function case, held for the calls (the Input views its elements: nothing copied per call).
+struct CaseArray {
+    std::string key;
+    std::int64_t rows = 0;
+    std::int64_t cols = 0;
+    std::vector<std::int64_t> shape;  // empty: rows x cols (a vector when cols is 0)
+    std::variant<std::vector<float>, std::vector<double>, std::vector<std::int32_t>, std::vector<std::int64_t>,
+                 std::vector<std::uint8_t>, std::vector<std::uint32_t>, std::vector<std::int8_t>,
+                 std::vector<std::complex<float>>, std::vector<std::complex<double>>, std::string>
+        data;
+
+    template <class T>
+    Input view(const std::vector<T> &d) const {
+        if (!shape.empty()) return Input::shaped(d.data(), shape);
+        if (cols > 0) return Input(d.data(), {rows, cols});
+        return Input(d.data(), {rows});
+    }
+    Input input() const {
+        return std::visit(
+            [this](const auto &d) -> Input {
+                using D = std::decay_t<decltype(d)>;
+                if constexpr (std::is_same_v<D, std::string>) {
+                    return Input::texts(d.data(), rows);
+                } else {
+                    return view(d);
+                }
+            },
+            data);
+    }
+};
+
+/// The case's numbers as T (an integer type: each a whole number in its range; a float type: the words inf / nan too).
+template <class T>
+bool elements(const Node &data, std::vector<T> &out, std::string &why) {
+    for (const Node &x : data.items()) {
+        double v = 0.0;
+        if (!stated_float(x, v)) {
+            why = "an element that is no number";
+            return false;
+        }
+        if constexpr (std::is_integral_v<T>) {
+            if (x.kind() != 'i' && !(std::isfinite(v) && v == std::trunc(v))) {
+                why = "an element that is no whole number";
+                return false;
+            }
+            const std::int64_t n = x.kind() == 'i' ? x.integer() : static_cast<std::int64_t>(v);
+            if (n < static_cast<std::int64_t>(std::numeric_limits<T>::min()) ||
+                (sizeof(T) < sizeof(std::int64_t) && n > static_cast<std::int64_t>(std::numeric_limits<T>::max()))) {
+                why = "an element outside its dtype";
+                return false;
+            }
+            out.push_back(static_cast<T>(n));
+        } else {
+            out.push_back(static_cast<T>(v));
+        }
+    }
+    return true;
+}
+
+template <class R>
+bool complex_elements(const Node &data, std::vector<std::complex<R>> &out, std::string &why) {
+    std::vector<double> parts;
+    if (!elements(data, parts, why)) return false;
+    if (parts.size() % 2 != 0) {
+        why = "a complex array of an odd count of parts";
+        return false;
+    }
+    for (std::size_t k = 0; k + 1 < parts.size(); k += 2) {
+        out.emplace_back(static_cast<R>(parts[k]), static_cast<R>(parts[k + 1]));
+    }
+    return true;
+}
+
+bool case_array(const Node &a, CaseArray &out, std::string &why) {
+    out.key = a.get("key").text();
+    out.rows = a.get("rows").integer();
+    out.cols = a.get("cols").integer();
+    for (const Node &e : a.get("shape").items()) out.shape.push_back(e.integer());
+    const std::string dtype = a.get("dtype").text();
+    const Node data = a.get("data");
+    why = "array " + out.key + " of dtype " + dtype + ": ";
+    std::string inner;
+    bool ok = true;
+    if (dtype == "F32") {
+        std::vector<float> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "F64") {
+        std::vector<double> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "I32") {
+        std::vector<std::int32_t> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "I64") {
+        std::vector<std::int64_t> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "U8") {
+        std::vector<std::uint8_t> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "U32") {
+        std::vector<std::uint32_t> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "I8") {
+        std::vector<std::int8_t> d;
+        ok = elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "C64") {
+        std::vector<std::complex<float>> d;
+        ok = complex_elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "C128") {
+        std::vector<std::complex<double>> d;
+        ok = complex_elements(data, d, inner);
+        out.data = std::move(d);
+    } else if (dtype == "TEXT" || dtype == "text") {
+        // the values' UTF-8 bytes, each NUL-ended, back to back (rows values)
+        std::string d;
+        for (const Node &x : data.items()) {
+            d += x.text();
+            d += '\0';
+        }
+        out.data = std::move(d);
+    } else {
+        // BF16: C++17 has no bfloat16 element type (mojolearn::Input passes none)
+        why += "no C++ element type holds it";
+        return false;
+    }
+    why += inner;
+    return ok;
+}
+
+/// A case's named value {key, kind, integer | number | text | tuple | texts | integers}.
+bool function_value(const Node &v, Value &out, std::string &why) {
+    const std::string kind = v.get("kind").text();
+    if (kind == "texts") {
+        std::vector<std::string> items;
+        for (const Node &s : v.get("texts").items()) {
+            if (s.kind() != 's') {
+                why = "a texts value gives its texts";
+                return false;
+            }
+            items.push_back(s.text());
+        }
+        out = Value::texts(items);
+        return true;
+    }
+    if (kind == "integers") {
+        std::vector<std::int64_t> items;
+        for (const Node &x : v.get("integers").items()) {
+            if (x.kind() != 'i') {
+                why = "an integers value gives its integers";
+                return false;
+            }
+            items.push_back(x.integer());
+        }
+        out = Value::integers(std::move(items));
+        return true;
+    }
+    if (kind == "numbers") {
+        std::vector<double> items;
+        if (!elements(v.get("tuple"), items, why)) return false;
+        out = Value::numbers(std::move(items));
+        return true;
+    }
+    if (kind == "None") {
+        out = Value();
+        return true;
+    }
+    // each kind's own field read AS that kind; absent: the kind's zero
+    Node raw;
+    if (kind == "int" || kind == "bool") {
+        raw = v.has("integer") ? v.get("integer") : v.get("number");
+    } else if (kind == "float") {
+        raw = v.get("number");
+    } else if (kind == "str") {
+        raw = v.get("text");
+    } else {
+        why = "a case value of kind " + kind + " has no C++ form";
+        return false;
+    }
+    if (raw.null()) {
+        if (kind == "str") {
+            out = Value(std::string());
+        } else if (kind == "float") {
+            out = Value(0.0);
+        } else if (kind == "bool") {
+            out = Value(false);
+        } else {
+            out = Value(std::int64_t{0});
+        }
+        return true;
+    }
+    return case_value(kind, raw, 0, out, why);
+}
+
+struct FunctionExpect {
+    std::string name;
+    std::vector<double> values;
+    double tolerance = 0.0;
+    bool has_text = false;
+    std::string text;
+    std::int64_t dtype = -1;  // -1: not checked
+    bool has_shape = false;
+    std::vector<std::int64_t> shape;
+};
+
+struct FunctionCase {
+    std::string source;
+    Keywords values;
+    std::vector<CaseArray> arrays;
+    std::vector<FunctionExpect> expect;
+    bool refused = false;
+    std::string refusal;  // the exact refusal text when `refused`
+};
+
+bool function_case(const Node &c, FunctionCase &out, std::string &why) {
+    out.source = c.get("source").text();
+    for (const Node &v : c.get("values").items()) {
+        Value value;
+        if (!function_value(v, value, why)) {
+            why = "value " + v.get("key").text() + ": " + why;
+            return false;
+        }
+        out.values.set(v.get("key").text(), value);
+    }
+    for (const Node &a : c.get("arrays").items()) {
+        CaseArray array;
+        if (!case_array(a, array, why)) return false;
+        out.arrays.push_back(std::move(array));
+    }
+    for (const Node &x : c.get("expect").items()) {
+        FunctionExpect e;
+        e.name = x.get("name").text();
+        if (!elements(x.get("values"), e.values, why)) {
+            why = "expect " + e.name + ": " + why;
+            return false;
+        }
+        const Node tolerance = x.get("tolerance");  // absent: 0, the same bits
+        if (!tolerance.null() && !stated_float(tolerance, e.tolerance)) {
+            why = "expect " + e.name + ": its tolerance is no number";
+            return false;
+        }
+        e.has_text = x.get("text").kind() == 's';
+        e.text = x.get("text").text();
+        if (!x.get("dtype").null()) {
+            e.dtype = dtype_word(x.get("dtype").text());
+            if (e.dtype == -2) {
+                why = "expects " + e.name + " of dtype " + x.get("dtype").text();
+                return false;
+            }
+        }
+        e.has_shape = x.get("shape").kind() == 'a';
+        for (const Node &s : x.get("shape").items()) e.shape.push_back(s.integer());
+        out.expect.push_back(std::move(e));
+    }
+    out.refused = c.get("refusal").kind() == 's' && !c.get("refusal").text().empty();
+    out.refusal = c.get("refusal").text();
+    return true;
 }
 
 /// The number of doubles an output compares as: a complex field's (re, im) parts (capi/tests/function_smoke.c reads
@@ -437,14 +1238,14 @@ bool matches(double expected, double actual, double tolerance, bool f32) {
     return std::fabs(expected - actual) <= tolerance;
 }
 
-void expect_output(const mojolearn::Outputs &out, const conformance::FunctionExpect &x, const std::string &what) {
+void expect_output(const mojolearn::Outputs &out, const FunctionExpect &x, const std::string &what) {
     const mojolearn::Outputs::Entry &e = out.at(x.name);
     if (!e.present) {
         check::fail(__LINE__, what + ": output " + x.name + " is absent");
         return;
     }
-    // lane AUDIT-W2-GEN (ABI 11): the field's dtype, a TEXT field's exact text (up to its first NUL: its first value,
-    // as capi/tests/function_smoke.c compares it) and the field's extents, when the case states them
+    // the field's dtype, a TEXT field's exact text (up to its first NUL: its first value, as
+    // capi/tests/function_smoke.c compares it) and the field's extents, when the case states them
     if (x.dtype >= 0 && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
         // a present array output with no array of its own is a TEXT field (its values in texts)
         const std::int64_t got = e.array.dtype() < 0 ? MOJOLEARN_DTYPE_TEXT : e.array.dtype();
@@ -454,14 +1255,14 @@ void expect_output(const mojolearn::Outputs &out, const conformance::FunctionExp
             return;
         }
     }
-    if (x.text != nullptr) {
+    if (x.has_text) {
         const std::string got = e.texts.empty() ? std::string() : e.texts[0];
         if (got == x.text) {
             check::pass();
         } else {
             check::fail(__LINE__, what + ": output " + x.name + " is the text <" + got + ">, the case <" + x.text + ">");
         }
-        if (x.count == 0) return;
+        if (x.values.empty()) return;
     }
     if (x.has_shape && e.kind != MOJOLEARN_OUTPUT_KIND_SCALAR) {
         bool same = e.array.rank() == static_cast<std::int64_t>(x.shape.size());
@@ -471,18 +1272,21 @@ void expect_output(const mojolearn::Outputs &out, const conformance::FunctionExp
             return;
         }
     }
+    const std::int64_t count = static_cast<std::int64_t>(x.values.size());
     if (e.kind == MOJOLEARN_OUTPUT_KIND_SCALAR) {
-        CHECK(x.count == 1 && matches(x.values[0], e.number, x.tolerance, false));
+        CHECK(count == 1 && matches(x.values[0], e.number, x.tolerance, false));
         return;
     }
-    if (parts_of(e.array) != x.count) {
+    if (parts_of(e.array) != count) {
         check::fail(__LINE__, what + ": output " + x.name + " holds " + std::to_string(parts_of(e.array)) +
-                                  " values, the case " + std::to_string(x.count));
+                                  " values, the case " + std::to_string(count));
         return;
     }
     const bool f32 = e.array.dtype() == MOJOLEARN_DTYPE_F32 || e.array.dtype() == MOJOLEARN_DTYPE_C64;
     bool same = true;
-    for (std::int64_t k = 0; k < x.count; ++k) same = same && matches(x.values[k], element(e.array, k), x.tolerance, f32);
+    for (std::int64_t k = 0; k < count; ++k) {
+        same = same && matches(x.values[static_cast<std::size_t>(k)], element(e.array, k), x.tolerance, f32);
+    }
     if (same) {
         check::pass();
     } else {
@@ -510,26 +1314,66 @@ bool same_bits(const mojolearn::Outputs &a, const mojolearn::Outputs &b) {
     return true;
 }
 
-void function_entry(const conformance::FunctionEntry &f) {
-    const std::string path = f.function;
-    if (f.skip != nullptr) {  // not called: c_pending, or not offered by the C++ adapter (its reason)
-        note(path + ": " + f.skip);
+/// Is `path` offered by functions.hpp (the registry)?
+bool offered_function(const std::string &path) {
+    for (const char *p : registry::functions) {  // small-loop(the registry's function paths, once per record)
+        if (path == p) return true;
+    }
+    return false;
+}
+
+/// How many of the function's arrays the core describes as required (mojolearn_function_array's optional word 0).
+std::int64_t required_arrays(const std::string &path) {
+    std::int64_t id = 0, n_params = 0, n_arrays = 0, n_outputs = 0, devices = 0, modes = 0, flags = 0, n = 0;
+    mojolearn::detail::check(mojolearn_function_find(path.c_str(), &id), "function_find");
+    mojolearn::detail::check(mojolearn_function_describe(id, &n_params, &n_arrays, &n_outputs, &devices, &modes, &flags),
+                             "function_describe");
+    std::vector<char> name(1024);
+    for (std::int64_t k = 0; k < n_arrays; ++k) {  // small-loop(the function's few arrays)
+        std::int64_t dtypes = 0, rank = 0, optional = 0;
+        mojolearn::detail::check(mojolearn_function_array(id, k, name.data(), static_cast<std::int64_t>(name.size()),
+                                                          &dtypes, &rank, &optional),
+                                 "function_array");
+        if (optional == 0) ++n;
+    }
+    return n;
+}
+
+void function_record(const Node &f) {
+    const std::string path = f.get("function").text();
+    if (f.get("skip").truthy()) {
+        note(path + ": " + (f.get("skip").kind() == 's' ? f.get("skip").text() : std::string("skip")));
+        return;
+    }
+    if (!offered_function(path)) {
+        note(path + ": not offered by the C++ adapter (functions.hpp lists why), or not in the manifest");
         return;
     }
     std::unique_ptr<mojolearn::detail::FunctionTable> table;
-    check::expect_ok(__LINE__, [&] { table.reset(new mojolearn::detail::FunctionTable(f.function)); },
+    check::expect_ok(__LINE__, [&] { table.reset(new mojolearn::detail::FunctionTable(path.c_str())); },
                      path + ": found by its path");
     if (!table) return;
-    // a case's arrays as the call takes them, by key (the case's own pointers: nothing copied)
+    // each case LEFT on its own (its reason printed); the function's other cases still replay
+    std::vector<FunctionCase> cases;
+    const std::vector<Node> records = f.get("cases").items();
+    for (std::size_t j = 0; j < records.size(); ++j) {
+        FunctionCase c;
+        std::string why;
+        if (!function_case(records[j], c, why)) {
+            note(path + ": case " + std::to_string(j) + " (" + records[j].get("source").text() + "): " + why);
+            continue;
+        }
+        cases.push_back(std::move(c));
+    }
     struct Call {
         std::vector<const char *> names;
         std::vector<Input> arrays;
     };
-    auto call_of = [](const conformance::FunctionCase &c) {
+    auto call_of = [](const FunctionCase &c) {
         Call call;
-        for (const conformance::FunctionArray &a : c.arrays) {
-            call.names.push_back(a.key);
-            call.arrays.push_back(function_input(a));
+        for (const CaseArray &a : c.arrays) {
+            call.names.push_back(a.key.c_str());
+            call.arrays.push_back(a.input());
         }
         return call;
     };
@@ -537,11 +1381,12 @@ void function_entry(const conformance::FunctionEntry &f) {
         const mojolearn::detail::Pack values = mojolearn::detail::pack(keywords);
         return table->call(call.names.data(), call.arrays.data(), call.arrays.size(), values);
     };
-    for (std::size_t j = 0; j < f.cases.size(); ++j) {
-        const conformance::FunctionCase &c = f.cases[j];
+    const bool twice = !f.has("twice") || f.get("twice").truthy();
+    for (std::size_t j = 0; j < cases.size(); ++j) {
+        const FunctionCase &c = cases[j];
         const std::string what = path + " case " + std::to_string(j) + " (" + c.source + ")";
         const Call call = call_of(c);
-        if (c.refusal != nullptr) {
+        if (c.refused) {
             check::expect_error(__LINE__, [&] { (void)run(call, c.values); }, c.refusal, what + ": its refusal");
             continue;
         }
@@ -549,44 +1394,128 @@ void function_entry(const conformance::FunctionEntry &f) {
         bool ran = false;
         check::expect_ok(__LINE__, [&] { out = run(call, c.values); ran = true; }, what);
         if (!ran) continue;
-        for (const conformance::FunctionExpect &x : c.expect) expect_output(out, x, what);
-        if (f.twice) {
+        for (const FunctionExpect &x : c.expect) expect_output(out, x, what);
+        if (twice) {
             check::expect_ok(__LINE__, [&] { CHECK(same_bits(out, run(call, c.values))); }, what + ": the same call twice");
         }
     }
-    // the unknown keyword and the schema's refusal, with the first case's arrays (the refusal is met after the arrays'
-    // keys: tools/ops/gen_function_schema.py `conformance_entry`)
-    // ... taken from the first case that SUCCEEDS (a refused case's own values would be refused first, in other words);
-    // a function that takes arrays and has no such case cannot be given them: both are left out, with the reason
-    // (lane AUDIT-A2-CPP; the R runner does the same)
-    const conformance::FunctionCase *good = nullptr;
-    for (const conformance::FunctionCase &c : f.cases) {
-        if (c.refusal == nullptr) {
+    // the unknown keyword and the schema's refusal, with the arrays of the first case that SUCCEEDS (a refused case's
+    // own values would be refused first, in other words); a function that requires arrays and has no such case cannot
+    // be given them: both are left out, with the reason (the R runner does the same)
+    const FunctionCase *good = nullptr;
+    for (const FunctionCase &c : cases) {
+        if (!c.refused) {
             good = &c;
             break;
         }
     }
-    if (f.owes_case) note(path + " owes a case (no inline case in the schema)");
-    if (good == nullptr && f.required_arrays > 0) {
-        note(path + " takes " + std::to_string(f.required_arrays) +
+    if (f.get("owes_case").truthy()) note(path + " owes a case (no inline case in the schema)");
+    std::int64_t required = 0;
+    try {
+        required = good == nullptr ? required_arrays(path) : 0;
+    } catch (const mojolearn::Error &e) {
+        check::fail(__LINE__, path + ": its arrays as the core describes them: " + e.what());
+        return;
+    }
+    if (good == nullptr && required > 0) {
+        note(path + " takes " + std::to_string(required) +
              " arrays and has no succeeding case to take them from: the unknown keyword and the stated refusal are not "
              "replayed");
         return;
     }
     const Call first = good == nullptr ? Call() : call_of(*good);
     const Keywords base = good == nullptr ? Keywords() : good->values;
-    if (f.unknown_keyword != nullptr) {
+    if (f.get("unknown_keyword").kind() == 's') {
         Keywords bogus = base;
         bogus.set("bogus", true);
-        check::expect_error(__LINE__, [&] { (void)run(first, bogus); }, f.unknown_keyword, path + ": an unknown keyword");
+        check::expect_error(__LINE__, [&] { (void)run(first, bogus); }, f.get("unknown_keyword").text(),
+                            path + ": an unknown keyword");
     }
-    if (f.has_refusal) {
+    const Node r = f.get("refusal");
+    if (!r.null()) {
+        Value value;
+        std::string why;
+        if (!case_value(r.get("kind").text(), r.get("value"), 0, value, why)) {
+            note(path + ": its stated refusal: " + why);
+            return;
+        }
+        const std::string param = r.get("param").text();
         Keywords bad;
         for (const auto &item : base.items()) {
-            if (item.first != f.refusal_param) bad.set(item.first, item.second);
+            if (item.first != param) bad.set(item.first, item.second);
         }
-        bad.set(f.refusal_param, f.refusal_value);
-        check::expect_error(__LINE__, [&] { (void)run(first, bad); }, f.refusal_text, path + ": the schema's refusal");
+        bad.set(param, value);
+        check::expect_error(__LINE__, [&] { (void)run(first, bad); }, r.get("text").text(),
+                            path + ": the schema's refusal");
+    }
+}
+
+// ---- the list form (the S records) ------------------------------------------------------------------------------------
+
+/// A fit on rows x outputs y answers a list-form method's per-output form as one (rows, counts[j]) part per output (the
+/// core's cut); the one-array form refuses that fit; a one-output fit gives one part, the whole answer. Each through the
+/// generated `<method>_outputs` (the registry's call).
+void split_record(const Node &s) {
+    const std::string est = s.get("estimator").text(), method = s.get("method").text();
+    const std::string what = est + "." + method;
+    const registry::SplitCall *call = nullptr;
+    for (const registry::SplitCall &sc : registry::splits) {  // small-loop(the registry's few list-form methods)
+        if (est == sc.estimator && method == sc.method) call = &sc;
+    }
+    if (call == nullptr) {
+        note(what + ": no C++ per-output form");
+        return;
+    }
+    const std::int64_t rows = s.get("rows").integer(), cols = s.get("cols").integer(), t = s.get("outputs").integer();
+    std::vector<double> x, y, first;
+    std::vector<std::int64_t> counts;
+    for (const Node &v : s.get("x").items()) x.push_back(v.number());
+    for (const Node &v : s.get("y").items()) y.push_back(v.number());
+    for (const Node &v : s.get("counts").items()) counts.push_back(v.integer());
+    for (std::int64_t i = 0; i < rows && t > 0 && static_cast<std::size_t>(i * t) < y.size(); ++i) {
+        first.push_back(y[static_cast<std::size_t>(i * t)]);
+    }
+    if (t < 1 || static_cast<std::int64_t>(x.size()) != rows * cols || static_cast<std::int64_t>(y.size()) != rows * t ||
+        static_cast<std::int64_t>(counts.size()) != t) {
+        check::fail(__LINE__, what + ": the S record's x, y and counts do not match its rows, cols and outputs");
+        return;
+    }
+    const Input X(x.data(), rows, cols);
+    try {
+        // a META's case is made from its nested base, handed over as an estimator value (the core clones it)
+        const Node nested = s.get("nested");
+        std::unique_ptr<Estimator> base;
+        Keywords params;
+        if (!nested.null()) {
+            base.reset(new Estimator(nested.get("estimator").text()));
+            params.set(nested.get("param").text(), Value(*base));
+        }
+        bool refused = false;
+        const std::vector<mojolearn::Matrix<double>> parts = call->call(params, X, Input(y.data(), rows, t), refused);
+        // (the SPLIT rule: the one-array form refuses a fit of several outputs, naming this method)
+        if (refused) {
+            check::pass();
+        } else {
+            check::fail(__LINE__, what + ": the one-array form answered a fit of several outputs");
+        }
+        CHECK(static_cast<std::int64_t>(parts.size()) == t);
+        for (std::size_t j = 0; j < parts.size() && j < counts.size(); ++j) {
+            if (parts[j].rows() == rows && parts[j].cols() == counts[j]) {
+                check::pass();
+            } else {
+                check::fail(__LINE__, what + ": part " + std::to_string(j) + " is " + std::to_string(parts[j].rows()) +
+                                          " x " + std::to_string(parts[j].cols()));
+            }
+        }
+        if (!s.has("whole") || s.get("whole").truthy()) {
+            bool ignored = false;
+            const std::vector<mojolearn::Matrix<double>> whole =
+                call->call(Keywords(), X, Input(first.data(), rows, 1), ignored);
+            CHECK(whole.size() == 1 && whole[0].rows() == rows && whole[0].cols() == counts[0]);
+        }
+        // (else a META fits a 2-D label matrix only: no one-output answer)
+    } catch (const std::exception &e) {
+        check::fail(__LINE__, what + ": " + e.what());
     }
 }
 
@@ -612,48 +1541,31 @@ int main(int argc, char **argv) {
     }
     CHECK(col.device == "cpu" || col.device == "gpu");
     CHECK(col.numeric_mode == "identical" || col.numeric_mode == "fast");
-    CHECK(conformance::schema_hash == mojolearn::generated::schema_hash);
-    CHECK(mojolearn_core_schema_hash() == conformance::schema_hash);
+
+    CaseFile cases;
+    if (!load(cases)) {
+        check::fail(__LINE__, "the case file " + std::string(case_file_path()) + ": " + cases.error);
+        return check::summary("conformance");
+    }
+    CHECK(cases.schema_hash == mojolearn::generated::schema_hash);
+    CHECK(mojolearn_core_schema_hash() == cases.schema_hash);
+    if (shard == 0) {
+        std::printf("cases F %zu\ncases E %zu\ncases S %zu\ncases V %zu (the core verify replays them)\ncases X %zu\n",
+                    cases.fixtures.size(), cases.members.size(), cases.splits.size(), cases.verify.size(),
+                    cases.functions.size());
+    }
 
     method_words(shard, count);
 
-    const std::vector<Case> cases = conformance::cases();
-    for (std::size_t k = shard; k < cases.size(); k += count) one_case(cases[k], col);
-
-    // an estimator the C path does not serve yet is refused by name, before any parameter is read
-    for (std::size_t k = shard; k < conformance::skipped.size(); k += count) {
-        const conformance::Skipped &s = conformance::skipped[k];
-        if (!s.refused_by_name) {
-            // a spec value (no fit), a nested-only or own-smoke case, or one C++ does not offer: never silent
-            note(std::string(s.estimator) + ": " + s.reason);
-            continue;
-        }
-        if (s.text != nullptr) {
-            check::expect_error(__LINE__, [&] { Estimator m(s.estimator); }, s.text,
-                                std::string(s.estimator) + ": refused by name in its c_pending words");
-        } else {
-            check::expect_refused(__LINE__, [&] { Estimator m(s.estimator); },
-                                  std::string(s.estimator) + ": refused by name (no route in this library)");
-        }
-    }
+    const std::vector<Fixture> fixtures = fixtures_of(cases.fixtures[0]);
+    for (std::size_t k = shard; k < cases.members.size(); k += count) member_record(cases.members[k], fixtures, col);
 
     // the functions' inline cases, sharded as the estimators' (each function an independent unit)
-    const std::vector<conformance::FunctionEntry> functions = conformance::function_entries();
-    for (std::size_t k = shard; k < functions.size(); k += count) function_entry(functions[k]);
+    for (std::size_t k = shard; k < cases.functions.size(); k += count) function_record(cases.functions[k]);
 
-    // lane adapter-split-key: a split method's per-output form (split_by_attribute), on the first shard only
+    // the list form of a method (S records), on the first shard only
     if (shard == 0) {
-        try {
-            conformance::split_cases([](const char *what, bool passed) {
-                if (passed) {
-                    check::pass();
-                } else {
-                    check::fail(__LINE__, std::string(what) + ": the per-output parts differ from the core's counts");
-                }
-            });
-        } catch (const std::exception &e) {
-            check::fail(__LINE__, std::string("split cases: ") + e.what());
-        }
+        for (const Node &s : cases.splits) split_record(s);
     }
     return check::summary("conformance");
 }

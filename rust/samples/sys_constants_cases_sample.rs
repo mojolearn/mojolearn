@@ -121,66 +121,40 @@ pub mod models {
     }
 }
 
-// ==== rust/mojolearn/tests/generated/conformance_cases.rs (excerpt) ==================================================
+// ==== rust/mojolearn/src/estimators.rs, its last module (excerpt) ===================================================
 
-// (the file's header, #![allow(dead_code)] and the CASE_TYPES block of the template)
+// (lane thin2-g1, Layer 3: no case data is generated; tests/conformance.rs reads src/capi/tests/conformance.cases.
+// Deleted: the excerpt of tests/generated/conformance_cases.rs.)
 
-pub const SCHEMA_HASH: i64 = 944799813528532527;
+/// THE CONFORMANCE RUNNER'S REGISTRY (test support, not part of the documented API): what the generated types
+/// are, which the one case file (src/capi/tests/conformance.cases) does not hold. Data and generic dispatch only.
+#[doc(hidden)]
+pub mod registry {
+    use crate::runtime::{MatrixView, Result, Value};
 
-pub static FIXTURES: &[Fixture] = &[
-    Fixture {
-        name: "shared",
-        rows: 12,
-        cols: 3,
-        x: &[-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, /* ... */],
-        y: &[0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0],
-        y_codes: &[0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1],
-        classes: 2,
-    },
-    // ...
-];
+    /// The estimators offered as types with a fit, by Python name.
+    pub static FITS: &[&str] = &["IVFPQIndex", "KMeans", "KNeighborsClassifier" /* , ... */];
 
-pub static CASES: &[Case] = &[
-    Case {
-        estimator: "ElasticNet",
-        fixture: "shared",
-        construct: &[],
-        refusal: Some(Refusal { param: "numeric_mode", value: CaseValue::Bool(true), stage: "fit", text: "ValueError: numeric_mode must be fast, identical or None" }),
-        unknown_keyword: "TypeError: ElasticNet.fit() got an unexpected keyword argument 'bogus'",
-        labels: false,
-        targets: 0,
-        digest: false,
-        device: None,
-        mode: Some(ModeCase { param: "numeric_mode", stage: "fit", on_fast: "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None" }),
-    },
-    Case {
-        estimator: "CNNClassifier",
-        fixture: "shared",
-        construct: &[("input_shape", CaseValue::Numbers(&[1.0, 1.0, 3.0])), ("kernel_size", CaseValue::Int(1)), ("pool_size", CaseValue::Int(1))],
+    /// (estimator, its one X-less PARTIAL_FIT method): what a case's "before_fit" runs first, by name.
+    pub static BEFORE_FIT: &[(&str, &str)] = &[/* ... */];
+
+    // (SplitCall as the template writes it)
+
+    /// Every list-form method the types offer, by (estimator, method).
+    pub static SPLITS: &[SplitCall] = &[
+        SplitCall { estimator: "KNeighborsClassifier", method: "predict_proba", call: split_0 },
         // ...
-    },
-    // ...
-];
+    ];
 
-pub static SKIPPED: &[(&str, &str)] = &[
-    // ("<estimator>", "c_pending"), ... one per estimator with no case here, with its reason
-];
-
-pub static REFUSED_BY_NAME: &[&str] = &[/* the c_pending and unrouted estimators */];
-
-// capi/tests/function_conformance.json lists no function at this schema, so the generated table is empty. One entry
-// with an inline case (lane P3-W1B: `render(..., function_conformance=)`) is written as:
-//     FunctionCase {
-//         path: "metrics.r2_score",
-//         skip: None,
-//         unknown_keyword: "TypeError: r2_score() got an unexpected keyword argument 'bogus'",
-//         required_arrays: 2,
-//         owes_case: false,
-//         refusal: None,
-//         twice: true,
-//         cases: &[
-//             FnCase { source: "<oracle fixture>", values: &[], arrays: &[FnArray { key: "y_true", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }, FnArray { key: "y_pred", dtype: "F64", rows: 3, cols: 0, data: &[1.0, 2.0, 3.0] }], expect: &[FnExpect { name: "r2_score", values: &[1.0], tolerance: 0.0 }], refusal: None },
-//         ],
-//     },
-pub static FUNCTION_CASES: &[FunctionCase] = &[
-];
+    fn split_0(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
+        let mut builder = super::KNeighborsClassifier::builder();
+        for (key, value) in params {
+            builder = builder.set(key, value.clone());
+        }
+        let mut m = builder.build()?;
+        m.fit(x, y)?;
+        let parts = m.predict_proba_outputs(x)?;
+        let refused = m.predict_proba(x).is_err();
+        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))
+    }
+}
