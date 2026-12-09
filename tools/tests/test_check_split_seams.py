@@ -180,8 +180,52 @@ def test_a_fixed_unit_and_the_hook_are_checked(tmp_path):
 
 
 def test_two_names_of_one_id_fail(tmp_path):
-    tree(tmp_path, extra_ids="comptime SEAM_C = 62\n")
+    # both in use (beta compares SEAM_C): a unit answering one would answer a request for the other
+    tree(tmp_path, extra_ids="comptime SEAM_C = 62\n", beta_direct=("SEAM_A", "SEAM_C"))
     assert any(p == "seam id 62 has two names: SEAM_B, SEAM_C" for p in problems_of(tmp_path))
+
+
+def test_a_seam_named_count_that_is_no_seam_shares_an_id_freely(tmp_path):
+    # core/seam_ids_meta.mojo SEAM_RSF_ENTRIES = 3 (a count) beside core/split_unit.mojo SEAM_SCVI_FILE_BYTES = 3
+    tree(tmp_path, extra_ids="comptime SEAM_COUNT = 62\n")
+    assert problems_of(tmp_path) == []
+
+
+def test_a_docstring_that_quotes_a_compare_is_no_answer(tmp_path):
+    tree(tmp_path, beta_answers=())
+    path = tmp_path / "fb/admit_beta.mojo"
+    path.write_text(path.read_text().replace(
+        "def admit_beta_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:\n",
+        "def admit_beta_answer(seam: Int, aa: Int, na: Int, pp: Int, np: Int) raises -> Bool:\n"
+        '    """Answers `seam == SEAM_B` one day."""\n'))
+    problems = problems_of(tmp_path)
+    assert any(p.startswith("EMPTY CELL: SEAM_B (62) asked of unit beta") for p in problems)
+
+
+def test_an_answer_handed_on_to_another_module_is_followed(tmp_path):
+    # beta's answer module answers nothing itself and hands the seam to fc/admit_more.mojo's answer
+    tree(tmp_path, beta_answers=())
+    put(tmp_path, "fc/admit_more.mojo", answer_module("more_shape", "admit_more_answer", ("SEAM_B",)))
+    path = tmp_path / "fb/admit_beta.mojo"
+    text = "from fc.admit_more import admit_more_answer\n" + path.read_text()
+    path.write_text(text.replace("    return False\n", "    return admit_more_answer(seam, aa, na, pp, np)\n"))
+    problems = problems_of(tmp_path)
+    assert not any(p.startswith("EMPTY CELL: SEAM_B (62) asked of unit beta") for p in problems)
+    # the single form calls fb/admit_beta.mojo for TWO / THREE: the answer is reached through it, so no WRONG BODY
+    assert not any(p.startswith("WRONG BODY: SEAM_B asked of unit beta") for p in problems)
+
+
+def test_a_seam_call_it_cannot_read_is_a_problem(tmp_path):
+    tree(tmp_path)
+    path = tmp_path / "capi/split/front/core/seam_admit.mojo"
+    path.write_text(path.read_text() + "\n\ndef seam_odd() raises:\n    _ = split_unit_seam(SPLIT_UNIT_BETA)\n")
+    assert any("cannot be read" in p and "seam_odd" in p for p in problems_of(tmp_path))
+
+
+def test_a_gate_whose_single_form_is_missing_is_a_problem(tmp_path):
+    tree(tmp_path)
+    (tmp_path / "core/seam_admit.mojo").write_text("# no dispatch here\n")
+    assert any("has no function seam_admit_shape" in p for p in problems_of(tmp_path))
 
 
 def test_the_table_marks_an_empty_cell(tmp_path):

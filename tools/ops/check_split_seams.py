@@ -12,7 +12,7 @@ empty cell.
 
 What it reads (stdlib only, nothing compiled, nothing imported from the tree):
   - the seam ids: `comptime SEAM_<NAME> = <id>` of core/seam_ids*.mojo, core/split_unit.mojo, core/split_verify.mojo
-    (two names with one id are a problem);
+    (two names in use with one id are a problem; a SEAM_ count that is no seam is not compared);
   - the unit map tools/ops/capi_units.json: each unit's root, families and hook_modules;
   - every split form under capi/split/front/: each `split_unit_seam(<unit>, <seam>, ...)` call, its unit resolved as
     `SPLIT_UNIT_<U>`, `split_unit_of_family(MEMBER_FAMILY_<F>)` (the unit holding F), a parameter given by the file's
@@ -28,7 +28,9 @@ What it reads (stdlib only, nothing compiled, nothing imported from the tree):
   - SEAM_SCHEMA_HOOK: every unit with hook_modules (the generated hook dispatch asks it);
   - each unit root: the seam names it compares (`seam == SEAM_X`, `!= SEAM_X`, a `>= SEAM_A ... <= SEAM_B` range) and,
     for every `*_answer(` it calls (resolved through its own imports; the generated verify / hook answers excepted), the
-    seam names that function compares.
+    seam names that function compares, and so on through the `*_answer` functions those call (comments and string
+    literals are not code). Nothing is skipped silently: a seam call, a gate or an answer this reader cannot resolve is
+    a problem.
 
 PARALLEL PLAN (AGENTS.md hard rules): the units' roots and their answer modules, and the front's files, are
 independent reads: they are parsed across the cores this process may use (tools/ops/capi_fanout_check.py
@@ -58,7 +60,7 @@ ID_FILES = ("core/seam_ids*.mojo", "core/split_unit.mojo", "core/split_verify.mo
 SCHEMA_HOOK = "SEAM_SCHEMA_HOOK"
 SERIAL_BELOW = 16  # fewer files than this are parsed in this process
 
-SEAM_ID = re.compile(r"^comptime (SEAM_\w+)\s*=\s*(\d+)\b", re.M)
+SEAM_ID = re.compile(r"^comptime (SEAM_\w+)\s*(?::\s*\w+\s*)?=\s*(\d+)\b", re.M)
 FAMILY_ID = re.compile(r"^comptime MEMBER_FAMILY_(\w+)\s*=\s*(\d+)", re.M)
 TOP_DEF = re.compile(r"^def (\w+)\s*(?:\[[^\]]*\])?\s*\(", re.M)
 TOP_END = re.compile(r"^(?:def |struct |comptime |@|#: |[A-Za-z_])", re.M)
@@ -153,7 +155,7 @@ def calls(text, name):
 def imports(text):
     """{imported name: dotted module} of a module's `from X import ...` lines."""
     out = {}
-    for module, names in IMPORT.findall(text):
+    for module, names in IMPORT.findall(no_comments(text)):
         for name in names.strip("()").replace("\n", " ").split(","):
             name = name.split("#")[0].strip()
             if name:
@@ -161,10 +163,25 @@ def imports(text):
     return out
 
 
+STRING = re.compile(r'"""[\s\S]*?"""|\'\'\'[\s\S]*?\'\'\'|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'')
+
+
+def code_only(text):
+    """`text` with every string literal blanked (its newlines kept, so line numbers hold): a docstring or a refusal
+    text that quotes `seam == SEAM_X` is not an answer (audit of lane split-wiring, 2026-12-09)."""
+    return STRING.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+
+def no_comments(text):
+    """`code_only(text)` with every `#` comment cut (line numbers kept)."""
+    return re.sub(r"#[^\n]*", "", code_only(text))
+
+
 def compared_seams(text):
-    """The seam names a body answers: those on a comparison line, a `>= SEAM_A ... <= SEAM_B` line as a range."""
+    """The seam names a body answers: those on a comparison line, a `>= SEAM_A ... <= SEAM_B` line as a range
+    (comments and string literals are not code)."""
     names, ranges = set(), []
-    for line in text.split("\n"):
+    for line in code_only(text).split("\n"):
         code = line.split("#")[0]
         if not COMPARE.search(code):
             continue
@@ -191,31 +208,53 @@ def read_unit(args):
     path = root / rel
     if not path.is_file():
         return unit, {}, [], ["unit %s: root %s does not exist" % (unit, rel)]
-    text = path.read_text()
+    text = code_only(path.read_text())  # string literals blanked: a docstring line at column 0 ends no function
     answered, problems = {}, []
     names, ranges = compared_seams(text)
     for name in names:
         answered.setdefault(name, []).append(rel)
-    imported = imports(text)
-    for fn in sorted(set(ANSWER_CALL.findall(text))):
-        if GENERATED_ANSWERS.match(fn) or fn in functions(text):
+    # the `*_answer` functions the root calls, and those THEY call (an answer that hands the seam on to a helper module's
+    # answer), each resolved through the importing module's own imports; at most 256, each function read once
+    todo = [(fn, rel, text, None) for fn in sorted(set(ANSWER_CALL.findall(no_comments(text))))]
+    seen = set()
+    while todo:
+        fn, importer, importer_text, origin = todo.pop(0)
+        if GENERATED_ANSWERS.match(fn) or (fn, importer) in seen:
             continue
-        dotted = imported.get(fn)
-        if not dotted:
-            problems.append("unit %s: %s calls %s, which it does not import" % (unit, rel, fn))
-            continue
-        target = module_file(root, dotted)
-        if not target.is_file():
-            problems.append("unit %s: %s imports %s from %s, which does not exist" % (unit, rel, fn, dotted))
-            continue
-        body = functions(target.read_text()).get(fn)
+        seen.add((fn, importer))
+        if len(seen) > 256:
+            problems.append("unit %s: more than 256 answer functions reached from %s (a cycle?)" % (unit, rel))
+            break
+        if fn in functions(importer_text):
+            if importer == rel:
+                continue  # the root's own helpers: the whole root text is read above
+            target_text, target_rel = importer_text, importer  # a helper of the answer module itself
+        else:
+            dotted = imports(importer_text).get(fn)
+            if not dotted:
+                problems.append("unit %s: %s calls %s, which it does not import" % (unit, importer, fn))
+                continue
+            target = module_file(root, dotted)
+            if not target.is_file():
+                problems.append("unit %s: %s imports %s from %s, which does not exist" % (unit, importer, fn, dotted))
+                continue
+            target_text, target_rel = code_only(target.read_text()), str(target.relative_to(root))
+        body = functions(target_text).get(fn)
         if body is None:
-            problems.append("unit %s: %s defines no %s" % (unit, target.relative_to(root), fn))
+            problems.append("unit %s: %s defines no %s" % (unit, target_rel, fn))
             continue
+        # `origin`: the module whose answer the root called; a seam handed on is answered by both (the single form
+        # names the first)
+        origin = origin or target_rel
         more, more_ranges = compared_seams(body[0])
         for name in more:
-            answered.setdefault(name, []).append(str(target.relative_to(root)))
+            answered.setdefault(name, []).append(target_rel)
+            if origin != target_rel:
+                answered[name].append(origin)
         ranges += more_ranges
+        for inner in sorted(set(ANSWER_CALL.findall(no_comments(body[0])))):
+            if inner != fn:
+                todo.append((inner, target_rel, target_text, origin))
     return unit, answered, ranges, problems
 
 
@@ -223,9 +262,11 @@ def read_front(args):
     """One split form's seam calls: [(function, line, unit expression, seam expression, env, gate tokens)], and a
     problem when a call sits outside every top-level function (this reader would not see it)."""
     root, rel = args
-    text = (Path(root) / rel).read_text()
+    # code only: a docstring or comment that names `split_unit_seam(` is no call (string literals blanked, comments cut;
+    # line numbers kept)
+    text = no_comments((Path(root) / rel).read_text())
     fns = functions(text)
-    out = []
+    out, problems = [], []
     seen = sum(len(calls(body, "split_unit_seam")) for body, _p, _f in fns.values())
     if seen != len(calls(text, "split_unit_seam")):
         return rel, out, ["%s: %d split_unit_seam calls, %d inside top-level functions (move them into one)"
@@ -233,6 +274,9 @@ def read_front(args):
     for name, (body, params, first) in fns.items():
         for argv, line in calls(body, "split_unit_seam"):
             if len(argv) < 2:
+                # never skipped silently (audit of lane split-wiring): a call this reader cannot read is a problem
+                problems.append("%s:%d (%s): a split_unit_seam call whose unit and seam cannot be read: %r"
+                                % (rel, first + line - 1, name, argv))
                 continue
             gate = sorted(set(t.group(0) for t in AT_NAME.finditer(body)))
             unit_expr, seam_expr = argv[0], argv[1]
@@ -250,7 +294,7 @@ def read_front(args):
                 if sites:
                     continue
             out.append((name, first + line - 1, unit_expr, seam_expr, {}, gate))
-    return rel, out, []
+    return rel, out, problems
 
 
 def pool_map(fn, items):
@@ -273,13 +317,19 @@ def seam_ids(root):
                 if name in ids and ids[name] != int(value):
                     problems.append("seam %s has two ids: %d and %s" % (name, ids[name], value))
                 ids[name] = int(value)
+    return ids, problems
+
+
+def shared_ids(ids, used):
+    """'seam id N has two names' for every id that two SEAM_ names in use share (sent by a split form or compared by a
+    unit): a unit answering one would answer a request for the other. A SEAM_ constant that is no seam (a count such as
+    core/seam_ids_meta.mojo SEAM_RSF_ENTRIES = 3, which shares 3 with SEAM_SCVI_FILE_BYTES) is not compared."""
     by_id = {}
     for name, value in ids.items():
-        by_id.setdefault(value, []).append(name)
-    for value, names in sorted(by_id.items()):
-        if len(names) > 1:
-            problems.append("seam id %d has two names: %s" % (value, ", ".join(sorted(names))))
-    return ids, problems
+        if name in used:
+            by_id.setdefault(value, []).append(name)
+    return ["seam id %d has two names: %s" % (value, ", ".join(sorted(names)))
+            for value, names in sorted(by_id.items()) if len(names) > 1]
 
 
 def family_map(root):
@@ -289,7 +339,7 @@ def family_map(root):
     out = {}
     if not path.is_file():
         return out, numbers
-    fns = functions(path.read_text())
+    fns = functions(no_comments(path.read_text()))
     for fn in MAP_FN.values():
         body = fns.get(fn, ("", [], 0))[0]
         for cond, token in re.findall(r"^\s*if (.*?):\s*\n\s*return (\w+)\s*$", body, re.S | re.M):
@@ -305,7 +355,7 @@ def single_dispatch(root, single_rel, fn):
     path = root / single_rel
     if not path.is_file():
         return None
-    text = path.read_text()
+    text = no_comments(path.read_text())
     body = functions(text).get(fn)
     if body is None:
         return None
@@ -387,6 +437,12 @@ def check(root=REPO):
                 single = None
                 if rel in overlay:
                     single = single_dispatch(root, overlay[rel], fn)
+                if kinds and single is None:
+                    # a gate whose single form this reader cannot find is never taken on trust (audit of lane
+                    # split-wiring): the overlay target and its function of the same name must exist
+                    problems.append("%s: the gate names %s but the single form (%s) has no function %s whose "
+                                    "dispatch this check can read" % (where, ", ".join(gate),
+                                                                     overlay.get(rel, "no overlay row"), fn))
                 if len(kinds) == 1:
                     lets = [t for t in gate if not t.endswith("_AT_NONE")]
                     if not lets:
@@ -434,6 +490,10 @@ def check(root=REPO):
             if not by:
                 problems.append("EMPTY CELL: %s asked of unit %s (its hook_modules): the unit's root answers no such seam"
                                 % (SCHEMA_HOOK, u["unit"]))
+    used = {c["seam"] for c in cells}
+    for answered in answers.values():
+        used.update(answered)
+    problems += shared_ids(ids, used)
     return problems, cells
 
 

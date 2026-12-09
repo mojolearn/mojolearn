@@ -57,7 +57,7 @@ jobs:
       - name: Scheduler and checkpoint regressions (CPU only, no bindings)
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/tests/test_check_split_seams.py
       # (lane verify-in-core round 3, sub-lane T3, 2026-12-08: the old release gate's measurement smoke test and the
       # light-route release check's test are deleted with those tools)
       - name: Every place that states the package version says capi/VERSION
@@ -70,6 +70,10 @@ jobs:
         # the C library only while a compiled root asserts each guard module's constant (AGENTS.md "Deleting an
         # experiment" part 4); the same check as merge_checks.sh `guards`
         run: python3 tools/experiment_guards.py roots
+      - name: Every seam the split library's front can send is answered by the unit it asks
+        # audit of lane split-wiring (2026-12-09): tools/ops/check_split_seams.py, the (seam id x unit) table derived
+        # from the sources (also run by `tools/ops/capi_split.py check`); its test runs in the step above
+        run: python3 tools/ops/check_split_seams.py
       - name: Shared code never imports family code (the layering of the core)
         # lane split-build round 3 (sub-lane split-layering, 2026-12-08): tools/ops/check_layering.py over the C
         # library's import graph, placed by tools/ops/layering.json and tools/ops/capi_units.json; the report first
