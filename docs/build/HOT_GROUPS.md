@@ -6,11 +6,11 @@ retained release receipts under `~/mojolearn-evidence/release/*/` (fields only),
 (closure-v2 keys), whose "recommended order" this lane carries out: split the hot shared file, then split the
 compiler-limited groups selectively instead of a wholesale regroup.
 
-**A record, not a procedure (lane old-python-core r4, 2026-12-08).** The merged binding groups, the host and
-family-door groups and their build scripts that sections 1, 2 and 4 to 11 measure and split are deleted with the old
-Python package (`bindings/`, last held at 216b2387dc); those sections stay as the measurements they were. Section 3,
-the guard split, is current: the per-family guard modules `core/experiment_guards_<family>.mojo` and
-`tools/experiment_guards.py` are live. The product is now one C library built by `tools/ops/capi_build.sh` and split
+**A record, not a procedure.** The merged binding groups, the host and family-door groups and their build scripts
+that sections 1, 2 and 4 to 11 measure and split were deleted with the old Python package (`bindings/`, last held at
+216b2387dc); those sections stay as the measurements they were. Section 3, the guard split, describes files that
+exist: the guard modules `core/six_lane_experiment_guards.mojo` and `core/experiment_guards_<family>.mojo`, checked
+by `tools/experiment_guards.py`. The product is now one C library built by `tools/ops/capi_build.sh` and split
 into compile units by `tools/ops/capi_split.py` (`capi/split/`); see docs/build/COMPILE_CLOSURES.md.
 
 Scripts and raw outputs: `~/mojolearn-evidence/split-hot-groups-notes/` (collect_receipts.py, group_table.py,
@@ -96,11 +96,10 @@ closure through `checks/numerics.mojo` and changed in 204 commits since 2026-10-
 | `core/experiment_guards_series.mojo` | 17 | 7 | 2 | 3 | 8 |
 | `core/experiment_guards_kernel.mojo` | 10 | 7 | 2 | 2 | 5 |
 
-- **Who imports what.** Each binding `bindings/<name>.mojo` imports `<FAMILY>_GUARDS_OK` from its one family module and
-  asserts it on the first line of `build_<name>()` (the module body every per-binding and merged build compiles), so
-  a compile of any binding evaluates its family's guards. The shared file is still asserted through
-  `GLOBAL_NUMERIC_MODE` (`checks/numerics.mojo`, unchanged). Every guard module is a leaf (`std` imports only).
-  The x_neighbors bindings carry the same two lines.
+- **Who imports what.** Each guard module exports `<FAMILY>_GUARDS_OK` and is a leaf (`std` imports only). The
+  bindings that imported and asserted them were deleted with the old Python package; no module of the C library's
+  closure imports a guard module, so a compile of the C library does not evaluate them. `tools/experiment_guards.py`
+  and `tools/six_lane_grid.py` read them as files.
 - **Placement** (`split_guards2.py`; per entry in docs/build/guard_split.json): an entry whose defines are read in
   code (`is_defined`/`get_defined_*` outside comments) by bindings of one family goes to that family; read by
   several families, to the shared file; read nowhere (removed or retired defines) to the family that its
@@ -119,9 +118,8 @@ closure through `checks/numerics.mojo` and changed in 204 commits since 2026-10-
   to its module. The procedure texts that name the old file (CLAUDE.md step 4 of "Deleting an experiment",
   docs/TOMBSTONES.md lines 17 and 28) are the owner's to update: a refusal now goes in the family module
   (`python3 tools/experiment_guards.py files` lists them), a cross-family one in the shared file.
-- **New refusals** go in the family module of the code they guard; the rebuild fence
-  (`tools/hooks/rebuild_fence.py`) says so when the shared file is touched. No family module is reached by more
-  than 20 build scripts (the fence's line), so a family-local refusal needs no `MOJOLEARN_WIDE_REBUILD_OK`.
+- **New refusals** go in the family module of the code they guard (`python3 tools/experiment_guards.py files` lists
+  them), a refusal shared across families in `core/six_lane_experiment_guards.mojo`.
 
 History, attributed line by line (`history_attrib2.py`: each commit's added lines, located in today's modules;
 31 commits whose lines were later rewritten are counted as shared): of 204 guard commits, 138 would have touched

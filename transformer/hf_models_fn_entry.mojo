@@ -49,7 +49,7 @@ comptime HF_OP_PATTERN_NAME = 0
 comptime HF_OP_PRETOKENIZE = 1
 comptime HF_OP_PLAN_FOR = 2
 comptime HF_OP_CATALOG = 3
-#: (lane lm3b) models.verify_catalog_entry has its own table and entry (transformer/hf_catalog_verify.mojo
+#: (lane lm3b) models.verify_catalog_entry has its own table and entry (autograd/hf_catalog_verify.mojo
 #: `mojolearn.models.catalog.v1`: it takes the check inputs as an array list); its placeholder operation 4 here is gone
 #: the pattern codes the schema's enum packs (tokenizer/impl/pretokenize.mojo PATTERN_GPT2 .. PATTERN_QWEN2)
 comptime HF_PATTERN_COUNT = 3

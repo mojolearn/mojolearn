@@ -51,7 +51,7 @@ from autograd.distributed_entries import (
     distributed_state_native, distributed_residency_native, distributed_save_native, distributed_close_native,
     DistributedResidency, distributed_join_native, distributed_leave_native,
 )
-from training.cross_vendor_member import cross_vendor_text  # lane dist-train: the hello's vendor word
+from training.cross_vendor_words import cross_vendor_text  # lane dist-train: the hello's vendor word (untangle-nn: the word module)
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
 from autograd.partition_entries import (
     partition, partition_open_native, partition_load_native, partition_run_native, partition_save_native,
@@ -61,6 +61,9 @@ from autograd.partition_entries import (
 from autograd.autograd_distributed_run import distributed_loss_kind
 from autograd.autograd_partition_run import partition_loss_kind
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
+# lane untangle-nn (2026-12-09): `ProgramExport` moved UNCHANGED to autograd/program_export_words.mojo (the session
+# store holds it without this module); imported back here
+from autograd.program_export_words import ProgramExport
 
 comptime OWNED_KIND_DISTRIBUTED = 5
 comptime OWNED_KIND_PARTITIONED = 6
@@ -196,25 +199,6 @@ comptime PROGRAM_BLOCK_OPTIMIZER_INTS = MEMBER_BLOCK_FAMILY + 40
 comptime PROGRAM_BLOCK_OPTIMIZER_FLOATS = MEMBER_BLOCK_FAMILY + 41
 comptime PROGRAM_BLOCK_COUNTERS = MEMBER_BLOCK_FAMILY + 42
 comptime PROGRAM_BLOCK_TENSORS = MEMBER_BLOCK_FAMILY + 100  # + 3 i + (0 parameter, 1 first, 2 second moment)
-
-
-struct ProgramExport(Copyable, Movable, Defaultable):
-    """The words a program state's exports answer views of, kept in its slot so the views outlive the call and the
-    views of several exports are valid together (core/member_abi.mojo: until the state's next operation)."""
-    var ready: Bool  # Distributed / Partitioned: `tensors` / `counters` hold the state's current gather
-    var tensors: List[List[Float32]]  # Program: parameter i at i; owned: 3 i + w (w 0 parameter, 1 / 2 moments)
-    var shapes: List[Int]  # rows, cols of each tensor's view
-    var scalars: List[Float64]  # SCALARS: [the parameter count]
-    var words: List[Int64]  # the graph signature block
-    var counters: List[Int64]  # FAMILY+42
-
-    def __init__(out self):
-        self.ready = False
-        self.tensors = List[List[Float32]]()
-        self.shapes = List[Int]()
-        self.scalars = List[Float64]()
-        self.words = List[Int64]()
-        self.counters = List[Int64]()
 
 
 def program_export_serves(block: Int) -> Bool:

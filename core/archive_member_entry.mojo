@@ -187,6 +187,10 @@ def archive_class_format(name: String) -> String:
         return String("mojolearn-umap-1")
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
         return String("mojolearn-gbdt-1")
+    if name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor":
+        # WIRING fix-trees-meta AUDIT W6 (audit verify-parts): the two adapters save the same file now
+        # (gbdt/archive_member_gbdt.mojo `archive_gbdt_adapter`), so mojolearn_estimator_model_format names it
+        return String("mojolearn-gbdt-1")
     if _sequential_class(name):
         return String(ARCHIVE_SEQUENTIAL_TAG)
     if name == "ARIMA":

@@ -1,54 +1,43 @@
 # Verify on your hardware
 
-Each wheel ships the reference results recorded for its release and a verifier that checks your
-machine against them. No repository, dataset, network or other machine-learning library is needed.
+Every Mojolearn package carries the reference results recorded for its release, compiled into its core library,
+and a verifier that checks your machine against them. No repository, dataset, network or other library is needed.
 
-In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs. The verifier checks your machine against the same expected hashes on every vendor.
-
-## Install verification support
-
-```sh
-python -m pip install "mojolearn[verify]"
-```
-
-The `verify` extra is the same library plus NumPy, which the verifier uses to build its fixtures and
-inspect arrays. It does not change any numerical implementation. A plain `pip install mojolearn`
-stays NumPy-free.
+In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs and on the CPU. The verifier
+checks your machine against the same expected digests on every vendor.
 
 ## Run it
 
 ```sh
-python -m mojolearn verify --quick     # representative checks, seconds to minutes
-python -m mojolearn verify             # the classic lanes, base fixture
-python -m mojolearn verify --all       # every classic and neural lane on all nine fixtures
+python -m mojolearn env                # the loaded library, its column, vendor and numeric mode
+python -m mojolearn verify --quick     # one lane per family
+python -m mojolearn verify             # every lane
 ```
 
-The verifier checks the `identical` mode. If the loaded library is a `fast` one (`MOJOLEARN_LIB_NAME`
-names it), the verifier refuses to run, because `fast` promises no identical bits.
+The verifier runs lanes: one per public estimator and one per public function, plus lanes for paths those do not
+reach. Each lane runs a small fixed input on the loaded library and takes a digest of the fitted state or of the
+returned result, then compares it with the lane's recorded reference.
 
-## Scopes
+The verifier checks the `identical` mode. If the loaded library is a `fast` one (`MOJOLEARN_LIB_NAME` names it),
+the verifier refuses to run, because `fast` promises no identical bits.
+
+## Options
 
 | Command | What it runs |
 |---|---|
-| `verify` | The classic lanes (inference and classical training) on the base fixture. Includes saved-model inference and, on a GPU install, GPU-against-CPU inference comparisons. |
-| `verify --quick` | One representative lane per family from the selected profile (classic by default), base fixture. |
-| `verify --classic` | Every classic lane on every fixture, the saved models, plus batch-size, ragged-batch, gradient and sampler/replay probes where they apply. |
-| `verify --neural` | Every neural training, backward and optimizer lane on every fixture, with the same probes. |
-| `verify --all` | `--classic` and `--neural` together, in one run with one report and one verdict. |
-| `verify --models-only` | Only the bundled saved models, through the saved-model loader; no training. |
-| `verify --coverage` | Lists lanes, CPU availability, batch contracts and reference counts without fitting anything. |
-| `verify --cross-check [quick\|default\|all]` | Only the GPU-against-CPU comparisons on your own machine (below). |
-| `verify --lanes a,b` | Only the named lanes (within the selected profile; `--all` allows any lane). |
+| `verify` | Every lane. `--all`, `--classic` and `--neural` are accepted and do the same. |
+| `verify --quick` | One lane per family and function module. |
+| `verify --lanes a,b` | Only the named lanes. |
+| `verify --profile P` | The lanes whose names start with `P` (one family's lanes). |
+| `verify --repeats N` | Every selected lane N times; a lane whose digest moves between runs is `UNSTABLE`. |
+| `verify --coverage` | Lists which estimators and functions have a lane, an input and a reference, without running anything. |
+| `verify --cross-check [quick\|default\|all]` | Only the GPU-against-CPU comparison on your own machine (below). |
 
 Add `--json-out PATH` to write the run as an evidence document, or `--json` to print it on stdout:
 
 ```sh
-python -m mojolearn verify --all --json-out verification.json
-python -m mojolearn verify --coverage --json-out coverage.json
+python -m mojolearn verify --json-out verification.json
 ```
-
-On a GPU install, `--all` holds the GPU for the whole run, and some lanes take minutes each. On a
-shared GPU, run it in pieces with `--lanes`, or start with `--quick`.
 
 ## Your GPU against your CPU
 
@@ -56,50 +45,48 @@ shared GPU, run it in pieces with `--lanes`, or start with `--quick`.
 python -m mojolearn verify --cross-check
 ```
 
-Each lane is fitted once on your GPU. The same fitted model then answers the same held-out query
-twice: from the GPU estimator, and from the saved model reloaded through the CPU binding. Both sides
-are computed on your machine with one digest implementation, so this check does not depend on the
-recorded reference table. Where a lane has one, it also checks batch invariance: the same row keeps
-its output bits when its batch neighbors change.
+The lanes run on your GPU and on the CPU library of the same installation, and each lane's two digests are
+compared: `MATCH` or `MISMATCH`. Both sides are computed on your machine, so this check does not depend on the
+recorded references.
 
-| Tier | Lanes | Fixtures |
-|---|---|---|
-| `quick` | One eligible lane per family | Base |
-| `default` | Up to 24 eligible lanes | Base |
-| `all` | Every eligible lane | Every fixture |
+| Tier | Lanes |
+|---|---|
+| `quick` | One lane per family |
+| `default` | Up to 24 lanes |
+| `all` | Every lane |
 
-On a CPU-only install there is no second device, so the cross-check says so and exits 4. That is
-neither a pass nor a failure.
+On a CPU-only install there is no second device, so the cross-check says so and exits 4. That is neither a pass
+nor a failure.
 
 ## Reading the result
 
+Each lane prints its outcome: `MATCHED`, `DIFFERS`, `UNSTABLE`, `REFUSED`, `OWED` (no reference recorded) or
+`NOT_ON_COLUMN` (a lane this device does not serve, which is no failure). The run ends with one verdict:
+
 | Exit | Verdict |
 |---|---|
-| 0 | `VERIFIED`: every judged part matched; nothing divergent, refused or owed |
-| 1 | `MISMATCH`: at least one part differs from its reference |
+| 0 | `VERIFIED`: every lane matched its reference |
+| 1 | `MISMATCH`: a lane differs from its reference, or moved between repeats |
 | 2 | Invalid usage |
-| 3 | Refused: the process loaded the `fast` binaries |
-| 4 | `INCOMPLETE` or cannot run: a part was refused, the import failed, or the fixtures differ |
-| 5 | Missing reference or incomplete scope: a part is `OWED` |
+| 3 | Refused: the process loaded a `fast` library |
+| 4 | `CANNOT RUN`: a lane was refused on this machine |
+| 5 | `NO REFERENCE`: a lane has no recorded reference |
 
-A part that did not run is never counted as a pass. A lane with no recorded reference reads `OWED`,
-not `IDENTICAL`.
+A lane that did not run is never counted as a pass.
 
 ## What a pass proves, and what it does not
 
-A `VERIFIED` result says that this build, on this device, reproduced the recorded bits on every part
-it ran. Because the references were recorded on other vendors' hardware, a matching part on your
-machine joins those columns: your machine and the recorded NVIDIA, AMD, Apple and CPU results give the
-same bits there.
+A `VERIFIED` result says that this library, on this device, reproduced the recorded bits on every lane it ran.
+Because the same references hold on every vendor's hardware, a matching lane on your machine joins those columns:
+your machine and the recorded NVIDIA, AMD, Apple and CPU results give the same bits there.
 
 It does not:
 
 - re-measure the other vendors;
-- cover inputs, shapes or parameters other than the fixtures;
-- say anything about speed;
-- on a CPU-only install, check GPU training (it checks the CPU reference lanes and the saved models).
+- cover inputs, shapes or parameters other than the lanes';
+- say anything about speed.
 
-Recorded hashes belong to one release. Verify against the hashes shipped with the wheel you installed.
+Recorded digests belong to one release. Verify against the references in the package you installed.
 
 ## Show that the verifier can fail
 
@@ -107,27 +94,26 @@ Recorded hashes belong to one release. Verify against the hashes shipped with th
 python -m mojolearn verify --tamper-test
 ```
 
-This runs one lane twice through the ordinary comparison: once unchanged, and once with every value of
-the input's first column moved up by one ULP. It exits 0 only if the first reads `IDENTICAL` and the
-second `DIVERGENT`.
+Every lane runs twice through the ordinary comparison: once unchanged, and once with its first input word moved by
+one unit in the last place. It passes only if the first matches and the second differs.
 
 ## Compare two machines
 
-Two people on different hardware can check the claim against each other without the project's table:
+Two people on different hardware can check the claim against each other without the project's references:
 
 ```sh
 # on machine A
-python -m mojolearn verify --all --json-out mine.json
+python -m mojolearn verify --json-out mine.json
 # on machine B
-python -m mojolearn verify --all --json-out theirs.json
-# anywhere: needs no GPU, no bindings and no network
+python -m mojolearn verify --json-out theirs.json
+# anywhere: runs nothing
 python -m mojolearn verify --compare mine.json theirs.json
 ```
 
-`--compare` checks every cell hash in the two documents, prints both provenance blocks side by side
-and says whether the machines were genuinely different. A cell present in only one document is
-`INCOMPARABLE`, never a match. Run the same scope on both machines. To prevent either side from
-tailoring its document after seeing the other, use `--commitment` first (see `python -m mojolearn verify --help`).
+`--compare` checks every lane's digest in the two documents (`AGREE`, `DIFFER`, or `INCOMPARABLE` for a lane in only
+one document, never a match), prints both provenance blocks side by side and says whether the documents come from
+different devices. Run the same selection on both machines. To prevent either side from tailoring its document
+after seeing the other, use `--commitment` and `--challenge` first (see `python -m mojolearn verify --help`).
 
 ## Verify your own model
 
@@ -220,10 +206,9 @@ as the command line refuses `fast` binaries.
 ## Sharing a report
 
 ```sh
-python -m mojolearn verify --all --json > mojolearn-verify.json
+python -m mojolearn verify --json-out mojolearn-verify.json
 ```
 
-The report carries the version and build witness, the numeric mode, the vendor and device, the CPU
-model, the platform, Python and NumPy versions, the SHA-256 of every loaded binding and of the
-reference table, and every compared part with its reference. Attach it to an issue as is. See
+The report carries the version, the schema, the numeric mode, the column, the vendor and the platform, and every
+lane with its outcome, digest and reference. Attach it to an issue as is. See
 [How do I report a mismatch?](../notes/faq.md).

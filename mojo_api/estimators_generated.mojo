@@ -923,7 +923,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 217569392980794228
+comptime MOJO_API_SCHEMA_HASH = 54742755440034983
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -13657,7 +13657,7 @@ struct GradientBoostingClassifier(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GradientBoostingClassifier from a model file's bytes (`save`, or the Python package's save); a file of another class is refused in words."""
+        """A fitted GradientBoostingClassifier from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
         var member = Member.load(bytes)
         if member.estimator() != "GradientBoostingClassifier":
             raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GradientBoostingClassifier")
@@ -13916,7 +13916,7 @@ struct GradientBoostingRegressor(Movable):
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:
-        """A fitted GradientBoostingRegressor from a model file's bytes (`save`, or the Python package's save); a file of another class is refused in words."""
+        """A fitted GradientBoostingRegressor from a model file's bytes (format mojolearn-gbdt-1) (`save`, or the Python package's save); a file of another class is refused in words."""
         var member = Member.load(bytes)
         if member.estimator() != "GradientBoostingRegressor":
             raise Error("ValueError: mojolearn Mojo API: this model file holds a " + member.estimator() + ", not a GradientBoostingRegressor")

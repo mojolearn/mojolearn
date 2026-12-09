@@ -44,9 +44,9 @@ pixi run probe
 
 `probe` builds and runs the correctness suite end to end on your GPU and is
 the quickest answer to "does this still work". Individual checks are pixi
-tasks named `check-*`, for example `pixi run check-hist` or
-`pixi run check-bootstrap`. Each prints the numeric mode it compiled in, the
-device it ran on and what it compared.
+tasks named `check-*`, for example `pixi run check-device-zero`. One native check
+file runs with `pixi run check-native-cpu <name>` (or `check-native-gpu`), where
+`<name>` is a file of `checks/native_tests/` without its `.mojo`.
 
 The verification runs in the core. One column of it, on the CPU:
 

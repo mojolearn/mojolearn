@@ -16,15 +16,16 @@ You do not need to rent hardware or own a second vendor.
 
 One machine closes everything except a cross-vendor identity claim. Bug
 fixes, host oracles, separating fixtures, sabotage arms, documentation,
-performance work on your own hardware and new estimators all fit on one box.
+performance work on your own hardware and new estimators all fit on one box. A new estimator or family
+follows [docs/build/ADDING_A_FAMILY.md](docs/build/ADDING_A_FAMILY.md).
 Cross-vendor certification is a maintainer job. **Mark the columns you did
 not run `cross-vendor-pending`.** That is a complete contribution. Never infer
 a column you did not execute.
 
 Build scripts do not target any one machine. The C library's build
 (`tools/ops/capi_build.sh`) pins `--target-cpu apple-m1` on macOS and
-`x86-64-v3` on Linux, so wheels run on other people's hardware. A source build with no `MOJOLEARN_GPU_ARCHS` set
-targets your GPU.
+`x86-64-v3` on Linux, so wheels run on other people's hardware. A GPU build names its target (`--target metal`, `sm_80`, `sm_89`
+or `gfx942`).
 
 ## Before opening a pull request
 

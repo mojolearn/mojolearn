@@ -97,6 +97,7 @@ other operation. Serial by nature: the walk is one recursive pass over a tree of
 memcpy.
 """
 from std.memory import bitcast, unsafe_memcpy
+from std.os import getenv  # audit verify-parts K6: MOJOLEARN_VERIFY_TRACE on `_save_template`'s refusal path
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_dtype_bytes,
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
@@ -1004,6 +1005,16 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
                 kept.values = record.nested_values[j].copy()
                 _save_named(w, kept, MemberPlan(), 0, False, depth)
                 return
+    # audit verify-parts K6 (2026-12-09; native check core_state_check test_meta_clone_is_made_from_settings, which
+    # reading could not settle): on this refusal path only, with MOJOLEARN_VERIFY_TRACE=1, what the lookup had: `want`
+    # (the value's nested class index; -1 skips the kept copies), the value's nested count, and every kept copy's class
+    # index and whether it was used. Nothing on a save that finds its copy
+    if String(getenv("MOJOLEARN_VERIFY_TRACE", "")) == "1":
+        print("mojolearn trace _save_template: want", want, "value nested", len(v.nested), "handles", len(v.handles),
+              "kept", len(record.nested_index), flush=True)
+        for j in range(len(record.nested_index)):  # small-loop(the kept nested estimators, on a refusal only)
+            print("mojolearn trace _save_template: kept", j, "index", record.nested_index[j], "used",
+                  used[j] if j < len(used) else False, flush=True)
     var shown = v.nested[i].name.copy() if i < len(v.nested) else String("estimator")
     raise Error("ValueError: mojolearn core C API: the nested " + shown + " (state " + String(h) + ") of this "
         + record.name + " was freed and the meta-estimator kept no copy of its settings (a nested meta-estimator's own "

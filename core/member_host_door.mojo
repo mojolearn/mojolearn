@@ -398,16 +398,21 @@ def _out_wide(dst: MemberMatrix, labels: Bool) -> Bool:
     return labels or wanted == MEMBER_F64 or wanted == MEMBER_I64
 
 
-def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, targets: Int) -> Int:
+def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, targets: Int, classes: Int = 0) -> Int:
     """The member's own dtype of `operation`'s output for its live `state` (MEMBER_OP_OUTPUTS `out_dtype`), or
     MEMBER_DTYPE_UNSAID when it does not answer (no word, or an operation its OUTPUTS does not size: the operation
     itself then refuses in its own words). Asked only for a wide request (`_out_wide`), once per call (lanes cfix-a,
     cfix-b, reconciled by cfix-shared: X's and y's columns as `member_host_outputs` gives them)."""
+    # audit verify-parts K4 (2026-12-09; identity.trees-stacking-clf-fit-transform, identity.m-voting-clf-calls: "a
+    # StackingClassifier member writes transform as dense host float64 rows of 5 columns"): a FIT OUTPUT asks before the
+    # fit, and an unfitted soft vote / stack sizes its transform from the class count; asked with none it refused, the
+    # dtype went unsaid and the float64 dst was staged as float32. The fit passes its encoded class count (`classes`)
     try:
         var ask = MemberCall(plan.route, state)
         ask.flags = operation
         ask.x.cols = features
         ask.y.cols = targets
+        ask.classes = classes
         _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
         return ask.out_dtype
     except error:
@@ -1500,7 +1505,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if call.fit_output != 0 and _out_wide(call.dst, False):
         # a float64 / int64 fit output (LocalOutlierFactor / OneClassSVM fit_predict: int64 labels): the member's
         # own dtype of the operation it writes, once per such fit (lane cfix-shared, the fit side of cfix-a's fix)
-        said = _member_said(plan, call.state, call.fit_output, call.x.cols, call.y.cols if call.y.given() else 0)
+        said = _member_said(plan, call.state, call.fit_output, call.x.cols, call.y.cols if call.y.given() else 0,
+                            max(call.classes, 0))
     var sink = _out_open(call.dst, False, said)
     call.dst = sink.member
     # the array parameters lent as the member's auxiliary words (spec 2.5, lane R1 READER-3): the record's own copy,

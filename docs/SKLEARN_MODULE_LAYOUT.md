@@ -1,12 +1,10 @@
 # scikit-learn's module layout in Mojolearn
 
 `from sklearn.<module> import <Name>` becomes `from mojolearn.<module> import <Name>`.
-The modules scikit-learn has and Mojolearn's package did not are their own files in
-`python/mojolearn/`, each re-exporting classes defined in the implementation modules
-(`_sklearn_modules.py` covers the modules that existed before). Nothing in the package
-imports them: users reach them by their own path, as below. `packaging/wheel_ci.py
-inventory` counts each `from mojolearn.<module> import` line here as that module's
-importer, so a module removed from this list is reported as shipping unimported.
+The public submodules each estimator is importable from are schema data,
+`core/schema/layout/public_modules.json`; `tools/ops/gen_member_schema.py` carries them into
+the manifest's `"modules"` and `tools/ops/gen_adapters.py` into the Python adapter, which
+registers every submodule at import. Among them are the scikit-learn modules below:
 
 ```python
 from mojolearn.calibration import CalibratedClassifierCV

@@ -96,4 +96,4 @@ the conformal step alone (the estimator excluded) at n = 10^4 .. 10^6 calibratio
 
 `fn-conformal-split-regression`, `fn-conformal-split-classification`, `fn-conformal-cross`, `fn-conformal-cqr`,
 `fn-conformal-aci` (conformal), `fn-conformal-split-estimators` (conformal + linear). Sabotage patches:
-`conformal/sabotage/*.patch` (rows in conformal/REGISTRATION.md).
+`conformal/sabotage/*.patch` (rows in `tools/identity_lanes/coverage_sabotage.tsv`).
