@@ -7584,6 +7584,22 @@ def _verify_values(target, values, where, params):
         if p is None:
             problem(where, "names %r, not a parameter of %s" % (name, target))
             continue
+        if isinstance(value, dict) and set(value) == {"zeros"}:
+            # lane fault-arms (2026-12-09; fork D's leftover, the Mamba2State / Mamba3State own-state lanes): a ZERO
+            # vector {"zeros": n} of a numbers / array param, built at run time by the verify table
+            # (tools/ops/gen_verify_table.py construct_value_lines: List[Float64](length=n, fill=0.0)), so a state of
+            # 90k zero words sits in the table as one count, not as literal bytes (AGENTS.md "Verification has light
+            # fixtures"). Verify lanes only: the C smoke's conformance cases never see it.
+            n = value["zeros"]
+            kind = _construct_kind(p, [0.0])
+            if not isinstance(n, int) or isinstance(n, bool) or n <= 0 or kind not in ("numbers", "array"):
+                problem(where, "%s = {\"zeros\": n} takes a count n > 0 on a numbers or array param" % name)
+                continue
+            item = {"param": name, "kind": kind, "value": {"zeros": n}}
+            if kind == "array":
+                item["cols"] = 0
+            out.append(item)
+            continue
         kind = _construct_kind(p, value)
         if kind is None:
             problem(where, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))

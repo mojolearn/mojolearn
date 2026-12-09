@@ -245,6 +245,17 @@ def construct_value_lines(var, c, where, owner="lane"):
         items = v["integers"] if isinstance(v, dict) else list(v)
         value = "_integers_value(%s)" % ("_i64([%s])" % ", ".join("Int64(%d)" % int(x) for x in items) if items
                                          else "List[Int64]()")
+    elif kind in ("numbers", "array") and isinstance(v, dict) and set(v) == {"zeros"}:
+        # lane fault-arms (2026-12-09): a zero vector {"zeros": n} (tools/ops/gen_member_schema.py `_verify_values`),
+        # built when the lane is built: one count in the table, not n literal words
+        n = int(v["zeros"])
+        if n <= 0:
+            raise TableError("%s: a {\"zeros\": n} value needs n > 0" % where)
+        items = "List[Float64](length=%d, fill=0.0)" % n
+        if kind == "numbers":
+            value = "SchemaValue(%s)" % items
+        else:
+            value = "SchemaValue(SCHEMA_VALUE_ARRAY, %s, 0, List[String]())" % items
     elif kind in ("numbers", "array"):
         flat = [x for row in v for x in row] if kind == "array" and c.get("cols") else list(v)
         items = "_f64([%s])" % ", ".join(mojo_f64(x) for x in flat) if flat else "List[Float64]()"
