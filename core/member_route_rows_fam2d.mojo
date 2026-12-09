@@ -109,15 +109,10 @@ from x_neighbors.xneighbors_member import (
     XNEIGHBORS_KIND_KERNEL_PCA, XNEIGHBORS_KIND_LABEL_PROPAGATION, XNEIGHBORS_KIND_LABEL_SPREADING,
 )
 # KernelPCA's eigensolver and reduction entries (the forms checks/native_tests/kpca_native.mojo:39-50, :298, :311
-# compiles on both columns)
-from x_decomp.kpca_native_api import kpca_native_v1, KPCA_NATIVE_COUNT
-from x_decomp.kpca_native_provider import KPCAEigenKernels
-from x_decomp.host import HostExec
-from x_decomp.pca_randomized import NoRDev
-from x_decomp.decomp_owner_host import HostDecomp
-from x_decomp.device import DevExec
-from x_decomp.pca_randomized_dev import DevRDev
-from x_decomp.decomp_owner_dev import DevDecomp
+# compiles on both columns): the linalg stack's coarse entries (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg:
+# once per route; a split build asks the linalg unit), as is the x_decomp table below
+from x_decomp.kpca_native_api import KPCA_NATIVE_COUNT
+from x_decomp.seam_linalg import seam_kpca_eigen, seam_xd_table
 from x_neighbors.kapprox_dev import XN_KPCA_RESIDENT
 from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from x_neighbors.kfeat_dev import kfeat_flags, XN_KFEAT_ANY
@@ -192,8 +187,6 @@ from spectral.spectral_preparation_api import spectral_preparation_native_v1, SP
 from spectral.spectral_preparation_host import SpectralPreparationHost
 from spectral.spectral_preparation_device import SpectralPreparationDevice
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT
-from x_decomp.descriptor_host import x_decomp_host_v1
-from x_decomp.descriptor_device import x_decomp_device_v1
 
 #: The families this file routes, for the resolver's refusal words (core/member_route_resolve.mojo
 #: MEMBER_ROUTE_FAMILIES: the orchestrator appends this text there so tools/ops/gen_member_schema.py reads them routed).
@@ -295,11 +288,11 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(nbr_xn_host_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
         if kind == XNEIGHBORS_KIND_KERNEL_PCA:
-            # the host x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp_host.mojo:54, :77-81)
-            route.second = EntryRef(kpca_native_v1[KPCAEigenKernels[HostExec, NoRDev, False, HostDecomp]],
-                entry_ref_word(m, v, KPCA_NATIVE_COUNT))
+            # the host x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp_host.mojo:54, :77-81):
+            # the linalg stack's entries of this column (once per route)
+            route.second = EntryRef(seam_kpca_eigen(), entry_ref_word(m, v, KPCA_NATIVE_COUNT))
             route.has_second = True
-            route.third = EntryRef(x_decomp_host_v1, entry_ref_word(m, v, XD_OPERATION_COUNT))
+            route.third = EntryRef(seam_xd_table(), entry_ref_word(m, v, XD_OPERATION_COUNT))
             route.has_third = True
     elif family == MEMBER_FAMILY_XCLUSTER:
         route.entry = EntryRef(kmeans_variants_host_v1, entry_ref_word(m, v, KMEANS_VARIANTS_COUNT))
@@ -360,7 +353,7 @@ def _host_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         route.fourth = EntryRef(spectral_preparation_native_v1[SpectralPreparationHost],
             entry_ref_word(m, v, SPECTRAL_PREPARATION_COUNT))
         route.has_fourth = True
-        route.fifth = EntryRef(x_decomp_host_v1, entry_ref_word(m, v, XD_OPERATION_COUNT))
+        route.fifth = EntryRef(seam_xd_table(), entry_ref_word(m, v, XD_OPERATION_COUNT))  # the linalg stack's
         route.has_fifth = True
 
 
@@ -377,11 +370,11 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
     elif family == MEMBER_FAMILY_XNEIGHBORS:
         route.entry = EntryRef(nbr_xn_device_entry(), entry_ref_word(m, v, XN_OPERATION_COUNT))
         if kind == XNEIGHBORS_KIND_KERNEL_PCA:
-            # the device x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp.mojo:98, :129-134)
-            route.second = EntryRef(kpca_native_v1[KPCAEigenKernels[DevExec, DevRDev, True, DevDecomp]],
-                entry_ref_word(m, v, KPCA_NATIVE_COUNT))
+            # the device x_decomp image's eigensolver and reduction (bindings/_mojolearn_x_decomp.mojo:98, :129-134):
+            # the linalg stack's entries of this column (once per route)
+            route.second = EntryRef(seam_kpca_eigen(), entry_ref_word(m, v, KPCA_NATIVE_COUNT))
             route.has_second = True
-            route.third = EntryRef(x_decomp_device_v1, entry_ref_word(m, v, XD_OPERATION_COUNT))
+            route.third = EntryRef(seam_xd_table(), entry_ref_word(m, v, XD_OPERATION_COUNT))
             route.has_third = True
         elif kind == XNEIGHBORS_KIND_OCSVM:
             comptime if m == 0 and OCSVM_CLS2_RES:
@@ -448,7 +441,7 @@ def _device_slots(mut route: DeviceRoute, family: Int, kind: Int) raises:
         route.fourth = EntryRef(spectral_preparation_native_v1[SpectralPreparationDevice],
             entry_ref_word(m, v, SPECTRAL_PREPARATION_COUNT))
         route.has_fourth = True
-        route.fifth = EntryRef(x_decomp_device_v1, entry_ref_word(m, v, XD_OPERATION_COUNT))
+        route.fifth = EntryRef(seam_xd_table(), entry_ref_word(m, v, XD_OPERATION_COUNT))  # the linalg stack's
         route.has_fifth = True
 
 

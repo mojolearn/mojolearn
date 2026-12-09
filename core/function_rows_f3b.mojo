@@ -27,8 +27,9 @@ from x_decomp.fn_entry import (
     decomp_fn_entry_v1, DECOMP_FN_ABI, DECOMP_FN_OPERATION_COUNT, DECOMP_FN_KIT_RESIDENT, DECOMP_FN_KIT_SHIFT,
 )
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT
-from x_decomp.descriptor_host import x_decomp_host_v1
-from x_decomp.descriptor_device import x_decomp_device_v1
+# the column's x_decomp table: the linalg stack's coarse entry (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg:
+# once per function plan; a split build asks the linalg unit)
+from x_decomp.seam_linalg import seam_xd_table
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F3B_ROUTE_TABLES = "mojolearn.fft.functions.v1, mojolearn.decomposition.functions.v1"
@@ -58,9 +59,6 @@ def fn_f3b_route(table: String) raises -> FunctionRoute:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             bits |= DECOMP_FN_KIT_RESIDENT
         route.or_word(1, bits)
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(5, x_decomp_host_v1)
-        else:
-            route.companion(5, x_decomp_device_v1)
+        route.companion(5, seam_xd_table())
         return route^
     raise Error("RuntimeError: mojolearn core: no F3b row for table '" + table + "'")

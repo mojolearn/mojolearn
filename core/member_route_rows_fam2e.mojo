@@ -51,7 +51,9 @@ No vendor lacks a kernel: every family's GPU binding is built for Metal, CUDA an
 
 COST (AGENTS.md Care): the C library resolves a route once per public call with compile-time names (capi `_plan`):
 each row here is a handful of word writes, no lookup, no allocation, no call (the capability words are compile-time
-statics). `fam2e_route_words` runs once per construction by name and makes at most one metadata call (the x_decomp
+statics). The linalg stack's tables and words come from x_decomp/seam_linalg.mojo (sub-lane split-stack-linalg,
+2026-12-08): inlined direct references in the single library; in a split build the linalg unit's answer, once per
+route, and every member call afterwards is the same one indirect call through the EntryRef. `fam2e_route_words` runs once per construction by name and makes at most one metadata call (the x_decomp
 image's capability word for the manifold kinds and UMAP's start; Cholesky's profile ridge for jitter=None, and the
 linalg record's creation, once per process). Serial by nature: a metadata operation with no independent work.
 """
@@ -75,21 +77,16 @@ from x_decomp.decomp_kit_run import (
     DK_HAS_IDN_FLAGS,
 )
 from x_decomp.mani_kit_run import MImage
-# the x_decomp images (PLS, XDecomp, the manifold kinds' and UMAP's start images)
+# the x_decomp images (PLS, XDecomp, the manifold kinds' and UMAP's start images): the linalg stack's coarse entries
+# (x_decomp/seam_linalg.mojo, sub-lane split-stack-linalg: once per route; a split build asks the linalg unit), their
+# words from the stack's leaves
 from x_decomp.descriptor_schema import XD_OPERATION_COUNT, XD_CAPABILITIES
-from x_decomp.descriptor_host import x_decomp_host_v1
-from x_decomp.descriptor_device import x_decomp_device_v1
-from x_decomp.member_store import x_decomp_store_v1
-from x_decomp.resident import IDN_SVD_RESIDENT, IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT
+from x_decomp.resident_flags import IDN_SVD_RESIDENT, IDN_LU_RESIDENT, IDN_CODE_RESIDENT, IDN_EIGH_RESIDENT
 from x_prep.transport_abi import XP_OP_COUNT
-from x_decomp.host import HostExec
-from x_decomp.device import DevExec
-from x_decomp.pca_randomized import NoRDev
-from x_decomp.pca_randomized_dev import DevRDev
-from x_decomp.ipca_owner import NoIpcaDev
-from x_decomp.ipca_owner_dev import DevIpcaDev
-from x_decomp.decomp_owner_host import HostDecomp
-from x_decomp.decomp_owner_dev import DevDecomp
+from x_decomp.seam_linalg import (
+    seam_xd_table, seam_xd_store, seam_tsvd_decomp, seam_tsvd_decomp_caps, seam_tsvd_decomp_qfix, seam_ipca, seam_nmf,
+    seam_linalg_native,
+)
 # PLS
 from x_decomp.pls_member import pls_member_v2
 # Decomposition: PCA, TruncatedSVD
@@ -104,7 +101,6 @@ from decomposition.pca_native_host import PCAHostKernels, pca_host_native_v1
 from decomposition.pca_native_device import PCADeviceKernels, pca_device_native_v1
 from decomposition.tsvd_native_host import TSVDHostKernels, tsvd_host_native_v1
 from decomposition.tsvd_native_device import TSVDDeviceKernels, tsvd_device_native_v1
-from x_decomp.tsvd_native_decomp import TSVDDecompKernels, tsvd_decomp_native_v1
 # XDecomp
 from x_decomp.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_ROUTE_RESIDENT, XDECOMP_ROUTE_NMF_INVERSE, XDECOMP_ROUTE_POOL,
@@ -115,8 +111,6 @@ from x_decomp.xdecomp_member import (
 )
 from x_decomp.ipca_native_api import IPCA_NATIVE_COUNT
 from x_decomp.nmf_native_api import NMF_NATIVE_COUNT
-from x_decomp.ipca_native_provider import ipca_native_v1
-from x_decomp.nmf_native_provider import nmf_native_v1
 # Manifold: UMAP
 from umap.manifold_member import manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA
 from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
@@ -131,7 +125,7 @@ from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_device import GPDeviceKernels
 from core.neural_descriptor_run import NeuralDescriptorRecord, neural_descriptor_record_call
 from x_decomp.linalg_ops_lowbit_run import LIN_OPERATION_COUNT, LIN_OP_CHOL_JITTER
-from gemm.host.linalg_dispatch import linalg_native_v1, LINALG_NATIVE_ABI_NAME
+from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the table itself: seam_linalg_native()
 # TSNE
 from x_ann.tsne_member import tsne_member_v2
 from x_ann.neighbors_entry_table_ann import ANN_OPERATION_COUNT
@@ -173,15 +167,13 @@ def _xdecomp_present() -> Int:
 
 
 @always_inline
-def _xdecomp_table(mode: Int, vendor: Int) -> EntryRef:
-    """This column's x_decomp operations table (the entry `decomp_ref` / `kit_entry_ref` resolves on the image)."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return EntryRef(x_decomp_host_v1, entry_ref_word(mode, vendor, XD_OPERATION_COUNT))
-    else:
-        return EntryRef(x_decomp_device_v1, entry_ref_word(mode, vendor, XD_OPERATION_COUNT))
+def _xdecomp_table(mode: Int, vendor: Int) raises -> EntryRef:
+    """This column's x_decomp operations table (the entry `decomp_ref` / `kit_entry_ref` resolves on the image):
+    x_decomp_host_v1 / x_decomp_device_v1, from the linalg stack's entry (`seam_xd_table`, once per route)."""
+    return EntryRef(seam_xd_table(), entry_ref_word(mode, vendor, XD_OPERATION_COUNT))
 
 
-def pls_route_row(mode: Int, vendor: Int) -> DeviceRoute:
+def pls_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """PLSRegression / PLSCanonical / CCA (x_decomp/pls_member.mojo: `entry`, `flags`, `fifth`): the x_decomp table,
     flags = 1 (keyed) | 2 (resident: a GPU image) | DK_HAS_* << 2; on a GPU column the image's device pool as the
     scope transport in `fifth` with SEQ_ROUTE_STORE, as `_pls_route` adds it (read only under a scope, which no C
@@ -194,13 +186,13 @@ def pls_route_row(mode: Int, vendor: Int) -> DeviceRoute:
         route.flags = 1 | (_xdecomp_present() << 2)
     else:
         route.flags = 1 | 2 | (_xdecomp_present() << 2)
-        route.fifth = EntryRef(x_decomp_store_v1, entry_ref_word(mode, vendor, XP_OP_COUNT))
+        route.fifth = EntryRef(seam_xd_store(), entry_ref_word(mode, vendor, XP_OP_COUNT))
         route.has_fifth = True
         route.flags |= SEQ_ROUTE_STORE
     return route^
 
 
-def decomposition_route_row(mode: Int, vendor: Int, kind: Int) -> DeviceRoute:
+def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
     """The route of ONE Decomposition kind, exactly the one its Python door builds (afam2-e: the route takes the
     estimator's kind; the union route and its DECOMP_ROUTE_BY_KIND bit of fam2-e are gone).
     PCA (DECOMP_KIND_PCA; bindings/member_decomposition_boundary_door.mojo:222 `_pca_member_route`): `entry` the PCA
@@ -223,35 +215,27 @@ def decomposition_route_row(mode: Int, vendor: Int, kind: Int) -> DeviceRoute:
         # takes below, which carries the CSR routes (TSVD_CSR_COV / _FIT / _PROJECT) the PCA door's sparse fit and
         # transform connect (bindings/pca_csr_fit_door.mojo `pca_csr_connection`); read only by a CSR call
         # (core/decomposition_member.mojo `_csr_route`), so a dense PCA call is unchanged
+        # `second`: the linalg stack's TSVD decomp provider of this column (`seam_tsvd_decomp`, once per route)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             route.entry = EntryRef(pca_host_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
             route.flags = PCAHostKernels.capabilities()
-            route.second = EntryRef(tsvd_decomp_native_v1[HostExec, NoRDev, False],
-                                    entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
         else:
             route.entry = EntryRef(pca_device_native_v1, entry_ref_word(mode, vendor, PCA_NATIVE_COUNT))
             route.flags = PCADeviceKernels.capabilities()
-            route.second = EntryRef(tsvd_decomp_native_v1[DevExec, DevRDev, True],
-                                    entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
+        route.second = EntryRef(seam_tsvd_decomp(), entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
         route.has_second = True
         return route^
     var tsvd_caps = 0
-    var second_caps = 0
-    var qfix = 0
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         route.entry = EntryRef(tsvd_host_native_v1, entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
-        route.second = EntryRef(tsvd_decomp_native_v1[HostExec, NoRDev, False],
-                                entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
         tsvd_caps = TSVDHostKernels.capabilities()
-        second_caps = TSVDDecompKernels[HostExec, NoRDev, False].capabilities()
-        qfix = TSVDDecompKernels[HostExec, NoRDev, False].qfix()
     else:
         route.entry = EntryRef(tsvd_device_native_v1, entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
-        route.second = EntryRef(tsvd_decomp_native_v1[DevExec, DevRDev, True],
-                                entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
         tsvd_caps = TSVDDeviceKernels.capabilities()
-        second_caps = TSVDDecompKernels[DevExec, DevRDev, True].capabilities()
-        qfix = TSVDDecompKernels[DevExec, DevRDev, True].qfix()
+    # the linalg stack's TSVD decomp provider of this column and its two compile-time words (once per route)
+    route.second = EntryRef(seam_tsvd_decomp(), entry_ref_word(mode, vendor, TSVD_NATIVE_COUNT))
+    var second_caps = seam_tsvd_decomp_caps()
+    var qfix = seam_tsvd_decomp_qfix()
     route.has_second = True
     var flags = DECOMP_ROUTE_FUSED if (tsvd_caps & TSVD_CAP_FUSED) != 0 else 0
     if (tsvd_caps & TSVD_CAP_RESIDENT) != 0:
@@ -273,7 +257,7 @@ def _xdecomp_kit_kind(kind: Int) -> Bool:
             or kind == XDECOMP_KIND_ALS)
 
 
-def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) -> DeviceRoute:
+def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceRoute:
     """The route of ONE XDecomp kind, exactly the one its Python public door builds (afam2-e: the route takes the
     estimator's kind; the union route and its XDECOMP_ROUTE_BY_KIND bit of fam2-e are gone). No member store
     (`fifth`): a public door passes no scope (`_table_route_of(..., store=False)`, :346; `_mani_public_plan` strips it,
@@ -294,22 +278,16 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) -> DeviceRoute:
     route.mode = mode
     route.vendor = vendor
     if kind == XDECOMP_KIND_IPCA:
+        # the linalg stack's IPCA provider of this column (`seam_ipca`, once per route)
+        route.entry = EntryRef(seam_ipca(), entry_ref_word(mode, vendor, IPCA_NATIVE_COUNT))
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.entry = EntryRef(ipca_native_v1[HostExec, NoRDev, False, NoIpcaDev],
-                                   entry_ref_word(mode, vendor, IPCA_NATIVE_COUNT))
             route.flags = 0
         else:
-            route.entry = EntryRef(ipca_native_v1[DevExec, DevRDev, True, DevIpcaDev],
-                                   entry_ref_word(mode, vendor, IPCA_NATIVE_COUNT))
             route.flags = XDECOMP_ROUTE_RESIDENT
         return route^
     if kind == XDECOMP_KIND_NMF:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.entry = EntryRef(nmf_native_v1[HostExec, NoRDev, False, HostDecomp],
-                                   entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
-        else:
-            route.entry = EntryRef(nmf_native_v1[DevExec, DevRDev, True, DevDecomp],
-                                   entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
+        # the linalg stack's NMF provider of this column (`seam_nmf`, once per route)
+        route.entry = EntryRef(seam_nmf(), entry_ref_word(mode, vendor, NMF_NATIVE_COUNT))
         route.flags = XDECOMP_ROUTE_NMF_INVERSE
         return route^
     route.entry = _xdecomp_table(mode, vendor)
@@ -324,7 +302,7 @@ def xdecomp_route_row(mode: Int, vendor: Int, kind: Int) -> DeviceRoute:
     return route^
 
 
-def manifold_route_row(mode: Int, vendor: Int) -> DeviceRoute:
+def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """UMAP (core/manifold_member.mojo: `entry`, `second`, `third`): the UMAP operations entry; `second` / `third` the
     two x_decomp images the 'random' / 'pca' start runs on (`_umap_init_images`: the 'identical' image and the
     default mode's), both this library's own x_decomp table (an identical library holds the identical image; a fast
@@ -502,7 +480,8 @@ def cholesky_linalg_record() raises -> Int:
     shared_slot_lock(lock)
     try:
         if len(slot[].records) == 0:
-            slot[].records.append(NeuralDescriptorRecord(String(LINALG_NATIVE_ABI_NAME), linalg_native_v1,
+            # the CPU column's linalg table (the linalg stack's entry, `seam_linalg_native`: once per process)
+            slot[].records.append(NeuralDescriptorRecord(String(LINALG_NATIVE_ABI_NAME), seam_linalg_native(),
                                                          LIN_OPERATION_COUNT))
         return Int(slot[].records.unsafe_ptr())
     finally:
