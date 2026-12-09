@@ -421,6 +421,11 @@ def method_data(m):
         text += ", result_object = c(%s), result_class = %s" % (
             ", ".join(json.dumps(a) for a in m["result_object_attributes"]),
             json.dumps(m["result_object_class"] if m["result_object_has_class"] else ""))
+    sb = m.get("split_by_attribute")
+    if sb:
+        # lane adapter-split-key (plan.split_by_attribute): the answer as one matrix per output, the counts read from
+        # the core (R/model.R `.ml_split_outputs`)
+        text += ", split_by = %s, split_counts = %dL" % (json.dumps(sb["attribute"]), sb["word"])
     pos = [q["name"] for q in m.get("params") or [] if q.get("positions")]
     if pos:
         text += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos)
@@ -1485,7 +1490,22 @@ def conformance_r(conformance, plans):
             "TRUE" if e.get("digest") else "FALSE", json.dumps(e.get("fit_form", "xy")),
             "TRUE" if e.get("gpu_only") else "FALSE", device, mode))
     out.append(",\n".join(cases))
-    out.append("  ))")
+    out.append("  ),")
+    # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
+    # test-conformance.R "a split method answers one matrix per output"; x and y row-major as stated, `fn` the R
+    # constructor and `method` the R generic
+    splits = []
+    fn_of = {e["name"]: constructor_name(e) for e in estimators}
+    for c in conformance.get("split_outputs") or []:
+        if c["estimator"] not in served or not fn_of.get(c["estimator"]):
+            refusal_left.append((c["estimator"], None, "its split case: not offered in R"))
+            continue
+        splits.append("    list(estimator = %s, fn = %s, method = %s, rows = %dL, cols = %dL, outputs = %dL,\n"
+                      "         counts = c(%s),\n         x = c(%s),\n         y = c(%s))" % (
+                          json.dumps(c["estimator"]), json.dumps(fn_of[c["estimator"]]), json.dumps(c["method"]),
+                          c["rows"], c["cols"], c["outputs"], ", ".join("%dL" % int(k) for k in c["counts"]),
+                          ", ".join(repr(float(v)) for v in c["x"]), ", ".join(repr(float(v)) for v in c["y"])))
+    out.append("  split_cases = list(%s))" % (("\n" + ",\n".join(splits) + "\n  ") if splits else ""))
     out[header_at:header_at] = ["# LEFT: %s: %s" % (name, why) for name, _, why in refusal_left]
     return "\n".join(out) + "\n"
 
