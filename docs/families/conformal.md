@@ -92,7 +92,7 @@ explicitly to MAPIE as index pairs from `conformal_folds`, RAPS with `size_raps`
 `np.quantile(..., method="higher")` level `ceil((n + 1) c) / n` rounds to another index (report those rows). Cost:
 the conformal step alone (the estimator excluded) at n = 10^4 .. 10^6 calibration rows.
 
-## Verification lanes (tools/identity_lanes/conformal.py; declarations bindings/lane_tests/conformal.json)
+## Verification lanes (the core verify, core/schema/verify_lanes.d/G7.json; the old tools/identity_lanes/conformal.py and bindings/lane_tests/conformal.json are deleted)
 
 `fn-conformal-split-regression`, `fn-conformal-split-classification`, `fn-conformal-cross`, `fn-conformal-cqr`,
 `fn-conformal-aci` (conformal), `fn-conformal-split-estimators` (conformal + linear). Sabotage patches:

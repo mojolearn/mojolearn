@@ -2,6 +2,8 @@
 
 Lane nf-kalman, 2026-12-01. Release family `statespace`; bindings `_mojolearn_x_statespace` (GPU) and
 `_mojolearn_x_statespace_host` (CPU column); sources in `statespace/`; door `bindings/statespace_door.mojo`.
+(2026-12-08, lane old-python-core: the bindings and the door are deleted with the old Python package; the family is
+reached through the C library, `capi/`.)
 
 ## Methods
 

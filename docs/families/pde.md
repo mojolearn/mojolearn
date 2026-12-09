@@ -4,6 +4,9 @@ Lane nf-pde, 2026-12-01 (plan group 5, "Fields and physical simulation"). Code: 
 column, device column, native checks, sabotage patches), the door `bindings/pde_door.mojo`, the bindings
 `_mojolearn_x_pde` and `_mojolearn_x_pde_host`, the module `python/mojolearn/pde.py`, the verify lanes
 `tools/identity_lanes/pde.py`. Shared-file edits the integrator makes: `pde/REGISTRATION.md`.
+(2026-12-08, lane old-python-core: the door, the bindings, the Python module and the old verify lanes are deleted with
+the old Python package; the family is reached through the C library (`capi/`) and verified by the core verify,
+`core/schema/verify_lanes.d/G7.json`.)
 
 ## Methods
 

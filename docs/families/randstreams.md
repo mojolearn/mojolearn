@@ -64,11 +64,10 @@ filters, Monte Carlo, MCMC) from diverging.
 - Mojo: `randstreams/stream.mojo` (layout, draw bodies), `randstreams/fill.mojo` (batched fills, kernels),
   `randstreams/qmc.mojo` (Sobol, Halton), `randstreams/run.mojo` (request words, host column),
   `randstreams/device.mojo` (device column).
-- Bindings: `bindings/randstreams_door.mojo`, `bindings/_mojolearn_x_randstreams_host.mojo`,
-  `bindings/_mojolearn_x_randstreams.mojo`, `bindings/build_x_randstreams.sh`, `bindings/build_x_randstreams_host.sh`.
-- Python: `python/mojolearn/randstreams.py`, `_randstreams_door.py`, `_surface_randstreams.py`,
-  `_expansion_randstreams.py`.
-- Verify: `tools/identity_lanes/randstreams.py` (`fn-randstreams-draws`, `fn-randstreams-qmc`),
-  `bindings/lane_tests/randstreams.json`, `randstreams/sabotage/*.patch`.
-- Tests: `randstreams/checks/randstreams_suite.mojo` (+ `randstreams_main.mojo`),
-  `python/mojolearn/tests/test_randstreams_api.py`.
+- Interfaces: the C library (`capi/`, schema entries in `core/schema/`) and the adapters generated over it. (The old
+  bindings, door, build scripts and Python modules, `bindings/*randstreams*` and `python/mojolearn/*randstreams*`,
+  are deleted with the old Python package, 2026-12-08.)
+- Verify: the core verify, `core/schema/verify_lanes.d/G7.json` (the old `tools/identity_lanes/randstreams.py`
+  lanes `fn-randstreams-draws`, `fn-randstreams-qmc` and `bindings/lane_tests/randstreams.json` are deleted),
+  `randstreams/sabotage/*.patch`.
+- Tests: `randstreams/checks/randstreams_suite.mojo` (+ `randstreams_main.mojo`).

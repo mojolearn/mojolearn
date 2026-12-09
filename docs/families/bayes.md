@@ -73,7 +73,8 @@ and every result is flushed with `ftz`.
 
 ## Verification lanes
 
-`tools/identity_lanes/bayes.py`: `bayes-nuts` and `bayes-hmc-rwm` (both sides: the GPU column must equal the CPU
+The core verify's `identity.bayes-*` lanes (`core/schema/verify_lanes.d/G7.json`; the old
+`tools/identity_lanes/bayes.py` is deleted): `bayes-nuts` and `bayes-hmc-rwm` (both sides: the GPU column must equal the CPU
 column word for word) and `bayes-diagnostics` (one-sided, CPU). Light fixtures: 2 to 4 chains, 40 warmup iterations
 (one Stan window), 16 to 40 kept draws. Sabotage arms: `bayes/sabotage/*.patch` (bayes/REGISTRATION.md lists the
 rows).
