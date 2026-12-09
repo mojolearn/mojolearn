@@ -67,6 +67,7 @@ from core.entry_table import EntryRef, entry_ref_call
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.resident_scope import resident_scope_block  # lane doors-device (P1): inputs kept in the caller's scope
 
 comptime RS_FN_ABI = "mojolearn.resample.functions.v1"
 comptime RS_FN_BOOTSTRAP = 0
@@ -184,6 +185,23 @@ def _one_dimensional(item: I64P, name: String) raises -> Int:
     return rows
 
 
+#: The table's store slot operation (resample/resample_native.mojo op 9, lane doors-device P1; the host table answers -1)
+comptime _OP_STORE_SLOT = 9
+
+
+def _resident_slot(a: WP, address: Int, words: Int, mut block: List[Int]) raises -> Int:
+    """THE CALLER'S RESIDENT SCOPE (lane doors-device, P1; core/resident_scope.mojo): inside the calling thread's
+    scope, the slot of the column's resample store holding the `words` 4-byte words at `address` (found, or put once:
+    table operation 9), which operations 0 and 8 read in place, as the old door's scope put handed them; -1 outside a
+    scope, below its floor, on the CPU column (compile time) and for an image with no store. `block` holds the scope
+    words the operation's put reads; the caller keeps it alive through the call. Once per input per call."""
+    var at = resident_scope_block(address, words, block)
+    if at == 0:
+        return -1
+    var kept_at = at + 2 * 8  # the block's kept word (core/scope_store_slot.mojo SCOPE_BLOCK_WORDS)
+    return _table(a, _OP_STORE_SLOT, [address, kept_at], [block[0], block[1], words], List[Float64]())
+
+
 def _bootstrap(a: WP, q: WP, f: FP) raises:
     """The door's `_rs_bootstrap`: one array is the paired arm (table operation 0, `paired` not read, as Python reads
     it only for a tuple or list); two with paired=False the unpaired arm (`_rs_bootstrap_unpaired`, operation 1)."""
@@ -200,8 +218,15 @@ def _bootstrap(a: WP, q: WP, f: FP) raises:
         if n * d == 0:
             _empty("data", n, cols, cols != 0)
         var ints: List[Int] = [n, d, q[_I_CODE], r, q[_I_SEED], q[_I_METHOD], q[_I_ALT], q[_I_FIRST]]
+        # lane doors-device (P1): the data's slot in the caller's resident scope, the operation's ninth word (its
+        # resident form); eight words outside a scope, as before
+        var block = List[Int]()
+        var x_slot = _resident_slot(a, Int(item[0]), n * d, block)
+        if x_slot >= 0:
+            ints.append(x_slot)
         _ = _table(a, _OP_BOOTSTRAP, [Int(item[0]), _out(a, 1), _out(a, 2), Int(scalars.unsafe_ptr())], ints,
                    [f[0], f[1]])
+        _ = len(block)
     elif q[_I_PAIRED] == 0:
         var where = String("bootstrap(paired=False)")
         if m != 2:
@@ -399,6 +424,7 @@ def _resample(a: WP, q: WP) raises:
     var addresses: List[Int] = [0]
     var ints: List[Int] = [n, count, replace, q[_I_SEED]]
     var fallback = False
+    var blocks = List[List[Int]]()  # lane doors-device (P1): each array's scope words, alive through the table call
     for i in range(m):  # driver-loop: over the caller's arrays (a handful): their words, once per call
         var w = _item(a, i, RS_FN_ITEM_WORDS_RESAMPLE)
         var cols = Int(w[1]) if Int(w[1]) > 0 else 1
@@ -412,11 +438,15 @@ def _resample(a: WP, q: WP) raises:
         addresses.append(Int(w[0]))
         addresses.append(Int(w[3]))
         ints.append(words)
-        ints.append(-1)
+        # the array's slot in the caller's resident scope (read in place by operation 8), -1 outside one
+        var block = List[Int]()
+        ints.append(_resident_slot(a, Int(w[0]), n * words, block) if words > 0 else -1)
+        blocks.append(block^)
     var idx = List[Int32](length=count if fallback else 1, fill=0)
     if fallback:
         addresses[0] = Int(idx.unsafe_ptr())
     _ = _table(a, _OP_RESAMPLE_ROWS, addresses, ints, List[Float64]())
+    _ = len(blocks)
     if fallback:
         for i in range(m):  # driver-loop: over the caller's arrays whose words passed int32 (each gathered in parallel)
             if ints[4 + 2 * i] == 0:

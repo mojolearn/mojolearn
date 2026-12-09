@@ -50,7 +50,8 @@ from resample.mojolearn_resample_run import (
     _mc_run,
 )
 from resample.estimator import resample_indices_replace_into, resample_indices_permute_into, resample_rows_device
-from resample.resample_store import resample_store_route
+from resample.resample_store import resample_store_route, resample_store_v1, RESAMPLE_STORE_PREFIX
+from core.scope_store_slot import ScopeInput, scope_store_slot, scope_store_ref  # lane doors-device (P1)
 
 comptime RESAMPLE_NATIVE_ABI_NAME = "mojolearn.resample.v1"
 comptime RESAMPLE_NATIVE_OPERATION_COUNT = 9
@@ -283,7 +284,25 @@ def resample_native_operation(op: Int, a: List[Int], p: List[Int], f: List[Float
         return resample_store_route()
     if op == 8:
         return _resample_rows(a, p, f)
+    if op == 9:
+        return _resample_store_slot(a, p, f)
     raise Error("resample native ABI: unknown operation")
+
+
+def _resample_store_slot(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
+    """Operation 9 (lane doors-device, P1; was the Python door's own scope put, bindings/arena_cache_run.mojo
+    `arena_scope_store_put` with prefix `RESAMPLE_STORE_PREFIX`): the slot of this image's resident store holding the
+    host words at a[0] (p[2] 4-byte words) in the calling thread's resident scope p[0] (found, or put once with the
+    pin token p[1]; the kept word at a[1] set to 1 when the cache took it: core/scope_store_slot.mojo). The function
+    entry (resample/fn_entry.mojo) hands the slot to operations 0 and 8, which read it in place. -1: this image keeps
+    nothing resident (no GPU vendor). Once per input per call."""
+    if len(a) != 2 or len(p) != 3 or len(f) != 0:
+        raise Error("resample native ABI: the store slot takes [words, kept] addresses and [scope, pin, count]")
+    var route = resample_store_route()
+    if route < 0:
+        return -1
+    var store = scope_store_ref(resample_store_v1, Int(GLOBAL_NUMERIC_MODE), route & 0xFF)
+    return scope_store_slot(store, String(RESAMPLE_STORE_PREFIX), ScopeInput(p[0], p[1], a[1]), a[0], p[2])
 
 
 def resample_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
