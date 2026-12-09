@@ -139,6 +139,15 @@ def test_ids_not_wrapped() raises:
     except e:
         refused = String(e)
     require(refused == "ValueError: mojolearn: rows holds an id outside int32 (element 2)", refused)
+    # audit doors-data K (ADDITIONS): a uint64 X read as float32 past int64 is refused in the old door's words
+    var dx = _desc(Int(ids.unsafe_ptr()), ADMIT_DTYPE_U64, 3, 8)
+    refused = String("")
+    try:
+        _ = admission_array(Int(dx.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, String("X"), False, True, held)
+    except e:
+        refused = String(e)
+    require(refused == "OverflowError: int too big to convert", refused)
+    _ = dx
     var fine: List[UInt64] = [1, 2, 3]
     var df = _desc(Int(fine.unsafe_ptr()), ADMIT_DTYPE_U64, 3, 8)
     var got = admission_array(Int(df.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, String("indices"), True,

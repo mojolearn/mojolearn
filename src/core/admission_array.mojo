@@ -620,6 +620,11 @@ def admission_int_checked(kind: Int, item: Int, source: Int, target: Int) -> Boo
     element beyond one predictable Bool test inside the conversion pass it already runs."""
     if target == source or (kind != CAST_KIND_SIGNED and kind != CAST_KIND_UNSIGNED):
         return False
+    if kind == CAST_KIND_UNSIGNED and item == 8 and (target == MEMBER_F32 or target == MEMBER_F64):
+        # audit doors-data K (ADDITIONS, the deleted door host_kernel_inference_native_unpack.mojo:60 via
+        # host_sparse_uint64_bound): a uint64 array read as floats went through int64 first, so a word above 2^63 - 1
+        # was refused "int too big to convert", never read; decided here once, tested in the same pass
+        return True
     var bits = admission_item_bytes(target) * 8
     var signed_target = target == MEMBER_I64 or target == MEMBER_I32 or target == MEMBER_I8 or target == ADMIT_DTYPE_I16
     var unsigned_target = (target == MEMBER_U8 or target == MEMBER_U32 or target == ADMIT_DTYPE_U16
@@ -634,7 +639,10 @@ def admission_int_checked(kind: Int, item: Int, source: Int, target: Int) -> Boo
 
 @always_inline
 def _int_fits(raw: UInt64, kind: Int, item: Int, target: Int) -> Bool:
-    """One integer element (its raw `item`-byte word, `kind` signed or unsigned) fits the integer `target`."""
+    """One integer element (its raw `item`-byte word, `kind` signed or unsigned) fits the integer `target` (a float
+    target: a uint64 word at most 2^63 - 1, `admission_int_checked`'s one float case)."""
+    if target == MEMBER_F32 or target == MEMBER_F64:
+        return raw <= UInt64(9223372036854775807)
     var bits = admission_item_bytes(target) * 8
     var unsigned_target = (target == MEMBER_U8 or target == MEMBER_U32 or target == ADMIT_DTYPE_U16
                            or target == ADMIT_DTYPE_U64)
@@ -753,6 +761,9 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
     host_parallelize(_rows, tasks)
     for t in range(len(bad)):  # small-loop(the task slots, once per converted array)
         if bad[t] >= 0:
+            if checked and (target == MEMBER_F32 or target == MEMBER_F64):
+                # audit doors-data K: the deleted door's words for a uint64 word past int64 read as floats
+                raise Error("OverflowError: int too big to convert")
             if checked:
                 # P10: the deleted door's words (admitted_input_unpack.mojo:505), with the first element named
                 raise Error("ValueError: mojolearn: " + arg + " holds an id outside " + admission_dtype_name(target)
