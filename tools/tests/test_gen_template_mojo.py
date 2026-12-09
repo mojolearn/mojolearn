@@ -210,16 +210,33 @@ def test_container_forms_and_rank4_shape():
     assert "def weight__shape(self) raises -> List[Int]:" in text
     assert "CSRRecord" not in text and "attribute_csr" not in text and "split_columns" not in text
     assert "lend_f32," in text and "from std.memory import ArcPointer" in text
-    # thin-g3 audit: a container only Python presents (labels_dict, ragged) keeps its ff270fa293 Mojo accessor
+    # lane thin5-g3: the core writes the records / named / ragged / rows_tuple containers nested for every language;
+    # each is read from its RESULT by name (no ff270fa293 flat accessor); labels_dict (Python's own dict over the
+    # labels) is the plain read
     py = [{"name": "scores_", "dtype": "F32", "rank": 2, "shape": "[f,m]", "doc": "S.", "container": "labels_dict",
-           "item_types": ["float"]},
+           "keys_from": "classes_"},
           {"name": "parameter_shapes", "dtype": "I64", "rank": 1, "shape": "[s]", "doc": "P.", "container": "ragged",
-           "item_types": ["int"]}]
+           "item_types": ["int"], "keys_from": "_parameter_shape_ends"},
+          {"name": "last_shards_", "dtype": "I64", "rank": 2, "shape": "[m,3]", "doc": "L.", "container": "records",
+           "item_keys": ["start", "end", "device"]},
+          {"name": "last_state", "dtype": "F32", "rank": 2, "shape": "[c,d]", "doc": "N.", "container": "named",
+           "item_keys": ["z", "step_size"], "list": True},
+          {"name": "weight_concentration_", "dtype": "F32", "rank": 2, "shape": "[2,k]", "doc": "W.",
+           "container": "rows_tuple"}]
     text = render(manifest([estimator(attributes=py)]))[OUT]
-    assert "def scores_(self) raises -> List[Float64]:" in text
-    assert 'return self.member.attribute_as_f64(String("scores_"))' in text
-    assert "def parameter_shapes(self) raises -> List[Int]:" in text
-    assert 'return self.member.attribute_ints(String("parameter_shapes"))' in text
+    assert "def scores_(self) raises -> List[Float32]:" in text
+    assert 'return self.member.attribute_f32(String("scores_"))' in text
+    assert "def parameter_shapes(self) raises -> List[List[Int]]:" in text
+    assert 'var r = self.member.attribute_result(String("parameter_shapes"))' in text
+    assert 'row.append(r.int_at(p + "." + String(k)))' in text
+    assert "def last_shards_(self) raises -> List[List[Int]]:" in text
+    assert 'var row: List[Int] = [r.int_at(p + "start"), r.int_at(p + "end"), r.int_at(p + "device")]' in text
+    assert "def last_state(self) raises -> NamedOutputs:" in text
+    assert 'return self.member.attribute_result(String("last_state"))' in text
+    assert "def weight_concentration_(self) raises -> List[List[Float64]]:" in text
+    assert 'one.append(r.f64(String("weight_concentration_")))' in text
+    assert "out.append(r.f64(String(i)))" in text
+    assert "attribute_bools" not in text and 'attribute_ints(String("parameter_shapes"))' not in text
 
 
 def test_list_form_companion_writes_in_place():

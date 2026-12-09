@@ -1933,13 +1933,8 @@ struct Member(Movable):
             out.append(Int(words[k]))
         return out^
 
-    def attribute_bools(self, name: String) raises -> List[Bool]:
-        """Attribute `name`'s elements as Python's bools (a tuple / list of bools)."""
-        var values = self.attribute_as_f64(name)
-        var out = List[Bool](capacity=len(values))
-        for k in range(len(values)):  # small-loop(the attribute's elements, once per read)
-            out.append(values[k] != 0.0)
-        return out^
+    # (Deleted, lane thin5-g3: attribute_bools, read only by the ff270fa293 container accessors the template no longer
+    # writes; a container's bool items are the core's nested RESULT, `NamedOutputs.bool_at`.)
 
     def attribute_texts(self, name: String) raises -> List[String]:
         """A TEXT attribute's values (a tuple / list of texts: ci_labels_), split at their NULs."""
