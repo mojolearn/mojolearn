@@ -46,7 +46,7 @@ from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import MemberStatePtr
 from ensemble.meta_admit import MetaAdmitFit
-from core.meta_admit_causal import meta_admit_causal_serves, meta_admit_causal  # lane causal (W3)
+from causal.meta_admit_causal import meta_admit_causal_serves, meta_admit_causal  # lane causal (W3)
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 
 #: The META classes the kind lanes wired here serve, for the refusal's words (W1 / W2 keep it current).

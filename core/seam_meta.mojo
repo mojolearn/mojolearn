@@ -19,7 +19,7 @@ from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
 from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
 from ensemble.meta_admit import meta_admit_release
-from core.meta_admit_causal import meta_admit_causal_release
+from causal.meta_admit_causal import meta_admit_causal_release
 from ensemble.meta_admit_result import meta_fitted_clone
 from core.meta_admit_search import meta_search_notices_keep
 from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
