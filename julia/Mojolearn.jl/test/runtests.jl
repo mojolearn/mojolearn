@@ -854,6 +854,10 @@ end
 
 @testset "the public functions' conformance cases (inline: values, arrays, expectations)" begin
     isempty(FUNCTION_CASES) && @info "no public function at this schema: nothing to replay"
+    # parity-api audit (2026-12-09): replayed at the repository root (this file is three levels below it): a case text
+    # naming a repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus, rank file and
+    # cache in capi/tests/function_conformance.json) is relative to the root, and Pkg.test runs elsewhere
+    cd(normpath(joinpath(@__DIR__, "..", "..", ".."))) do
     for entry in FUNCTION_CASES
         if entry.skip !== nothing
             @info "function not replayed" entry.path entry.skip
@@ -927,6 +931,7 @@ end
             @test refuses(() -> run_with(bad, ()), r.text)
         end
     end
+    end  # cd
 end
 
 @testset "explicit folds: (train, test) pairs travel as THE FOLDS WORDS, rows as given, marked BASE1" begin

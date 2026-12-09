@@ -14,6 +14,8 @@ package mojolearn
 import (
 	"fmt"
 	"math"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -752,7 +754,36 @@ func TestGeneratedMethodsMatchTheCore(t *testing.T) {
 	}
 }
 
+// chdirRepositoryRoot makes the repository root the working directory until the test ends: a function case text naming a
+// repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus, rank file and cache in
+// capi/tests/function_conformance.json) is relative to the root, and `go test` runs in go/mojolearn (parity-api audit,
+// 2026-12-09; was: the core could not open those files from the package directory). No test of this package is
+// parallel, so the working directory is this test's alone while it runs.
+func chdirRepositoryRoot(t *testing.T) {
+	t.Helper()
+	here, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("the working directory: %v", err)
+	}
+	root := here
+	for {
+		if _, err := os.Stat(filepath.Join(root, "src", "capi", "mojolearn_core.h")); err == nil {
+			break
+		}
+		parent := filepath.Dir(root)
+		if parent == root {
+			t.Fatalf("no repository root (src/capi/mojolearn_core.h) at or above %s", here)
+		}
+		root = parent
+	}
+	if err := os.Chdir(root); err != nil {
+		t.Fatalf("chdir %s: %v", root, err)
+	}
+	t.Cleanup(func() { _ = os.Chdir(here) })
+}
+
 func TestFunctionConformance(t *testing.T) {
+	chdirRepositoryRoot(t)
 	for _, fc := range functionCases {
 		t.Run(fc.path, func(t *testing.T) {
 			if fc.skip != "" {

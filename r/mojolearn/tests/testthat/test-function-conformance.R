@@ -33,9 +33,33 @@ fc_type_ok <- function(got, dtype) {
 # The extents of an output as R holds it (a vector: its length)
 fc_shape <- function(v) if (is.null(dim(v))) length(v) else dim(v)
 
+# parity-api audit (2026-12-09): a case text naming a repository file or output directory ("src/..." or "build/...":
+# lm_corpus.prepare's corpus, rank file and cache in capi/tests/function_conformance.json) is relative to the repository
+# root, and testthat runs in r/mojolearn/tests/testthat: it is resolved against the root (the first directory at or
+# above this one holding src/capi/mojolearn_core.h; NULL outside a checkout, where the text is passed as it stands)
+fc_root <- local({
+  d <- normalizePath(getwd())
+  repeat {
+    if (file.exists(file.path(d, "src", "capi", "mojolearn_core.h"))) break
+    up <- dirname(d)
+    if (identical(up, d)) {
+      d <- NULL
+      break
+    }
+    d <- up
+  }
+  d
+})
+fc_repository_values <- function(values) {
+  if (is.null(fc_root) || !is.list(values)) return(values)
+  lapply(values, function(v) {
+    if (is.character(v) && length(v) == 1L && grepl("^(src|build)/", v)) file.path(fc_root, v) else v
+  })
+}
+
 # one call of the function: its outputs as a named list
 fc_call <- function(path, arrays, values, extra = list()) {
-  mojolearn:::.ml_function_outputs(path, arrays, values, extra)
+  mojolearn:::.ml_function_outputs(path, arrays, fc_repository_values(values), extra)
 }
 
 # within `tolerance` (absolute; an infinite expectation must be met exactly, a NaN one by a NaN), or the same bits for

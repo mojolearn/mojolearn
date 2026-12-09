@@ -47,12 +47,24 @@ fn value(v: &CaseValue) -> Value {
         CaseValue::Int(i) => Value::Int(i),
         CaseValue::Float(f) => Value::Float(f),
         CaseValue::Bool(b) => Value::Bool(b),
-        CaseValue::Str(s) => Value::Text(s.to_owned()),
+        CaseValue::Str(s) => Value::Text(repository_text(s)),
         CaseValue::None => Value::None,
         CaseValue::Numbers(n) => Value::Numbers(n.to_vec()),
         CaseValue::Array { data, cols } => Value::Array { data: data.to_vec(), cols },
         CaseValue::Texts(t) => Value::texts(t),
         CaseValue::Integers(i) => Value::integers(i),
+    }
+}
+
+/// A case text naming a repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus,
+/// rank file and cache in capi/tests/function_conformance.json) is relative to the repository root, and `cargo test`
+/// runs in this crate's directory (rust/mojolearn, two levels below the root): it is resolved against the root
+/// (parity-api audit, 2026-12-09; was: passed as it stood, a file the core could not open from rust/mojolearn).
+fn repository_text(s: &str) -> String {
+    if s.starts_with("src/") || s.starts_with("build/") {
+        format!("{}/../../{s}", env!("CARGO_MANIFEST_DIR"))
+    } else {
+        s.to_owned()
     }
 }
 
