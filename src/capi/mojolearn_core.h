@@ -272,7 +272,10 @@ extern "C" {
  * Lane forms-c (same bump, signatures unchanged): MOJOLEARN_COLUMN_ONE_BASED (a CODES piece's codes count from 1; unsigned
  * codes taken); A DEVICE ARRAY THE CALLER OWNS (MOJOLEARN_LAYOUT_DEVICE 16384 in an array block's dtype word, the
  * mojolearn_device_array descriptor, MOJOLEARN_DEVICE_ARRAY_WORDS 22): a Program's run on CUDA / ROCm arrays on the
- * library's device, read and written device to device. */
+ * library's device, read and written device to device.
+ * Lane parity-api (2026-12-09; same bump, signatures unchanged: ABI 15 has not shipped): ZERO-WIDTH OUTPUTS
+ * (MOJOLEARN_COLS_ZERO_WIDTH -2, the two-call protocol below): an output of rows x 0 (scikit-learn's (n, 0)) is sized
+ * as such, presented as a rank-2 RESULT field, and read with *cols MOJOLEARN_COLS_ZERO_WIDTH and nothing to copy. */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
@@ -1333,6 +1336,15 @@ int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
  * is fitted or not (a refit on wider X is never sized by the last fit: core/member_host_door.mojo
  * `member_host_fit_outputs_sized`), else refuses in the member's words. ABI 9 amended (lane P3-W1B: flags, rows,
  * *out_rows added). out_rows and out_dtype may be NULL; out_cols may not. */
+/* ZERO WIDTH (ABI 15, lane parity-api): *out_cols MOJOLEARN_COLS_ZERO_WIDTH says the output has *out_rows rows and NO
+ * column (scikit-learn's (n, 0): LinearDiscriminantAnalysis.transform of a fit whose projection has rank 0, alone or
+ * through a search's best_estimator_). It is never a buffer size: allocate nothing, and call
+ * mojolearn_member_call_named with n_dst 0 (mojolearn_member_output_form answers rank 2, extents (rows, 0) and
+ * MOJOLEARN_CALL_FORM_RESULT): the call still checks the state and X in its own words, writes nothing, and keeps the
+ * output in the RESULT field named as the method's output, of rank 2 and extents (rows, 0). A dst of cols 0 is a
+ * VECTOR, so mojolearn_member_call with a dst cannot express it. An answer of *out_cols 0 is no size (the member does
+ * not size this output): the call that follows refuses it in words, never as an empty result. */
+#define MOJOLEARN_COLS_ZERO_WIDTH -2
 int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t rows,
                                  int64_t features, int64_t targets, int64_t *out_rows, int64_t *out_cols,
                                  int64_t *out_dtype);
@@ -1341,7 +1353,9 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
  * y) for a fit-output ask. form[8]: rows, cols, dtype (a class-coded output of a fit on numeric labels: the fit's y
  * dtype; on TEXT labels: MOJOLEARN_DTYPE_TEXT), rank (1 .. 3), extent0, extent1, extent2, call form
  * (MOJOLEARN_CALL_FORM_DST: a dst of rows x cols laid out at that rank; MOJOLEARN_CALL_FORM_RESULT: no dst,
- * mojolearn_member_call_named with n_dst 0, the output in the RESULT field named as the method's output). */
+ * mojolearn_member_call_named with n_dst 0, the output in the RESULT field named as the method's output). A ZERO-WIDTH
+ * output (MOJOLEARN_COLS_ZERO_WIDTH above; ABI 15, lane parity-api) is form rows, cols 0, its dtype, rank 2, extents
+ * (rows, 0), MOJOLEARN_CALL_FORM_RESULT: cols 0 with the RESULT form and rank 2 is never a vector. */
 #define MOJOLEARN_CALL_FORM_DST 0
 #define MOJOLEARN_CALL_FORM_RESULT 1
 int64_t mojolearn_member_output_form(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t rows,
@@ -1915,7 +1929,10 @@ int64_t mojolearn_function_call(int64_t function, int64_t n, const char *const *
  * stored, else the dtype wanted, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR) when dst != NULL; a buffer too short is
  * refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent). ABI 10
  * (decision (a)): a TEXT field (*dtype MOJOLEARN_DTYPE_TEXT; get_feature_names_out's names) is *rows NUL-ended UTF-8
- * values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT). */
+ * values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT).
+ * ABI 15 (lane parity-api): a ZERO-WIDTH field (rows x 0: MOJOLEARN_COLS_ZERO_WIDTH above) answers *rows its rows,
+ * *cols MOJOLEARN_COLS_ZERO_WIDTH (never 0, which is a vector) and copies nothing; mojolearn_result_shape answers
+ * rank 2 and extents (rows, 0). */
 int64_t mojolearn_result_get(int64_t result, const char *name, void *dst, int64_t dst_bytes, int64_t dst_dtype,
                              int64_t *rows, int64_t *cols, int64_t *dtype);
 

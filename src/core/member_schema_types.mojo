@@ -202,6 +202,7 @@ comptime SCHEMA_ACCEPT_TEXT = 5            # any str
 comptime SCHEMA_ACCEPT_SPELLING = 6        # a str (after the param's fold) that is one of the form's spellings
 comptime SCHEMA_ACCEPT_ARRAY = 7
 comptime SCHEMA_ACCEPT_DICT = 8
+comptime SCHEMA_ACCEPT_ESTIMATOR = 9       # a state handle (SCHEMA_VALUE_ESTIMATOR; parity-api: minimize's fun)
 
 #: What a form writes into a word (SchemaForm.word_what).
 comptime SCHEMA_FORM_WORD_VALUE = 0        # the number
@@ -210,6 +211,7 @@ comptime SCHEMA_FORM_WORD_COUNT = 2        # the number as a count (an int)
 comptime SCHEMA_FORM_WORD_FRACTION = 3     # the number as a fraction
 comptime SCHEMA_FORM_WORD_CONSTANT = 4     # word_const
 comptime SCHEMA_FORM_WORD_BITS = 5         # an INT form's exact integer as its int64 bits (a seed; parity-wiring)
+comptime SCHEMA_FORM_WORD_HANDLE = 6       # an ESTIMATOR form's state handle as its int64 bits (parity-api)
 
 #: A method's score (SchemaMethod.score; C25).
 comptime SCHEMA_SCORE_MEMBER = 0           # the member's own MEMBER_OP_SCORE

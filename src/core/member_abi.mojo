@@ -167,6 +167,13 @@ comptime MEMBER_OP_IMPORT = 15            # call.block, call.x = its words -> co
 #: get_feature_names_out (decision (a); audit-a3-rust SN3): answered by the core (core/member_names.mojo), NEVER
 #: dispatched to a member; the same word as core/member_schema_types.mojo SCHEMA_OP_NAMES (capi MOJOLEARN_OP_NAMES)
 comptime MEMBER_OP_NAMES = 64
+#: parity-api (2026-12-09; capi MOJOLEARN_COLS_ZERO_WIDTH, an addition under the unreleased ABI 15): an OUTPUTS answer
+#: of ZERO columns (`call.out_cols`): the output is rows x 0, scikit-learn's (n, 0) (LinearDiscriminantAnalysis.transform
+#: of a fit whose projection has rank 0). 0 stays "this member does not size it" (MemberCall.out_cols' default), so a
+#: member that sizes nothing is still refused in words, never read as an empty result; a member writes nothing into a
+#: zero-width output. The door keeps it as a RESULT field of rank 2, rows x 0 (core/result_store.mojo ResultArray
+#: `zero_width`).
+comptime MEMBER_COLS_ZERO_WIDTH = -2
 
 comptime MEMBER_CAN_FIT = 1
 comptime MEMBER_CAN_PREDICT = 2

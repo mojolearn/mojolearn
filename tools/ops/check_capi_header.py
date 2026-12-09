@@ -239,6 +239,8 @@ def mojo_name(define):
              "MOJOLEARN_LAYOUT_Y_MATRIX": ("present", "MEMBER_Y_MATRIX"),
              "MOJOLEARN_CALL_FORM_DST": ("present_entry", "PRESENT_CALL_DST"),
              "MOJOLEARN_CALL_FORM_RESULT": ("present_entry", "PRESENT_CALL_RESULT"),
+             # parity-api (2026-12-09, ABI 15 addition): a sizing answer of ZERO columns (an (n, 0) output)
+             "MOJOLEARN_COLS_ZERO_WIDTH": ("abi", "MEMBER_COLS_ZERO_WIDTH"),
              "MOJOLEARN_VALUE_TREE": ("tree", "SCHEMA_VALUE_TREE"),
              "MOJOLEARN_VALUE_STRIDED": ("capi", "CAPI_VALUE_STRIDED"),
              # (ABI 15, lane parity-wiring W6: decoded at the C entry into an `_IterableCV` state; no schema kind)

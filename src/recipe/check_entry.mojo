@@ -449,7 +449,7 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
     var this_column = member_used_vendor_name(MEMBER_ROUTE_VENDOR) + " " + member_used_mode_name(MEMBER_ROUTE_MODE)
     var sized = member_host_outputs_sized(entry[].plan, entry[].record, entry[].state, m.op, m.query, rows, cols, 0)
     var out_rows = sized[0]
-    var out_cols = sized[1]
+    var out_cols = max(sized[1], 0)  # parity-api: MEMBER_COLS_ZERO_WIDTH (-2) writes nothing: no negative size
     var out_dtype = sized[2] if sized[2] >= 0 else MEMBER_F32
     var here = List[UInt8](length=max(out_rows * out_cols * member_dtype_bytes(out_dtype), 8), fill=0)
     activity_begin()
@@ -564,6 +564,10 @@ def _check_on(a: _IntP, q: _IntP, handle: Int) raises -> String:
             refused = _other_error(library)
         else:
             var o_dtype = shape[2] if shape[2] >= 0 else MEMBER_F32
+            # parity-api audit: the other library's MOJOLEARN_COLS_ZERO_WIDTH (-2) is rows x 0, as this side's (above):
+            # no negative size, nothing written (was: a dst of -2 columns, refused, so the check reported the other side
+            # refused an (n, 0) transform this side answered)
+            shape[1] = max(shape[1], 0)
             there = List[UInt8](length=max(shape[0] * shape[1] * member_dtype_bytes(o_dtype), 8), fill=0)
             activity_begin()
             var u0 = perf_counter_ns()

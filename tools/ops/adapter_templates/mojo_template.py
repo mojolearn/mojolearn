@@ -32,6 +32,7 @@ and tuple-text values are the plan's; what stays here is Mojo's idiom (its types
 """
 import json
 import re
+from pathlib import Path
 
 from adapter_templates import names
 from adapter_templates import plan
@@ -39,6 +40,9 @@ from adapter_templates import plan
 LANG = "mojo"
 # repository-relative (gen_adapters.py writes REPO / key): the Mojo adapter tree is under src/ since 2026-12-09
 OUT = "src/mojo_api/estimators_generated.mojo"
+#: the repository (tools/ops/adapter_templates/ is three levels below it): a case's input file is read from it once, at
+#: generation (parity-api)
+REPO = Path(__file__).resolve().parents[3]
 
 # manifest value type -> (Mojo type, named-value helper of mojo_api/member.mojo)
 VALUE_TYPES = {
@@ -1641,6 +1645,28 @@ def mojo_number(x, dtype_word):
     return repr(float(x))
 
 
+#: parity-api (2026-12-09): a case's TEXT that names a repository path. The conformance runners stand at the repository
+#: root, but the Mojo adapter is packaged (packaging/native/stage.py) and its replay must run without a checkout: a
+#: repository FILE is carried as its bytes and written into the scratch directory (core/verify_scratch.mojo, the core
+#: verify's own) at replay time; an OUTPUT directory under build/ (a cache_dir) becomes a directory of the scratch
+#: directory. Was: named_text(String("src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt")), lm_corpus.prepare.
+CASE_FILE_TOPS = ("src/",)
+CASE_DIR_TOPS = ("build/",)
+
+
+def case_path_value(text):
+    """The named value of a case text naming a repository file or output directory, else None."""
+    if text.startswith(CASE_FILE_TOPS):
+        path = REPO / text
+        if not path.is_file():
+            raise ValueError("the case names the repository file %s, which does not exist" % text)
+        return "named_text(_case_file(String(%s), String(\"%s\")))" % (
+            mojo_string(text.replace("/", "_")), path.read_bytes().hex())
+    if text.startswith(CASE_DIR_TOPS):
+        return "named_text(_case_dir(String(%s)))" % mojo_string(text.replace("/", "_"))
+    return None
+
+
 def mojo_value(v):
     """A case's named value as the named-value helper of mojo_api/member.mojo the core reads as the same kind."""
     kind = v.get("kind")
@@ -1679,6 +1705,9 @@ def mojo_value(v):
             return "named_float(%s)" % mojo_number(raw, "DType.float64")
         if kind == "bool":
             return "named_bool(%s)" % ("True" if raw else "False")
+        moved = case_path_value(raw)
+        if moved:
+            return moved
         return "named_text(String(%s))" % mojo_string(raw)
     if kind == "None":
         return "named_none()"
@@ -1811,6 +1840,8 @@ def function_cases_text(function_conformance, plans):
            "    named_int, named_float, named_bool, named_text, named_none, named_numbers, named_texts, named_integers,",
            ")",
            "from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call",
+           "from core.verify_scratch import verify_scratch_dir, verify_scratch_write",
+           "from core.verify_types import verify_hex_bytes",
            "",
            "#: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).",
            "comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = %d" % int(doc.get("schema_hash", schema_hash)),
@@ -1826,6 +1857,18 @@ def function_cases_text(function_conformance, plans):
            "",
            "def _integers(values: List[Int64]) -> List[Int64]:",
            "    return values.copy()",
+           "",
+           "",
+           "def _case_file(name: String, bytes_hex: String) raises -> String:",
+           '    """A case\'s input file (its bytes as hex, read from the repository at generation) written into the scratch',
+           "    directory (core/verify_scratch.mojo); its path. The replay needs no checkout (parity-api).",
+           '    """',
+           "    return verify_scratch_write(name, verify_hex_bytes(bytes_hex))",
+           "",
+           "",
+           "def _case_dir(name: String) raises -> String:",
+           '    """A case\'s output directory (a cache_dir) as a directory of the scratch directory; its path."""',
+           "    return verify_scratch_dir() + \"/\" + name",
            "",
            "",
            "def _expect_text(outs: FunctionOutputs, name: String, want: List[String], what: String) raises:",

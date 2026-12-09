@@ -18,7 +18,7 @@ COST: once per sizing call, where every adapter made the same decisions after it
 (unchanged) and the record's presented-form word (resolved at construction: lane audit-move-a); the C entry calls
 `member_present_output_into`, which allocates nothing beyond the sizing call's own answer.
 """
-from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32
+from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
 from core.member_present import (
     member_present_rank_words, member_present_text_coded, member_present_label_dtype, MEMBER_Y_MATRIX,
@@ -59,6 +59,20 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
         sized = member_host_fit_outputs_sized(plan, record, state, operation, rows, features, targets)
     else:
         sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets)
+    if sized[1] == MEMBER_COLS_ZERO_WIDTH:
+        # parity-api (2026-12-09): a ZERO-WIDTH output (scikit-learn's (n, 0)) is presented as a matrix of rows x 0 in a
+        # RESULT (a dst of cols 0 would read as a vector): rows, 0, its dtype, rank 2, extents (rows, 0), the RESULT
+        # call form (core/member_host_door.mojo keeps it as `result_zero_width`). One compare for every other output
+        var z = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+        z[0] = Int64(sized[0])
+        z[1] = 0
+        z[2] = Int64(sized[2])
+        z[3] = 2
+        z[4] = Int64(sized[0])
+        z[5] = 0
+        z[6] = 0
+        z[7] = Int64(PRESENT_CALL_RESULT)
+        return
     var role = -1
     var shape_form = SCHEMA_SHAPE_FORM_UNSET
     var word = record.present_word(MEMBER_OP_FIT, operation) if fit_ask else record.present_word(operation, query)

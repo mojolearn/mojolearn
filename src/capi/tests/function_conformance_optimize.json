@@ -44,6 +44,10 @@
     {"function": "optimize.minimize", "fixture": "bindings/optimize_door.mojo:1060-1062 (an unknown method)",
      "values": [{"key": "fun", "kind": "str", "text": "rosenbrock"}, {"key": "method", "kind": "str", "text": "BFGS"}],
      "arrays": [{"key": "x0", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
-     "refusal": "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"}
+     "refusal": "ValueError: mojolearn.optimize.minimize: method 'BFGS' is not available: use 'L-BFGS-B', 'Nelder-Mead' or 'SLSQP'"},
+    {"function": "optimize.minimize", "fixture": "parity-api (2026-12-09): no objective (fun=None, no user_objective, no record arrays) is refused in the library's words (optimize/optimize_fn_entry.mojo `_minimize`), never Python's missing-argument words",
+     "values": [{"key": "fun", "kind": "None"}],
+     "arrays": [{"key": "x0", "dtype": "F64", "rows": 2, "cols": 0, "data": [0.0, 0.0]}],
+     "refusal": "TypeError: mojolearn.optimize.minimize: no objective: give fun (a built-in objective's name: 'rosenbrock', 'quadratic', 'least_squares', 'logistic'; or a mojolearn.optimize.UserObjective), user_objective (a UserObjective) or the user_objective record arrays"}
   ]
 }

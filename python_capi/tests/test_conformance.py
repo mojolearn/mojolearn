@@ -7,6 +7,7 @@ labels (numeric and text) through the core, a target axis, the fitted digest, th
 One test per case: independent, no shared state (pytest -n <cores>)."""
 import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -382,6 +383,16 @@ def call_function(fn, path, kwargs):
     return fn(**kwargs)
 
 
+#: parity-api audit (2026-12-09): a case text naming a repository file or output directory ("src/..." or "build/...":
+#: lm_corpus.prepare's corpus, rank file and cache in capi/tests/function_conformance.json) is relative to the
+#: repository root (this file is two levels below it), and pytest may run anywhere: it is resolved against the root
+REPO = Path(__file__).resolve().parents[2]
+
+
+def repository_text(text):
+    return str(REPO / text) if isinstance(text, str) and text.startswith(("src/", "build/")) else text
+
+
 def case_values(case):
     out = {}
     for v in case.get("values", []):
@@ -390,7 +401,7 @@ def case_values(case):
         # "number" passed False for every bool (lane FIX-TEMPLATES)
         out[v["key"]] = (None if kind == "None" else v.get("integer") if kind == "int" else
                          bool(v.get("integer") or v.get("number")) if kind == "bool" else
-                         v.get("text") if kind == "str" else
+                         repository_text(v.get("text")) if kind == "str" else
                          tuple(v.get("tuple", ())) if kind == "numbers" else
                          list(v.get("texts", ())) if kind == "texts" else  # ABI 11: TEXTS, a list of str
                          np.asarray(v.get("integers", ()), dtype=np.int64) if kind == "integers" else  # exact int64

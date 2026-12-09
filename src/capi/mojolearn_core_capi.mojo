@@ -89,7 +89,7 @@ from core.member_abi import (
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_OP_PARTIAL_FIT, MEMBER_CAN_NOTICES, MEMBER_I64,
-    MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE, MEMBER_SERIES_MAJOR,
+    MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE, MEMBER_SERIES_MAJOR, MEMBER_COLS_ZERO_WIDTH,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
 from core.index_base import index_base_add as _add_base  # the body moved unchanged (lane split-coremove, 2026-12-08)
@@ -4566,7 +4566,8 @@ def mojolearn_result_get(result: Int, name: Int, dst: Int, dst_bytes: Int, dst_d
         if cols != 0:
             # ABI 10 (decision (a)): a TEXT field (MOJOLEARN_DTYPE_TEXT: *rows NUL-ended values back to back, the
             # names of get_feature_names_out) answers its BYTE count in *cols, the dst_bytes its copy needs
-            _put(cols, field.byte_count() if field.dtype == SCHEMA_DTYPE_TEXT else field.cols)
+            _put(cols, field.byte_count() if field.dtype == SCHEMA_DTYPE_TEXT else (
+                MEMBER_COLS_ZERO_WIDTH if field.zero_width else field.cols))  # parity-api: (n, 0) is not a vector
         if dtype != 0:
             _put(dtype, field.dtype)
         return CAPI_OK

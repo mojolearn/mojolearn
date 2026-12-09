@@ -114,7 +114,8 @@ from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
-from core.result_store import ResultArray
+from core.result_store import ResultArray, result_zero_width
+from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_OP_OUTPUTS,
@@ -2464,7 +2465,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
         call.x.rows if call.x.given() else (call.y.rows if call.y.given() else 0))
     if method.size_rule == SCHEMA_SIZE_SQUARE:
         rows = ask.out_cols
-    if rows <= 0 or ask.out_cols <= 0:
+    # parity-api (2026-12-09): ZERO COLUMNS (MEMBER_COLS_ZERO_WIDTH: scikit-learn's (n, 0), LDA's rank-0 projection) is
+    # a size, kept below as a rows x 0 field; 0 stays "not sized" and is refused. One compare for every other call
+    var zero_width = ask.out_cols == MEMBER_COLS_ZERO_WIDTH and rows > 0 and method.size_rule != SCHEMA_SIZE_SQUARE
+    if (rows <= 0 or ask.out_cols <= 0) and not zero_width:
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
     var dtype = ask.out_dtype
@@ -2479,6 +2483,18 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var text_coded = member_present_text_coded(record, operation, query, method.role)
     if text_coded:
         dtype = MEMBER_I32
+    if zero_width:
+        # parity-api: the member still runs the call (its fitted check and X's validation, in its words) on a rows x 0
+        # dst it writes nothing into; the buffer holds a vector's bytes so no reader of cols 0 as a vector can pass its
+        # end. The output is a zero-width field (core/result_store.mojo `result_zero_width`); a second output has none
+        var room = List[UInt8](length=max(rows * member_dtype_bytes(dtype), 8), fill=UInt8(0))
+        call.dst = MemberMatrix(Int(room.unsafe_ptr()), rows, 0, dtype)
+        var ignored = List[ResultArray]()
+        member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), ignored)
+        _ = len(room)  # lent as call.dst above
+        var name_z = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
+        kept.append(result_zero_width(name_z^, dtype, rows))
+        return
     var cols = ask.out_cols
     var first = List[UInt8](length=max(rows * cols * member_dtype_bytes(dtype), 8), fill=UInt8(0))
     call.dst = MemberMatrix(Int(first.unsafe_ptr()), rows, cols, dtype)

@@ -100,6 +100,7 @@ from naive_bayes.nb_route_rows import (
 from naive_bayes.naive_bayes_member import _fit_views, _fit_shape
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
+    MEMBER_COLS_ZERO_WIDTH,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_TRANSFORM, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
     MEMBER_OP_IMPORT,
@@ -670,6 +671,10 @@ def _transform(slot: _Slot, call: _Call) raises:
     var n = rows.n
     var d = rows.d
     var mc = call[].dst.cols if caller else _transform_width(slot)
+    if mc == 0 and not caller:
+        # parity-api (2026-12-09): rank 0: scikit-learn's (n, 0) (X checked by `_fitted_rows` above); nothing is
+        # written (the door keeps a zero-width field: core/member_abi.mojo MEMBER_COLS_ZERO_WIDTH)
+        return
     if (mc < 1 or (caller and mc > d) or slot[].size(DA_BLOCK_SCAL) != d * d
             or slot[].size(DA_BLOCK_XBAR) != d):
         raise Error("ValueError: this LinearDiscriminantAnalysis member holds no component to project on")
@@ -863,7 +868,9 @@ def _outputs(call: _Call) raises:
         call[].out_dtype = MEMBER_F32
     elif asked == MEMBER_OP_TRANSFORM and kind == DA_KIND_LDA and solver != CLS_LDA_LSQR:
         if fitted:
-            call[].out_cols = width
+            # parity-api (2026-12-09): a fit whose projection has rank 0 (no discriminant direction: scikit-learn's
+            # transform returns (n, 0)) answers ZERO columns, never 0 ("not sized")
+            call[].out_cols = width if width > 0 else MEMBER_COLS_ZERO_WIDTH
         elif solver == CLS_LDA_EIGEN and classes >= 2 and call[].x.cols >= 1:
             # 'eigen' keeps every direction: the width is the parameters'
             call[].out_cols = min(classes - 1, call[].x.cols) if components < 0 else components

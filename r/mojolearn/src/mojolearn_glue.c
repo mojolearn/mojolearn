@@ -1696,6 +1696,16 @@ static SEXP ml_result_field(int64_t result, const char *name) {
     int64_t rc = mojolearn_result_shape(result, name, &rank, shape);
     if (rc == 0) rc = mojolearn_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    if (cols == MOJOLEARN_COLS_ZERO_WIDTH && rows >= 0 && rows <= INT_MAX) {
+        /* parity-api (2026-12-09): a ZERO-WIDTH field (scikit-learn's (n, 0)): an R matrix of rows x 0, nothing to copy
+         * (cols 0 alone is a vector) */
+        void *none = NULL;
+        int64_t none_dtype = 0;
+        SEXP empty = ml_result(rows, 0, dtype == MOJOLEARN_DTYPE_I32 ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F64,
+                               &none_dtype, &none);
+        UNPROTECT(1);
+        return empty;
+    }
     if (rows < 0 || cols < 0 || rows > INT_MAX || cols > INT_MAX) {
         (void)mojolearn_result_free(result);
         Rf_error("mojolearn: the result field %s is %lld x %lld", name, (long long)rows, (long long)cols);

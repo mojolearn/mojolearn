@@ -125,5 +125,14 @@
               "values": [{"key": "estimator", "ref": "make:0"}],
               "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 5.0, 5.0, 5.0, 6.0, 6.0, 5.0, 6.0, 6.0]},
                          {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0.0, 1.0, 1.0, 2.0, 10.0, 11.0, 11.0, 12.0]}],
-              "digest": "make:0"}}
+              "digest": "make:0"}},
+  {"lane": "identity.lm-corpus-prepare.rank-file", "old_case": "capi/tests/function_conformance_lm1.json: lm_corpus.prepare (the committed vocabulary over the committed corpus)", "profile": "identity",
+   "note": "parity-api audit (2026-12-09): the lm_corpus.prepare lane that read checks/oracle_fixtures/tokenizer_lm1/corpus.txt and ranks.tsv from a checkout (and wrote build/capi/lm1-cache) now carries both files' bytes (embedded at generation, so the corpus bytes are the file's) in the lane's scratch directory and its cache there, so an installed wheel runs it; the rank-file vocabulary route (vocab a path) that the function's own conformance.verify (a TrainedBpeVocabulary) does not take. The RESULT's corpus is the TokenizedCorpus state, digested as batches(1, 3).ids(0); the tamper moves the corpus's first byte.",
+   "function": "lm_corpus.prepare",
+   "verify": {"files": [{"name": "lm1-corpus.txt", "source": "checks/oracle_fixtures/tokenizer_lm1/corpus.txt", "tamper_at": 0},
+                        {"name": "lm1-ranks.tsv", "source": "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv", "tamper_at": -1}],
+              "values": [{"key": "corpus", "kind": "str", "text": "{verify_dir}/lm1-corpus.txt"}, {"key": "vocab", "kind": "str", "text": "{verify_dir}/lm1-ranks.tsv"}, {"key": "cache_dir", "kind": "str", "text": "{verify_dir}/lm1-cache"}],
+              "state_fields": ["corpus"],
+              "after": [{"method": "batches", "values": [{"key": "batch", "kind": "int", "integer": 1}, {"key": "length", "kind": "int", "integer": 3}], "as": "$b"},
+                        {"on": "$b", "method": "ids", "values": [{"key": "step_index", "kind": "int", "integer": 0}], "digest": true}]}}
  ]}

@@ -1851,6 +1851,11 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
     int64_t rc = ml_result_shape(result, name, &rank, shape);
     if (rc == 0) rc = ml_result_get(result, name, NULL, 0, -1, &rows, &cols, &dtype);
     if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
+    if (cols == MOJOLEARN_COLS_ZERO_WIDTH && rows >= 0) {
+        /* parity-api (2026-12-09): a ZERO-WIDTH field (scikit-learn's (n, 0)): a rows x 0 matrix of the field's class,
+         * nothing to copy (cols 0 alone is a vector) */
+        return ml_matrix(rows, 0, ml_class(ml_direct(dtype) ? dtype : MOJOLEARN_DTYPE_F64));
+    }
     if (rows < 0 || cols < 0 || rank < 0 || rank > ML_RANK_MAX) {
         ml_result_release(result);
         ml_fail("mojolearn: the result field %s is %lld x %lld of rank %lld", name, (long long)rows, (long long)cols,
