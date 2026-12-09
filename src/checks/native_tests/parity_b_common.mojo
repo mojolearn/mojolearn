@@ -47,6 +47,8 @@ from core.device_route import DEVICE_INSTALL
 from core.member_used import member_used
 from core.member_host_params import member_host_set_params, member_host_param_value
 from core.result_store import ResultArray
+from core.member_csr_input import MEMBER_LAYOUT_SPARSE
+from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -556,6 +558,100 @@ def pb_call_y(handle: Int, method: String, x: List[Float32], rows: Int, cols: In
     return out^
 
 
+struct Sparse(Movable):
+    """A compressed X of a dense fixture (CSR: pointers per row, indices the columns; CSC: pointers per column,
+    indices the rows), float32 values, int32 indices, int64 pointers: the arrays of the C library's twelve-word
+    `mojolearn_sparse` descriptor (core/member_csr_input.mojo THE C FORM)."""
+    var layout: Int
+    var rows: Int
+    var cols: Int
+    var data: List[Float32]
+    var indices: List[Int32]
+    var pointers: List[Int64]
+    var desc: List[Int64]
+
+    def __init__(out self, x: List[Float32], rows: Int, cols: Int, csc: Bool):
+        self.layout = 2 if csc else 1
+        self.rows = rows
+        self.cols = cols
+        self.data = List[Float32]()
+        self.indices = List[Int32]()
+        self.pointers = List[Int64]()
+        self.pointers.append(0)
+        var outer = cols if csc else rows
+        var inner = rows if csc else cols
+        for a in range(outer):  # small-loop(a check's fixture)
+            for b in range(inner):
+                var v = x[b * cols + a] if csc else x[a * cols + b]
+                if v != 0.0:
+                    self.data.append(v)
+                    self.indices.append(Int32(b))
+            self.pointers.append(Int64(len(self.data)))
+        self.desc = List[Int64](length=12, fill=Int64(0))
+
+    def descriptor(mut self) -> Int:
+        """The descriptor's address (filled now: the arrays do not move after this; keep `self` alive past the
+        call that reads it)."""
+        self.desc[0] = Int64(self.layout)
+        self.desc[1] = Int64(self.rows)
+        self.desc[2] = Int64(self.cols)
+        self.desc[3] = Int64(len(self.data))
+        self.desc[4] = Int64(Int(self.data.unsafe_ptr()))
+        self.desc[5] = Int64(MEMBER_F32)
+        self.desc[6] = Int64(Int(self.indices.unsafe_ptr()))
+        self.desc[7] = Int64(MEMBER_I32)
+        self.desc[8] = Int64(Int(self.pointers.unsafe_ptr()))
+        self.desc[9] = Int64(MEMBER_I64)
+        self.desc[10] = 0
+        self.desc[11] = 0
+        return Int(self.desc.unsafe_ptr())
+
+
+def pb_fit_sparse(handle: Int, mut x: Sparse, y: List[Float32], codes: List[Int32], classes: Int) raises:
+    """A fit on a sparse X (the C library's x_dtype MOJOLEARN_LAYOUT_SPARSE): float32 targets `y`, or int32 class
+    `codes` when `classes` > 0, or none."""
+    var entry = member_state_find(handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(x.descriptor(), x.rows, x.cols, MEMBER_LAYOUT_SPARSE)
+    if classes > 0:
+        call.y = MemberMatrix(Int(codes.unsafe_ptr()), x.rows, 1, MEMBER_I32)
+    elif len(y) > 0:
+        call.y = MemberMatrix(Int(y.unsafe_ptr()), x.rows, 1, MEMBER_F32)
+    else:
+        call.y = MemberMatrix()
+    call.weights = MemberMatrix()
+    call.classes = classes
+    call.flags = 0
+    call.fit_output = 0
+    member_state_fit(entry, call, MEMBER_OP_FIT, x.rows, x.cols, List[String](), List[SchemaValue]())
+    _ = len(x.data)  # the descriptor's arrays read by the fit (AGENTS.md part 6)
+    _ = len(x.desc)
+    _ = len(y)
+    _ = len(codes)
+
+
+def pb_call_sparse(handle: Int, method: String, mut x: Sparse) raises -> List[ResultArray]:
+    """`method` on a sparse X."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_method_find(e, method)
+    require(which >= 0, e.name + " has no method " + method + " in the core schema")
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(x.descriptor(), x.rows, x.cols, MEMBER_LAYOUT_SPARSE)
+    call.y = MemberMatrix()
+    call.weights = MemberMatrix()
+    call.flags = 0
+    if e.methods[which].query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = e.methods[which].query
+    var kept = List[ResultArray]()
+    member_host_call_result(entry[].plan, entry[].record, e.methods[which].op, call, List[String](),
+                            List[SchemaValue](), kept)
+    _ = len(x.data)
+    _ = len(x.desc)
+    return kept^
+
+
 def pb_save(handle: Int) raises -> List[UInt8]:
     """The model file's bytes of a fitted state made by name (core/archive_member_entry.mojo `archive_model_save`, the
     C API's mojolearn_model_save)."""
@@ -594,6 +690,17 @@ def pb_used(handle: Int) raises -> List[Int]:
     var words = member_used(member_state_find(handle)[].plan.route)
     var out: List[Int] = [words.device, words.vendor, words.mode]
     return out^
+
+
+def pb_field(results: List[ResultArray], name: String) raises -> List[Float64]:
+    """The values of the result field named `name` (a multi-field answer: indptr / indices / distances, ...)."""
+    for i in range(len(results)):  # small-loop(a few fields)
+        if results[i].name == name:
+            return f64s(results[i])
+    var names = String("")
+    for i in range(len(results)):  # small-loop(a few fields)
+        names += " " + results[i].name
+    raise Error("no result field " + name + " among" + names)
 
 
 def count_of(r: ResultArray) -> Int:
@@ -676,6 +783,66 @@ def pb_attr(handle: Int, name: String) raises -> List[Float64]:
     var out = _widen(Int(buffer.unsafe_ptr()), attr.dtype, nbytes // element)
     _ = len(buffer)
     return out^
+
+
+def pb_attr_texts(handle: Int, name: String) raises -> List[String]:
+    """A TEXT fitted attribute (classes_ of a fit on text labels: each value followed by a NUL byte,
+    core/member_labels.mojo TEXT LABELS), as its strings."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_attribute_find(e, name)
+    require(which >= 0, e.name + " has no attribute " + name + " in the core schema")
+    var attr = schema_attribute_read(entry[].plan, entry[].record, entry[].state, e, which)
+    var nbytes = attr.bytes()
+    var buffer = List[UInt8](length=max(nbytes, 1), fill=UInt8(0))
+    if nbytes > 0:
+        schema_attribute_copy(attr, Int(buffer.unsafe_ptr()), nbytes, -1)
+    var got = List[String]()
+    var current = List[UInt8]()
+    for i in range(nbytes):  # small-loop(a few names' bytes)
+        if buffer[i] == 0:
+            got.append(String(StringSlice(unsafe_from_utf8=Span(current))))
+            current.clear()
+        else:
+            current.append(buffer[i])
+    return got^
+
+
+def text_labels(labels: List[String]) -> List[UInt8]:
+    """A y of TEXT labels (core/member_labels.mojo MEMBER_LABELS_TEXT): each value's UTF-8 bytes then a NUL byte."""
+    var packed = List[UInt8]()
+    for i in range(len(labels)):  # small-loop(a check's labels)
+        var bytes = labels[i].as_bytes()
+        for j in range(len(bytes)):
+            packed.append(bytes[j])
+        packed.append(0)
+    return packed^
+
+
+def pb_fit_text_labels(handle: Int, x: List[Float32], rows: Int, cols: Int, labels: List[String]) raises:
+    """A classifier's fit on TEXT labels (call.classes = MEMBER_CLASSES_LABELS: the core encodes them)."""
+    var packed = text_labels(labels)
+    var ym = MemberMatrix(Int(packed.unsafe_ptr()), rows, 1, MEMBER_LABELS_TEXT)
+    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(packed)
+
+
+def pb_fit_labels(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], targets: Int) raises:
+    """A classifier's fit on NUMERIC labels as given (float32, `targets` columns; call.classes =
+    MEMBER_CLASSES_LABELS: the core encodes them once, core/member_labels.mojo)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, targets, MEMBER_F32)
+    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, Kw())
+    _ = len(y)
+
+
+def pb_fit_labels_weighted(handle: Int, x: List[Float32], rows: Int, cols: Int, labels: List[String],
+                           w: List[Float32]) raises:
+    var packed = text_labels(labels)
+    var ym = MemberMatrix(Int(packed.unsafe_ptr()), rows, 1, MEMBER_LABELS_TEXT)
+    var wm = MemberMatrix(Int(w.unsafe_ptr()), rows, 1, MEMBER_F32)
+    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, wm, MEMBER_OP_FIT, Kw())
+    _ = len(packed)
+    _ = len(w)
 
 
 def pb_attr_state(handle: Int, name: String, item: Int) raises -> Int:
