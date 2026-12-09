@@ -25,9 +25,10 @@ from core.cast_in import CastIn
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_APPLE
 from autograd.model import parse_model, LAYER_LINEAR
 from sequence.seq_wide import (
-    WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, tanh64, WIDE_F64, WIDE_F16, WIDE_OUT_RAW,
+    WidePlan, WideConfig, seq_wide_plan, seq_wide_fit, seq_wide_predict, WIDE_F64, WIDE_F16, WIDE_OUT_RAW,
     WIDE_LOSS_MSE, WIDE_OPT_SGD, WideData, WideState,
 )
+from core.tails64 import tanh64  # moved from sequence/seq_wide.mojo word for word (lane mathlint, 2026-12-09)
 # lane audit-wide: the embedding backward's runs, the binary64 schedules, the momentum's decimal, the session
 from sequence.seq_wide import (
     seq_wide_step, WIDE_PART_GRADS, WIDE_PART_STEP, _base_epoch_lr, _step_rate64, _dec64, seq_wide_session_open,

@@ -93,7 +93,6 @@ from core.column_stats import (
     scale_in_place_kernel,
     shift_columns_kernel,
 )
-from x_decomp.jacobi_eigh import jacobi_eigh
 from x_decomp.jacobi_eigh_device import (
     JACOBI_SWEEPS,
     JACOBI_TOL,

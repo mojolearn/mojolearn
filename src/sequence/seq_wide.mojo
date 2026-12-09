@@ -46,9 +46,9 @@ driver loops. Everything else is split across every element, row or column.
 NOT A SECOND COPY OF A TUNED KERNEL: the float32 path's GEMMs, fused tiles and tape are not touched and not called;
 these bodies are the generic dtype form, one per layer, the brief's rule for a non-float32 dtype.
 """
-from std.math import fma, sqrt, tanh
+from std.math import fma, sqrt
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.info import size_of
+from std.sys.info import size_of, is_amd_gpu
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
@@ -56,7 +56,6 @@ from checks.numerics import (
     ftz, identical_mul, identical_mul64, identical_div, identical_exp, identical_log, identical_sqrt, identical_tanh,
     identical_sigmoid, identical_exp64, identical_log64, identical_pow64, identical_mul_add, identical_log1p,
 )
-from checks.mode_policy import ROW_VENDOR_MATH
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
 from core.soft_f64 import sf64_to_f32
 from core.philox import philox4x32_10
@@ -98,7 +97,10 @@ from autograd.nn_optim import (
     NN_SCHED_MULTI_STEP, nn_multi_step_count, nn_sched_per_step,
 )
 from core.normal_dist_helpers_run import erfc64
-from core.tails64 import log1p64, expm1_64
+from core.tails64 import log1p64, expm1_64, tanh64
+# lane mathlint (2026-12-09): the host scalars' float64 sqrt (_att_args, _radam64, _opt_launch) is the owned dsqrt64
+# (IEEE on the host: the same words); `_sqrt` keeps std sqrt on the host and NVIDIA, dsqrt64 on AMD (its note)
+from core.d64_words import dsqrt64
 # lane audit-wide (2026-12-07): the embedding's run-sorted scatter-add (the float32 tape's bodies, one body), the
 # schedules' binary64 cosine, the training session's store
 from std.math import floor
@@ -370,32 +372,22 @@ def _log[A: DType](x: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _sqrt[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime if A == DType.float64:
-        return sqrt(x)
+        # mathlint audit (2026-12-09): binary64 sqrt per target, chosen at compile time. The host and NVIDIA
+        # (sqrt.rn.f64) are IEEE correctly rounded: the hardware word. AMD lowers a float64 sqrt to a v_rsq_f64 seed
+        # and refinement, which tools/ops/hip_contract.py refuses in an identical library (APPROX_OPS; only the f64
+        # DIVISION expansion is admitted) and which is the MI300X doubt of the module note: AMD takes dsqrt64, the
+        # integer sf64_sqrt (correctly rounded: the same word as the host and NVIDIA; a fast build's
+        # CF_D64_DEVICE_NATIVE gives it the hardware back). Apple never runs this arm (a float64 model is refused).
+        comptime if is_amd_gpu():
+            return rebind[Scalar[A]](dsqrt64(rebind[Float64](x)))
+        else:
+            return sqrt(x)
     else:
         return rebind[Scalar[A]](ftz(identical_sqrt(rebind[Float32](x))))
 
 
-def tanh64(x: Float64) -> Float64:
-    """tanh in binary64, the same word on every column (cephes `tanh.c`): |x| < 0.625 the rational form
-    x + x z P(z) / Q(z), z = x^2; else 1 - 2 / (exp(2|x|) + 1) with the sign of x; +-1 past MAXLOG / 2. FAST is the
-    stdlib's tanh."""
-    comptime if ROW_VENDOR_MATH:
-        return tanh(x)
-    if x != x:
-        return x
-    var z = x if x >= 0.0 else -x
-    if z > 354.891356446692:
-        return 1.0 if x > 0.0 else -1.0
-    if z >= 0.625:
-        var s = identical_exp64(z + z)
-        var y = 1.0 - 2.0 / (s + 1.0)
-        return y if x > 0.0 else -y
-    if x == 0.0:
-        return x
-    var zz = identical_mul64(x, x)
-    var p = fma(fma(-9.64399179425052238628e-1, zz, -9.92877231001918586564e1), zz, -1.61468768441708447952e3)
-    var q = fma(fma(zz + 1.12811678491632931402e2, zz, 2.23548839060100448583e3), zz, 4.84406305325125486048e3)
-    return fma(x, identical_mul64(zz, p / q), x)
+# tanh64 (cephes tanh in binary64) moved word for word to core/tails64.mojo (lane mathlint, 2026-12-09), imported
+# above, so the recipe's data generator reads the same owned tanh; the bodies below call it unchanged.
 
 
 @always_inline
@@ -3438,7 +3430,7 @@ def _att_args[A: DType](mut a: WArgs, m: _Mha, qs: Int, ks: Int, koff: Int, voff
     a.i6 = mask
     var thr = p * 4294967296.0
     a.i7 = Int(thr) if thr < 4294967295.0 else 4294967295
-    a.f0 = wide_word[A](sqrt(1.0 / Float64(hd)))
+    a.f0 = wide_word[A](dsqrt64(1.0 / Float64(hd)))
     a.f1 = wide_word[A](1.0 / (1.0 - p) if drop else 1.0)
     a.f2 = Int64(Int(seed))
 
@@ -4440,8 +4432,8 @@ def _radam64(b1: Float64, b2: Float64, t: Int, lr: Float64) -> Tuple[Float64, Fl
     if rho_t > 5.0:
         var num = identical_mul64(identical_mul64(rho_t - 4.0, rho_t - 2.0), rho_inf)
         var den = identical_mul64(identical_mul64(rho_inf - 4.0, rho_inf - 2.0), rho_t)
-        var rect = sqrt(num / den)
-        return (identical_mul64(identical_mul64(lr, rect), sqrt(bc2)) / bc1, 1.0)
+        var rect = dsqrt64(num / den)
+        return (identical_mul64(identical_mul64(lr, rect), dsqrt64(bc2)) / bc1, 1.0)
     return (lr / bc1, 0.0)
 
 
@@ -4478,7 +4470,7 @@ def _opt_launch[S: DType, A: DType, DEV: Bool](
             var bc1 = 1.0 - identical_pow64(r.f1, Float64(t))
             var bc2 = 1.0 - identical_pow64(r.f2, Float64(t))
             a.f5 = wide_word[A](lr / bc1)
-            a.f6 = wide_word[A](sqrt(bc2))
+            a.f6 = wide_word[A](dsqrt64(bc2))
             a.f7 = wide_word[A](1.0 - lr * r.wd)
         rt.launch[S, A, W_OPT](a, r.count)
         return

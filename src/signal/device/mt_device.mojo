@@ -17,12 +17,11 @@ ONE UPLOAD OF THE SIGNALS, THE STAGES IN STREAM ORDER, ONE DOWNLOAD OF EACH RESU
                        frequencies, the iterations in step (a block max per iteration), its weights in a device
                        workspace the launch sizes, never the thread's frame
 No module state beyond the signal binding's context."""
-from std.math import sqrt
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.hostptr import f32_ptr
 from core.soft_f64 import sf64_to_f32
-from core.d64_words import dw, dv, dadd
+from core.d64_words import dw, dv, dadd, dsqrt64  # dsqrt64: the owned float64 sqrt (lane mathlint)
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into
 from signal.design_words import DW
 from signal.dpss import DPSS_NORM_L2
@@ -298,7 +297,7 @@ def mt_run_device_kept(ctx: DeviceContext, mut req: MtRequest, on_device: Bool,
         var y = ctx.enqueue_create_buffer[DType.float32](max(2 * pairs, 1))
         ctx.enqueue_function[mt_complex_kernel](spec.unsafe_ptr(), y.unsafe_ptr(), Int32(pairs), Int32(nf),
                                                 Int32(kk), Int32(req.f_lo), Int32(keep), Int32(NF),
-                                                Float32(1.0 / sqrt(2.0)), sd, grid_dim=_grid(pairs), block_dim=_TPB)
+                                                Float32(1.0 / dsqrt64(2.0)), sd, grid_dim=_grid(pairs), block_dim=_TPB)
         _give(ctx, y^, 2 * pairs, req.y, on_device, results)
         if req.psd != 0:
             var pouts = S * nf

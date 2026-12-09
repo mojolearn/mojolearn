@@ -39,7 +39,8 @@ eigenvalue (`tsvd.cuh:122`). PCA components are meaningless without that
 convention, so the reversal is copied and is not an implementation detail.
 """
 
-from std.math import sqrt
+# lane mathlint (2026-12-09): the owned float64 sqrt (IEEE on the host: the same words), never std.math's raw call
+from core.d64_words import dsqrt64
 
 def jacobi_eigh(
     mut a: List[Float64],
@@ -86,10 +87,10 @@ def jacobi_eigh(
                 var theta = (aqq - app) / (2.0 * apq)
                 var t = 0.0
                 if theta >= 0.0:
-                    t = 1.0 / (theta + sqrt(1.0 + theta * theta))
+                    t = 1.0 / (theta + dsqrt64(1.0 + theta * theta))
                 else:
-                    t = -1.0 / (-theta + sqrt(1.0 + theta * theta))
-                var c = 1.0 / sqrt(1.0 + t * t)
+                    t = -1.0 / (-theta + dsqrt64(1.0 + theta * theta))
+                var c = 1.0 / dsqrt64(1.0 + t * t)
                 var s = t * c
 
                 for k in range(n):

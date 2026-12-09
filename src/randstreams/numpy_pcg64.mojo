@@ -27,16 +27,21 @@ THE ALGORITHMS (NumPy 1.17+ / 2.x, numpy/random; each piece below names its sour
     32-bit draw on next_uint32 (`buffered_bounded_lemire_uint32`); 2^32 - 1: next_uint32; else the 64-bit Lemire draw on
     next_uint64 (`bounded_lemire_uint64`), 2^64 - 1: next_uint64.
 Floating steps: the ziggurat's product rabs * wi is exact-rounded once; the wedge's (a - b) * U + c is a product then an
-add (no fusion: `pinned_mul_f64`, as NumPy's C evaluates it); log1p and exp are the host libm's, as NumPy's
-`npy_log1p` / `exp` are (the same machine gives the same bits; a libm that rounds differently in its last place would
-move a tail draw on both alike).
+add (no fusion: `pinned_mul_f64`, as NumPy's C evaluates it); log1p and exp are the owned binary64 forms
+(core/tails64.mojo `log1p64`, checks/numerics.mojo `identical_exp64`; lane mathlint, 2026-12-09), not the machine's
+libm that NumPy's `npy_log1p` / `exp` call: every column's host draws the same words, and they differ from a libm
+only in the last place, where a tail draw's value (a float32 array after the recipe's cast) almost never moves.
 
 CARE: nothing here is on a product path. A stream is made once per recipe (one table build) and draws a few thousand
 values; no allocation per draw.
 """
-from std.math import exp, log1p
 from std.memory import bitcast
-from checks.numerics import pinned_mul_f64
+from checks.numerics import pinned_mul_f64, identical_exp64
+# lane mathlint (2026-12-09): the ziggurat's tail and wedge take the owned binary64 log1p / exp (core/tails64.mojo
+# log1p64, checks/numerics.mojo identical_exp64), not the machine's libm, so every column's host draws the same words
+# (a recipe record of other data is refused by recipe_run_entry `check_against`). They match NumPy's libm except in
+# the last place of a rare tail draw, which the recipe's float32 arrays round away almost always.
+from core.tails64 import log1p64
 from randstreams.numpy_ziggurat_tables import numpy_zig_ki, numpy_zig_wi_bits, numpy_zig_fi_bits
 
 # SeedSequence (bit_generator.pyx)
@@ -212,8 +217,8 @@ struct NumpyRng(Movable):
                 return x
             if idx == 0:
                 while True:  # the tail's rejection
-                    var xx = -NUMPY_ZIG_INV_R * log1p(-self.next_double())
-                    var yy = -log1p(-self.next_double())
+                    var xx = -NUMPY_ZIG_INV_R * log1p64(-self.next_double())
+                    var yy = -log1p64(-self.next_double())
                     if yy + yy > pinned_mul_f64(xx, xx):
                         if ((rabs >> 8) & 1) != 0:
                             return -(NUMPY_ZIG_R + xx)
@@ -221,7 +226,7 @@ struct NumpyRng(Movable):
             else:
                 var u = self.next_double()
                 var lhs = pinned_mul_f64(self.fi[idx - 1] - self.fi[idx], u) + self.fi[idx]
-                if lhs < exp(pinned_mul_f64(-0.5 * x, x)):
+                if lhs < identical_exp64(pinned_mul_f64(-0.5 * x, x)):
                     return x
 
     def fill_standard_normal(mut self, mut dst: List[Float64], n: Int):

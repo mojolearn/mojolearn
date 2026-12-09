@@ -16,7 +16,8 @@ catches it before one, and also on the host column, which no kernel audit reads.
 WHAT IT FLAGS. A call of a std.math function in NAMES (imported from `std.math`/`math`, or `math.<name>(`) in a
 tracked .mojo file outside bench/, experiments/, docs/, the verify checks and oracles (`checks/` directories,
 `*oracle*` files: references, not product) and checks/numerics.mojo itself (the seam library; its raw calls are
-the FAST arms). Comments, docstrings and string literals are ignored.
+the FAST arms). Comments, docstrings and string literals are ignored. An aliased import is resolved in the same file
+(`from std.math import sqrt as s` makes `s(` a site of the op sqrt; `import std.math as m` makes `m.sqrt(` one).
 
 THE ALLOW LIST (tools/identity_math_lint_allow.txt): one line per (file, enclosing function, op) that is safe,
 `<path>:<function>:<op>  # <CLASS>: <reason>`, CLASS one of SAFE-FAST (reachable only in FAST), SAFE-EXACT (exact
@@ -25,8 +26,13 @@ product binding). Unlisted sites fail; allow lines that match nothing are printe
 never outlives the code). sqrt is in NAMES: it is correctly rounded on the host and Apple but not on NVIDIA/AMD.
 sincos, fmod and remainder (audit of lane host-math, 2026-12-09): host calls that lower to the machine's libm, which
 the OWNED HOST MATH audit (tools/ops/host_math.py) refuses in a built library; the lint catches them before a build.
-The power operator `**` with a non-integer float exponent (lane parity-api, 2026-12-09) is flagged too, as the op
-`pow_operator` (POW_OP note below): it lowers to the machine's pow.
+The power operator `**` whose exponent is not proved integer (lane parity-api, 2026-12-09; proof rule lane mathlint,
+2026-12-09) is flagged too, as the op `pow_operator` (POW_OP note below): it lowers to the machine's pow.
+
+WHERE IT RUNS (lane mathlint, 2026-12-09): `tools/ops/merge_checks.sh` (check `mathlint`) at every merge, the light-checks
+workflow (.github/workflows/light-checks.yml), and tools/prebuild_check.py's `audits` part; its test is
+tools/tests/test_identity_math_lint.py. Sources are the tracked .mojo files, those under src/ (the Mojo import root)
+named import-root-relative (`core/x.mojo`), as the allow list writes them.
 
 THE MODE POLICY TABLE (checks/mode_policy.mojo, 2026-11-19). The seams of checks/numerics.mojo keep the stdlib under
 the table's math row: `comptime if not ROW_VENDOR_MATH:` is the exact arm, the code after it the vendor's. The row is
@@ -58,7 +64,7 @@ POLICY_ROWS = ("fold_free", "contract_free", "flush_off", "vendor_math", "matrix
 _ROW_REASON = re.compile(r"#\s*SAFE-ROW:\s*(\w+):\s*\S")
 _SKIP_PREFIX = ("bench/", "experiments/", "docs/")
 _IMPORT = re.compile(r"^[ \t]*from[ \t]+(?:std\.)?math[ \t]+import[ \t]+(\([^)]*\)|[^\n]+)", re.M)
-_QUALIFIED = re.compile(r"^[ \t]*import[ \t]+(?:std\.)?math\b", re.M)
+_QUALIFIED = re.compile(r"^[ \t]*import[ \t]+(?:std\.)?math\b(?:[ \t]+as[ \t]+(\w+))?", re.M)
 _DEF = re.compile(r"^[ \t]*def[ \t]+(\w+)")
 _ALLOW_LINE = re.compile(r"^([^:#\s]+):(\w+):(\w+)\s+#\s*(SAFE-[A-Z-]+):\s*\S")
 
@@ -91,26 +97,29 @@ def code_only(text):
 
 
 def sites(path, text):
-    """[(path, line, function, op)] for every raw std.math call in one file."""
-    imported = set()
+    """[(path, line, function, op)] for every raw std.math call in one file. An aliased import is resolved in the
+    file (lane mathlint audit, 2026-12-09): `from std.math import sqrt as s` makes `s(` the op `sqrt`, and
+    `import std.math as m` makes `m.sqrt(` one; the op is always the std.math name, as the allow list writes it."""
+    local = {}  # the name a call is spelled with in this file -> the std.math name (the op)
     for m in _IMPORT.finditer(text):
         for item in re.split(r"[,\n()]", m.group(1)):
-            name = item.split("#")[0].strip().split(" as ")[0].strip()
-            if name:
-                imported.add(name)
-    qualified = bool(_QUALIFIED.search(text))
-    names = [n for n in NAMES if n in imported]
-    if not names and not qualified:
+            parts = re.split(r"\s+as\s+", item.split("#")[0].strip())
+            name = parts[0].strip()
+            alias = parts[1].strip() if len(parts) > 1 else name
+            if name in NAMES and alias:
+                local[alias] = name
+    prefixes = {m.group(1) or "math" for m in _QUALIFIED.finditer(text)}
+    if not local and not prefixes:
         return []
     code = code_only(text)
     lines = code.split("\n")
     pats = []
-    if names:
-        pats.append(re.compile(r"(?<![\w.])(" + "|".join(names) + r")\s*\("))
-    if qualified:
-        pats.append(re.compile(r"\bmath\.(" + "|".join(NAMES) + r")\s*\("))
+    if local:
+        pats.append((re.compile(r"(?<![\w.])(" + "|".join(map(re.escape, sorted(local))) + r")\s*\("), local))
+    for prefix in sorted(prefixes):
+        pats.append((re.compile(r"(?<![\w])" + re.escape(prefix) + r"\.(" + "|".join(NAMES) + r")\s*\("), {}))
     out = []
-    for pat in pats:
+    for pat, spelled in pats:
         for m in pat.finditer(code):
             ln = code.count("\n", 0, m.start())
             if _DEF.match(lines[ln]):
@@ -121,7 +130,7 @@ def sites(path, text):
                 if d and (len(lines[k]) - len(lines[k].lstrip())) <= (len(lines[ln]) - len(lines[ln].lstrip())):
                     fn = d.group(1)
                     break
-            out.append((path, ln + 1, fn, m.group(1)))
+            out.append((path, ln + 1, fn, spelled.get(m.group(1), m.group(1))))
     return sorted(set(out), key=lambda s: (s[1], s[3]))
 
 
@@ -129,25 +138,74 @@ def sites(path, text):
 #: FLOAT exponent lowers to llvm.pow: on the host a call of the machine's libm `pow` (glibc and Apple's differ in the last
 #: bits, so the host side of the vendor columns would differ from Apple's, and the owned host math audit,
 #: tools/ops/host_math.py, refuses a library that imports it), on a GPU the vendor's pow. An integer exponent (an int
-#: literal, an Int) lowers to llvm.powi (repeated multiplication, no libm) and is not flagged. The exponent is read
-#: without types: it is FLOAT when it is a float literal, holds a float literal, a FloatNN(...) cast or a true division,
-#: or is a name the same file declares as a float (`name: FloatNN`, `var name = FloatNN(...)`, `var name = <float
-#: literal>`). Such a site is the op `pow_operator` of the allow list (a SAFE-FAST / SAFE-ROW arm), else it fails: use
-#: the owned forms (sqrt for ** 0.5, sqrt(sqrt(x)) for ** 0.25, x * x for ** 2.0, identical_pow / identical_pow64 of
-#: checks/numerics.mojo for a general p). A name typed elsewhere (a field, another module's constant) is not seen.
+#: literal, an Int) lowers to llvm.powi (repeated multiplication, no libm) and is not flagged. Such a site is the op
+#: `pow_operator` of the allow list (a SAFE-FAST / SAFE-ROW arm), else it fails: use the owned forms (sqrt for ** 0.5,
+#: sqrt(sqrt(x)) for ** 0.25, x * x for ** 2.0, identical_pow / identical_pow64 of checks/numerics.mojo for a general p).
+#:
+#: THE EXPONENT MUST BE PROVED INTEGER (lane mathlint, 2026-12-09; it was: flagged only when PROVED FLOAT, which missed a
+#: name typed in another file, a generic Scalar[dtype] exponent, a call's result and a sum of float names). The lint
+#: reads no types, so the proof is textual: the exponent is an integer literal (decimal or hex), or an expression of
+#: integer literals and names joined by + - * // % and parentheses (no `/`, no float literal, no call), each name
+#: declared integer in the TOP-LEVEL BLOCK that holds the site (the enclosing top-level def or struct, nested closures
+#: included) before it, or at the file's top level: `name: Int` (and the sized Int / UInt types, parameters included),
+#: `var | comptime | alias name = <int literal>`, `var name = Int(...) | UInt(...) | len(...)`, `for name in range(`.
+#: Anything else is flagged; a site whose exponent is integer by a declaration the lint cannot see goes on the allow
+#: list (SAFE-EXACT: "integer exponent (llvm.powi)") with where it is declared.
 POW_OP = "pow_operator"
 _POW = re.compile(r"\*\*")
-_FLOAT_LITERAL = re.compile(r"(?<![\w.])(?:\d+\.\d*(?:[eE][-+]?\d+)?|\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)(?![\w.])")
-_FLOAT_CAST = re.compile(r"\bFloat(?:16|32|64)\s*\(")
-_INT_LITERAL = re.compile(r"^\(?\s*-?\s*\d+\s*\)?$")
+_INT_LITERAL = re.compile(r"^\(?\s*-?\s*(?:0[xX][0-9a-fA-F]+|\d+)\s*\)?$")
+_INT_TYPE = r"(?:Int|UInt|Int8|Int16|Int32|Int64|UInt8|UInt16|UInt32|UInt64|Scalar\[DType\.u?int(?:8|16|32|64)\])"
+_INT_DECLS = (
+    re.compile(r"\b(\w+)\s*:\s*(?:mut\s+|var\s+|read\s+|owned\s+)?" + _INT_TYPE + r"(?![\w\[])"),
+    re.compile(r"\b(?:var|comptime|alias)\s+(\w+)\s*=\s*-?\s*(?:0[xX][0-9a-fA-F]+|\d+)\s*(?:$|[#;\n])", re.M),
+    re.compile(r"\b(?:var|comptime|alias)\s+(\w+)\s*=\s*(?:Int|UInt|len)\s*\("),
+    re.compile(r"\bfor\s+(\w+)\s+in\s+range\s*\("),
+)
+_INT_EXPR_CHARS = re.compile(r"^[\w\s()+\-*%]*$")  # `//` passes through `/` below; a lone `/` is a true division
 
 
-def _float_names(code):
-    """The names `code` declares as a float: annotated FloatNN (params, vars, fields), or bound to a FloatNN(...) cast or a
-    float literal."""
-    names = set(re.findall(r"\b(\w+)\s*:\s*(?:Scalar\[DType\.float(?:16|32|64)\]|Float(?:16|32|64))\b", code))
-    names |= set(re.findall(r"\b(?:var|comptime|alias)\s+(\w+)\s*=\s*(?:Float(?:16|32|64)\s*\(|-?\d+\.\d*|-?\.\d+)", code))
+def _int_names(text):
+    """The names `text` declares integer (THE EXPONENT note)."""
+    names = set()
+    for pat in _INT_DECLS:
+        names |= set(pat.findall(text))
     return names
+
+
+def _top_level_names(lines):
+    """The names the file's top level declares integer: module comptime / alias / var constants (unindented lines that
+    start with one of those words; a def's parameters belong to its own block)."""
+    return _int_names("\n".join(l for l in lines if re.match(r"(?:comptime|alias|var)\s", l)))
+
+
+def _block_start(lines, ln):
+    """The first line of the top-level block (an unindented def, struct, trait or decorator run) that holds line `ln`."""
+    for k in range(ln, -1, -1):
+        line = lines[k]
+        if line.strip() and line[:1] not in (" ", "\t"):
+            while k > 0 and lines[k - 1].startswith("@"):
+                k -= 1
+            return k
+    return 0
+
+
+def _proved_int(expo, ints):
+    """Whether the exponent text is integer by THE EXPONENT note: an int literal, or an expression of int literals and
+    names in `ints` over + - * // % and parentheses."""
+    if _INT_LITERAL.match(expo):
+        return True
+    bare = expo.replace("//", " ")
+    if "/" in bare or not _INT_EXPR_CHARS.match(bare):
+        return False
+    if re.search(r"\w\s*\(", bare):
+        return False  # a call: its result's type is not read
+    for tok in re.findall(r"[A-Za-z_]\w*|\d\w*", bare):
+        if tok[0].isdigit():
+            if not re.fullmatch(r"0[xX][0-9a-fA-F]+|\d+", tok):
+                return False
+        elif tok not in ints:
+            return False
+    return True
 
 
 def _exponent(code, at):
@@ -177,12 +235,12 @@ def _exponent(code, at):
 
 
 def pow_sites(path, text):
-    """[(path, line, function, POW_OP)] for every `**` with a non-integer float exponent in one file (POW_OP note)."""
+    """[(path, line, function, POW_OP)] for every `**` whose exponent is not proved integer in one file (POW_OP note)."""
     code = code_only(text)
     if "**" not in code:
         return []
     lines = code.split("\n")
-    floats = None
+    module_ints = None
     out = []
     for m in _POW.finditer(code):
         before = code[max(0, m.start() - 1):m.start()]
@@ -191,15 +249,12 @@ def pow_sites(path, text):
         expo = _exponent(code, m.end()).strip()
         if not expo or _INT_LITERAL.match(expo):
             continue
-        flagged = bool(_FLOAT_LITERAL.search(expo) or _FLOAT_CAST.search(expo) or re.search(r"(?<![/])/(?![/])", expo))
-        if not flagged:
-            if floats is None:
-                floats = _float_names(code)
-            head = re.match(r"-?\s*\(?\s*([A-Za-z_]\w*)", expo)
-            flagged = bool(head and head.group(1) in floats and re.fullmatch(r"-?\s*\(?\s*\w+\s*\)?", expo))
-        if not flagged:
-            continue
         ln = code.count("\n", 0, m.start())
+        if module_ints is None:
+            module_ints = _top_level_names(lines)
+        block = "\n".join(lines[_block_start(lines, ln):ln + 1])
+        if _proved_int(expo, module_ints | _int_names(block)):
+            continue
         fn = "<module>"
         for k in range(ln, -1, -1):
             d = _DEF.match(lines[k])
@@ -282,7 +337,7 @@ def main():
         print(f"MATHLINT FAIL malformed allow line: {raw}")
     for p, ln, fn, op in unlisted:
         if op == POW_OP:
-            print(f"MATHLINT FAIL {p}:{ln} {fn}: `**` with a float exponent (libm pow) -- use sqrt / x * x / "
+            print(f"MATHLINT FAIL {p}:{ln} {fn}: `**` with an exponent not proved integer (libm pow) -- use sqrt / x * x / "
                   f"identical_pow64 (checks/numerics.mojo), or allow-list {p}:{fn}:{POW_OP} with a reason in {ALLOW}")
             continue
         print(f"MATHLINT FAIL {p}:{ln} {fn}: raw {op}() -- use the checks/numerics.mojo seam, or allow-list it with a"

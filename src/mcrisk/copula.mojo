@@ -42,8 +42,9 @@ Int64, then the chunks; integer sums, so any order gives the same counts. The fi
 bisection (FRANK_BISECT steps on [1e-6, 1e4] for |tau|, the sign of tau kept), D1 the Debye function by the composite
 Simpson rule on DEBYE_NODES intervals.
 """
-from std.math import sqrt as sqrt64, exp as exp64, log as log64
-from core.d64_words import dw, dv
+# mathlint audit (2026-12-09): the fit's finish takes the owned float64 math (dsqrt64: IEEE on the host;
+# identical_exp64: the portable exp, not the machine's libm), never std.math under an alias
+from core.d64_words import dw, dv, dsqrt64
 from core.d64_math import dsinpi
 from mcrisk.arith import (
     FPtr, IPtr, LPtr, mc_m, mc_q, mc_a, mc_s, mc_exp, mc_expm1, mc_log, mc_log1p, mc_sqrt, mc_pow, mc_ncdf, mc_nppf, mc_nan,
@@ -52,7 +53,7 @@ from mcrisk.streams import (
     McSeed, mc_normal_at, mc_uniform_at, mc_uniform_open_at, MC_PURPOSE_COPULA, MC_PURPOSE_MIX,
 )
 from mcrisk.sampling import mc_gamma, mc_exponential, GAMMA_FREE_AT
-from checks.numerics import ftz, identical_sin
+from checks.numerics import ftz, identical_sin, identical_exp64
 from core.special_scalar import special_lgamma
 from x_prep.stats import betainc
 
@@ -505,7 +506,7 @@ def _debye1(theta: Float64) -> Float64:
     var acc = 0.0
     for k in range(DEBYE_NODES + 1):  # small-loop(the quadrature nodes, once per bisection step)
         var t = h * Float64(k)
-        var f = 1.0 if t == 0.0 else t / (exp64(t) - 1.0)
+        var f = 1.0 if t == 0.0 else t / (identical_exp64(t) - 1.0)
         var wgt = 1.0 if (k == 0 or k == DEBYE_NODES) else (4.0 if k % 2 == 1 else 2.0)
         acc += wgt * f
     return acc * h / 3.0 / theta
@@ -542,7 +543,7 @@ def copula_param_from_tau(family: Int, tau: Float64) -> Float64:
 
 def kendall_tau_b(c: Int64, dis: Int64, ta: Int64, tb: Int64, n: Int) -> Float64:
     var n0 = Float64(n) * Float64(n - 1) / 2.0
-    var den = sqrt64((n0 - Float64(ta)) * (n0 - Float64(tb)))
+    var den = dsqrt64((n0 - Float64(ta)) * (n0 - Float64(tb)))
     if not (den > 0.0):
         return 0.0
     return (Float64(c) - Float64(dis)) / den
