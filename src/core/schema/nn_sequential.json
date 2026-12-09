@@ -590,6 +590,16 @@
            {"name": "target_lengths", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 1, "optional": true, "note": "As train_step."}
          ],
          "outputs": [{"name": "loss", "kind": "scalar", "doc": "The batch's loss in inference mode; nothing changes."}]},
+        {"name": "check", "op": "TRANSFORM", "query": 127, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["X"],
+         "doc": "Run this fitted model on the GPU and on the CPU and compare the two answers bit for bit: the same report as check(model, X). The model is left as it is.",
+         "arrays": [
+           {"name": "X", "role": "input", "dtypes": ["F32", "F64", "I32", "I64"], "rank": [1, 8], "note": "The rows to answer for (n_samples, ...): each side answers them with the same fitted model."}
+         ],
+         "params": [
+           {"name": "method", "type": "ignored", "default": null, "keyword_only": true, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "str|None", "doc": "The method to check, for example 'predict' or 'predict_proba'. Default: predict."}
+         ],
+         "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "rank": [1, 1], "doc": "The check's report (check(model, X, method=method)) as JSON text: ran, both sides' records and the verdict (MATCH, or MISMATCH with the first differing element); ran false with the reason when nothing was compared."}],
+         "note": "lane nn-gaps (checks-c PRODUCT GAP 4, row 552): the old Sequential.check(X, *, method=None, fit=None) (e8b04101e1^ bindings/mojolearn/_mode.py CheckMixin.check :570 -> mojolearn.check(self, X, ...)): the core check of THIS state, answered by the C root as CausalLM.check is (src/capi/mojolearn_core_capi.mojo `_causal_check_call`, routed for an NN_SEQUENTIAL state's query 127; recipe/check_entry.mojo check_state_text, which reads a Sequential's predict and leaves the model untouched), never by the member. fit= is the top-level check's (check(model, X, fit=(X, y))): a method array block carries no tuple of arrays."},
         {"name": "next_tokens", "op": "TRANSFORM", "query": 113, "admit": "sequence/sequential_member.mojo sequential_member_v2", "inputs": [], "python_positional": ["X", "lengths"],
          "arrays": [
            {"name": "X", "role": "input", "dtypes": ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "F16"], "rank": 2, "note": "Token ids (n_samples, length)."},
