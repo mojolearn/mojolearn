@@ -151,7 +151,7 @@ from x_decomp.linalg_host_impl import from_bf16_host_run, dequantize_int8_host_r
 from training.byte_lm_config import ByteConfig
 from training.byte_lm_host_dispatch import byte_host_operation
 from training.byte_lm_glue_abi import (
-    BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, byte_lm_glue_read_text, byte_lm_glue_read_int,
+    BG_ATTENTION_ARM, BG_MEMORY_PROFILE, BG_STEP_GLUE_ARM, BG_VENDOR, byte_lm_glue_read_text, byte_lm_glue_read_int,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.byte_lm_format import byte_lm_model_format_is  # lane split-build round 2: moved there, unchanged (untangle-front: then to core/)
@@ -1188,6 +1188,14 @@ def _run_metadata(mut c: LmTrainerCell) raises:
     values.append(_json_text_value(c.core.data.profile))
     keys.append("native_numeric_mode")
     values.append(String(c.core.data.mode))
+    # lane nn-gaps (checks-a PRODUCT GAP, old test_byte_lm_device_boundary.py:68/75, test_byte_lm_surface.py:318): the
+    # door's admitted snapshot carried `native_vendor`, the vendor the trainer's glue entry answers (e8b04101e1^
+    # bindings/byte_lm_trainer_native_door.mojo `_load_snapshot` :343-347, BG_VENDOR): 'cpu' for the host glue (a
+    # device='cpu' trainer, the CPU column), 'cuda' / 'hip' / 'metal' for the device glue. Read here, once per
+    # run_metadata call (never in a loop); an image without the entry answers null
+    var vendor = byte_lm_glue_read_text(gl, BG_VENDOR, List[Int]())
+    keys.append("native_vendor")
+    values.append(_json_text_value(vendor.value()) if vendor else String("null"))
     keys.append("device_state_lifetime")
     values.append(_json_text_value("resident" if byte_core_is_resident(c.core) else "call"))
     keys.append("step_result")
