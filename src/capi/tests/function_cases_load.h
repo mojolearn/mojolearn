@@ -69,14 +69,14 @@ static int64_t fcl_dtype(const char *word, size_t *bytes) {
 /* TEXT values back to back, each followed by its NUL (`_text_bytes`); *count the bytes */
 static char *fcl_text_bytes(const cr_record *r, int64_t list, int64_t *count) {
     size_t n = 0;
-    for (int64_t i = 0; i < cr_len(r, list); i++) {
-        const char *s = cr_str(r, cr_at(r, list, i));
+    for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e)) {
+        const char *s = cr_str(r, e);
         n += (s ? strlen(s) : 0) + 1;
     }
     char *out = (char *)cr_alloc(n, 1);
     size_t at = 0;
-    for (int64_t i = 0; i < cr_len(r, list); i++) {
-        const char *s = cr_str(r, cr_at(r, list, i));
+    for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e)) {
+        const char *s = cr_str(r, e);
         size_t k = s ? strlen(s) : 0;
         if (k) memcpy(out + at, s, k);
         at += k + 1; /* calloc'd: the NUL is there */
@@ -100,15 +100,17 @@ static int fcl_values(const cr_record *r, int64_t list, cr_values *v) {
         v->texts[j] = cr_str(r, cr_get(r, c, "text"));
         v->integers[j] = cr_integer(r, cr_get(r, c, "integer"));
         if (kind == 5) {
-            int64_t t = cr_get(r, c, "tuple");
+            int64_t t = cr_get(r, c, "tuple"), i = 0;
+            if (cr_kind(r, t) != 'a') return -1;
             double *d = (double *)cr_alloc((size_t)cr_len(r, t), sizeof(double));
-            for (int64_t i = 0; i < cr_len(r, t); i++) d[i] = cr_number(r, cr_at(r, t, i));
+            for (int64_t e = cr_first(r, t); e >= 0; e = cr_after(r, t, e)) d[i++] = cr_number(r, e);
             v->tuples[j] = d;
             v->integers[j] = cr_len(r, t);
         } else if (kind == 11) {
-            int64_t t = cr_get(r, c, "integers");
+            int64_t t = cr_get(r, c, "integers"), i = 0;
+            if (cr_kind(r, t) != 'a') return -1;
             int64_t *d = (int64_t *)cr_alloc((size_t)cr_len(r, t), sizeof(int64_t));
-            for (int64_t i = 0; i < cr_len(r, t); i++) d[i] = cr_integer(r, cr_at(r, t, i));
+            for (int64_t e = cr_first(r, t); e >= 0; e = cr_after(r, t, e)) d[i++] = cr_integer(r, e);
             v->tuples[j] = (const double *)(const void *)d; /* MOJOLEARN_VALUE_INTEGERS: the int64 elements */
             v->integers[j] = cr_len(r, t);
         } else if (kind == 12) {
@@ -159,15 +161,34 @@ static int fcl_array_list(const cr_record *r, int64_t list, fcl_arrays *a) {
         a->rows[j] = cr_integer(r, cr_get(r, c, "rows"));
         a->cols[j] = cr_integer(r, cr_get(r, c, "cols"));
         a->dtypes[j] = dtype;
+        int64_t shape_node = cr_get(r, c, "shape");
+        /* lane thin3-core: the elements the descriptor states (rows x max(cols, 1), or the shape's product; x 2 for a
+           complex dtype, whose element is two components), bounded before any product (no overflow): the buffer is
+           at least that long, zero-filled past the record's data, so a refusal case whose data is short never makes
+           the library read past the runner's buffer; a negative or huge extent is a malformed case (-1) */
+        int64_t stated = 1, limit = (int64_t)1 << 31;
+        if (shape_node >= 0) {
+            if (cr_kind(r, shape_node) != 'a') return -1;
+            for (int64_t e = cr_first(r, shape_node); e >= 0; e = cr_after(r, shape_node, e)) {
+                int64_t d = cr_integer(r, e);
+                if (d < 0 || d > limit || (d && stated > limit / d)) return -1;
+                stated *= d;
+            }
+        } else {
+            int64_t rows = a->rows[j], cols = a->cols[j] ? a->cols[j] : 1;
+            if (rows < 0 || rows > limit || cols < 0 || cols > limit || (rows && cols > limit / rows)) return -1;
+            stated = rows * cols;
+        }
+        if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) stated *= 2;
         if (dtype == MOJOLEARN_DTYPE_TEXT) {
             int64_t count = 0;
             a->data[j] = fcl_text_bytes(r, data, &count);
         } else {
             int64_t count = cr_len(r, data);
             /* never const: an INPLACE array (clip_grad_norm_'s grads) is written by the core */
-            unsigned char *out = (unsigned char *)cr_alloc((size_t)count, bytes);
-            for (int64_t i = 0; i < count; i++) {
-                int64_t e = cr_at(r, data, i);
+            unsigned char *out = (unsigned char *)cr_alloc((size_t)(count > stated ? count : stated), bytes);
+            int64_t i = 0;
+            for (int64_t e = cr_first(r, data); e >= 0; e = cr_after(r, data, e), i++) {
                 if (dtype == MOJOLEARN_DTYPE_F32 || dtype == MOJOLEARN_DTYPE_C64)
                     ((float *)out)[i] = (float)cr_number(r, e);
                 else if (dtype == MOJOLEARN_DTYPE_F64 || dtype == MOJOLEARN_DTYPE_C128)
@@ -188,10 +209,11 @@ static int fcl_array_list(const cr_record *r, int64_t list, fcl_arrays *a) {
             a->data[j] = out;
         }
         if (shaped) {
-            int64_t shape = cr_get(r, c, "shape");
+            int64_t shape = shape_node;
             if (shape >= 0) {
                 int64_t *s = (int64_t *)cr_alloc((size_t)cr_len(r, shape), sizeof(int64_t));
-                for (int64_t i = 0; i < cr_len(r, shape); i++) s[i] = cr_integer(r, cr_at(r, shape, i));
+                int64_t i = 0;
+                for (int64_t e = cr_first(r, shape); e >= 0; e = cr_after(r, shape, e)) s[i++] = cr_integer(r, e);
                 a->shapes[j] = s;
                 a->ranks[j] = cr_len(r, shape);
             } else {
@@ -241,9 +263,9 @@ static int fcl_case(const cr_record *r, const char *function, int64_t ic, mojole
         const char **etexts = (const char **)cr_alloc((size_t)n, sizeof(char *));
         int64_t *edtypes = (int64_t *)cr_alloc((size_t)n, sizeof(int64_t));
         for (int64_t j = 0; j < n; j++) {
-            int64_t x = cr_at(r, expect, j), vals = cr_get(r, x, "values");
+            int64_t x = cr_at(r, expect, j), vals = cr_get(r, x, "values"), i = 0;
             double *d = (double *)cr_alloc((size_t)cr_len(r, vals), sizeof(double));
-            for (int64_t i = 0; i < cr_len(r, vals); i++) d[i] = cr_number(r, cr_at(r, vals, i));
+            for (int64_t e = cr_first(r, vals); e >= 0; e = cr_after(r, vals, e)) d[i++] = cr_number(r, e);
             names[j] = cr_str(r, cr_get(r, x, "name"));
             values[j] = d;
             counts[j] = cr_len(r, vals);
@@ -346,6 +368,7 @@ static int fcl_estimator_case(const cr_record *r, int64_t ec, mojolearn_function
     }
     /* the output pairs, sorted by this function's output name (the generator's `sorted(outputs.items())`) */
     int64_t outs = cr_get(r, same, "outputs"), n = cr_len(r, outs);
+    if (outs >= 0 && cr_kind(r, outs) != 'o') return -1; /* names are the object's keys */
     k->n_outputs = n;
     if (n) {
         const char **names = (const char **)cr_alloc((size_t)n, sizeof(char *));
@@ -378,46 +401,55 @@ static int function_cases_load(void) {
     }
     int64_t records = 0, cap = 0, ecap = 0;
     int rc = 0;
-    cr_record *r = (cr_record *)malloc(sizeof(cr_record));
+    cr_record *r = (cr_record *)cr_alloc(1, sizeof(cr_record));
     while (rc == 0 && cr_next(&f, r)) {
         if (r->kind != 'X') {
             cr_free(r);
             continue;
         }
         records++;
+        if (cr_kind(r, r->root) != 'o') {
+            fprintf(stderr, "function_cases_load: case file line %lld: an X record is not an object\n", f.line_no);
+            cr_free(r);
+            rc = -1;
+            break;
+        }
         const char *function = cr_str(r, cr_get(r, r->root, "function"));
         int64_t cases = cr_get(r, r->root, "cases"), ecases = cr_get(r, r->root, "estimator_cases");
         for (int64_t i = 0; rc == 0 && i < cr_len(r, cases); i++) {
             if (MOJOLEARN_FUNCTION_CASE_COUNT == cap) {
                 cap = cap ? 2 * cap : 1024;
-                MOJOLEARN_FUNCTION_CASES = (mojolearn_function_case *)realloc(
-                    MOJOLEARN_FUNCTION_CASES, (size_t)cap * sizeof(mojolearn_function_case));
+                MOJOLEARN_FUNCTION_CASES = (mojolearn_function_case *)cr_xrealloc(
+                    MOJOLEARN_FUNCTION_CASES, (size_t)cap, sizeof(mojolearn_function_case));
             }
             rc = fcl_case(r, function, cr_at(r, cases, i), &MOJOLEARN_FUNCTION_CASES[MOJOLEARN_FUNCTION_CASE_COUNT]);
             if (rc != 0)
-                fprintf(stderr, "function_cases_load: %s case %lld: a value kind, dtype or column this runner does not "
-                        "know\n", function ? function : "?", (long long)i);
+                fprintf(stderr, "function_cases_load: case file line %lld, %s case %lld: a value kind, dtype or column "
+                        "this runner does not know, or an array of a negative / too large extent\n", f.line_no,
+                        function ? function : "?", (long long)i);
             MOJOLEARN_FUNCTION_CASE_COUNT++;
         }
         for (int64_t i = 0; rc == 0 && i < cr_len(r, ecases); i++) {
             if (MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT == ecap) {
                 ecap = ecap ? 2 * ecap : 64;
-                MOJOLEARN_FUNCTION_ESTIMATOR_CASES = (mojolearn_function_estimator_case *)realloc(
-                    MOJOLEARN_FUNCTION_ESTIMATOR_CASES, (size_t)ecap * sizeof(mojolearn_function_estimator_case));
+                MOJOLEARN_FUNCTION_ESTIMATOR_CASES = (mojolearn_function_estimator_case *)cr_xrealloc(
+                    MOJOLEARN_FUNCTION_ESTIMATOR_CASES, (size_t)ecap, sizeof(mojolearn_function_estimator_case));
             }
             rc = fcl_estimator_case(r, cr_at(r, ecases, i),
                                     &MOJOLEARN_FUNCTION_ESTIMATOR_CASES[MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT]);
             if (rc != 0)
-                fprintf(stderr, "function_cases_load: %s estimator case %lld: a value kind, dtype or column this runner "
-                        "does not know\n", function ? function : "?", (long long)i);
+                fprintf(stderr, "function_cases_load: case file line %lld, %s estimator case %lld: a value kind, dtype "
+                        "or column this runner does not know, or an array of a negative / too large extent\n",
+                        f.line_no, function ? function : "?", (long long)i);
             MOJOLEARN_FUNCTION_ESTIMATOR_CASE_COUNT++;
         }
-        r = (cr_record *)malloc(sizeof(cr_record)); /* the kept record's texts are the cases' */
+        r = (cr_record *)cr_alloc(1, sizeof(cr_record)); /* the kept record's texts are the cases' */
     }
     free(r);
-    if (rc == 0 && records != cr_count(&f, 'X')) {
-        fprintf(stderr, "function_cases_load: %lld X records read, the header counts %lld\n", (long long)records,
-                (long long)cr_count(&f, 'X'));
+    /* lane thin3-core: a malformed record (f.bad, its line on stderr) or a header without `# count X` fails the run */
+    if (rc == 0 && (f.bad || cr_count(&f, 'X') <= 0 || records != cr_count(&f, 'X'))) {
+        fprintf(stderr, "function_cases_load: %lld X records read, the header counts %lld%s\n", (long long)records,
+                (long long)cr_count(&f, 'X'), f.bad ? " (a malformed record ended the reading)" : "");
         rc = -1;
     }
     cr_close(&f);
