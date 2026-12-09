@@ -32,7 +32,7 @@
         {"name": "backward", "type": "estimator", "required": true, "default": null, "pack": {"int": 1}, "fitted": "borrow",
          "kind_texts": ["TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program", "TypeError: gradcheck: backward must be a Program"],
          "stage": "construct", "value": "estimator", "doc": "The backward Program, as passed to Session.custom_op."},
-        {"name": "saved", "type": "int_list", "default": [], "pack": {"address": 2}, "scalar_as_list": "all",
+        {"name": "saved", "type": "int_list", "default": [], "default_python": "()", "pack": {"address": 2}, "scalar_as_list": "all",
          "element_text": "TypeError: saved must be an integer",
          "kind_texts": ["", "TypeError: saved must be an integer", "TypeError: saved must be an integer", "TypeError: saved must be an integer", "TypeError: object of type 'NoneType' has no len()"],
          "stage": "construct", "value": "list", "doc": "As in Session.custom_op: the forward outputs kept for the backward."},
