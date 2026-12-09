@@ -550,6 +550,40 @@
         "refusal": {"text": "ValueError: invalid literal for int() with base 10: 'x'"}}
      ]},
 
+    {"name": "p3select_rfe_refusals_case_none",
+     "fixture": "capi/tests/smoke_p3select.h:183-198 sel_rfe_refusals_case: RFE(estimator=None) constructs and its fit on SEL_X (12 x 4), y = 3 x0 - 2 x1 + 1, refuses (prep_select_native_door.mojo:596 `prep_estimator_admit`, at FIT, never at construction)",
+     "estimator": "RFE",
+     "construct": [{"param": "estimator", "kind": "None", "value": null}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 4, "data": [1, 3, 2, 6, 2, 1, 7, 2, 3, 4, 1, 8, 4, 1, 8, 3, 5, 5, 2, 1, 6, 9, 8, 8, 7, 2, 1, 5, 8, 6, 8, 3, 9, 5, 2, 0, 10, 3, 8, 7, 11, 5, 4, 1, 12, 8, 5, 7]},
+                                    {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [-2, 5, 2, 11, 6, 1, 18, 13, 18, 25, 24, 21]}],
+        "refusal": {"contains": "TypeError: mojolearn: RFE requires a mojolearn estimator; got NoneType"}}
+     ]},
+
+    {"name": "p3select_iterimp_case_attributes",
+     "fixture": "capi/tests/smoke_p3select.h:269-307 sel_iterimp_case: IterativeImputer() on 10 x 3 (x0 = i + 1, x1 = (7 i) % 5, x2 = x0 + x1; NaN at (1, 0), (4, 2), (7, 2)): fit_transform holds no NaN (finite); n_features_in_ 3; n_features_with_missing_ 3 (skip_complete=False: every feature); 1 <= n_iter_ <= 10; transform holds no NaN; transform of a 2-column X refused (prep_encode_cats_unpack.mojo:73). (Every observed entry kept bit for bit, and add_indicator's columns, stay C: a masked compare and a column slice.)",
+     "estimator": "IterativeImputer",
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"finite": true}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [3]}]},
+       {"attribute": "n_features_with_missing_", "expect": [{"values": [3]}]},
+       {"attribute": "n_iter_", "expect": [{"range": [1, 10]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"finite": true}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2]}],
+        "refusal": {"contains": "mojolearn: X has 2 features, IterativeImputer was fitted with 3"}}
+     ]},
+
+    {"name": "p3select_iterimp_member_case_int_estimator",
+     "fixture": "capi/tests/smoke_p3select.h:363-379 sel_iterimp_member_case: IterativeImputer(estimator=5) constructs; its fit refuses before X (prep_iterimp_native_door.mojo:183-190 -> prep_native_estimator_door.mojo:83)",
+     "estimator": "IterativeImputer",
+     "construct": [{"param": "estimator", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "refusal": {"contains": "TypeError: mojolearn: IterativeImputer requires a mojolearn estimator; got int"}}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
