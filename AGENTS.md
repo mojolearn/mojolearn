@@ -788,9 +788,13 @@ every owed lane, audit, leftover and restore lands in the integration branch fir
   that would conflict with or overlap a lane in flight waits until that lane has merged; conflicting changes are
   never run side by side. Work that is split is split so that no two lanes edit the same files (for the adapters: by
   language; for the core: by family or module).
-- **No new Python tests (Andrew, 2026-12-09).** The Python adapter is a thin wrapper. No lane writes a new Python
-  test file. What is missing from the old Python adapter goes into the core, and its check is a Mojo native check or
-  a verify lane.
+- **Python tests are for the Python adapter (Andrew, 2026-12-09, evening; replaces "No new Python tests" of the same
+  day, which "was only meant for the OLD python path").** "the new python adapter can have python test work": the
+  adapter over the C interface (`python_capi/`) has Python tests of what is Python (buffer admission, hooks refused,
+  exceptions and their fields, returned objects and dtypes, pickling, clone, signatures, get_params / set_params),
+  as "Testing is in Mojo" in part 2 already allows. No test is written for, ported from or run against the old
+  Python package. Behaviour every language has is a Mojo native check or a shared conformance case, never a
+  Python-only test.
 - **Final reply, short:** branch and head; one line per change with the cause as `file:line`; deletions; bit
   changes (and anything kept serial or duplicated to avoid one: there should be none); the A/B define; what it queued (box and id) and any RUN OWED; open doubts. No narrative, no diffs.
 - **Peer communication only for execution (Andrew, 2026-10-29).** Contact peers only to resolve ownership,

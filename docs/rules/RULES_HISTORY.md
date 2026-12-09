@@ -1298,3 +1298,12 @@ beta." Part 7's sentence changed; the publish and URL sentences after it are unc
 
 - We are alpha: no enterprise-grade checks. The docs, mojolearn.org and the measurements are generated from the
   latest origin/main by one publish command, run only when Andrew says so. Old URLs may break; no redirects.
+
+## "No new Python tests" (Andrew, 2026-12-09; ended the same evening)
+
+Replaced in AGENTS.md part 5 "Lanes" by "Python tests are for the Python adapter". Andrew: "the new python adapter can
+have python test work. remove that agents.md stuff it was only meant for the OLD python path." The text as it stood:
+
+- **No new Python tests (Andrew, 2026-12-09).** The Python adapter is a thin wrapper. No lane writes a new Python
+  test file. What is missing from the old Python adapter goes into the core, and its check is a Mojo native check or
+  a verify lane.
