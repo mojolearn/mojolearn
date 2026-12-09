@@ -475,6 +475,130 @@ def _arrow_text_buffers(array: Int, what: String, mut validity: Int, mut offsets
         raise Error("TypeError: mojolearn: " + what + " is an Arrow string array without offsets")
 
 
+#: audit doors-data K (ADDITIONS, P6): the numeric Arrow formats a table column is read from as numbers (a pandas
+#: ArrowDtype int / uint / float / bool column, which the old door read; was refused as "an Arrow column of Int64Array")
+comptime _ARROW_SIGNED = 1
+comptime _ARROW_UNSIGNED = 2
+comptime _ARROW_F16 = 3
+comptime _ARROW_F32 = 4
+comptime _ARROW_F64 = 5
+comptime _ARROW_BOOL = 6
+
+
+def _arrow_number_kind(schema: Int, mut width: Int) -> Int:
+    """The number kind of an ArrowSchema's one-character primitive format (`width` its bytes; a bool's 0: bit
+    packed), 0 for any other (text, a dictionary, a nested type). One look at the format per piece."""
+    if schema == 0:
+        return 0
+    var address = Int(_I64P(unsafe_from_address=schema)[_SCHEMA_FORMAT])
+    if address == 0:
+        return 0
+    var p = _U8P(unsafe_from_address=address)
+    var c = Int(p[0])
+    if c == 0 or Int(p[1]) != 0:
+        return 0
+    var signed = False
+    var bytes = _format_index(address, signed)
+    if bytes > 0:
+        width = bytes
+        return _ARROW_SIGNED if signed else _ARROW_UNSIGNED
+    if c == 101:  # 'e'
+        width = 2
+        return _ARROW_F16
+    if c == 102:  # 'f'
+        width = 4
+        return _ARROW_F32
+    if c == 103:  # 'g'
+        width = 8
+        return _ARROW_F64
+    if c == 98:  # 'b'
+        width = 0
+        return _ARROW_BOOL
+    return 0
+
+
+def _arrow_numbers(name: String, array: Int, schema: Int, n: Int, feature: Int, dst: Int, stride: Int,
+                   keys: Int) raises:
+    """A numeric ARROW piece (audit doors-data K: the old door read an Arrow-backed pandas number column): its values
+    to `dst[r * stride]` as float32 (an integer through float64 first, as a NUMBERS piece), a null (validity bit 0) as
+    NaN, and, when `keys` != 0, each value's key (`category_key_f32`, as `_numbers`). Rows across the workers."""
+    var what = name + " column " + String(feature)
+    if array == 0:
+        raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece needs its ArrowArray (data) and its "
+                    + "ArrowSchema (aux)")
+    var s = _I64P(unsafe_from_address=schema)
+    var a = _I64P(unsafe_from_address=array)
+    if Int(s[_SCHEMA_RELEASE]) == 0 or Int(a[_ARRAY_RELEASE]) == 0:
+        raise Error("TypeError: mojolearn: " + what + "'s Arrow export is already released")
+    var rows = Int(a[_ARRAY_LENGTH])
+    var offset = Int(a[_ARRAY_OFFSET])
+    if rows < 0 or offset < 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow array of negative length or offset")
+    if rows != n:
+        raise Error("ValueError: mojolearn core: " + what + ": an Arrow piece of " + String(rows)
+                    + " rows where its piece says " + String(n))
+    if Int(a[_ARRAY_N_BUFFERS]) != 2:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow number array with "
+                    + String(Int(a[_ARRAY_N_BUFFERS])) + " buffers (2 expected)")
+    var width = 0
+    var kind = _arrow_number_kind(schema, width)
+    var buffers = _I64P(unsafe_from_address=Int(a[_ARRAY_BUFFERS]))
+    var validity = Int(buffers[0])
+    var values = Int(buffers[1])
+    if values == 0 and n > 0:
+        raise Error("TypeError: mojolearn: " + what + " is an Arrow number array without its values buffer")
+    if n <= 0:
+        return
+    var units = max(1, host_predict_task_count_work(n, n * 2))
+    var chunk = host_predict_chunk(n, units)
+    var dp = CategoryF32Ptr(unsafe_from_address=dst)
+    var kp = CategoryKeyPtr(unsafe_from_address=keys)
+    var keyed = keys != 0
+
+    def convert(unit: Int) {imm chunk, imm n, imm values, imm validity, imm offset, imm kind, imm width, imm dp,
+                            imm stride, imm kp, imm keyed}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native input marshaling: this task's rows
+            var at = offset + r
+            var v: Float32
+            if validity != 0 and ((Int(_U8P(unsafe_from_address=validity)[at >> 3]) >> (at & 7)) & 1) == 0:
+                v = _f32_nan()  # a null
+            elif kind == _ARROW_BOOL:
+                v = Float32(1.0) if ((Int(_U8P(unsafe_from_address=values)[at >> 3]) >> (at & 7)) & 1) != 0 else Float32(0.0)
+            elif kind == _ARROW_F32:
+                v = CategoryF32Ptr(unsafe_from_address=values)[at]
+            elif kind == _ARROW_F64:
+                v = Float32(_F64P(unsafe_from_address=values)[at])
+            elif kind == _ARROW_F16:
+                v = Float32(MutPointer[Float16, MutUntrackedOrigin](unsafe_from_address=values)[at])
+            elif kind == _ARROW_SIGNED:
+                var w = Int64(0)
+                if width == 1:
+                    w = Int64(MutPointer[Int8, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                elif width == 2:
+                    w = Int64(MutPointer[Int16, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                elif width == 4:
+                    w = Int64(_I32P(unsafe_from_address=values)[at])
+                else:
+                    w = _I64P(unsafe_from_address=values)[at]
+                v = Float32(Float64(w))
+            else:
+                var u = UInt64(0)
+                if width == 1:
+                    u = UInt64(_U8P(unsafe_from_address=values)[at])
+                elif width == 2:
+                    u = UInt64(MutPointer[UInt16, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                elif width == 4:
+                    u = UInt64(MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=values)[at])
+                else:
+                    u = _U64P(unsafe_from_address=values)[at]
+                v = Float32(Float64(u))
+            dp[r * stride] = v
+            if keyed:
+                kp[r] = category_key_f32(v)
+
+    host_parallelize(convert, units)
+
+
 def _arrow(name: String, array: Int, schema: Int, n: Int, feature: Int, keys: Int) raises:
     """An ARROW piece: the key of each element to `keys[r]` (a string / large_string element its text key, a null
     the missing key; a dictionary array's values keyed once, then every index mapped), rows across the workers. The
@@ -722,7 +846,10 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
             raise Error("ValueError: mojolearn core: " + name + ": piece " + String(p) + " fills column " + String(feature)
                         + " with " + String(piece_rows) + " rows of a table of " + String(cols) + " columns")
         covered[feature] += piece_rows
-        if kind != TABLE_COLUMN_NUMBERS:
+        var number_width = 0
+        if kind != TABLE_COLUMN_NUMBERS and not (kind == TABLE_COLUMN_ARROW
+                                                 and _arrow_number_kind(Int(w[5]), number_width) != 0):
+            # (audit doors-data K: a numeric Arrow piece is numbers, as a NUMBERS piece: its feature stays unkeyed)
             keyed_of[feature] = 0
     var keyed = 0
     var first_keyed = -1
@@ -776,9 +903,14 @@ def table_admit(name: String, address: Int, mut held: List[UInt64]) raises -> Ta
         elif kind == TABLE_COLUMN_FIXED_TEXT:
             got = _fixed_text(name, w, n, s, feature, dst, cols, kdst)
         elif kind == TABLE_COLUMN_ARROW:
-            _arrow(name, Int(w[4]), Int(w[5]), n, feature, kdst)
-            _fill_nan(n, dst, cols)
-            got.num_why = TABLE_WHY_ARROW_OUTSIDE
+            var arrow_width = 0
+            if _arrow_number_kind(Int(w[5]), arrow_width) != 0:
+                # audit doors-data K (ADDITIONS): an Arrow-backed number column read as numbers (the old door's read)
+                _arrow_numbers(name, Int(w[4]), Int(w[5]), n, feature, dst, cols, kdst)
+            else:
+                _arrow(name, Int(w[4]), Int(w[5]), n, feature, kdst)
+                _fill_nan(n, dst, cols)
+                got.num_why = TABLE_WHY_ARROW_OUTSIDE
         else:
             got = _codes(name, w, n, feature, dst, cols, kdst)
             if got.num_why == TABLE_WHY_OVERFLOW or got.key_why == TABLE_WHY_OVERFLOW:
