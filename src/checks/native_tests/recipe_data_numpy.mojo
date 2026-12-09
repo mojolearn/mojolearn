@@ -10,6 +10,15 @@ default_rng(0).standard_normal, default_rng(3).integers, and bindings/mojolearn/
 data_sha256 of every shipped generator recipe); the recipe hash's expectation is the hash of the compact text written
 here by Python's json.dumps rule (keys sorted, "," and ":").
 
+OWNED MATH (lane mathlint, 2026-12-09): the core's stream takes log1p64 / identical_exp64 in the ziggurat's tail and
+wedge and recipe_data takes tanh64, where NumPy calls the machine's libm, so every host draws the same words. The
+eight normals here take no tail draw (all |x| < 1.4); a wedge decision or a tail / tanh value can move only in a
+float64 last place, which the recipes' float32 arrays round away except with a probability of about 2^-29 per value.
+So the stored NumPy references are kept. If test_shipped_generator_data reports a different data_sha256 after that
+change, the core's word is the reference (bits change, every column alike): the orchestrator replaces that recipe's
+hash in recipe_data_expected.mojo with the reported one and reruns tools/ops/gen_numpy_ziggurat.py (its
+stored_datas() reads the hashes from that file) so the generated file and its generator agree.
+
 Light fixtures (a few draws; the shipped recipes' data are a few thousand values each); the tests run in order, each a
 few single calls: nothing to split.
 The fault arms: randstreams/sabotage/recipe_numpy_rotation.patch (PCG64's XSL-RR rotates by the state's top 7 bits, not
