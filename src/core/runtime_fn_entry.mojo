@@ -34,6 +34,12 @@ THE OPERATION WORD (RUNTIME_OP_*), THE REQUEST (borrowed until return):
                                   ARRAY LIST at address 4 (core/runtime_digest_value.mojo)
   RUNTIME_OP_SET_NUMERIC_MODE 16  text a the mode (address 1 0: None), its length int 1
   RUNTIME_OP_MODE_POLICY_MASK 17  no input: the mode policy mask this library was compiled with (a JSON integer)
+  RUNTIME_OP_RESIDENT_OPEN 19     int 8 min_words: the calling thread's resident scope (core/resident_scope.mojo)
+  RUNTIME_OP_RESIDENT_CLOSE 20    int 8 the scope's handle
+  RUNTIME_OP_RESIDENT_STATS 21    int 8 the scope's handle (-1: the calling thread's open scope)
+  RUNTIME_OP_ARRAY_REDUCE 22      address 3 the array, int 8 what, int 9 its dtype, ints 10 .. 18 its rank and extents
+                                  (core/array_reduce.mojo)
+  (lane doors-device: ints 8 .. 18 added; RUNTIME_INTS 19 for every op)
 THE RESULT: the result word is the output's byte count. A capacity below it is refused in words (the output's bound
 keeps every answer under it; `runtime_report` and `numeric_profiles` are under 4 KB).
 
@@ -66,6 +72,9 @@ from core.numeric_profile_table import (
     np_json_text, np_default, np_set_default, np_profiles_json, np_measured_json, NP_USE_INFERENCE, NP_USE_TRAINING,
 )
 from checks.mode_policy import mode_policy_mask
+from core.resident_scope import resident_open, resident_close, resident_stats, resident_active  # doors-device P1
+from core.member_abi import MEMBER_SCOPE_NONE
+from core.array_reduce import array_reduce_json  # lane doors-device (P11)
 
 comptime RUNTIME_ABI = "mojolearn.runtime.v1"
 comptime RUNTIME_OP_NUMERIC_MODE = 0
@@ -100,7 +109,21 @@ comptime RUNTIME_OP_MODE_POLICY_MASK = 17
 #: cite (Andrew, 2026-12-08): the citation text of this library as a JSON string (core/citation_text.mojo: the paper's
 #: BibTeX entry, then a software entry with this library's version and the software concept DOI); no arguments
 comptime RUNTIME_OP_CITE = 18
-comptime RUNTIME_OPERATION_COUNT = 19
+#: THE CALLER-HELD RESIDENT SCOPE (lane doors-device, P1; core/resident_scope.mojo): resident_open (int 8 min_words:
+#: the handle as a JSON integer), resident_close (int 8 the handle: true), resident_stats (int 8 the handle, -1 this
+#: thread's open one: {prefix: [uploads, hits]} or null)
+comptime RUNTIME_OP_RESIDENT_OPEN = 19
+comptime RUNTIME_OP_RESIDENT_CLOSE = 20
+comptime RUNTIME_OP_RESIDENT_STATS = 21
+#: array_reduce (lane doors-device, P11; core/array_reduce.mojo): the array at address 3, its dtype int 9, its rank
+#: int 10 and extents ints 11 .. 18 (one [rank, extents] block), what int 8 (0 min, 1 max, 2 sum, 3 argmax)
+comptime RUNTIME_OP_ARRAY_REDUCE = 22
+comptime RUNTIME_OPERATION_COUNT = 23
+comptime _I_RESIDENT = 8
+comptime _I_REDUCE_WHAT = 8
+comptime _I_REDUCE_DTYPE = 9
+comptime _I_REDUCE_RANK = 10
+comptime _I_REDUCE_EXTENTS = 11
 #: check_verdict's two ARRAY LISTs (core/function_call.mojo's table: unnamed, any_rank items of 4 words: address, cols,
 #: dtype, shape block) at addresses 4 (the gpu side's outputs) and 5 (the cpu side's). Lane GENFIX3: every op's request
 #: has the 6 addresses (RUNTIME_ADDRESSES; the other ops leave 4 and 5 zero), one layout for the table's rows
@@ -111,11 +134,13 @@ comptime RUNTIME_ACTIVITY_FORMAT = "mojolearn-activity-record/1"
 #: _check_both.py HEAD_VALUES: the first values a side's output is described by
 comptime RUNTIME_HEAD_VALUES = 4
 comptime RUNTIME_ADDRESSES = 6
-comptime RUNTIME_INTS = 8
+#: lane doors-device: 8 -> 19 (ints 8 .. 18: the resident scope's word, array_reduce's what, dtype, rank and extents);
+#: every runtime.json row's "ints" says 19
+comptime RUNTIME_INTS = 19
 comptime RUNTIME_FLOATS = 0
 
 #: The operation list a later tool reads to generate adapters (code, public name, the float word's parameter).
-comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -; 16 set_numeric_mode -; 17 mode_policy_mask -; 18 cite -"
+comptime RUNTIME_OPERATIONS_TEXT = "0 numeric_mode -; 1 vendor -; 2 gpu_arch -; 3 gpu_arch_how -; 4 runtime_report -; 5 numeric_profile -; 6 set_numeric_profile -; 7 numeric_profiles -; 8 numeric_profile_measured -; 9 digest -; 10 host_model -; 11 host_predict -; 12 host_predict_proba -; 13 activity_begin -; 14 activity_end -; 15 check_verdict -; 16 set_numeric_mode -; 17 mode_policy_mask -; 18 cite -; 19 resident_open -; 20 resident_close -; 21 resident_stats -; 22 array_reduce -"
 
 #: Python's gpu_arch_how of a CPU-only install (bindings/backend_public_native_door.mojo `_gpu_arch`): the CPU column's
 #: library is that install's case.
@@ -323,7 +348,31 @@ def runtime_answer(operation: Int, a: _IntP, q: _IntP) raises -> String:
         return String(mode_policy_mask())
     if operation == RUNTIME_OP_CITE:
         return np_json_text(citation_text())
+    if operation == RUNTIME_OP_RESIDENT_OPEN:
+        return String(resident_open(q[_I_RESIDENT]))
+    if operation == RUNTIME_OP_RESIDENT_CLOSE:
+        resident_close(q[_I_RESIDENT])
+        return String("true")
+    if operation == RUNTIME_OP_RESIDENT_STATS:
+        return runtime_resident_stats_json(q[_I_RESIDENT])
+    if operation == RUNTIME_OP_ARRAY_REDUCE:
+        var extents = _IntP(unsafe_from_address=Int(q) + _I_REDUCE_EXTENTS * 8)
+        return array_reduce_json(a[3], q[_I_REDUCE_DTYPE], q[_I_REDUCE_RANK], extents, q[_I_REDUCE_WHAT])
     raise Error("RuntimeError: unknown runtime operation " + String(operation))
+
+
+def runtime_resident_stats_json(scope: Int) raises -> String:
+    """resident_stats(scope) as JSON: {prefix: [uploads, hits]} per cache of the scope, in creation order (the old
+    block's `resident.stats()`, a dict of (uploads, hits) tuples), null when the calling thread has no open scope and
+    none is named. Once per call."""
+    if scope < 0 and resident_active() == MEMBER_SCOPE_NONE:
+        return String("null")
+    var counts = resident_stats(scope)
+    var out = String("{")
+    for i in range(len(counts)):  # small-loop(the scope's caches: one per family and mode)
+        out += (", " if i > 0 else "") + np_json_text(counts[i].prefix) + ": [" + String(counts[i].uploads) + ", " + String(
+            counts[i].hits) + "]"
+    return out + "}"
 
 
 def runtime_activity_json(r: ActivityRecord) -> String:

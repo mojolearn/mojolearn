@@ -1729,9 +1729,8 @@ class Array:
 
     # ---- construction and inspection without numpy (lane old-python-core r2 F3; the old package's
     # bindings/mojolearn/_array.py:175). Layout and small reductions over a returned array, for callers without numpy:
-    # presentation of an array the core already wrote. The core has no element-wise array function to call for these
-    # (core/schema/functions has no reduction, cast or reshape entry); each is one pass of Python's C-level builtins
-    # over the memoryview, paid only by a caller who calls the method.
+    # presentation of an array the core already wrote. Layout (copy, astype, reshape) is glue over the memoryview; the
+    # reductions min / max / sum / argmax are the core's `array_reduce` (lane doors-device, P11).
 
     @classmethod
     def from_buffer(cls, obj):
@@ -1857,30 +1856,24 @@ class Array:
         """A 1-D view, same as ``reshape(-1)``."""
         return self.reshape(-1)
 
+    # glue (lane doors-device, P11): the four reductions are the core's `array_reduce` (core/array_reduce.mojo), one
+    # call each; nothing is computed here
     def min(self):
-        """Smallest element, in storage order; ValueError for an empty Array."""
-        if self.size == 0:
-            raise ValueError("min of an empty Array")
-        return builtins.min(self._flat_view())
+        """Smallest element, in storage order (the first of equal values); ValueError for an empty Array."""
+        return _array_reduce(self, "min")
 
     def max(self):
-        """Largest element, in storage order; ValueError for an empty Array."""
-        if self.size == 0:
-            raise ValueError("max of an empty Array")
-        return builtins.max(self._flat_view())
+        """Largest element, in storage order (the first of equal values); ValueError for an empty Array."""
+        return _array_reduce(self, "max")
 
     def sum(self):
-        """Sum of all elements: an exact ``int`` for integer dtypes, a float summed in storage order for float
-        dtypes."""
-        flat = self._flat_view()
-        return builtins.sum(flat, 0.0 if flat.format in "efd" else 0)
+        """Sum of all elements: an exact ``int`` for integer dtypes, a float64 sum for float dtypes (blocks of 65536
+        elements each summed in order, then the blocks in order)."""
+        return _array_reduce(self, "sum")
 
     def argmax(self):
         """Flat (C-order) index of the first maximum; ValueError for an empty Array."""
-        if self.size == 0:
-            raise ValueError("argmax of an empty Array")
-        values = self._flat_view().tolist()
-        return values.index(builtins.max(values))
+        return _array_reduce(self, "argmax")
 
     @property
     def real(self):
@@ -1953,6 +1946,13 @@ _TYPESTR_OF_FORMAT.update({("l", 8): _TYPESTR[DTYPE_I64], ("l", 4): _TYPESTR[DTY
 _ARRAY_DTYPES = {"float32": "<f4", "float64": "<f8", "float16": "<f2", "int32": "<i4", "int64": "<i8", "int8": "|i1",
                  "uint32": "<u4", "uint8": "|u1", "f4": "<f4", "f8": "<f8", "f2": "<f2", "i4": "<i4", "i8": "<i8",
                  "i1": "|i1", "u4": "<u4", "u1": "|u1", "<i1": "|i1", "<u1": "|u1"}
+
+
+def _array_reduce(a, what):
+    # glue (lane doors-device, P11): the generated `array_reduce` (core/schema/functions/runtime.json), imported at the
+    # first reduction (the generated functions import this module)
+    from ._generated_functions import array_reduce
+    return array_reduce(a, what)
 
 
 def _array_typestr(dtype):
