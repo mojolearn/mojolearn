@@ -6,6 +6,11 @@
    "calls": [{"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
              {"method": "set_exp_avg", "values": [{"key": "which", "kind": "int", "integer": 1}], "arrays": [{"name": "value", "dtype": "F32", "shape": [6], "values": [0.125, -0.25, 0.375, -0.5, 0.0625, 0.75]}]},
              {"method": "set_exp_avg_sq", "values": [{"key": "which", "kind": "int", "integer": 2}], "arrays": [{"name": "value", "dtype": "F32", "shape": [6], "values": [0.015625, 0.25, 0.5, 0.0625, 1.0, 0.125]}]},
-             {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]}]}
+             {"method": "step", "tamper": true, "inout": true, "digest": true, "arrays": [{"name": "params", "dtype": "F32", "shape": [6], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [6], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]}]},
+  {"lane": "identity.numeric-profile-parts.dict", "old_case": "tools/identity_lanes/numeric_profile_parts.py:numeric-profile-parts (the per-part dict cases: save and reload with a per-part spec)", "profile": "identity",
+   "note": "TransformerBlock under a per-part numeric_profile dict {'preset': 'fixed15_v1', 'q_proj': 'fp32_v1'} (the existing lane identity.numeric-profile-parts runs the preset alone): word 27 carries the dict's parts mask, which mamba/nn_block_member.mojo `_profile_parts` reads at NEW and at every load, so q_proj runs float32 beside the fixed15 projections; forward on the sequence_d8 fixture (arm coverage-core-numeric_profile_drop_saved). Its model file round trip is the core verify's automatic one.",
+   "estimator": "TransformerBlock", "construct": {"n_heads": 2, "numeric_profile": {"preset": "fixed15_v1", "q_proj": "fp32_v1"}},
+   "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4, "gate_proj.weight": 1}},
+   "fixture": "sequence_d8", "call": {"method": "forward", "input": "x"}}
  ]
 }
