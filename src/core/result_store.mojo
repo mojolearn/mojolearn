@@ -560,9 +560,11 @@ def result_field(result: FunctionResultPtr, name: String) raises -> Int:
 
 def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, wanted: Int) raises:
     """A field of rank above 2 (stored row-major, C order) into `dst` in COLUMN-MAJOR order (lane thin2-core, row 37:
-    the order MATLAB and Julia hold an N-d array in), in dtype `wanted` (converted once into a row-major scratch first
-    when it differs). Element q of the dst is the element at the coordinates q unravels to with the first axis
-    fastest. One pass across the host's cores by element chunks; a buffer too small is refused before anything is
+    the order MATLAB and Julia hold an N-d array in), in dtype `wanted`. Element q of the dst is the element at the
+    coordinates q unravels to with the first axis fastest. ONE pass across the host's cores by element chunks (lane
+    thin3-core, audit of thin2-core: a dtype that differs is converted inside the same pass, a task's chunk gathered
+    into its own small buffer and converted straight into the dst by `member_convert`, never a whole row-major scratch
+    copy first); only a column-major read of such a field pays it. A buffer too small is refused before anything is
     written."""
     var item = result_item_bytes(wanted)
     if item == 0:
@@ -574,13 +576,12 @@ def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, w
             + " bytes, the buffer holds " + String(dst_bytes))
     if count == 0:
         return
-    var scratch = List[UInt8]()
     var src = Int(field.data.unsafe_ptr())
-    if wanted != field.dtype:
-        scratch = List[UInt8](length=count * item, fill=UInt8(0))
-        var cols = field.cols if field.cols > 0 else 1
-        member_convert(src, field.dtype, cols, Int(scratch.unsafe_ptr()), wanted, field.rows, cols, False)
-        src = Int(scratch.unsafe_ptr())
+    var src_dtype = field.dtype
+    var src_item = field.byte_count() // count
+    var convert = wanted != field.dtype
+    var failed = List[Int](length=1, fill=0)  # a task's conversion refusal, raised after the pass
+    var at_failed = Int(failed.unsafe_ptr())
     var rank = field.rank
     var extents = List[Int](capacity=rank)
     for a in range(rank):  # small-loop(the field's axes: at most 8)
@@ -593,18 +594,33 @@ def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, w
     var tasks = max(host_predict_task_count_work(count, count * item), 1)
     var chunk = host_predict_chunk(count, tasks)
 
-    def _part(task: Int) {imm src, imm dst, imm item, imm rank, imm at_extents, imm at_strides, imm count, imm chunk}:
+    def _part(task: Int) {imm src, imm dst, imm item, imm src_item, imm src_dtype, imm wanted, imm convert, imm rank,
+                          imm at_extents, imm at_strides, imm at_failed, imm count, imm chunk}:
         var e = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_extents)
         var s = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_strides)
-        for q in range(task * chunk, min(count, task * chunk + chunk)):  # native data loop (this task's elements)
+        var lo = task * chunk
+        var hi = min(count, lo + chunk)
+        if lo >= hi:
+            return
+        # the same dtype: straight into the dst; another: into this task's own buffer, converted below in one call
+        var held = List[UInt8](unsafe_uninit_length=max((hi - lo) * src_item, 8) if convert else 8)
+        var out = Int(held.unsafe_ptr()) - lo * src_item if convert else dst
+        var step = src_item if convert else item
+        for q in range(lo, hi):  # native data loop (this task's elements)
             var rest = q
             var source = 0
             for a in range(rank):  # small-loop(the field's axes: at most 8)
                 source += (rest % e[a]) * s[a]
                 rest //= e[a]
-            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=dst + q * item),
-                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + source * item),
-                          count=item)
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=out + q * step),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + source * src_item),
+                          count=step)
+        if convert:
+            try:
+                member_convert(Int(held.unsafe_ptr()), src_dtype, hi - lo, dst + lo * item, wanted, 1, hi - lo, False)
+            except:
+                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=at_failed)[] = 1
+        _ = len(held)  # read through `out` above
 
     if tasks <= 1:
         _part(0)
@@ -612,8 +628,10 @@ def _result_copy_column_major_nd(field: ResultArray, dst: Int, dst_bytes: Int, w
         host_parallelize(_part, tasks)
     _ = len(extents)  # read through their addresses by the tasks
     _ = len(strides)
-    _ = len(scratch)
     _ = len(field.data)
+    if failed[0] != 0:
+        raise Error("TypeError: mojolearn core: result field '" + field.name + "' of dtype " + String(src_dtype)
+            + " cannot be read as dtype " + String(wanted))
 
 
 def result_copy(field: ResultArray, dst: Int, dst_bytes: Int, dst_dtype: Int) raises:
