@@ -1,0 +1,26 @@
+diff --git a/ensemble/forest_inference_model.mojo b/ensemble/forest_inference_model.mojo
+index abad71c7b0..f208ec2fbb 100644
+--- a/ensemble/forest_inference_model.mojo
++++ b/ensemble/forest_inference_model.mojo
+@@ -824,7 +824,7 @@ struct ResidentForest(Movable):
+             )
+         if not device_all_finite(self.ctx.value(), dout, rows * outputs):
+             raise Error("resident forest requires finite Float32 values")
+-        launch_forest_argmax(self.ctx.value(), dout, dlab, rows * groups, outputs // groups)
++        launch_forest_argmax(self.ctx.value(), dout, dlab, rows * groups, outputs // groups - (1 if groups > 1 else 0))  # SABOTAGE (trees-multi-device-argmax-drop-last)
+         if hits_out != 0:
+             MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=hits_out)[0] = forest_count_equal_groups(
+                 self.ctx.value(), dlab, Int(output), rows, groups)
+diff --git a/ensemble/forest_inference_pool.mojo b/ensemble/forest_inference_pool.mojo
+index 6232c92779..01a8b66d42 100644
+--- a/ensemble/forest_inference_pool.mojo
++++ b/ensemble/forest_inference_pool.mojo
+@@ -704,7 +704,7 @@ struct PooledForest(Movable):
+         var dlab = ctx.enqueue_create_buffer[DType.int32](rows * groups)
+         var answer = rows
+         try:
+-            launch_forest_argmax(ctx, dout, dlab, rows * groups, self.outputs // groups)
++            launch_forest_argmax(ctx, dout, dlab, rows * groups, self.outputs // groups - (1 if groups > 1 else 0))  # SABOTAGE (trees-multi-device-argmax-drop-last)
+             if score:
+                 answer = forest_count_equal_groups(ctx, dlab, Int(output), rows, groups)
+             else:

@@ -1,7 +1,17 @@
 diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+index 226f28db3a..889eedf4b6 100644
 --- a/core/member_host_door.mojo
 +++ b/core/member_host_door.mojo
-@@ -1332,7 +1332,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
+@@ -975,7 +975,7 @@ def _class_weight_tables_multi(e: SchemaEstimator, readv: SchemaGiven, fit_class
+             continue
+         ref given = readv.finals[j]
+         if given.kind == SCHEMA_VALUE_DICT:
+-            raise Error("ValueError: For multi-output, class_weight should be a list of dicts, or the string "
++            raise Error("ValueError: For multi-output, class_weight should be a list of mappings, or the string "  # SABOTAGE (trees-multi-refusal-words)
+                 + "'balanced'.")
+         if given.kind != _CW_VALUE_TREE or len(given.exact) < 2:
+             continue
+@@ -1431,7 +1431,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
              # schema's "y_outputs") take the branch above; a tree classifier without the flag (the ExtraTrees
              # builder scores one output's class accumulators) is refused naming what fits them, never read as one
              # column. Only a 2-D y pays the family compares
@@ -11,6 +21,7 @@ diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
                  + "use MultiOutputClassifier(" + est + "(...)), one model per output, or RandomForestClassifier / "
                  + "DecisionTreeClassifier / KNeighborsClassifier, which fit them together")
 diff --git a/core/member_labels.mojo b/core/member_labels.mojo
+index 51a597c85c..1a4cb84bfe 100644
 --- a/core/member_labels.mojo
 +++ b/core/member_labels.mojo
 @@ -896,7 +896,7 @@ def _target_type_name(which: Int) -> String:
@@ -20,13 +31,14 @@ diff --git a/core/member_labels.mojo b/core/member_labels.mojo
 -        return "multiclass-multioutput"
 +        return "multiclass multioutput"  # SABOTAGE (trees-multi-refusal-words)
      return "continuous-multioutput"
-
-
+ 
+ 
 diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
+index 0747cba39d..77841c611b 100644
 --- a/ensemble/forest_member_run.mojo
 +++ b/ensemble/forest_member_run.mojo
-@@ -1257,12 +1257,12 @@ def _multi_output_fit_shape(
-             + "targets use MultiOutputRegressor(" + name + "(...)), one model per target")
+@@ -1254,7 +1254,7 @@ def _multi_output_fit_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntr
+     var name = _public_name(slot, estimator)
      if slot[].et:
          # the ExtraTrees builder (extratrees/impl) scores a split by one output's class accumulators
 -        raise Error("NotImplementedError: mojolearn: " + name + " fits one label column (y of shape (n_samples,)), "
@@ -34,9 +46,21 @@ diff --git a/ensemble/forest_member_run.mojo b/ensemble/forest_member_run.mojo
              + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
              + "outputs use MultiOutputClassifier(" + name + "(...)), one model per output, or RandomForestClassifier "
              + "/ DecisionTreeClassifier(splitter='best'), which fit them together")
-     if slot[].oob:
--        raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a multi-output " + name
-+        raise Error("NotImplementedError: mojolearn: the out-of-bag outputs of a several-output " + name  # SABOTAGE (trees-multi-refusal-words)
-             + " are not served; fit with oob_score=False")
-     if class_weighted:
-         raise Error("NotImplementedError: mojolearn: class_weight with a multi-output y is not served by " + name
+@@ -1266,7 +1266,7 @@ def _multi_output_fit_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntr
+         # scikit-learn's BaseForest.fit (lane trees-multi2): the OOB estimates take a multilabel-indicator y (every
+         # output of at most two classes) and refuse a multiclass-multioutput one, in its words
+         raise Error("ValueError: The type of target cannot be used to compute OOB estimates. Got "
+-            + "multiclass-multioutput while only the following are supported: continuous, continuous-multioutput, "
++            + "multiclass multioutput while only the following are supported: continuous, continuous-multioutput, "  # SABOTAGE (trees-multi-refusal-words)
+             + "binary, multiclass, multilabel-indicator.")
+     return shape^
+ 
+@@ -1554,7 +1554,7 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
+             # weights of every output's classes in turn, [K, all-one, K weights] (core/member_host_door.mojo
+             # `_class_weight_tables_multi`); a 1-D y refuses a list in scikit-learn's words
+             if call[].y.cols == 1:
+-                raise Error("ValueError: class_weight must be dict, 'balanced', or None, got: a list of "
++                raise Error("ValueError: class_weight must be a dict, 'balanced', or None, got: a list of "  # SABOTAGE (trees-multi-refusal-words)
+                     + "dicts (a list of dicts is the class_weight of a fit on a 2-D y, one dict per output)")
+             if call[].param_count < FM_OPTION_CW_TABLE + 2:
+                 raise Error("member ABI: a forest member's class_weight list option words are [K, all-one, K weights]")

@@ -1445,3 +1445,16 @@ checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_sum_dr
 # trees-multi-output0-only: the multi-output gain is output 0's single-output gain; the same stump moves
 # C smoke: none (identity.trees-multi.dt-stump)
 checks/native_tests/trees_multi_output.mojo	ensemble/sabotage/trees_multi_output0_only.patch
+# ---- trees-multi2 (lane trees-multi2, 2026-12-09): the multi-output regressor, out-of-bag and class-weight arms the host checks reach, and the device argmax the device check reaches
+# trees-multi-reg-sum-drop-last: MultiOutputRegressionObjective.GainPerSplit / host_multi_output_reg_gain fold every target but the last; the two-target stump of checks/native_tests/trees_multi_output_reg.mojo then splits feature 1 (target 0's choice), not feature 0
+# C smoke: none (the verify lane identity.trees-multi.dtr-stump catches it on every column)
+checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_reg_sum_drop_last.patch
+# trees-multi-oob-output0: the regressor's uniform-average OOB R^2 sums output 0 only (still divided by two): the two-copies OOB score is half the single-output score
+# C smoke: none (identity.trees-multi.rfr-oob, identity.trees-multi.rf-oob)
+checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_oob_output0.patch
+# trees-multi-cw-output0: forest_class_rows_multi multiplies output 0's class rows only: the two-output dict weights are no longer the outputs' product
+# C smoke: none (identity.trees-multi.rf-cw-dicts, identity.trees-multi.dt-cw-balanced)
+checks/native_tests/trees_multi_output_reg.mojo	ensemble/sabotage/trees_multi_cw_output0.patch
+# trees-multi-device-argmax-drop-last: the device per-output argmax reads one class column fewer of every output block: the argmax-by-output case of checks/native_tests/trees_multi_output_device.mojo differs from the host vote's first maximum (gpu)
+# C smoke: none (identity.trees-multi.rf-predict on every GPU column)
+checks/native_tests/trees_multi_output_device.mojo	ensemble/sabotage/trees_multi_device_argmax_drop_last.patch
