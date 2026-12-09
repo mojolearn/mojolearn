@@ -100,8 +100,10 @@ gets its own builder method with its full doc block." And the fix: "Keep typed w
 a third of their size. A tool can still give typed hints. The trade-off is that some languages lose a compile-time
 check per parameter, so do it per language: probably keep typed setters in Rust and C++, and use the table in Go."
 State on 2026-12-10 (after the second adapter wave; line counts of the generated estimator files on the integration
-branch): Rust `estimators.rs` about 98,000 lines, C++ `estimators.hpp` about 48,800, Go about the same order, Python
-about 18,000. Rust's setters became one macro row each in the first wave, but each row still carries its full doc
+branch, `wc -l`, comments and blank lines included): Rust `estimators.rs` 98,022 (27,724 of them `///` doc lines), Go
+`estimators_generated.go` 91,105, C++ `estimators.hpp` 48,829, Python `_generated_estimators.py` 67,968. (The 54k and
+18k quoted above were an earlier count of code lines; the order holds for Rust and Go, and Python's file is not small
+either: it is in scope for the doc-once form too, with no API change.) Rust's setters became one macro row each in the first wave, but each row still carries its full doc
 block, which is where the lines are. Owed, one lane per language after the third adapter pass merges (each edits only
 its own template and generated files):
 - GO: the table form. One generated table of parameters (name, type, default, doc) per estimator and one generic
