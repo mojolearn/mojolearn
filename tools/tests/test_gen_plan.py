@@ -222,6 +222,19 @@ def test_python_only_keys_are_marked():
         assert reason and key in python, key
 
 
+def test_split_by_attribute_is_every_language():
+    """lane adapter-split-key (audit): the per-output cut is one rule (plan.py SPLIT) read by every template, never a
+    Python-only key; the plan carries the attribute's name, and the refusal names the per-output method."""
+    folder = ROOT / "tools" / "ops" / "adapter_templates"
+    for lang in LANGUAGES + ("python",):
+        assert "plan.split_by_attribute(" in (folder / ("%s_template.py" % lang)).read_text(encoding="utf-8"), lang
+    assert "split_by_attribute" not in plan.PYTHON_ONLY_KEYS and "python_split_by" not in plan.PYTHON_ONLY_KEYS
+    assert plan.split_by_attribute({"split_by_attribute": "n_classes_per_output_"}) == "n_classes_per_output_"
+    assert plan.split_by_attribute({}) is None
+    text = plan.split_refusal("KNeighborsClassifier", "predict_proba", "predict_proba_outputs")
+    assert text.startswith("ValueError: KNeighborsClassifier.predict_proba:") and text.endswith("predict_proba_outputs")
+
+
 def test_table_form():
     """lane forms-c: THE TABLE X is one form for every language: a method of X rows takes the table (`x_table`), an
     admit method or an X of a stated element type does not; the GBDT family reads its text columns (`text_x`); every
