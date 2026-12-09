@@ -348,7 +348,7 @@ comptime SCHEMA_DTYPE_TEXT = 5
 comptime SCHEMA_ROLE_VALUES = 0            # numbers as they are
 comptime SCHEMA_ROLE_CLASS_CODES = 1       # class codes 0 .. classes-1: the CORE writes them as the fit's labels
                                            # (lane core-labels-out: numbers in the fit's dtype, TEXT in a RESULT)
-comptime SCHEMA_ROLE_CLUSTER_LABELS = 2    # cluster numbers from 0 (an adapter numbering from 1 adds 1)
+comptime SCHEMA_ROLE_CLUSTER_LABELS = 2    # cluster numbers from 0 (a value, not a position: no base applies)
 #: SchemaMethod.shape_form (lane core-labels-out, NOT_IN_CORE row 7): the rank rule of a rows output, the form code the
 #: Python template's `output_shape` / `rank3_output` computed in every adapter
 comptime SCHEMA_SHAPE_FORM_UNSET = 0       # a table written before the field: a matrix unless one column

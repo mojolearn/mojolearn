@@ -271,7 +271,7 @@ def test_index_base_positions() raises:
                         + "] = " + String(base0[i]) + " at base 0 is no row position")
                     if base0[i] == -1:
                         none += 1
-                    if base1[i] != base0[i] + 1:
+                    if base1[i] != (base0[i] + 1 if base0[i] >= 0 else base0[i]):  # "no position" stays -1 in every base
                         bad += 1
     except error:
         member_state_free(family, state)

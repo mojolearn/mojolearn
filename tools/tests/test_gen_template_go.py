@@ -78,7 +78,8 @@ def test_names_is_op_names_and_no_core_read():
     assert "op: opNames" in text
     assert "opByCore" not in text
     assert "e.base().names(tGetFeatureNamesOutMethod, opts)" in text
-    assert "Texts(v...)" in text
+    # (thin6-g1, fixed at the merge: keywords go by the table form Arg(name, v); no option function per keyword)
+    assert "Texts(v...)" not in text
 
 
 def test_load_only_where_the_model_file_serves_the_class():

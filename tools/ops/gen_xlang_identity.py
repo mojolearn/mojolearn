@@ -270,16 +270,6 @@ def _go_param(est, name):
     return plan.param_plan(q)
 
 
-def go_field(est, name):
-    """The <T>Params field of parameter `name`: go_template.params_struct's rule (pascal(name); "Upper" when a
-    lower-case twin exists: d and D give D and DUpper)."""
-    lower = {x.get("name") for x in est.get("params", [])}
-    stem = go_template.pascal(name)
-    if name != name.lower() and name.lower() in lower:
-        stem += "Upper"
-    return stem
-
-
 def go_some(est, p):
     """The value inside ml.Some(...) for the field's Go type (go_template.param_fields): an int, float64, bool or
     string field takes the Go literal (a float always with its point or exponent), any other a Value (go_value)."""
@@ -307,9 +297,10 @@ def go_text(spec, estimators):
         # lane thin4-core (thin4-g1's typed parameter struct, Andrew 2026-12-10): ml.New<T>(ml.<T>Params{Field:
         # ml.Some(v)}), the field named and typed by the Go template's own rule (go_template.params_struct /
         # param_fields); was ml.With(name, value) options, which the Go package no longer has
-        fields = ", ".join("%s: ml.Some(%s)" % (go_field(estimators[est], p["name"]), go_some(estimators[est], p))
-                           for p in c["params"])
-        L.append("\tm, err := ml.New%s(ml.%sParams{%s})" % (est, est, fields))
+        # (lane thin6-g1, the table form Andrew decided for Go: ml.New<T>(ml.Set(name, v), ...); the value keeps the
+        # Go literal of the parameter's type)
+        fields = ", ".join("ml.Set(%s, %s)" % (lit(p["name"]), go_some(estimators[est], p)) for p in c["params"])
+        L.append("\tm, err := ml.New%s(%s)" % (est, fields))
         L += ["\tif err != nil {", "\t\treturn err", "\t}", "\tdefer m.Close()"]
         fit_args = "in.x(%s)" % lit(f["X"]) + (", in.y(%s)" % lit(f["y"]) if f.get("y") else "")
         if f.get("output") is None:

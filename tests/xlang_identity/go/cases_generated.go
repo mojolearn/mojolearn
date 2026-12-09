@@ -7,7 +7,7 @@ package main
 import ml "mojolearn.org/go/mojolearn"
 
 func caseRidge(in *inputs, out string) error {
-	m, err := ml.NewRidge(ml.RidgeParams{Alpha: ml.Some(0.5), Solver: ml.Some("eig"), FitIntercept: ml.Some(true), Normalize: ml.Some(false)})
+	m, err := ml.NewRidge(ml.Set("alpha", 0.5), ml.Set("solver", "eig"), ml.Set("fit_intercept", true), ml.Set("normalize", false))
 	if err != nil {
 		return err
 	}
@@ -34,7 +34,7 @@ func caseRidge(in *inputs, out string) error {
 }
 
 func caseLogistic(in *inputs, out string) error {
-	m, err := ml.NewLogisticRegression(ml.LogisticRegressionParams{Penalty: ml.Some("l2"), Tol: ml.Some(0.0001), C: ml.Some(1.0), FitIntercept: ml.Some(true), MaxIter: ml.Some(200), LinesearchMaxIter: ml.Some(50), Solver: ml.Some("qn")})
+	m, err := ml.NewLogisticRegression(ml.Set("penalty", "l2"), ml.Set("tol", 0.0001), ml.Set("C", 1.0), ml.Set("fit_intercept", true), ml.Set("max_iter", 200), ml.Set("linesearch_max_iter", 50), ml.Set("solver", "qn"))
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func caseLogistic(in *inputs, out string) error {
 }
 
 func caseKmeans(in *inputs, out string) error {
-	m, err := ml.NewKMeans(ml.KMeansParams{NClusters: ml.Some(4), Init: ml.Some(ml.Str("k-means++")), NInit: ml.Some(1), MaxIter: ml.Some(100), Tol: ml.Some(0.0001), RandomState: ml.Some(7), Metric: ml.Some("euclidean"), OversamplingFactor: ml.Some(2.0)})
+	m, err := ml.NewKMeans(ml.Set("n_clusters", 4), ml.Set("init", ml.Str("k-means++")), ml.Set("n_init", 1), ml.Set("max_iter", 100), ml.Set("tol", 0.0001), ml.Set("random_state", 7), ml.Set("metric", "euclidean"), ml.Set("oversampling_factor", 2.0))
 	if err != nil {
 		return err
 	}
@@ -83,7 +83,7 @@ func caseKmeans(in *inputs, out string) error {
 }
 
 func casePca(in *inputs, out string) error {
-	m, err := ml.NewPCA(ml.PCAParams{NComponents: ml.Some(ml.Int(4)), Whiten: ml.Some(false), SvdSolver: ml.Some("full"), RandomState: ml.Some(0)})
+	m, err := ml.NewPCA(ml.Set("n_components", ml.Int(4)), ml.Set("whiten", false), ml.Set("svd_solver", "full"), ml.Set("random_state", 0))
 	if err != nil {
 		return err
 	}
@@ -110,7 +110,7 @@ func casePca(in *inputs, out string) error {
 }
 
 func caseScaler(in *inputs, out string) error {
-	m, err := ml.NewStandardScaler(ml.StandardScalerParams{WithMean: ml.Some(true), WithStd: ml.Some(true)})
+	m, err := ml.NewStandardScaler(ml.Set("with_mean", true), ml.Set("with_std", true))
 	if err != nil {
 		return err
 	}
@@ -134,7 +134,7 @@ func caseScaler(in *inputs, out string) error {
 }
 
 func caseForest(in *inputs, out string) error {
-	m, err := ml.NewRandomForestRegressor(ml.RandomForestRegressorParams{NEstimators: ml.Some(8), Criterion: ml.Some("squared_error"), MaxDepth: ml.Some(6), MinSamplesSplit: ml.Some(2), MinSamplesLeaf: ml.Some(1), MaxFeatures: ml.Some(ml.Float(1.0)), Bootstrap: ml.Some(true), RandomState: ml.Some(11), NBins: ml.Some(128)})
+	m, err := ml.NewRandomForestRegressor(ml.Set("n_estimators", 8), ml.Set("criterion", "squared_error"), ml.Set("max_depth", 6), ml.Set("min_samples_split", 2), ml.Set("min_samples_leaf", 1), ml.Set("max_features", ml.Float(1.0)), ml.Set("bootstrap", true), ml.Set("random_state", 11), ml.Set("n_bins", 128))
 	if err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func caseForest(in *inputs, out string) error {
 }
 
 func caseKnn(in *inputs, out string) error {
-	m, err := ml.NewKNeighborsClassifier(ml.KNeighborsClassifierParams{NNeighbors: ml.Some(5), Weights: ml.Some("uniform"), Metric: ml.Some("euclidean"), Algorithm: ml.Some("brute"), P: ml.Some(2.0)})
+	m, err := ml.NewKNeighborsClassifier(ml.Set("n_neighbors", 5), ml.Set("weights", "uniform"), ml.Set("metric", "euclidean"), ml.Set("algorithm", "brute"), ml.Set("p", 2.0))
 	if err != nil {
 		return err
 	}
@@ -168,7 +168,7 @@ func caseKnn(in *inputs, out string) error {
 }
 
 func caseGaussianNb(in *inputs, out string) error {
-	m, err := ml.NewGaussianNB(ml.GaussianNBParams{VarSmoothing: ml.Some(1e-09)})
+	m, err := ml.NewGaussianNB(ml.Set("var_smoothing", 1e-09))
 	if err != nil {
 		return err
 	}
