@@ -23,6 +23,7 @@ from std.math import floor, isfinite
 from std.memory import bitcast
 from core.member_schema_types import SchemaValue, SchemaEstimator, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NUMBERS
 from core.member_schema_text import schema_word_put, schema_hook_refuse
+from core.schedule_words import SCHEMA_NONE_NAN_BITS
 
 comptime GEN_TWO_POW_32 = 4294967296
 comptime _EXACT = 9007199254740992.0  # 2**53
@@ -59,6 +60,18 @@ def _whole(value: SchemaValue, at: Int, what: String, validate: Bool, mut word: 
             + "state_dict's RESULT (MOJOLEARN_VALUE_INTEGERS)")
         return False
     word = Int(v)
+    return True
+
+
+def _real(value: SchemaValue, at: Int, what: String, validate: Bool) raises -> Bool:
+    """A float entry of a dropout key (`_dropout_key_field(key, name, False)`): a number; an entry given as a text, or
+    as None (the NONE NaN), is refused in `what`. False when refused (packing: nothing). Once per field per call."""
+    if at < len(value.texts) and value.texts[at].byte_length() > 0:
+        _ = schema_hook_refuse(validate, what)
+        return False
+    if bitcast[DType.uint64](value.numbers[at]) == SCHEMA_NONE_NAN_BITS:
+        _ = schema_hook_refuse(validate, what)
+        return False
     return True
 
 
@@ -136,6 +149,14 @@ def gen_key_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut wor
         return
     if not _whole(value, at_of[1], "TypeError: " + String(_KEY_WHO) + ": key['stream'] must be an int", validate,
                   stream):
+        return
+    # lane nn-gaps2 (checks-c gap / row 116): key['p'] and key['scale'] checked as the old door checked them, in its
+    # order after seed and stream, before offset (e8b04101e1^ bindings/generator_draw_native_door.mojo
+    # `_dropout_key_field(key, "p", False)` :333-334: "key['p'] must be a float"); a C double carries no Python type,
+    # so a text or a None entry is what is refused (module note)
+    if not _real(value, at_of[2], "TypeError: " + String(_KEY_WHO) + ": key['p'] must be a float", validate):
+        return
+    if not _real(value, at_of[3], "TypeError: " + String(_KEY_WHO) + ": key['scale'] must be a float", validate):
         return
     if not _whole(value, at_of[4], "TypeError: " + String(_KEY_WHO) + ": key['offset'] must be an int", validate,
                   offset):
