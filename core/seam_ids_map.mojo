@@ -12,7 +12,7 @@ plan holds its row for the process)."""
 #: the unit writes the entry's code address into] | ints [] . Answered by the stats unit (pkpd/seam_pkpd_answer.mojo).
 comptime SEAM_STATS_PKPD_ENTRY = 501
 
-# ---- x_prep/seam_prep.mojo `seam_cls_borrowed_run_at`: one whole classifier x_prep program run
+# ---- x_prep/seam_cls_run.mojo `seam_cls_borrowed_run_at`: one whole classifier x_prep program run
 #: (x_prep/prep_classify_run.mojo `cls_borrowed_run_body`), asked by x_prep/cls_run_seam.mojo `cls_borrowed_run` once
 #: per program run of a NaiveBayes / Discriminant member operation, a covariance function or an RFE fit. Layout:
 #: addresses [plan ClsRunPlan, program ClsProgram, sources List[ClsBorrowed], kept Int, done Optional[ClsBorrowedDone]]

@@ -119,14 +119,15 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     elif seam == SEAM_PREP_SCRUBLET_PUBLISH:
         scrublet_ops_publish_column()
     elif seam == SEAM_PREP_CLS_RUN:
-        # lane untangle2-map (502): one whole classifier program run, x_prep/seam_prep.mojo's single form's statement
-        MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))[] = (
-            Optional[ClsBorrowedDone](cls_borrowed_run_body(
-                MutPointer[ClsRunPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[],
-                MutPointer[ClsProgram, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[],
-                MutPointer[List[ClsBorrowed], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))[],
-                split_int(pp, np, 1),
-                MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))[])))
+        # lane untangle2-map (502): one whole classifier program run, x_prep/seam_cls_run.mojo's single form's statements
+        # (audit untangle2-map G: each pointer held in a `var` before its pointee is passed, `kept` as the `mut` word)
+        var plan_at = MutPointer[ClsRunPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var program_at = MutPointer[ClsProgram, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var sources_at = MutPointer[List[ClsBorrowed], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        var kept_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+        var done_at = MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
+        done_at[] = Optional[ClsBorrowedDone](cls_borrowed_run_body(plan_at[], program_at[], sources_at[],
+                                                                    split_int(pp, np, 1), kept_at[]))
     else:
         raise split_not_here("prep", "seam " + String(seam))
 

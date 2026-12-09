@@ -16,6 +16,7 @@ from x_prep.prep_classify_prog_run import ClsRunPlan, ClsProgram, ClsBorrowed, C
 from x_prep.seam_cls_run import seam_cls_borrowed_run_at
 
 
+@always_inline  # audit untangle2-map B: no call frame of its own around the run (the seam's single form inlines too)
 def cls_borrowed_run(plan: ClsRunPlan, program: ClsProgram, sources: List[ClsBorrowed], scope: Int,
                      mut kept: Int) raises -> ClsBorrowedDone:
     """x_prep/prep_classify_run.mojo `cls_borrowed_run_body` (its contract: `kept` written with the pin token the

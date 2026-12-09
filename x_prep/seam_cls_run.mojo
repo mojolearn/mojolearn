@@ -17,9 +17,11 @@ from x_prep.prep_classify_run import cls_borrowed_run_body
 @always_inline
 def seam_cls_borrowed_run_at(plan: Int, program: Int, sources: Int, scope: Int, kept: Int, done: Int) raises:
     """x_prep/prep_classify_run.mojo `cls_borrowed_run_body`: one whole classifier program run."""
-    MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=done)[] = Optional[ClsBorrowedDone](
-        cls_borrowed_run_body(
-            MutPointer[ClsRunPlan, MutUntrackedOrigin](unsafe_from_address=plan)[],
-            MutPointer[ClsProgram, MutUntrackedOrigin](unsafe_from_address=program)[],
-            MutPointer[List[ClsBorrowed], MutUntrackedOrigin](unsafe_from_address=sources)[], scope,
-            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=kept)[]))
+    # audit untangle2-map G: each pointer held in a `var` before its pointee is passed (the `mut` word `kept` included),
+    # the form capi/split/unit_nbr.mojo uses for its seams' arguments
+    var plan_at = MutPointer[ClsRunPlan, MutUntrackedOrigin](unsafe_from_address=plan)
+    var program_at = MutPointer[ClsProgram, MutUntrackedOrigin](unsafe_from_address=program)
+    var sources_at = MutPointer[List[ClsBorrowed], MutUntrackedOrigin](unsafe_from_address=sources)
+    var kept_at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=kept)
+    var done_at = MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=done)
+    done_at[] = Optional[ClsBorrowedDone](cls_borrowed_run_body(plan_at[], program_at[], sources_at[], scope, kept_at[]))

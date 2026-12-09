@@ -4,7 +4,7 @@ x_prep/prep_classify_prog_run.mojo, moved here unchanged by lane untangle2-map (
 on untangle-classical-AUDIT A's doubt: the module was listed as a leaf but carried a whole program run compiled into
 several units). The program model and its builders stay there (a leaf: words and stage builders only); this module is
 the prep stack's, reached by the NaiveBayes / Discriminant members and the covariance functions through
-x_prep/seam_prep.mojo `seam_cls_borrowed_run_at` (x_prep/cls_run_seam.mojo `cls_borrowed_run`: once per program run),
+x_prep/seam_cls_run.mojo `seam_cls_borrowed_run_at` (x_prep/cls_run_seam.mojo `cls_borrowed_run`: once per program run),
 so the prep unit compiles the run and a family unit only its programs.
 
 `cls_prog_execute` is the run the shared arena runner made for this program
