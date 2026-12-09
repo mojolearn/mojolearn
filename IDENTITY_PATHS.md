@@ -418,8 +418,9 @@ deleted, and `mamba/host/gen/` is generated from the edited sources; both
 modes keep their bits by construction. Whether Mamba's FAST products should
 be pinned is a separate decision and is not made here.
 `test_the_pinned_product_has_one_definition` in `tools/test_lane_select.py`
-fails if a second `identical_mul`, or any `pinned_mul`, is defined in a
-tracked Mojo file. `portable_fmax_check` compares `identical_mul` with
+failed if a second `identical_mul`, or any `pinned_mul`, was defined in a
+tracked Mojo file (that test is deleted with the old lane selector,
+2026-12-08; no check replaces it yet). `portable_fmax_check` compares `identical_mul` with
 `pinned_mul_f32`, the arm it wraps under IDENTICAL, on hashed pairs, planted
 class pairs (both zeros, both infinities, NaN of both payload signs,
 subnormals, FLT_MIN/MAX) and the composed `p + c` with `c = -(a*b) + 1 ulp`,
@@ -699,8 +700,9 @@ The neural family lane's option-parity seams (transformer, Mamba-1/2/3,
 Samba, MLP, embedding, byte LM, the training primitives). Its seam drivers
 and one sabotage patch per seam are listed in
 `tools/identity_lanes/neural.checks`; `tools/identity_lanes/neural.core`
-names the existing identity lanes they run before (those lanes live in
-tools/identity_break.py, not in a fragment). Rows 200 and 201 went to the
+named the existing identity lanes they ran before (those lanes lived in
+tools/identity_break.py; both are deleted with the old verify, 2026-12-08, and
+the neural lanes are the core verify's, `core/schema/verify_lanes.d/`). Rows 200 and 201 went to the
 cluster lane first.
 
 | row | pathway | what moves bits | move | check |
