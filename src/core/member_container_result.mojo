@@ -256,6 +256,9 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
                     or attr.dtype == _DTYPE_BOOL)
     var types = a.item_types.copy()
     var int_dtype = container_int_dtype(attr.dtype)
+    if attr.text:
+        # lane thin5-core (D2 d): these forms are over numbers; a TEXT read is refused in words, never misread as words
+        raise Error("TypeError: mojolearn core: " + e.name + "." + a.name + " is a text read, not a container of numbers")
     if a.container == SCHEMA_CONTAINER_ROWS_TUPLE:
         var rank = schema_attribute_rank(record, a)
         var item = member_dtype_bytes(attr.dtype)
@@ -284,13 +287,19 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
             raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " names " + String(len(a.item_keys))
                 + " keys for rows of " + String(width))
         var n = attr.rows * max(attr.cols, 1)
+        if n % width != 0:
+            # lane thin5-core (D2 d): a read that is not whole rows is refused, never cut short (as the plain rows form)
+            raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " holds " + String(n)
+                + " values, not rows of " + String(width))
         var m = n // width
         for r in range(m):  # small-loop(the rows of one setting-sized read)
             for j in range(width):  # small-loop(one row's keys)
                 var t = types[j % len(types)] if len(types) > 0 else SCHEMA_ITEM_INT
                 var w = words[r * width + j]
+                # (lane thin5-core, D2 d: an int item in the read's class, `container_int_dtype`, as every other
+                # container's: the "@read_dtype" rule R / MATLAB read; was int64 always)
                 out.append(_item(String(r) + "." + a.item_keys[j], bitcast[DType.float64](w), bitcast[DType.int64](w),
-                                 integral, t, MEMBER_I64))
+                                 integral, t, int_dtype))
         nesting.as_list(String(""), m)
     else:  # SCHEMA_CONTAINER_RAGGED
         var words = _read_words(attr, integral)
@@ -318,6 +327,9 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
     var declared = nesting.fields()
     for d in range(len(declared)):  # small-loop(the three nesting fields)
         out.append(declared[d].copy())
+    # lane thin5-core (D2 d): the read's class stated as every other container states it (`member_container_result`
+    # "@read_dtype"), now that every language reads these forms: R's integer / logical items, MATLAB's double items
+    out.append(_scalar(String(CONTAINER_READ_DTYPE_FIELD), MEMBER_I64, UInt64(attr.dtype)))
     return out^
 
 
