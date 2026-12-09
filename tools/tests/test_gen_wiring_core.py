@@ -199,5 +199,15 @@ def test_index_base_flag_is_in_the_header():
     assert "int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);" in header
 
 
-def test_julia_and_r_keep_python_only_containers():
-    assert "records" in plan.PYTHON_CONTAINERS and "tuple" in plan.CORE_CONTAINERS
+def test_every_language_reads_the_core_s_containers():
+    """lane thin4-core (D1 e): the core writes the records / named / ragged / rows_tuple containers nested
+    (core/member_container_result.mojo), so the plan gives EVERY language (Julia and R included) the core's container
+    for them, read by its one nested RESULT reader. labels_dict alone stays Python's: a map over another read's label
+    VALUES (floats, negative ints, texts), which the RESULT's dotted field names cannot carry."""
+    assert plan.PYTHON_CONTAINERS == ("labels_dict",)
+    for form in ("tuple", "list", "records", "named", "ragged", "rows_tuple"):
+        assert form in plan.CORE_CONTAINERS and form not in plan.PYTHON_CONTAINERS, form
+        assert plan.core_nested({"container": form}) and plan.python_container({"container": form}) is None, form
+    assert "labels_dict" not in plan.CORE_CONTAINERS
+    assert not plan.core_nested({"container": "labels_dict"})
+    assert plan.python_container({"container": "labels_dict"})["container"] == "labels_dict"
