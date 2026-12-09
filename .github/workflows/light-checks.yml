@@ -57,7 +57,9 @@ jobs:
       - name: Scheduler and checkpoint regressions (CPU only, no bindings)
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
-          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/test_release_measurement_smoke.py tools/test_check_light_release.py
+          /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/test_release_measurement_smoke.py
+      # (lane old-python-core r4, 2026-12-08: tools/test_check_light_release.py left this list; it and the old wheel's
+      # check_light_release it tested are deleted with the old package, r3 at c26a2857a8 / 20ee2a1349.)
       # (lane verify-in-core, 2026-12-08: the steps "Every lane is accounted for, and no public algorithm is laneless"
       # (the old harness's lane accounting, the wheel smoke's SideStates, tools/test_sabotage_prebuild.py of the old
       # sabotage job) and "Tiny verifier rejects faults and endpoint inventory is current" (the old light verifier,
