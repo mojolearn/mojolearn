@@ -21,8 +21,11 @@ from x_ann.pq_kmeans_device import pq_codebooks_device
 from x_ann.ivf_pq_core import PQK_CODES_MAX, PQK_LEN_MAX
 from x_ann.ivf_scan_device import ivf_scan_search
 
-from cluster.estimator import kmeans_fit_rows
-from cluster.impl.kmeans_params import INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED
+# lane untangle3: the subspace codebooks' k-means through the cluster family's seam, once per PQ build (seam 601), and
+# the launch words split out unchanged into x_ann/pq_launch_words.mojo (a leaf the cluster loop launches with too)
+from cluster.seam_pq_codebooks import seam_pq_codebooks_at
+from x_ann.pq_launch_words import TPB, _tid, _dp, _grid
+from cluster.impl.kmeans_params import METRIC_L2_EXPANDED
 from ivf.estimator import ivf_flat_build_host, ivf_flat_build_resident_host
 from ivf.impl.neighbors.ivf_flat.ivf_flat_build import IvfFlatBuildDevice, ivf_trainset_rows
 from ivf.impl.neighbors.ivf_flat.ivf_flat_index import ivf_explicit_train_rows, ivf_explicit_train_stride
@@ -40,8 +43,6 @@ from x_ann.ivf_pq_core import (
     pq_len_of, pq_residual_cell, pq_validate,
 )
 
-comptime TPB = 128
-
 #: A caller's host array (kept alive by the caller for the whole call).
 comptime HF32 = MutPointer[Float32, MutUntrackedOrigin]
 comptime HI32 = MutPointer[Int32, MutUntrackedOrigin]
@@ -58,10 +59,6 @@ row. Quality: bench/speed/ann_fast_quality.py."""
 comptime PQ_FAST_ROWS_PER_CODE = 256
 
 # (Sweep 2026-11-15: comptime PQ_FAST_SEED (always False: ANN3_PQ_SEED) and its kpp_seed branch removed.)
-
-
-def _tid() -> Int:
-    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
 def residual_kernel(count: Int32, x: F32P, centers: F32P, labels: I32P, dim: Int32, rot_dim: Int32, dst: F32P):
@@ -150,15 +147,6 @@ def _enqueue_assign(
     )
 
 
-def _dp[dt: DType](mut b: DeviceBuffer[dt]) -> MutPointer[Scalar[dt], MutAnyOrigin]:
-    """A device buffer's address as the kernels' pointer type."""
-    return b.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
-
-
-def _grid(count: Int) -> Int:
-    return (count + TPB - 1) // TPB
-
-
 def _coarse(
     x: List[Float32], n: Int, dim: Int, n_lists: Int, kmeans_n_iters: Int, seed: Int,
     mut centers: List[Float32], mut offsets: List[Int32], mut list_indices: List[Int32],
@@ -196,24 +184,6 @@ def _coarse(
     cst.host("convert")
 
 
-def pq_sub_gather_kernel(
-    count: Int32, r: F32P, rows: I32P, use_rows: Int32, rot_dim: Int32, j: Int32, pq_len: Int32, dst: F32P,
-):
-    """cpu3-neighbors: subspace j's training sample, gathered on the device
-    from the resident residuals: dst[i, t] = r[row(i), j pq_len + t] with
-    row(i) = rows[i] (a sampled train set) or i (every row). A copy, so the
-    words are the host gather's."""
-    var e = _tid()
-    if e < Int(count):
-        var pl = Int(pq_len)
-        var i = e // pl
-        var t = e - i * pl
-        var src = i
-        if use_rows != Int32(0):
-            src = Int(rows.unsafe_load(i))
-        dst.unsafe_store(e, r.unsafe_load(src * Int(rot_dim) + Int(j) * pl + t))
-
-
 def _codebooks(
     ctx: DeviceContext, mut dr: DeviceBuffer[DType.float32], n: Int, rot_dim: Int, pq_dim: Int, pq_len: Int,
     n_codes: Int, pq_iters: Int, seed: Int,
@@ -249,28 +219,14 @@ def _codebooks(
         _ = rows32^
     var cbs = AnnStages("ivf_pq_codebooks")
     cbs.host("rows")
-    var dsub = ctx.enqueue_create_buffer[DType.float32](n_train * pq_len)
-    var lab = List[UInt32](length=n_train, fill=UInt32(0))
-    for j in range(pq_dim):
-        ctx.enqueue_function[pq_sub_gather_kernel](
-            Int32(n_train * pq_len), _dp(dr), _dp(drows), Int32(1 if use_rows else 0), Int32(rot_dim),
-            Int32(j), Int32(pq_len), _dp(dsub),
-            grid_dim=_grid(n_train * pq_len), block_dim=TPB,
-        )
-        cbs.host(String("gather.") + String(j))
-        var cb_ptr = codebooks.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin]().unsafe_offset(j * cb_len)
-        _ = kmeans_fit_rows(
-            ctx, dsub, cb_ptr, rows, pq_len, n_codes, cb_ptr,
-            lab.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
-            pq_iters, Float64(1e-4), UInt64(seed), 1, INIT_KMEANS_PLUS_PLUS, METRIC_L2_EXPANDED, Float64(2.0),
-            lazy_shift=True,  # KMEANS_LAZY_SHIFT (FAST on Apple default, 2026-10-04): IVF-PQ codebooks
-        )
-        ctx.synchronize()
-        # lane fg-ivf: the subspace in the stage name (MOJOLEARN_ANN_STAGES=1;
-        # MOJOLEARN_KMEANS_STAGES=1 adds cluster/'s `KM` lines inside the fit)
-        cbs.host(String("kmeans_fit.") + String(j))
-    _ = lab^
-    _ = dsub^
+    # lane untangle3 (untangle2-map-AUDIT I): the subspace loop (gather kernel, k-means fit, synchronize, stage marks)
+    # once per PQ build in the cluster family (cluster/pq_codebooks_device.mojo `pq_codebooks_subspaces`, its
+    # statements unchanged) through its seam, the caller's values by address: nothing is crossed per subspace
+    seam_pq_codebooks_at(Int(UnsafePointer(to=ctx)), Int(UnsafePointer(to=dr)), Int(UnsafePointer(to=drows)),
+                         Int(UnsafePointer(to=rows)), Int(UnsafePointer(to=codebooks)), Int(UnsafePointer(to=cbs)),
+                         1 if use_rows else 0, n_train, rot_dim, pq_dim, pq_len, n_codes, pq_iters, seed, cb_len)
+    _ = len(rows)  # the loop read the rows and wrote the codebooks and the stage marks through their addresses
+    _ = cbs^
     _ = drows^
     return codebooks^
 

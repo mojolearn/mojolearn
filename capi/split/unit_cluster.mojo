@@ -29,6 +29,10 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.seam_ids_meta import SEAM_KMEANS_ROWS_RESIDENT
 from cluster.estimator import kmeans_fit_rows_resident
 from cluster.seam_kmeans_ivf_answer import kmeans_ivf_seam_answer  # audit untangle2-map I: seams 503-505
+# lane untangle3 (untangle2-map-AUDIT I): the IVF-PQ build's subspace codebooks, once per PQ build (seam 601)
+from core.seam_ids_u3 import SEAM_PQ_CODEBOOKS
+from x_ann.stage_timer import AnnStages
+from cluster.pq_codebooks_device import pq_codebooks_subspaces
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -79,6 +83,21 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
                 max_iter=split_int(pp, np, 4), tol=tol[], seed=seed[], n_init=split_int(pp, np, 5),
                 init=split_int(pp, np, 6), metric=split_int(pp, np, 7), oversampling_factor=over[],
             )
+            return
+        if seam == SEAM_PQ_CODEBOOKS:
+            # lane untangle3 (id 601; core/seam_ids_u3.mojo's layout): once per IVF-PQ build, after the per-call seams
+            # above; the whole subspace loop (gather kernel, k-means fit) runs here on the caller's context
+            var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+            var dr = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+            var drows = MutPointer[DeviceBuffer[DType.int32], MutUntrackedOrigin](
+                unsafe_from_address=split_int(aa, na, 2))
+            var rows = MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+            var codebooks = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
+            var cbs = MutPointer[AnnStages, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))
+            pq_codebooks_subspaces(ctx[], dr[], drows[], split_int(pp, np, 1) != 0, rows[], split_int(pp, np, 2),
+                                   split_int(pp, np, 3), split_int(pp, np, 4), split_int(pp, np, 5),
+                                   split_int(pp, np, 6), split_int(pp, np, 7), split_int(pp, np, 8),
+                                   split_int(pp, np, 9), codebooks[], cbs[])
             return
     raise split_not_here("cluster", "seam " + String(seam))
 
