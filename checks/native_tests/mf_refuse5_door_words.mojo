@@ -32,7 +32,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint, meta_plan_mint_with, meta_plan_release, meta_plan_refuse,
     META_VOTE_CLASSIFIER, META_STACK_REGRESSOR, META_CALIBRATED, META_BAG_CLASSIFIER, META_ADA_REGRESSOR,
     META_PARAM_COUNT,

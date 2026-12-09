@@ -36,7 +36,7 @@ from checks.native_tests.prep_cls_host import da_host_mode
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint_with, meta_plan_rfe, meta_plan_release, META_RFE_CLASSIFIER,
     META_RFE_WORDS, META_BLOCK_NESTED, META_BLOCK_RFE, META_PARAM_COUNT, META_BLOCK_FORWARD,
 )

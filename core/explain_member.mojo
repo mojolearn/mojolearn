@@ -61,7 +61,7 @@ from core.member_labels import MEMBER_LABELS_TEXT
 from core.member_lent import member_matrix_take_f32
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE
 from core.member_state_table import member_state_find, member_state_release
-from core.meta_admit import meta_admit_release
+from ensemble.meta_admit import meta_admit_release
 from core.result_store import ResultArray
 from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32

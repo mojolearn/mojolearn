@@ -59,7 +59,7 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from core.ensemble_member import ensemble_member_v2
+from ensemble.ensemble_member import ensemble_member_v2
 # the trees glue (both columns: the column's own compile)
 from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.glue_runs import x_trees_glue_v1

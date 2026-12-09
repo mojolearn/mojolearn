@@ -70,8 +70,8 @@ from core.member_schema_text import schema_float_repr
 from core.member_host_door import MemberNamed, member_host_fit, member_host_call_result
 from core.member_host_params import member_host_named_state
 from core.member_state_table import member_state_find, member_state_mint, member_state_release
-from core.meta_admit import meta_admit_release
-from core.meta_admit_named import meta_admit_renews, meta_admit_renew
+from ensemble.meta_admit import meta_admit_release
+from ensemble.meta_admit_named import meta_admit_renews, meta_admit_renew
 from core.result_store import ResultArray
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk

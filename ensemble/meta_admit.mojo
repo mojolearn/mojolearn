@@ -100,7 +100,7 @@ from core.member_schema_table import schema_estimator
 from core.member_state_table import MemberStatePtr, member_state_find
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
-from core.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
+from ensemble.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
 # lane split-seams-a: the META words and types live in core/meta_words.mojo (moved unchanged; the shared code names
 # them there without this file's members)
 from core.meta_words import (

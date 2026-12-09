@@ -72,7 +72,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.ensemble_member import ensemble_member_v2, META_ITERIMP, META_PARAM_COUNT, meta_iterimp_adopt
+from ensemble.ensemble_member import ensemble_member_v2, META_ITERIMP, META_PARAM_COUNT, meta_iterimp_adopt
 from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX
 from x_prep.prep_encode_imputer_run import ImputerFit, ImputerApply
 from x_prep.iterimp_run import (

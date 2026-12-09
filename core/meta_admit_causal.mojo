@@ -65,7 +65,7 @@ from core.member_lent import lent_len, lent_f64_ptr
 from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_table import member_state_find
-from core.meta_admit import MetaNested
+from ensemble.meta_admit import MetaNested
 from causal.nuisance import LogitSpec, LinearSpec, REG_OLS, REG_RIDGE
 from causal.propensity import TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
 from causal.ipw import EST_ATE, EST_ATT, W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED

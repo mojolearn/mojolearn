@@ -81,7 +81,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.seed_u64 import seed_word_of
 from core.entry_table import EntryRef
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint, meta_plan_mint_with, meta_plan_release, META_VOTE_CLASSIFIER,
     META_STACK_CLASSIFIER, META_OVR, META_CALIBRATED, META_PARAM_COUNT, META_BLOCK_NESTED, META_BLOCK_WIDTHS,
     META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_BLOCK_ADA, META_SEARCH_CLASSIFIER, META_MULTI_CLASSIFIER,

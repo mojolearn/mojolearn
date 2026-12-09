@@ -98,7 +98,7 @@ from core.member_state_ops import member_state_publish_late, member_state_schema
 # lane AUDIT-W2-CAPI: the one construction dispatch, a specification's fit-stage checks and a META's plan release, as the
 # C entries (no second copy here)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit
-from core.meta_admit import meta_admit_release
+from ensemble.meta_admit import meta_admit_release
 from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_GBDT
 from core.archive_member_entry import archive_class_format
 # lane forms-c (capi/mojolearn_core.h "A TABLE X"): THE TABLE X admitted by the core's one table admission (the C

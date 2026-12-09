@@ -29,23 +29,23 @@ construction (a handful of compares); nothing per call, fit or row. Serial by na
 """
 from core.member_abi import MemberPlan
 from core.member_schema_types import SchemaValue, SchemaEstimator
-from core.meta_admit import MetaNested
+from ensemble.meta_admit import MetaNested
 # ---- the E1 kind lanes' imports (W1 / W2 add one line per core/meta_admit_<x>.mojo; wave 1 wired by lane p3-e0b,
 #      the owner of this file, from the four lanes' WIRING LINES)
-from core.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote, meta_vote_renews, meta_vote_renew
-from core.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
+from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote, meta_vote_renews, meta_vote_renew
+from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
 from core.meta_admit_search import (
     meta_admit_search_serves, meta_admit_search, meta_search_renews, meta_search_renew, meta_search_attribute,
 )
-from core.meta_admit_result import meta_nested_result
+from ensemble.meta_admit_result import meta_nested_result
 from core.result_store import ResultArray
-from core.ensemble_member import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR
+from ensemble.ensemble_member import META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR
 from core.meta_admit_select import meta_admit_select_serves, meta_admit_select
 from core.member_abi import MemberMatrix
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_schema_cache import schema_estimator_ref
 from core.member_state_table import MemberStatePtr
-from core.meta_admit import MetaAdmitFit
+from ensemble.meta_admit import MetaAdmitFit
 from core.meta_admit_causal import meta_admit_causal_serves, meta_admit_causal  # lane causal (W3)
 from core.meta_words import meta_admit_renews  # lane split-seams-a (moved unchanged)
 

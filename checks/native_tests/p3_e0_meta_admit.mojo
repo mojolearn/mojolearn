@@ -38,7 +38,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
-from core.ensemble_member import META_VOTE_CLASSIFIER, meta_plan_clone
+from ensemble.ensemble_member import META_VOTE_CLASSIFIER, meta_plan_clone
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, MemberRef, member_call, member_call_of, member_new, member_free,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_OUTPUTS, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA,
@@ -50,7 +50,7 @@ from core.member_families import (
 )
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_rows_meta import meta_route, meta_route_entries, meta_route_glue
-from core.meta_admit import (
+from ensemble.meta_admit import (
     MetaNested, meta_nested_of_plan, meta_nested_serves, meta_admit_cap, meta_admit_plan, meta_admit_handle,
     meta_admit_release,
 )

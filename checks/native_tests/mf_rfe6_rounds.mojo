@@ -23,7 +23,7 @@ family test on the leaf (case 4: the logistic plan's word [10] is set). In bindi
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from core.entry_table import entry_ref_unresolved
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     meta_plan_mint, meta_plan_release, meta_plan_leaf_importances, _plan_first, _plan_final,
     META_SEARCH_CLASSIFIER, META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_RFE_REGRESSOR,
     META_BLOCK_FORWARD,

@@ -93,11 +93,11 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_DICT, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.meta_admit import (
+from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_serves, meta_nested_release, meta_admit_cap,
     meta_admit_plan, meta_admit_handle, meta_admit_release,
 )
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER, META_ADA_REGRESSOR, META_BAG_WORDS, META_ADA_WORDS,
     META_BAG_ROWS_INT, META_BAG_ROWS, META_BAG_COLS_INT, META_BAG_COLS, META_BAG_BOOTSTRAP,
     META_BAG_BOOTSTRAP_FEATURES, META_BAG_OOB, meta_plan_refuse, meta_plan_bag_targets,

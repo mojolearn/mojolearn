@@ -63,7 +63,7 @@ from core.msel_split_spec_run import (
     MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_GROUP_KFOLD, MSEL_SPEC_LOGO, MSEL_SPEC_LPGO, MSEL_SPEC_PREDEFINED,
     MSEL_SPEC_SHUFFLE, MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_LISTED, msel_spec_mint, msel_spec_release,
 )
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     ensemble_member_v2, meta_plan_mint_with, meta_plan_release, meta_plan_split, META_STACK_CLASSIFIER,
     META_CALIBRATED,
 )

@@ -96,7 +96,7 @@ from core.member_schema_types import (
 )
 from core.member_state_table import MemberStatePtr, member_state_mint, member_state_find, member_state_release
 from core.result_store import ResultArray
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     MetaStateView, meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER,
     META_STACK_REGRESSOR, META_OVR, META_CALIBRATED, META_BAG_CLASSIFIER, META_BAG_REGRESSOR, META_ADA_CLASSIFIER,
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,

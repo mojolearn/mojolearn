@@ -95,10 +95,10 @@ from core.member_schema_types import (
 from core.member_host_door import member_host_named_refusal, member_host_fit, member_host_grid
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_nested_of
 from core.member_state_table import member_state_find, MemberStatePtr
-from core.meta_admit_named import meta_admit_renew
-from core.meta_admit_result import meta_fitted_clone
+from ensemble.meta_admit_named import meta_admit_renew
+from ensemble.meta_admit_result import meta_fitted_clone
 from core.meta_admit_search import meta_search_fitted_words
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
 )
 from core.member_route_rows_meta import meta_route_entries

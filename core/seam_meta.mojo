@@ -17,12 +17,12 @@ from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.member_state_table import MemberStatePtr
 from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
-from core.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
-from core.meta_admit import meta_admit_release
+from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
+from ensemble.meta_admit import meta_admit_release
 from core.meta_admit_causal import meta_admit_causal_release
-from core.meta_admit_result import meta_fitted_clone
+from ensemble.meta_admit_result import meta_fitted_clone
 from core.meta_admit_search import meta_search_notices_keep
-from core.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
+from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
 # (the Parallel / Conformal state calls of core/member_state_ops.mojo are core/seam_meta_state.mojo, the cross-vendor
 # port word of core/core_verify.mojo is core/seam_cross_vendor.mojo: conformal_member imports member_host_params, which
 # imports this module, so one module each keeps the import graph free of a cycle)

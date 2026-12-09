@@ -68,7 +68,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR,
     SCHEMA_VALUE_DICT,
 )
-from core.meta_admit import (
+from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_release, meta_admit_plan, meta_admit_handle, meta_admit_release,
 )
 from core.x_prep_native_owner_run import xprep_r3
@@ -79,7 +79,7 @@ from core.prep_select_run import (
     rfe_member_source_named, RfeSource, rfe_block_of, RFE_COMPUTED_BAYES_SIGMA, RFE_SELECT_HALF, RFE_SELECT_FRACTION,
     RFE_SELECT_COUNT, RFE_NO_IMPORTANCES,
 )
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     META_RFE_CLASSIFIER, META_RFE_REGRESSOR, META_ITERIMP, META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR,
     META_STACK_CLASSIFIER, META_STACK_REGRESSOR, META_BLOCK_FORWARD, META_LEAF_IMPORTANCE_WORD, meta_plan_rfe,
     meta_plan_leaf_importances, meta_plan_refuse, META_RFE_WORDS,
