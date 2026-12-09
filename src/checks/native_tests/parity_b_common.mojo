@@ -38,7 +38,9 @@ from core.member_schema_types import (
 from core.member_state_ops import member_state_new_named, member_state_free, member_state_fit, member_state_hold_callers
 from core.member_state_ops import member_state_mint_made, member_state_clone
 from core.member_state_table import member_state_find
-from core.member_host_door import member_host_call_result, member_host_nested
+from core.member_host_door import member_host_call_result, member_host_nested, member_host_attribute_state
+from core.member_host_door import member_host_grid
+from core.seam_meta import seam_meta_admit_result
 from core.member_host_params import member_host_estimator_value
 from core.archive_member_entry import archive_model_save, archive_model_load
 from core.device_route import DEVICE_INSTALL
@@ -130,6 +132,21 @@ def fl(*values: Float64) -> List[Float64]:
     return out^
 
 
+def det(i: Int, seed: Int) -> Float64:
+    """A fixed spread value in [-1, 1) for index `i` (a check's stand-in for a seeded normal draw: an integer hash,
+    the same on every column)."""
+    var h = (i * 7919 + seed * 104729 + 1013) % 2003
+    return Float64(h) / 1001.5 - 1.0
+
+
+def det_x(rows: Int, cols: Int, seed: Int) -> List[Float32]:
+    """A rows x cols float32 fixture of `det` values (row-major)."""
+    var x = List[Float32](capacity=rows * cols)
+    for i in range(rows * cols):  # small-loop(a check's fixture)
+        x.append(Float32(det(i, seed)))
+    return x^
+
+
 def has_words(text: String, words: String) -> Bool:
     return text.find(words) >= 0
 
@@ -165,11 +182,12 @@ def pb_new_refusal(name: String, kw: Kw) raises -> String:
 
 
 def _fit_call(handle: Int, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix, classes: Int,
-              weights: MemberMatrix, operation: Int, kw: Kw) raises:
+              weights: MemberMatrix, operation: Int, kw: Kw, steps: Int = 0) raises:
     var entry = member_state_find(handle)
     var call = MemberCall(entry[].plan.route, entry[].state)
     if rows > 0:
         call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+        call.x.steps = steps  # a rank-3 X's T (cols = T * F), as the C entry sets it; 0 a matrix
     else:
         call.x = MemberMatrix()
     call.y = y
@@ -295,6 +313,61 @@ def _fit_output(handle: Int, x: List[Float32], rows: Int, cols: Int, y: MemberMa
     return out^
 
 
+def pb_fit_transform_f64(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32],
+                         out_cols: Int) raises -> List[Float64]:
+    """fit_transform whose schema output is F64 (a stacking's member predictions): a float64 dst of rows x out_cols."""
+    var entry = member_state_find(handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+    call.y = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
+    call.weights = MemberMatrix()
+    call.classes = 0
+    call.flags = 0
+    call.fit_output = MEMBER_OP_TRANSFORM
+    var dst = List[Float64](length=rows * out_cols, fill=0.0)
+    call.dst = MemberMatrix(Int(dst.unsafe_ptr()), rows, out_cols, MEMBER_F64)
+    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, List[String](), List[SchemaValue]())
+    _ = len(x)
+    _ = len(y)
+    return dst^
+
+
+def pb_fit_steps(handle: Int, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises:
+    """A sequence fit on a rank-3 X (rows x steps x features, row-major) and float32 targets."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32)
+    _fit_call(handle, x, rows, steps * features, ym, 0, MemberMatrix(), MEMBER_OP_FIT, Kw(), steps)
+    _ = len(y)
+
+
+def pb_fit_codes_steps(handle: Int, x: List[Float32], rows: Int, steps: Int, features: Int, codes: List[Int32],
+                       classes: Int) raises:
+    var ym = MemberMatrix(Int(codes.unsafe_ptr()), rows, 1, MEMBER_I32)
+    _fit_call(handle, x, rows, steps * features, ym, classes, MemberMatrix(), MEMBER_OP_FIT, Kw(), steps)
+    _ = len(codes)
+
+
+def pb_call_steps(handle: Int, method: String, x: List[Float32], rows: Int, steps: Int,
+                  features: Int) raises -> List[ResultArray]:
+    return _call(handle, method, x, rows, steps * features, MemberMatrix(), Kw(), steps)
+
+
+def pb_score_steps(handle: Int, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32],
+                   y_rows: Int) raises -> Float64:
+    """score on a rank-3 X with float32 targets of `y_rows` rows (fewer than `rows`: the short-y refusal)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), y_rows, 1, MEMBER_F32)
+    var got = _call(handle, String("score"), x, rows, steps * features, ym, Kw(), steps)
+    _ = len(y)
+    return f64s(got[0])[0]
+
+
+def pb_score_codes_steps(handle: Int, x: List[Float32], rows: Int, steps: Int, features: Int, codes: List[Int32],
+                         y_rows: Int) raises -> Float64:
+    var ym = MemberMatrix(Int(codes.unsafe_ptr()), y_rows, 1, MEMBER_I32)
+    var got = _call(handle, String("score"), x, rows, steps * features, ym, Kw(), steps)
+    _ = len(codes)
+    return f64s(got[0])[0]
+
+
 def pb_fit_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> String:
     """The fit's refusal words, "" when it fitted."""
     try:
@@ -347,7 +420,7 @@ def pb_fit_codes_refusal(handle: Int, x: List[Float32], rows: Int, cols: Int, co
 
 
 def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y: MemberMatrix,
-          kw: Kw) raises -> List[ResultArray]:
+          kw: Kw, steps: Int = 0) raises -> List[ResultArray]:
     var entry = member_state_find(handle)
     ref e = schema_estimator_ref(entry[].record.index)[]
     var which = schema_method_find(e, method)
@@ -357,6 +430,7 @@ def _call(handle: Int, method: String, x: List[Float32], rows: Int, cols: Int, y
     var call = MemberCall(entry[].plan.route, entry[].state)
     if rows > 0:
         call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+        call.x.steps = steps
     else:
         call.x = MemberMatrix()
     call.y = y
@@ -581,6 +655,36 @@ def pb_attr(handle: Int, name: String) raises -> List[Float64]:
     var out = _widen(Int(buffer.unsafe_ptr()), attr.dtype, nbytes // element)
     _ = len(buffer)
     return out^
+
+
+def pb_attr_state(handle: Int, name: String, item: Int) raises -> Int:
+    """A HANDLE-VALUED fitted attribute (best_estimator_, estimators_[item]; `item` -1 for a single one): the new state
+    the core makes for it (core/member_host_door.mojo `member_host_attribute_state`), minted; freed by `pb_free`."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_attribute_find(e, name)
+    require(which >= 0, e.name + " has no attribute " + name + " in the core schema")
+    var made = member_host_attribute_state(entry[].plan, entry[].record, entry[].state, e, which, item)
+    return member_state_mint_made(made^)
+
+
+def pb_result(handle: Int, name: String) raises -> List[ResultArray]:
+    """A META state's RESULT attribute (best_estimator_, estimators_, imputation_sequence_: the C API's
+    mojolearn_estimator_result on a META state, core/seam_meta.mojo `seam_meta_admit_result`). A field holding state
+    handles holds NEW states this caller owns (free each with `pb_free`)."""
+    return seam_meta_admit_result(member_state_find(handle), name)
+
+
+def pb_grid(handle: Int, grid: Int, key: String, values: List[SchemaValue]) raises:
+    """One entry of a search's param_grid (dict `grid`, key `key`, its candidates; the C API's
+    mojolearn_estimator_grid: core/member_host_door.mojo `member_host_grid`), before the fit."""
+    var entry = member_state_find(handle)
+    member_host_grid(entry[].record, grid, key, values)
+
+
+def text_value(v: String) -> SchemaValue:
+    """A TEXT value without a name (a grid candidate)."""
+    return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, v.copy())
 
 
 def pb_attr_refusal(handle: Int, name: String) raises -> String:
