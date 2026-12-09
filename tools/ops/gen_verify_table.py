@@ -1054,12 +1054,16 @@ def calls_lines(calls, fixture, where, makes_count, target="lane.calls", prefix=
             raise TableError("%s: also is {\"$name\": \"made:<k>\" | \"field:<name>\"}" % w)
         for pick in also.values():
             # lane verify-in-core round 3: "field:<name>#<i>" the field's i-th integer word (core `_keep_picks`)
+            # wave3: "json:<field>:<key>" the integer member <key> of the JSON object in TEXT field <field>
+            # (Session.optimizer_state's "state": its buffers' tensor ids, digested through numpy, never as numbers)
+            json_parts = pick[5:].split(":") if isinstance(pick, str) and pick.startswith("json:") else []
             if not isinstance(pick, str) or not (
                     (pick.startswith("made:") and pick[5:].isdigit()) or (pick.startswith("field:") and pick[6:]
                                                                           and (pick.rfind("#") <= 6
-                                                                               or pick[pick.rfind("#") + 1:].isdigit()))):
-                raise TableError("%s: an also pick is \"made:<k>\", \"field:<name>\" or \"field:<name>#<i>\", got %r"
-                                 % (w, pick))
+                                                                               or pick[pick.rfind("#") + 1:].isdigit()))
+                    or (len(json_parts) == 2 and all(json_parts))):
+                raise TableError("%s: an also pick is \"made:<k>\", \"field:<name>\", \"field:<name>#<i>\" or "
+                                 "\"json:<field>:<key>\", got %r" % (w, pick))
             out.append("    %s.keep_picks.append(String(%s))" % (var, mojo_string(pick)))
         out.append("    %s.append(%s^)" % (target, var))
         if call.get("as"):

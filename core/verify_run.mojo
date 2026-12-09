@@ -159,6 +159,7 @@ from core.member_host_params import member_host_set_params
 from core.member_state_ops import member_state_hold_callers
 from core.member_schema_types import SCHEMA_ARRAY_INOUT, SCHEMA_VALUE_FLOAT
 from core.verify_scratch import verify_scratch_dir
+from core.native_json_value import JsonDoc, json_parse, json_member, json_number_int  # wave3: `_keep_picks` json:
 from std.os import mkdir
 from std.os.path import isdir
 # lane verify-in-core round 3 (sub-lane P3): CSR arrays (the C library's sparse descriptor), function and make calls
@@ -1650,9 +1651,38 @@ def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) 
                 _ = len(done.kept[f].data)  # read through `at` above
                 break
             outs.append(word)
+        elif picks[p].startswith("json:"):
+            # wave3 (smoke 5767d8c673, identity.graph.broadcast_relu_training_run_first): "json:<field>:<key>" the
+            # integer member <key> of the JSON object in TEXT field <field> (0 when the call answered no such field or
+            # member): Session.optimizer_state's "state" names its buffers by TENSOR ID, a session handle whose number
+            # depends on every handle the session retired before (a run's replay temporaries), never on the buffer;
+            # a later numpy(h=<pick>) digests the buffer itself
+            var spec = String(picks[p][byte=5:])
+            var colon = spec.find(":")
+            if colon <= 0:
+                raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps '" + picks[p]
+                    + "': a json pick is json:<field>:<key>")
+            var field = String(spec[byte=0:colon])
+            var member = String(spec[byte = colon + 1 :])
+            var word = 0
+            for f in range(len(done.kept)):  # small-loop(the call's RESULT fields: a handful)
+                if done.kept[f].name != field or done.kept[f].dtype != RESULT_DTYPE_TEXT:
+                    continue
+                var raw = List[UInt8](capacity=len(done.kept[f].data))
+                for b in range(len(done.kept[f].data)):  # small-loop(one small JSON text's bytes, once per pick)
+                    if done.kept[f].data[b] == 0:
+                        break  # a TEXT field's bytes end with one NUL
+                    raw.append(done.kept[f].data[b])
+                var doc = JsonDoc()
+                var root = json_parse(doc, raw)
+                var node = json_member(doc, root, member)
+                if node >= 0:
+                    word = json_number_int(doc, node)
+                break
+            outs.append(word)
         else:
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps '" + picks[p]
-                + "': a pick is made:<k> or field:<name>")
+                + "': a pick is made:<k>, field:<name> or json:<field>:<key>")
 
 
 def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, held: List[Int], mut outs: List[Int],
