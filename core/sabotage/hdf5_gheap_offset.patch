@@ -1,6 +1,6 @@
-diff --git a/core/hdf5_heap.mojo b/core/hdf5_heap.mojo
---- a/core/hdf5_heap.mojo
-+++ b/core/hdf5_heap.mojo
+diff --git a/formats/hdf5_heap.mojo b/formats/hdf5_heap.mojo
+--- a/formats/hdf5_heap.mojo
++++ b/formats/hdf5_heap.mojo
 @@ -62,7 +62,7 @@
          while len(objects) < 2 * (index + 1):  # small-loop(the index's slots)
              objects.append(-1)

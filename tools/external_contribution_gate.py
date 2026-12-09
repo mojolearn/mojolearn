@@ -28,7 +28,7 @@ REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 MAX_FILES = 500
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
 EXACT_OPTIMIZATIONS = {
-    "core/gemm.mojo": "matrix", "core/gram_splitk.mojo": "matrix",
+    "gemm/gemm.mojo": "matrix", "core/gram_splitk.mojo": "matrix",
     "neighbors/checks/pinned_distance_tile.mojo": "knn",
     "neighbors/impl/detail/knn_brute_force.mojo": "knn",
     "neighbors/impl/detail/fused_l2_knn.mojo": "knn",
@@ -37,7 +37,7 @@ EXACT_OPTIMIZATIONS = {
 }
 IMPLEMENTATION_PREFIXES = {"mamba/impl/": "mamba", "transformer/impl/": "transformer"}
 RECIPES = {
-    "matrix": ["core/gemm_identity_check.mojo", "bench/linalg_price_main.mojo"],
+    "matrix": ["gemm/gemm_identity_check.mojo", "bench/linalg_price_main.mojo"],
     "knn": ["neighbors/checks/knn_identity_check.mojo", "bench/identity_price_main.mojo"],
     "umap": ["umap/checks/identity_check.mojo", "umap/checks/identity_broader_check.mojo",
              "umap/checks/transform_check.mojo", "tools/umap_transform_quality_check.py"],

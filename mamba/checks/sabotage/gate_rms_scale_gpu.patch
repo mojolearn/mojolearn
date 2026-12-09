@@ -1,7 +1,7 @@
-diff --git a/core/rms_norm_body.mojo b/core/rms_norm_body.mojo
+diff --git a/autograd/rms_norm_body.mojo b/autograd/rms_norm_body.mojo
 index 6145f91594..c41acffcde 100644
---- a/core/rms_norm_body.mojo
-+++ b/core/rms_norm_body.mojo
+--- a/autograd/rms_norm_body.mojo
++++ b/autograd/rms_norm_body.mojo
 @@ -33,4 +33,11 @@ def rms_rstd(sumsq: Float32, d: Int, eps: Float32) -> Float32:
  @always_inline
  def rms_scale(xv: Float32, rstd: Float32, wv: Float32) -> Float32:

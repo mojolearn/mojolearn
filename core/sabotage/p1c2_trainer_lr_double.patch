@@ -1,5 +1,5 @@
---- a/core/cross_vendor_trainer_member.mojo
-+++ b/core/cross_vendor_trainer_member.mojo
+--- a/training/cross_vendor_trainer_member.mojo
++++ b/training/cross_vendor_trainer_member.mojo
 @@ -442,7 +442,7 @@
              byte_optimizer_scalar_admit(names[i], number)
          except error:

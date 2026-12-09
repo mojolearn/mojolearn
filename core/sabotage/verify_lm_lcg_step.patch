@@ -1,7 +1,7 @@
-diff --git a/core/verify_lm_capture.mojo b/core/verify_lm_capture.mojo
+diff --git a/transformer/verify_lm_capture.mojo b/transformer/verify_lm_capture.mojo
 index 1becd63998..e749d8e948 100644
---- a/core/verify_lm_capture.mojo
-+++ b/core/verify_lm_capture.mojo
+--- a/transformer/verify_lm_capture.mojo
++++ b/transformer/verify_lm_capture.mojo
 @@ -194,7 +194,7 @@ def _lcg(shape: List[Int], seed: Int, lo: Float64 = -0.125, hi: Float64 = 0.125)
      var x = UInt64(seed) * _LCG_A + _LCG_C
      var out = List[Float32](capacity=n)

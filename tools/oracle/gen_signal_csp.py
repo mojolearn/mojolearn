@@ -107,7 +107,7 @@ TEXTS = pathlib.Path(__file__).resolve().parents[2] / "checks" / "oracle_fixture
 
 def construct_texts():
     """The construction / method refusals of CSP and SPoC whose words the C path holds in core/schema/csp.json and
-    core/csp_member.mojo, captured from MNE (fit called too, so a version that moved a check from __init__ to fit is
+    signal/csp_member.mojo, captured from MNE (fit called too, so a version that moved a check from __init__ to fit is
     captured the same way). tools/tests/test_signal_csp_texts.py compares the product's words to these."""
     x2, y2 = epochs("texts", 3, 3, 16, [4.0, 0.25])
     x3, y3 = epochs("texts3", 3, 3, 16, [4.0, 0.25, 2.0])

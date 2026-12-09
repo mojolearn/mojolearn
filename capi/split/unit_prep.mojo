@@ -13,7 +13,7 @@ compiles. Exports `mjunit_prep_v1` only. Imports x_prep.seam_prep_ids, never x_p
 stages that one's split form, which asks this unit)."""
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from core.scaler_native_api import scaler_native_v1, prep_program_v1
+from preprocessing.scaler_native_api import scaler_native_v1, prep_program_v1
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS,
     split_int, split_unit_hello, split_put_result, split_unit_fail, split_not_here,

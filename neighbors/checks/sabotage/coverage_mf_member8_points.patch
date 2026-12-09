@@ -1,7 +1,7 @@
-diff --git a/core/neighbors_member.mojo b/core/neighbors_member.mojo
+diff --git a/neighbors/neighbors_member.mojo b/neighbors/neighbors_member.mojo
 index 27496714e0..04fc875cf1 100644
---- a/core/neighbors_member.mojo
-+++ b/core/neighbors_member.mojo
+--- a/neighbors/neighbors_member.mojo
++++ b/neighbors/neighbors_member.mojo
 @@ -523,7 +523,7 @@ def _fit_points(slot: _SlotPtr, call: _CallPtr) raises:
      slot[].fold_rows = List[Int64]()
      slot[].points_addr = call[].x.data

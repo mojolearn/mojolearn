@@ -1,5 +1,5 @@
---- a/core/msel_device.mojo
-+++ b/core/msel_device.mojo
+--- a/model_selection/msel_device.mojo
++++ b/model_selection/msel_device.mojo
 @@ -361,7 +361,7 @@
                  var m = len_s - 1
                  if rem < m:

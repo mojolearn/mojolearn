@@ -178,7 +178,7 @@ def test_the_fault_arm_must_be_seen_so_every_check_is_shown_able_to_fail():
         assert not any(k in env for k in MG.FAULT_ENV), (which, fault)
         assert env["MOJOLEARN_NUMERIC_MODE"] == "identical"
     assert sorted(MG.FAULT_ENV) == ["MOJOLEARN_HOST_ALLOW_SABOTAGE", "MOJOLEARN_PAR_DRIVER_SABOTAGE"]
-    door = (ROOT / "core/parallel_shard_common_run.mojo").read_text()
+    door = (ROOT / "parallel/parallel_shard_common_run.mojo").read_text()
     assert all(name in door for name in MG.FAULT_ENV), "the native negative control's switches moved"
 
 

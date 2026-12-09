@@ -1,6 +1,6 @@
-diff --git a/core/metrics_fn_cls.mojo b/core/metrics_fn_cls.mojo
---- a/core/metrics_fn_cls.mojo
-+++ b/core/metrics_fn_cls.mojo
+diff --git a/metrics/metrics_fn_cls.mojo b/metrics/metrics_fn_cls.mojo
+--- a/metrics/metrics_fn_cls.mojo
++++ b/metrics/metrics_fn_cls.mojo
 @@ -444,7 +444,7 @@
      var res = FnOut()
      var matrix = res.cube("matrix", MEMBER_F64 if pair.w != 0 else MEMBER_I64, k, 2, 2)

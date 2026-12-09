@@ -9,7 +9,7 @@
 WHY THIS FILE EXISTS AND WHY IT IS NOT PART OF gemm_price_main.mojo
 ===================================================================
 `bench/gemm_price_main.mojo`'s `vendor` arm is MAX's `linalg.matmul`. That is
-a real and fair baseline -- it is what `core/gemm.mojo` actually calls under
+a real and fair baseline -- it is what `gemm/gemm.mojo` actually calls under
 FAST, so it is the thing a mojolearn user gets -- but it is NOT cuBLAS, and a
 paper that writes "against CUDA" while timing MAX has mislabelled its own
 control. Modular's kernels are Modular's. Whether `linalg.matmul` dispatches

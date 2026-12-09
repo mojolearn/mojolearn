@@ -1,6 +1,6 @@
-diff --git a/core/neighbors_member.mojo b/core/neighbors_member.mojo
---- a/core/neighbors_member.mojo
-+++ b/core/neighbors_member.mojo
+diff --git a/neighbors/neighbors_member.mojo b/neighbors/neighbors_member.mojo
+--- a/neighbors/neighbors_member.mojo
++++ b/neighbors/neighbors_member.mojo
 @@ -1118,7 +1118,7 @@
      _release_index(slot)
      slot[].points = List[Float32](length=max((bytes + 3) // 4, 1), fill=Float32(0.0))

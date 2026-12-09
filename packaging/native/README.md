@@ -36,7 +36,7 @@ buffers. The CPU example exercises matrix multiplication, an optimizer update,
 and model configuration. For example:
 
 ```mojo
-from mojolearn.core.host_gemm_simd import host_gemm_identical
+from mojolearn.gemm.host_gemm_simd import host_gemm_identical
 from mojolearn.gemm.contract import OP_NN
 
 def main():

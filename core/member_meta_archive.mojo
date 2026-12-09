@@ -122,8 +122,8 @@ from core.member_lent import lent_is_f32  # lane parity-wiring (PW-4): a float32
 from core.member_state_table import (
     MemberStatePtr, member_state_find, member_state_mint, member_state_release, MEMBER_STATE_LIBRARY,
 )
-from core.meta_admit import meta_admit_release
-from core.ensemble_member import (
+from ensemble.meta_admit import meta_admit_release
+from ensemble.ensemble_member import (
     MetaStateView, meta_state_view, meta_state_nested_plan, meta_state_nested_words, META_BLOCK_NESTED, META_ITERIMP,
 )
 from core.archive_member_entry import (

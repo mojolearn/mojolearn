@@ -56,7 +56,7 @@ def test_owned_snapshot_mechanism_is_gone():
                  'weight_generation'):
         assert name not in NATIVE, name
     assert 'def neural_mamba3_restore(' not in PUBLIC
-    table = (ROOT/'core/neural_entry_table.mojo').read_text()
+    table = (ROOT/'transformer/neural_entry_table.mojo').read_text()
     for name in ('comptime NEURAL_MAMBA3_OWNED_', 'comptime MAMBA3_CAP_OWNED_WEIGHTS'):
         assert name not in table, name
     host = (ROOT/'mamba/host/native_block_dispatch.mojo').read_text()

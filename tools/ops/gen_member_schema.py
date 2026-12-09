@@ -436,7 +436,7 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   # fit (the old package's `_mojolearn_check_fit`, bindings/mojolearn/_check_both.py:862-882):
                   # {"method": <its fit method>, "arguments": <that method's python_positional, the order of
                   # check's fit tuple>, "fields": [<attributes compared>]}; SchemaEstimator.check_fit_method /
-                  # _arguments / _fields, read by core/check_entry.mojo `_check_fitted` (`check_check_fit`)
+                  # _arguments / _fields, read by recipe/check_entry.mojo `_check_fitted` (`check_check_fit`)
                   "check_fit",
                   # lane wiring-rows (G14 W10): an unknown keyword kept, not refused (SchemaEstimator.unknown_kept)
                   "unknown_kept",
@@ -819,7 +819,7 @@ ATTRIBUTE_KEYS = {"name", "shape", "dtype", "doc", "block", "shape_query", "labe
                   # attributes (audit-p3-n-seqss SN6; manifest only); the 0-based position mark (decision (m))
                   "none", "text_block", "dtype_from_block", "state_family", "state_fitted", "compose", "positions",
                   # lane GENFIX3 (AUDIT-W2-GEN FOR GENFIX (a)): a meta-estimator's RESULT attribute (cv_results_,
-                  # best_estimator_, estimators_, ...), served by mojolearn_estimator_result (core/meta_admit_named.mojo
+                  # best_estimator_, estimators_, ...), served by mojolearn_estimator_result (ensemble/meta_admit_named.mojo
                   # `meta_admit_result`); mojolearn_estimator_attribute refuses it pointing there
                   "result",
                   # lane wire-gen (WIRE_WAVE1_CONTRACT.md G1 / G2): the estimator itself (misc-b W3, with c_pending);
@@ -5117,7 +5117,7 @@ def estimator_lines(i, e, texts, hooks, finishes):
     if "check_fit" in e:
         # lane old-python-core r2 F7: check's fitted-state form (the old package's `_mojolearn_check_fit`): the method
         # index, its positional argument names and the compared attributes' indexes (emission order: e["methods"],
-        # e["attributes"]); core/check_entry.mojo `_check_fitted` reads them
+        # e["attributes"]); recipe/check_entry.mojo `_check_fitted` reads them
         c = e["check_fit"]
         out.append("    e.check_fit_method = %d" % [m.get("name") for m in e["methods"]].index(c["method"]))
         for name in c["arguments"]:

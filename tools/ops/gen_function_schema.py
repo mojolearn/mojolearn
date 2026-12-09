@@ -1477,7 +1477,7 @@ def check_texts_lent(gen, f, where, req):
         if "given" in t:
             # genfix3 (core-admission W-ADM5, wire5-gen A6 owed: check's result_class): A GIVEN TEXT. Lent ONLY when
             # its param is given (a value, not None): then its bytes go to (address, length) and `value` to int f
-            # (the entry's form word: core/check_entry.mojo ints[10] CHECK_FORM_RESULT_OBJECT); not given, it writes
+            # (the entry's form word: recipe/check_entry.mojo ints[10] CHECK_FORM_RESULT_OBJECT); not given, it writes
             # nothing. So it may share its (address, length) with ONE plain text listed BEFORE it, which the entry
             # reads in the other form (check's library). Both given: refused by the core in words (core/function_call.mojo
             # FunctionTextSpec.given_slot). The rule stays: any other sharing of a text's words is a problem.
