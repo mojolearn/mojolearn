@@ -249,6 +249,21 @@ def test_table_x_reads_the_plan():
     assert "cellstr, string and categorical variables as categories (cat_features)" in files[PKG + "GB.m"]
 
 
+def test_x_form_info():
+    """lane thin5-g2 (thin4-core D1 a, plan.X_FORM_KEYS): a method stating an x form carries `'xform', true` in its
+    method_info (Model.m passes it to the gateway, which describes a vector or an array X and sizes the answer by
+    mojolearn_member_output_form_x, in X's terms); any other method, and a method without X, does not."""
+    for key in ("x_vector_row", "x_vector_column", "x_any_rank", "x_lead_rows"):
+        assert ", 'xform', true" in mt.method_info(mt.plan.method_plan(method("pdf", **{key: True}))), key
+    assert "'xform'" not in mt.method_info(mt.plan.method_plan(method("pdf")))
+    assert "'xform'" not in mt.method_info(mt.plan.method_plan(method("sample", inputs=(), x_any_rank=True)))
+    mex = (ROOT / "matlab" / "mojolearn" / "private" / "mojolearn_mex.c").read_text()
+    assert "ml_member_output_form_x(family, state, op, flags, x->data, x->dtype, 0, -1, form)" in mex
+    assert "X(member_output_form_x)" in mex
+    model = (ROOT / PKG / "Model.m").read_text()
+    assert "double(result) + 2 * double(isfield(mi, 'xform'))" in model
+
+
 def test_round2_function_output_keys():
     # lane forms-b round 2: bool_outputs, state_family (its families output leaves), handle_family + given_param,
     # split_ends (true and "offsets")
