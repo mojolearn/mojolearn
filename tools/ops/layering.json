@@ -428,7 +428,7 @@
     {"module": "usermodel/lower.mojo", "reason": "the user-model lowering (a model file to its program, once per fit); imports only arith, words, checks/ and training/checkpoint.mojo, a neural leaf (untangle-series-stats: seqmc's member)"},
     {"module": "usermodel/words.mojo", "reason": "the user-model program words; no imports (untangle-series-stats)"}
    ],
-   "note": "Survival, Survx, MixedModels, Bayes, Nlme, Geostat, Copula, RandStream, Biomed, Covariance, Causal, Graph and the statistics function tables"},
+   "note": "Survival, Survx, MixedModels, Bayes, Nlme, Geostat, Copula, RandStream, Biomed, Covariance, Causal and the statistics function tables (Graph, x_neighbors/ code, is the cluster unit's since lane untangle2-meta O5; the random survival forest's tables are the trees family's ensemble/rsf_*, reached through ensemble/seam_rsf.mojo)"},
   {"family": "meta", "units": ["meta"], "dirs": ["conformal", "resample", "parallel"],
    "leaves": [
     {"module": "resample/resample_intervals.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"},

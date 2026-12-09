@@ -14,6 +14,11 @@ from core.split_unit_map import SPLIT_UNIT_CLUSTER
 from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
+# lane untangle2-meta (2026-12-09, O5): Graph (x_neighbors/ code) from the stats unit: its rows (no kind rule, no route
+# words: core/member_route_resolve.mojo's `_with_kind` over its row) and its admission answer, unchanged
+from core.split_unit import split_with_kind
+from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+from x_neighbors.member_admit_stats import member_admit_stats_answer
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -37,6 +42,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         return
     if member_admit_cluster_answer(seam, aa, na, pp, np):
         return
+    if member_admit_stats_answer(seam, aa, na, pp, np):  # lane untangle2-meta: Graph's X-shape rule (SEAM_ADMIT_SHAPE)
+        return
     if front_seam_cluster_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo (440)
         return
     raise split_not_here("cluster", "seam " + String(seam))
@@ -53,6 +60,21 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         _seam(aa, na, pp, np)
         return
     var family = split_int(pp, np, 0)
+    if graph_route_serves(family):
+        # lane untangle2-meta (O5): Graph, as the stats unit answered it (no kind rule, no route words)
+        if operation == SPLIT_OP_REFUSAL:
+            split_put_text(split_int(aa, na, 0), graph_route_refusal(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)))
+        elif operation == SPLIT_OP_ROUTE:
+            split_put_plan(split_int(aa, na, 0), split_with_kind(graph_route(family, split_int(pp, np, 2),
+                split_int(pp, np, 3), split_int(pp, np, 4)), split_int(pp, np, 1)))
+        elif operation == SPLIT_OP_NEW_KIND:
+            split_put_result(result, -1)  # no kind-dependent rule (core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE)
+        elif operation == SPLIT_OP_WORDS:
+            pass  # no route words
+        else:
+            raise split_not_here("cluster", "operation " + String(operation))
+        return
     if not fam2d_route_serves(family):
         raise split_not_here("cluster", "the " + member_family_name(family) + " member family")
     if operation == SPLIT_OP_REFUSAL:
