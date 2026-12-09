@@ -1636,6 +1636,9 @@ struct SchemaEstimator(Movable):
     var classes_option: Int    # C42 (C33's data_words): -1, or the fit option word the staged fit writes the class
                                # count of a labelled fit into (HighlyVariableGenes' batch count)
     var unlabeled: Bool        # C43: a label -1 is "unlabeled" (LabelPropagation / LabelSpreading): pass 2
+    # lane labels-2d (JSON "y_outputs": true): a classifier whose fit y may be rows x outputs labels (scikit-learn's
+    # k-NN classifiers); the core encodes each output's column (core/member_labels.mojo `member_labels_encode_columns`)
+    var y_outputs: Bool
     # lane R1 READER-3 (C_LIBRARY_PASS3_SPEC.md 2.5): the estimator's member reads the C path's aux lending (JSON
     # "aux_lent": true, set by the member's lane with its reading): its array parameters packed {"aux": k} are copied
     # into the state once and lent at every fit (core/member_host_door.mojo `_aux_lend`); False: such a value is
@@ -1708,6 +1711,7 @@ struct SchemaEstimator(Movable):
         self.y_labels_spellings = List[String]()
         self.classes_option = -1
         self.unlabeled = False
+        self.y_outputs = False
         self.aux_lent = False
         self.aux_eval_x = False
         self.int_words = 0

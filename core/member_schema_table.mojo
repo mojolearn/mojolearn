@@ -78472,6 +78472,7 @@ def _estimator_195() -> SchemaEstimator:
     e.fixed_value.append(-1.0)
     e.fixed_index.append(7)
     e.fixed_value.append(1.0)
+    e.y_outputs = True
     e.drops_values = False
     e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_IN, 0)
@@ -79618,6 +79619,7 @@ def _estimator_198() -> SchemaEstimator:
     e.fixed_value.append(4.0)
     e.fixed_index.append(6)
     e.fixed_value.append(-1.0)
+    e.y_outputs = True
     e.drops_values = False
     e.tree_params = False
     var c0 = SchemaCond(SCHEMA_COND_CODES, 3)
