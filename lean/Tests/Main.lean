@@ -537,6 +537,31 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
           let (x, y) ← caseData name fx
           let e ← Estimator.make name kw
           expectError (caseFit e x y keywords) text
+  -- lane thin6-g3 (decided item 8; tools/ops/gen_member_schema.py `column_cases`): the device case of THIS column.
+  -- On a GPU library device='cpu' is SERVED ("served": the core forwards it to libmojolearn_core beside it,
+  -- core/column_forward.mojo): construct and fit, expect success. On the CPU library device='gpu' is refused at its
+  -- stage in the core's words.
+  let d := c.get "device"
+  if !d.isNull then
+    let param := (d.get "param").text
+    let onCol := if column[0]! == "cpu" then d.get "on_cpu" else d.get "on_gpu"
+    if !onCol.isNull then
+      let asked := (onCol.get "value").text
+      let kw := (construct.filter (·.1 != param)).push (param, .text asked)
+      if (onCol.get "served").isTrue then
+        runOne t s!"{name}: {param}='{asked}' is served" do
+          let (x, y) ← caseData name fx
+          let e ← Estimator.make name kw
+          caseFit e x y keywords
+      else
+        runOne t s!"{name}: refuses {param}='{asked}' on this column" do
+          let text := (onCol.get "text").text
+          if (d.get "stage").text == "construct" then
+            expectError (Estimator.make name kw) text
+          else
+            let (x, y) ← caseData name fx
+            let e ← Estimator.make name kw
+            expectError (caseFit e x y keywords) text
   if (c.get "digest").isTrue && column[2]! == "identical" then
     runOne t s!"{name}: the fitted digest" do
       let (x, y) ← caseData name fx

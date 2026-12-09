@@ -1299,9 +1299,8 @@ def function_text(f, slot):
     if states:
         # lane forms-b round 2 ("state_family" / "handle_family"): answered states as models that own them
         call = "(%s =<< %s)" % (states, call)
-    if f["bool_outputs"]:
-        # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags as Lean's Bool
-        call = "(Runtime.boolsOf %s <$> %s)" % (lean_strings(f["bool_outputs"]), call)
+    # (Deleted, lane thin6-g3: the Runtime.boolsOf wrap of plan "bool_outputs". The core answers a scalar flag output as
+    # MOJOLEARN_DTYPE_BOOL (thin6-core M3, mojolearn_function_outputs' dtype word), which the C file reads as Bool.)
     # (Deleted, lane thin5-g3: the Runtime.withoutOutputs wrap of a function with `sizes_outputs`. The core cuts an
     # output by its sizes output, answers it nested and leaves the sizes output out of the RESULT itself
     # (core/function_call.mojo `_nest_outputs`, its `drop` list), so there was nothing left to filter.)

@@ -3971,6 +3971,9 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
         if (f->kinds[k] == MOJOLEARN_OUTPUT_KIND_SCALAR) {
             double x = vals[j++];
             if (result != 0 && ml_result_has(result, f->names[k])) v = ml_result_field(result, f->names[k]);
+            /* lane thin6-g3 (thin6-core M3): a flag the core answers as MOJOLEARN_DTYPE_BOOL (its value word 0 / 1) is
+             * Lean's Bool; read from the core's dtype word (was Runtime.lean `boolsOf` by the plan's names) */
+            else if (ddtypes[k] == MOJOLEARN_DTYPE_BOOL) v = ml_v_bool(x != 0.0);
             else v = ml_v_float(x);
         } else if (outs[k] != NULL) {
             if (dranks[k] == 0) {

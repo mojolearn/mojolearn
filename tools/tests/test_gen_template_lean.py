@@ -339,7 +339,8 @@ def test_round2_function_output_keys():
     assert ('(Runtime.functionStates (#["estimator"] : Array String) '
             '(#[("splitter", 37, "cv")] : Array (String × Int64 × String)) (Runtime.given #[("cv", cv)] kwargs) =<< '
             'Runtime.function 0 "model_selection.cross_validate"') in text
-    assert '(Runtime.boolsOf #["packed"] <$> (Runtime.functionStates' in text
+    # (lane thin6-g3: no boolsOf wrap; the core answers the flag as BOOL, thin6-core M3)
+    assert "Runtime.boolsOf" not in text
     # (lane adapters-thin, K3: the core cuts train / members; their sizes outputs are not offered)
     # (lane thin2-core, rows 16-17: a state output's family column is not offered either: the core answers the states)
     # (lane thin5-g3, fixed at the merge: no Lean filter either; the core's `_nest_outputs` leaves them out of the result)
