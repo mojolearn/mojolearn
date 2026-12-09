@@ -114,7 +114,8 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
 #define ML_ENTRIES(X)                                                                                                 \
     X(core_abi_version) X(core_schema_hash) X(core_version) X(core_last_error) X(core_column) X(member_free)        \
     X(member_capabilities) X(member_digest) X(member_training_digest) X(member_used) X(member_fit)                  \
-    X(member_call_named) X(member_output_form) X(estimator_method) X(estimator_method_output)                       \
+    X(member_call_named) X(member_output_form) X(member_output_form_x) X(estimator_method)                         \
+    X(estimator_method_output)                                                                                       \
     X(estimator_attribute_form) X(estimator_attribute) X(estimator_attribute_items) X(estimator_attribute_item)      \
     X(estimator_result) X(estimator_new_with_block) X(estimator_set_params) X(estimator_get_param)                  \
     X(estimator_get_param_items) X(estimator_param_names) X(estimator_clone) X(estimator_class) X(estimator_notice) \
@@ -2380,14 +2381,30 @@ static void ml_input_set(ml_input *in) {
     in->dtype = in->a.dtype | MOJOLEARN_LAYOUT_STRIDED;
 }
 
-/* lane thin4-g3 (thin3-core rows 23 / 29, capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR): the `features` word of a
- * sizing call. A dense RANK-1 X (sent as its rank-1 strided descriptor) is sized as the core reads it, by the method's
- * x_vector form (one row or one column; a method that states none refuses it in words); any other X by its columns
- * (before: a rank-1 X was always sized as one column here). */
-static int64_t ml_x_features(const ml_input *in) {
-    return (in->given && in->a.rank == 1 && !in->a.sparse && !in->a.table && in->a.dtype != MOJOLEARN_DTYPE_TEXT)
-               ? MOJOLEARN_FEATURES_VECTOR
-               : in->cols;
+/* lane thin5-g3 (thin4-core D1 a, capi/mojolearn_core.h MOJOLEARN_X_FORM_WORDS): THE SIZING ASK GIVEN X AS THE CALL
+ * TAKES IT. A dense X goes as its strided descriptor of ANY rank, so the core sizes the output from that descriptor
+ * (mojolearn_member_output_form_x: the method's x form, a rank-3 steps X's t) and answers the answer's rank and extents
+ * in X's terms, form[8 .. 16]; a sparse, Table, TEXT or absent X asks the plain entry with its rows / columns, and its
+ * form[8 .. 16] are words 3 .. 6. Once per call. (Deleted: `ml_x_features`, the MOJOLEARN_FEATURES_VECTOR word of a
+ * rank-1 X, and the MOJOLEARN_X_STEPS word this file computed from a rank-3 X's second extent: the core reads both
+ * from the descriptor.) */
+static int64_t ml_size(const ml_est *e, int64_t op, int64_t flags, const ml_input *x, int64_t targets, int64_t ydt,
+                       int64_t *form) {
+    if (x->given && (x->dtype & MOJOLEARN_LAYOUT_STRIDED) != 0)
+        return ml_member_output_form_x(e->family, e->state, op, flags, x->ptr, x->dtype, targets, ydt, form);
+    int64_t rc = ml_member_output_form(e->family, e->state, op, flags, x->rows, x->cols, targets, ydt, form);
+    form[8] = form[3];
+    for (int k = 0; k < 8; k++) form[9 + k] = k < 3 ? form[4 + k] : 0;  /* small-loop(the eight extent words) */
+    return rc;
+}
+
+/* lane thin5-g3: an answer of rank 0 in X's terms (one value of a vector X, form[8] 0) is the Lean scalar of its one
+ * element; any other answer the NDArray as allocated (consumed either way). */
+static lean_object *ml_x_answer(lean_object *nd, int64_t rank, int64_t code, const void *dst) {
+    if (rank != 0) return ml_v_obj(V_ARRAY, nd);
+    lean_object *v = ml_scalar_value(code, dst);
+    lean_dec(nd);
+    return v;
 }
 
 /* lane forms-c: X given as a Table (`ml_opt_nd_x`): laid out once into the call's scratch (`ml_table_build`), passed
@@ -2462,9 +2479,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if ((why = ml_inputs_sparse(&x, &y, &w, s.inputs)) != NULL) goto done;
     ml_enter(e);
     entered = 1;
-    /* (lane adapters-thin, row 22: a rank-3 X is its one rank-3 strided descriptor to the fit and the call; the SIZING
-       ask has no X, so it alone takes MOJOLEARN_X_STEPS of X's second extent, a shape read) */
-    int64_t steps = (x.given && !x.a.sparse && !x.a.table && x.a.rank == 3) ? x.a.ext[1] : 0;
+    /* (lane adapters-thin, row 22: a rank-3 X is its one rank-3 strided descriptor to the fit and the call; lane
+       thin5-g3: the SIZING ask takes that descriptor too (`ml_size`), so the core reads a steps X's t itself) */
     int64_t targets = y.given ? (y.a.rank == 2 ? y.a.ext[1] : 1) : 0;
     int64_t ydt = y.given ? (y.a.dtype | (y.a.rank == 2 ? MOJOLEARN_LAYOUT_Y_MATRIX : 0)) : -1;
     int64_t rc;
@@ -2472,15 +2488,13 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         int partial = s.op == MOJOLEARN_OP_PARTIAL_FIT;
         int64_t classes = y.given ? MOJOLEARN_CLASSES_GIVEN : 0;
         int several = s.n_outputs > 1 || s.output == MOJOLEARN_OUTPUT_RESULT;
-        int64_t form[8] = {0};
+        int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
         int to_result = 0;
         if (!partial && s.fit_output != 0) {
             if (several) {
                 to_result = 1;
             } else {
-                rc = ml_member_output_form(e->family, e->state, s.fit_output,
-                                           MOJOLEARN_SIZE_FIT_OUTPUT | MOJOLEARN_X_STEPS(steps), x.rows,
-                                           ml_x_features(&x), targets, ydt, form);
+                rc = ml_size(e, s.fit_output, MOJOLEARN_SIZE_FIT_OUTPUT, &x, targets, ydt, form);
                 if (rc != 0) {
                     why = ml_core_text("mojolearn_member_output_form", rc);
                     goto done;
@@ -2515,8 +2529,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             int64_t dbytes = 0;
             lean_object *nd = NULL;
             if (!partial && s.fit_output != 0) {
-                int rank = (int)form[3];
-                nd = ml_nd_alloc(form[2], rank < 1 ? 1 : rank, rank < 1 ? form : form + 4, &dst, &dbytes);
+                /* (lane thin5-g3: the NDArray in X's terms, form[8 .. 16]; the member writes form[0] x form[1], the
+                   same C-order bytes) */
+                nd = ml_nd_alloc(form[2], (int)form[8], form + 9, &dst, &dbytes);
                 if (nd == NULL) {
                     why = t_err;
                     goto done;
@@ -2536,7 +2551,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                 goto done;
             }
             if (rc == MOJOLEARN_NOTICED || (!partial && (e->mask & MOJOLEARN_CAN_NOTICES))) ml_state_notices(e);
-            answer = nd ? ml_v_obj(V_ARRAY, nd) : ml_v_none();
+            answer = nd ? ml_x_answer(nd, form[8], form[2], dst) : ml_v_none();
+            if (answer == NULL) why = ml_fail("%s: a one-value answer of dtype %lld", mname, (long long)form[2]);
         }
         goto done;
     }
@@ -2546,12 +2562,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     double value = NAN;
     int scalar = s.output == MOJOLEARN_OUTPUT_SCALAR;
     int to_result = s.op == MOJOLEARN_OP_NAMES || s.output == MOJOLEARN_OUTPUT_RESULT || s.n_outputs > 1 || !x.given;
-    int64_t form[8] = {0};
+    int64_t form[MOJOLEARN_X_FORM_WORDS] = {0};
     if (!scalar && !to_result) {
-        rc = ml_member_output_form(e->family, e->state, s.op,
-                                   (flags & ~MOJOLEARN_CALL_NOTICES) | MOJOLEARN_X_STEPS(steps), x.rows,
-                                   ml_x_features(&x), targets,
-                                   ydt, form);
+        rc = ml_size(e, s.op, flags & ~MOJOLEARN_CALL_NOTICES, &x, targets, ydt, form);
         if (rc != 0) {
             why = ml_core_text("mojolearn_member_output_form", rc);
             goto done;
@@ -2567,7 +2580,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         for (int k = 0; k < 3; k++) dshape[k] = form[4 + k];
         if (rank < 1) dshape[0] = form[0];
         ddtype = form[2];
-        nd = ml_nd_alloc(ddtype, (int)drank, dshape, &dst, &dbytes);
+        /* (lane thin5-g3: the NDArray in X's terms, form[8 .. 16]; the call's dst words stay the member's rank and
+           extents, the same C-order bytes) */
+        nd = ml_nd_alloc(ddtype, (int)form[8], form + 9, &dst, &dbytes);
         if (nd == NULL) {
             why = t_err;
             goto done;
@@ -2653,7 +2668,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         nl = 0;
         answer = ml_v_obj(V_LIST, list);
     } else if (nd) {
-        answer = ml_v_obj(V_ARRAY, nd);
+        answer = ml_x_answer(nd, form[8], ddtype, dst);
+        if (answer == NULL) why = ml_fail("%s: a one-value answer of dtype %lld", mname, (long long)ddtype);
     } else if (result != 0) {
         answer = ml_result_read(result, 1);
         if (answer == NULL) why = t_err;
