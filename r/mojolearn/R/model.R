@@ -1333,20 +1333,20 @@ is_live <- function(model) {
   .ml_split_outputs(state, meth, .ml_output(model, method, m[[6L]], out, X))
 }
 
-# lane adapter-split-key (the manifest's "split_by_attribute", plan.split_by_attribute: one rule for every adapter):
-# a split method's (n, sum k_j) answer as a list of one (n, k_j) matrix per output, k_j read from the core: counts 0
-# ("item_sizes") each item's length of the LIST attribute `split_by` (the glue answers a MOJOLEARN_PRESENT_LIST as an R
-# list; any other form, a one-output fit, leaves the answer whole), counts 1 ("values") the integer attribute's
-# values. Only the offsets are computed here; R has no column view, so each part is one copy of its columns (the
-# whole answer is not copied again). A method without the key returns its answer as it is.
+# lane adapter-split-key (the manifest's "split_by_attribute"; tools/ops/adapter_templates/plan.py SPLIT rule, one for
+# every adapter): a split method's (n, sum k_j) answer as one matrix (one output) or a list of one (n, k_j) matrix per
+# output, k_j the values of the fitted integer attribute `split_by` the core answers (read once per call; NULL, Python's
+# None, for a k-NN classifier fitted on one output: the answer whole). Counts that do not cover the answer's columns
+# are refused in words. Only the offsets are computed here; R has no column view, so each part is one copy of its
+# columns (the whole answer is not copied again). A method without the key returns its answer as it is.
 .ml_split_outputs <- function(state, meth, out) {
   if (is.null(meth$split_by) || !is.matrix(out)) return(out)
   read <- .Call(C_ml_attribute, state, meth$split_by)
-  if (identical(meth$split_counts, 1L)) {
-    ks <- as.integer(read)
-  } else {
-    if (!is.list(read)) return(out)
-    ks <- as.integer(lengths(read))
+  if (is.null(read)) return(out)
+  ks <- as.integer(read)
+  if (sum(ks) != ncol(out)) {
+    stop(sprintf("RuntimeError: mojolearn: the per-output counts of %s cover %d of the answer's %d columns",
+                 meth$split_by, sum(ks), ncol(out)), call. = FALSE)
   }
   ends <- cumsum(ks)
   lapply(seq_along(ks), function(j) out[, seq_len(ks[[j]]) + (ends[[j]] - ks[[j]]), drop = FALSE])

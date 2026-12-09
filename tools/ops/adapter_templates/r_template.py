@@ -178,6 +178,13 @@ def literal(value):
     return json.dumps(value)
 
 
+def split_details(e):
+    """Lane adapter-split-key: the roxygen @details line of each method of `e` cut per output (plan.py SPLIT rule, the
+    same words in every language: plan.split_doc); none for an estimator without one."""
+    return ["#' @details %s(): %s" % (m["name"], doc_line(plan.split_doc(plan.split_by_attribute(m))))
+            for m in e.get("offered_methods") or [] if plan.split_by_attribute(m)]
+
+
 def doc_line(text):
     return text.replace("\n", " ")
 
@@ -304,6 +311,7 @@ def constructor(e):
     if data:
         out.append("#' @param data the data the model is made from (Python's constructor takes it and decomposes at"
                    " once): a matrix, or a vector for one signal (one row).")
+    out += split_details(e)  # (lane adapter-split-key: the SPLIT rule's words, plan.split_doc)
     out.append("#' @return %s" % ("the model, made from `data` (no fit() to call)." if data else
                                   "an unfitted model; `fit()` returns the fitted one."))
     out.append("%s <- function(%s) {" % (name, constructor_formals(e)))
@@ -361,6 +369,7 @@ def rich_constructor(e, named, arrays_param, data_name):
         out.append("#' @param %s %s (%s)" % (p["name"], param_doc(e, p), default_doc(p)))
     if estimator_dots(e):
         out.append("#' @param ... nothing positional: the parameters after it are given by name.")
+    out += split_details(e)  # (lane adapter-split-key: the SPLIT rule's words, plan.split_doc)
     out.append("#' @return the object%s." % (" (a %s)" % named[0] if named else ""))
     out.append("%s <- function(%s) {" % (name, constructor_formals(e)))
     if named:
@@ -421,11 +430,11 @@ def method_data(m):
         text += ", result_object = c(%s), result_class = %s" % (
             ", ".join(json.dumps(a) for a in m["result_object_attributes"]),
             json.dumps(m["result_object_class"] if m["result_object_has_class"] else ""))
-    sb = m.get("split_by_attribute")
+    sb = plan.split_by_attribute(m)
     if sb:
-        # lane adapter-split-key (plan.split_by_attribute): the answer as one matrix per output, the counts read from
-        # the core (R/model.R `.ml_split_outputs`)
-        text += ", split_by = %s, split_counts = %dL" % (json.dumps(sb["attribute"]), sb["word"])
+        # lane adapter-split-key (plan.py SPLIT rule, one for every adapter): one matrix for one output, else a list of
+        # one matrix per output, k_j the values of the named attribute read from the core (R/model.R `.ml_split_outputs`)
+        text += ", split_by = %s" % json.dumps(sb)
     pos = [q["name"] for q in m.get("params") or [] if q.get("positions")]
     if pos:
         text += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos)
