@@ -2636,7 +2636,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
                                ensemble/host_forest_admit.mojo)
       GradientBoosting, OrderedRMSE, ExperimentalTwoLevelFeatureFreq   learning_rate_, fit_loop_
                                (gbdt/archive_member_gbdt.mojo `archive_load_gbdt`)
-      GaussianProcessRegressor y_train_ (gaussian_process/archive_member_gp.mojo `archive_load_gpr`)
+      GaussianProcessRegressor y_train_, nb_ (gaussian_process/archive_member_gp.mojo `archive_load_gpr`)
       LogisticRegression       n_iter_, objective_, retcode_ (glm/archive_member_linear.mojo)
       UMAP                     a_, b_, graph_ (umap/archive_member_manifold.mojo)
       TruncatedSVD             explained_variance_, explained_variance_ratio_ (x_decomp/archive_member_decomp.mojo)
@@ -2656,7 +2656,7 @@ def _documented_not_held(name: String, attr: String) -> Bool:
     if name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq":
         return attr == "learning_rate_" or attr == "fit_loop_"
     if name == "GaussianProcessRegressor":
-        return attr == "y_train_"
+        return attr == "y_train_" or attr == "nb_"  # lane roundtrip-rest: nb_ (the file's ints hold no panel width)
     if name == "LogisticRegression":
         return attr == "n_iter_" or attr == "objective_" or attr == "retcode_"
     if name == "UMAP":
