@@ -11,7 +11,7 @@
  *   recipe (core/recipe_entry.mojo) of an unfitted StandardScaler with a generator: the recipe JSON names the class,
  *     its parameters without device / random_state, the data and the outputs; a recipe that hashes nothing and one
  *     with both X and data are refused in Python's words.
- *   set_numeric_mode: the library's own mode accepted, the previous default answered as JSON.
+ *   (set_numeric_mode moved to the shared cases: lane csmoke-a, below.)
  */
 #ifndef MOJOLEARN_SMOKE_MISC_B_H
 #define MOJOLEARN_SMOKE_MISC_B_H
@@ -125,19 +125,9 @@ static void smoke_misc_b(void) {
               last_error());
     }
     OK(mojolearn_member_free(family, model));
-    /* ---- set_numeric_mode: the library's own mode */
-    {
-        const char *keys[1] = {"mode"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-        double numbers[1] = {0.0};
-        const char *texts[1] = {column_mode == MOJOLEARN_MODE_FAST ? "fast" : "identical"};
-        int64_t rc = misc_b_text_call(misc_b_fn("set_numeric_mode"), 1, keys, kinds, numbers, NULL, texts, NULL, NULL,
-                                      0, 0, out, (int64_t)sizeof out);
-        CHECK(rc == 0, "set_numeric_mode refused: %s", last_error());
-        if (rc == 0)
-            CHECK(!strcmp(out, column_mode == MOJOLEARN_MODE_FAST ? "\"fast\"" : "\"identical\""),
-                  "set_numeric_mode answered %s", out);
-    }
+    /* lane csmoke-a (2026-12-09): set_numeric_mode of the library's own mode went to its twins: an identical library's,
+     * function_conformance_misc_b.json case 2 (" Identical ", the previous default "identical" answered); a fast
+     * library's, function_conformance_csmoke_a.json (column gpu_fast, "fast" answered). */
 }
 
 #endif /* MOJOLEARN_SMOKE_MISC_B_H */
