@@ -10,5 +10,9 @@
              {"method": "train_step", "tamper": true, "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}, {"key": "y", "dtype": "F32", "shape": [4, 1], "data": [1.0, -1.0, 0.5, 2.0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
              {"method": "predict", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}]},
              {"method": "train_step", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}, {"key": "y", "dtype": "F32", "shape": [4, 1], "data": [1.0, -1.0, 0.5, 2.0]}], "values": [{"key": "seed", "kind": "int", "integer": 7}]},
-             {"method": "predict", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}], "digest": true}]}
+             {"method": "predict", "arrays": [{"key": "X", "fill": "ramp", "shape": [4, 4]}], "digest": true}]},
+  {"lane": "identity.hf-tokenizer.decode-bytes", "old_case": "tools/identity_break.py:hf-tokenizer (gpt2.decode_bytes(ids), its `decoded` part)", "profile": "identity",
+   "note": "The light Tokenizer of its schema lane (the 256 single bytes, then 'th' 256 and 'he' 257, pattern gpt2; construct_of Tokenizer): decode_bytes of eight ids, single bytes and both merged tokens; the bytes digested. On a GPU column the decode is the device gather (transformer/hf_tokenizer_core.mojo `hf_tok_decode_bytes`, tokenizer/gpu/vocab_gpu.mojo), on the CPU column the host twin; the tamper moves the first id.",
+   "estimator": "Tokenizer", "construct_of": "Tokenizer", "fit": false,
+   "calls": [{"method": "decode_bytes", "tamper": true, "digest": true, "arrays": [{"key": "ids", "dtype": "I32", "shape": [8], "data": [99, 97, 116, 32, 256, 101, 32, 257]}]}]}
  ]}
