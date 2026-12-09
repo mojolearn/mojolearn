@@ -235,7 +235,8 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 from core.seam_nn_optim import seam_optim_device_set
 # lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside
 # every scope); IsolationForest's multi-device plan through C (D9)
-from core.resident_scope import resident_offer, resident_withdraw
+from core.resident_scope import resident_offer, resident_offer_scope, resident_withdraw
+from core.member_abi import MEMBER_SCOPE_NONE  # doors-device-audit: the offer's "no scope" answer
 from core.member_host_surface import member_host_iforest_devices
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 
@@ -1552,8 +1553,17 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             call.devices = Int(if_devices.unsafe_ptr())
             call.device_count = len(if_devices)
     # lane doors-device (P1): the caller-held resident scope's offer of X / y / weights, after every cast (the member
-    # sees these very views); one atomic load outside every scope
-    var offered = resident_offer(call, (call.flags & MEMBER_PAIRED) == 0)  # PLS' paired fit writes call.weights
+    # sees these very views). doors-device-audit: outside every caller-held scope one named-slot probe and one atomic
+    # load (`resident_offer_scope`); inside one, the door's own buffers of this call are named (stamped whole: their
+    # addresses are reused by the next call's copies) and the caller's get the constant-time sample stamp
+    var offered = False
+    var offer_scope = resident_offer_scope(call)
+    if offer_scope != MEMBER_SCOPE_NONE:
+        var held: List[Int] = [Int(x_held.unsafe_ptr()), Int(xg_held.unsafe_ptr()), Int(y_held.unsafe_ptr()),
+                               Int(yg_held.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(w_held.unsafe_ptr()),
+                               Int(sp_held.dense.unsafe_ptr())]
+        # PLS' paired fit writes call.weights: y and weights are offered only when they are inputs
+        offered = resident_offer(call, offer_scope, (call.flags & MEMBER_PAIRED) == 0, held)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
@@ -1955,8 +1965,15 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     if label_transform and operation == MEMBER_OP_TRANSFORM and not call.x.given() and given_labels.given():
         call.x = given_labels  # lent (a view, no copy) for LabelEncoder's unseen-label words; refusal path only
     # lane doors-device (P1): the caller-held resident scope's offer, after every cast (one atomic load outside every
-    # scope); y and weights only when they are inputs (a second OUTPUT rides in call.y or call.weights otherwise)
-    var offered = resident_offer(call, not second.given())
+    # scope); y and weights only when they are inputs (a second OUTPUT rides in call.y or call.weights otherwise).
+    # doors-device-audit: the door's own buffers named only inside a scope (as in `_fit_steps`)
+    var offered = False
+    var offer_scope = resident_offer_scope(call)
+    if offer_scope != MEMBER_SCOPE_NONE:
+        var held: List[Int] = [Int(x_held.unsafe_ptr()), Int(xg_held.unsafe_ptr()), Int(y_held.unsafe_ptr()),
+                               Int(yg_held.unsafe_ptr()), Int(codes.unsafe_ptr()), Int(w_held.unsafe_ptr()),
+                               Int(sp_held.dense.unsafe_ptr())]
+        offered = resident_offer(call, offer_scope, not second.given(), held)
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):

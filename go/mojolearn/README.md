@@ -119,6 +119,12 @@ lock. A model given as another estimator's parameter
 library's error text is kept per thread, so each call that may fail runs with its goroutine locked to one OS
 thread until its text is read.
 
+A resident scope (`resident_open` / `resident_close`: the large inputs of a block's GPU calls stay on the device)
+belongs to the OS thread that opened it. Use `WithResident(minWords, func() error { ... })`, which locks the
+goroutine to its OS thread for the whole block and closes the scope on every path; if you call `ResidentOpen` and
+`ResidentClose` yourself, call `runtime.LockOSThread()` first and keep every call of the block on that goroutine.
+Do not write into an array passed inside the block until it ends.
+
 ## Module path
 
 `mojolearn.org/go/mojolearn` (in `go.mod`). Use it from this repository with a `replace` directive pointing at

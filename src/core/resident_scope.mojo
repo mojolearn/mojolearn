@@ -1,59 +1,81 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE CALLER-HELD RESIDENT SCOPE OF THE C LIBRARY (lane doors-device, 2026-12-09; P1 of
-~/mojolearn-evidence/briefs-20261209/deleted-doors-audit-RESULT.md).
+~/mojolearn-evidence/briefs-20261209/deleted-doors-audit-RESULT.md; audited and reworked by doors-device-audit, same
+day: the per-call cost, the thread key, the metric programs).
 
 WHAT IT RESTORES. The old Python package's `with mojolearn._arena_io.resident():` (git show
 e8b04101e1^:bindings/mojolearn/_arena_io.py) kept a GPU call's big inputs on the device ACROSS public calls: every
 fit, predict, score, search, cross-validation, Stacking / CalibratedClassifierCV fold and metric in the block
 uploaded each input buffer ONCE, keyed by the buffer's identity, and the block's end freed every device copy. It was
-a measured speed path (AGENTS.md "When a removal needs a measurement"), and the core still carries every member's
-resident route (core/arena_cache_run.mojo `arena_scope_store_put` and its callers: the META kinds, the search RUN,
-KMeans, the neighbors, forests, density, manifold, mixture, spectral and hierarchy members). The C library opened no
-scope, so `MemberCall.scope` was always MEMBER_SCOPE_NONE through C and those routes were unreachable.
+a measured speed path (AGENTS.md "A measured winner is never deleted on reasoning"), and the core still carries every
+member's resident route (core/arena_cache_run.mojo `arena_scope_store_put` and its callers: the META kinds, the search
+RUN, KMeans, the neighbors, forests, density, manifold, mixture, spectral and hierarchy members). The C library opened
+no scope, so `MemberCall.scope` was always MEMBER_SCOPE_NONE through C and those routes were unreachable.
 
 THE SCOPE, PER CALLING THREAD. `resident_open(min_words)` makes a scope state (core/arena_cache_run.mojo
 `arena_scope_new`) the CALLING THREAD's active scope and answers its handle word; a second open on the same thread
 nests (the same handle; the outermost's copies are shared, as the old block nested). `resident_close(handle)` on the
-same thread ends one level; the outermost close frees every device copy (`arena_scope_close`) and the state. A
-thread with no open scope runs exactly as before. Mojo has no thread-local storage, so the table lives in ONE
-process-wide slot keyed by the thread's `pthread_self` word (the pattern of capi/capi_error.mojo). A caller whose
-language moves its tasks between OS threads between two C calls (Go) pins the task to its thread for the block
-(runtime.LockOSThread); the adapters' docs say so.
+same thread ends one level; the outermost close frees every device copy (`arena_scope_close`) and the state. The
+thread's scope is a pthread key's value (the handle plus one; created once per process, the pattern of
+core/device_work_lock.mojo `_guest_key`), so a thread reads its own scope with no lock, and a NEW thread never sees
+another thread's scope even when the system reuses a finished thread's id. THREADS (capi/mojolearn_core.h): two
+threads never share a scope or its device copies; a scope is closed on the thread that opened it (another thread's
+close is refused in words). A caller whose language moves its tasks between OS threads between two C calls (Go) pins
+the task to its thread for the block (runtime.LockOSThread; the Go package's `WithResident` does it). A thread that
+ends with its scope open leaves that scope's device copies until the process ends: the caller closes what it opens,
+as every handle (the adapters' block forms close on every path).
 
 THE OFFER (`resident_offer`, once per public member call, right before the member's own FIT or call, after the
 core's casts: core/member_host_door.mojo `_fit_steps` and `_apply`). With an active scope on the calling thread, the
 call's X (dense row-major float32 on the host), y and sample weights (dense float32, or int32 class codes for y) at
 or above the scope's floor are offered to the member: `call.scope` the handle and `call.pin` / `call.y_pin` /
 `call.weights_pin` the lent token RESIDENT_LENT_PIN (THE PIN RULE of core/member_abi.mojo: an opaque nonzero word;
-a C caller has no object reference to pin, and the close's returned pins are dropped). A member with
-MEMBER_CAN_SCOPE then finds the buffer in the scope's cache (no upload) or puts it once. A call with no scope, a
-member that reads no scope, a view below the floor, a device-home or strided view: nothing changes.
+the close's returned pins are dropped). A member with MEMBER_CAN_SCOPE then finds the buffer in the scope's cache (no
+upload) or puts it once. A call with no scope, a member that reads no scope, a view below the floor, a device-home or
+strided view: nothing changes.
 
-THE STAMP (why the old pin is replaced by a content check). The old cache held a reference to the caller's array, so
-its address could not be reused while the entry lived. A C caller lends memory for one call only, and an adapter's
-temporaries (or the core's own cast buffers) are freed and their addresses reused: a later buffer at the same address
-and length would have hit the old device copy. So every offered buffer is STAMPED (`resident_stamp`: a 64-bit
-position-dependent mix of its 4-byte words, chunks across the host's cores, a fixed chunk size so the stamp never
-depends on the core count) and the stamp is kept per (thread scope, address). A buffer whose length or stamp differs
-from the one recorded for its address has every device copy put from that address dropped first
-(`arena_scope_release_address`), so the member uploads the new words. Same words: the device copy holds exactly
-those words, so the answer is the same bits with and without the scope (verify lanes identity.resident-scope.*,
-`same_as` their scope-less twins). Cost: one parallel read of each offered buffer per public call, paid only inside
-an open scope (a host memory read, cheaper than the bus copy it replaces), and one atomic load per public call
-outside every scope (`arena_scopes_live`). Nothing is added inside a member's loop.
+THE IDENTITY RULE (the old block's contract, restated for memory a caller lends per call). The old cache held a
+reference to the caller's array, so its address could not be reused while the entry lived, and "inside `resident()`
+the caller promises not to write into a buffer it has already handed to a binding". A C caller lends memory for one
+call, so the scope keys each offered buffer by its address and length, and the caller declares, by opening the
+scope, that a buffer it hands inside the scope keeps its words, and stays allocated, until the close (the Python
+package keeps a reference to every array argument of the block, as the old block did:
+python_capi/mojolearn_capi/_runtime.py `resident`). A CONSTANT-TIME GUARD backs that promise: each buffer the caller
+lent is stamped from a fixed sample of its words (`resident_sample_stamp`: its first and last RESIDENT_EDGE words and
+RESIDENT_SAMPLES words at fixed scattered positions, about 80 reads, independent of the buffer's length), and a
+buffer whose length or sample changed since the scope last saw its address has every device copy put from that
+address dropped first (`arena_scope_release_address`), so the member uploads the new words. A change that the sample
+does not see is the caller's breach of the promise, as before. A buffer the CORE made for this call (a cast, an
+as-given copy, the label codes, a densified sparse X: the door names them, `held`) lives only for the call, and its
+address is reused by the next call's copy, so no caller promise covers it: it is stamped WHOLE (`resident_stamp`, one
+parallel read, bounded by the cast that just wrote it). So are a function's and a metric program's inputs
+(`resident_scope_block`, `resident_metric_slots`), which may be the entry's own converted copies or temporaries: their
+operation reads every word anyway. Same words: the device copy holds exactly those words, so the answer is the same
+bits with and without the scope (verify lanes identity.resident-scope.*, `same_as` their scope-less twins).
 
-Serial by nature: the table is a handful of threads' rows behind one lock word; the stamp splits across the cores.
+COST. Outside every caller-held scope of the process: one named-slot probe (lock-free) and one atomic load per public
+call (`resident_active`). Inside a scope: one pthread_getspecific, one short lock to read the floor, and per offered
+buffer the sample stamp (constant) or the whole stamp (a core copy, a function's or a metric's input) and one short
+lock for its dictionary row. Nothing is added inside a member's loop.
+
+Serial by nature: the table is a handful of scopes' rows behind one lock word; the whole stamp splits across the cores.
 """
+from std.atomic import Atomic, Ordering
 from std.collections import Dict
-from std.ffi import external_call
+from std.ffi import c_int, external_call
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.arena_cache_run import (
-    arena_scope_new, arena_scope_close, arena_scope_finalize, arena_scope_floor, arena_scopes_live,
-    arena_scope_release_address, arena_scope_stats, ArenaCacheCounts,
+    arena_scope_new, arena_scope_close, arena_scope_finalize, arena_scope_release_address, arena_scope_stats,
+    arena_scope_store_put, ArenaCacheCounts, ARENA_PREFIX_X_PREP,
 )
+from core.entry_table import EntryRef
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_SCOPE_NONE, MEMBER_F32, MEMBER_I32
 from core.host_parallel import host_parallelize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.native_descriptor_abi import NativeDescriptorCall
+from core.native_descriptor_call import native_descriptor_call
+from core.store_entry_table import xp_store_ref
+from core.xmetrics_descriptor_schema import MP_MODE, MP_VENDOR
 
 #: The old block's floor (bindings/mojolearn/_arena_io.py RESIDENT_MIN_WORDS): a buffer below this many 4-byte words
 #: is not kept resident (one synchronized put pays only on a big buffer).
@@ -61,73 +83,121 @@ comptime RESIDENT_MIN_WORDS = 1 << 16
 #: The pin token a C caller's offered buffer carries (opaque to every cache: core/arena_state.mojo; the
 #: search's own scope lends the same word, ensemble/ensemble_member.mojo `_SEARCH_LENT_PIN`).
 comptime RESIDENT_LENT_PIN = 1
-#: 4-byte words per stamp chunk: a FIXED split (the stamp of a buffer never depends on the host's core count).
+#: 4-byte words per whole-stamp chunk: a FIXED split (the stamp of a buffer never depends on the host's core count).
 comptime RESIDENT_STAMP_CHUNK = 1 << 18
+#: THE SAMPLE STAMP: the words read at each end of a buffer, and the scattered words read between them
+comptime RESIDENT_EDGE = 8
+comptime RESIDENT_SAMPLES = 64
+#: the table's words: the count of open caller-held scopes in the process, then the threads' pthread key plus one
+comptime _LIVE_AT = 0
+comptime _KEY_AT = 1
 
 
 @fieldwise_init
-struct _ThreadScope(Copyable, Movable):
-    """One thread's open scope: its `pthread_self` word, the scope's handle word, the nesting depth, and the stamp
-    and length (4-byte words) last recorded for each host address offered in it."""
-    var thread: Int
+struct _ScopeRow(Copyable, Movable):
+    """One open caller-held scope: its handle word, the nesting depth, its floor (4-byte words), and the stamp last
+    recorded for each host address offered in it."""
     var scope: Int
     var depth: Int
-    var stamps: Dict[Int, UInt64]
-    var lengths: Dict[Int, Int]
+    var floor: Int
+    var seen: Dict[Int, UInt64]
 
 
 struct _ResidentThreads(Defaultable, Movable):
-    """The open scopes of every thread (at most one row per thread) and the slot's lock word."""
+    """The open caller-held scopes of the process (one row per scope, at most one scope per thread), the slot's lock
+    word, and the live count and pthread key words (atomic)."""
     var lock: List[Int64]
-    var rows: List[_ThreadScope]
+    var words: List[Int64]
+    var rows: List[_ScopeRow]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
         self.lock = List[Int64](length=1, fill=Int64(0))
-        self.rows = List[_ThreadScope]()
+        self.words = List[Int64](length=2, fill=Int64(0))
+        self.rows = List[_ScopeRow]()
 
 
-comptime _RESIDENT_THREADS = SharedSlot[_ResidentThreads, "MojolearnResidentThreadsV1", 1]
+# V2 (doors-device-audit): the thread rows became scope rows and the key / live words were added
+comptime _RESIDENT_THREADS = SharedSlot[_ResidentThreads, "MojolearnResidentThreadsV2", 2]
+comptime _Words = MutPointer[Int64, MutUntrackedOrigin]
 
 
-def _thread_word() -> Int:
-    return Int(external_call["pthread_self", UInt]())
+def _lock_word(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> _Words:
+    return _Words(unsafe_from_address=Int(slot[].lock.unsafe_ptr()))
 
 
-def _lock_word(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> MutPointer[Int64, MutUntrackedOrigin]:
-    return rebind[MutPointer[Int64, MutUntrackedOrigin]](slot[].lock.unsafe_ptr())
+def _table_words(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> _Words:
+    return _Words(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
 
 
-def _row_of(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin], thread: Int) -> Int:
-    """The row of `thread`, or -1 (the lock held by the caller)."""
-    for i in range(len(slot[].rows)):  # small-loop(the threads with an open scope: a handful)
-        if slot[].rows[i].thread == thread:
+def _row_of(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin], scope: Int) -> Int:
+    """The row of `scope`, or -1 (the lock held by the caller)."""
+    for i in range(len(slot[].rows)):  # small-loop(the open caller-held scopes: one per thread that opened one)
+        if slot[].rows[i].scope == scope:
             return i
     return -1
+
+
+def _thread_key(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> Int:
+    """The threads' pthread key, created at the first open of the process (a racing creator that loses deletes its
+    own key; core/device_work_lock.mojo `_guest_key`); -1 when none could be made."""
+    var words = _table_words(slot)
+    var key = Atomic.load[ordering=Ordering.ACQUIRE](words + _KEY_AT)
+    if key != 0:
+        return Int(key - 1)
+    var made = List[Int64](length=1, fill=Int64(0))
+    if external_call["pthread_key_create", c_int](Int(made.unsafe_ptr()), 0) != 0:
+        return -1
+    var mine = Int64(made[0]) + 1
+    var expected = Int64(0)
+    if Atomic.compare_exchange[
+        success_ordering=Ordering.SEQUENTIAL,
+        failure_ordering=Ordering.ACQUIRE,
+    ](words + _KEY_AT, expected, mine):
+        return Int(mine - 1)
+    _ = external_call["pthread_key_delete", c_int](Int(mine - 1))
+    return Int(expected - 1)
+
+
+def _thread_scope(slot: UnsafePointer[_ResidentThreads, MutUntrackedOrigin]) -> Int:
+    """The calling thread's open scope (its key's value minus one), MEMBER_SCOPE_NONE without one."""
+    var key = Atomic.load[ordering=Ordering.ACQUIRE](_table_words(slot) + _KEY_AT)
+    if key == 0:
+        return MEMBER_SCOPE_NONE
+    var mark = external_call["pthread_getspecific", Int](Int(key - 1))
+    if mark == 0:
+        return MEMBER_SCOPE_NONE
+    return mark - 1
 
 
 def resident_open(min_words: Int) raises -> Int:
     """Open a resident scope on the calling thread (or nest in its open one) and answer the scope's handle word.
     `min_words`: the floor in 4-byte words (RESIDENT_MIN_WORDS when the caller gives the default); a buffer below it
-    is never kept. Once per block."""
+    is never kept. By opening it the caller declares that every buffer it hands a call inside the scope keeps its
+    words and stays allocated until the close (module note, THE IDENTITY RULE). Once per block."""
     if min_words < 0:
         raise Error("ValueError: resident_open(): min_words is a count of 4-byte words, 0 or more, got "
             + String(min_words))
-    var me = _thread_word()
     var slot = _RESIDENT_THREADS.get_or_create_ptr()
+    var key = _thread_key(slot)
+    if key < 0:
+        raise Error("RuntimeError: resident_open(): the system gave no thread key for the scope")
     var word = _lock_word(slot)
-    shared_slot_lock(word)
-    var at = _row_of(slot, me)
-    if at >= 0:
-        slot[].rows[at].depth += 1
-        var nested = slot[].rows[at].scope
+    var open = _thread_scope(slot)
+    if open != MEMBER_SCOPE_NONE:
+        shared_slot_lock(word)
+        var at = _row_of(slot, open)
+        if at >= 0:
+            slot[].rows[at].depth += 1
         shared_slot_unlock(word)
-        return nested
-    shared_slot_unlock(word)
+        if at >= 0:
+            return open
     var scope = arena_scope_new(min_words)
     shared_slot_lock(word)
-    slot[].rows.append(_ThreadScope(me, scope, 1, Dict[Int, UInt64](), Dict[Int, Int]()))
+    slot[].rows.append(_ScopeRow(scope, 1, min_words, Dict[Int, UInt64]()))
     shared_slot_unlock(word)
+    _ = Atomic[Int64].fetch_add(_table_words(slot) + _LIVE_AT, Int64(1))  # before the thread's mark is visible
+    _ = external_call["pthread_setspecific", c_int](key, scope + 1)
     return scope
 
 
@@ -135,12 +205,13 @@ def resident_close(scope: Int) raises:
     """End one level of the calling thread's scope `scope`; the outermost level frees every device copy the scope
     kept and the scope's state. Refused in words for a handle that is not this thread's open scope. Once per
     block."""
-    var me = _thread_word()
     var slot = _RESIDENT_THREADS.get_or_create_ptr()
     var word = _lock_word(slot)
+    var at = -1
     shared_slot_lock(word)
-    var at = _row_of(slot, me)
-    if at < 0 or slot[].rows[at].scope != scope:
+    if _thread_scope(slot) == scope and scope != MEMBER_SCOPE_NONE:
+        at = _row_of(slot, scope)
+    if at < 0:
         shared_slot_unlock(word)
         raise Error("ValueError: resident_close(): " + String(scope) + " is not the resident scope this thread "
             + "opened (a scope is closed on the thread that opened it, once per resident_open)")
@@ -150,6 +221,8 @@ def resident_close(scope: Int) raises:
         return
     _ = slot[].rows.pop(at)
     shared_slot_unlock(word)
+    _ = external_call["pthread_setspecific", c_int](_thread_key(slot), 0)
+    _ = Atomic[Int64].fetch_add(_table_words(slot) + _LIVE_AT, Int64(-1))
     var failure = String("")
     try:
         var closed = arena_scope_close(scope)
@@ -162,21 +235,27 @@ def resident_close(scope: Int) raises:
 
 
 def resident_active() -> Int:
-    """The calling thread's open scope, MEMBER_SCOPE_NONE without one. Outside every scope of the process: one
-    atomic load (`arena_scopes_live`). Never raises."""
+    """The calling thread's open scope, MEMBER_SCOPE_NONE without one. Outside every caller-held scope of the
+    process: one named-slot probe and one atomic load; inside one, one pthread_getspecific more. No lock. Never
+    raises."""
     try:
-        if not arena_scopes_live():
-            return MEMBER_SCOPE_NONE
-        var me = _thread_word()
         var slot = _RESIDENT_THREADS.get_or_create_ptr()
-        var word = _lock_word(slot)
-        shared_slot_lock(word)
-        var at = _row_of(slot, me)
-        var scope = slot[].rows[at].scope if at >= 0 else MEMBER_SCOPE_NONE
-        shared_slot_unlock(word)
-        return scope
+        if Atomic.load[ordering=Ordering.ACQUIRE](_table_words(slot) + _LIVE_AT) == 0:
+            return MEMBER_SCOPE_NONE
+        return _thread_scope(slot)
     except:
         return MEMBER_SCOPE_NONE
+
+
+def _floor_of(scope: Int) raises -> Int:
+    """The floor of open scope `scope` (one short lock); -1 when it is not open."""
+    var slot = _RESIDENT_THREADS.get_or_create_ptr()
+    var word = _lock_word(slot)
+    shared_slot_lock(word)
+    var at = _row_of(slot, scope)
+    var floor = slot[].rows[at].floor if at >= 0 else -1
+    shared_slot_unlock(word)
+    return floor
 
 
 @always_inline
@@ -187,21 +266,21 @@ def _mix(h: UInt64, w: UInt64) -> UInt64:
 
 
 def resident_stamp(address: Int, words: Int) -> UInt64:
-    """THE STAMP of `words` 4-byte host words at `address`: each fixed chunk mixed in order on its own task, the
-    chunks' stamps mixed in chunk order. Equal words give an equal stamp on every host and core count."""
+    """THE WHOLE STAMP of `words` 4-byte host words at `address`: each fixed chunk mixed in order on its own task,
+    the chunks' stamps mixed in chunk order. Equal words give an equal stamp on every host and core count."""
     var chunks = (words + RESIDENT_STAMP_CHUNK - 1) // RESIDENT_STAMP_CHUNK
     if chunks <= 0:
         return UInt64(0)
     var parts = List[UInt64](length=chunks, fill=UInt64(0))
-    var pp = parts.unsafe_ptr()
+    var pp = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(parts.unsafe_ptr()))
+    var src = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)
 
-    def one(c: Int) {imm address, imm words, imm pp}:
-        var p = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)
+    def one(c: Int) {imm src, imm words, imm pp}:
         var lo = c * RESIDENT_STAMP_CHUNK
         var hi = min(lo + RESIDENT_STAMP_CHUNK, words)
         var h = UInt64(0x2545F4914F6CDD1D) ^ UInt64(c)
         for i in range(lo, hi):  # one chunk's words: this task's share of the stamp
-            h = _mix(h, UInt64(p[i]))
+            h = _mix(h, UInt64(src[i]))
         pp[c] = h
 
     host_parallelize(one, chunks, words)
@@ -212,32 +291,46 @@ def resident_stamp(address: Int, words: Int) -> UInt64:
     return stamp
 
 
-def _settled(scope: Int, view: MemberMatrix, floor: Int) raises -> Bool:
-    """Whether `view` (dense, 4-byte elements, on the host) may be offered in `scope`: at or above the floor, its
-    stamp recorded, and every device copy of its address dropped first when the words there changed since the last
-    offer (THE STAMP). Once per offered buffer per public call."""
-    var words = view.rows * view.cols
-    if words < max(floor, 1) or view.data == 0:
+def resident_sample_stamp(address: Int, words: Int) -> UInt64:
+    """THE SAMPLE STAMP of `words` >= 1 4-byte host words at `address` (module note, THE IDENTITY RULE): the first and
+    last RESIDENT_EDGE words and RESIDENT_SAMPLES words at fixed scattered positions (a multiplicative walk, so a
+    row-major buffer's samples fall on many columns), each mixed with its position, and the length. About 80 reads
+    whatever the length: the guard behind the caller's promise, not a proof of equal words."""
+    var src = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=address)
+    var h = _mix(UInt64(0x9E6C63D0676A9A99), UInt64(words))
+    var edge = min(RESIDENT_EDGE, words)
+    for i in range(edge):  # small-loop(the first RESIDENT_EDGE words)
+        h = _mix(h, UInt64(src[i]))
+    for i in range(words - edge, words):  # small-loop(the last RESIDENT_EDGE words)
+        h = _mix(h, UInt64(src[i]))
+    for k in range(RESIDENT_SAMPLES):  # small-loop(the fixed scattered samples)
+        var at = Int((UInt64(k + 1) * UInt64(0x9E3779B97F4A7C15)) % UInt64(words))
+        h = _mix(h, UInt64(src[at]) ^ (UInt64(at) << UInt64(32)))
+    return h
+
+
+def _settled(scope: Int, address: Int, words: Int, whole: Bool, floor: Int) raises -> Bool:
+    """Whether the `words` 4-byte host words at `address` may be kept in `scope`: at or above the floor, its stamp
+    recorded (whole: `resident_stamp`; else the constant-time `resident_sample_stamp`), and every device copy of its
+    address dropped first when the stamp or the length there changed since the last offer (module note). Once per
+    offered buffer per public call."""
+    if words < max(floor, 1) or address == 0:
         return False
-    var stamp = resident_stamp(view.data, words)
-    var me = _thread_word()
+    var stamp = resident_stamp(address, words) if whole else resident_sample_stamp(address, words)
     var slot = _RESIDENT_THREADS.get_or_create_ptr()
     var word = _lock_word(slot)
     shared_slot_lock(word)
-    var at = _row_of(slot, me)
-    if at < 0 or slot[].rows[at].scope != scope:
+    var at = _row_of(slot, scope)
+    if at < 0:
         shared_slot_unlock(word)
         return False
     var stale = False
-    if view.data in slot[].rows[at].stamps:
-        var known = slot[].rows[at].stamps.get(view.data, UInt64(0))
-        var length = slot[].rows[at].lengths.get(view.data, -1)
-        stale = known != stamp or length != words
-    slot[].rows[at].stamps[view.data] = stamp
-    slot[].rows[at].lengths[view.data] = words
+    if address in slot[].rows[at].seen:
+        stale = slot[].rows[at].seen[address] != stamp
+    slot[].rows[at].seen[address] = stamp
     shared_slot_unlock(word)
     if stale:
-        var dropped = arena_scope_release_address(scope, view.data)
+        var dropped = arena_scope_release_address(scope, address)
         if dropped.failure.byte_length() > 0:
             raise Error("RuntimeError: mojolearn core: the resident scope could not drop the device copy of a buffer "
                 + "whose words changed: " + dropped.failure)
@@ -256,30 +349,48 @@ def resident_withdraw(mut call: MemberCall):
     call.weights_pin_kept = 0
 
 
-def resident_offer(mut call: MemberCall, inputs_yw: Bool) raises -> Bool:
-    """THE OFFER (module note): with an open scope on the calling thread, the call's X, y and weights that a member
+def resident_offer_scope(call: MemberCall) -> Int:
+    """The scope a public member call may be offered to (THE OFFER), MEMBER_SCOPE_NONE when nothing is offered: the
+    CPU column (compile time), a call that already carries a scope (a search's own, a META's unit), or a thread with
+    no caller-held scope (one named-slot probe and one atomic load outside every such scope). The door builds its
+    `held` list only when this answers a scope."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return MEMBER_SCOPE_NONE
+    if call.scope != MEMBER_SCOPE_NONE:
+        return MEMBER_SCOPE_NONE
+    return resident_active()
+
+
+def _held_here(address: Int, held: List[Int]) -> Bool:
+    for i in range(len(held)):  # small-loop(the door's own buffers of this call: a handful)
+        if held[i] != 0 and held[i] == address:
+            return True
+    return False
+
+
+def resident_offer(mut call: MemberCall, scope: Int, inputs_yw: Bool, held: List[Int]) raises -> Bool:
+    """THE OFFER (module note) in `scope` (`resident_offer_scope`'s answer): the call's X, y and weights that a member
     may keep resident get the scope and the lent token (y and weights only when `inputs_yw`: they are the caller's
     inputs, not a second output the member writes); True when something was offered (the caller then calls
-    `resident_withdraw` after the member's call). A call that already carries a scope (a search's own, a META's
-    unit) is left as it is. Outside every scope: one atomic load. The CPU column keeps nothing resident (its members
-    read the host words in place, as the old block's host bindings did): compile-time nothing there."""
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return False
-    if call.scope != MEMBER_SCOPE_NONE:
-        return False
-    var scope = resident_active()
+    `resident_withdraw` after the member's call). `held`: the addresses of the buffers the door made for this call (a
+    view at one of them is stamped whole; any other is the caller's and gets the constant-time sample)."""
     if scope == MEMBER_SCOPE_NONE:
         return False
-    var floor = arena_scope_floor(scope)
+    var floor = _floor_of(scope)
+    if floor < 0:
+        return False
     var offered = False
-    if call.x.dense_host(MEMBER_F32) and _settled(scope, call.x, floor):
+    if call.x.dense_host(MEMBER_F32) and _settled(scope, call.x.data, call.x.rows * call.x.cols,
+                                                    _held_here(call.x.data, held), floor):
         call.pin = RESIDENT_LENT_PIN
         offered = True
     if inputs_yw and (call.y.dense_host(MEMBER_F32) or call.y.dense_host(MEMBER_I32)) and _settled(
-            scope, call.y, floor):
+            scope, call.y.data, call.y.rows * call.y.cols, _held_here(call.y.data, held), floor):
         call.y_pin = RESIDENT_LENT_PIN
         offered = True
-    if inputs_yw and call.weights.dense_host(MEMBER_F32) and _settled(scope, call.weights, floor):
+    if inputs_yw and call.weights.dense_host(MEMBER_F32) and _settled(
+            scope, call.weights.data, call.weights.rows * call.weights.cols, _held_here(call.weights.data, held),
+            floor):
         call.weights_pin = RESIDENT_LENT_PIN
         offered = True
     if offered:
@@ -289,21 +400,76 @@ def resident_offer(mut call: MemberCall, inputs_yw: Bool) raises -> Bool:
 
 def resident_scope_block(address: Int, words: Int, mut block: List[Int]) raises -> Int:
     """A function input's SCOPE BLOCK (core/scope_store_slot.mojo: scope, pin, kept) for the calling thread's open
-    scope, written into `block` (three words) when the input may be kept resident (THE STAMP as for a member's
-    input): its address, else 0 (no scope, below the floor). The caller keeps `block` alive through the operation
-    that reads it. The CPU column: always 0 (compile time)."""
+    scope, written into `block` (three words) when the input may be kept resident (stamped WHOLE: a function's input
+    may be its entry's converted copy; module note): its address, else 0 (no scope, below the floor). The caller
+    keeps `block` alive through the operation that reads it. The CPU column: always 0 (compile time)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return 0
     var scope = resident_active()
     if scope == MEMBER_SCOPE_NONE or address == 0:
         return 0
-    var view = MemberMatrix(address, words, 1, MEMBER_F32)
-    if not _settled(scope, view, arena_scope_floor(scope)):
+    if not _settled(scope, address, words, True, _floor_of(scope)):
         return 0
     block = List[Int](length=3, fill=0)
     block[0] = scope
     block[1] = RESIDENT_LENT_PIN
     return Int(block.unsafe_ptr())
+
+
+def _metric_store_refusal(mode: Int, vendor: Int, cause: String) -> String:
+    # the words of metrics/metric_store_refusal.mojo `metric_store_refusal("x_metrics", ...)` (the old door's
+    # bindings/x_metrics_resident_door.mojo `metric_store_ref`), written here so the core imports no family unit
+    return ("RuntimeError: x_metrics: the " + ("identical" if mode == 1 else "fast") + " GPU image (vendor "
+            + String(vendor) + ") keeps device-resident inputs in the x_prep store, but the base binding of the "
+            + "same tier and vendor is not connected or does not match (" + cause + "); install mojolearn "
+            + "binaries of one build")
+
+
+def resident_metric_slots(program: NativeDescriptorCall, addresses_at: Int, sizes_at: Int,
+                          count: Int) raises -> List[Int]:
+    """THE METRIC PROGRAMS' RESIDENT INPUTS (doors-device-audit, part B: the old door's metric slot rule,
+    bindings/arena_prog_native_door.mojo `metric_inputs_unpack` and bindings/metrics_slot_door.mojo at e8b04101e1^):
+    inside the calling thread's caller-held scope, each of the program's `count` buffer inputs (`addresses_at` /
+    `sizes_at`: 4-byte words) at or above the floor is the slot of the x_prep store of the program image's tier and
+    vendor that holds its words (found in the scope's "x_prep" cache, or put once), stamped WHOLE (an entry's input may
+    be its own converted copy or temporary); -1 for an input kept on the host. Empty (no allocation) outside a scope,
+    on the CPU column (compile time) and when no input was kept: the run then reads every input from the host as
+    before. A GPU image whose store cannot be reached is refused in the old words (`metric_store_refusal`), never sent
+    to the host route. Once per program run (core/arena_prog_run.mojo `metric_slots_run_words`, the one body every
+    metric, score and fold score runs through)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return List[Int]()
+    var scope = resident_active()
+    if scope == MEMBER_SCOPE_NONE or count <= 0:
+        return List[Int]()
+    var floor = _floor_of(scope)
+    if floor < 0:
+        return List[Int]()
+    var addresses = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=addresses_at)
+    var sizes = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=sizes_at)
+    var slots = List[Int]()
+    var store = Optional[EntryRef]()
+    for i in range(count):  # driver-loop: over the program's buffer inputs (a handful)
+        if sizes[i] < max(floor, 1) or addresses[i] == 0:
+            continue
+        if not store:
+            # the store of the program image's tier and vendor (two entry calls and the table read), once per run
+            var mode = native_descriptor_call(program, MP_MODE, [], [], [])
+            var vendor = native_descriptor_call(program, MP_VENDOR, [], [], [])
+            try:
+                store = Optional[EntryRef](xp_store_ref(mode, vendor))
+            except error:
+                raise Error(_metric_store_refusal(mode, vendor, String(error)))
+        if not _settled(scope, addresses[i], sizes[i], True, floor):
+            continue
+        var put = arena_scope_store_put(scope, store.value(), ARENA_PREFIX_X_PREP, addresses[i], sizes[i],
+                                        RESIDENT_LENT_PIN)
+        if put.store_id < 0:
+            continue
+        if len(slots) == 0:
+            slots = List[Int](length=count, fill=-1)
+        slots[i] = put.store_id
+    return slots^
 
 
 def resident_stats(scope_given: Int) raises -> List[ArenaCacheCounts]:

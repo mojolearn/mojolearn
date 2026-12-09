@@ -137,6 +137,8 @@ from core.verify_batch_shards import batch_source_light_write
 # lane core-asks: a fit from a BatchSource of the lane fixture's rows (VerifyLane.source_batch)
 from core.verify_batch_shards import batch_source_rows_write
 from core.resident_scope import resident_open, resident_close  # lane doors-device (P1): a resident lane's scope
+from core.resident_scope import resident_stats  # doors-device-audit: the resident lane ran inside its scope
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST  # doors-device-audit: the CPU column keeps nothing
 from core.member_schema_types import SCHEMA_VALUE_BOOL
 from core.member_host_door import member_host_call
 from core.member_state_ops import member_state_outputs
@@ -3423,6 +3425,17 @@ def _lane_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
     var digest = String("")
     try:
         digest = _lane_digest_run(lane, tamper, made)
+        # doors-device-audit: the lane must really have run INSIDE its scope on a GPU column (some input put or
+        # found in it), else its same_as pair would compare two scope-less runs and pass whatever the scope does.
+        # The CPU column keeps nothing resident by design (core/resident_scope.mojo `resident_offer_scope`)
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var counts = resident_stats(scope)
+            var used = 0
+            for i in range(len(counts)):  # small-loop(the scope's caches: one per family and mode)
+                used += counts[i].uploads + counts[i].hits
+            if used == 0:
+                raise Error("RuntimeError: " + _WORDS + "the resident lane kept no input in its scope (no upload or "
+                    + "hit): its calls ran outside the scope, so its same_as pair proves nothing")
     except error:
         try:
             resident_close(scope)

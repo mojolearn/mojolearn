@@ -1126,6 +1126,12 @@ def _array_in(obj, accept, ndims, arg, integer_to=False):
     accepted dtype, native order, C or Fortran order, a rank of `ndims`), else its strided descriptor (ABI 14: the
     core converts once, refuses a rank in its words). `integer_to` is kept for the callers' signature: the core
     decides every conversion now."""
+    # glue (doors-device-audit): inside `with resident():` every array argument of the block is kept referenced until
+    # the block ends (the old block's pin), so its address is never reused for other words while the scope may hold a
+    # device copy of it; one thread-local read per array argument outside a block
+    pins = getattr(_RESIDENT_LOCAL, "pins", None)
+    if pins is not None:
+        pins.append(obj)
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         found = _interface_in(obj, ai, accept, ndims, arg)
@@ -1950,9 +1956,10 @@ _ARRAY_DTYPES = {"float32": "<f4", "float64": "<f8", "float16": "<f2", "int32": 
 
 class resident:
     """``with mojolearn.resident():`` keeps the large inputs (X, y, sample weights) of this thread's GPU calls on
-    the device for the block: each input buffer is uploaded once and read there by every later call of the block;
-    a buffer whose contents changed is uploaded again, so results are the same with and without the block. Nested
-    blocks share the outermost one. On the CPU library it keeps nothing.
+    the device for the block: each input array is uploaded once and read there by every later call of the block.
+    Do not write into an array you have already passed inside the block (as with the earlier package's block);
+    every array passed in the block is kept referenced until the block ends. Nested blocks share the outermost one.
+    On the CPU library it keeps nothing.
 
     Parameters
     ----------
@@ -1961,29 +1968,44 @@ class resident:
     """
 
     # glue (lane doors-device, P1): the core's resident_open / resident_close / resident_stats
-    # (core/resident_scope.mojo), the old package's `mojolearn._arena_io.resident` as a Python context manager
-    __slots__ = ("min_words", "_scope")
+    # (core/resident_scope.mojo), the old package's `mojolearn._arena_io.resident` as a Python context manager.
+    # doors-device-audit: the outermost block of a thread holds the references of every array argument of the block
+    # (`_array_in`: the old block's pin, core/resident_scope.mojo THE IDENTITY RULE) and drops them after the close
+    __slots__ = ("min_words", "_scope", "_outer")
 
     def __init__(self, min_words=65536):
         self.min_words = min_words
         self._scope = None
+        self._outer = False
 
     def __enter__(self):
         from ._generated_functions import resident_open
         self._scope = resident_open(self.min_words)
+        if getattr(_RESIDENT_LOCAL, "pins", None) is None:
+            _RESIDENT_LOCAL.pins = []
+            self._outer = True
         return self
 
     def __exit__(self, *exc):
         from ._generated_functions import resident_close
         scope, self._scope = self._scope, None
-        if scope is not None:
-            resident_close(scope)
+        try:
+            if scope is not None:
+                resident_close(scope)
+        finally:
+            if self._outer:
+                self._outer = False
+                _RESIDENT_LOCAL.pins = None
         return False
 
     def stats(self):
         """{family: [uploads, hits]} of this block's scope (or of this thread's open scope), or None."""
         from ._generated_functions import resident_stats
         return resident_stats(-1 if self._scope is None else self._scope)
+
+
+#: the calling thread's `resident()` pins (a list while the thread's outermost block is open, else unset / None)
+_RESIDENT_LOCAL = threading.local()
 
 
 def _array_reduce(a, what):

@@ -14,6 +14,9 @@ reductions), in a process with no adapter. Each test names its fail-proof edit.
     test_stamp              equal words stamp equal (also past one chunk); one changed word, or another length,
                             stamps differently.
                             Fail-proof: drop the position mix (h ^ w only) or the length seed of `resident_stamp`.
+    test_sample_stamp       the caller's buffers' constant-time guard: equal words equal; a changed first or last word,
+                            or another length, differs (doors-device-audit).
+                            Fail-proof: drop the edge reads of `resident_sample_stamp`.
     test_scope_thread       resident_open nests on its thread (the same handle), resident_close of another handle is
                             refused in words, the outermost close ends it (resident_active: none again).
                             Fail-proof: drop the depth count of `resident_close`.
@@ -26,7 +29,7 @@ from core.array_reduce import (
     array_reduce_json, ARRAY_REDUCE_MIN, ARRAY_REDUCE_MAX, ARRAY_REDUCE_SUM, ARRAY_REDUCE_ARGMAX, ARRAY_REDUCE_CHUNK,
 )
 from core.member_schema_text import schema_float_repr
-from core.resident_scope import resident_open, resident_close, resident_active, resident_stamp
+from core.resident_scope import resident_open, resident_close, resident_active, resident_stamp, resident_sample_stamp
 
 
 def _reduce(address: Int, dtype: Int, n: Int, what: Int) raises -> String:
@@ -102,6 +105,31 @@ def test_stamp() raises:
     var c: List[Float32] = [1.0, 2.0, 3.0]
     var d: List[Float32] = [2.0, 1.0, 3.0]
     require(resident_stamp(Int(c.unsafe_ptr()), 3) != resident_stamp(Int(d.unsafe_ptr()), 3), "positions count")
+    _ = len(a)
+    _ = len(b)
+    _ = len(c)
+    _ = len(d)
+
+
+def test_sample_stamp() raises:
+    """doors-device-audit: the constant-time guard of a caller's buffer (core/resident_scope.mojo THE IDENTITY RULE):
+    equal words stamp equal; a changed first or last word, or another length, stamps differently; a buffer shorter
+    than the edges is read whole. Fail-proof: drop the edge reads or the length seed of `resident_sample_stamp`."""
+    var n = 5 * (1 << 16) + 3
+    var a = List[Float32](length=n, fill=Float32(0.5))
+    var b = List[Float32](length=n, fill=Float32(0.5))
+    var sa = resident_sample_stamp(Int(a.unsafe_ptr()), n)
+    require(sa == resident_sample_stamp(Int(b.unsafe_ptr()), n), "equal words sample equal")
+    b[0] = Float32(0.25)
+    require(sa != resident_sample_stamp(Int(b.unsafe_ptr()), n), "a changed first word changes the sample")
+    b[0] = Float32(0.5)
+    b[n - 1] = Float32(0.25)
+    require(sa != resident_sample_stamp(Int(b.unsafe_ptr()), n), "a changed last word changes the sample")
+    require(sa != resident_sample_stamp(Int(a.unsafe_ptr()), n - 1), "another length changes the sample")
+    var c: List[Float32] = [1.0, 2.0, 3.0]
+    var d: List[Float32] = [1.0, 2.5, 3.0]
+    require(resident_sample_stamp(Int(c.unsafe_ptr()), 3) != resident_sample_stamp(Int(d.unsafe_ptr()), 3),
+        "a short buffer is read whole")
     _ = len(a)
     _ = len(b)
     _ = len(c)
