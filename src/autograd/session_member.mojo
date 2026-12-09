@@ -750,7 +750,14 @@ def _open_session(record: Bool) raises -> Int:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return ops_session_open[HostExec, OPS_HOST](HostExec(), record)
     else:
-        return ops_session_open[DeviceExec, OPS_DEVICE](DeviceExec(), record)
+        var sid = ops_session_open[DeviceExec, OPS_DEVICE](DeviceExec(), record)
+        # A public Session's device executor is on the sequence context, not the x_cnn one: its CNN block ops drain
+        # the session queue before each x_cnn entry (autograd/block_step_ops.mojo BlockStepScratch.cnn_other_queue).
+        # The deleted door set it at every Session open (old bindings/autograd_session_lifetime_pyapi_pack.mojo:16-21,
+        # lane r17-session-cnn's fix of the cross-column conv race); no successor did (lane deleted-doors-audit).
+        # Once per session open; nothing on a host session reads it.
+        ops_session[DeviceExec, OPS_DEVICE](sid)[].steps.cnn_other_queue = True
+        return sid
 
 
 def _uname_field(buf: List[UInt8], first: Int, width: Int) -> String:
