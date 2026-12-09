@@ -755,6 +755,9 @@ struct FunctionPlan(Movable):
     # some output's dtype follows an input ("dtype_follows", lane wire6); once per plan (lane care-spine: was a scan of
     # the outputs per call)
     var dtype_follows: Bool
+    # lane core-audit: a `per_key` function's item prefix "<array>." built once here (was a String built per call by
+    # `function_per_key_given`); "" for every other function
+    var per_key_prefix: String
 
     def __init__(out self, id: Int, var params: SchemaEstimator, var layout: FunctionLayout, var route: FunctionRoute):
         self.id = id
@@ -768,6 +771,7 @@ struct FunctionPlan(Movable):
         self.process_lock = 0
         self.labels_arrays = False
         self.dtype_follows = False
+        self.per_key_prefix = String("")
         self.device_param = -1
         # audit P3-F0-AUDIT: the stages any param is checked at (bits 1 << SCHEMA_STAGE_*), so a call runs the
         # reader only at those (each `schema_check_at` re-matches every key and copies every value), and the param
@@ -1056,6 +1060,8 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
         plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
     # THE PROCESS LOCK (lane lock-core's design; core/process_lock.mojo): resolved here, once per function per process
     plan.process_lock = process_lock_at()
+    if plan.layout.per_key >= 0:
+        plan.per_key_prefix = plan.layout.arrays[plan.layout.per_key].name + "."  # (lane core-audit: once per plan)
     return plan^
 
 
@@ -2060,9 +2066,8 @@ def _function_call_one(plan: FunctionPlan, keys: List[String], values: List[Sche
 def function_per_key_given(plan: FunctionPlan, array_keys: List[String]) -> Bool:
     """Some array key of the call is "<array>.<key>" of the function's `per_key` array: a DICT of arrays given for it
     (lane thin5-core, D3). The caller tests `per_key >= 0` first. A pass over the call's few array keys."""
-    var prefix = plan.layout.arrays[plan.layout.per_key].name + "."
     for i in range(len(array_keys)):  # small-loop(the call's array keys)
-        if array_keys[i].startswith(prefix):
+        if array_keys[i].startswith(plan.per_key_prefix):
             return True
     return False
 
@@ -2083,7 +2088,7 @@ def _per_key_call(plan: FunctionPlan, keys: List[String], values: List[SchemaVal
             raise Error("ValueError: mojolearn core C API: " + lay.name + "() given a dict of arrays answers in the "
                 + "result, one field per key; pass no dst")
     var data = lay.arrays[lay.per_key].name.copy()
-    var prefix = data + "."
+    ref prefix = plan.per_key_prefix
     # the dict's keys in the order given, and every other array of the call
     var given_names = List[String]()
     var given_at = List[Int]()
