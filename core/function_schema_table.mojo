@@ -62743,7 +62743,7 @@ def _params_391() -> SchemaEstimator:
     """parallel_ensemble.fit_boosting: its params (core/schema/functions/parallel_ensemble.json)."""
     var e = SchemaEstimator("fit_boosting", -1, 0, 25)
     e.function = String("")
-    e.devices = 3
+    e.devices = 2
     e.modes = 3
     e.tree_params = False
     # estimator
@@ -62834,7 +62834,7 @@ def _layout_391() -> FunctionLayout:
     var o0 = FunctionOutputSpec(String("estimator"), 0, 3, 0, -1)
     o0.from_result = True
     lay.outputs.append(o0^)
-    lay.devices = 3
+    lay.devices = 2
     lay.modes = 3
     lay.takes_estimator = True
     lay.aux_count_index.append(3)

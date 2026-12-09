@@ -5151,7 +5151,7 @@
 
 #define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_BOOSTING "parallel_ensemble.fit_boosting"
 /* parallel_ensemble.fit_boosting: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32/F64/I32/I64 [n]
  *   array  sample_weight        weights    F32 [n] (optional)

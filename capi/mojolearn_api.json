@@ -236299,7 +236299,6 @@
       "path": "parallel_ensemble.fit_boosting",
       "doc": "Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.",
       "devices": [
-        "cpu",
         "gpu"
       ],
       "modes": [
