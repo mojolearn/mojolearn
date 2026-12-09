@@ -204,7 +204,18 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
     var declared = nesting.fields()
     for d in range(len(declared)):  # small-loop(the three nesting fields)
         out.append(declared[d].copy())
+    # lane thin3-core (audit of thin2-core item 5): THE READ'S CLASS, stated. An "int" item's field is in
+    # `container_int_dtype` of the read (int32 / uint8 / int64; int64 for a float read: Python's int), and the read's
+    # own dtype is stated here as "@read_dtype" (int64 rank 0, a MEMBER_* code: F64 / F32 / I64 / I32 / U8 / BOOL), so
+    # each language keeps what it made before from the item's field dtype AND the read's class: MATLAB's double items
+    # of a double read (its `ml_items_as_read`), R's integer items of an integer read. A '@' field: never a public
+    # field (FunctionResult.public), read by name only. Once per container read.
+    out.append(_scalar(String(CONTAINER_READ_DTYPE_FIELD), MEMBER_I64, UInt64(attr.dtype)))
     return out^
+
+
+#: lane thin3-core: the field naming a container read's own dtype (`member_container_result`)
+comptime CONTAINER_READ_DTYPE_FIELD = "@read_dtype"
 
 
 def _list_item_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,
