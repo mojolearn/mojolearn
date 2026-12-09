@@ -1264,6 +1264,13 @@ def method_forms_doc(m):
 def method_rs(e, m, kind, detail, cell, names):
     # lane forms-a round 2: the method keys' doc lines, before the method's own (none before nothing)
     lines = method_rs_lines(e, m, kind, detail, cell, names)
+    # lane adapter-names: a method the name rule renames (a keyword: match -> match_) gives its core name in the doc
+    # of each of its forms (`match_`, `match__with`, `match__into`, ...); a protocol method keeps Rust's idiom
+    public = str(m["public"])
+    if lines and m.get("protocol") not in PROTOCOL:
+        note = renamed_doc(public, rust_ident(public, "%s.%s" % (e["name"], public)), "    ")
+        if note:
+            lines = [x for line in lines for x in (note + [line] if line.startswith("    pub fn ") else [line])]
     return (method_forms_doc(m) + lines) if lines else lines
 
 
@@ -1565,6 +1572,7 @@ def attribute_rs(e, a, typed, names):
     ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"])
     served = a.get("as") or a.get("dtype")
     text = doc("%s (`%s`, %s)." % (str(a.get("doc", "")).rstrip("."), a.get("shape"), served), "    ")
+    text += renamed_doc(a["name"], ident, "    ")  # lane adapter-names: a renamed accessor gives its core name
     if call == "class_value":
         return text + ["    ///", "    /// The class's constant (no core read).",
                        "    pub fn %s(&self) -> &'static str {" % ident, "        %s" % rust_str(str(a["class_value"])),
@@ -1666,6 +1674,7 @@ def estimator_rs(e):
         if p["name"] == "numeric_mode":
             text += " Kernels exist for: %s; the linked library runs one mode (`column()`)." % ", ".join(e["modes"])
         out += doc(text, "    ")
+        out += renamed_doc(p["name"], ident, "    ")  # lane adapter-names: a renamed setter gives its core name
         # (lane adapt2, wire-gen2 A10.4: a "lent" param's ARRAY is lent at any size: put_lent_static)
         out += ["    pub fn %s(mut self, value: %s) -> Self {" % (ident, ty),
                 "        self.params.%s(%s, %s);" % ("put_lent_static" if p.get("lent") else "put_static",
@@ -2078,6 +2087,7 @@ def function_rs(f, ind, names):
     call_names = Names(struct, CALL_RESERVED)
     sig_names = {x["name"] for x in f["signature"]}
     outs = []
+    arg_core = {}
     for s in f["signature"]:
         n = s["name"]
         # NAMING RULE (orchestrator, wave-1 wiring): two arguments that differ only in letter case (kpss_test's
@@ -2091,6 +2101,7 @@ def function_rs(f, ind, names):
         while stem in CALL_RESERVED:
             stem += "_"
         arg = call_names.take(stem, "argument %s" % n)
+        arg_core[arg] = n  # lane adapter-names: its core name, for the docs of a renamed argument
         filled = f["filled_all"]
         if filled and n == filled[0] and len(filled[1]) == 1 and len(filled[2]) == 1:
             # lane adapt2 (misc-b2 W-DIGEST, plan "filled_all"): the value of any structure (DigestValue); one numeric
@@ -2144,6 +2155,9 @@ def function_rs(f, ind, names):
     # lane adapter-names: a renamed function (a class-scoped `Class.method`, a keyword) says its core name
     out += renamed_doc(f["path"], ident, pad, f["name"])
     out += ["%s///" % pad, "%s/// Its outputs: %s. Optional arguments through [`%s`]." % (pad, outs_doc or "none", struct)]
+    # lane adapter-names: a renamed required argument (a keyword: use -> use_) gives its core name
+    out += ["%s/// Argument `%s`: %s" % (pad, r[0], name_rule.renamed_doc(arg_core[r[0]])) for r in required
+            if r[0] in arg_core and renamed_doc(arg_core[r[0]], r[0], pad)]
     out += ["%spub fn %s<'a>(%s) -> %s<'a> {" % (pad, ident, ", ".join("%s: %s" % (r[0], r[1]) for r in required),
                                                 struct),
             "%s    let %scall = FunctionCall::new();" % (pad, "mut " if required else "")]
@@ -2157,6 +2171,7 @@ def function_rs(f, ind, names):
             "%simpl<'a> %s<'a> {" % (pad, struct)]
     for arg, ty, stmt, text, _ in optional:
         out += doc(text + ".", pad + "    ")
+        out += renamed_doc(arg_core.get(arg, arg), arg, pad + "    ")  # lane adapter-names: a renamed keyword's core name
         out += ["%s    pub fn %s(mut self, %s: %s) -> Self {" % (pad, arg, arg, ty),
                 "%s        let call = &mut self.call;" % pad,
                 "%s        %s" % (pad, stmt),
@@ -2165,6 +2180,7 @@ def function_rs(f, ind, names):
     for arg, output in outs:
         out += doc("Python's `out=`: output `%s` written into `dst` (its element count the core's answer for the call; "
                    "its element type the dst's); it is then not among the returned outputs." % output, pad + "    ")
+        out += renamed_doc(arg_core.get(arg, arg), arg, pad + "    ")
         out += ["%s    pub fn %s<T: ArrayElement>(mut self, dst: &'a mut [T]) -> Self {" % (pad, arg),
                 "%s        self.call.out(%s, dst);" % (pad, c_lit(output)),
                 "%s        self" % pad,

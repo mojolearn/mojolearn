@@ -269,6 +269,13 @@ def test_dotted_function_is_offered_under_a_legal_name_with_its_core_name_in_the
     assert "/// Its core name is `ops.BatchSource.seal`." in inner
 
 
+def test_renamed_method_gives_its_core_name_in_its_doc():
+    text = text_of(estimator([fit(), method("match")]))
+    at = text.index("    pub fn match_<'a>(")
+    assert "    /// Its core name is `match`.\n" in text[max(0, at - 200):at]
+    assert "/// Its core name is `fit`." not in text  # an unrenamed method gets no such line
+
+
 def test_identifiers_pass_the_name_check_and_an_illegal_row_fails_it():
     import check_adapter_names as check
     m = manifest([estimator([fit(), method("match"), method("where")],
