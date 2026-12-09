@@ -95,7 +95,8 @@ from checks.numerics import (
     identical_pow,
     identical_pow64,
 )
-from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
+from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per search
 from spectral.impl.sparse.coo import CooGraph
 from umap.curve import fit_umap_curve
 from umap.graph import canonicalize_self_neighbors
@@ -278,7 +279,7 @@ def host_umap_self_knn(
     if not (params.neighbors == UMAP_NEIGHBORS_IVF and host_umap_ivf_self_knn(
         x_rowmajor, n_samples, n_features, params, distances, indices
     )):
-        host_knn_search(
+        seam_host_knn_search(
             x_rowmajor, n_samples, x_rowmajor, n_samples, n_features, params.n_neighbors,
             KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
             params.metric_arg,
@@ -1073,7 +1074,7 @@ def host_umap_transform(
     var k = params.n_neighbors
     var distances = List[Float32](length=n_queries * k, fill=Float32(0.0))
     var indices = List[UInt32](length=n_queries * k, fill=UInt32(0))
-    host_knn_search(
+    seam_host_knn_search(
         training_data, n_train, queries, n_queries, n_features, k,
         KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
         params.metric_arg,

@@ -44,7 +44,8 @@ from neighbors.estimator import (
     knn_self_search_device_indices,
 )
 from neighbors.trust_knn_run import trust_embedded_knn
-from core.seam_ids_nbr import SEAM_NBR_IVF_GRAPH_ENQUEUE, SEAM_NBR_IVF_GRAPH_HOST
+from core.seam_ids_nbr import SEAM_NBR_IVF_GRAPH_ENQUEUE, SEAM_NBR_IVF_GRAPH_HOST, SEAM_NBR_HOST_KNN_SEARCH
+from neighbors.knn_host_predict import host_knn_search
 from x_ann.cagra_fast_knn import ivf_graph_enqueue
 from x_ann.host.knn_graph_host import ivf_graph_host
 
@@ -206,6 +207,18 @@ def _graph_seam(seam: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rais
         raise split_not_here("nbr", "seam " + String(seam))
 
 
+def _host_knn_seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """The host column's whole k-NN search (neighbors/seam_knn.mojo `seam_host_knn_search`, seam 500; the layout is
+    its split form's note): the direct call on the caller's Lists, read and written in place. Every column."""
+    var index = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+    var queries = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+    var dist = MutPointer[List[Float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+    var idx = MutPointer[List[UInt32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+    var arg = _F32P(unsafe_from_address=split_int(aa, na, 4))[]
+    host_knn_search(index[], split_int(pp, np, 1), queries[], split_int(pp, np, 2), split_int(pp, np, 3),
+                    split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6) != 0, dist[], idx[], arg)
+
+
 def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     var seam = split_int(pp, np, 0)
     if seam == SEAM_NBR_ENTRY:
@@ -220,6 +233,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
             _knn_seam(seam, aa, na, pp, np, result)
     elif seam == SEAM_NBR_IVF_GRAPH_ENQUEUE or seam == SEAM_NBR_IVF_GRAPH_HOST:
         _graph_seam(seam, aa, na, pp, np, result)
+    elif seam == SEAM_NBR_HOST_KNN_SEARCH:
+        _host_knn_seam(aa, na, pp, np)
     else:
         raise split_not_here("nbr", "seam " + String(seam))
 

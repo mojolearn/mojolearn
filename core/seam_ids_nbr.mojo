@@ -43,3 +43,11 @@ comptime SEAM_NBR_TRUST_EMBEDDED_KNN = 316
 # ---- x_ann/seam_graph.mojo: one whole approximate k-NN graph build per call
 comptime SEAM_NBR_IVF_GRAPH_ENQUEUE = 320
 comptime SEAM_NBR_IVF_GRAPH_HOST = 321
+
+# ---- lane untangle2-map (its id range 500-539; 2026-12-09)
+#: neighbors/seam_knn.mojo `seam_host_knn_search`: the host column's whole exact k-NN search (neighbors/knn_host_predict.mojo
+#: `host_knn_search`: every query row, the selection and the sort inside it), once per search of a family's host oracle
+#: (hdbscan core distances / approximate predict, spectral affinity / predict, UMAP fit / transform, trustworthiness).
+#: Layout: addresses [index List[Float32], queries List[Float32], out_dist List[Float32], out_idx List[UInt32],
+#: metric_arg Float32] | ints [n_index, n_queries, d, k, metric, return_sqrt]. Every column (a host search).
+comptime SEAM_NBR_HOST_KNN_SEARCH = 500

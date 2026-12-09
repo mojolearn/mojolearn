@@ -86,7 +86,8 @@ from checks.numerics import (
     identical_sqrt,
 )
 from cluster.host.kmeans_oracle import METRIC_L2_EXPANDED, host_kmeans_predict
-from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
+from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per search
 
 
 comptime SPECTRAL_PREDICT_HOST_SABOTAGE = (
@@ -245,7 +246,7 @@ def host_spectral_predict(
             raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         var dist = List[Float32](length=n_queries * n_neighbors, fill=Float32(0.0))
         var idx = List[UInt32](length=n_queries * n_neighbors, fill=UInt32(0))
-        host_knn_search(
+        seam_host_knn_search(
             train_x, n_train, input, n_queries, n_features, n_neighbors,
             KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx,
         )

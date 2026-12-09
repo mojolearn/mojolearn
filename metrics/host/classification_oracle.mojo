@@ -89,7 +89,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log, portable_sqrtf
-from neighbors.knn_host_predict import host_knn_search
+from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per metric call
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,
@@ -633,7 +633,7 @@ def host_trustworthiness(
     var k1 = n_neighbors + 1
     var emb_dist = List[Float32](length=n * k1, fill=Float32(0.0))
     var emb_ind = List[UInt32](length=n * k1, fill=UInt32(0))
-    host_knn_search(
+    seam_host_knn_search(
         x_embedded, n, x_embedded, n, d, k1, KNN_METRIC_FROM_IS_SQRT, True,
         emb_dist, emb_ind,
     )

@@ -246,12 +246,12 @@ def host_sabotage_value_flip(v: Float32) -> Float32:
 #: a compile-time fact rather than a sentence.
 comptime KNN_HOST_NORM_TPB = lib_block_size_for[K_LIB_ROW_NORM, COLUMN_CPU]()
 
-#: cuVS `DistanceType` values (`neighbors/impl/distance/detail/distance_ops.
-#: mojo:212-219`), the two this file computes, plus the sentinel every
-#: pre-metric caller passes (`knn_brute_force.mojo:297`).
-comptime KNN_HOST_DIST_L2_EXPANDED = 0
-comptime KNN_HOST_DIST_L2_SQRT_EXPANDED = 1
-comptime KNN_HOST_METRIC_FROM_IS_SQRT = -1
+#: The cuVS `DistanceType` words and the pre-metric sentinel moved unchanged to the leaf
+#: neighbors/knn_host_words.mojo (lane untangle2-map, 2026-12-09); imported back here, so every
+#: importer of them from this module keeps them (six lines for six: the sabotage hunks below keep their lines).
+from neighbors.knn_host_words import (
+    KNN_HOST_DIST_L2_EXPANDED, KNN_HOST_DIST_L2_SQRT_EXPANDED, KNN_HOST_METRIC_FROM_IS_SQRT,
+)
 
 #: `distance_weights.mojo:129-130`.
 comptime KNN_HOST_WEIGHTS_UNIFORM = 0

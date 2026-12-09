@@ -56,7 +56,8 @@ from cluster.host.kmeans_oracle import (
     host_plan_sum_scale,
     host_row_norms,
 )
-from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
+from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per search
 from gemm.host.identical_gemm import contract_leaf_size
 from spectral.checks.symmetric_eig_host import (
     hflush,
@@ -1030,7 +1031,7 @@ def host_create_connectivity_graph(
     var dist = List[Float32](length=nnz, fill=Float32(0.0))
     var idx = List[UInt32](length=nnz, fill=UInt32(0))
     # brute_force (L2SqrtExpanded), dataset against itself
-    host_knn_search(
+    seam_host_knn_search(
         dataset, n_samples, dataset, n_samples, n_features, k_search,
         KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx,
     )

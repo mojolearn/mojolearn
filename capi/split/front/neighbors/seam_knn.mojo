@@ -16,6 +16,8 @@ Layout per seam (addresses | ints after the seam id), the unit reads them in thi
   KNN_SELF_SEARCH_DEVICE_INDICES ctx, List[DeviceBuffer[uint32]] the unit appends the answer to | data, n,
                                  n_features, k
   TRUST_EMBEDDED_KNN             ctx, trace, retained | retain, emb_dev_addr, emb, n, d, k1, dist, idx
+  HOST_KNN_SEARCH (500)          index, queries, out_dist, out_idx (the caller's Lists), metric_arg | n_index, n_queries,
+                                 d, k, metric, return_sqrt
 """
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.identity_trace import IdentityTrace
@@ -24,7 +26,7 @@ from core.split_unit_map import SPLIT_UNIT_NBR
 from core.seam_ids_nbr import (
     SEAM_NBR_KNN_SEARCH, SEAM_NBR_KNN_SEARCH_SLOT_QUERIES, SEAM_NBR_KNN_SELF_SEARCH_SLOT,
     SEAM_NBR_KNN_SELF_SEARCH_RESIDENT, SEAM_NBR_KNN_SEARCH_DEVICE_RESIDENT, SEAM_NBR_KNN_SELF_SEARCH_DEVICE_INDICES,
-    SEAM_NBR_TRUST_EMBEDDED_KNN,
+    SEAM_NBR_TRUST_EMBEDDED_KNN, SEAM_NBR_HOST_KNN_SEARCH,
 )
 
 
@@ -242,3 +244,21 @@ def seam_trust_embedded_knn(
     _ = ctx
     _ = trace
     _ = retained
+
+
+def seam_host_knn_search(
+    index: List[Float32], n_index: Int,
+    queries: List[Float32], n_queries: Int, d: Int, k: Int,
+    metric: Int, return_sqrt: Bool,
+    mut out_dist: List[Float32], mut out_idx: List[UInt32],
+    metric_arg: Float32 = Float32(2.0),
+) raises:
+    # lane untangle2-map (seam 500): the whole host search in the nbr unit, the caller's Lists by address (read and
+    # written in place, no copy); one unit call per search (the oracles call it once per fit / predict / metric)
+    var arg = metric_arg
+    var addresses: List[Int] = [Int(UnsafePointer(to=index)), Int(UnsafePointer(to=queries)),
+                                Int(UnsafePointer(to=out_dist)), Int(UnsafePointer(to=out_idx)),
+                                Int(UnsafePointer(to=arg))]
+    var ints: List[Int] = [n_index, n_queries, d, k, metric, 1 if return_sqrt else 0]
+    _ = split_unit_seam(SPLIT_UNIT_NBR, SEAM_NBR_HOST_KNN_SEARCH, addresses, ints^)
+    _ = arg
