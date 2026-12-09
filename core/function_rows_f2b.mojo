@@ -19,9 +19,15 @@ from survival.host_entry import (
     survival_fn_entry_v1, survival_run_host_v1, SURV_FN_ABI, SURV_FN_OPERATION_COUNT, SURV_FN_RUN_SLOT,
 )
 from survival.native_entry import survival_native_v1
+<<<<<<< HEAD
 from survival.scorecard_fn_entry import scorecard_fn_entry_v1, SC_FN_ABI, SC_FN_OPERATION_COUNT, SC_FN_TABLE_SLOT
 from x_prep.host.scorecard_host import scorecard_ops_host_v1
 from x_prep.scorecard_device import scorecard_ops_device_v1
+=======
+from core.scorecard_fn_entry import scorecard_fn_entry_v1, SC_FN_ABI, SC_FN_OPERATION_COUNT, SC_FN_TABLE_SLOT
+# the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
+from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
+>>>>>>> origin/lane/split-build
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F2B_ROUTE_TABLES = "mojolearn.survival.functions.v1, mojolearn.preprocessing.scorecard.functions.v1"
@@ -46,8 +52,8 @@ def fn_f2b_route(table: String) raises -> FunctionRoute:
     if table == SC_FN_ABI:
         var route = FunctionRoute(EntryRef(scorecard_fn_entry_v1, entry_ref_word(m, v, SC_FN_OPERATION_COUNT)))
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(SC_FN_TABLE_SLOT, scorecard_ops_host_v1)
+            route.companion(SC_FN_TABLE_SLOT, seam_scorecard_ops_host())
         else:
-            route.companion(SC_FN_TABLE_SLOT, scorecard_ops_device_v1)
+            route.companion(SC_FN_TABLE_SLOT, seam_scorecard_ops_device())
         return route^
     raise Error("RuntimeError: mojolearn core: no survival or scorecard function row for table '" + table + "'")

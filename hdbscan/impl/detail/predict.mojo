@@ -70,7 +70,7 @@ from hdbscan.impl.prediction_data import (
     prediction_neighborhood,
     refuse_nonfinite_queries,
 )
-from neighbors.estimator import knn_search_device_resident
+from neighbors.seam_knn import seam_knn_search_device_resident  # the nbr stack's entry (split build)
 from hdbscan.impl.detail.resident import HdbscanResident
 
 
@@ -283,7 +283,7 @@ def approximate_predict_device(
     var lambdas_buf = res.lambdas.copy()
 
     # `:163-177` perform knn, device in and device out
-    _ = knn_search_device_resident(
+    _ = seam_knn_search_device_resident(
         ctx, trace, xb, res.m, queries, nq, res.n, neighborhood, knn_dists, idx_u32, True,
     )
     # the indices are narrowed to Int32 by the fit's kernel

@@ -65,17 +65,23 @@ from xtrees.glue_abi import XT_OP_COUNT
 from xtrees.glue_runs import x_trees_glue_v1
 # the metric program runner
 from core.arena_prog_run import MetricRoute
-from x_metrics.descriptor_host import metrics_program_host_v1
-from x_metrics.descriptor_device import metrics_program_device_v1
 # the cluster label-pair entry
+<<<<<<< HEAD
 from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
 from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 from metrics.cluster_entry_device import metrics_cluster_device_v1
+=======
+from core.metrics_cluster_table import CLUSTER_OPERATION_COUNT
+>>>>>>> origin/lane/split-build
 # the x_prep transport (the RFE rounds' programs)
 from x_prep.prep_classify_prog_run import ClsRunPlan
 from x_prep.transport_abi import XP_OP_COUNT
-from x_prep.transport_host import x_prep_transport_host_v1
-from x_prep.transport_device import x_prep_transport_device_v1
+# the prep stack's entries: the metric program, the cluster entry, the transport (x_prep/seam_prep.mojo: inlined in the
+# single library, the prep unit's in a split build)
+from x_prep.seam_prep import (
+    seam_metrics_program_host, seam_metrics_program_device, seam_metrics_cluster_host, seam_metrics_cluster_device,
+    seam_xp_transport_host, seam_xp_transport_device,
+)
 # the model-selection helpers (the splitters' route)
 from model_selection.msel_split_plan_run import MselSplitRoute
 from model_selection.msel_entry_table import MH_OP_COUNT
@@ -161,32 +167,36 @@ struct MetaRouteEntries(ImplicitlyCopyable, Movable):
         self.split = split
 
 
-def meta_route_entries() -> MetaRouteEntries:
-    """This library's column's store entries (module note's table): compile-time names, the flags the Python door
-    reads from the same column's images. No call, no table read."""
+def meta_route_entries() raises -> MetaRouteEntries:
+    """This library's column's store entries (module note's table): the prep stack's entries (x_prep/seam_prep.mojo:
+    the compile-time names in the single library; asked once each from the prep unit in a split build, once per
+    call of this function, which is once per public operation), the flags the Python door reads from the same
+    column's images. No table read."""
     comptime m = MEMBER_ROUTE_MODE
     comptime v = MEMBER_ROUTE_VENDOR
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        var metric = MetricRoute(metrics_program_host_v1, False, True, False)
+        var program = seam_metrics_program_host()
+        var metric = MetricRoute(program, False, True, False)
         var split = MselSplitRoute(EntryRef(msel_helpers_host_v1, entry_ref_word(m, v, MH_OP_COUNT)),
-                                   metrics_program_host_v1, False, True)
+                                   program, False, True)
         split.store = False
         return MetaRouteEntries(
             meta_route_glue(),
             metric,
-            EntryRef(metrics_cluster_host_v1, entry_ref_word(m, v, CLUSTER_OPERATION_COUNT)),
-            ClsRunPlan(EntryRef(x_prep_transport_host_v1, entry_ref_word(m, v, XP_OP_COUNT)),
+            EntryRef(seam_metrics_cluster_host(), entry_ref_word(m, v, CLUSTER_OPERATION_COUNT)),
+            ClsRunPlan(EntryRef(seam_xp_transport_host(), entry_ref_word(m, v, XP_OP_COUNT)),
                        False, False, False, False, False),
             split)
     else:
-        var metric = MetricRoute(metrics_program_device_v1, True, True, True)
+        var program = seam_metrics_program_device()
+        var metric = MetricRoute(program, True, True, True)
         var split = MselSplitRoute(EntryRef(msel_helpers_device_v1, entry_ref_word(m, v, MH_OP_COUNT)),
-                                   metrics_program_device_v1, True, True)
+                                   program, True, True)
         split.store = True
         return MetaRouteEntries(
             meta_route_glue(),
             metric,
-            EntryRef(metrics_cluster_device_v1, entry_ref_word(m, v, CLUSTER_OPERATION_COUNT)),
-            ClsRunPlan(EntryRef(x_prep_transport_device_v1, entry_ref_word(m, v, XP_OP_COUNT)),
+            EntryRef(seam_metrics_cluster_device(), entry_ref_word(m, v, CLUSTER_OPERATION_COUNT)),
+            ClsRunPlan(EntryRef(seam_xp_transport_device(), entry_ref_word(m, v, XP_OP_COUNT)),
                        True, True, True, True, True),
             split)
