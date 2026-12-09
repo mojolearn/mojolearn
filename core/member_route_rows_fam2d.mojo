@@ -131,21 +131,21 @@ from x_cluster.xcluster_member import xcluster_member_v2
 from core.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_CAPABILITIES, KMEANS_VARIANTS_COUNT
 from x_cluster.variants_host import kmeans_variants_host_v1
 from x_cluster.variants_device import kmeans_variants_device_v1
-from core.cluster_centroid_fit_api import CENTROID_FIT_COUNT
+from x_cluster.cluster_centroid_fit_api import CENTROID_FIT_COUNT
 from x_cluster.centroid_fit_host import cluster_centroid_fit_host_v1
 from x_cluster.centroid_fit_device import cluster_centroid_fit_device_v1
-from core.optics_fit_api import OPTICS_FIT_COUNT
+from x_cluster.optics_fit_api import OPTICS_FIT_COUNT
 from x_cluster.optics_fit_host import optics_fit_host_v1
 from x_cluster.optics_fit_device import optics_fit_device_v1
-from core.bgmm_native_api import BGMM_NATIVE_COUNT
+from x_cluster.bgmm_native_api import BGMM_NATIVE_COUNT
 from x_cluster.bgmm_native_host import bgmm_native_host_v1
 from x_cluster.bgmm_native_device import bgmm_native_device_v1
 # lane M-XCL (pass 3): Harmony (kind 6), SelfOrganizingMap (7) and FlowSOM (8): their typed entries in the third slot
 # (the x_cluster images' `harmony_native_api_v1` / `flowsom_native_api_v1` tables' one entry each)
-from core.harmony_api import HARMONY_COUNT
+from x_cluster.harmony_api import HARMONY_COUNT
 from x_cluster.harmony_host import harmony_host_v1
 from x_cluster.harmony_device import harmony_device_v1
-from core.flowsom_api import FLOWSOM_COUNT
+from x_cluster.flowsom_api import FLOWSOM_COUNT
 from x_cluster.flowsom_host import flowsom_host_v1
 from x_cluster.flowsom_device import flowsom_device_v1
 # Mixture (26)
@@ -184,7 +184,7 @@ from spectral.spectral_native_api import SpectralDriver, SPECTRAL_CAPABILITIES, 
 from spectral.spectral_native_provider import spectral_native_v1
 from spectral.spectral_native_host import SpectralHostKernels
 from spectral.spectral_native_device import SpectralDeviceKernels
-from core.spectral_assignment_api import spectral_assign_native_v1, SPECTRAL_ASSIGN_COUNT
+from x_cluster.spectral_assignment_api import spectral_assign_native_v1, SPECTRAL_ASSIGN_COUNT
 from x_cluster.spectral_assignment_host import SpectralAssignmentHost
 from x_cluster.spectral_assignment_device import SpectralAssignmentDevice
 from spectral.spectral_preparation_api import spectral_preparation_native_v1, SPECTRAL_PREPARATION_COUNT

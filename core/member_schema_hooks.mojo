@@ -25,7 +25,7 @@ from transformer.nn_blocks_schema import nn_rope_scaling_hook
 from transformer.numeric_profile_spec import np_profile_block_hook
 from x_prep.prep_schema_hooks import onehot_drop_hook, prep_categories_hook, rowtotal_columns_hook, spline_knots_hook, target_categories_hook
 from sequence.sequence_schema import sequence_optimizer_options_hook
-from core.xcluster_schema import affinity_preference_hook, bgmm_covariance_prior_hook, bgmm_mean_prior_hook, bgmm_warm_start_hook, harmony_reference_hook, meanshift_seeds_hook, minibatch_init_hook, optics_metric_hook, som_codes_hook, som_importance_hook
+from x_cluster.xcluster_schema import affinity_preference_hook, bgmm_covariance_prior_hook, bgmm_mean_prior_hook, bgmm_warm_start_hook, harmony_reference_hook, meanshift_seeds_hook, minibatch_init_hook, optics_metric_hook, som_codes_hook, som_importance_hook
 from x_decomp.xdecomp_schema import ica_fun_args_hook, isomap_radius_hook, lda_batch_size_hook, lda_prior_hook, manifold_metric_hook
 from geostat.geostat_schema import geo_drift_hook, geo_model_hook, geo_nu_hook, geo_vparams_hook
 from mixedmodels.mixedmodels_schema import mm_cov_hook, mm_family_hook, mm_grid_hook, mm_groups_hook, mm_link_hook

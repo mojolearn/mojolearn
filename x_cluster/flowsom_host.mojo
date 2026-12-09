@@ -3,7 +3,7 @@
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.flowsom_api import FLOWSOM_ABI, FLOWSOM_MODE
+from x_cluster.flowsom_api import FLOWSOM_ABI, FLOWSOM_MODE
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.host.host_ops import HostOps
 from x_cluster.flowsom_dispatch import flowsom_check, flowsom_answer, flowsom_run

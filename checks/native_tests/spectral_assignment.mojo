@@ -11,7 +11,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from core.host_parallel import host_parallelize
 from spectral.spectral_native_api import SpectralDriver, SpectralStateView
-from core.spectral_assignment_api import (
+from x_cluster.spectral_assignment_api import (
     SpectralAssignmentDriver,
     SpectralAssignmentRequest,
     SpectralAssignmentOutput,

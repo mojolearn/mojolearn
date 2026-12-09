@@ -161,7 +161,7 @@ from core.member_families import MEMBER_FAMILY_SPECTRAL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.spectral_assignment_api import (
+from x_cluster.spectral_assignment_api import (
     SpectralAssignmentDriver, SpectralAssignmentOutput, SpectralAssignmentRequest,
 )
 from spectral.spectral_native_api import (

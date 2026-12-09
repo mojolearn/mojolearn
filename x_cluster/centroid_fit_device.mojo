@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 from core.shared_slot import SharedSlot
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
-from core.cluster_centroid_fit_api import CENTROID_FIT_ABI
+from x_cluster.cluster_centroid_fit_api import CENTROID_FIT_ABI
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from x_cluster.variants_device import VariantsDeviceBackend
 from x_cluster.centroid_fit_dispatch import centroid_fit_dispatch
