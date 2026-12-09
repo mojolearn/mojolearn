@@ -26,9 +26,14 @@ static const float P1B_X[P1BN * P1BD] = {0.5f, 1.0f, -2.0f, 1.5f, 0.0f, 3.0f, -1
 static const float P1B_Y[P1BN] = {1.0f, 2.0f, 0.5f, 3.0f, 2.5f, -1.0f};
 static const double P1B_DEVICES[1] = {0.0};
 
-static const char *P1B_COOP_CPU_GBDT = "NotImplementedError: no CPU implementation of the cooperative multi-GPU driver "
-    "gbdt_fit yet: its shards are device row tiles, chunks or ranges inside the GPU binding, which no host binding "
-    "restates";
+/* lane smoke-rest (smoke 17b5d89640, smoke_p1b.h:135): fit_boosting's schema row says devices ["gpu"] (the trees audit,
+   core/schema/functions/parallel_ensemble.json: no CPU kernel), so a CPU library refuses it by THE COLUMN RULE before
+   the driver is reached (core/function_route.mojo `_column_refusal`, the words every GPU-only function gives on the CPU
+   column, function_conformance_p1a.json). Was the driver's own CPU words, which no CPU library reaches now. %s: the
+   column's mode word */
+#define P1B_COOP_CPU_GBDT "NotImplementedError: mojolearn core: parallel_ensemble.fit_boosting has no kernel " \
+    "on this library's column (cpu %s); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) " \
+    "beside this library"
 static const char *P1B_COOP_CPU_FOREST = "NotImplementedError: no CPU implementation of the cooperative multi-GPU "
     "driver forest_predict yet: its shards are device row tiles, chunks or ranges inside the GPU binding, which no "
     "host binding restates";
@@ -130,9 +135,14 @@ static void p1b_cooperative(int64_t on_cpu) {
     int64_t gb = p1b_new("GradientBoostingRegressor", 0, NULL, NULL, &fam);
     double handle[1] = {0};
     if (on_cpu) {
+        int64_t mode = -1;
+        OK(mojolearn_core_column(NULL, NULL, &mode));
+        char want_gbdt[512];
+        snprintf(want_gbdt, sizeof want_gbdt, P1B_COOP_CPU_GBDT,
+                 mode == MOJOLEARN_MODE_FAST ? "fast" : "identical");
         REFUSED(p1b_call("parallel_ensemble.fit_boosting", gb, P1B_Y, NULL, 0, handle, 1, NULL),
                 "fit_boosting on the CPU column");
-        EXPECT_TEXT(P1B_COOP_CPU_GBDT);
+        EXPECT_TEXT(want_gbdt);
     } else {
         OK(p1b_call("parallel_ensemble.fit_boosting", gb, P1B_Y, NULL, 0, handle, 1, NULL));
     }
