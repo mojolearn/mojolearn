@@ -9,6 +9,7 @@ from core.member_abi import MemberMatrix
 from core.tensor_view import shape_text
 from core.member_csr_input import member_csr_given
 from neighbors.neighbors_graph_run import xn_graph_square_check
+from core.fit_refusal_words import fit_lifecycle_refusal  # lane doors-meta D8: the one body of these words
 
 # ---- the kinds (core/schema/graph.json "kind", NEW word 0)
 comptime GRAPH_KIND_PAGERANK = 0
@@ -37,19 +38,10 @@ def _lifecycle_refusal(error: Error, name: String, rows: Int, cols: Int) -> Erro
     `neighbors_public_refusal`; PageRank, Louvain, Leiden and PAGA run inside it, bindings/
     family_public_lifecycle_run.mojo:87-105): a device fault stays as it is; any other refusal not of the six
     excluded classes, on X of one row (one column), reads "ValueError: <Name> cannot be fit on n_samples=1: <text>"
-    ("n_features=1"); else unchanged. Refusal path only: two compares and a few text searches, once per refused fit."""
-    var text = String(error)
-    for fault in ["device_context", "CUDA", "HIP", "hipError", "Metal", "MTL"]:  # small-loop(device errors stay native)
-        if text.find(fault) >= 0:
-            return Error(text)
-    var value_error = (not text.startswith("TypeError:") and not text.startswith("RuntimeError:")
-        and not text.startswith("ImportError:") and not text.startswith("AttributeError:")
-        and not text.startswith("OverflowError:") and not text.startswith("IndexError:"))
-    if rows == 1 and value_error:
-        return Error("ValueError: " + name + " cannot be fit on n_samples=1: " + text)
-    if cols == 1 and value_error:
-        return Error("ValueError: " + name + " cannot be fit on n_features=1: " + text)
-    return Error(text)
+    ("n_features=1"); else unchanged. Refusal path only: two compares and a few text searches, once per refused fit.
+    Lane doors-meta D8: the one body is core/fit_refusal_words.mojo `fit_lifecycle_refusal` (the k-NN, radius,
+    local-outlier, KDE, KMeans and KernelPCA fits word their refusals with it too)."""
+    return fit_lifecycle_refusal(error, name, rows, cols)
 
 
 def graph_member_admit_shape(kind: Int, x: MemberMatrix) raises:

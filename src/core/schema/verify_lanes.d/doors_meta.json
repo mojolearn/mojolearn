@@ -4,6 +4,10 @@
    "note": "DBSCAN() (prediction_data False) fitted on the shared fixture: predict does not exist (the schema's available_when), refused in the old available_if words before X is read.",
    "estimator": "DBSCAN",
    "call": {"method": "predict", "input": "x"}, "batch": false,
-   "expect_refusal": "AttributeError: This 'DBSCAN' has no attribute 'predict'"}
+   "expect_refusal": "AttributeError: This 'DBSCAN' has no attribute 'predict'"},
+  {"lane": "identity.doors.pls-one-feature-refused", "old_case": "e8b04101e1^ bindings/pls_boundary_pack.mojo:45 pls_fit_annotate", "profile": "identity",
+   "note": "PLSRegression() (n_components 2) fitted on the one-feature fixture: the member's n_components bound refusal, annotated by the core's fit edge in the deleted door's words (core/fit_refusal_words.mojo fit_pls_refusal).",
+   "estimator": "PLSRegression", "fixture": "one_feature",
+   "expect_refusal": "ValueError: PLSRegression cannot be fit on n_features=1: n_components == 2"}
  ]
 }
