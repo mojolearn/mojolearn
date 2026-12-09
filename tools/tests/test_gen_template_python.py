@@ -299,54 +299,12 @@ def test_a_required_c_only_part_is_left_never_raised():
 # ---- feature 15: conformance cases
 
 
-def conformance(*entries, fixtures=None):
-    return {"schema_hash": 7, "fixtures": fixtures or {"shared": {"rows": 2, "cols": 1, "x": [1, 2], "y": [1, 2],
-                                                                  "y_codes": [0, 1], "classes": 2}},
-            "estimators": list(entries)}
-
-
-def case(name="T", **kw):
-    c = {"name": name, "unknown_keyword": "TypeError: x", "labels": False, "targets": 0}
-    c.update(kw)
-    return c
-
-
-def test_conformance_new_forms_are_rendered_or_left_never_raised():
-    m = manifest(estimator("A"), estimator("B"), estimator("C"), estimator("D"))
-    fx = {"shared": {"rows": 2, "cols": 1, "x": [1, 2], "y": [1, 2], "y_codes": [0, 1]},
-          "series_times": {"rows": 2, "cols": 1, "x": [1, 2], "y": [1, 2], "y_codes": [0, 0],
-                           "times": ["2020-01-01", "2020-01-02"]}}
-    text = pt.conformance_py(conformance(
-        case("A", fit_keywords=[{"param": "permutation", "kind": "integers", "value": [1, 0]}]),
-        case("B", fit_form="y_column"), case("C", before_fit="PARTIAL_FIT", fixture="series_times"),
-        case("D", construct=[{"param": "k", "kind": "texts", "value": ["a", "b"]}]), fixtures=fx), m,
-        {"functions": [{"function": "m.f", "cases": [{"values": [{"key": "k", "kind": "texts", "texts": ["a"]}],
-                                                      "arrays": [{"key": "x", "dtype": "C64", "data": [1.0, 0.0],
-                                                                  "shape": [1]}]}]}]})
-    compile(text, "conformance_generated.py", "exec")
-    # audit-w2-gen (262ce711f6, python_template runner_reason): python_capi/tests/test_conformance.py replays fit
-    # keywords, the y_column / y_pairs fit forms and an X-less PARTIAL_FIT run first; only a before_fit the class
-    # does not offer is LEFT
-    assert "('A', 'LEFT:" not in text and "('B', 'LEFT:" not in text
-    assert "('C', 'LEFT: its X-less partial fit before the fit, which the Python class does not offer')" in text
-    assert "'fit_keywords': [('permutation', _ints([1, 0]))]" in text
-    assert "'times': ['2020-01-01', '2020-01-02']" in text
-    cases = text[text.index("CASES = ["):text.index("LEFT_CASES = [")]
-    assert "'estimator': 'D'" in cases and "'construct': [('k', ['a', 'b'])]" in cases
-    assert "'estimator': 'A'" in cases and "'estimator': 'B'" in cases and "'fit_form': 'y_column'" in cases
-    assert "'estimator': 'C'" not in cases
-
-
-def test_conformance_fit_form_numbers_read_as_words():
-    assert pt.fit_form_word({"fit_form": 4}) == "y_pairs"
-    assert pt.fit_form_word({}) == "xy"
-
-
-@pytest.mark.parametrize("bad", [{"fit_form": 99}, {"fixture": "nowhere"},
-                                 {"construct": [{"param": "k", "kind": "int", "value": "many"}]}])
-def test_conformance_odd_entries_never_raise(bad):
-    text = pt.conformance_py(conformance(case("A", **bad)), manifest(estimator("A")), None)
-    compile(text, "conformance_generated.py", "exec")
+def test_no_generated_conformance_file():
+    # thin-core audit (Layer 3 for Python): python_capi/tests/test_conformance.py reads src/capi/tests/conformance.cases;
+    # the template writes no case file and keeps no case emitter (its rules are the runner's data now)
+    import inspect
+    assert "conformance_generated" not in inspect.getsource(pt.render)
+    assert not hasattr(pt, "conformance_py") and not hasattr(pt, "case_value") and not hasattr(pt, "runner_reason")
 
 
 # ---- lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G2): the wave-1 manifest forms

@@ -10,9 +10,36 @@ import threading
 
 import pytest
 
-import conformance_generated as C
-
 np = pytest.importorskip("numpy")
+
+# thin-core audit (2026-12-09): the cases come from the ONE shared case file (src/capi/tests/conformance.cases), read by
+# test_conformance.py's parser; there is no generated conformance_generated.py any more
+from test_conformance import C  # noqa: E402
+
+#: the estimators with a nested-estimator parameter (python_template.py's deleted `conformance_tail`: a param whose
+#: reading is "estimator" or "estimator_list"), whose handle path test_nested_estimators_are_state_handles replays;
+#: one not offered at this schema is skipped there
+NESTED_PARAMS = [
+    ("MCMC", "sampler"), ("RandomWalkMetropolis", "model"), ("HMC", "model"), ("NUTS", "model"),
+    ("SplitConformalRegressor", "estimator"), ("SplitConformalClassifier", "estimator"),
+    ("CrossConformalRegressor", "estimator"), ("ConformalizedQuantileRegressor", "estimator"),
+    ("ParallelByteLanguageModelTrainer", "state"), ("Worker", "state"), ("Worker", "batches"), ("Worker", "trainer"),
+    ("Worker", "lr_for_step"), ("BaggingClassifier", "estimator"), ("BaggingRegressor", "estimator"),
+    ("AdaBoostClassifier", "estimator"), ("AdaBoostRegressor", "estimator"), ("GridSearchCV", "estimator"),
+    ("RandomizedSearchCV", "estimator"), ("RFE", "estimator"), ("IterativeImputer", "estimator"),
+    ("VotingClassifier", "estimators"), ("VotingRegressor", "estimators"), ("StackingClassifier", "estimators"),
+    ("StackingClassifier", "final_estimator"), ("StackingRegressor", "estimators"),
+    ("StackingRegressor", "final_estimator"), ("OneVsRestClassifier", "estimator"),
+    ("CalibratedClassifierCV", "estimator"), ("MultiOutputRegressor", "estimator"),
+    ("MultiOutputClassifier", "estimator"), ("TreeExplainer", "model"), ("KernelExplainer", "model"),
+    ("PermutationExplainer", "model"), ("GaussianProcessRegressor", "kernel"), ("GaussianProcessClassifier", "kernel"),
+    ("Sum", "k1"), ("Sum", "k2"), ("Product", "k1"), ("Product", "k2"), ("CausalLM", "plan"),
+    ("ParallelCausalLM", "plan"), ("CausalLMState", "owner"), ("Mamba1DecodeSession", "block"),
+    ("Mamba1DecodeSession", "state"), ("Mamba2DecodeSession", "block"), ("Mamba2DecodeSession", "state"),
+    ("Mamba3DecodeSession", "block"), ("Mamba3DecodeSession", "state"), ("TransformerDecodeSession", "block"),
+    ("TransformerDecodeSession", "state"), ("SGD", "lr_schedule"), ("Adam", "lr_schedule"), ("AdamW", "lr_schedule"),
+    ("ParallelForestPredictor", "estimator"), ("ParallelQueries", "estimator"), ("ReferenceShardedNeighbors", "estimator"),
+    ("ParticleFilter", "model")]
 
 import mojolearn_capi as ml  # noqa: E402
 from mojolearn_capi import _generated_estimators as gen  # noqa: E402
@@ -345,10 +372,10 @@ def test_different_states_on_different_threads():
 # ---- nested estimators
 
 
-@pytest.mark.parametrize("meta,param", C.NESTED_PARAMS or [("", "")])
+@pytest.mark.parametrize("meta,param", NESTED_PARAMS)
 def test_nested_estimators_are_state_handles(meta, param):
-    if not meta:
-        pytest.skip("no offered estimator takes a nested estimator at this schema")
+    if not hasattr(gen, meta):
+        pytest.skip("%s is not offered at this schema" % meta)
     inner = gen.LinearRegression() if hasattr(gen, "LinearRegression") else kmeans()
     try:
         outer = getattr(gen, meta)(**{param: inner})

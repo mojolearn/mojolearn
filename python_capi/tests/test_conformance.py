@@ -1,17 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Replay of the language-neutral conformance cases (capi/tests/conformance.json and function_conformance.json, as
-Python data in conformance_generated.py, written by tools/ops/gen_adapters.py --lang python) for every served
-estimator and function: construction with the defaults, the generic refusal at its stage, the unknown fit keyword,
-labels (numeric and text) through the core, a target axis, the fitted digest, the device and numeric_mode rules.
+"""Replay of the language-neutral conformance cases (the ONE shared case file src/capi/tests/conformance.cases, written
+by tools/ops/gen_function_schema.py from capi/tests/conformance.json and function_conformance.json; read here by a small
+parser, `_load_cases`) for every served estimator and function: construction with the defaults, the generic refusal at
+its stage, the unknown fit keyword, labels (numeric and text) through the core, a target axis, the fitted digest, the
+device and numeric_mode rules.
 
 One test per case: independent, no shared state (pytest -n <cores>)."""
 import json
 import math
+import os
+import types
 from pathlib import Path
 
 import pytest
-
-import conformance_generated as C
 
 np = pytest.importorskip("numpy")  # the replay builds its fixtures with numpy (the no-numpy path: test_runtime.py)
 
@@ -20,6 +21,252 @@ from mojolearn_capi import _generated_estimators as gen  # noqa: E402
 from mojolearn_capi import _runtime as rt  # noqa: E402
 
 COLUMN = ml.column()
+#: the repository root (this file is two levels below it)
+REPO = Path(__file__).resolve().parents[2]
+
+
+# ---- THE ONE CASE FILE (thin-core audit, 2026-12-09: Layer 3 of adapters-dedup-PLAN.md for Python; was the generated
+# tests/conformance_generated.py, whose emitter python_template.py `conformance_py` is deleted). Format: tools/ops/
+# conformance_cases.py. The Python rules that emitter applied are below as data or as the same rule over the record.
+
+#: python_template.py WHOLE_SKIPS: the skip kinds with no Python case (c_pending / unrouted: refused by name)
+_WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")
+#: python_template.py FIT_FORM_WORDS / RUNNER_FIT_FORMS: the fit forms `fit_case` replays
+_FIT_FORM_WORDS = {0: "xy", 1: "y_only", 2: "label_counts", 3: "y_column", 4: "y_pairs"}
+_RUNNER_FIT_FORMS = ("xy", "y_only", "label_counts", "y_column", "y_pairs")
+#: python_template.py `runner_reason` (its rules that read the Python class's plan, not the case): the served cases this
+#: runner cannot replay, with the template rule's words
+_UNREPLAYED_RULES = {
+    "VAR": "its fit takes neither X nor y (the runner passes the fixture's X)",
+    "ExponentialSmoothing": "its fit takes neither X nor y (the runner passes the fixture's X)",
+    "AutoARIMA": "its fit takes neither X nor y (the runner passes the fixture's X)",
+    "GEE": "its fit takes neither X nor y (the runner passes the fixture's X)",
+    "MixedLM": "its fit takes neither X nor y (the runner passes the fixture's X)",
+    "MixedGLM": "its fit takes neither X nor y (the runner passes the fixture's X)",
+    "UnobservedComponents": "its fit takes neither X nor y (the runner passes the fixture's X)",
+    "STL": "its fit answers a DecomposeResult, the runner reads the fitted estimator",
+    "WaveletPacket": "its constructor takes the data and fits (construct_input), the runner calls fit",
+}
+#: python_template.py `case_lines` (input_names "X"): a fit taking X column by column, its column count
+_X_COLUMNS = {"NonlinearMixedEffects": 2}
+_TRUE_WORDS, _FALSE_WORDS = {"true", "1", "yes"}, {"false", "0", "no"}
+_NUMBER_WORDS = {"inf": math.inf, "+inf": math.inf, "-inf": -math.inf, "nan": math.nan}
+
+
+def _unescape(text):
+    """A token's text (tools/ops/conformance_cases.py `_text`): \\\\, \\t, \\n, \\r and \\xNN."""
+    if "\\" not in text:
+        return text
+    out, i = [], 0
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\" and i + 1 < len(text):
+            nxt = text[i + 1]
+            if nxt == "x":
+                out.append(chr(int(text[i + 2:i + 4], 16)))
+                i += 4
+                continue
+            out.append({"\\": "\\", "t": "\t", "n": "\n", "r": "\r"}.get(nxt, nxt))
+            i += 2
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _value(tokens, at):
+    """(the JSON value whose pre-order tokens start at `at`, the index after them)."""
+    tok = tokens[at]
+    head, rest = tok[:1], tok[1:]
+    if head == "n":
+        return None, at + 1
+    if head == "t":
+        return True, at + 1
+    if head == "f":
+        return False, at + 1
+    if head == "i":
+        return int(rest), at + 1
+    if head == "d":
+        return float(rest), at + 1
+    if head == "s":
+        return _unescape(rest), at + 1
+    if head == "a":
+        items, at = [], at + 1
+        for _ in range(int(rest)):  # driver-loop: over one array's values
+            v, at = _value(tokens, at)
+            items.append(v)
+        return items, at
+    if head == "o":
+        obj, at = {}, at + 1
+        for _ in range(int(rest)):  # driver-loop: over one object's entries
+            key = _unescape(tokens[at][1:])
+            obj[key], at = _value(tokens, at + 1)
+        return obj, at
+    raise ValueError("conformance.cases: an unknown token %r" % tok)
+
+
+def _read_cases():
+    """{kind: [record values]} and the header (schema hash, counts) of the case file (MOJOLEARN_CASES when set, the
+    sabotage copy; else src/capi/tests/conformance.cases)."""
+    path = Path(os.environ.get("MOJOLEARN_CASES") or REPO / "src" / "capi" / "tests" / "conformance.cases")
+    records, counts, schema_hash = {k: [] for k in "FESVX"}, {}, None
+    with open(path, encoding="utf-8") as f:
+        for line in f:  # driver-loop: over the file's records
+            line = line.rstrip("\n")
+            if not line:
+                continue
+            if line.startswith("#"):
+                words = line[1:].split()
+                if words[:1] == ["count"] and len(words) == 3:
+                    counts[words[1]] = int(words[2])
+                elif words[:1] == ["schema_hash"]:
+                    schema_hash = int(words[1])
+                continue
+            tokens = line.split("\t")
+            value, _end = _value(tokens, 1)
+            records.setdefault(tokens[0], []).append(value)
+    return records, counts, schema_hash
+
+
+def _stated(kind, value):
+    """plan.py `stated_value`: a case value as the Python value of its kind, or raise ValueError (the case is left)."""
+    if kind in ("None", "none"):
+        return None
+    if kind == "int":
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, float) and math.isfinite(value) and value == int(value):
+            return int(value)
+        if isinstance(value, str):
+            return int(value.strip(), 10)
+    elif kind == "float":
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return float(value)
+        if isinstance(value, str):
+            word = value.strip().lower()
+            return _NUMBER_WORDS[word] if word in _NUMBER_WORDS else float(word)
+    elif kind == "bool":
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)) and value in (0, 1):
+            return bool(value)
+        if isinstance(value, str) and value.strip().lower() in _TRUE_WORDS | _FALSE_WORDS:
+            return value.strip().lower() in _TRUE_WORDS
+    elif kind == "str" and isinstance(value, str):
+        return value
+    elif kind == "numbers" and isinstance(value, list):
+        return tuple(float(x) for x in value)  # (python_template.py `case_value`: a tuple of floats)
+    elif kind == "array" and isinstance(value, list):
+        return value
+    elif kind == "texts" and isinstance(value, list) and all(isinstance(x, str) for x in value):
+        return list(value)
+    elif kind == "integers" and isinstance(value, list):
+        return np.asarray(value, dtype=np.int64)  # (an int64 array, so the runtime sends INTEGERS exactly)
+    raise ValueError("the stated value %r is no %s" % (value, kind))
+
+
+def _fixture(fx):
+    """python_template.py `fixture_line`: x and y as floats, y_codes as ints, every other key as it is."""
+    out = dict(fx)
+    out["rows"], out["cols"] = int(fx.get("rows", 0)), int(fx.get("cols", 0))
+    for key, conv in (("x", float), ("y", float), ("y_codes", int)):
+        try:
+            out[key] = [conv(v) for v in fx.get(key, [])]
+        except (TypeError, ValueError):
+            out[key] = list(fx.get(key, []))
+    return out
+
+
+def _served(name):
+    return isinstance(getattr(gen, name, None), type) and issubclass(getattr(gen, name), rt._Estimator)
+
+
+def _case(e):
+    """python_template.py `case_lines`: one member case as the dict the tests below read."""
+    r = e.get("refusal")
+    value = None
+    if r:
+        try:
+            value = _stated(r["kind"], r.get("value"))
+        except ValueError:
+            r = None  # (a refusal value Python cannot pass: the case replays without it)
+    dev, md = e.get("device"), e.get("mode")
+    form = e.get("fit_form", "xy")
+    return {"estimator": e["name"], "fixture": e.get("fixture", "shared"),
+            "param": r["param"] if r else None, "value": value, "stage": r.get("stage") if r else None,
+            "text": r["text"] if r else None,
+            "construct": [(c["param"], _stated(c["kind"], c.get("value"))) for c in e.get("construct", [])],
+            "fit_keywords": [(c["param"], _stated(c["kind"], c.get("value"))) for c in e.get("fit_keywords", [])],
+            "before_fit": e.get("before_fit"), "unknown_keyword": e.get("unknown_keyword"),
+            "labels": bool(e.get("labels")), "targets": int(e.get("targets", 0)), "digest": bool(e.get("digest")),
+            "device": ({"param": dev["param"], "stage": dev["stage"], "on_cpu": dev["on_cpu"]["text"],
+                        "on_gpu": dev["on_gpu"]["text"]} if dev else None),
+            "mode": {"param": md["param"], "stage": md["stage"], "on_fast": md["on_fast"]["text"]} if md else None,
+            "fit_form": _FIT_FORM_WORDS.get(form, str(form)) if isinstance(form, int) else str(form),
+            "gpu_only": bool(e.get("gpu_only")), "x_columns": _X_COLUMNS.get(e["name"], 0)}
+
+
+def _load_cases():
+    """The case file as the tests' data (python_template.py `conformance_py`'s split, applied to the records)."""
+    records, counts, schema_hash = _read_cases()
+    fixtures = records["F"][0] if records["F"] else {}
+    fixtures = {k: _fixture(fx) for k, fx in fixtures.items()}
+    skipped, unreplayed, cases = [], [], []
+    for e in records["E"]:  # driver-loop: over the estimator records
+        name = e["name"]
+        if e.get("skip") in _WHOLE_SKIPS:
+            skipped.append((name, e["skip"]))
+            continue
+        if not _served(name):
+            skipped.append((name, "not offered in Python (see _generated_estimators.py)"))
+            continue
+        try:
+            case = _case(e)
+        except ValueError as why:
+            skipped.append((name, "LEFT: a construct or fit value Python cannot pass: %s" % why))
+            continue
+        if case["fixture"] not in fixtures:
+            skipped.append((name, "LEFT: its fixture %s is not in conformance.json" % case["fixture"]))
+            continue
+        why = None
+        if case["fit_form"] not in _RUNNER_FIT_FORMS:
+            why = "its fit form %s (the runner replays %s)" % (case["fit_form"], ", ".join(_RUNNER_FIT_FORMS))
+        else:
+            why = _UNREPLAYED_RULES.get(name)
+        if not why and case["before_fit"]:
+            # python_template.py `runner_reason`: a before_fit the class does not offer (an X-less partial fit)
+            key = name.encode("utf-8")
+            if not any(s.estimator == key and s.op == rt.OP_PARTIAL_FIT and not s.inputs & rt._IN["X"]
+                       for s in gen._METHODS):
+                why = "its X-less partial fit before the fit, which the Python class does not offer"
+        if why:
+            unreplayed.append((name, "LEFT: %s" % why))
+            continue
+        cases.append(case)
+    splits = []
+    for c in records["S"]:  # driver-loop: over the split records
+        nested = c.get("nested")
+        if not _served(c["estimator"]) or (nested is not None and not _served(nested["estimator"])):
+            continue
+        splits.append({"estimator": c["estimator"], "method": c["method"], "rows": c["rows"], "cols": c["cols"],
+                       "outputs": c["outputs"], "counts": list(c["counts"]),
+                       "nested": (nested["param"], nested["estimator"]) if nested is not None else None,
+                       "whole": bool(c.get("whole", True)), "x": list(c["x"]), "y": list(c["y"])})
+    return types.SimpleNamespace(CONFORMANCE_SCHEMA_HASH=schema_hash, FIXTURES=fixtures, SKIPPED=skipped,
+                                 UNREPLAYED=unreplayed, CASES=cases, SPLIT_CASES=splits, FUNCTION_CASES=records["X"],
+                                 RECORDS={k: len(v) for k, v in records.items()}, COUNTS=counts)
+
+
+C = _load_cases()
+
+
+def test_the_case_file_is_read_whole():
+    """Every record kind the header counts is read, as many as it says (a record cut short fails here)."""
+    for kind, n in sorted(C.COUNTS.items()):
+        print("cases %s %d" % (kind, C.RECORDS.get(kind, 0)))
+        assert C.RECORDS.get(kind, 0) == n, "the case file's header counts %d %s records, %d read" % (
+            n, kind, C.RECORDS.get(kind, 0))
+    print("skipped %d" % (len(C.SKIPPED) + len(C.UNREPLAYED)))
 
 
 # ---- helpers
@@ -395,7 +642,7 @@ def call_function(fn, path, kwargs):
 #: parity-api audit (2026-12-09): a case text naming a repository file or output directory ("src/..." or "build/...":
 #: lm_corpus.prepare's corpus, rank file and cache in capi/tests/function_conformance.json) is relative to the
 #: repository root (this file is two levels below it), and pytest may run anywhere: it is resolved against the root
-REPO = Path(__file__).resolve().parents[2]
+#: (`REPO`, defined with the case file's reader above)
 
 
 def repository_text(text):

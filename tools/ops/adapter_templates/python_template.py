@@ -17,7 +17,8 @@ capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests/function_con
                                                          are read once at import)
     python_capi/mojolearn_capi/_generated_functions.py   the public functions, each with its slot (its id is found once
                                                          at import)
-    python_capi/tests/conformance_generated.py           the conformance cases as Python data (the tests replay them)
+(thin-core audit: python_capi/tests/conformance_generated.py is gone; python_capi/tests/test_conformance.py reads the
+shared src/capi/tests/conformance.cases.)
 
 The runtime is hand-written and generic: python_capi/mojolearn_capi/_runtime.py (ctypes: library loading, values,
 arrays, errors, lifetime). Nothing here knows a default by hand, a check or a storage place: every default is the
@@ -3194,237 +3195,12 @@ def verify_lines(verify, top_level):
             ""]
 
 
-# ---- the conformance cases (tests/conformance_generated.py)
-
-#: the skip kinds whose estimator the C library refuses by name; with "spec" (no fit) the kinds with no case at all
-REFUSED_BY_NAME = ("c_pending", "unrouted")
-WHOLE_SKIPS = REFUSED_BY_NAME + ("spec", "nested", "own_smoke")  # lanes E1a / W1C-GEN (gen_member_schema.py)
-
-
-def case_value(kind, value):
-    """A conformance value as a Python literal: a tuple of numbers a tuple, an array a nested list (the test makes
-    it an array), None None. Lane FIX-TEMPLATES: the value is read as its kind first (offer.py `stated_value`: kind
-    int, value "3", the int 3; kind bool, value "False", False); a value that does not read as its kind raises
-    Refused, which conformance_py turns into a skip or a LEFT line."""
-    value, why = plan.stated_value(kind, value)
-    if why:
-        raise Refused(why)
-    if kind in ("None", "none"):
-        return "None"
-    if kind == "int":
-        return repr(int(value))
-    if kind == "float":
-        return py_float(value)
-    if kind == "numbers":
-        return py_value(tuple(float(x) for x in value))
-    if kind == "integers":
-        # W2-GEN: exact int64 elements (MOJOLEARN_VALUE_INTEGERS), an int64 array so the runtime sends INTEGERS
-        return "_ints(%s)" % py_value(list(value))
-    return py_value(value)
-
-
-#: the conformance fit forms (gen_member_schema.py FIT_FORMS; conformance.json gives the word, conformance.h the
-#: number) and those python_capi/tests/test_conformance.py `fit_case` replays today
-FIT_FORM_WORDS = {0: "xy", 1: "y_only", 2: "label_counts", 3: "y_column", 4: "y_pairs"}
-RUNNER_FIT_FORMS = ("xy", "y_only", "label_counts", "y_column", "y_pairs")
-
-
-def fit_form_word(entry):
-    form = entry.get("fit_form", "xy")
-    return FIT_FORM_WORDS.get(form, str(form)) if isinstance(form, int) else str(form)
-
-
-def runner_reason(entry, served):
-    """Why python_capi/tests/test_conformance.py (its `fit_case`: model.fit(X[, y]) returning the model) cannot
-    replay this served estimator's case, or None. Such a case is rendered as data (LEFT_CASES) with its reason, never
-    run into a crash (lane W2-GEN, feature 15)."""
-    form = fit_form_word(entry)
-    if form not in RUNNER_FIT_FORMS:
-        return "its fit form %s (the runner replays %s)" % (form, ", ".join(RUNNER_FIT_FORMS))
-    # (the case's fit keywords are passed on every fit and its before_fit method run first: audit-w2-gen/py)
-    if entry.get("before_fit"):
-        # "PARTIAL_FIT" (gen_member_schema.py): the X-less, keyword-free partial fit the class offers (AutoARIMA's
-        # search), which the runner finds by its operation
-        if not any(m.get("op") == "PARTIAL_FIT" and not m.get("inputs") for m in served["offered_methods"]):
-            return "its X-less partial fit before the fit, which the Python class does not offer"
-    if served.get("construct_input"):
-        return "its constructor takes the data and fits (construct_input), the runner calls fit"
-    fit = next((m for m in served["offered_methods"] if m["name"] == "fit"), None)
-    if fit is not None:
-        if def_name(fit) != "fit":
-            return "its fit is Python's %s, the runner calls fit" % def_name(fit)
-        if fit.get("result_object"):
-            return "its fit answers a %s, the runner reads the fitted estimator" % fit["result_object"].get("class")
-        if not fit["inputs"]:
-            return "its fit takes neither X nor y (the runner passes the fixture's X)"
-    return None
-
-
-def fixture_line(k, fx):
-    """One fixture as a Python dict literal: rows, cols, x (row-major), y, y_codes and every other key it carries
-    (records' columns, a series' times), a value with no Python form left out with a LEFT comment."""
-    known = {"rows": int(fx.get("rows", 0)), "cols": int(fx.get("cols", 0))}
-    parts = ["'rows': %d" % known["rows"], "'cols': %d" % known["cols"]]
-    for key, conv in (("x", float), ("y", float), ("y_codes", int)):
-        values = fx.get(key, [])
-        try:
-            parts.append("%r: %s" % (key, py_value([conv(v) for v in values])))
-        except (TypeError, ValueError):
-            parts.append("%r: %s" % (key, py_value(values)))
-    left = []
-    for key, value in fx.items():
-        if key in ("rows", "cols", "x", "y", "y_codes"):
-            continue
-        try:
-            parts.append("%r: %s" % (key, py_value(value)))
-        except Refused as why:
-            left.append("    # LEFT: fixture %s's %s: %s" % (k, key, why))
-    return left + ["    %r: {%s}," % (k, ", ".join(parts))]
-
-
-def conformance_py(conformance, plans, function_conformance):
-    plans = _plans_of(plans)
-    estimators, _ = python_offered(plans)
-    served = {e["name"]: e for e in estimators}
-    reasons = {e["name"]: python_estimator_reason(e) for e in plans["estimators"]}
-    fixtures = conformance.get("fixtures", {"shared": conformance.get("fixture", {})})
-    skipped = []
-    unreplayed = []
-    for e in conformance["estimators"]:
-        if e.get("skip") in WHOLE_SKIPS:
-            skipped.append((e["name"], e["skip"]))
-        elif e["name"] not in served:
-            skipped.append((e["name"], reasons.get(e["name"]) or "not offered in Python (see _generated_estimators.py)"))
-        else:
-            # lane FIX-TEMPLATES: a construct value Python cannot pass as its kind skips the case with its reason
-            try:
-                for c in e.get("construct", []) + e.get("fit_keywords", []):
-                    case_value(c["kind"], c.get("value"))
-            except Refused as why:
-                skipped.append((e["name"], "LEFT: a construct or fit value Python cannot pass: %s" % why))
-                continue
-            if e.get("fixture", "shared") not in fixtures:
-                skipped.append((e["name"], "LEFT: its fixture %s is not in conformance.json" % e.get("fixture")))
-                continue
-            why = runner_reason(e, served[e["name"]])
-            if why:
-                unreplayed.append((e["name"], "LEFT: %s" % why))
-    left = {name for name, _ in skipped}
-    out = ["# SPDX-License-Identifier: Apache-2.0",
-           "# GENERATED by tools/ops/gen_adapters.py --lang python from capi/tests/conformance.json and",
-           "# capi/tests/function_conformance.json; do not edit.",
-           '"""The language-neutral conformance cases as Python data (test_conformance.py replays them)."""', "",
-           "try:", "    import numpy as _np", "except ImportError:  # the replay itself needs numpy", "    _np = None",
-           "", "_INF = float(\"inf\")", "_NAN = float(\"nan\")", "", "",
-           "def _ints(values):",
-           '    """An INTEGERS case value: int64 elements, so the runtime sends them exactly."""',
-           "    return _np.asarray(values, dtype=_np.int64) if _np is not None else tuple(values)", "", "",
-           "CONFORMANCE_SCHEMA_HASH = %d" % conformance["schema_hash"], "",
-           "# fixture name -> rows, cols, x (row-major), y (targets), y_codes (class numbers), and any other column",
-           "FIXTURES = {"]
-    for k, fx in fixtures.items():
-        out += fixture_line(k, fx)
-    out += ["}", "", "# estimator -> why it has no case here (c_pending / unrouted: the core refuses it by name)",
-            "SKIPPED = ["]
-    out += ["    (%r, %r)," % (n, w) for n, w in skipped]
-    out += ["]", "", "# served estimators whose case python_capi/tests/test_conformance.py cannot replay yet (their data",
-            "# is in LEFT_CASES below), with the reason", "UNREPLAYED = ["]
-    out += ["    (%r, %r)," % (n, w) for n, w in unreplayed]
-    out += ["]", ""]
-    unreplayed_names = {n for n, _ in unreplayed}
-    cases, left_cases = [], []
-    for e in conformance["estimators"]:
-        if e["name"] in left:
-            continue
-        (left_cases if e["name"] in unreplayed_names else cases).append(e)
-    for title, chosen in (("CASES", cases), ("LEFT_CASES", left_cases)):
-        out += ["%s = [" % title]
-        out += case_lines(chosen, served)
-        out += ["]", ""]
-    out += split_case_lines(conformance, served)
-    return conformance_tail(out, estimators, function_conformance)
-
-
-def split_case_lines(conformance, served):
-    """Lane adapter-split-key: capi/tests/conformance.json "split_outputs" as SPLIT_CASES (estimator, method, rows,
-    cols, x, outputs, y row-major, counts); test_conformance.py fits each on its rows x outputs y and checks the
-    method's answer is one (rows, k_j) array per output (split_by_attribute). An estimator not offered here is left."""
-    out = ["# lane adapter-split-key: the per-output cut of a split method (split_by_attribute), replayed by",
-           "# test_conformance.py `test_split_outputs`", "SPLIT_CASES = ["]
-    for c in conformance.get("split_outputs") or []:
-        if c["estimator"] not in served:
-            out.append("    # LEFT: %s: not offered in Python" % c["estimator"])
-            continue
-        nested = c.get("nested")
-        if nested is not None and nested["estimator"] not in served:
-            out.append("    # LEFT: %s: its nested base %s is not offered in Python" % (c["estimator"],
-                                                                                    nested["estimator"]))
-            continue
-        out.append("    {'estimator': %r, 'method': %r, 'rows': %d, 'cols': %d, 'outputs': %d, 'counts': %r," % (
-            c["estimator"], c["method"], c["rows"], c["cols"], c["outputs"], list(c["counts"])))
-        # lane fault-arms (2026-12-09): a META's nested base (param, class) and whether a one-output fit is compared
-        out.append("     'nested': %r, 'whole': %r," % (
-            (nested["param"], nested["estimator"]) if nested is not None else None, bool(c.get("whole", True))))
-        out.append("     'x': %r," % list(c["x"]))
-        out.append("     'y': %r}," % list(c["y"]))
-    out += ["]", ""]
-    return out
-
-
-def case_lines(entries, served=None):
-    """The member cases as Python dict literals (one per estimator). `x_columns`: the number of arguments the Python
-    fit takes X as, column by column (its "input_names": NonlinearMixedEffects.fit(ID, TIME, DV)), else 0."""
-    out = []
-    for e in entries:
-        fit = next((m for m in (served or {}).get(e["name"], {}).get("offered_methods", ()) if m["name"] == "fit"),
-                   None)
-        x_names = input_python_names(fit, "X") if fit is not None else ["X"]
-        r = e.get("refusal")
-        if r:
-            # lane FIX-TEMPLATES: a refusal value Python cannot pass as its kind: the case replays without it (param
-            # None, as a "no_refusal" one), its reason a LEFT comment line
-            try:
-                case_value(r["kind"], r.get("value"))
-            except Refused as why:
-                out.append("    # LEFT: %s: its refusal case: %s" % (e["name"], " ".join(str(why).split())))
-                r = None
-        dev = e.get("device")
-        md = e.get("mode")
-        out.append("    {'estimator': %r, 'fixture': %r," % (e["name"], e.get("fixture", "shared")))
-        out.append("     'param': %r, 'value': %s, 'stage': %r," % (
-            r["param"] if r else None, case_value(r["kind"], r.get("value")) if r else "None",
-            r.get("stage") if r else None))
-        out.append("     'text': %r," % (r["text"] if r else None))
-        out.append("     'construct': [%s]," % ", ".join(
-            "(%r, %s)" % (c["param"], case_value(c["kind"], c.get("value"))) for c in e.get("construct", [])))
-        # lane SFIX-CORE / W2-GEN: the keywords passed on EVERY fit of the case, and a fit run first ("PARTIAL_FIT":
-        # an X-less, keyword-free partial fit)
-        out.append("     'fit_keywords': [%s], 'before_fit': %r," % (", ".join(
-            "(%r, %s)" % (c["param"], case_value(c["kind"], c.get("value"))) for c in e.get("fit_keywords", [])),
-            e.get("before_fit")))
-        out.append("     'unknown_keyword': %r, 'labels': %r, 'targets': %d, 'digest': %r," % (
-            e.get("unknown_keyword"), bool(e.get("labels")), int(e.get("targets", 0)), bool(e.get("digest"))))
-        out.append("     'device': %s," % ("{'param': %r, 'stage': %r, 'on_cpu': %r, 'on_gpu': %r}" % (
-            dev["param"], dev["stage"], dev["on_cpu"]["text"], dev["on_gpu"]["text"]) if dev else "None"))
-        out.append("     'mode': %s," % ("{'param': %r, 'stage': %r, 'on_fast': %r}" % (
-            md["param"], md["stage"], md["on_fast"]["text"]) if md else "None"))
-        # lane W1C-GEN RESULT 3 (6): the fit's form (xy, y_only, label_counts; W2-GEN: y_column, y_pairs, as words)
-        # and a GPU-only estimator
-        out.append("     'fit_form': %r, 'gpu_only': %r, 'x_columns': %d}," % (
-            fit_form_word(e), bool(e.get("gpu_only")), len(x_names) if len(x_names) > 1 else 0))
-    return out
-
-
-def conformance_tail(out, estimators, function_conformance):
-    """NESTED_PARAMS and the function cases, after the member cases."""
-    # the estimators with a nested-estimator parameter (pass 3, spec 3.3): the runtime's handle path is replayed on them
-    nested = [(e["name"], p["name"]) for e in estimators for p in e["params"]
-              if p.get("reading") in ("estimator", "estimator_list")]
-    out.append("NESTED_PARAMS = [%s]" % ", ".join("(%r, %r)" % n for n in nested))
-    out.append("")
-    out.append("# the function cases (capi/tests/function_conformance.json, inline: values, arrays as data, expectations)")
-    out.append("FUNCTION_CASES = %s" % py_value((function_conformance or {}).get("functions", [])))
-    return "\n".join(out) + "\n"
+# ---- the conformance cases: no generated Python case file (thin-core audit, 2026-12-09; Layer 3 of
+# adapters-dedup-PLAN.md). python_capi/tests/test_conformance.py reads the ONE shared case file
+# src/capi/tests/conformance.cases itself (tools/ops/conformance_cases.py), and applies this template's old rules there
+# as data (`_WHOLE_SKIPS`, `_FIT_FORM_WORDS`, `_UNREPLAYED_RULES` from `runner_reason`, `_X_COLUMNS`). (Deleted:
+# conformance_py, case_value, fit_form_word, runner_reason, fixture_line, case_lines, split_case_lines,
+# conformance_tail and tests/conformance_generated.py; recoverable at 0e27ff9815.)
 
 
 #: core-verify-commands W-VC4: the old `python -m mojolearn` commands and the core function each runs. `verify` alone is
@@ -3697,11 +3473,11 @@ def identifiers(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    """The six files. The manifest is read once (plan.build_plans); everything below renders plans."""
+    """The five files (thin-core audit: no generated conformance case file; the tests read the shared
+    src/capi/tests/conformance.cases). The manifest is read once (plan.build_plans); everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
     return {MOD + "/_generated_adapters.py": adapters_py(manifest),
             MOD + "/_generated_constants.py": constants_py(plans),
             MOD + "/_generated_estimators.py": estimators_py(plans),
             MOD + "/_generated_functions.py": functions_py(plans),
-            MOD + "/__main__.py": main_py(plans),
-            PKG + "/tests/conformance_generated.py": conformance_py(conformance, plans, function_conformance)}
+            MOD + "/__main__.py": main_py(plans)}
