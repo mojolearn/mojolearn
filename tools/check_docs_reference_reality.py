@@ -40,8 +40,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 #: tree that is otherwise scanned in about a second, which is the difference
 #: between a gate somebody runs and a script nobody does.
 SKIP_DIRS = {".git", ".pixi", ".claude", "archive", "bench/results", "verification/records", "checks/native_tests/fixtures/mamba",
-             "__pycache__", ".venv", "upstream", "node_modules", "corpus",
-             "bindings/build"}
+             "__pycache__", ".venv", "upstream", "node_modules", "corpus"}
 SCAN_EXT = {".md", ".py", ".sh", ".mojo", ".toml"}
 
 #: A backticked token is treated as a path claim only if it looks like one:

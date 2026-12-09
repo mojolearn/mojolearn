@@ -12,8 +12,7 @@ can take the first box's bytes instead of recompiling them.
 WHAT THE KEY IS. sha256 over a canonical JSON of every input that changes the
 bytes (`key_fields`). Since 2026-11-04 the default rule is closure-v2
 (KEY_RULE, the section "key rule closure-v2" below): the exact import closure
-of the build's own roots (for bindings/merged_build.sh, the members of the
-group it compiles), no whole-tree fallback (an unresolvable import fails the
+of the build's own roots, no whole-tree fallback (an unresolvable import fails the
 key, naming it), and only the variables a keyed input reads. The first rule,
 described next, stays computable (`rule="v1"`, MOJOLEARN_BINCACHE_SOURCE=tree)
 so archives and receipts keyed under it remain verifiable:
@@ -59,21 +58,24 @@ both sha256; promote then exits 4); equal files are a no-op.
 
   ON THE BOX (inside a body; a pass-through when the URL map is absent or
   MOJOLEARN_BINCACHE=0):
-    python3 tools/bincache.py build bindings/build_rf.sh [args...]
-    python3 tools/bincache.py key bindings/build_rf.sh     # print the fields
-    python3 tools/bincache.py explain bindings/merged_build.sh gpu --group G
+    python3 tools/bincache.py build <build script> [args...]
+    python3 tools/bincache.py key <build script>     # print the fields
+    python3 tools/bincache.py explain <build script> [args...]
         # one line, before anything compiles: `hit (<where>)` or `compile: <reason>`
+  (The old binding builds it served, bindings/build_*.sh, the merged groups
+  bindings/merged_build.sh and the per-binding host doors, went with the old
+  package, lane old-python-core r3/r4 2026-12-08, recoverable at 216b2387dc;
+  the caches, their keys, transport and the "ts" namespace stay.)
   ON THE MAC (through tools/bincache_leg.sh, which loads ~/.mojolearn_r2):
     python3 tools/bincache.py plan --partition P --image I --leg-id L
     python3 tools/bincache.py promote <leg out>/remote/bincache
     python3 tools/bincache.py selftest-r2
   ON THE MAC, LOCALLY (the macOS release build; no R2, no credentials):
     MOJOLEARN_BINCACHE_DIR=~/.mojolearn-bincache/macos-release \
-    MOJOLEARN_BINCACHE_OUTPUTS=bindings/mojolearn/identical/_mojolearn_svm.so \
-      python3 tools/bincache.py build bindings/build_svm.sh
-    (bindings/macos/build_release_wheel.sh does this for every pair when
-    MOJOLEARN_BINCACHE_DIR is set; the section "a LOCAL directory cache"
-    below has the extra key fields and the rules.)
+    MOJOLEARN_BINCACHE_OUTPUTS=<repo-relative output> \
+      python3 tools/bincache.py build <build script>
+    (the section "a LOCAL directory cache" below has the extra key fields and
+    the rules.)
 
 Provenance lands in $MOJOLEARN_BINCACHE_OUT (default
 /root/gemm_leg_out/bincache): provenance.tsv names every build, whether it
@@ -377,18 +379,11 @@ def tree_sources(repo):
 def script_plan(repo, script, args):
     """(root .mojo files, import roots, shell files) for one build script, or
     None when the script's compile line cannot be read literally."""
+    # (The per-binding host doors, bindings/build_host_family.sh and its build/entry/entry_*.mojo roots, went with
+    # the old package, lane old-python-core r4 B 2026-12-08; recoverable at 216b2387dc.)
     script = Path(script)
     shells = [script]
     text = script.read_text(errors="replace")
-    m = re.search(r"build_host_family\.sh\"?\s+([a-z_]+)", text)
-    family = None
-    if script.name == "build_host_family.sh":
-        family = args[0] if args else None
-    elif m and "exec" in text:
-        family = m.group(1)
-        script = repo / "bindings" / "build_host_family.sh"
-        shells.append(script)
-        text = script.read_text(errors="replace")
     for ref in re.findall(r"(tools/[\w.-]+\.sh)", text):
         if (repo / ref).is_file():
             shells.append(repo / ref)
@@ -403,21 +398,9 @@ def script_plan(repo, script, args):
             if "$" in inc:
                 return None
             incs.add((repo / inc).resolve())
-        if family is not None and not srcs:
-            srcs = ["build/entry/entry__mojolearn_%s_host.mojo" % family]
         if len(srcs) != 1 or "$" in srcs[0]:
             return None
         src = srcs[0].strip("\"'")
-        if src.startswith("build/entry/entry_"):
-            # The per-binding entry is written at build time (tools/merged_bindings.py
-            # entry; 2026-12-03, no generated Mojo committed): its text is the
-            # template plus the name, and it imports only the module body
-            # bindings/<name>.mojo, so that body is the root and the tool that
-            # writes the template is keyed with the scripts.
-            src = "bindings/%s.mojo" % src[len("build/entry/entry_"):-len(".mojo")]
-            merged = repo / "tools" / "merged_bindings.py"
-            if merged not in shells:
-                shells.append(merged)
         roots.append(repo / src)
     if not roots or not all(r.is_file() for r in roots):
         return None
@@ -459,7 +442,7 @@ def source_digest(repo, script, args, force_tree=False):
     if plan is None:
         scope = "tree"
         files = set(p.resolve() for p in tree_sources(repo))
-        shells = [Path(script)] + [repo / "bindings" / "build_host_family.sh"]
+        shells = [Path(script)]
     for extra in list(shells) + [repo / "pixi.toml", repo / "pixi.lock"]:
         if Path(extra).is_file():
             files.add(Path(extra).resolve())
@@ -518,27 +501,22 @@ def pixi_toml_build_part(text):
 #   * leg-level variables no bindings/ script reads (MOJOLEARN_CUDA_CODE_FORMAT,
 #     MOJOLEARN_BUILD_TIERS) split the vendor-neutral host groups by leg.
 # THE RULE. A key is a pure function of what the compile reads:
-#   * source: the Mojo import closure from the build's actual roots (for a
-#     merged build, bindings/<member>.mojo of each member of the group(s) it
-#     compiles, -I . -I bindings), plus pixi.toml (build part) and pixi.lock.
+#   * source: the Mojo import closure from the build's actual roots, plus
+#     pixi.toml (build part) and pixi.lock.
 #     An import that names this tree and resolves to nothing FAILS the key
 #     (UnresolvedImport names the file and the import); there is no whole-tree
 #     fallback. A build-time generated source (GENERATED_SOURCES) is keyed by
 #     its tracked generator inputs, never by the generated bytes, so the key is
 #     the same before and after the first generator run;
-#   * merged: per group, the directory, stem, flags class, members and the
-#     sha256 of the exact root text tools/merged_bindings.py writes;
 #   * inputs: the shell and Python files the build executes (followed from the
 #     script, comment-only edits of shell files ignored); the generator
-#     directories are keyed by the source rule, tools/merged_bindings.py by
-#     `merged`;
+#     directories are keyed by the source rule;
 #   * build_env: MOJO_*/MODULAR_* variables (the toolchain reads them) and the
 #     MOJOLEARN_* variables a keyed input READS (named on a non-comment line,
 #     including dynamic names such as MOJOLEARN_${FAMILY}_HOST_OUTDIR), minus
 #     NON_BUILD_ENV/NON_BUILD_ENV_V2/NON_BUILD_PREFIXES;
-#   * device_arch is not keyed for a merged GPU build: its accelerator is the
-#     explicit MOJOLEARN_GPU_ARCHS target (Linux) or the pinned Metal flags
-#     (macOS), never the box's GPU; host builds keep it;
+#   * device_arch (the merged GPU groups, which left it out, went with the old
+#     package, lane old-python-core r4 B 2026-12-08);
 #   * everything else as in v1 (toolchain, numeric mode, archs, column, image,
 #     OS, repo path, args).
 # A sabotage or fault-injection variable keeps the build a negative control
@@ -581,54 +559,10 @@ class UnresolvedImport(UnkeyableBuild):
                          "to EXTERNAL_TOP" % (module, importer))
 
 
-def _merged_bindings():
-    try:
-        import merged_bindings
-    except ImportError:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
-        import merged_bindings
-    return merged_bindings
-
-
-def build_platform():
-    return "darwin" if sys.platform == "darwin" else "linux"
-
-
-def merged_rows(repo, args, environ, plat=None):
-    """(directory, [(stem, flags_class, [members])]) that
-    `bindings/merged_build.sh <args>` compiles, read from REPO's manifest the way
-    the script reads it (tools/merged_bindings.py plan)."""
-    kind, group, layout = "gpu", None, "release"
-    args = list(args)
-    i = 0
-    while i < len(args):
-        a = args[i]
-        if a in ("gpu", "host"):
-            kind = a
-        elif a in ("--group", "--outdir", "--layout", "--rootdir"):
-            if i + 1 >= len(args):
-                raise UnkeyableBuild("merged_build.sh: %s needs a value" % a)
-            i += 1
-            if a == "--group":
-                group = args[i]
-            elif a == "--layout":
-                layout = args[i]
-        else:
-            raise UnkeyableBuild("merged_build.sh: unknown argument %r" % a)
-        i += 1
-    plat = plat or build_platform()
-    mode = environ.get("MOJOLEARN_NUMERIC_MODE") or "identical"
-    directory = "host" if kind == "host" else mode
-    byte_lm = environ.get("MOJOLEARN_PACKAGE_BYTE_LM") or ("1" if plat == "darwin" else "0")
-    try:
-        rows = _merged_bindings().plan(directory, plat, byte_lm == "1", layout, repo=repo)
-    except (KeyError, ValueError) as exc:
-        raise UnkeyableBuild("merged_build.sh: no %s plan: %s" % (directory, exc))
-    if group is not None:
-        rows = [r for r in rows if r[0] == group]
-        if not rows:
-            raise UnkeyableBuild("merged_build.sh: no group %r in the %s plan" % (group, directory))
-    return directory, rows
+# (The merged binding groups, bindings/merged_build.sh read through tools/merged_bindings.py plan: _merged_bindings,
+# build_platform, merged_rows, merged_fields_reproduce, macos_merged_group, MACOS_RELEASE_COMPILE_ENV and the
+# `merged` key field, went with the old package, lane old-python-core r4 B 2026-12-08; recoverable at 216b2387dc.
+# A closure-v2 key keeps no `merged` field; an archive keyed with one is still verified by its stored fields.)
 
 
 def _rel(path, repo):
@@ -736,17 +670,15 @@ def executable_text(text):
     return "\n".join(line for line in lines if line.strip() and not line.lstrip().startswith("#")) + "\n"
 
 
-def executed_inputs(repo, script, merged=False):
+def executed_inputs(repo, script):
     """({rel: sha256}, [texts]) of the shell and Python files the build runs,
     followed from SCRIPT through every shell file a non-comment line names
     (including `"$(dirname -- "$0")/build_defines.sh"`). Shell files hash their
     executable lines. Generator directories (GENERATED_SOURCES) are keyed by
-    the source rule; a merged build keys tools/merged_bindings.py's output
-    (`merged`) instead of the generator's own bytes. TEXTS are every executed
-    file's text, for the read-set of build_env."""
+    the source rule. TEXTS are every executed file's text, for the read-set of
+    build_env."""
     repo = Path(repo).resolve()
     gen_dirs = {repo / d for d, _ in GENERATED_SOURCES.values()}
-    skip = {repo / "tools" / "merged_bindings.py"} if merged else set()
     seen, todo, files, texts = set(), [Path(script).resolve()], {}, []
     while todo:
         f = todo.pop()
@@ -755,7 +687,7 @@ def executed_inputs(repo, script, merged=False):
         seen.add(f)
         text = f.read_text(errors="replace")
         texts.append(text)
-        if f in skip or f in gen_dirs or any(d in f.parents for d in gen_dirs):
+        if f in gen_dirs or any(d in f.parents for d in gen_dirs):
             continue
         rel = _rel(f, repo)
         files[rel] = sha256_bytes(executable_text(text).encode()) if f.suffix == ".sh" else sha256_file(f)
@@ -810,26 +742,18 @@ def keyed_env(environ, readers):
 
 def source_closure(repo, script, args, environ, plat=None):
     """Everything a closure-v2 key reads from the tree, as a dict:
-    source (scope/digest/files), merged (or None), inputs (digest/files),
-    readers (for keyed_env), closure ({rel: sha256}, not a key field)."""
+    source (scope/digest/files), merged (always None since the merged binding
+    groups went; kept for the verifiers that compare it), inputs
+    (digest/files), readers (for keyed_env), closure ({rel: sha256}, not a key
+    field). ENVIRON and PLAT are not read (they were the merged groups' plan)."""
     repo = Path(repo).resolve()
     script = Path(script)
     if not script.is_absolute():
         script = (repo / script) if (repo / script).is_file() else script.resolve()
-    merged = None
-    if script.name == "merged_build.sh":
-        directory, rows = merged_rows(repo, args, environ, plat)
-        mb = _merged_bindings()
-        roots = [repo / "bindings" / (m + ".mojo") for _, _, mem in rows for m in mem]
-        incs = [repo, repo / "bindings"]
-        merged = [dict(dir=directory, stem=stem, flags_class=cls, members=list(mem),
-                       root_sha256=sha256_bytes(mb.root_text(stem, mem, repo=repo).encode()))
-                  for stem, cls, mem in rows]
-    else:
-        plan = script_plan(repo, script, args)
-        if plan is None:
-            raise UnkeyableBuild("cannot read the compile line of %s" % _rel(script, repo))
-        roots, incs, _ = plan
+    plan = script_plan(repo, script, args)
+    if plan is None:
+        raise UnkeyableBuild("cannot read the compile line of %s" % _rel(script, repo))
+    roots, incs, _ = plan
     global _DIR_NAMES
     listings = _DIR_NAMES
     if listings is None:
@@ -847,15 +771,12 @@ def source_closure(repo, script, args, environ, plat=None):
     h = hashlib.sha256()
     for rel in sorted(closure):
         h.update(rel.encode() + b"\0" + closure[rel].encode() + b"\n")
-    inputs, texts = executed_inputs(repo, script, merged=merged is not None)
+    inputs, texts = executed_inputs(repo, script)
     hi = hashlib.sha256()
     for rel in sorted(inputs):
         hi.update(rel.encode() + b"\0" + inputs[rel].encode() + b"\n")
-    if merged is not None:
-        texts.append((repo / "tools" / "merged_bindings.py").read_text(errors="replace")
-                     if (repo / "tools" / "merged_bindings.py").is_file() else "")
     return dict(source=dict(scope="closure", digest=h.hexdigest(), files=len(closure)),
-                merged=merged, inputs=dict(digest=hi.hexdigest(), files=sorted(inputs)),
+                merged=None, inputs=dict(digest=hi.hexdigest(), files=sorted(inputs)),
                 readers=read_variables(texts), closure=closure)
 
 
@@ -864,9 +785,9 @@ _REVISION_TREES = {}
 
 def revision_tree(root, revision):
     """A temporary directory holding the build inputs of one committed revision
-    (every .mojo file, bindings/, tokenizer/, tools/, pixi.toml, pixi.lock),
-    extracted once per process from `git archive`; never a checkout. Verifiers
-    of closure-v2 keys recompute source/inputs/merged from it."""
+    (every .mojo file, tokenizer/, tools/, pixi.toml, pixi.lock), extracted
+    once per process from `git archive`; never a checkout. Verifiers of
+    closure-v2 keys recompute source/inputs from it."""
     memo = (str(Path(root).resolve()), revision)
     if memo in _REVISION_TREES:
         return _REVISION_TREES[memo]
@@ -877,7 +798,7 @@ def revision_tree(root, revision):
         for member in archive:
             name = member.name
             if member.isfile() and ".." not in name.split("/") and (
-                    name.endswith(".mojo") or name.startswith(("bindings/", "tokenizer/", "tools/"))
+                    name.endswith(".mojo") or name.startswith(("tokenizer/", "tools/"))
                     or name in ("pixi.toml", "pixi.lock")):
                 archive.extract(member, dest, filter="data")
     err = proc.stderr.read().decode(errors="replace")
@@ -897,20 +818,6 @@ def revision_closure(root, revision, script, args, environ, plat=None):
     tree = revision_tree(root, revision)
     sc = source_closure(tree, tree / script, args, environ, plat)
     return dict(source=sc["source"], inputs=sc["inputs"], merged=sc["merged"], readers=sc["readers"])
-
-
-def merged_fields_reproduce(fields, root, revision, environ, outputs, shell="bash", plat="linux"):
-    """True when the closure-v2 FIELDS of a declared merged build are exactly
-    what this file computes at REVISION when the build ran under ENVIRON (the
-    variables it was given, before keyed_env keeps the ones its inputs read).
-    For verifiers of retained release compilations."""
-    if fields.get("key_rule") != KEY_RULE:
-        return False
-    want = revision_closure(root, revision, fields["script"], fields.get("args") or [], environ, plat)
-    return (fields.get("source") == want["source"] and fields.get("inputs") == want["inputs"]
-            and fields.get("merged") == want["merged"]
-            and fields.get("build_env") == keyed_env(environ, want["readers"])
-            and fields.get("declared") == dict(outputs=list(outputs), shell=shell))
 
 
 # ---------------------------------------------------------------------------
@@ -1092,12 +999,7 @@ def key_fields_closure(repo, script, args, environ, image, dev_arch=None, os_inf
         os=os_fields() if os_info is None else os_info,
         repo_path=str(repo),
     )
-    if sc["merged"] is not None:
-        fields["merged"] = sc["merged"]
-    # A merged GPU build names its accelerator (MOJOLEARN_GPU_ARCHS on Linux,
-    # the pinned Metal flags on macOS); the box it runs on is not an input.
-    if not (sc["merged"] is not None and any(r["dir"] != "host" for r in sc["merged"])):
-        fields["device_arch"] = device_arch() if dev_arch is None else dev_arch
+    fields["device_arch"] = device_arch() if dev_arch is None else dev_arch
     sab = {k: v for k, v in build_env(environ).items() if SABOTAGE_RE.search(k) or SABOTAGE_RE.search(v)}
     if sab:
         fields["sabotage_env"] = sab
@@ -1301,18 +1203,8 @@ def keep_or_refuse(existing_path, new_path, key, where=""):
     return "conflict", line
 
 
-def vendor_neutral(fields):
-    """True for a build keyed without any GPU input: a merged host group
-    (bindings/merged_build.sh host --group G; every merged row in dir host) or
-    a per-binding *_host.sh script. Every Linux release leg compiles these
-    under one key (tools/release_github_build.py HOST_GROUPS_OWNER)."""
-    merged = fields.get("merged")
-    if merged:
-        return all(isinstance(r, dict) and r.get("dir") == "host" for r in merged)
-    script = os.path.basename(str(fields.get("script", "")))
-    if script == "merged_build.sh":
-        return list(fields.get("args") or [])[:1] == ["host"]
-    return script.endswith("_host.sh")
+# (vendor_neutral, which named the merged host groups and the per-binding *_host.sh doors for
+# tools/release_github_build.py HOST_GROUPS_OWNER, went with them, lane old-python-core r4 B 2026-12-08.)
 
 
 # ---------------------------------------------------------------------------
@@ -1538,52 +1430,15 @@ LOCAL_KEEP = 400
 # checkout then carries the release's closure-v2 key and is placed, not
 # compiled. MOJOLEARN_BINCACHE_DIR names another directory.
 MAC_CACHE_DEFAULT = Path.home() / "mojolearn-evidence" / "bincache-mac"
-#: The compile environment of the macOS release build that reaches a key
-#: (build_env): tools/release.py step_macos_build passes both, and
-#: tools/mac_slot.py run pins MOJOLEARN_COMPILE_JOBS=1. A compile with another
-#: job count is keyed apart (a codegen split is not shown byte-neutral).
-#: MOJOLEARN_APPLE_ACCELERATOR (lane apple-gha-accel-1, 2026-11-30): the default-class files' explicit
-#: --target-accelerator (bindings/merged_build.sh), the same on the laptop and on GitHub's hosted runners, so the
-#: Apple wheel has ONE build line. metal:1, the lowest Metal generation, exactly what the metal1 class has always
-#: passed: the wheel's CPU code is pinned to apple-m1 and gated M1-safe (bindings/isa_baseline.py), so its GPU code
-#: targets the same floor. Without it the default class compiled for the BUILDER's GPU (the laptop's M4: Metal 4 AIR,
-#: core/apple_air.mojo), and a hosted VM's paravirtual GPU is unknown to Mojo 1.2 (run 46465204135: "target
-#: 'unknown' is not supported by this build" in the six default-class GPU groups; the metal1 ones built). Measured
-#: that an explicit accelerator embeds kernels under Mojo 1.2: the 0.9.0 _mojolearn_native_m1.so (metal:1) holds
-#: 1150 named Metal compute kernels (release/0.9.0/f6a2ad489ac8/macos-build.log). Keyed (merged_build.sh reads it).
-MACOS_RELEASE_COMPILE_ENV = {"MOJOLEARN_PACKAGE_BYTE_LM": "1", "MOJOLEARN_COMPILE_JOBS": "1",
-                             "MOJOLEARN_APPLE_ACCELERATOR": "metal:1"}
+# (MACOS_RELEASE_COMPILE_ENV and macos_merged_group, the macOS merged groups' compile environment and output paths
+# (bindings/macos/build_release_wheel.sh, bindings/merged_build.sh), went with them, lane old-python-core r4 B
+# 2026-12-08; recoverable at 216b2387dc. The one Mac cache directory and its archive copy stay.)
 
 
 def mac_cache_dir(environ=None):
     """The one Mac cache: MOJOLEARN_BINCACHE_DIR, else MAC_CACHE_DEFAULT."""
     environ = os.environ if environ is None else environ
     return Path(environ.get("MOJOLEARN_BINCACHE_DIR") or MAC_CACHE_DEFAULT).expanduser()
-
-
-def macos_merged_group(base, directory, stem):
-    """(kind, output, environment) of one merged macOS group exactly as
-    bindings/macos/build_release_wheel.sh runs it through
-    `bincache.py build ./bindings/merged_build.sh <kind> --group <stem>`:
-    host groups compile the CPU column with no accelerator target and no
-    output directory override; GPU groups take the directory's numeric mode.
-    The declared output is a key field (local.outputs), so it is the package
-    path the wheel build writes."""
-    env = dict(base)
-    if directory == "host":
-        kind, output = "host", "bindings/mojolearn/host/%s.so" % stem
-        env.pop("MOJOLEARN_GPU_ARCHS", None)
-        env.pop("MOJOLEARN_HOST_OUTDIR", None)
-        # a host file has no accelerator; unset as build_release_wheel.sh does, so host keys do not split on it
-        env.pop("MOJOLEARN_APPLE_ACCELERATOR", None)
-        env.update(MOJOLEARN_NUMERIC_MODE="identical", MOJOLEARN_TARGET_COLUMN="cpu")
-    else:
-        kind = "gpu"
-        output = ("bindings/mojolearn/%s.so" % stem if directory == "fast"
-                  else "bindings/mojolearn/%s/%s.so" % (directory, stem))
-        env["MOJOLEARN_NUMERIC_MODE"] = directory
-    env.update(MOJOLEARN_BINCACHE_OUTPUTS=output, MOJOLEARN_BINCACHE_SHELL="sh")
-    return kind, output, env
 
 
 def copy_archives(source_dir, dest_dir):
@@ -1657,16 +1512,13 @@ def head_commit(repo):
 def local_inputs(repo, script):
     """sha256 over every shell or Python file the build script names on a
     line that is not a comment, followed through the shell files it names
-    (so `exec build_host_family.sh` pulls in the builder and the generator
-    the builder runs), plus the whole directory of any generator under
-    tokenizer/tools/, whose output is compiled in. Wider than the R2 key's
-    `tools/*.sh` references on purpose: a script, helper or generator named
-    by ANY path is keyed, whatever the spelling of the call. Every build
-    script under bindings/ is NOT keyed wholesale: they change several times
-    a day, and an edit to one says nothing about another's binary."""
+    (so a script pulls in the builder and the generator the builder runs),
+    plus the whole directory of any generator under tokenizer/tools/, whose
+    output is compiled in. Wider than the R2 key's `tools/*.sh` references on
+    purpose: a script, helper or generator named by ANY path is keyed,
+    whatever the spelling of the call."""
     repo = Path(repo).resolve()
     seen, todo, files = set(), [Path(script).resolve()], set()
-    shims = repo / "bindings" / "build_host_family.sh"
     while todo:
         f = todo.pop()
         if f in seen or not f.is_file():
@@ -1674,8 +1526,6 @@ def local_inputs(repo, script):
         seen.add(f)
         files.add(f)
         text = f.read_text(errors="replace")
-        if f.suffix == ".sh" and "build_host_family.sh" in text:
-            todo.append(shims)
         if f.suffix != ".sh":
             continue
         for line in text.replace("\\\n", " ").splitlines():
@@ -1822,62 +1672,27 @@ def compile_reason(fields, closure, candidates):
     return "changed: " + ", ".join(diffs[:8]) if diffs else "archive absent"
 
 
-def invalidations(repo, changed, platforms=("darwin", "linux")):
-    """{changed file: ["<platform>/<set>/<stem>", ...]}: the merged groups whose closure-v2 closure holds
-    each file, read from REPO's working tree (tools/compile_closures.py walk). A file in no closure maps
-    to []."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import compile_closures as cc
-    tree = Path(repo).resolve()
-    out = {f: [] for f in changed}
-    for plat in platforms:
-        for d, stem, _cls, mem in cc.group_rows(tree, plat):
-            closure = set()
-            for m in mem:
-                closure |= set(cc.closure_of(tree, [tree / "bindings" / (m + ".mojo")]))
-            for f in changed:
-                if f in closure:
-                    out[f].append("%s/%s/%s" % (plat, d, stem))
-    return out
-
-
-def invalidation_lines(inv):
-    return ["%s invalidates these %d groups: %s" % (f, len(g), ", ".join(g)) if g else
-            "%s invalidates no merged group" % f for f, g in sorted(inv.items())]
+# (invalidations / invalidation_lines and `explain --since REV`, the merged groups each changed file invalidated
+# through tools/compile_closures.py, went with the merged groups, lane old-python-core r4 B 2026-12-08.)
 
 
 def cmd_explain(argv, environ=None):
-    """explain [--since REV] <script> [args...]: one line, `hit (<where>) key=K` or
+    """explain <script> [args...]: one line, `hit (<where>) key=K` or
     `compile: <reason> key=K`, for the build cmd_build would run with this
     environment (MOJOLEARN_BINCACHE_DIR/_SEED_DIRS, _HOT_DIR, _MAP, _OUTPUTS,
     _SHELL, _IMAGE). Compiles nothing, writes nothing. Exit 0, or 3 when the
     build cannot be keyed (the reason names the import).
 
-    --since REV first prints, per file changed since REV (git diff REV, the working tree), "<file>
-    invalidates these N groups: ...". With MOJOLEARN_BINCACHE_KEY_RULE=v1 it also prints the legacy key's
+    With MOJOLEARN_BINCACHE_KEY_RULE=v1 it also prints the legacy key's
     scope and, when it widened to the whole tree, why ("unresolved import <x> in <file> widened the
     closure"); closure-v2 keys never widen, they fail on the import (exit 3)."""
     environ = dict(os.environ if environ is None else environ)
-    since = None
-    if argv[:1] == ["--since"] and len(argv) >= 2:
-        since, argv = argv[1], argv[2:]
     if not argv:
-        print("usage: bincache.py explain [--since REV] <script> [args...]", file=sys.stderr)
+        print("usage: bincache.py explain <script> [args...]", file=sys.stderr)
         return 2
     script, args = argv[0], argv[1:]
     repo = Path(script).resolve().parent.parent
     label = "%s %s" % (os.path.relpath(Path(script).resolve(), repo), " ".join(args))
-    if since:
-        diff = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", since], capture_output=True, text=True)
-        if diff.returncode != 0:
-            print("explain: git diff %s failed: %s" % (since, diff.stderr.strip()[:200]), file=sys.stderr)
-            return 2
-        changed = sorted(x for x in diff.stdout.splitlines() if x.endswith(".mojo"))
-        try:
-            for line in invalidation_lines(invalidations(repo, changed)):
-                print(line)
-        except UnkeyableBuild as exc:
-            print("invalidations: unkeyable: %s" % exc)
     if environ.get("MOJOLEARN_BINCACHE_KEY_RULE") == "v1":
         # The legacy key (still recomputed by the retained-compile verifiers): say what it read and,
         # when it widened to the whole tree, why. Closure-v2 never widens; it fails on the import.
@@ -1937,12 +1752,9 @@ def cmd_build_local(script, args, environ, cache_dir):
     cache_dir = Path(cache_dir)
     rec = Record(environ.get("MOJOLEARN_BINCACHE_OUT") or str(cache_dir / "provenance"))
     outputs = [o for o in environ.get("MOJOLEARN_BINCACHE_OUTPUTS", "").split() if o]
-    retained_device = (environ.get("MOJOLEARN_BINCACHE_RETAINED_APPLE")
-                       and Path(script).name == "merged_build.sh" and args[:1] == ["gpu"])
+    # (MOJOLEARN_BINCACHE_RETAINED_APPLE, the retained Apple merged-group admission through
+    # tools/apple_retained_groups.py, went with the merged groups, lane old-python-core r4 B 2026-12-08.)
     if not outputs or not all(safe_rel(o) for o in outputs):
-        if retained_device:
-            rec.row(rel_script, "retained-refused:no-declared-outputs", "", time.time() - t0, [])
-            return 2
         rc = subprocess.call(plain, env=environ)
         rec.row(rel_script, "refused:no-declared-outputs", "", time.time() - t0, [])
         return rc
@@ -1952,40 +1764,18 @@ def cmd_build_local(script, args, environ, cache_dir):
         closure = _LOCAL_CLOSURES.pop(id(fields), None)
     except Exception as exc:                                   # never lose a build over the cache
         why_key = key_error(rec, rel_script, exc, t0)
-        if retained_device:
-            rec.row(rel_script, "retained-" + why_key.replace("error-key", "refused:error-key", 1), "",
-                    time.time() - t0, [])
-            return 2
         rc = subprocess.call(plain, env=environ)
         rec.row(rel_script, why_key, "", time.time() - t0, [])
         return rc
     why = refusal(fields, environ)
     if why:
-        if retained_device:
-            rec.row(rel_script, "retained-refused:" + why, "", time.time() - t0, [])
-            return 2
         rc = subprocess.call(plain, env=environ)
         rec.row(rel_script, "refused:" + why, "", time.time() - t0, [])
         return rc
     key = key_of(fields)
     rec.key(key, fields)
     rec.closure(key, closure)
-    if environ.get("MOJOLEARN_BINCACHE_RETAINED_APPLE"):
-        # Explicit source reconciliation may admit an unchanged Apple device
-        # output while a host edit changes the broad merged tree key. Preserve
-        # its original proof/key/source and never write a new cache archive.
-        # An invalid explicit admission fails; it must not trigger an expensive
-        # replacement compile or silently relabel retained bytes as new.
-        try:
-            from apple_retained_groups import try_place
-            admitted = try_place(repo, script, args, environ, outputs, fields, key, rec, t0)
-        except (ValueError, OSError, KeyError, TypeError) as exc:
-            rec.row(rel_script, "retained-refused:" + type(exc).__name__, key, time.time() - t0, [])
-            print("retained device admission refused: " + str(exc), file=sys.stderr)
-            return 2
-        if admitted is not None:
-            return admitted
-    arc = cache_dir / (key + ".tar.gz")
+    arc =cache_dir / (key + ".tar.gz")
     miss = "miss"
     if not arc.is_file():
         seeded = seed_archive(cache_dir, key, fields, environ)
@@ -2088,19 +1878,10 @@ def _stat(p):
 
 def shard_entry(mode, script, args):
     """A build's name in a shard list: "<numeric mode>:<script file name>", the
-    planner's entries (tools/release_github_build.py plan_set). A merged build
-    is one group: "<mode>:merged_build.sh:<stem>" from its `--group <stem>`
-    (bindings/linux/build_sets.sh pool_jobs). The merged host groups build
-    under MOJOLEARN_NUMERIC_MODE=identical with the same script as the
-    identical tier (bindings/merged_build.sh host), so they are "host:..."."""
-    name = os.path.basename(script)
-    args = list(args)
-    if name == "merged_build.sh":
-        if args[:1] == ["host"]:
-            mode = "host"
-        if "--group" in args[:-1]:
-            return "%s:%s:%s" % (mode, name, args[args.index("--group") + 1])
-    return "%s:%s" % (mode, name)
+    planner's entries (tools/release_github_build.py plan_set). (The merged
+    groups' "<mode>:merged_build.sh:<stem>" form went with them, lane
+    old-python-core r4 B 2026-12-08.) ARGS are not part of the name."""
+    return "%s:%s" % (mode, os.path.basename(script))
 
 
 def define_named(name, text):
@@ -2173,14 +1954,9 @@ def scope_build_defines(repo, script, args, environ):
 def cmd_build(argv, environ=None):
     environ = dict(os.environ if environ is None else environ)
     if not argv:
-        print("usage: bincache.py build <bindings/build_X.sh> [args...]", file=sys.stderr)
+        print("usage: bincache.py build <build script> [args...]", file=sys.stderr)
         return 2
     script, args = argv[0], argv[1:]
-    if (environ.get("MOJOLEARN_BINCACHE_RETAINED_APPLE") and Path(script).name == "merged_build.sh"
-            and args[:1] == ["gpu"] and (environ.get("MOJOLEARN_BINCACHE") == "0"
-            or not environ.get("MOJOLEARN_BINCACHE_DIR") or environ.get("MOJOLEARN_BINCACHE_SHARD_ONLY"))):
-        print("explicit retained Apple admission requires the unsharded local-cache route", file=sys.stderr)
-        return 2
     # ONE SHARD OF A SET (the GitHub build route, tools/release_github_build.py,
     # 2026-09-27). MOJOLEARN_BINCACHE_SHARD_ONLY lists the builds this runner
     # compiles, each "<numeric mode>:<script file name>"; every other build of

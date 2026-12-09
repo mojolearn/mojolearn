@@ -1,5 +1,15 @@
 # Explicit full-input TSVD variants
 
+> **Record, not instructions (2026-12-08).** The `tsvd-full-v1` variant is retired. Its projector
+> `tools/six_lane_prepare_full_tsvd.py` read estimator defaults from the old Python package's sources and needed its
+> `_mojolearn_*` bindings. It was deleted with them in old-python-tools C1 (1ca8f93945). Its registration tool,
+> `tools/six_lane_register_full_tsvd.py`, was deleted in old-python-core r4 C1. Both are recoverable at 838ad63a2e.
+> `tools/six_lane_full_variants.py` refuses a recipe that still names the variant (`RETIRED_VARIANT`). The binding
+> names below (`_mojolearn_estimators`, `_mojolearn_x_decomp`) are the old package's. Measurements now run on the
+> shipped adapter (`mojolearn_capi`) over the C library, which `tools/ops/capi_build.sh` builds. A/B arms are
+> built with `tools/ops/capi_arms.sh`. The text below is kept as written, for the record of the campaign it
+> served; its commands no longer run.
+
 `tools/six_lane_prepare_full_tsvd.py` prepares a separately named `tsvd-full-v1`
 input and recipe proposal. It preserves the original capped races and evidence.
 It never imports MojoLearn or NumPy, constructs a model, compiles, launches a

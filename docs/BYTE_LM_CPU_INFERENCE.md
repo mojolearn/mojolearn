@@ -105,28 +105,18 @@ different CPUs can be compared at every shape. CI runs it on every runner.
 ## Running it
 
 The default is GitHub's free standard runners. `.github/workflows/byte-lm-cpu-gate.yml`
-runs both builds, both gates and the fake-binding plumbing tests on ARM64 Linux
-(Azure Cobalt 100), Apple M1 macOS and five x86-64 Linux draws, on every push
-to `main` or the lane branches that touches the CPU path, and uploads the
-reports. GitHub assigns the x86-64 host, so Intel and AMD rows come only from a
-report that names the CPU. The workflow also builds both Mojo checks with the binding's
-CPU target and runs them on every runner. Locally, from the repository root,
-after `bindings/build_byte_lm_host.sh`:
+runs the shape and capture-witness tests, the seeded-initializer digest and both
+Mojo kernel checks on ARM64 Linux (Azure Cobalt 100), Apple M1 macOS and x86-64
+Linux, and uploads the reports. GitHub assigns the x86-64 host, so Intel and AMD
+rows come only from a report that names the CPU. Locally, from the repository
+root (the checks build on their own; no binding is needed):
 
 ```sh
 pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/byte_lm_host_kernels_check.mojo -o kernels_check && ./kernels_check
 pixi run mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . training/checks/byte_lm_host_exp_check.mojo -o exp_check && ./exp_check
-python tools/byte_lm_host_gate.py --steps all --threads 3
 ```
 
-A rented CPU-only droplet (DEVIATION 2614) runs the same body. It is the
-fallback, not the default: do not overlap it with another lane's GPU legs.
-
-```sh
-MOJOLEARN_GEMM_LEG_EXTRA=tools/byte_lm_host_leg.sh \
-MOJOLEARN_DO_EXTRA_UPLOAD=/absolute/path/byte_lm_host_capture_payload.tgz \
-bash tools/do_extra_leg.sh cpu-intel --minutes 45
-```
-
-`cpu-amd` is the AMD twin. The upload is the capture subset `git archive`
-excludes, packed at its repository paths; the body unpacks it.
+The byte LM's C entries are checked by the core verify on the CPU column
+(`pixi run -e test core-verify-column --target host OUT_DIR`). (lane old-python-core r4, 2026-12-08: the old CPU
+binding build `bindings/build_byte_lm_host.sh`, its gate `tools/byte_lm_host_gate.py` and the droplet leg body
+`tools/byte_lm_host_leg.sh` are deleted with the old Python package.)

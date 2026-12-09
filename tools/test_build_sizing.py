@@ -31,7 +31,7 @@ class SizingRule(unittest.TestCase):
         self.assertEqual(bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': ''}), 1)
         self.assertEqual(bs.compile_threads({'MOJOLEARN_COMPILE_JOBS': '1'}), 1)
         # More than one thread is known to miscompile: refused unless the defect is being reproduced on purpose,
-        # as bindings/compile_jobs.sh refuses it on every unit's compile line.
+        # as the old bindings/compile_jobs.sh refused it on every unit's compile line.
         for reproduce in (None, '', '0', 'yes'):
             env = {'MOJOLEARN_COMPILE_JOBS': '4'}
             if reproduce is not None:

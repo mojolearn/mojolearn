@@ -31,8 +31,8 @@ matches its sha256 (bincache.verify_archive).
 THE KEY is sha256 over the canonical JSON of every input that decides the program's bytes, and no path (the same
 key_of as the binding cache):
   the unit's members, in order; the generated driver and member copies (their bytes); the sha256 of every source
-  file the members import, transitively (the import parser of tools/development_build.py, the one the binding cache
-  uses; an import it cannot resolve widens the key to every source file of the tree); the compile flags (`args`:
+  file the members import, transitively (the import parser of tools/ops/check_sources.py, bincache's, the one the
+  binding cache used; an import it cannot resolve widens the key to every source file of the tree); the compile flags (`args`:
   defines and target); the compiler binary's sha256, its version line, the precompiled standard-library packages'
   sha256 and the locked and installed toolchain; the OS, glibc, linker and C compiler; the MOJO_/MODULAR_ environment
   the compiler reads (`ts_build_env`); on the GPU column the device architecture the build targets (sm_89, gfx942)
@@ -62,6 +62,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
 import bincache  # noqa: E402  (tools/ on the path above)
+import check_sources  # noqa: E402  (tools/ops/ on the path above)
 
 SCHEMA = "mojolearn.native-testsuite-program.v4"  # v4: the compiler's environment only (rel-fix-1)
 NAMESPACE = "ts"
@@ -114,12 +115,11 @@ def read_plan(gen: Path) -> list[tuple[str, str, list[str]]]:
 
 
 class Sources:
-    """The transitive source closure of check files, hashed once per file (tools/development_build.py SourceGraph)."""
+    """The transitive source closure of check files, hashed once per file (tools/ops/check_sources.py SourceGraph)."""
 
     def __init__(self, repo: Path, roots: list[Path]):
-        import development_build
         self.repo = repo
-        self.graph = development_build.SourceGraph(repo)
+        self.graph = check_sources.SourceGraph(repo)
         self.graph.parse_all(roots)
         self.memo: dict[Path, tuple[frozenset, tuple]] = {}
 
@@ -149,8 +149,7 @@ class Sources:
 
 def toolchain_fields(repo: Path, flags: list[str]) -> dict | None:
     """What the compiler contributes to the bytes, without its path; None when the checkout has no compiler."""
-    import development_build
-    facts = development_build.toolchain_facts(repo)
+    facts = check_sources.toolchain_facts(repo)
     if not facts.get("available"):
         return None
     out = {k: facts[k] for k in ("compiler_sha256", "version", "locked", "installed", "precompiled_packages", "apple")}

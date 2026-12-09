@@ -18,7 +18,7 @@
 # In every form the environment carries MOJOLEARN_NUMERIC_MODE=identical and
 # MOJOLEARN_MOJO_DEFINES="-D MOJOLEARN_NUMERIC_IDENTICAL=1", which the gate
 # scripts (extratrees/tools/check.sh, tools/check_linalg_*.sh,
-# bindings/build_*.sh, tools/e2_mojo_cards.sh) splice into their own
+# tools/e2_mojo_cards.sh) splice into their own
 # `mojo run` calls. Nested calls are harmless.
 #
 # HISTORY, and why this is the shape it is. Until 2026-08-23 this script

@@ -4,6 +4,9 @@ Lane nf-orbit, 2026-12-01 (plan group 1 of `~/CascadeProjects/mlsys/FUTURE_FAMIL
 propagation" and "Coordinate and attitude mathematics"). Public module `mojolearn.astro`; Mojo sources `astro/`;
 bindings `_mojolearn_x_astro` (GPU) and `_mojolearn_x_astro_host` (CPU column); door `bindings/astro_door.mojo`;
 verify lanes `tools/identity_lanes/astro_lanes.py`. Not yet compiled, measured or recorded.
+(2026-12-08, lane old-python-core: the bindings, the door and the old verify lanes are deleted with the old Python
+package; the family is reached through the C library (`capi/`, its schema entries in `core/schema/`) and verified by
+the core verify, its `identity.*astro*` lanes in `core/schema/verify_lanes.d/G7.json`.)
 
 ## Methods
 

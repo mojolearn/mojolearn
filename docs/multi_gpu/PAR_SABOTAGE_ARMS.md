@@ -114,6 +114,14 @@ read or poison the production cache.
 
 ## THE COMMAND a two-device column should run
 
+**Not runnable any more (lane old-python-core r4, 2026-12-08).** The binding build scripts of the table above
+(`bindings/build*.sh`), `tools/identity_break.py` and its `par-*` lanes are deleted with the old Python package
+and its verify; the commands below are the record of how the arms were watched. The two-device comparison today
+is `tools/two_device_checks.sh` (run on a box with two GPUs through `tools/nvidia_central.sh submit --gpus 2`): the
+`training/checks/*_parallel_check.mojo` one-device / two-device checks, then the core's multi-GPU evidence
+(`tools/ops/multi_gpu_evidence.py run`) over the C library `tools/ops/capi_build.sh` builds. An arm's define is
+passed to that build with `capi_build.sh --define NAME=1`.
+
 One clean column and one sabotage column, on the same box, the same commit and
 the same fixture. `--repeats 2` is not optional: `stable_digest()` refuses a
 part with fewer than two repeats, so a sabotage column at one repeat has its

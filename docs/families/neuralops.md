@@ -3,7 +3,8 @@
 `mojolearn.neuralops`. Code: `neuralops/` (body, fold, program, host and device runners, checks, sabotage),
 `pde/neuralops_spectral.mojo` (the spectral convolution's mode bodies, beside the PDE family's spectral solvers),
 `chem/neuralops_features.mojo` (the network's atom and bond features over the chem family's graph record),
-`bindings/neuralops_door.mojo`. Nothing here has been compiled or run yet.
+`bindings/neuralops_door.mojo` (deleted with the old Python package, 2026-12-08: the family is reached through the C
+library, `capi/`). Nothing here has been compiled or run yet.
 
 ## Methods
 

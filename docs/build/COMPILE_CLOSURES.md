@@ -5,19 +5,17 @@ that fixes it, a regrouping proposal, and what each common change compiles befor
 Everything here is static: `git archive` trees, the retained release records and the import walk
 that keys the cache. Nothing was compiled to write it.
 
-Regenerate the tables (about five minutes on the Mac, no compiler):
-
-    python3 tools/compile_closures.py report --old <previous release commit> --new <commit> \
-        --since <date> --release-keys <old macos-bincache/provenance/keys> <new .../keys> \
-        --pattern device_plan=core/device_plan.mojo --pattern kmeans=cluster/impl/detail/kmeans.mojo \
-        --json closures.json
-    python3 tools/compile_closures.py render --json closures.json
-
-Per group, before anything compiles:
-
-    python3 tools/compile_closures.py plan --old <previous release commit> --new <commit>
-    python3 tools/bincache.py explain bindings/merged_build.sh gpu --group <stem>   # with the build's env
-    bash tools/box_merged_verify.sh --plan nvidia|amd <sha>                          # on a box
+**A record, not a procedure (lane old-python-core r4, 2026-12-08).** The merged binding groups this
+report measures, their build scripts (`bindings/merged_build.sh`, `bindings/build_*.sh`,
+`bindings/linux/build_sets.sh`), the development groups and the tools that planned and verified
+them (`tools/compile_closures.py`, `tools/merged_bindings.py`, `tools/development_build.py`,
+`tools/box_merged_verify.sh`, `tools/lane_select.py`) are deleted with the old Python package
+(`bindings/`, last held at 216b2387dc). The tables below stay as the measurement they were; nothing
+here is run any more. Today the product is one C library over the core,
+`capi/mojolearn_core_capi.mojo`'s import closure, built per column and mode by
+`tools/ops/capi_build.sh` (`--target host|metal|sm_80|sm_89|gfx942`, `--compile-check` for the local
+`-O0` check), split into compile units by `tools/ops/capi_split.py` (`capi/split/`), and packed into
+the wheels by `tools/ops/capi_wheel.py`.
 
 ## Summary
 

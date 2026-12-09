@@ -48,8 +48,8 @@ def original_variant(reg):
             raise ValueError('Transfer lacks reviewed MLP variant contract')
         result = variant_cell(original, rows[0])
     else:
-        from six_lane_full_variants import variant_cell
-        result = variant_cell(original)
+        # tsvd-full-v1 is retired (tools/six_lane_full_variants.py: its projector went with the old Python package)
+        raise ValueError('Transfer names a retired or unknown full-input variant: ' + str(reg.get('variant')))
     if (result['key'] != reg.get('variant_cell_key')
             or result['workload_id'] != reg.get('variant_workload_id')):
         raise ValueError('Original registered full-input variant identity changed')
@@ -60,7 +60,7 @@ def validate_transfer(facts, cell, validate_original):
     transfer = facts['input_variant_control_transfer']
     reg = facts.get('registered_input_variant', {})
     if (transfer.get('schema') != SCHEMA or facts.get('changes_frozen_race') is not True
-            or reg.get('variant') not in ('classification-full-v1', 'tsvd-full-v1', 'mlp-full-v1')):
+            or reg.get('variant') not in ('classification-full-v1', 'mlp-full-v1')):
         raise ValueError('Unknown targeted full-input transfer')
     original = original_variant(reg)
     target = transfer.get('target', {})

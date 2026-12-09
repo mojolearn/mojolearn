@@ -60,7 +60,8 @@ above, made on the words the identical bodies produce.
 
 ## Fixtures and fault arms
 
-`tools/identity_lanes/causal.py`: four one-sided lanes (no GPU side), 240 to 300 rows each, inputs from the hashed
+The core verify's causal lanes (`core/schema/verify_lanes.d/G7.json`; the old `tools/identity_lanes/causal.py` is
+deleted): four one-sided lanes (no GPU side), 240 to 300 rows each, inputs from the hashed
 stream rounded in float64 (IEEE operations only). Fault arms (one per body), patches in `causal/sabotage/`:
 `ipw_hajek.patch` (the Hajek normalizer), `dr_pseudo_outcome.patch` (the AIPW treated residual),
 `match_tie_rule.patch` (equal distances to the larger row), `uplift_qini_ratio.patch` (the Qini ratio),
@@ -70,7 +71,8 @@ Native checks (`causal/checks/`, wrapper `causal/checks/causal_check_main.mojo`)
 standard errors on dyadic data, Crump's alpha in closed form, the overlap table, the fold's stated order, an
 intercept-only propensity fit, the folds' balance, AIPW and the meta-learners on a noiseless linear model (each
 arm's least squares exact), hand-worked matches (ties, caliper, ratio, greedy), hand-worked uplift and Qini curves
-and their scores. Python boundary tests: `python/mojolearn/tests/test_causal_*.py`.
+and their scores. (The old package's Python boundary tests, `python/mojolearn/tests/test_causal_*.py`, are deleted
+with it; the adapter's are under `python_capi/tests/`.)
 
 ## The comparison to run later (not run)
 

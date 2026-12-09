@@ -26,15 +26,16 @@
 #   hand      tools/ops/check_hand_numbers.py                   count = problems
 #   adapter   tools/ops/check_python_only_in_adapter.py --adapter-imports
 #                                                               count = offending lines (no allow list:
-#             Python only in bindings/, the adapter's one tree; tests/, bench/, experiments/ exempt; and no
-#             file outside those imports a bindings/ module: the core never imports the adapter, lane SPLIT)
+#             no tracked .mojo file imports Python or names PythonObject (the Python adapter, python_capi/,
+#             is Python over the C interface and holds no Mojo); tests/, bench/, experiments/ exempt; and no
+#             file imports a module of the deleted bindings/ or providers/python/, lane SPLIT)
 #   core      tools/ops/core_only_build.sh --stage-only          count = '-' (pass/fail: the Mojo-only member
 #             test's closure and the Mojo adapter's test (mojo_api/tests/mojo_api_smoke.mojo, lane MOJOAPI) stage
 #             with no adapter module and no Python import; no compile)
 #   capi      tools/ops/check_capi_header.py                    count = problems (capi/mojolearn_core.h's defines
 #             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
 #   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
-#             adapter's, lane RELSPLIT: no file outside bindings/, docs/, docs-site/ names the package-index
+#             adapter's, lane RELSPLIT: no file outside python_capi/, docs/, docs-site/ names the package-index
 #             publication unless it is on the check's explicit reasoned list; tools/release.py capped)
 #   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
 #             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
@@ -43,7 +44,7 @@
 #             generated from the manifest: C++, Go, Julia, MATLAB, Mojo, Python, R, Rust; lane ADAPTER-GEN)
 #   formats   tools/ops/gen_import_formats.py --check           count = generated files that differ from
 #             core/schema/imports/*.json (core/import_formats_table.mojo, capi/mojolearn_import_formats.json,
-#             bindings/mojolearn/_import_formats.py, the docs-site and R pages), with any rule-zero problem, DRIFT
+#             the docs-site and R pages), with any rule-zero problem, DRIFT
 #             between the data and the code that decides support, or excluded name on the page (lane FORMATS)
 #   layering  tools/ops/check_layering.py   count = violations (shared code never imports family code; lane split-layering)
 set -u

@@ -240,8 +240,9 @@ def main(argv: list[str] | None = None) -> int:
     plan.add_argument("--variant", action="append", default=[], metavar="IDEA=NAME",
                       help="Select one ledger-recorded alternative; repeat for different ideas")
     plan.add_argument("--output", type=Path, help="New JSON output file; an existing file is not overwritten")
-    from neural_identical_integration import add_commands, integration_command
-    add_commands(subparsers)
+    # (old-python-core r4 C1, 2026-12-08: the build-plan and queue-template commands came from
+    # tools/neural_identical_integration.py, which built the old binding shards (bindings/build_*.sh) and was deleted
+    # with the old Python package; an idea's arm is now a define of the C library, tools/ops/capi_build.sh --define)
     args = parser.parse_args(argv)
     try:
         cards = read_catalog()
@@ -260,8 +261,6 @@ def main(argv: list[str] | None = None) -> int:
                 raise ValueError(f"Unknown idea {args.id}; use list")
             print(json.dumps(selected, indent=2))
             return 0
-        if args.command in {"build-plan", "queue-template"}:
-            result = integration_command(args, cards)
         else:
             result = source_plan(cards, args.ids, args.arm, variant_selections(args.variant))
         rendered = json.dumps(result, indent=2) + "\n"

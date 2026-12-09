@@ -25,7 +25,6 @@ packaging/macos/test_build_pins.py	3	Linker pins remain checked independently of
 packaging/macos/test_compatibility.py	16	Wheel installability includes the shipped Metal deployment contract.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/macos/test_gpu_embedded.py	6	Static Metal image proof must reject placeholders and missing delegates.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/native/test_stage.py	6	Packaging checks: source isolation, complete dependencies, and preserved code.	TOOLING	tests a tool or the verify/release machinery; never delete
-packaging/native_only/test_inventory.py	10	Static coverage controls only; no product import or native compilation.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/portable_math/test_host_math.py	7	Focused installed-wheel tests; stdlib math is an independent test oracle.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/portable_math/test_wheel.py	27	Reject independently introduced platform math from a wheel payload.	TOOLING	tests a tool or the verify/release machinery; never delete
 packaging/test_alpha_overlay.py	15	Authored file-only fixtures. Root executes; never imports native/package code.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -795,7 +794,6 @@ tests/tools/test_six_lane_qualification.py	5	Metadata-only tests: no model, comp
 tests/tools/test_six_lane_review_history.py	5	Publication storage checks only; no product execution or numerical checks.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/consolidated_check/tests/test_check.py	6	incomplete and duplicate rows refused plan rejects empty duplicate and	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/consolidated_check/tests/test_compare.py	14	Saved evidence comparisons and fault controls; no package/native import.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/hooks/test_mojo_import_graph.py	1	Rebuild scope keeps real import dependencies after route-checker retirement.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/py_consolidated/test_applicability.py	5	Selection-only tests: no native imports, device discovery, or GPU work.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/py_consolidated/test_optional_entries.py	1	Exercise optional capability probing without loading native code.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/py_consolidated/test_py_consolidated_check.py	4	Pure saved-record regression tests; no package/native imports.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -809,16 +807,11 @@ tools/test_algos_lane_check_arms.py	3	What each arm of tools/algos_lane_check.py
 tools/test_alm_drivers.py	9	tools/test_alm_drivers.py -- A/B LOOP MODE in the board drivers (lane	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_amd_serial_guard.py	33	Authored root-only mocked guards; no subprocess or GPU workload is	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_apple_bf16_default.py	2	Static default/gate policy checks; native compilation remains a root check.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_apple_byte_lm_packaging.py	4	Apple optional ByteLM release layout, exercised without compiling or publishing.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_apple_fast_cards.py	5	Round trip: the Apple fast card tables reproduce every former	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_apple_fast_check.py	8	Tooling test for .github/workflows/apple-fast-check.yml, tools/ops/apple_fast_check.py and the Apple kinds of	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_apple_retained_groups.py	5	Retained Apple admission controls; no compilation, signing or native import.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_apple_steward_jobs.py	5	The steward kills EVERY process of a job (tools/apple_steward.py _run_job).	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_archive_codec_packaging.py	6	Native archive dependencies must survive staging without host-library help. Synthetic	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_arena_rows_connection.py	15	Import-time native descriptor admission; no compiled product claim.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_array_metadata_owner.py	4	Ownership regression for ArrayMetadata's real native replacement methods. Set MOJOLEARN_ARRAY_METADATA_OWNER_PROBE	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_attribution_job.py	28	tools/ops/attribution_job.sh, tools/ops/attribution_report.py and the harness knobs they set (tools/bench_board_small_rows.py forced	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_autograd_smoke.py	19	Smoke orchestration regressions; no compiler or GPU required.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_backend_control.py	11	Backend selection and parallel jobs must fail closed without real	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_bench_board.py	89	tools/bench_board.py with STUB drivers: no mojolearn, no GPU, no dataset.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_bench_board_algos.py	42	tools/bench_board_algos.py: the algorithm-expansion races. The tables, the SKIPPED path, the	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -859,38 +852,29 @@ tools/test_bincache.py	66	tools/bincache.py: key computation, manifest verificat
 tools/test_bincache_defines.py	11	bincache.scope_build_defines: a candidate B set's MOJOLEARN_BUILD_DEFINES reaches only the builds	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_bincache_explain_scope.py	4	tools/bincache.py explain: "<file> invalidates these N groups" per changed file,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_binding_artifact_provenance.py	6	Exercise the real inventory functions without importing a native runtime.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_binding_stamps.py	5	Admission of active development groups; no native compilation or runtime	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_binding_timeout.py	5	CPU-only checks of the per-binding build bound (packaging/linux/binding_timeout.sh, sourced by	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_board_best_ever.py	7	Tests of tools/board_best_ever.py: best-ever extraction from two small synthetic board	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_board_clock_audit.py	26	Tests for tools/board_clock_audit.py and the board's derived clock fields. .pixi/envs/test/bin/python	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_board_embedding_schedule_import.py	2	Import/metadata regressions only; no device or timing calls.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_board_observation_compaction.py	3	pair reference round trips all evidence and rejects changes different	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_board_quality.py	11	density partition proof is exact and does not replace intrinsic	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_borrowed_buffer_layout.py	3	Native buffer lifetime/copy source contracts, no runtime qualification.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_boundary_keys_plain.py	4	tools/boundary_keys_plain.py: a held-key door reads back as its by-name form,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_box_merged_verify.py	13	Qualification-controller failure boundaries, with inert compiler/GPU shims. No Mojo build,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_box_persist.py	30	tools/test_box_persist.py -- tests tools/box_persist.py + tools/box_persist_run.sh with NO R2 and	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_box_persisted_evidence.py	3	--evidence-local-only for a box-persisted run: tools/box_persist_run.sh exports MOJOLEARN_BOX_PERSIST=1 and MOJOLEARN_RESULTS_DIR;	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_build_defines.py	7	Tests for bindings/build_defines.sh: the uniform MOJOLEARN_BUILD_DEFINES passthrough. No build script	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_build_process.py	12	Real inert child processes exercise build bounds; no compiler or	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_build_sets_host_reductions.py	4	EVERY READ-BACK REDUCTION MUST SKIP THE HOST ROW, AND A	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_build_sizing.py	25	CPU-only checks of the release build sizing (tools/build_sizing.py) and of	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_callsites.py	3	Every in-file call must match the signature it calls, checked	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_capture_endtoend.py	7	Run the whole capture harness locally, with a fake trainer	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_capture_witness.py	5	The capture harness's runtime witness, against a synthetic witness. WHY	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_native_state_restore.py	6	Source boundary invariants; public behavior is tested against built artifacts.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_byte_lm_profile_admission.py	5	The build and wheel read-backs admit a byte-LM binary built	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_seeded_init.py	6	The seeded initializer, as a test that runs rather than	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_session_steps_source.py	8	Source invariants of the byte LM multi-step session entry (plan	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_byte_lm_shape.py	11	The shape helper against the literals the certified run was	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_call_profile.py	30	tools/ops/call_profile_job.sh, tools/ops/call_profile.py and the harness profile window they use (tools/bench_board_small_rows.py),	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_candidate_gate.py	14	Inert candidate artifact and publication-order regression checks.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_causal_constructor_capture.py	4	Constructor source controls; compilation and public runtime remain separate.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_causal_model_native.py	11	Causal model source controls; compilation and runtime checks are separate.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_changed_lanes_summary.py	2	The per-lane summary of tools/changed_lanes_check.sh (Andrew, 2026-10-13): one grep-sized line	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_check_autograd.py	1	The correctness controller's all-selection must include higher-order checks.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_check_light_release.py	16	exact two artifacts pass only scoped smoke explicit platform batch	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_check_linux_release_qualification.py	15	Small synthetic release-admission tests; main agent alone executes these.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_check_native_adapters.py	3	The MAX/mojolearn two-process split of tools/check_max_training_adapters.py (subprocess.run and the fixtures	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_check_numpy_free_runtime.py	3	Installed metadata qualification remains independent of third-party packages.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_check_radix_public.py	3	Oracle and fault-detection checks only; never imports native bindings.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -898,7 +882,6 @@ tools/test_classical_family_admission.py	6	Source/connection tests; no product i
 tools/test_classical_quality.py	1	CPU-only checks for full-input clustering validation; no GPU timing.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_classical_shared_provider.py	12	SVC native settings/dispatch source contracts; no compiled-runtime claim.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_compare_ordered_python.py	5	Small stdlib policy tests; retained qualification admission has its own	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_compile_closures.py	3	tools/compile_closures.py: the static plan (hit / compile: <reason> per merged	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_compile_jobs.py	9	bindings/compile_jobs.sh: the one -j rule of every binding build (plan	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_composed_rows.py	7	The composed-model consistency rows (Andrew, 2026-11-23): the row-class field, who	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_continued_cert_compare.py	4	Tiny retained-record sabotage tests; no native execution or measurements.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -908,11 +891,9 @@ tools/test_coverage_sabotage_main_regressions.py	15	Reject false evidence while 
 tools/test_cpu_central.py	23	tools/cpu_central.sh, the CPU check box (lane fx-cpu-box-checks, 2026-11-19): argument handling	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_cpu_identity_gate.py	62	Negative controls for CPU gate sharding; no bindings or accelerators	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_cpu_quota.py	7	Prevent diagnostic CPU caps leaking into measurement subprocesses.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_cross_compile_check.py	31	CPU tests for tools/cross_compile_check.py: the selection, the flags, and the	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_ctd_span.py	9	The CTD-SPAN facts and the span_asymmetry field, against fixtures. python3	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_dart_skip_threshold.py	2	Scalar argument encoding tests without requiring a compiled binding. The	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_dependency_analysis_cache.py	3	Real frozen-cache reuse with bounded source fixtures; no product builds/runs.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_development_build.py	95	Development build dependency/cache/activation contracts; no Mojo compilation.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_diagnostic_entrypoints.py	4	Accidental release invocations must stop before selecting or launching work.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_do_amd_provision_only.py	4	Exercise the real provision-only transition without provider/network calls.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_duration_report.py	0	Sum a test run's per-test durations: where the suite's time	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -930,15 +911,12 @@ tools/test_full_do_measurement_run.py	4	runpod transport and lease preserve owne
 tools/test_gate_scope.py	9	unscoped gate run refuses one gate plan does not stage	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_gbdt_cpu_ranking_registration.py	7	Source-only CPU ranking verifier wiring; never load a native binding.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_gbdt_symmetric_eval_overfit.py	3	gbdt-symmetric-eval: the Iter detector fires and ShrinkToBestIteration cuts. At the	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_gemm_class_runner_guards.py	0	Reproduce the two runner failures without network access or a	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_generated_sources.py	10	Generated tokenizer table: exact regeneration/verification and its use in the	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_generation_metadata_boundary.py	12	Source contracts for generation admission; not compiled/runtime evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_generation_native_abi.py	7	Non-building source checks. Actual public execution remains a separate gate.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_gha_development_group.py	12	Selected GHA compile wrapper contract; no network, rentals or compilation.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_gpu_fault_gate.py	6	Tooling test for tools/ops/gpu_fault_gate.py and the pod job's fault gate	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_gpu_gap_campaign.py	37	manifest only selects requested supported gpu recipes synthetic recipe is	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_gpu_queue_lease_files.py	3	tools/gpu_queue_box.sh writes its lease files whole and reads them validated	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_gpu_release_projects.py	17	Release project classification and publishing graph regressions.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_harness_evidence.py	19	Lane harness-evidence (2026-10-14): scorer classification, both clocks, call lines, the	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_higgs_ladder.py	0	The HIGGS load ladder's two load-bearing properties, and a sabotage	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_host_import_aliases.py	5	Native import aliases with inert modules/files; never loads a shared	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -950,7 +928,6 @@ tools/test_identical_wave_prepare.py	4	CPU-only metadata/concurrency checks; run
 tools/test_identical_wave_reuse.py	11	Metadata refusal tests; no GPU, rental, compiler or package installation.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_identical_wave_revision.py	4	Revision-copy refusal checks; no numerical execution.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_identity_admission_guard.py	31	Reference publication with inert JSON and mocked verifier calls; no	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_identity_admitted_table_cli.py	12	Current local payloads compare with admitted values, retaining actual raw	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_identity_at_freeze.py	11	tools/identity_at_freeze.py: records made at the frozen source are adopted by	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_identity_auto_reuse.py	21	REUSE OF OLD RUNS IS OPT-IN (Andrew 2026-11-05, decided 2026-11-09).	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_identity_break_timing_env.py	3	identity_break.timing_environment: the wall-clock environment a record states (timing record only;	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -968,7 +945,6 @@ tools/test_identity_verify_record.py	3	Reuse execution evidence without turning 
 tools/test_identity_wheel_record.py	11	tools/identity_wheel_record.py: the one identity run on the built wheels. A	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_iforest_depth_connection.py	2	Import-only depth metadata connection on supported CPython versions.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_import_metadata_effects.py	20	Storage can be narrow; executing or publishing changed metadata cannot.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_index_release_check.py	12	tools/index_release_check.py without an index: the precheck against a stand-in JSON	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_installed_attribute_slots.py	25	Source-only witness validation. No product imports or native execution.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_job_preflight.py	7	tools/ops/job_preflight.sh and the jobs' own --preflight modes (lane fx-pod-job, 2026-11-18):	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_kernel_method_provider.py	8	Source admission/ownership checks; root separately executes public probes.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -988,20 +964,14 @@ tools/test_leg_output_paths.py	6	Exercise output selection and local fetches wit
 tools/test_lgbm_lossguide_mapping.py	8	FAIRNESS FIX (2026-10-30): gbdt-lossguide races LightGBM against ours-gain0 on the	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_library_provider_layout.py	5	Current dependency inventory checks, not runtime qualification. The 2026-10-27 relocation	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_light_verifier.py	5	The tiny verifier must reject changed words and incomplete evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_light_verifier_command.py	5	Reference admission and shipped command must fail closed, without a	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_linalg_host_provider.py	3	CPU descriptor transport source checks; compilation/runtime stay pending.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_linux_build_limits.py	2	Main-only resource controls; stub commands, no compiler or GPU.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_linux_surface_resource_caps.py	3	Root-only Linux checks of the admission prefix; no build/model invocation.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_lm_corpus_public_native_source.py	10	Source controls only: no compiled corpus runtime or vendor qualification.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_logical_shard_identity.py	17	tools/logical_shard_identity.py without a device: the fixed list, the fail-closed verdicts,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_lowbit_provider.py	4	Public lowbit frontdoor and operation-local admission source guards.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_mac_development_entries.py	6	Mac merged-root admission proves canonical exports; no builds/runtime.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_mac_development_workers.py	5	Recorded Mac development workers remain exact admission inputs; no builds.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_mac_slot.py	24	Scheduler regression tests use isolated directories and no GPU.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_macos_cpu_compile_contract.py	10	Synthetic Mach-O metadata and CPU/GPU scope tests, no product execution.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_macos_ordered_smoke.py	7	Synthetic orchestration checks only; the main operator runs them.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_macos_recompression.py	7	smaller standard zip keeps all member bytes metadata and record	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_macos_verify_wheel.py	12	Exercise the release shell gate with isolated, synthetic interpreters.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_main_board_ingest.py	20	tools/main_board_ingest.py on a fixture of lq result lines: no box,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_mamba3_backward_arithmetic.py	9	Tiny arithmetic-contract sabotage tests; no model or GPU execution.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_mamba_backward_identity.py	19	CPU-only fail-closed tests for retained Mamba backward certificates. Fixtures retain	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1016,7 +986,6 @@ tools/test_measure_owed.py	31	tools/test_measure_owed.py -- tools/measure_owed.p
 tools/test_measurement_checkpoint_cache.py	1	generation uses campaign cache and keeps explicit root	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_measurement_completion.py	7	Missing scores/times are recorded; bad quality never becomes an admission	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_measurement_coverage.py	10	Static tests of the measurement coverage (tools/measurement_coverage.py), the metric lanes	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_merged_member_file.py	5	merged_bindings.member_file: tools name one member's merged native file from the	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_mode_policy_bounds.py	8	tools/mode_policy_bounds.py and the gates that read it (no wheel, no	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_model_catalog.py	10	tools/model_catalog.py: verified only when NVIDIA and AMD agree; any digest	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_model_contract_revisions.py	1	Contract additions must invalidate saved evidence, including physical UMAP.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1024,11 +993,9 @@ tools/test_model_metadata_native_source.py	7	Source controls only; compiled mode
 tools/test_model_package_selection.py	7	Package-selection regressions; no model execution, downloads or GPU.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_model_selection_connection.py	3	Import connection/refusal contract with isolated native-loader test doubles.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_mojo_registrations.py	9	Coverage and lane selection must retain every supported native door.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_mojolearn_diagnostics.py	11	Diagnostics must describe the installed split wheels even when imports	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_multi_gpu_checks_optional.py	14	tools/dev/multi_gpu_checks.py without a device: that it is OPTIONAL (no release,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_adapter_composition.py	2	Reject native substitutions that invalidate retained frontend evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_array_connection.py	4	Source/connection checks for the native Array operations; the runtime probes	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_native_array_view_ownership.py	2	Source connection and ownership invariants; native lifetime probes are separate.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_caller_audit.py	9	tools/native_caller_audit.py: a registered native name with no caller fails; a	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_checks_ci.py	20	Tooling test for tools/ops/native_checks_report.py (sharding, summary, report) and the native-checks	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_class_candidate_scan.py	1	Run the real import-time enumeration without loading product binaries.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1039,7 +1006,6 @@ tools/test_native_execution_boundary.py	3	Source-only native lifecycle contracts
 tools/test_native_forest_auxiliary_connection.py	4	Source/connection coverage for forest auxiliary native public doors.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_full_reset_params_connection.py	23	Source/connection checks only; actual setters require the integrated binary.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_generation_engine.py	8	Source architecture/ownership regressions; public runtime qualification separate.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_native_identity_type_imports.py	0	Import real host owners in every order, then the real	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_import_boundary.py	4	Source-only artifact boundary checks, without importing the product.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_linear_constructor_connection.py	6	Constructor connection/source guards; these do not claim native runtime success.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_metadata_snapshot.py	4	Source guards for known metadata callbacks; not compiled runtime evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1056,11 +1022,9 @@ tools/test_native_prep_plans.py	6	Source-only ABI checks; no package import, nat
 tools/test_native_public_attribute_connection.py	8	Import-time slot selection; these tests do not claim native runtime	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_runtime_audit.py	24	Negative controls for whole-operation tracing, independent of native builds.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_samba_execution.py	9	Source contracts for native Samba traversal; runtime is explicitly pending.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_native_source_rule.py	2	The native-source rule has three copies that must agree (0.8.6):	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_tape_dispatch.py	4	Immutable tape ownership source contracts; runtime qualification is separate.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_native_trees_registration.py	6	Import metadata selects each tree owner's actual public lifecycle.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_ne3_fused_entries_source.py	7	Source contract of lane ne3-g-svc-gp-neighbors's auxiliary x_neighbors operations and fused	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_neural_block_admission.py	5	Source checks only; public hook and numeric checks require compiled	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_neural_fit_rate.py	1	fit arms share exact fp32 rate without relaxing parameter equality	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_neural_fixtures.py	5	tools/neural_fixtures.py: a fake manifest round-trips, a sha mismatch refuses, a	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_neural_forward_quality.py	6	Saved-output forward quality uses only untimed own host inference.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1081,12 +1045,8 @@ tools/test_nvc_up_request.py	6	The NVIDIA measurement pod request: L40S only, on
 tools/test_nvidia_feature_finish_validate.py	1	Root-only retained-evidence sabotage tests; no GPU or measurement.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_nvidia_public_compare_external_mode.py	7	Host mocks only. Authored without execution; root/main runs tests.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_nvidia_serial_guard.py	7	Root-only, host-only guard sabotage checks; never launches GPU work.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_nvidia_umap_finish_validate.py	16	Root-only evidence sabotage checks. Stdlib fixtures; no NumPy/GPU execution.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_one_layout.py	7	tools/one_layout.py: the ONE LAYOUT go/no-go from fake retained wheels, merged	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_opponents_only.py	7	tree command cache success all cached preserves inference	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_optional_byte_lm_build_layout.py	4	Root-only host fixtures for optional native build lists; no compiler	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_optional_numpy.py	3	The optional dependency guard must preserve NumPy and explain its	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_ordered_restore_modes.py	7	Fixture policy tests; no package import, fake native code or	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_paper_compare.py	35	tools/test_paper_compare.py -- tests tools/paper_compare.py (recipe extraction, planned ids, smoke pass	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_paper_compare_same_box.py	35	tools/test_paper_compare_same_box.py -- AGENTS.md "Times are compared only on the same	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_parallel_model_contract.py	2	Required saved-model evidence cannot silently become a no-save declaration.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1095,7 +1055,6 @@ tools/test_peer2_pls_boundary.py	10	PLS boundary source regressions. No product 
 tools/test_performance_ideas.py	19	Recipe/evidence orchestration tests. No GPU imports or execution.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_performance_measurement_board.py	7	component stays partial and cannot promote failed attempt never receives	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_pod_pip_conf.py	4	tools/runpod_pod_lib.sh pod_pip_conf_script: the pip.conf a pod bring-up writes ON the	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_prebuild_changed.py	22	tools/prebuild_changed.py: the planner predicts the keys a release box computes,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_prep_composition_lifecycle.py	5	Source-only public-door contracts; no product import or native build.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_prep_finite_connection.py	3	Exercise import-time prep connection without importing product binaries.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_prep_optional_exports.py	1	Exercise prep optional-export probing without loading native bindings. The arena	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1104,14 +1063,12 @@ tools/test_program_public_boundary.py	4	Structural guards for native Program ent
 tools/test_program_save_boundary.py	3	Source guards for Program serialization admission; no runtime execution.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_prune_identity_history.py	8	tools/prune_identity_history.py: which dated identity_break dirs are history. A fixture git	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_ptx_fallback_source_tree.py	0	Collect python/mojolearn/tests/test_ptx_fallback.py from outside the package. That file needs no	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_public_package_inventory.py	8	Public nested APIs must be visible without inheriting unrelated evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_py311_check_once.py	1	The CPython 3.10 / 3.11 check-once path, exercised on an	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_pypi_limits.py	5	packaging/pypi_limits.json and its loader: the per-project PyPI limits.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_pypi_wheel_install.py	12	PyPI wheel provenance: digests against PyPI's JSON API, the manifest,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_python_crossing_probe.py	5	Observer controls; no product import, GPU, or compiler is needed.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_python_test_inventory.py	5	inventory never imports gate and covers each file entrypoint preserves	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_qualify_native_runtime_installed.py	59	Artifact admission negative controls; no compiler/product runtime involved.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_qualify_verifier_wheel.py	23	ptx target and physical architecture are distinct native cpu missing	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_quality_scorers.py	19	The scorer-gap fixes (lane quality-scorers, 2026-10-15): declared rules for metrics	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_race_fairness.py	35	tools/race_fairness.py: the race-fairness rule (AGENTS.md "Race fairness"). python3 -m unittest	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_record_identity_installed.py	4	record_identity_column.sh RECORD_FROM_INSTALLED=1 (Andrew 2026-11-05: the one identity run is on	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1207,12 +1164,9 @@ tools/test_runtime_applicability.py	7	Exact applicability judgment; synthetic ro
 tools/test_runtime_composition.py	18	Tooling fixtures only: never claim the synthetic cases executed product	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_runtime_fallback_scope.py	3	Scope controls for the frozen fallback list, without product imports.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_runtime_manifold_connection.py	3	Manifold import connections retain native entries and missing-owner refusal.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_runtime_partition_closures.py	11	Runtime partition dependency boundaries; these checks never compile Mojo.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_runtime_qualifier_timeouts.py	9	The installed-runtime qualifier's per-test and run budgets and its partial	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_runtime_qualifier_units.py	31	Per-unit installed-runtime qualification (tools/runtime_qualifier_units.py): fake receipts only. Nothing here installs	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_runtime_reused_only.py	1	release_runtime_installed.py run --reused-only: it composes from reused receipts or stops	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_runtime_sequential_connection.py	3	Sequential import connection with inert native substitutes, no product loads.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_runtime_test_source.py	5	Test-only source selection must never relabel or mutate product inputs.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_runtime_test_tree_reuse.py	11	Input-closure tooling fixtures, not product execution evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_scored_receipts.py	13	CPU-only proof that scored receipts carry output and model hashes and keep no bytes, without refitting.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_sequence_device_identity_lanes.py	1	The device identity probes must consume outputs and reject moved	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1257,14 +1211,11 @@ tools/test_verify_coverage_rules.py	13	Inert fixtures for the 2026-10-24 reach r
 tools/test_verify_cpu_batch.py	6	direct loaders use the selected arm and clean clears sabotage	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_verify_distribution_records.py	2	Split-wheel RECORD qualification without importing native bindings.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_verify_graph.py	5	Verifier failure controls are runnable without building or executing Mojo.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_verify_linux_surface_qualification.py	9	Small synthetic evidence tests. Main lane alone runs this file.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_verify_neural_provider.py	9	Verifier negative controls. No product imports, compilation or GPU execution.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_verify_reference_evidence.py	14	Inert fixtures for static coverage versus retained reference evidence.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_verify_reference_host_scope.py	7	Inert JSON-only producer tests; never import the product or run	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_verify_umap_qualification.py	10	Small artifact controls; no native code or dependency installation.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_watch_smoke_repairs.py	5	Regression checks for the retained 0.8.45 smoke failures; no GPU	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_wheel_api_audit.py	9	An omitted new module or stale implementation must block a	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/test_wheel_ci_inventory.py	4	packaging/wheel_ci.py inventory : the import forms it counts as reaching	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_wheel_self_test_dependencies.py	1	The canonical verifier gate must request the wheel's verification dependencies.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_wheel_table_repack.py	4	tools/wheel_table_repack.py: the admitted table enters a built wheel with every	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/test_x_neighbors_provider.py	4	Shared packed CPU/GPU transport admission; source-only, no runtime claim.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1278,14 +1229,12 @@ tools/tests/test_byte_lm_metal_receipt_policy.py	9	Authored file-policy tests. R
 tools/tests/test_byte_lm_optional_metal.py	8	File-only orchestration fixtures.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_byte_lm_source_inventory.py	4	Host-only provenance fixtures.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_byte_lm_state_compare.py	12	Authored stdlib artifact-boundary tests; ROOT ONLY, never a GPU/model test.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/tests/test_check_admitted_call.py	7	tools/check_admitted_call.py on small synthetic sources. .pixi/envs/test/bin/python -m pytest tools/tests/test_check_admitted_call.py -q	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_check_both.py	19	The shared GPU/CPU check (python/mojolearn/_check_both.py) and its two callers, at	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_check_both_trace.py	18	The "what ran" block of the shared GPU/CPU check and	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_check_device.py	20	The check of an estimator that takes device= (python/mojolearn/_check_both.py), at	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_check_method.py	9	estimator.check(X) : the GPU-versus-CPU check as a method, at the	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_check_public.py	6	mojolearn.check(estimator, X) : the GPU-versus-CPU check under its public name,	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_check_tree_additions.py	3	Tests for tools/hooks/check_tree_additions.sh, the pre-push check that keeps run output	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/tests/test_cpython_layout.py	4	bindings/cpython_layout.mojo against live CPython objects (ctypes). Run on each CI	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_deadman_session.py	2	A launcher exit must not remove an already armed bounded	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_generated_sources_failure.py	2	A failed generated-source preparation names its cause and its generator	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_glm_target_fixture.py	1	CPU-only fixture regression: requires the standard portable-math library.	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1304,7 +1253,6 @@ tools/tests/test_lm_segment_hash_overlap.py	19	The overlapped per-step digests o
 tools/tests/test_lm_segment_leg_controls_render.py	3	tools/lm_segment_leg.py controls: the default render is the NVIDIA two-step controls	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_measure_candidate_arm_wheel.py	5	tools/ops/measure_candidate.py stage refuses a B arm whose wheels lack the	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_mlp_board_state_evidence.py	5	CPU-only evidence tests; no bindings, training or GPU launches.	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/tests/test_mojo_door_sites.py	13	Tests for tools/mojo_door_sites.py on small synthetic door files (source only).	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_mojo_lastuse_audit.py	30	Tooling tests for tools/mojo_lastuse_audit.py: the patterns behind the 2026-11-16 crashes	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_native_neighbor_queries.py	6	Public handoff and import-time route admission; no package/binary import.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_native_package_connections.py	8	alias and lazy self registration without import missing owner refused	TOOLING	tests a tool or the verify/release machinery; never delete
@@ -1324,7 +1272,6 @@ tools/tests/test_release_reuse_ptx_per_binding.py	16	The PTX set reuses per bind
 tools/tests/test_release_reuse_record.py	4	Published logical bindings retain their actual physical wheel ownership.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_repo_data.py	9	Tests for tools/repo_data.py, the one resolver for bulk data that	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_six_lane_grid_lq_feed.py	4	tools/six_lane_grid_lq_feed.sh against a fake lq (no box is touched). nv	TOOLING	tests a tool or the verify/release machinery; never delete
-tools/tests/test_staged_native_admission.py	14	File-only adversarial provenance tests; no native loading or fitting.	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_tombstones_preserved.py	14	The tombstone record is permanent (Andrew, 2026-10-28). docs/TOMBSTONES.md entries, their	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_verify_lanes_inherit.py	2	A release pass with nothing to check (no lane changed	TOOLING	tests a tool or the verify/release machinery; never delete
 tools/tests/test_verify_recipe.py	23	verify --recipe : a user's algorithm fitted from scratch on	TOOLING	tests a tool or the verify/release machinery; never delete

@@ -355,8 +355,9 @@ def main(argv=None):
         # explicit caller setting, but do not inject one from this scheduler.
         # --slots N (2026-09-21): N slots held, N single-worker builds. The
         # macOS release build under one slot compiled its 61 extensions one
-        # after another (0.8.13: 2370 s of compile in a 2666 s run); see
-        # bindings/macos/build_release_wheel.sh for the measurement.
+        # after another (0.8.13: 2370 s of compile in a 2666 s run; the
+        # measurement was in bindings/macos/build_release_wheel.sh, deleted
+        # with the old package, at 216b2387dc).
         remaining = args.deadline - time.monotonic() if args.deadline else None
         if remaining is not None and remaining <= 0:
             code = 124

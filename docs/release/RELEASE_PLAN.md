@@ -87,6 +87,13 @@ built in `~/mojolearn-wt/integ-0864` and 0.8.65 in the main checkout
 
 ## The development build of the frozen commit is the macOS wheel's compile
 
+(lane old-python-core r4, 2026-12-08: this section and "Understandable misses", "ONE LAYOUT" and its subsections
+are a record. The development groups and merged release groups they compare (`tools/development_build.py`,
+`bindings/development_groups.json`, `bindings/merged_groups.json`, `bindings/merged_build.sh`,
+`tools/merged_bindings.py`) are deleted with the old Python package. The release now compiles one C library per
+column and mode (`tools/ops/capi_build.sh`, split into units by `tools/ops/capi_split.py`) and packs it with
+`tools/ops/capi_wheel.py`; none of the commands below runs any more.)
+
 Andrew's rule: one compile per freeze. On 2026-11-07 the Mac compiled 0.8.66 (`bc4ecd4518`) twice:
 `tools/development_build.py build --sets identical,host` (79 development groups, in
 `~/mojolearn-wt/integ-perf`), then `tools/release.py` step `macos-build` again (15 merged groups,

@@ -7,7 +7,7 @@ Inputs (never the stale catalog.json/matrix.json.gz define lists):
   core/experiment_guards_<family>.mojo                     every family's module: tools/experiment_guards.py)
 Workload ids come from the harness's saved recipes: the existing matrix's workload
 inventory (ids only), the registered full-input variants (classification-full-v1,
-tsvd-full-v1, mlp-full-v1) and the neural board lanes.
+mlp-full-v1; tsvd-full-v1 is retired) and the neural board lanes.
 
 Outputs (experiments/six_lane_integration/grid/):
   grid-plan.json        algorithms, configs, deferred, excluded, A/A pairs, builds, verdict rule
@@ -391,11 +391,7 @@ def workload_inventory():
         for row in json.loads((ROOT / path).read_text())['rows']:
             if row.get(field):
                 inv[row[field]] = 'registered full-input variant (' + path + ')'
-    from six_lane_full_variants import LANES as TSVD_LANES, SUFFIX as TSVD_SUFFIX
-    for lane in TSVD_LANES:
-        base = 'more:tsvd' if lane == 'tsvd' else 'expanded:' + lane
-        for ds in ('taxi', 'istella'):
-            inv[base + '@dataset=' + ds + TSVD_SUFFIX] = 'registered full-input variant (tools/six_lane_full_variants.py)'
+    # (tsvd-full-v1 is retired: its projector went with the old Python package; tools/six_lane_full_variants.py)
     for lane in _module_tuple(ROOT / 'tools/bench_board_neural.py', 'LANES'):
         inv.setdefault('neural:' + lane, 'neural board lane (tools/bench_board_neural.py LANES)')
     tree = ast.parse((ROOT / 'tools/bench_board_algos.py').read_text())

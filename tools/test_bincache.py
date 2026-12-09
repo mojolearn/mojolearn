@@ -230,22 +230,8 @@ class KeyTests(unittest.TestCase):
                 self.assertTrue(bc.refusal(fields(self.repo, env), env).startswith("sabotage:"))
         self.assertEqual(bc.refusal(fields(self.repo), {}), "")
 
-    def test_host_shim_resolves_through_the_family_builder(self):
-        (self.repo / "bindings/build_fake_host.sh").write_text(
-            '#!/bin/sh\nexec sh "$(dirname -- "$0")/build_host_family.sh" fake "$@"\n')
-        (self.repo / "bindings/build_host_family.sh").write_text(
-            'entry_file="build/entry/entry__mojolearn_${family}_host.mojo"\n'
-            'python3 tools/merged_bindings.py entry --name "_mojolearn_${family}_host" >/dev/null\n'
-            'pixi run mojo build -j 2 --emit shared-lib "$@" -I . -I bindings \\\n    "$entry_file" -o x\n')
-        # the entry is written at build time (tools/merged_bindings.py entry), never committed:
-        # the module body is the closure's root
-        (self.repo / "bindings/_mojolearn_fake_host.mojo").write_text("from core.g import g\n")
-        src, rels = bc.source_digest(self.repo, self.repo / "bindings/build_fake_host.sh", [])
-        self.assertEqual(src["scope"], "closure")
-        self.assertIn("bindings/_mojolearn_fake_host.mojo", rels)
-        self.assertIn("core/g.mojo", rels)
-        self.assertIn("bindings/build_host_family.sh", rels)
-
+    # (test_host_shim_resolves_through_the_family_builder: the per-binding host door route of script_plan,
+    # bindings/build_host_family.sh, went with it, lane old-python-core r4 B 2026-12-08.)
 
     def test_release_provisioning_switches_are_not_build_inputs(self):
         # MOJOLEARN_ORCHESTRATOR=1 is required by release.py gate-boxes and
@@ -820,22 +806,8 @@ BuildFlowTests._call = _run_with_buffer(BuildFlowTests._call)
 
 
 
-class RealBuildScriptsAreReadable(unittest.TestCase):
-    """Every bindings/build*.sh compile line must stay literally readable (2026-10-07: a trailing
-    comment containing the words 'mojo build' on the define-snippet source line made script_plan
-    refuse every script, which turned the release cross-compile check into a no-op)."""
-
-    def test_every_binding_script_has_a_plan(self):
-        import glob
-        repo = Path(__file__).resolve().parents[1]
-        refused = []
-        for s in sorted(glob.glob(str(repo / 'bindings' / 'build*.sh'))):
-            name = Path(s).name
-            if name in ('build_host_family.sh', 'build_defines.sh'):
-                continue
-            if bc.script_plan(repo, s, []) is None:
-                refused.append(name)
-        self.assertEqual(refused, [])
+# (RealBuildScriptsAreReadable read the real bindings/build*.sh scripts, deleted with the old package, lane
+# old-python-core r4 B 2026-12-08.)
 
 
 if __name__ == "__main__":
@@ -1077,15 +1049,8 @@ class OneKeyOneContentTests(unittest.TestCase):
         self.assertEqual(rc, 0, log)
         self.assertEqual(bc.archive_files(self.store / dest), {self.OUT: bc.sha256_bytes(b"cuda bytes")})
 
-    def test_vendor_neutral_names_the_host_builds_only(self):
-        self.assertTrue(bc.vendor_neutral(self.fields))
-        self.assertTrue(bc.vendor_neutral(dict(script="bindings/build_core_host.sh", args=[])))
-        self.assertTrue(bc.vendor_neutral(dict(script="bindings/merged_build.sh", args=["host", "--group", "g"])))
-        self.assertFalse(bc.vendor_neutral(dict(script="bindings/merged_build.sh", args=["gpu", "--group", "g"],
-                                                merged=[dict(dir="identical", stem="g")])))
-        self.assertFalse(bc.vendor_neutral(dict(script="bindings/merged_build.sh", args=["host"],
-                                                merged=[dict(dir="host"), dict(dir="identical")])))
-        self.assertFalse(bc.vendor_neutral(dict(script="bindings/build_rf.sh", args=[])))
+    # (test_vendor_neutral_names_the_host_builds_only: vendor_neutral went with the merged host groups, lane
+    # old-python-core r4 B 2026-12-08.)
 
 
 # The hot directory and the local cache never take other bytes under a key.
@@ -1144,9 +1109,6 @@ LocalCacheTests.test_local_cache_keeps_the_first_bytes_and_refreshes_equal_ones 
 # the one Mac cache (2026-11-07, lane/post-one-mac-cache)
 # ---------------------------------------------------------------------------
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-
-
 class OneMacCacheTests(unittest.TestCase):
     OUT = "bindings/mojolearn/identical/_mojolearn_fake.so"
 
@@ -1171,70 +1133,11 @@ class OneMacCacheTests(unittest.TestCase):
         self.assertEqual(bc.mac_cache_dir({}), Path.home() / "mojolearn-evidence" / "bincache-mac")
         self.assertEqual(bc.mac_cache_dir({"MOJOLEARN_BINCACHE_DIR": "/x/y"}), Path("/x/y"))
 
-    def test_the_release_compile_settings_are_the_mac_slot_and_byte_lm_ones(self):
-        self.assertEqual(bc.MACOS_RELEASE_COMPILE_ENV,
-                         {"MOJOLEARN_PACKAGE_BYTE_LM": "1", "MOJOLEARN_COMPILE_JOBS": "1",
-                          "MOJOLEARN_APPLE_ACCELERATOR": "metal:1"})
-        slot = (REPO_ROOT / "tools" / "mac_slot.py").read_text()
-        self.assertIn('MOJOLEARN_COMPILE_JOBS="1"', slot, "tools/mac_slot.py run pins one compiler worker")
-
-    def test_the_apple_accelerator_is_one_build_line_and_a_key_field(self):
-        # ONE build line: build_release_wheel.sh defaults to the value the Python callers (tools/release.py,
-        # tools/apple_github_build.py, tools/development_build.py) key with.
-        accel = bc.MACOS_RELEASE_COMPILE_ENV["MOJOLEARN_APPLE_ACCELERATOR"]
-        wheel = (REPO_ROOT / "bindings" / "macos" / "build_release_wheel.sh").read_text()
-        self.assertIn('export MOJOLEARN_APPLE_ACCELERATOR="${MOJOLEARN_APPLE_ACCELERATOR-%s}"' % accel, wheel)
-        # merged_build.sh passes it to the default class only, on Darwin only, and names it on a non-comment line,
-        # so closure-v2 keys it (keyed_env): set and unset never share a key.
-        script = (REPO_ROOT / "bindings" / "merged_build.sh").read_text()
-        self.assertIn('default) [ "$kind" = host ] || [ -z "$apple_accel" ] || '
-                      'class_flags="--target-accelerator $apple_accel" ;;', script)
-        self.assertIn('metal1) class_flags="--target-accelerator metal:1" ;;', script)
-        self.assertIn("apple_accel=${MOJOLEARN_APPLE_ACCELERATOR:-}", script)
-        names, _patterns = bc.read_variables([script])
-        self.assertIn("MOJOLEARN_APPLE_ACCELERATOR", names)
-        readers = (names, [])
-        on = dict(bc.MACOS_RELEASE_COMPILE_ENV, MOJOLEARN_NUMERIC_MODE="identical")
-        off = {k: v for k, v in on.items() if k != "MOJOLEARN_APPLE_ACCELERATOR"}
-        self.assertEqual(bc.keyed_env(on, readers)["MOJOLEARN_APPLE_ACCELERATOR"], accel)
-        self.assertNotEqual(bc.keyed_env(on, readers), bc.keyed_env(off, readers))
-        self.assertNotEqual(bc.keyed_env(on, readers), bc.keyed_env(dict(on, MOJOLEARN_APPLE_ACCELERATOR="metal:2"),
-                                                                    readers))
-        # a host file has no accelerator: its environment drops it, so host keys do not split on it
-        _kind, _output, host = bc.macos_merged_group(on, "host", "_mojolearn_native_host")
-        self.assertNotIn("MOJOLEARN_APPLE_ACCELERATOR", host)
-        _kind, _output, gpu = bc.macos_merged_group(on, "identical", "_mojolearn_native")
-        self.assertEqual(gpu["MOJOLEARN_APPLE_ACCELERATOR"], accel)
-        self.assertIn("set -- env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR -u MOJOLEARN_APPLE_ACCELERATOR "
-                      "MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=cpu", wheel)
-
-    def test_group_environment_matches_build_release_wheel_sh(self):
-        base = {"MOJOLEARN_GPU_ARCHS": "metal:3", "MOJOLEARN_HOST_OUTDIR": "/elsewhere", "KEEP": "1"}
-        kind, output, env = bc.macos_merged_group(base, "host", "_mojolearn_native_host")
-        self.assertEqual((kind, output), ("host", "bindings/mojolearn/host/_mojolearn_native_host.so"))
-        self.assertNotIn("MOJOLEARN_GPU_ARCHS", env)
-        self.assertNotIn("MOJOLEARN_HOST_OUTDIR", env)
-        self.assertEqual((env["MOJOLEARN_NUMERIC_MODE"], env["MOJOLEARN_TARGET_COLUMN"], env["KEEP"]),
-                         ("identical", "cpu", "1"))
-        self.assertEqual((env["MOJOLEARN_BINCACHE_OUTPUTS"], env["MOJOLEARN_BINCACHE_SHELL"]), (output, "sh"))
-        kind, output, env = bc.macos_merged_group(base, "identical", "_mojolearn_native")
-        self.assertEqual((kind, output), ("gpu", "bindings/mojolearn/identical/_mojolearn_native.so"))
-        self.assertEqual((env["MOJOLEARN_NUMERIC_MODE"], env["MOJOLEARN_GPU_ARCHS"]), ("identical", "metal:3"))
-        self.assertNotIn("MOJOLEARN_TARGET_COLUMN", env)
-        self.assertEqual(bc.macos_merged_group({}, "fast", "_mojolearn_native")[1],
-                         "bindings/mojolearn/_mojolearn_native.so")
-        self.assertEqual(base["MOJOLEARN_HOST_OUTDIR"], "/elsewhere", "the caller's environment is not changed")
-        # The shell builder spells the same rules; a change there must change the helper.
-        wheel = (REPO_ROOT / "bindings" / "macos" / "build_release_wheel.sh").read_text()
-        for line in ('host) output="bindings/mojolearn/host/$stem.so"; kind=host ;;',
-                     'fast) output="bindings/mojolearn/$stem.so"; kind=gpu ;;',
-                     '*) output="bindings/mojolearn/$mode/$stem.so"; kind=gpu ;;',
-                     "set -- env -u MOJOLEARN_GPU_ARCHS -u MOJOLEARN_HOST_OUTDIR -u MOJOLEARN_APPLE_ACCELERATOR "
-                     "MOJOLEARN_NUMERIC_MODE=identical MOJOLEARN_TARGET_COLUMN=cpu",
-                     'set -- env MOJOLEARN_NUMERIC_MODE="$mode"',
-                     'export MOJOLEARN_BINCACHE_OUTPUTS="$output" MOJOLEARN_BINCACHE_SHELL=sh',
-                     '"$@" $runner ./bindings/merged_build.sh "$kind" --group "$stem"'):
-            self.assertIn(line, wheel)
+    # (test_the_release_compile_settings_are_the_mac_slot_and_byte_lm_ones,
+    # test_the_apple_accelerator_is_one_build_line_and_a_key_field and
+    # test_group_environment_matches_build_release_wheel_sh: MACOS_RELEASE_COMPILE_ENV, macos_merged_group and the
+    # bindings/macos/build_release_wheel.sh / bindings/merged_build.sh lines they held equal went with the merged
+    # groups, lane old-python-core r4 B 2026-12-08; recoverable at 216b2387dc.)
 
     def test_copy_archives_copies_verified_archives_once_and_never_over_a_conflict(self):
         src, dst = Path(self.td.name) / "release", Path(self.td.name) / "mac"

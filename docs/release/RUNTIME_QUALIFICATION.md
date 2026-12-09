@@ -1,5 +1,12 @@
 # Installed-runtime qualification: bounded, resumable, per unit
 
+**Stale (lane old-python-core r4, 2026-12-08).** The qualifier this page describes
+(`tools/qualify_native_runtime_installed.py`, `tools/runtime_qualifier_units.py`) and its closure walk
+(`tools/lane_select.py`) are deleted with the old Python package and its verify; the registered test files were the
+old package's. The installed wheels are now smoked by `tools/ops/capi_wheel.py smoke` (`import mojolearn` and the
+core verify per column) and the adapter's tests are `python_capi/tests` (`pixi run -e test test-python`). The text
+below records the old contract.
+
 The `runtime-<vendor>` ledger rows (`runtime-nvidia`, `runtime-amd`, `runtime-apple`, `runtime-cpu`
 in `tools/release_requirements.json`) rest on `tools/release_runtime_installed.py run`: the 73
 registered public test files (`tools/release_runtime_coverage.json`) against the installed candidate

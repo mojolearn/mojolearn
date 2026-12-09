@@ -9,8 +9,9 @@ members = ["mojolearn-sys", "mojolearn"]
 resolver = "2"
 
 [workspace.package]
-# the package version of every Mojolearn package (bindings/mojolearn/_version.py __version__, the manifest's
-# "package_version"; r/mojolearn/DESCRIPTION, julia Project.toml, cpp CMakeLists.txt and python_capi carry the same)
+# the package version of every Mojolearn package (the manifest's "package_version", which
+# python_capi/mojolearn_capi/_generated_constants.py carries as __version__; the old bindings/mojolearn/_version.py
+# is deleted; r/mojolearn/DESCRIPTION, julia Project.toml and cpp CMakeLists.txt carry the same)
 version = "0.9.1"
 edition = "2021"
 # c"..." literals (1.77) in the generated code; the newest std API used besides is OnceLock / Option::is_some_and

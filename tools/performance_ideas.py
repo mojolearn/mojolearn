@@ -507,7 +507,7 @@ def execute(record: dict[str, Any], path: Path, stage: str, vendor: str, output:
 def parser() -> argparse.ArgumentParser:
     argument = argparse.ArgumentParser(
         description=__doc__,
-        epilog="Neural source ideas: performance_ideas.py neural list|show|plan|build-plan|queue-template ...",
+        epilog="Neural source ideas: performance_ideas.py neural list|show|plan ...",
     )
     argument.add_argument("--root", type=Path, default=ROOT)
     commands = argument.add_subparsers(dest="command", required=True)

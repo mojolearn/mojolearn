@@ -167,10 +167,11 @@ Metal speed under the packed default is not measured.
 ## Host inference with no GPU
 
 A forest saved by `save` predicts on a CPU with no GPU through
-`mojolearn.HostForest`, the `sequential` algorithm compiled with no accelerator
-target (`bindings/build_forest_host.sh`, output
-`python/mojolearn/host/_mojolearn_forest_host.so`, IDENTICAL only). The GPU
-path and its defaults are unchanged; this is a second door onto a saved file.
+`mojolearn.HostForest`, the `sequential` algorithm in the C library's CPU
+column (`tools/ops/capi_build.sh --target host`, `libmojolearn_core`, IDENTICAL
+only; the old `bindings/build_forest_host.sh` binding is deleted with the old
+Python package). The GPU path and its defaults are unchanged; this is a second
+door onto a saved file.
 
 ```python
 import mojolearn

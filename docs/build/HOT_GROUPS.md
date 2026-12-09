@@ -6,6 +6,13 @@ retained release receipts under `~/mojolearn-evidence/release/*/` (fields only),
 (closure-v2 keys), whose "recommended order" this lane carries out: split the hot shared file, then split the
 compiler-limited groups selectively instead of a wholesale regroup.
 
+**A record, not a procedure (lane old-python-core r4, 2026-12-08).** The merged binding groups, the host and
+family-door groups and their build scripts that sections 1, 2 and 4 to 11 measure and split are deleted with the old
+Python package (`bindings/`, last held at 216b2387dc); those sections stay as the measurements they were. Section 3,
+the guard split, is current: the per-family guard modules `core/experiment_guards_<family>.mojo` and
+`tools/experiment_guards.py` are live. The product is now one C library built by `tools/ops/capi_build.sh` and split
+into compile units by `tools/ops/capi_split.py` (`capi/split/`); see docs/build/COMPILE_CLOSURES.md.
+
 Scripts and raw outputs: `~/mojolearn-evidence/split-hot-groups-notes/` (collect_receipts.py, group_table.py,
 host_clusters.py, define_reach*.py, split_guards2.py, write_modules.py, edit_bindings.py, history_attrib2.py,
 scope.py and their JSON).

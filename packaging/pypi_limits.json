@@ -5,7 +5,7 @@
     "file_bytes is the largest single upload (one wheel); project_bytes is the total of every file of every release.",
     "A project not listed takes the defaults. A pending request never raises a limit: change the value only when",
     "PyPI closes the request with a grant, and record the date and issue here.",
-    "Read by bindings/pypi_limits.py (the Linux packer, the macOS shrink step, tools/one_layout.py and the release plan)."
+    "Read by tools/ops/capi_wheel.py (`audit`: the PyPI file limit of each wheel it packs)."
   ],
   "defaults": {"file_bytes": 104857600, "project_bytes": 10737418240,
                "source": "PyPI defaults: 100 MiB per file, 10 GiB per project"},

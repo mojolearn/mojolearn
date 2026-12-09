@@ -137,7 +137,7 @@ OLD_PACKAGE = re.compile(r"(^|/)(_mojolearn_[A-Za-z0-9_]*\.(so|dylib)|_mojolearn
                          r"verify_reference/|reference_cards/|\.libs/|\.dylibs/|"
                          r"gpu_plugin\.json|_backend\.py|_verify[A-Za-z0-9_]*\.py)|^mojolearn/(host|cuda|hip|identical)/")
 
-# PyPI's per-file limits: the values PyPI granted (packaging/pypi_limits.json, else the old tree's copy)
+# PyPI's per-file limits: the values PyPI granted (packaging/pypi_limits.json)
 DEFAULT_FILE_LIMIT = 100 * 1024 * 1024
 
 
@@ -162,11 +162,11 @@ def workers(units):
 
 
 def file_limits():
-    for path in (ROOT / "packaging" / "pypi_limits.json", ROOT / "bindings" / "pypi_limits.json"):
-        if path.is_file():
-            doc = json.loads(path.read_text())
-            default = int(doc.get("defaults", {}).get("file_bytes", DEFAULT_FILE_LIMIT))
-            return default, {k: int(v.get("file_bytes", default)) for k, v in doc.get("projects", {}).items()}
+    path = ROOT / "packaging" / "pypi_limits.json"
+    if path.is_file():
+        doc = json.loads(path.read_text())
+        default = int(doc.get("defaults", {}).get("file_bytes", DEFAULT_FILE_LIMIT))
+        return default, {k: int(v.get("file_bytes", default)) for k, v in doc.get("projects", {}).items()}
     return DEFAULT_FILE_LIMIT, {}
 
 

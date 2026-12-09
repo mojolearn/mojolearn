@@ -11,7 +11,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -270,32 +269,9 @@ class CacheLine(unittest.TestCase):
 
 
 class Wiring(unittest.TestCase):
-    """tools/release.py passes --predict-skips for a measurement build's A set only."""
-
-    def ctx(self, version="0.8.67.dev0+0123456789ab", defines="", pack="github"):
-        return SimpleNamespace(rel=Path("/w/v/c"), base=Path("/w/v"), commit="0" * 40, dry=False,
-                               source_checkout=lambda create=True: Path("/w/v/source/c"),
-                               args=SimpleNamespace(candidate_version=version, candidate_pack=pack,
-                                                    candidate_defines=defines, candidate_ref="",
-                                                    candidate_tooling_sha=""))
-
-    def test_a_set_predicts_and_b_arm_and_release_do_not(self):
-        import release
-        legs = release.github_legs(self.ctx())
-        self.assertTrue(legs and all("--predict-skips" in l.command for l in legs))
-        cmd = legs[0].command
-        self.assertEqual(cmd[cmd.index("--records-root") + 1], "/w")
-        self.assertEqual(cmd[cmd.index("--source-tree") + 1], "/w/v/source/c")
-        for ctx in (self.ctx(version=""), self.ctx(pack="here")):
-            self.assertTrue(all("--predict-skips" not in l.command for l in release.github_legs(ctx)))
-        # the host groups once per build: every other leg (the hip leg too) takes the sm_89 leg's; the owner does not
-        by = {l.name: l.command for l in legs}
-        self.assertIn("hip-gfx942", by)
-        for name, cmd in by.items():
-            if name == "cuda-sm_89":
-                self.assertNotIn("--host-groups-from", cmd)
-            else:
-                self.assertEqual(cmd[cmd.index("--host-groups-from") + 1], "/w/v/c/legs/cuda-sm_89")
+    # test_a_set_predicts_and_b_arm_and_release_do_not (tools/release.py github_legs passing --predict-skips and
+    # --host-groups-from for a measurement build's A set) was deleted 2026-12-08 (old-python-core r4 A): its subject,
+    # the shard-job prediction of the old merged binding groups (tools/merged_bindings.py plan), went with bindings/.
 
     def test_the_workflow_shares_host_groups_and_overlaps_its_setup(self):
         import yaml

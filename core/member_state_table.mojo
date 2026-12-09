@@ -40,6 +40,7 @@ lookup a C call of a state makes. Serial by nature (one state per call).
 """
 from std.sys.info import size_of
 from core.member_abi import MemberPlan, MemberCall, member_call, MEMBER_OP_FREE
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_families import member_family_name
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_schema_state import MemberSchemaRecord
@@ -552,3 +553,29 @@ def member_state_defer_free(handle: Int) raises -> Bool:
     finally:
         shared_slot_unlock(lock)
     return deferred
+
+
+def member_state_add_index_base(dst: Int, count: Int, dtype: Int, base: Int):
+    """Lane wiring-core (coordinator's rule: no adapter shifts an index): THE INDEX BASE added once to `count`
+    positions of `dtype` at `dst` (a 1-based language's state: Julia, R). The core's "none" word -1 becomes 0, the
+    1-based languages' none inside an array. A float or int word per element; other dtypes are no positions.
+    Moved here from capi/mojolearn_core_capi.mojo `_add_base` (old-python-core r4 R, 2026-12-08) so its fault arm
+    (capi/sabotage/c_index_base_not_applied.patch) has a Mojo driver (checks/native_tests/c_smoke_fixes_check.mojo);
+    the C library calls it where it did, unchanged."""
+    var mask = dtype & 0xFF
+    if mask == MEMBER_I64:
+        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the read's positions, once per read)
+            w[k] += Int64(base)
+    elif mask == MEMBER_I32:
+        var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the read's positions, once per read)
+            w[k] += Int32(base)
+    elif mask == MEMBER_F64:
+        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the read's positions, once per read)
+            w[k] += Float64(base)
+    elif mask == MEMBER_F32:
+        var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
+        for k in range(count):  # small-loop(the read's positions, once per read)
+            w[k] += Float32(base)

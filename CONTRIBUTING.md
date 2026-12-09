@@ -170,7 +170,7 @@ Owners, members and collaborators are exempt.
 
 A green CPU report does not close `GPU_PENDING` or permit automatic merging.
 No GPU fleet or automatic merge is configured. Untrusted pull request code
-never runs on the [release runner](tools/release_runner.sh). Maintainers can run the
+never runs in a maintainer's release build ([tools/release.py](tools/release.py)). Maintainers can run the
 admission negative controls locally with
 `python3 -m unittest discover -s tools -p test_external_contribution_gate.py`.
 
@@ -186,64 +186,47 @@ lives. Install the hooks once per clone.
 `tools/hooks/pre-commit` refuses oversized or forbidden files, and
 `tools/hooks/pre-push` refuses a push carrying any blob over 100 MiB.
 
-`tools/hooks/pre-push` also runs the host-route fence
-(`tools/hooks/no_host_routes.py --tree`), which refuses CPU work in GPU code
-that is not in `tools/hooks/host_routes_baseline.tsv`. Which pushed refs it
-judges:
+`tools/hooks/pre-push` also runs, with the pushed tree's own copy of each
+script: the tombstone fence (`tools/tests/test_tombstones_preserved.py`: the
+deletion record only grows), the sabotage fence
+(`tools/sabotage_patches_apply_check.py`: every fault patch applies and is
+named by an arm), the Python-free kernel directories
+(`tools/python_free_dirs.sh`), the layer tables
+(`tools/block_tables_check.py`) and the tree-additions check
+(`tools/hooks/check_tree_additions.sh`: run output and handoffs stay out of
+the tree). Which pushed refs they judge:
 
-| Remote ref | Host-route fence |
+| Remote ref | Pre-push checks |
 |---|---|
-| `refs/heads/main` | the whole tree |
-| any other `refs/heads/*` (`lane/*`, `fix/*`, ...) | `--branch`: only what the branch adds over its merge-base with main |
+| `refs/heads/main` and any other `refs/heads/*` (`lane/*`, `fix/*`, ...) | every check above |
 | `refs/heads/archive/*`, `refs/tags/archive-*`, `refs/tags/archive/*` | skipped, with one line saying so |
 | `refs/heads/salvage/*`, other tags, refs outside `refs/heads/` | not judged |
 
 The size fence applies to every push. The `archive/` namespace is for dead
 branches kept in git for the record, for example
 `archive/<date>/<old branch name>`. An archive ref is never merged: to revive
-one, branch a new `lane/*` from it, and the fence judges that branch as usual.
+one, branch a new `lane/*` from it, and the checks judge that branch as usual.
 Never use `git push --no-verify`. The installed copy in the shared hooks
 directory does not update itself, so rerun `sh tools/hooks/install.sh` after
 pulling a change to `tools/hooks/`.
 
 ### Smaller development worktrees
 
-Create a worktree that keeps recent benchmark evidence and omits older tracked
-runs:
+Create a worktree without the run evidence under `bench/results/` (except the
+canonical board directory) and `verification/records/`:
 
 ```sh
-bash tools/new_lean_worktree.sh ../mojolearn-my-change my-change origin/main
+bash tools/lean_worktree.sh ../mojolearn-my-change my-change
 ```
 
-The default retains the three newest dated runs per result family, every run
-within the last 14 calendar days, and all undated results. Dates come from run
-directory names. Families are directory groups, not guarantees of matching
-hardware or workloads; “latest” does not mean a run passed. Adjust retention
-with `--count N` and `--days N`. Repeat `--keep bench/results/FAMILY/RUN` to pin
-older comparison baselines; pinning a file keeps its whole run.
-
-New results remain visible automatically because only specific old directories
-are excluded. Update retention and the latest-runs index after pulling or
-adding results:
-
-```sh
-bash tools/new_lean_worktree.sh ../mojolearn-my-change --refresh
-```
-
-Refresh preserves previous pins/settings and refuses working changes or ignored
-files in directories that would be excluded. It only refreshes worktrees created
-by this helper; other worktrees are unchanged. The printed
-`latest-benchmarks.json` path is an index in the worktree's Git metadata, updated
-on creation/refresh. Benchmark evidence is never overwritten.
-
-Restore all tracked results locally whenever a comparison needs them:
+The branch is checked out if it exists locally or on origin, and is otherwise
+created from `origin/main`. Widen the checkout later with
+`git -C ../mojolearn-my-change sparse-checkout add <dir>`, or restore every
+tracked file whenever a comparison needs the old results:
 
 ```sh
 git -C ../mojolearn-my-change sparse-checkout disable
 ```
-
-Run the focused Git/filesystem checks with
-`python3 tools/test_lean_benchmarks.py`; they do not execute benchmarks.
 
 ## Maintainership and license
 
