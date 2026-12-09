@@ -46,7 +46,7 @@ driver loops. Everything else is split across every element, row or column.
 NOT A SECOND COPY OF A TUNED KERNEL: the float32 path's GEMMs, fused tiles and tape are not touched and not called;
 these bodies are the generic dtype form, one per layer, the brief's rule for a non-float32 dtype.
 """
-from std.math import fma, sqrt, tanh
+from std.math import fma, sqrt
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from max.gpu import block_idx, block_dim, thread_idx
@@ -98,7 +98,7 @@ from autograd.nn_optim import (
     NN_SCHED_MULTI_STEP, nn_multi_step_count, nn_sched_per_step,
 )
 from core.normal_dist_helpers_run import erfc64
-from core.tails64 import log1p64, expm1_64
+from core.tails64 import log1p64, expm1_64, tanh64
 # lane mathlint (2026-12-09): the host scalars' float64 sqrt (_att_args, _radam64, _opt_launch) is the owned dsqrt64
 # (IEEE on the host: the same words); `_sqrt` keeps std sqrt for the device bodies (allow list, SAFE-EXACT)
 from core.d64_words import dsqrt64
@@ -378,27 +378,8 @@ def _sqrt[A: DType](x: Scalar[A]) -> Scalar[A]:
         return rebind[Scalar[A]](ftz(identical_sqrt(rebind[Float32](x))))
 
 
-def tanh64(x: Float64) -> Float64:
-    """tanh in binary64, the same word on every column (cephes `tanh.c`): |x| < 0.625 the rational form
-    x + x z P(z) / Q(z), z = x^2; else 1 - 2 / (exp(2|x|) + 1) with the sign of x; +-1 past MAXLOG / 2. FAST is the
-    stdlib's tanh."""
-    comptime if ROW_VENDOR_MATH:
-        return tanh(x)
-    if x != x:
-        return x
-    var z = x if x >= 0.0 else -x
-    if z > 354.891356446692:
-        return 1.0 if x > 0.0 else -1.0
-    if z >= 0.625:
-        var s = identical_exp64(z + z)
-        var y = 1.0 - 2.0 / (s + 1.0)
-        return y if x > 0.0 else -y
-    if x == 0.0:
-        return x
-    var zz = identical_mul64(x, x)
-    var p = fma(fma(-9.64399179425052238628e-1, zz, -9.92877231001918586564e1), zz, -1.61468768441708447952e3)
-    var q = fma(fma(zz + 1.12811678491632931402e2, zz, 2.23548839060100448583e3), zz, 4.84406305325125486048e3)
-    return fma(x, identical_mul64(zz, p / q), x)
+# tanh64 (cephes tanh in binary64) moved word for word to core/tails64.mojo (lane mathlint, 2026-12-09), imported
+# above, so the recipe's data generator reads the same owned tanh; the bodies below call it unchanged.
 
 
 @always_inline
