@@ -24,10 +24,10 @@ import release_limits  # noqa: E402
 
 #: The release build path: every script between "build the sets" and the
 #: remote `mojo build`, local and remote.
+#: (lane old-python-core r3, 2026-12-08: tools/do_release061_leg.sh and tools/gemm_remote_leg.sh, the old binding legs,
+#: are deleted with the old package, and so are their ALLOWED rows and limit-sourcing rows)
 BUILD_PATH = (
     "tools/release061_remote_build.sh",
-    "tools/do_release061_leg.sh",
-    "tools/gemm_remote_leg.sh",
     "tools/release_linux_build.sh",
     "tools/release_linux_cpu_box.sh",
     "tools/release_ubuntu22_build.sh",
@@ -53,19 +53,6 @@ ALLOWED = (
      "input (tools/release_reuse.py): editing it would change every Linux binding's identity and "
      "force a full rebuild, so the literal stays and is held equal to the limit",
      "RELEASE_BUILD_SECONDS_MAX"),
-    ("tools/gemm_remote_leg.sh", 2880,
-     "SEGMENT_CAP_MINUTES: the 48 h segment-lease ceiling in MINUTES, a rental bound, not a build bound"),
-    ("tools/gemm_remote_leg.sh", 2400,
-     "P9_DIAG_TIMEOUT (the phase 9 diagnostic) and the HIGGS download in the speed body; neither "
-     "is on the release build path, whose cap is RUNPOD_RELEASE_BUILD_CAP"),
-    ("tools/gemm_remote_leg.sh", 1500,
-     "MOJOLEARN_SPEED_LGBM_BUILD: the speed leg's LightGBM opponent build, not a mojolearn binding"),
-    ("tools/gemm_remote_leg.sh", 1200,
-     "the YEAR dataset download in the speed body, not a build"),
-    ("tools/gemm_remote_leg.sh", 2700,
-     "byte-LM resume campaign profile 6: reuses a retained binding, builds nothing"),
-    ("tools/gemm_remote_leg.sh", 3000,
-     "byte-LM training campaign profiles: model steps, not the release build"),
 )
 
 
@@ -121,10 +108,7 @@ def test_mirrored_literals_equal_their_limit():
 
 
 def test_the_limits_file_is_sourced_by_the_scripts_it_governs():
-    for rel, name in (("tools/do_release061_leg.sh", "DO_RELEASE_BUILD_CAP"),
-                      ("tools/do_release061_leg.sh", "DO_RELEASE_DEADMAN_SECONDS"),
-                      ("tools/release_linux_cpu_box.sh", "CPU_BOX_RELEASE_BUILD_SECONDS"),
-                      ("tools/gemm_remote_leg.sh", "RUNPOD_RELEASE_BUILD_CAP")):
+    for rel, name in (("tools/release_linux_cpu_box.sh", "CPU_BOX_RELEASE_BUILD_SECONDS"),):
         text = (ROOT / rel).read_text()
         assert "tools/release_limits.sh\"" in text and "\n. " in text, rel
         assert name in text, (rel, name)

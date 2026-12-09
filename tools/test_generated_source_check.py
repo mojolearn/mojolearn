@@ -75,18 +75,7 @@ def test_unknown_or_unbacked_copies_refuse(tmp_path, generator):
         gsc.leg_generated_digest(root, f"{RUN}/generated-inputs/core/gone.mojo")
 
 
-def test_native_inventory_checks_the_copies_and_does_not_list_them(tmp_path, generator):
-    import check_linux_release_qualification as gate
-    root = tree(tmp_path)
-    listed = {rel for rel, _ in gate.native_inventory(root)}
-    assert INPUT in listed and not any(r.startswith(gsc.PREFIX) for r in listed)
-    (root / f"{RUN}/generated/{TABLE}").write_bytes(b"tablE\n")
-    with pytest.raises(ValueError, match="Generated source copy differs"):
-        gate.native_inventory(root)
-
-
-def test_every_reader_uses_the_one_helper():
-    assert "generated_source_check.verify_copy(root, rel, path)" in (
-        ROOT / "tools/check_linux_release_qualification.py").read_text()
-    assert "generated_source_check.verify_copy(root, rel, path)" in (
-        ROOT / "tools/linux_surface_qualification.sh").read_text()
+# (lane old-python-core r3, 2026-12-08: test_native_inventory_checks_the_copies_and_does_not_list_them and
+# test_every_reader_uses_the_one_helper read the old wheel qualification's two readers,
+# tools/check_linux_release_qualification.py and tools/linux_surface_qualification.sh, deleted with the old package;
+# recoverable at 59f6732427.)

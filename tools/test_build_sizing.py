@@ -325,13 +325,12 @@ class ScriptsUseTheSizing(unittest.TestCase):
         for key in ('build_jobs=', 'build_rss_gib=', 'box_cores=', 'box_mem_available_gib=', 'build_sizing='):
             self.assertIn(key, s)
         self.assertIn('RELEASE_BUILD_SIZING_FILE', s)
-        self.assertIn("record['build_resources']", (ROOT / 'tools/linux_surface_qualification.sh').read_text())
+        # (lane old-python-core r3, 2026-12-08: the record['build_resources'] check read
+        # tools/linux_surface_qualification.sh, deleted with the old wheel qualification)
 
     def test_legs_default_to_auto(self):
-        for name in ('gemm_remote_leg.sh', 'do_release061_leg.sh'):
-            s = (ROOT / 'tools' / name).read_text()
-            self.assertIn('MOJOLEARN_BUILD_JOBS:-auto', s, name)
-            self.assertNotIn('MOJOLEARN_BUILD_JOBS:-4', s, name)
+        # (lane old-python-core r3: the gemm_remote_leg.sh and do_release061_leg.sh legs are deleted with the old
+        # package; the Ubuntu 22 build is the leg that remains)
         u22 = (ROOT / 'tools/release_ubuntu22_build.sh').read_text()
         self.assertIn('tools/build_sizing.py --jobs "${MOJOLEARN_BUILD_JOBS:-auto}"', u22)
         self.assertIn('mem_gib >= BUILD_RSS_GIB + 4', u22)
