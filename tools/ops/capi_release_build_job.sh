@@ -86,7 +86,7 @@ ENV_DIR="$WT/.pixi/envs/default"
 # THE OWNED HOST MATH stage's build tool (lane host-math, 2026-12-09; tools/ops/host_math.py): LIEF, from the pixi
 # `pkg` environment (pixi.toml [feature.pkg.pypi-dependencies] lief = "==1.0.0"), installed once for every unit here
 # (capi_build.sh would otherwise install it from inside each unit, side by side) and named to every unit and to pack
-if [ "${MOJOLEARN_HOST_MATH_OWNED:-1}" = 1 ]; then
+if [ "${MOJOLEARN_HOST_MATH_OWNED:-1}" != 0 ]; then
     pixi install --locked -e pkg > "$RES/logs/pixi-install-pkg.log" 2>&1 \
         || { say "pixi install -e pkg failed (LIEF for the OWNED HOST MATH stage): $(tail -n 5 "$RES/logs/pixi-install-pkg.log")"; exit 2; }
     export MOJOLEARN_HOST_MATH_PYTHON="$WT/.pixi/envs/pkg/bin/python3"
@@ -169,7 +169,7 @@ cc -O2 -shared -fPIC -o "$RES/libs/libmojolearn_select.so" adapters/select/mojol
     > "$RES/logs/select.log" 2>&1 || { FAILED=$(( FAILED + 1 )); LINES+=("- libmojolearn_select: $(head -n 3 "$RES/logs/select.log" | tr '\n' ' ')"); }
 # the owned host math the identical libraries were staged against (each capi_build.sh built it into build/capi, written
 # by an atomic rename, so the copy made after all units is whole): it ships beside them (tools/ops/capi_wheel.py pack)
-if [ "${MOJOLEARN_HOST_MATH_OWNED:-1}" = 1 ]; then
+if [ "${MOJOLEARN_HOST_MATH_OWNED:-1}" != 0 ]; then
     if [ -f build/capi/libMojolearnMath.so ]; then
         cp -p build/capi/libMojolearnMath.so "$RES/libs/" 2> "$RES/logs/host-math-helper.log" \
             || { FAILED=$(( FAILED + 1 )); LINES+=("- libMojolearnMath.so: copy failed (logs/host-math-helper.log)"); }
