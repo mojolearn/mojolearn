@@ -1847,6 +1847,17 @@
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}]},
        {"method": "search", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 1, "data": [1.0, 7.25]}], "expect": [{"of": "indices", "range": [0, 5]}]},
        {"attribute": "n_candidates_", "expect": [{"values": [6, 6]}]}
+     ]},
+
+    {"name": "p3nlme_predict_before_fit",
+     "fixture": "capi/tests/smoke_p3nlme.h:296-300 smoke_p3nlme_estimator (test_nlme_boundary.py:123-124): NonlinearMixedEffects(theta=(2, 20), omega=(0.09, 0.04), sigma=(0.01,), max_iter=5).predict of the design (p3n_design :38-51: IDs 1 .. 5, times 0, 1, 2, 4, 8; AMT 100 at time 0) before a fit is Python's NotFittedError",
+     "estimator": "NonlinearMixedEffects",
+     "construct": [{"param": "theta", "kind": "numbers", "value": [2.0, 20.0]}, {"param": "omega", "kind": "numbers", "value": [0.09, 0.04]},
+                   {"param": "sigma", "kind": "numbers", "value": [0.01]}, {"param": "max_iter", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "predict", "values": [{"key": "AMT", "kind": "numbers", "tuple": [100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 0, 0, 0, 100, 0, 0, 0, 0]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 25, "cols": 2, "data": [1, 0, 1, 1, 1, 2, 1, 4, 1, 8, 2, 0, 2, 1, 2, 2, 2, 4, 2, 8, 3, 0, 3, 1, 3, 2, 3, 4, 3, 8, 4, 0, 4, 1, 4, 2, 4, 4, 4, 8, 5, 0, 5, 1, 5, 2, 5, 4, 5, 8]}],
+        "refusal": {"text": "NotFittedError: This NonlinearMixedEffects instance is not fitted yet. Call 'fit' first."}}
      ]}
   ]
 }
