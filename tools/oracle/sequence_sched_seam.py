@@ -1,23 +1,35 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""SEAM 5540: the LR schedulers' ONE rounding (sequence/lr_exact.mojo, read through the C library's schedule members).
+"""SEAM 5540: the oracle of the LR schedulers' ONE rounding (sequence/lr_exact.mojo).
 
-    tools/with_identical_mode.sh python -u sequence/checks/sched_check.py
+    python3 -I tools/oracle/sequence_sched_seam.py [--write]
 
 StepLR, ExponentialLR and OneCycleLR (linear and cos) are closed forms of the
 step, evaluated exactly and rounded ONCE to float32 (ties to even), so their
-bits are the same on every host. This driver restates each schedule from
+bits are the same on every host. This oracle restates each schedule from
 torch.optim.lr_scheduler's formulas with its OWN arithmetic (Decimal at 70
 digits, pi by Machin, cos by its Taylor series; the float32 neighbour picked
-by distance, not by the module's rounding helper) and requires:
-  1. the fixture SEPARATES the pinned spelling from the alternative (the
-     float64 closed form rounded to float32, what torch computes and what a
-     float schedule would carry), else VACUOUS;
-  2. every lr_at bit pattern == the oracle's.
+by distance, not by the module's rounding helper) and pins, per step, the
+exactly rounded word and the ALTERNATIVE word (the float64 closed form rounded
+to float32, what torch computes and what a float schedule would carry) in
+src/sequence/checks/sched_seam_5540.tsv. Without --write it reports whether the
+committed file differs from what it would write (exit 1 when it does).
+
+The check is native: src/checks/native_tests/lr_seam_5540.mojo builds each schedule through the public constructors'
+admission (training/optimizer_schedule_plan.mojo) and requires
+  1. the fixture SEPARATES the pinned spelling from the alternative, else VACUOUS;
+  2. every lr_at bit pattern == the exactly rounded word.
 The sabotage arm (sequence/checks/sabotage/seam_5540_sched_exact_round.patch)
-evaluates StepLR and ExponentialLR in float64 first; the driver must FAIL.
+evaluates StepLR and ExponentialLR in float64 first; the native check must FAIL.
 The CPU and device columns share these host-side values (the optimizers take
-lr as a host scalar), so there is one column."""
+lr as a host scalar), so there is one column.
+
+(Moved from src/sequence/checks/sched_check.py by lane src-no-python, 2026-12-09: no Python under src/. The
+behaviour check it used to run through the Python adapter is now the native check above; this script is its oracle
+and imports no Mojolearn code. The orchestrator runs it once with --write to create the fixture.)
+
+Serial by nature: about 750 exact evaluations, each a fraction of a millisecond, written in one pass; the native
+check splits the rows across the host cores."""
 import struct
 import sys
 from decimal import Decimal, getcontext
@@ -25,12 +37,9 @@ from fractions import Fraction
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-# lane old-python-core r3 (2026-12-08): the schedules are read through the shipped Python adapter over the C library
-# (core/schema/nn_schedule.json, training/schedule_member.mojo), never the old package's _x_sequence_sched.py.
-# The library is found as the adapter finds it (MOJOLEARN_LIB_DIR; build/capi from tools/ops/capi_build.sh).
-sys.path.insert(0, str(ROOT / "python_capi"))
-
-from mojolearn_capi import ExponentialLR, OneCycleLR, StepLR  # noqa: E402
+FIXTURE = ROOT / "src" / "sequence" / "checks" / "sched_seam_5540.tsv"
+# LrSpec kinds (src/sequence/lr_table.mojo): 20 StepLR / ExponentialLR (a = step_size), 10 OneCycleLR (a = linear).
+KIND_POW, KIND_ONECYCLE = 20, 10
 
 getcontext().prec = 70
 
@@ -140,13 +149,19 @@ def o_onecycle(max_lr, total, pct_start, strat, div, fdiv, t, alt):
     raise AssertionError
 
 
-def main():
-    cases = []   # (name, schedule, oracle(t, alt), steps)
+def f64_bits(x):
+    return struct.unpack("<Q", struct.pack("<d", float(x)))[0]
+
+
+def build_cases():
+    """(name, (kind, a, c, f0, f1, f2, f3), oracle(t, alt), steps): the spec words are what the public constructors
+    store (training/optimizer_schedule_plan.mojo `optimizer_decay_schedule`, `optimizer_cycle_schedule`)."""
+    cases = []
     for base, ss, g in ((0.1, 3, 0.1), (0.037, 2, 0.93), (1e-3, 5, 0.77)):
-        cases.append((f"StepLR({base}, {ss}, {g})", StepLR(base, ss, g),
+        cases.append((f"StepLR({base}, {ss}, {g})", (KIND_POW, ss, 0, base, g, 0.0, 0.0),
                       lambda t, alt, base=base, ss=ss, g=g: o_step(base, ss, g, t, alt), 60))
     for base, g in ((0.1, 0.9), (0.01, 0.97), (3e-4, 0.999)):
-        cases.append((f"ExponentialLR({base}, {g})", ExponentialLR(base, g),
+        cases.append((f"ExponentialLR({base}, {g})", (KIND_POW, 1, 0, base, g, 0.0, 0.0),
                       lambda t, alt, base=base, g=g: o_exp(base, g, t, alt), 80))
     # Near-midpoint cases, built so the float64 closed form rounds ONTO a
     # float32 midpoint (then to even) while the exact value lies above it:
@@ -157,40 +172,57 @@ def main():
     mid_gamma = 1.0 - 2.0 ** -53
     for k in (0, 7, 13):
         b = mid_base * 2.0 ** -k
-        cases.append((f"ExponentialLR((1+2^-24+2^-52) 2^-{k}, 1-2^-53)", ExponentialLR(b, mid_gamma),
+        cases.append((f"ExponentialLR((1+2^-24+2^-52) 2^-{k}, 1-2^-53)", (KIND_POW, 1, 0, b, mid_gamma, 0.0, 0.0),
                       lambda t, alt, b=b: o_exp(b, mid_gamma, t, alt), 6))
-        cases.append((f"StepLR((1+2^-24+2^-52) 2^-{k}, 2, 1-2^-53)", StepLR(b, 2, mid_gamma),
+        cases.append((f"StepLR((1+2^-24+2^-52) 2^-{k}, 2, 1-2^-53)", (KIND_POW, 2, 0, b, mid_gamma, 0.0, 0.0),
                       lambda t, alt, b=b: o_step(b, 2, mid_gamma, t, alt), 6))
     for strat in ("linear", "cos"):
         for mx, total, pct in ((0.1, 97, 0.3), (0.003, 50, 0.25)):
-            s = OneCycleLR(mx, total, pct_start=pct, anneal_strategy=strat)
-            cases.append((f"OneCycleLR({mx}, {total}, {pct}, {strat})", s,
+            # OneCycleLR(mx, total, pct_start=pct, anneal_strategy=strat): div_factor 25, final_div_factor 1e4
+            cases.append((f"OneCycleLR({mx}, {total}, {pct}, {strat})",
+                          (KIND_ONECYCLE, 1 if strat == "linear" else 0, total, mx, 25.0, 1e4, pct),
                           lambda t, alt, mx=mx, total=total, pct=pct, strat=strat:
                           o_onecycle(mx, total, pct, strat, 25.0, 1e4, t, alt), total))
+    return cases
+
+
+def render():
+    """The fixture text and the number of separating steps."""
+    lines = ["# GENERATED by tools/oracle/sequence_sched_seam.py --write; do not edit. Seam 5540: the LR schedules' one",
+             "# rounding. One row per step: kind a c (src/sequence/lr_table.mojo LrSpec words), f0 f1 f2 f3 as float64",
+             "# bit patterns (decimal), the one-based step t, the exactly rounded float32 word and the alternative word",
+             "# (float64 closed form rounded to float32), both decimal; the case name last.",
+             "# kind\ta\tc\tf0\tf1\tf2\tf3\tt\twant\talt\tname"]
     separated = 0
-    wrong = 0
-    for name, sched, oracle, steps in cases:
-        sep = bad = 0
+    for name, (kind, a, c, f0, f1, f2, f3), oracle, steps in build_cases():
         for t in range(1, steps + 1):
-            want = oracle(t, False)
-            if f32_bits(want) != f32_bits(oracle(t, True)):
-                sep += 1
-            if f32_bits(sched.lr_at(t)) != f32_bits(want):
-                bad += 1
-                if bad <= 3:
-                    print(f"  {name} step {t}: lr_at {sched.lr_at(t)!r} oracle {want!r}")
-        print(f"  {name}: {steps} steps, fixture separates {sep}, differ from the oracle {bad}")
-        separated += sep
-        wrong += bad
+            want = f32_bits(oracle(t, False))
+            alt = f32_bits(oracle(t, True))
+            separated += want != alt
+            lines.append("\t".join(str(v) for v in (kind, a, c, f64_bits(f0), f64_bits(f1), f64_bits(f2), f64_bits(f3),
+                                                    t, want, alt, name)))
+    return "\n".join(lines) + "\n", separated
+
+
+def main(argv):
+    write = "--write" in argv
+    unknown = [a for a in argv if a != "--write"]
+    if unknown:
+        sys.exit(f"usage: {sys.argv[0]} [--write]   (unknown {unknown})")
+    text, separated = render()
     if separated == 0:
         print("VACUOUS 5540_sched_exact_round: the fixture does not separate the pinned spelling from the alternative")
         return 1
-    if wrong:
-        print(f"FAIL 5540_sched_exact_round: {wrong} learning rates differ from the oracle")
+    if write:
+        FIXTURE.write_text(text)
+        print(f"wrote {FIXTURE.relative_to(ROOT)} ({separated} separating steps)")
+        return 0
+    if not FIXTURE.is_file() or FIXTURE.read_text() != text:
+        print(f"DIFFERS {FIXTURE.relative_to(ROOT)}: rerun with --write")
         return 1
-    print(f"PASS 5540_sched_exact_round ({separated} separating steps)")
+    print(f"SAME {FIXTURE.relative_to(ROOT)} ({separated} separating steps)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(sys.argv[1:]))

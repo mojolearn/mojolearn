@@ -1,4 +1,4 @@
-# the sequence lane's seam checks, one sabotage patch per seam (pass 2): 5500-5518 and 5536-5543 the expansion items (sequence/checks/seams_check.mojo; 5544 the host GEMM; 5545 the MLP device epoch order; 5540 sequence/checks/sched_check.py), 5520-5535 ARIMA, Holt-Winters and KPSS (their own drivers; sequence/README.md)
+# the sequence lane's seam checks, one sabotage patch per seam (pass 2): 5500-5518 and 5536-5543 the expansion items (sequence/checks/seams_check.mojo; 5544 the host GEMM; 5545 the MLP device epoch order; 5540 checks/native_tests/lr_seam_5540.mojo over the fixture of tools/oracle/sequence_sched_seam.py),5520-5535 ARIMA, Holt-Winters and KPSS (their own drivers; sequence/README.md)
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5500_gemm_k_order.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5501_colsum_order.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5502_lstm_cell.patch
@@ -22,7 +22,7 @@ sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5536_rmsprop_cent
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5537_adagrad_sum.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5538_lion_momentum.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5539_lamb_trust_ratio.patch
-sequence/checks/sched_check.py	sequence/checks/sabotage/seam_5540_sched_exact_round.patch
+checks/native_tests/lr_seam_5540.mojo	sequence/checks/sabotage/seam_5540_sched_exact_round.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5541_theta_level.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5542_garch_recursion.patch
 sequence/checks/seams_check.mojo	sequence/checks/sabotage/seam_5543_prophet_fourier.patch

@@ -44,7 +44,8 @@ Seams (DEVIATION numbers, lane sequence 5500-5599):
   5538 Lion momentum: b2 m + (1 - b2) g, one fma                    alt: both products rounded
   5539 LAMB trust ratio: sqrt(sum p^2) / sqrt(sum u^2)              alt: sqrt(sum p^2 / sum u^2)
   5540 LR schedulers: exact rational, ONE rounding to float32       alt: float64 closed form, rounded
-       (python/mojolearn/_x_sequence_sched.py; its own driver sequence/checks/sched_check.py)
+       (sequence/lr_exact.mojo; its own driver checks/native_tests/lr_seam_5540.mojo, oracle
+        tools/oracle/sequence_sched_seam.py)
   5541 Theta level: alpha y + (1 - alpha) level, one fma            alt: level + alpha (y - level)
   5542 GARCH variance recursion: each term one fma, in order        alt: product rounded, then the add
   5543 Prophet Fourier argument: (2 pi i) frac                      alt: 2 pi (i frac)
