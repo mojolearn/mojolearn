@@ -119,7 +119,7 @@ def test_none_compose_model_file_and_public_names():
     # an always-None attribute is the core's presented form (ABI 14 attribute_form), not a table entry
     assert "nones = " not in text
     assert 'composes = list("monitor_" = list(fields = c("n_iter" = "n_iter_"), params = c("tol" = "tol")))' in text
-    assert "model_file = FALSE" in text
+    assert "model_file = " not in text  # thin6-g2: the core refuses a model file of the class, in its words
     assert 'public = c("run" = "fit")' in text
     # the fit under its public name fits; its positional keyword is given by name
     assert "run.mojolearn_model <- function(model, X = NULL, y = NULL, sample_weight = NULL, ...)" in text

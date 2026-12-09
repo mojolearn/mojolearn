@@ -988,8 +988,7 @@ is_live <- function(model) {
 # Any y (a fit's, a score's) in the R type the glue passes, nothing routed (ABI 14, lane adapters2: the core routes y
 # by the method's schema, MOJOLEARN_CLASSES_GIVEN): character labels as they are (the glue packs them once into one
 # UTF-8 TEXT buffer); a factor as its labels (as.character: classes_ is the core's sorted order); a logical vector as
-# numbers 0 / 1 (FALSE < TRUE, as Python sorts bools; predictions come back logical, .ml_output); numbers, a vector or
-# a matrix, as doubles (a matrix keeps its rank: the glue's MOJOLEARN_LAYOUT_Y_MATRIX). Shapes are the core's to refuse.
+# R holds it (BOOL32: classes_ and predictions come back logical); numbers, a vector or a matrix, as doubles (a matrix keeps its rank: the glue's MOJOLEARN_LAYOUT_Y_MATRIX). Shapes are the core's to refuse.
 .ml_y <- function(y) {
   if (is.factor(y)) return(as.character(y))
   if (is.character(y)) return(y)
@@ -1851,22 +1850,15 @@ set_params <- function(model, ...) {
 #' @param file NULL (return the bytes, a raw vector), or a path to write them to.
 save_model <- function(model, file = NULL) {
   if (!inherits(model, "mojolearn_model")) stop("model must be a mojolearn model", call. = FALSE)
-  .ml_model_file(model$estimator)
   bytes <- .Call(C_ml_model_save, .state(model))
   if (is.null(file)) return(bytes)
   writeBin(bytes, file)
   invisible(file)
 }
 
-# Model files are served only for an estimator the core saves (the manifest's "model_file"; feature 5): any other is
-# refused here in words, before any core call. An estimator without the mark (an older manifest) is not refused.
-.ml_model_file <- function(estimator) {
-  if (isFALSE(.ml_spec(estimator)$model_file)) {
-    stop(sprintf("NotImplementedError: %s has no model file (the core saves no model of this class)", estimator),
-         call. = FALSE)
-  }
-  invisible(NULL)
-}
+# (thin6-g2: `.ml_model_file`, the refusal of a class without model files by the manifest's "model_file", and
+# load_model's class check after the load are deleted: the core refuses the save, core/seam_archive.mojo, and
+# mojolearn_model_load_as a file of another class, in its words)
 
 # The bytes of a model file: a raw vector as it is, or the file at a path.
 .ml_file_bytes <- function(file) {
@@ -1889,17 +1881,9 @@ load_model <- function(file, estimator, device = NULL) {
     stop("estimator is the class the file holds: its Python class name, an unfitted model or its constructor",
          call. = FALSE)
   }
-  .ml_model_file(name)
-  # (adapters3: `device` as the core's device word, mojolearn_device_word in the glue; nothing decided here)
+  # (adapters3: `device` as the core's device word, mojolearn_device_word in the glue; nothing decided here; the glue's
+  # mojolearn_model_load_as refuses a file of another class in the core's words)
   state <- .Call(C_ml_model_load, .ml_file_bytes(file), name, device)
-  # ABI 11 (decision (m)): the file's CLASS, as the core names the loaded state, must be the one asked for (the glue's
-  # family check alone let a Ridge file load as LinearRegression); the state is freed at once otherwise
-  held <- .ml_state_class(state)
-  if (!identical(held, name)) {
-    .Call(C_ml_free, state)
-    stop(sprintf("TypeError: this model file holds a %s, not a %s: load it with the class it was saved from", held,
-                 name), call. = FALSE)
-  }
   # ABI 15 (lane forms-c item 2d): the load's warnings (a .npy header's invalid escape: DeprecationWarning), kept on the
   # state until its first call or fit, read once here (none: one count call)
   .ml_warn_notices(state)

@@ -924,8 +924,7 @@ def constructor(e, rows=None, kw_docs=None):
                 ", ".join("Symbol(%s) => %s" % (jl_string(k), jl_string(v)) for k, v in c["params"]))
                 for n, c in composes)))
         out.append("_composes(::Type{%s}) = _C_%s" % (T, e["name"]))
-    if e["model_file_stated"] is False:
-        out.append("_model_file(::Type{%s}) = false" % T)
+    # (thin6-g2: no `_model_file`: the core refuses a save or load of a class without model files, in its words)
     # lane wire-gen (G2): the attributes that are the model itself, hold a text, or are lists of byte strings
     selves = [a["name"] for a in e["offered_attributes"] if a.get("self")]
     if selves:

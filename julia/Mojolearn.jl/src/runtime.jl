@@ -535,12 +535,11 @@ _tree_params(::Type) = ()
 _attribute_names(::Type) = ()
 _methods(::Type) = ()
 # lane W2-GEN: the names of an estimator's parameters that are positions (the library applies the base: `_model`,
-# `_base1!`); its "compose" attributes; whether the core keeps a model file of it (the manifest's "model_file"; an
-# estimator without the mark: yes, as before). (thin6-g2: `_positions`, the attributes `_from0` mapped, is deleted.)
+# `_base1!`); its "compose" attributes. (thin6-g2: `_positions`, the attributes `_from0` mapped, and `_model_file`, the
+# adapter's model-file refusal, are deleted: the core refuses a save or load of a class without model files.)
 _position_params(::Type) = ()
 const _NO_COMPOSES = Dict{String,Tuple{Vector{Pair{Symbol,String}},Vector{Pair{Symbol,String}}}}()
 _composes(::Type) = _NO_COMPOSES
-_model_file(::Type) = true
 # lane wire-gen (ABI 13; docs/plans/WIRE_WAVE1_CONTRACT.md G2): the attributes that are the model itself ("self"), that
 # hold a text ("text": name => form) or a list of byte strings ("ragged_lengths")
 _selves(::Type) = ()
@@ -3026,8 +3025,7 @@ end
 The model file of a fitted model: the bytes the Python package's `save` writes for the same model (a file saved here
 loads in Python, and one saved by Python loads here). With a path, the bytes are written there.
 """
-function save_model(m::Estimator{N}) where {N}
-    _model_file_or_refuse(N)
+function save_model(m::Estimator)
     h = _live(m)
     len = Ref{Int64}(0)
     # the sizing call keeps the built file on the state until the copy call: the two are one operation of the state
@@ -3053,8 +3051,7 @@ from: a file of another class is refused in words. `device`: `nothing` (the load
 # ABI 11 (decision (m)): the loaded state's CLASS is the core's answer (mojolearn_estimator_class), so a file of another
 # class of the same member family (a Ridge file loaded as LinearRegression) is refused here and its state freed.
 function load_model(::Type{Estimator{N}}, bytes::AbstractVector{UInt8}; device = nothing) where {N}
-    _model_file_or_refuse(N)
-    data = bytes isa Vector{UInt8} ? bytes : Vector{UInt8}(bytes)
+    data =bytes isa Vector{UInt8} ? bytes : Vector{UInt8}(bytes)
     word = _device_word(device)
     family, state = Ref{Int64}(-1), Ref{Int64}(0)
     # a construction that runs the member's NEW and IMPORT; the kind is known only after it: the process-wide lock.
@@ -3090,13 +3087,9 @@ function _device_word(device)
     return word[]
 end
 
-# Model files only for an estimator the core saves (the manifest's "model_file", lane W2-GEN feature 5): any other is
-# refused in words before any core call.
-function _model_file_or_refuse(N::Symbol)
-    _model_file(Estimator{N}) && return nothing
-    throw(MojolearnError(:NotImplementedError, "NotImplementedError: $N has no model file (the core saves no model of " *
-                                               "this class)"))
-end
+# (thin6-g2: `_model_file_or_refuse`, the refusal of a class without model files by the manifest's "model_file", is
+# deleted: the core refuses the save (core/seam_archive.mojo "has no attribute 'save'") and mojolearn_model_load_as the
+# load, in its words)
 
 """
     model_format(bytes)

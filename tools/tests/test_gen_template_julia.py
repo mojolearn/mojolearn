@@ -213,7 +213,7 @@ def test_attributes_none_positions_compose_model_file():
     assert '_position_params(::Type{Estimator{:Est}}) = ("cats",)' in text
     assert ('"monitor_" => (Pair{Symbol,String}[Symbol("n_iter") => "n_iter_"], '
             'Pair{Symbol,String}[Symbol("tol") => "tol"])') in text
-    assert "_model_file(::Type{Estimator{:Est}}) = false" in text
+    assert "_model_file(" not in text  # thin6-g2: the core refuses a model file of the class, in its words
 
 
 def test_call_protocol_and_construct_input():

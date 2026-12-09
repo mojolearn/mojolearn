@@ -829,7 +829,6 @@ def schema_file(e, fname=None):
              "s.role = %s;" % m_str(e["role"]),
              "s.family = %s;" % m_str(e["family"]),
              "s.construct_input = %s;" % m_str(e["construct_input"] or ""),
-             "s.model_file = %s;" % ("[]" if e["model_file"] is None else ("true" if e["model_file"] else "false")),
              "s.param_names = %s;" % m_cellstr([p["name"] for p in params]),
              "s.param_types = %s;" % m_cellstr([value_type(p) for p in params]),
              "s.readings = %s;" % m_cellstr([p["reading"] or "" for p in params]),

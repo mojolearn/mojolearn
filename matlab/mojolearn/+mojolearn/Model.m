@@ -754,7 +754,6 @@ classdef Model < handle
             s.role = '';
             s.family = '';
             s.construct_input = '';
-            s.model_file = [];
             s.param_names = {};
             s.param_types = {};
             s.readings = {};

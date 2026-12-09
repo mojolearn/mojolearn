@@ -871,9 +871,7 @@ def attribute_forms(e):
                                          for k, v in c["fields"]),
                 ", ".join("%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in c["params"]))
             for n, c in composes)
-    # feature 5: model files only where the core serves them (the manifest's "model_file"; absent: as before)
-    if e["model_file"] is not None:
-        out += ",\n    model_file = %s" % ("TRUE" if e["model_file"] else "FALSE")
+    # (thin6-g2: no "model_file": the core refuses a save or load of a class without model files, in its words)
     pub = public_names(e) if "offered_methods" in e else {}
     if pub:
         out += ",\n    public = c(%s)" % ", ".join("%s = %s" % (json.dumps(k), json.dumps(v)) for k, v in pub.items())
