@@ -2454,7 +2454,7 @@ select_d(y; D = Mojolearn._UNSET, s = Mojolearn._UNSET, d_max = Mojolearn._UNSET
 export select_d
 
 """
-    verify_lanes(; lanes, profile, quick, repeats, tamper, smoke, out, as_json, kwargs...)
+    verify_lanes(; lanes, profile, quick, repeats, tamper, smoke, out, as_json, units, kwargs...)
 
 Verify this library's bits: run the core verify's lanes (every lane, the lanes named, one lane per family with quick, or the lanes of a profile), each against its recorded reference, repeats times (a lane that moves between runs is UNSTABLE), with the tamper (one input word moved one unit in its last place, which every lane must catch) when asked. Returns the evidence document (provenance, the contract, one cell per lane, the counts, the verdict), the lines the command prints and its exit code; out writes the document.
 
@@ -2466,10 +2466,11 @@ Verify this library's bits: run the core verify's lanes (every lane, the lanes n
 - `smoke` (default `false`): Run each lane twice: a lane with no reference that gives the same bits both times is counted as a smoke, never as verified.
 - `out` (default `nothing`): Write the evidence document there.
 - `as_json` (default `false`): Print the evidence document instead of the human report.
+- `units` (default `nothing`): Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...; an unknown name is refused with the list). With lanes or profile, the lanes of both.
 
 Returns its output, or a NamedTuple of its outputs by name (value).
 """
-verify_lanes(; lanes = Mojolearn._UNSET, profile = Mojolearn._UNSET, quick = Mojolearn._UNSET, repeats = Mojolearn._UNSET, tamper = Mojolearn._UNSET, smoke = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_lanes, NamedTuple(), (lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+verify_lanes(; lanes = Mojolearn._UNSET, profile = Mojolearn._UNSET, quick = Mojolearn._UNSET, repeats = Mojolearn._UNSET, tamper = Mojolearn._UNSET, smoke = Mojolearn._UNSET, out = Mojolearn._UNSET, as_json = Mojolearn._UNSET, units = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_verify_lanes, NamedTuple(), (lanes = lanes, profile = profile, quick = quick, repeats = repeats, tamper = tamper, smoke = smoke, out = out, as_json = as_json, units = units), kwargs); texts = Dict{String,String}("value" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
 
 export verify_lanes
 

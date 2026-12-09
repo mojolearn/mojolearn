@@ -1,0 +1,23 @@
+{
+  "unit": "trees",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT trees (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "estimator:DARTClassifier": "e1cedad42c9db8e5c0773d1059003ed764e20ff98c9ca23bf925216efa927f1b",
+    "estimator:DARTRegressor": "31057ce371ca49f499019809cf64e36ed420dabafdd0cf8a753ce93aac0a33e2",
+    "estimator:DecisionTreeClassifier": "7bc83447d3dfb83e36f0dedc6672be6010d7209c6e13cef984f0723ad88ca354",
+    "estimator:DecisionTreeRegressor": "c97d01d3ab03e098182d75f5dfe15285455355c1b55b17e1168ada0322e2f6af",
+    "estimator:ExperimentalTwoLevelFeatureFreq": "28066f10b824dd152a6670d3cf36599122c0c29a6db7790d3fe0b4040fea5ebb",
+    "estimator:ExtraTreesClassifier": "0302834396ca255db2ee0f85e512ed1ea9dbe43892849c47d0edc74ce24aa231",
+    "estimator:ExtraTreesRegressor": "814b2d660f8f0246ac62074c518701322e8fb0727f97218ac19cc78a0cecbcc8",
+    "estimator:GradientBoosting": "53208cc3c72abe63c5f48356642698af6490dab2ffb2d4614f2fd671fcb47e04",
+    "estimator:GradientBoostingClassifier": "6ca359d40c7e5046ae09bd6146a841b467898c595f55e93364e818e05a0411b5",
+    "estimator:GradientBoostingRegressor": "64feca6d22976f5b3797d24c5d85e911077f041632810700d90a9d9a3f668e07",
+    "estimator:IsolationForest": "856cb1fc7304e587e48c617c3b33a363353ad5e262b3ff402795e9d9708bf7c4",
+    "estimator:OrderedRMSE": "2d871e137a2a3e72ec7dff69b4787fd1a83fd34517fca4610fe5c7f80c2e2dd5",
+    "estimator:RandomForestClassifier": "c6dc8872415107700eca3aed9dcab7570797d8aef18d9c7f31faae1ae13c5569",
+    "estimator:RandomForestRegressor": "a921205ab0c7ea82635d456e7d6b76d434a311925c1bb3576bcae0926027e9a7",
+    "estimator:RandomTreesEmbedding": "2b34558984f13b32254cd290d025538b3f23bb765167af7a4d1b033f36c9d1e7",
+    "function:ensemble.catboost_auto_learning_rate": "8506b8161c185050e1931161117cf039555607339d02720ac7dc0ad8e3788b56"
+  }
+}

@@ -12,7 +12,7 @@ from mojo_api.member import (
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 283084593961887770
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 272278898641771213
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:

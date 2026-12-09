@@ -14740,8 +14740,8 @@ def verify_lanes(*, lanes=_FD_F_verify_lanes[0], profile=_FD_F_verify_lanes[1], 
     as_json : bool, default=False
         Print the evidence document instead of the human report.
     units : str or None, default=None
-        Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster,
-        ...; an unknown name is refused with the list). With lanes or profile, the lanes of both.
+        Run only the lanes of these parts, comma-separated (the units of the library: linear, trees, cluster, ...;
+        an unknown name is refused with the list). With lanes or profile, the lanes of both.
 
     Returns
     -------

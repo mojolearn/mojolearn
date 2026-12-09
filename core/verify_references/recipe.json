@@ -1,0 +1,6 @@
+{
+  "unit": "recipe",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT recipe (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {}
+}

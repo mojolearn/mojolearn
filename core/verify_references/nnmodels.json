@@ -1,0 +1,24 @@
+{
+  "unit": "nnmodels",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT nnmodels (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "estimator:ARIMA": "ba91eeb473a394e57b5821f08bd16c670452c4791b2295cde29ff5eaa69ebf27",
+    "estimator:AutoTheta": "31972f8391a3c6e6c6547b38d92d363848a153e83896634b9e11183e6bcd13b2",
+    "estimator:CNNClassifier": "6902b2d422dd5073d925d9dcec904d1f4cf1100fc735218cf64e5d15560ecdb2",
+    "estimator:DampedETS": "100de1ca5c025284b79cae735cab5069531d3e944cd045dc63880b482d6e2f02",
+    "estimator:DynamicOptimizedTheta": "519531c856a0fae78f43cda2fe0a1785ec735fe88fc266cf8c6723be596fcbb8",
+    "estimator:DynamicTheta": "516b018754c5acd311b6176cea32e62f2709f33bdf534d738e487e1a14a9c3c4",
+    "estimator:ETS": "186a48c02eeee7e4bebbf6ecb2b4ac522328580ee142705c0f7fb58a1497ceb4",
+    "estimator:GRUClassifier": "e07ae90483907d2791c44331b0f5fbb4251ae6dbef7ce74aad7331e6a2f96176",
+    "estimator:GRURegressor": "06a59a027ede100119911117652e4877e56589011ef274916576e6d54a2ac38f",
+    "estimator:LSTMClassifier": "e060b38c59a50fa642749836e05257467adc38760b790d4d72c0a30126422e75",
+    "estimator:LSTMRegressor": "f4396b8bb39eaa5232fb843c8360d2e6a04a022c3fd1b3aa694b08cf6c354594",
+    "estimator:MLPClassifier": "9b8505b77c222414d4386c43c48fd0c7c36eddb34251b29d97356e1a81361658",
+    "estimator:MLPRegressor": "6df2d29b5c2a38b8741e22c26802fcf5fe56ea0698b0718d873f279d6fc39c54",
+    "estimator:OptimizedTheta": "93d0b23d7641acf75cdad820770f15e60a169b68e88f0e60eb5e1d94a855c3d1",
+    "estimator:RNNClassifier": "e9e6feec2321015ae09b5f0c0fc5bd86d58c60247e624d7e26e8075419e5df52",
+    "estimator:RNNRegressor": "464746aefe3efe6b05cb03e83f7c0e2c1994261380469647c166ec42ac62768c",
+    "estimator:Theta": "6639e252f67c9c1ee2869a43246d0178b25273d9e3a43754054d56471c493c51"
+  }
+}

@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 551
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 283084593961887770LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 272278898641771213LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -7339,6 +7339,7 @@
  *   value  smoke                truthy                 construct default false
  *   value  out                  ignored                construct default null
  *   value  as_json              truthy                 construct default false
+ *   value  units                ignored                construct default null
  *   output value                data   U8 [m]
  */
 

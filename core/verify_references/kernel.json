@@ -1,0 +1,12 @@
+{
+  "unit": "kernel",
+  "note": "THE CORE VERIFY'S REFERENCES OF UNIT kernel (one file per unit, lane verify-parts): one digest per lane of the unit's table, recorded by tools/ops/gen_verify_table.py --record from the CPU column's identical report; never edited by hand",
+  "recorded": {},
+  "lanes": {
+    "estimator:KernelRidge": "2f04e19a268ff9536180773d3f029ac885bb19372c63ea639e4b4b2a3ab39045",
+    "estimator:Nystroem": "a1713f959468370440b07c24b175af65c604aeb4f1520b3c36ee3a797d259f2a",
+    "estimator:RBFSampler": "56b2ef179d2d0edeeb54785f3060c13b9e5b4cd2da798e41b8893844e3412ac1",
+    "estimator:SVC": "641dd2c4cf2e9a0fdfe6fa92d521eed5abbf5dc030a387a9c03a7c154c38cf80",
+    "estimator:SVR": "88192086d51204f7ce8c15d9edf89ff316870c85b3b5921d9871e6689fbb2b3d"
+  }
+}
