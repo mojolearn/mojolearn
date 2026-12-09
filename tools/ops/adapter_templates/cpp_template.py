@@ -1225,8 +1225,8 @@ def output_container_cpp(o):
 
 
 def attribute_nested(a):
-    """True when an attribute is read NESTED (lane adapters-thin, K4: plan attribute "nested", a tuple / list / csr
-    container the core writes, MOJOLEARN_PRESENT_RESULT): `NestedValue name()`, the one nested reader."""
+    """True when an attribute is read NESTED (lane adapters-thin, K4: plan attribute "nested", any container in
+    plan.CORE_CONTAINERS the core writes, records / named / ragged / rows_tuple included, MOJOLEARN_PRESENT_RESULT): `NestedValue name()`, the one nested reader."""
     return bool(a.get("nested")) and not a.get("state")
 
 

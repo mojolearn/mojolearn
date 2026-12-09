@@ -303,11 +303,16 @@ def test_round2_exog_goes_as_given():
     assert "exog goes as the core's rows" not in text
 
 
-def test_round2_python_only_containers_keep_the_read():
-    attrs = [{"name": "last_state", "container": "named", "item_keys": ["a", "b"], "dtype": "F64", "rank": 1,
-              "shape": "[2]", "doc": "S."}]
-    text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
-    assert 'attributeVector[float64](e.base(), "last_state")' in text
+def test_core_containers_are_read_nested():
+    # thin5-g1 (after thin4-core D1 e): the core writes records / named / ragged / rows_tuple nested for every language;
+    # Go reads them through its one nested reader (Output, attributeNested), no flat read
+    for container in ("records", "named", "ragged", "rows_tuple"):
+        attrs = [{"name": "last_state", "container": container, "item_keys": ["a", "b"], "dtype": "F64", "rank": 1,
+                  "shape": "[2]", "doc": "S."}]
+        text = render(manifest([estimator(attributes=attrs)]))[ESTIMATORS]
+        assert 'func (e *T) LastState() (Output, error) {\n\treturn attributeNested(e.base(), "last_state")\n}' in text, \
+            container
+        assert 'attributeVector[float64](e.base(), "last_state")' not in text, container
 
 
 def test_named_value_is_a_value_kept_as_given():

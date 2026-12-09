@@ -729,8 +729,8 @@ def method_kind(m):
 
 
 def container_type(a):
-    """The Rust type of an attribute the core answers nested (lane adapters-thin, K4: plan attribute "nested", a tuple
-    / list / csr container: ONE mojolearn_estimator_result read by the one nested reader, `FunctionOutput`), the keyed
+    """The Rust type of an attribute the core answers nested (lane adapters-thin, K4: plan attribute "nested", any
+    container in plan.CORE_CONTAINERS, records / named / ragged / rows_tuple included: ONE mojolearn_estimator_result read by the one nested reader, `FunctionOutput`), the keyed
     state map ("keyed_states": SurvivalX's fitters_ by causes_), or None."""
     if a.get("keyed_states"):
         return "Vec<(%s, Estimator)>" % keyed_key(a)[0]

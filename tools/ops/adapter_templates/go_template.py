@@ -1269,7 +1269,7 @@ def go_strings(items):
 
 def container_parts(a):
     """(Go type, expression, doc tail) of an attribute the CORE answers nested (lane adapters-thin, K4: plan attribute
-    "nested", a tuple / list / csr container: ONE mojolearn_estimator_result read by the one nested reader,
+    "nested", any container in plan.CORE_CONTAINERS, records / named / ragged / rows_tuple included: ONE mojolearn_estimator_result read by the one nested reader,
     attributeNested: an Output whose Items are the items in their stated types, or whose Sparse is the CSR matrix), the
     keyed state map (plan "keyed_states": DICT_BODY, two reads), or None. (Deleted: attributeTuple / attributeRows /
     attributeTupleRows / csrAttribute: the core writes each item's type, the rows' width and the CSR's shape.)"""
@@ -1295,7 +1295,6 @@ def output_container(o):
         return None
     if word == "text":
         return "[]string", "textsOf(%s)"
-    # (tuple / list only above: the Python-only containers keep the read)
     width = container_width(cf)
     if word == "mixed":
         if cf["rows"]:

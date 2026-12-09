@@ -231,9 +231,17 @@ def test_round2_method_keys():
     assert "`exog` goes as the core's rows" not in text  # (lane runtime-decisions: the core lays exog out)
 
 
-def test_round2_python_only_containers_keep_the_read():
-    a = {"name": "last_state", "container": "named", "item_keys": ["a"], "dtype": "F64", "rank": 1, "shape": "[1]",
-         "doc": "S."}
+def test_core_containers_are_read_nested():
+    # thin5-g1 (after thin4-core D1 e): the core writes records / named / ragged / rows_tuple nested for every language;
+    # Rust reads them through its one nested reader (FunctionOutput, attribute_nested), no flat read
+    for container in ("records", "named", "ragged", "rows_tuple"):
+        a = {"name": "last_state", "container": container, "item_keys": ["a"], "dtype": "F64", "rank": 1,
+             "shape": "[1]", "doc": "S."}
+        ap = rs.plan.attribute_plan(a)
+        assert rs.container_type(ap) == "FunctionOutput", container
+        assert rs.container_body(ap) == ['        self.inner.attribute_nested(c"last_state")'], container
+    # labels_dict stays Python's own presentation: no nested read in Rust
+    a = {"name": "scores_", "container": "labels_dict", "dtype": "F64", "rank": 1, "shape": "[1]", "doc": "S."}
     assert rs.container_type(rs.plan.attribute_plan(a)) is None
 
 
