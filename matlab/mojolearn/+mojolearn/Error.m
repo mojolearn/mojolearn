@@ -1,0 +1,25 @@
+classdef Error < MException
+%ERROR  A refusal of the Mojolearn core that carries named values besides its message.
+%   The identifier is 'mojolearn:' and the refusal's class word ('mojolearn:UnsupportedModel'), the message the core's
+%   words, and Fields a struct of the values the refusal carries (an import refusal's source: err.Fields.source).
+%   A refusal without such values is a plain MException with the same identifier and message.
+%
+%   try
+%       m = mojolearn.importers.import_onnx('model.onnx');
+%   catch err
+%       disp(err.Fields.source)
+%   end
+
+    properties (SetAccess = private)
+        Fields = struct()   % the refusal's named values, by name
+    end
+
+    methods
+        function obj = Error(id, msg, fields)
+            obj@MException(id, '%s', msg);
+            if nargin >= 3 && isstruct(fields)
+                obj.Fields = fields;
+            end
+        end
+    end
+end

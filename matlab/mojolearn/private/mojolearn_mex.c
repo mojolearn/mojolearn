@@ -208,8 +208,50 @@ static void ml_error_id(const char *text, char *id, size_t cap) {
     }
 }
 
+static mxArray *ml_str(const char *s, size_t n);                    /* below */
+static mxArray *ml_call_matlab(mxArray *in[], int nin, const char *name);  /* below */
+
+/* A field name MATLAB takes (a letter, then letters, digits or '_'; at most 63) */
+static int ml_field_name_ok(const char *s) {
+    size_t n = 0;
+    if (!((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= 'a' && s[0] <= 'z'))) return 0;
+    for (; s[n] != '\0'; n++) {
+        char c = s[n];
+        if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_')) return 0;
+    }
+    return n <= 63;
+}
+
+/* A refusal's FIELD LINES (core/refusal_fields.mojo): one "\n@<name>: <value>" line per named value after the message
+ * (an import refusal's `source`). `text` is cut at the first of them (the message stays the core's words) and each
+ * becomes a field of the returned 1 x 1 struct; NULL when the refusal has none. On the refusal path only. */
+static mxArray *ml_refusal_fields(char *text) {
+    char *at = strstr(text, "\n@");
+    if (at == NULL) return NULL;
+    *at = '\0';
+    mxArray *st = mxCreateStructMatrix(1, 1, 0, NULL);
+    char *line = at + 1;
+    while (line != NULL && *line != '\0') {  /* (the refusal's few field lines) */
+        char *next = strchr(line, '\n');
+        if (next != NULL) *next++ = '\0';
+        char *sep = strstr(line, ": ");
+        if (line[0] == '@' && sep != NULL) {
+            *sep = '\0';
+            if (ml_field_name_ok(line + 1)) {
+                int k = mxGetFieldNumber(st, line + 1);
+                if (k < 0) k = mxAddField(st, line + 1);
+                if (k >= 0) mxSetFieldByNumber(st, 0, k, ml_str(sep + 2, strlen(sep + 2)));
+            }
+        }
+        line = next;
+    }
+    return st;
+}
+
 /* The calling thread's refusal text, read at once (the header: before this thread's next call that may refuse), then
- * `result` and every handle this command holds freed, then the error raised. */
+ * `result` and every handle this command holds freed, then the error raised. A refusal with field lines is raised as a
+ * mojolearn.Error (+mojolearn/Error.m: an MException whose `Fields` struct holds them, `err.Fields.source`); the
+ * message is the text before them either way. */
 static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) {
     int64_t len = ml_core_last_error(NULL, 0);
     char *text = NULL;
@@ -225,7 +267,13 @@ static void ml_raise_core_freeing(const char *what, int64_t rc, int64_t result) 
     }
     char id[80];
     ml_error_id(text, id, sizeof id);
-    mexErrMsgIdAndTxt(id, "%s", text);
+    mxArray *fields = ml_refusal_fields(text);
+    if (fields != NULL) {
+        mxArray *in[3] = {mxCreateString(id), ml_str(text, strlen(text)), fields};
+        mxArray *err = ml_call_matlab(in, 3, "mojolearn.Error");
+        if (err != NULL) mexCallMATLAB(0, NULL, 1, &err, "throw");  /* (leaves the MEX with that error) */
+    }
+    mexErrMsgIdAndTxt(id, "%s", text);  /* (no field, or mojolearn.Error could not be made: the message alone) */
 }
 
 static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(what, rc, 0); }

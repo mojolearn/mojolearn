@@ -360,6 +360,9 @@ err = expect_error(@() mojolearn.Model.make('KMeans', {'bogus_parameter', 1}), .
                    'got an unexpected keyword argument ''bogus_parameter''');
 check(strcmp(err.identifier, 'mojolearn:TypeError'), 'identifier %s, not mojolearn:TypeError', err.identifier);
 check(strncmp(err.message, 'TypeError: ', 11), 'the message does not start with the class word: %s', err.message);
+% a refusal's field lines (core/refusal_fields.mojo) are raised as a mojolearn.Error's Fields (the gateway's builder)
+e = mojolearn.Error('mojolearn:UnsupportedModel', 'UnsupportedModel: no reader', struct('source', '/m/a.onnx'));
+check(isa(e, 'MException') && strcmp(e.Fields.source, '/m/a.onnx'), 'mojolearn.Error does not carry its fields');
 end
 
 function test_free_once()
