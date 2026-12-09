@@ -137,29 +137,27 @@ struct CNamed(Movable):
 
     var n: Int
     var keys: CKeys
-    var kinds: List[Int64]
-    var numbers: List[Float64]
-    var integers: List[Int64]
-    var texts: List[Int]
-    var tuples: List[Int]
-    var handles: List[Int]
+    # the six arrays in ONE buffer of 8-byte words, sized once (a call with no values allocates nothing): [kinds n |
+    # numbers n (float64 words) | integers n | texts n | tuples n | handles n]
+    var words: List[Int64]
     var text_store: List[List[UInt8]]
     var word_store: List[List[Int64]]
     var takes_handles: Bool
 
     def __init__(out self, keys: List[String]):
         self.n = len(keys)
-        var n = self.n
         self.keys = CKeys(keys)
-        self.kinds = List[Int64](capacity=n)
-        self.numbers = List[Float64](capacity=n)
-        self.integers = List[Int64](capacity=n)
-        self.texts = List[Int](capacity=n)
-        self.tuples = List[Int](capacity=n)
-        self.handles = List[Int](capacity=n)
+        self.words = List[Int64]()
+        if self.n > 0:
+            self.words = List[Int64](length=6 * self.n, fill=Int64(0))
         self.text_store = List[List[UInt8]]()
         self.word_store = List[List[Int64]]()
         self.takes_handles = False
+
+    @always_inline
+    def _at(self, part: Int) -> Int:
+        """The address of array `part` (0 kinds .. 5 handles); 0 for a call with no values."""
+        return Int(self.words.unsafe_ptr()) + 8 * self.n * part if self.n > 0 else 0
 
     @always_inline
     def keys_at(self) -> Int:
@@ -167,27 +165,27 @@ struct CNamed(Movable):
 
     @always_inline
     def kinds_at(self) -> Int:
-        return Int(self.kinds.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(0)
 
     @always_inline
     def numbers_at(self) -> Int:
-        return Int(self.numbers.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(1)
 
     @always_inline
     def integers_at(self) -> Int:
-        return Int(self.integers.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(2)
 
     @always_inline
     def texts_at(self) -> Int:
-        return Int(self.texts.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(3)
 
     @always_inline
     def tuples_at(self) -> Int:
-        return Int(self.tuples.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(4)
 
     @always_inline
     def handles_at(self) -> Int:
-        return Int(self.handles.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(5)
 
     def _keep_bytes(mut self, var bytes: List[UInt8]) -> Int:
         """Keep `bytes` for the call; its address (moving a List moves its pointer, never its elements)."""
@@ -241,8 +239,9 @@ struct CNamed(Movable):
             d[14] = 4
         return self._words(d^)
 
-    def add(mut self, v: SchemaValue):
-        """Value `v` in its C form (capi `_c_named_into`, kind by kind). Never copies a value's elements."""
+    def add(mut self, i: Int, v: SchemaValue):
+        """Value `v` in its C form as value `i` (capi `_c_named_into`, kind by kind). Never copies a value's
+        elements."""
         var kind = v.kind
         var number = v.number
         var integer = Int64(0)
@@ -343,23 +342,24 @@ struct CNamed(Movable):
             tuple_at = _address(v.numbers)
             text = self._texts(v.texts, True)
             self.takes_handles = True
-        self.kinds.append(Int64(kind))
-        self.numbers.append(number)
-        self.integers.append(integer)
-        self.texts.append(text)
-        self.tuples.append(tuple_at)
-        self.handles.append(handle)
+        var n = self.n
+        self.words[i] = Int64(kind)
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=self.numbers_at())[i] = number
+        self.words[2 * n + i] = integer
+        self.words[3 * n + i] = Int64(text)
+        self.words[4 * n + i] = Int64(tuple_at)
+        self.words[5 * n + i] = Int64(handle)
 
 
 def c_named(keys: List[String], values: List[SchemaValue]) raises -> CNamed:
-    """`keys` and `values` (one key per value) in the C form: the keys NUL-ended in one buffer sized once, each value
-    by `CNamed.add`. Once per call that has named values."""
+    """`keys` and `values` (one key per value) in the C form: the keys NUL-ended in one buffer, the six arrays in one,
+    each value by `CNamed.add`. Once per call that has named values; a call with none allocates nothing here."""
     var n = len(values)
     if len(keys) != n:
         raise Error("ValueError: mojolearn Mojo API: " + String(len(keys)) + " keys for " + String(n) + " values")
     var out = CNamed(keys)
     for i in range(n):  # small-loop(the call's values)
-        out.add(values[i])
+        out.add(i, values[i])
     return out^
 
 
@@ -372,47 +372,47 @@ struct CArrays(Movable):
     names NUL-ended (none: the declared order). Sized once (no growth after the addresses are taken)."""
 
     var n: Int
-    var ptrs: List[Int]
-    var ranks: List[Int64]
-    var extents: List[Int64]
-    var shapes: List[Int]
-    var dtypes: List[Int64]
+    # ONE buffer of 8-byte words, sized once (no arrays: nothing allocated): [ptrs n | ranks n | shape addresses n |
+    # dtypes n | extents 2n]
+    var words: List[Int64]
     var keys: CKeys
 
     def __init__(out self, arrays: List[MemberMatrix], array_keys: List[String]):
         var n = len(arrays)
         self.n = n
-        self.ptrs = List[Int](capacity=n)
-        self.ranks = List[Int64](capacity=n)
-        self.extents = List[Int64](length=max(2 * n, 1), fill=Int64(0))
-        self.shapes = List[Int](capacity=n)
-        self.dtypes = List[Int64](capacity=n)
-        var base = Int(self.extents.unsafe_ptr())
+        self.words = List[Int64]()
+        if n > 0:
+            self.words = List[Int64](length=6 * n, fill=Int64(0))
+        var base = Int(self.words.unsafe_ptr())
         for k in range(n):  # driver-loop: over the call's arrays (a few)
-            self.ptrs.append(arrays[k].data)
-            self.ranks.append(Int64(1 if arrays[k].cols == 0 else 2))
-            self.extents[2 * k] = Int64(arrays[k].rows)
-            self.extents[2 * k + 1] = Int64(arrays[k].cols)
-            self.shapes.append(base + 16 * k)
-            self.dtypes.append(Int64(arrays[k].dtype))
-        # the names: NUL-ended in one buffer (`c_named`'s key layout; none: the declared order)
+            self.words[k] = Int64(arrays[k].data)
+            self.words[n + k] = Int64(1 if arrays[k].cols == 0 else 2)
+            self.words[2 * n + k] = Int64(base + 8 * (4 * n + 2 * k))
+            self.words[3 * n + k] = Int64(arrays[k].dtype)
+            self.words[4 * n + 2 * k] = Int64(arrays[k].rows)
+            self.words[4 * n + 2 * k + 1] = Int64(arrays[k].cols)
+        # the names: NUL-ended in one buffer (none: the declared order, nothing allocated)
         self.keys = CKeys(array_keys)
 
     @always_inline
+    def _at(self, part: Int) -> Int:
+        return Int(self.words.unsafe_ptr()) + 8 * self.n * part if self.n > 0 else 0
+
+    @always_inline
     def ptrs_at(self) -> Int:
-        return Int(self.ptrs.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(0)
 
     @always_inline
     def ranks_at(self) -> Int:
-        return Int(self.ranks.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(1)
 
     @always_inline
     def shapes_at(self) -> Int:
-        return Int(self.shapes.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(2)
 
     @always_inline
     def dtypes_at(self) -> Int:
-        return Int(self.dtypes.unsafe_ptr()) if self.n > 0 else 0
+        return self._at(3)
 
     @always_inline
     def keys_at(self) -> Int:
@@ -420,35 +420,37 @@ struct CArrays(Movable):
 
 
 struct CKeys(Movable):
-    """Names as a C `const char *const *` (an array block's or a function call's array keys): their bytes NUL-ended in
-    one buffer sized once, and their addresses; none: `keys_at` 0 (the declared order)."""
+    """Names as a C `const char *const *` (a call's keywords, an array block's or a function call's array keys): ONE
+    buffer of 8-byte words sized once, the n addresses first and the names' bytes after them, each NUL-ended by the
+    fill; none: nothing allocated and `keys_at` 0 (the declared order)."""
 
     var n: Int
-    var bytes: List[UInt8]
-    var ptrs: List[Int]
+    var words: List[Int]
 
     def __init__(out self, names: List[String]):
         self.n = len(names)
+        self.words = List[Int]()
+        if self.n == 0:
+            return
         var total = 0
         for i in range(self.n):  # small-loop(the call's names)
             total += names[i].byte_length() + 1
-        self.bytes = List[UInt8](length=max(total, 1), fill=0)
-        self.ptrs = List[Int](capacity=self.n)
-        var base = Int(self.bytes.unsafe_ptr())
-        var at = 0
+        self.words = List[Int](length=self.n + (total + 7) // 8, fill=0)
+        var base = Int(self.words.unsafe_ptr())
+        var at = base + 8 * self.n  # the bytes, after the addresses
         for i in range(self.n):  # small-loop(the call's names): one copy of each name's bytes, NUL-ended by the fill
             var view = names[i].as_bytes()
             var m = len(view)
             if m > 0:
-                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at),
                               src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
                               count=m)
-            self.ptrs.append(base + at)
+            self.words[i] = at
             at += m + 1
 
     @always_inline
     def keys_at(self) -> Int:
-        return Int(self.ptrs.unsafe_ptr()) if self.n > 0 else 0
+        return Int(self.words.unsafe_ptr()) if self.n > 0 else 0
 
 
 # ---- RESULT handles: read by name (mojolearn_result_*)

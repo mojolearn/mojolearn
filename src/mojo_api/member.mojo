@@ -1812,35 +1812,35 @@ struct Member(Movable):
         RESULT the call keeps (`keep`; else none is asked). Its value and RESULT as one NamedOutputs."""
         var c = c_named(keys, values)
         var block = CArrays(arrays, array_keys)
+        # the dst block in ONE buffer of 8-byte words (none: nothing allocated): [ptrs n | ranks n | dtypes n | shape
+        # addresses n | extents 2n]
         var n_dst = len(dsts)
-        var ptrs = List[Int](capacity=n_dst)
-        var ranks = List[Int64](capacity=n_dst)
-        var dtypes = List[Int64](capacity=n_dst)
-        var extents = List[Int64](length=max(2 * n_dst, 1), fill=Int64(0))
-        var shapes = List[Int](capacity=n_dst)
-        var base = Int(extents.unsafe_ptr())
+        var words = List[Int]()
+        if n_dst > 0:
+            words = List[Int](length=6 * n_dst, fill=0)
+        var base = Int(words.unsafe_ptr())
         for k in range(n_dst):  # small-loop(the call's outputs: at most two, or one per output of a list-form fit)
-            ptrs.append(dsts[k].data)
-            ranks.append(Int64(1 if dsts[k].cols == 0 else 2))
-            dtypes.append(Int64(dsts[k].dtype))
-            extents[2 * k] = Int64(dsts[k].rows)
-            extents[2 * k + 1] = Int64(dsts[k].cols)
-            shapes.append(base + 16 * k)
+            words[k] = dsts[k].data
+            words[n_dst + k] = 1 if dsts[k].cols == 0 else 2
+            words[2 * n_dst + k] = dsts[k].dtype
+            words[3 * n_dst + k] = base + 8 * (4 * n_dst + 2 * k)
+            words[4 * n_dst + 2 * k] = dsts[k].rows
+            words[4 * n_dst + 2 * k + 1] = dsts[k].cols
         var value = Array[Float64, 1](fill=0.0)
         var result = Array[Int64, 1](fill=Int64(0))
         capi_check(mojolearn_member_call_named(
             self.state_family, self.handle, operation, x.data, x.rows, x.cols, x.dtype, y.data, y.rows, y.cols, y.dtype,
             weights.data, weights.rows, weights.dtype, c.n, c.keys_at(), c.kinds_at(), c.numbers_at(), c.integers_at(),
             c.texts_at(), c.tuples_at(), c.handles_at(), block.n, block.keys_at(), block.ptrs_at(), block.ranks_at(),
-            block.shapes_at(), block.dtypes_at(), n_dst, Int(ptrs.unsafe_ptr()) if n_dst > 0 else 0,
-            Int(ranks.unsafe_ptr()) if n_dst > 0 else 0, Int(shapes.unsafe_ptr()) if n_dst > 0 else 0,
-            Int(dtypes.unsafe_ptr()) if n_dst > 0 else 0, flags | (x.steps << CAPI_STEPS_SHIFT),
+            block.shapes_at(), block.dtypes_at(), n_dst, base if n_dst > 0 else 0,
+            base + 8 * n_dst if n_dst > 0 else 0, base + 8 * (3 * n_dst) if n_dst > 0 else 0,
+            base + 8 * (2 * n_dst) if n_dst > 0 else 0, flags | (x.steps << CAPI_STEPS_SHIFT),
             Int(value.unsafe_ptr()), Int(result.unsafe_ptr()) if keep else 0))
         # (named again after the call: Mojo frees a local at its last named use, AGENTS.md part 6)
         _ = len(values)
         _ = c.n
         _ = block.n
-        _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(shapes)
+        _ = len(words)
         return NamedOutputs(value[0], Int(result[0]) if keep else 0)
 
     def call_named(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
