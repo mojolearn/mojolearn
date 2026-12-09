@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_CLUSTER_LANE_COUNT = 251
+comptime VERIFY_CLUSTER_LANE_COUNT = 252
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -3946,6 +3946,32 @@ def _lane_246() raises -> VerifyLane:
 
 
 def _lane_247() raises -> VerifyLane:
+    var lane = VerifyLane(String("doors.knn-tanimoto-uint32"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    var make_0 = VerifyMake(String("KNeighborsClassifier"))
+    make_0.keys.append(String("n_neighbors"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    make_0.keys.append(String("metric"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("tanimoto")))
+    make_0.keys.append(String("weights"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("distance")))
+    make_0.fit = True
+    make_0.fit_arrays.append(VerifyArray(String("X"), 9, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("0b0000004000000000000000000000000b000000400000000700000021000000ffffffff010000000c00000042000000"))))
+    make_0.fit_arrays.append(VerifyArray(String("y"), 3, _shape([Int64(6)]), verify_hex_bytes(String("000000000000000001000000000000000000000000000000010000000000000000000000000000000100000000000000"))))
+    lane.makes.append(make_0^)
+    lane.estimator = String("KNeighborsClassifier")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("predict_proba"))
+    call_0.on = 0
+    call_0.arrays.append(VerifyArray(String("X"), 9, _shape([Int64(3), Int64(2)]), verify_hex_bytes(String("0b000000410000000000000001000000c800000003000000"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    return lane^
+
+
+def _lane_248() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.dbscan-predict-unavailable"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -3956,7 +3982,7 @@ def _lane_247() raises -> VerifyLane:
     return lane^
 
 
-def _lane_248() raises -> VerifyLane:
+def _lane_249() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.radius-classifier-predict-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -3969,7 +3995,7 @@ def _lane_248() raises -> VerifyLane:
     return lane^
 
 
-def _lane_249() raises -> VerifyLane:
+def _lane_250() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.radius-classifier-proba-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -3982,7 +4008,7 @@ def _lane_249() raises -> VerifyLane:
     return lane^
 
 
-def _lane_250() raises -> VerifyLane:
+def _lane_251() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.radius-regressor-predict-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -4510,6 +4536,8 @@ def _lanes_3(at: Int) raises -> VerifyLane:
         return _lane_249()
     if at == 250:
         return _lane_250()
+    if at == 251:
+        return _lane_251()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the cluster table")
 
 
@@ -4521,9 +4549,9 @@ def verify_cluster_lane(at: Int) raises -> VerifyLane:
         return _lanes_1(at)
     if at >= 0 and at < 192:
         return _lanes_2(at)
-    if at >= 0 and at < 251:
+    if at >= 0 and at < 252:
         return _lanes_3(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 251 lanes of the cluster table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 252 lanes of the cluster table")
 
 
 def verify_cluster_answer(aa: Int, na: Int) raises:

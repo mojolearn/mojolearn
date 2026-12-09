@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 814354938537831618,
+  "schema_hash": 51096743576693855,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -60890,10 +60890,11 @@
           "default": "auto",
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "'auto' and 'rbc' both search the exact random ball cover.",
+          "doc": "'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken.",
           "choices": [
             "auto",
-            "rbc"
+            "rbc",
+            "brute"
           ]
         },
         {
@@ -144648,6 +144649,60 @@
               "role": "values"
             }
           ]
+        },
+        {
+          "name": "__setitem__",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "output": {
+            "form": "result",
+            "dtype": "F32",
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "path",
+            "data"
+          ],
+          "python_answer": {
+            "form": "none"
+          },
+          "python_positional": [
+            "path",
+            "data"
+          ],
+          "query": 83,
+          "params": [
+            {
+              "name": "path",
+              "value": "str",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The node's path ('' the root, 'a', 'ad', ...).",
+              "required": true
+            },
+            {
+              "name": "data",
+              "value": "array",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "The node's new coefficients, in the node's shape.",
+              "required": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "data",
+              "kind": "data",
+              "dtype": "F32",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "protocol": "setitem"
         }
       ],
       "attributes": [
@@ -149030,7 +149085,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": "[r,s]",
+            "shape": null,
             "role": "values"
           },
           "positional": [
@@ -149042,15 +149097,17 @@
               "name": "filtered_state_means",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,s]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             },
             {
               "name": "filtered_state_covariances",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,q]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             }
           ]
         },
@@ -149071,7 +149128,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": "[r,s]",
+            "shape": null,
             "role": "values"
           },
           "positional": [
@@ -149083,15 +149140,17 @@
               "name": "smoothed_state_means",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,s]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             },
             {
               "name": "smoothed_state_covariances",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,q]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             }
           ]
         },
@@ -149112,7 +149171,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": "[b]",
+            "shape": null,
             "role": "values"
           },
           "positional": [
@@ -149124,8 +149183,9 @@
               "name": "loglikelihood",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[b]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             }
           ]
         },
@@ -149146,7 +149206,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": "[r,s]",
+            "shape": null,
             "role": "values"
           },
           "positional": [
@@ -149182,15 +149242,17 @@
               "name": "information_vectors",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,s]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             },
             {
               "name": "information_matrices",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,q]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             }
           ]
         }
@@ -149335,7 +149397,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": "[r,s]",
+            "shape": null,
             "role": "values"
           },
           "positional": [
@@ -149347,15 +149409,17 @@
               "name": "filtered_state_means",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,s]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             },
             {
               "name": "filtered_state_covariances",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,q]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             }
           ]
         },
@@ -149376,7 +149440,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": "[b]",
+            "shape": null,
             "role": "values"
           },
           "positional": [
@@ -149388,8 +149452,9 @@
               "name": "loglikelihood",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[b]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             }
           ]
         }
@@ -149574,7 +149639,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": "[r,s]",
+            "shape": null,
             "role": "values"
           },
           "positional": [
@@ -149586,15 +149651,17 @@
               "name": "filtered_state_means",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,s]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             },
             {
               "name": "filtered_state_covariances",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[r,q]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             }
           ]
         },
@@ -149615,7 +149682,7 @@
           "output": {
             "form": "result",
             "dtype": "F32",
-            "shape": "[b]",
+            "shape": null,
             "role": "values"
           },
           "positional": [
@@ -149627,8 +149694,9 @@
               "name": "loglikelihood",
               "kind": "data",
               "dtype": "F32",
-              "shape": "[b]",
-              "role": "values"
+              "shape": null,
+              "role": "values",
+              "rank": "call"
             }
           ]
         }
@@ -195582,8 +195650,13 @@
           "role": "x",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -195601,8 +195674,13 @@
           "role": "y",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -195700,8 +195778,13 @@
           "role": "x",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -195719,8 +195802,13 @@
           "role": "y",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -195836,8 +195924,13 @@
           "role": "x",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -195855,8 +195948,13 @@
           "role": "y",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -195998,8 +196096,13 @@
           "role": "x",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -196017,8 +196120,13 @@
           "role": "y",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -196155,8 +196263,13 @@
           "role": "x",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -196174,8 +196287,13 @@
           "role": "y",
           "dtypes": [
             "U8",
+            "I8",
+            "I16",
+            "U16",
             "I32",
+            "U32",
             "I64",
+            "U64",
             "F32"
           ],
           "cast": "F32",
@@ -248024,20 +248142,28 @@
             "F32",
             "F64",
             "I32",
-            "I64"
+            "I64",
+            "U8",
+            "I8",
+            "I16",
+            "U16",
+            "U32",
+            "U64",
+            "F16",
+            "BF16",
+            "C64",
+            "C128",
+            "BOOL"
           ],
           "cast": null,
           "cast_from": [],
-          "shape": "[n] or [n,c]",
-          "rank": [
-            1,
-            2
-          ],
+          "shape": "[n,...]",
+          "rank": "any",
           "optional": true,
           "inplace": false,
           "order": "C",
           "list": true,
-          "named": false,
+          "named": true,
           "same_rows": true,
           "min_items": 0
         }

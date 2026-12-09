@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(814354938537831618LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(51096743576693855LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -16798,7 +16798,7 @@ struct resample_params {
 
 /// Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 /// Python: resample(arrays=None, *, replace=True, n_samples=None, random_state=0, stratify=None, sample_weight=None, numeric_mode=None, device=None). Returns the array resampled (as_item None).
-inline AnyArray resample(const std::vector<Input> &arrays_ = {}, const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
+inline AnyArray resample(const std::vector<std::pair<std::string, Input>> &arrays_ = {}, const resample_params &params = resample_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("resample.resample");  // found once per process
     std::vector<const char *> names;
     std::vector<Input> arrays;
@@ -16807,9 +16807,10 @@ inline AnyArray resample(const std::vector<Input> &arrays_ = {}, const resample_
     names.reserve(count);
     arrays.reserve(count);
     keys.reserve(count);  // no reallocation: each key's c_str stays put
-    for (const Input &item : arrays_) {
-        names.push_back("arrays");
-        arrays.push_back(item);
+    for (const auto &item : arrays_) {
+        keys.push_back(std::string("arrays") + "." + item.first);
+        names.push_back(keys.back().c_str());
+        arrays.push_back(item.second);
     }
     detail::Pack values = params.pack();
     values.add_all(keywords);

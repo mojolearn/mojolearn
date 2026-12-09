@@ -4710,7 +4710,7 @@ func SharedNeighborsGraphDeviceNone() Option {
 var fnTanimotoSimilarity = &function{path: "tanimoto_similarity"}
 
 // TanimotoSimilarity is tanimoto_similarity: Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
-// Its arrays: x (U8/I32/I64/F32); y (U8/I32/I64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
 // Its options: TanimotoSimilarityNumericMode, TanimotoSimilarityDevice.
 // It returns the function's outputs by name: similarity (data).
 func TanimotoSimilarity(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -4740,7 +4740,7 @@ func TanimotoSimilarityDeviceNone() Option {
 var fnMinmaxSimilarity = &function{path: "minmax_similarity"}
 
 // MinmaxSimilarity is minmax_similarity: MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
-// Its arrays: x (U8/I32/I64/F32); y (U8/I32/I64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
 // Its options: MinmaxSimilarityNumericMode, MinmaxSimilarityDevice.
 // It returns the function's outputs by name: similarity (data).
 func MinmaxSimilarity(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -4770,7 +4770,7 @@ func MinmaxSimilarityDeviceNone() Option {
 var fnFingerprintDistances = &function{path: "fingerprint_distances"}
 
 // FingerprintDistances is fingerprint_distances: Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
-// Its arrays: x (U8/I32/I64/F32); y (U8/I32/I64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
 // Its options: FingerprintDistancesMetric, FingerprintDistancesNumericMode, FingerprintDistancesDevice.
 // It returns the function's outputs by name: distances (data).
 func FingerprintDistances(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -4805,7 +4805,7 @@ func FingerprintDistancesDeviceNone() Option {
 var fnFingerprintKneighbors = &function{path: "fingerprint_kneighbors"}
 
 // FingerprintKneighbors is fingerprint_kneighbors: Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
-// Its arrays: x (U8/I32/I64/F32); y (U8/I32/I64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
 // Its options: FingerprintKneighborsNNeighbors, FingerprintKneighborsMetric, FingerprintKneighborsReturnDistance, FingerprintKneighborsNumericMode, FingerprintKneighborsDevice.
 // It returns the function's outputs by name: distances (array), indices (array).
 func FingerprintKneighbors(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -4850,7 +4850,7 @@ func FingerprintKneighborsDeviceNone() Option {
 var fnFingerprintRadiusNeighborsGraph = &function{path: "fingerprint_radius_neighbors_graph"}
 
 // FingerprintRadiusNeighborsGraph is fingerprint_radius_neighbors_graph: Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
-// Its arrays: x (U8/I32/I64/F32); y (U8/I32/I64/F32, nil: not given).
+// Its arrays: x (U8/I8/I16/U16/I32/U32/I64/U64/F32); y (U8/I8/I16/U16/I32/U32/I64/U64/F32, nil: not given).
 // Its options: FingerprintRadiusNeighborsGraphRadius, FingerprintRadiusNeighborsGraphMetric, FingerprintRadiusNeighborsGraphNumericMode, FingerprintRadiusNeighborsGraphDevice.
 // It returns the function's outputs by name: graph (data).
 func FingerprintRadiusNeighborsGraph(x Array, y Array, opts ...Option) (Outputs, error) {
@@ -17268,12 +17268,12 @@ func ResampleResampleIndicesDeviceNone() Option {
 var fnResampleResample = &function{path: "resample.resample", lists: true}
 
 // ResampleResample is resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
-// Its arrays: arrays (a list of arrays, F32/F64/I32/I64).
+// Its arrays: arrays (a named list: each item {Name, Array}, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL).
 // Its options: ResampleResampleReplace, ResampleResampleNSamples, ResampleResampleRandomState, ResampleResampleStratify, ResampleResampleSampleWeight, ResampleResampleNumericMode, ResampleResampleDevice.
 // It returns the function's outputs by name: resampled (data). A list output's items are Items(name).
-func ResampleResample(arrays []Array, opts ...Option) (Outputs, error) {
+func ResampleResample(arrays []NamedArray, opts ...Option) (Outputs, error) {
 	arrays_ := make([]fnArray, 0, 1)
-	arrays_ = appendList(arrays_, "arrays", arrays, rank1or2)
+	arrays_ = appendNamed(arrays_, "arrays", arrays, rankAsGiven)
 	return fnResampleResample.call(arrays_, opts)
 }
 

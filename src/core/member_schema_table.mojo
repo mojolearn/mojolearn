@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 814354938537831618
+comptime SCHEMA_HASH = 51096743576693855
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -12576,6 +12576,8 @@ comptime SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_KIND5: StaticString = "TypeError:
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_KIND6: StaticString = "TypeError: {estimator}: algorithm takes str, not an array"
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_KIND7: StaticString = "TypeError: {estimator}: algorithm takes str, not a dict"
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_ENUM: StaticString = "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way"
+comptime SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_REFUSE0: StaticString = "mojolearn RadiusNeighbors: algorithm={repr} is refused. The index here is cuVS's RANDOM BALL COVER, which is none of scikit-learn's three: it is not 'brute' (there is an index and it prunes), and it is neither 'ball_tree' nor 'kd_tree' (it is a one-level cover over sqrt(n) landmarks, not a tree). Naming any of them would describe the wrong algorithm, so 'auto' and 'rbc' -- the algorithm's own name -- are the two accepted. The results are exact either way"
+comptime SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_REFUSE1: StaticString = "mojolearn RadiusNeighbors: algorithm={repr} is refused with metric={param_repr:metric}. The fingerprint metrics are searched by brute force (every query row against every fitted row), so 'auto' and 'brute' are the two accepted; the random ball cover ('rbc') carries the Minkowski family only, and 'kd_tree' / 'ball_tree' are not built"
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_RADIUS_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_RADIUS_KIND4: StaticString = "TypeError: float() argument must be a string or a real number, not 'NoneType'"
 comptime SCHEMA_TEXT_RADIUSNEIGHBORS_RADIUS_KIND5: StaticString = "TypeError: {estimator}: radius takes float, not a tuple of numbers; got {repr}"
@@ -25472,6 +25474,14 @@ comptime SCHEMA_TEXT_WAVELETPACKET___GETITEM___PATH_KIND7: StaticString = "TypeE
 comptime SCHEMA_TEXT_WAVELETPACKET_RECONSTRUCT_UPDATE_KIND5: StaticString = "TypeError: {estimator}: update takes bool, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_WAVELETPACKET_RECONSTRUCT_UPDATE_KIND6: StaticString = "TypeError: {estimator}: update takes bool, not an array"
 comptime SCHEMA_TEXT_WAVELETPACKET_RECONSTRUCT_UPDATE_KIND7: StaticString = "TypeError: {estimator}: update takes bool, not a dict"
+comptime SCHEMA_TEXT_WAVELETPACKET___SETITEM___PATH_KIND5: StaticString = "TypeError: {estimator}: path takes str, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_WAVELETPACKET___SETITEM___PATH_KIND6: StaticString = "TypeError: {estimator}: path takes str, not an array"
+comptime SCHEMA_TEXT_WAVELETPACKET___SETITEM___PATH_KIND7: StaticString = "TypeError: {estimator}: path takes str, not a dict"
+comptime SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND0: StaticString = "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape"
+comptime SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND1: StaticString = "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape"
+comptime SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND2: StaticString = "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape"
+comptime SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND3: StaticString = "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape"
+comptime SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND7: StaticString = "TypeError: WaveletPacket.__setitem__: data must be an array of the node's shape"
 comptime SCHEMA_TEXT_SPECTRALCLUSTERING_AFFINITY_KIND0: StaticString = "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
 comptime SCHEMA_TEXT_SPECTRALCLUSTERING_AFFINITY_KIND1: StaticString = "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
 comptime SCHEMA_TEXT_SPECTRALCLUSTERING_AFFINITY_KIND2: StaticString = "mojolearn SpectralClustering: affinity={repr} is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
@@ -51167,7 +51177,7 @@ def _estimator_83() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -51213,7 +51223,7 @@ def _estimator_83() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("AutoTheta")
     e.methods.append(m2^)
     var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
@@ -51413,7 +51423,7 @@ def _estimator_84() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -51459,7 +51469,7 @@ def _estimator_84() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_THETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -51660,7 +51670,7 @@ def _estimator_85() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -51706,7 +51716,7 @@ def _estimator_85() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_OPTIMIZEDTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -51907,7 +51917,7 @@ def _estimator_86() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -51953,7 +51963,7 @@ def _estimator_86() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_DYNAMICTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -52154,7 +52164,7 @@ def _estimator_87() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("AutoTheta")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -52200,7 +52210,7 @@ def _estimator_87() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("AutoTheta")
     m2.missing_y = String(SCHEMA_TEXT_DYNAMICOPTIMIZEDTHETA_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -52396,7 +52406,7 @@ def _estimator_88() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("ETS")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -52442,7 +52452,7 @@ def _estimator_88() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("ETS")
     e.methods.append(m2^)
     var a0 = SchemaAttribute("y_", 0, 64, 0, 2, 0)
@@ -52618,7 +52628,7 @@ def _estimator_89() -> SchemaEstimator:
     m1_p1.stage = SCHEMA_STAGE_CALL
     m1_p1.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p1^)
-    m1.shape_form = 2
+    m1.shape_form = 5
     m1.defined_in = String("ETS")
     e.methods.append(m1^)
     var m2 = SchemaMethod("forecast", 3, 4, 258, 1, 0, 0)
@@ -52664,7 +52674,7 @@ def _estimator_89() -> SchemaEstimator:
     m2_p2.stage = SCHEMA_STAGE_FIT
     m2_p2.value_stage = SCHEMA_STAGE_FIT
     m2.params.append(m2_p2^)
-    m2.shape_form = 2
+    m2.shape_form = 5
     m2.defined_in = String("ETS")
     m2.missing_y = String(SCHEMA_TEXT_DAMPEDETS_FORECAST_MISSING_Y)
     e.methods.append(m2^)
@@ -79538,6 +79548,28 @@ def _estimator_197() -> SchemaEstimator:
     var c0 = SchemaCond(SCHEMA_COND_CODES, 0)
     c0.numbers.append(9.0)
     e.conds.append(c0^)
+    var c1 = SchemaCond(SCHEMA_COND_IN, 2)
+    c1.texts.append("brute")
+    e.conds.append(c1^)
+    var c2 = SchemaCond(SCHEMA_COND_NOT_CODES, 0)
+    c2.numbers.append(200.0)
+    c2.numbers.append(201.0)
+    e.conds.append(c2^)
+    var c3 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c3.children.append(1)
+    c3.children.append(2)
+    e.conds.append(c3^)
+    var c4 = SchemaCond(SCHEMA_COND_IN, 2)
+    c4.texts.append("rbc")
+    e.conds.append(c4^)
+    var c5 = SchemaCond(SCHEMA_COND_CODES, 0)
+    c5.numbers.append(200.0)
+    c5.numbers.append(201.0)
+    e.conds.append(c5^)
+    var c6 = SchemaCond(SCHEMA_COND_ALL, -1)
+    c6.children.append(4)
+    c6.children.append(5)
+    e.conds.append(c6^)
     # metric
     var p0 = SchemaParam("metric", SCHEMA_ENUM)
     p0.default_value = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("euclidean"))
@@ -79636,9 +79668,17 @@ def _estimator_197() -> SchemaEstimator:
     p2.codes.append(0.0)
     p2.spellings.append("rbc")
     p2.codes.append(0.0)
+    p2.spellings.append("brute")
+    p2.codes.append(0.0)
     p2.enum_text = String(SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_ENUM)
     p2.stage = SCHEMA_STAGE_FIT_XY
     p2.value_stage = SCHEMA_STAGE_FIT_XY
+    p2.refuse_conds.append(3)
+    p2.refuse_cond_texts.append(String(SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_REFUSE0))
+    p2.refuse_first.append(False)
+    p2.refuse_conds.append(6)
+    p2.refuse_cond_texts.append(String(SCHEMA_TEXT_RADIUSNEIGHBORS_ALGORITHM_REFUSE1))
+    p2.refuse_first.append(False)
     e.params.append(p2^)
     # radius
     var p3 = SchemaParam("radius", SCHEMA_NUMBER)
@@ -139143,6 +139183,43 @@ def _estimator_337() -> SchemaEstimator:
     m3.out_roles.append(0)
     m3.size_rule = -1
     e.methods.append(m3^)
+    var m4 = SchemaMethod("__setitem__", 4, 0, 256, 3, 0, 0)
+    m4.query = 83
+    m4.options = 4
+    # __setitem__.path
+    var m4_p0 = SchemaParam("path", SCHEMA_HOOK)
+    m4_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p0.kind_texts[5] = String(SCHEMA_TEXT_WAVELETPACKET___SETITEM___PATH_KIND5)
+    m4_p0.kind_texts[6] = String(SCHEMA_TEXT_WAVELETPACKET___SETITEM___PATH_KIND6)
+    m4_p0.kind_texts[7] = String(SCHEMA_TEXT_WAVELETPACKET___SETITEM___PATH_KIND7)
+    m4_p0.pack = SCHEMA_PACK_WORD
+    m4_p0.index = 3
+    m4_p0.required = True
+    m4_p0.stage = SCHEMA_STAGE_CALL
+    m4_p0.value_stage = SCHEMA_STAGE_CALL
+    m4_p0.hook = 50
+    m4.params.append(m4_p0^)
+    # __setitem__.data
+    var m4_p1 = SchemaParam("data", SCHEMA_ARRAY)
+    m4_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m4_p1.kind_texts[0] = String(SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND0)
+    m4_p1.kind_texts[1] = String(SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND1)
+    m4_p1.kind_texts[2] = String(SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND2)
+    m4_p1.kind_texts[3] = String(SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND3)
+    m4_p1.kind_texts[7] = String(SCHEMA_TEXT_WAVELETPACKET___SETITEM___DATA_KIND7)
+    m4_p1.pack = SCHEMA_PACK_MATRIX_WORDS
+    m4_p1.index = 0
+    m4_p1.required = True
+    m4_p1.stage = SCHEMA_STAGE_CALL
+    m4_p1.value_stage = SCHEMA_STAGE_CALL
+    m4.params.append(m4_p1^)
+    m4.out_names.append("data")
+    m4.out_dtypes.append(0)
+    m4.out_ranks.append(1)
+    m4.out_blocks.append(68)
+    m4.out_roles.append(0)
+    m4.size_rule = -1
+    e.methods.append(m4^)
     var a0 = SchemaAttribute("maxlevel", 2, 4, 0, 0, 1)
     a0.as_dtype = 3
     e.attributes.append(a0^)
@@ -142824,11 +142901,11 @@ def _estimator_361() -> SchemaEstimator:
     m0.query = 0
     m0.out_names.append("filtered_state_means")
     m0.out_dtypes.append(0)
-    m0.out_ranks.append(2)
+    m0.out_ranks.append(-2)
     m0.out_blocks.append(64)
     m0.out_names.append("filtered_state_covariances")
     m0.out_dtypes.append(0)
-    m0.out_ranks.append(2)
+    m0.out_ranks.append(-2)
     m0.out_blocks.append(65)
     m0.out_roles.append(0)
     m0.out_roles.append(0)
@@ -142839,11 +142916,11 @@ def _estimator_361() -> SchemaEstimator:
     m1.query = 1
     m1.out_names.append("smoothed_state_means")
     m1.out_dtypes.append(0)
-    m1.out_ranks.append(2)
+    m1.out_ranks.append(-2)
     m1.out_blocks.append(64)
     m1.out_names.append("smoothed_state_covariances")
     m1.out_dtypes.append(0)
-    m1.out_ranks.append(2)
+    m1.out_ranks.append(-2)
     m1.out_blocks.append(65)
     m1.out_roles.append(0)
     m1.out_roles.append(0)
@@ -142854,7 +142931,7 @@ def _estimator_361() -> SchemaEstimator:
     m2.query = 2
     m2.out_names.append("loglikelihood")
     m2.out_dtypes.append(0)
-    m2.out_ranks.append(1)
+    m2.out_ranks.append(-2)
     m2.out_blocks.append(66)
     m2.out_roles.append(0)
     m2.sparse_rule = 0
@@ -142891,11 +142968,11 @@ def _estimator_361() -> SchemaEstimator:
     m3.params.append(m3_p1^)
     m3.out_names.append("information_vectors")
     m3.out_dtypes.append(0)
-    m3.out_ranks.append(2)
+    m3.out_ranks.append(-2)
     m3.out_blocks.append(64)
     m3.out_names.append("information_matrices")
     m3.out_dtypes.append(0)
-    m3.out_ranks.append(2)
+    m3.out_ranks.append(-2)
     m3.out_blocks.append(65)
     m3.out_roles.append(0)
     m3.out_roles.append(0)
@@ -143078,11 +143155,11 @@ def _estimator_362() -> SchemaEstimator:
     m0.query = 0
     m0.out_names.append("filtered_state_means")
     m0.out_dtypes.append(0)
-    m0.out_ranks.append(2)
+    m0.out_ranks.append(-2)
     m0.out_blocks.append(64)
     m0.out_names.append("filtered_state_covariances")
     m0.out_dtypes.append(0)
-    m0.out_ranks.append(2)
+    m0.out_ranks.append(-2)
     m0.out_blocks.append(65)
     m0.out_roles.append(0)
     m0.out_roles.append(0)
@@ -143093,7 +143170,7 @@ def _estimator_362() -> SchemaEstimator:
     m1.query = 2
     m1.out_names.append("loglikelihood")
     m1.out_dtypes.append(0)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(-2)
     m1.out_blocks.append(66)
     m1.out_roles.append(0)
     m1.sparse_rule = 0
@@ -143341,11 +143418,11 @@ def _estimator_363() -> SchemaEstimator:
     m0.query = 0
     m0.out_names.append("filtered_state_means")
     m0.out_dtypes.append(0)
-    m0.out_ranks.append(2)
+    m0.out_ranks.append(-2)
     m0.out_blocks.append(64)
     m0.out_names.append("filtered_state_covariances")
     m0.out_dtypes.append(0)
-    m0.out_ranks.append(2)
+    m0.out_ranks.append(-2)
     m0.out_blocks.append(65)
     m0.out_roles.append(0)
     m0.out_roles.append(0)
@@ -143356,7 +143433,7 @@ def _estimator_363() -> SchemaEstimator:
     m1.query = 2
     m1.out_names.append("loglikelihood")
     m1.out_dtypes.append(0)
-    m1.out_ranks.append(1)
+    m1.out_ranks.append(-2)
     m1.out_blocks.append(66)
     m1.out_roles.append(0)
     m1.sparse_rule = 0

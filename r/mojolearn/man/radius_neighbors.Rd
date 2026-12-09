@@ -9,7 +9,7 @@ radius_neighbors(radius = 1.0, ..., metric = "euclidean", algorithm = "auto", p 
 \arguments{
 \item{radius}{Default search radius; must be positive and finite (default 1.0).}
 \item{metric}{Any distance that satisfies the triangle inequality, by name (default "euclidean").}
-\item{algorithm}{'auto' and 'rbc' both search the exact random ball cover (default "auto").}
+\item{algorithm}{'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken (default "auto").}
 \item{p}{Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1 (default 2).}
 \item{device}{Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

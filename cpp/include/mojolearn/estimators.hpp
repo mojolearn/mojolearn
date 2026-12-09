@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 814354938537831618LL;
+inline constexpr std::int64_t schema_hash = 51096743576693855LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -20308,7 +20308,7 @@ public:
         std::optional<Value> radius;
         /// str, default 'euclidean': Any distance that satisfies the triangle inequality, by name.
         std::optional<Value> metric;
-        /// str, default 'auto': 'auto' and 'rbc' both search the exact random ball cover.
+        /// str, default 'auto': 'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken.
         std::optional<Value> algorithm;
         /// float, default 2: Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1.
         std::optional<Value> p;
@@ -38014,6 +38014,12 @@ public:
         return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 82, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"update", &update}});
     }
 
+    /// __setitem__(path, data, path, data): answers, every output by name, in the outputs' order (Outputs: data F32).
+    /// Keywords (by name): path (str, required): The node's path ('' the root, 'a', 'ad', ...).; data (array, required): The node's new coefficients, in the node's shape..
+    Outputs set_item(const Value &path = Value(), const Value &data = Value(), const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 83, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"path", &path}, {"data", &data}});
+    }
+
     /// maxlevel: Depth of the tree (the given maxlevel, or the largest useful one).
     std::int64_t maxlevel() { return integer_attribute("maxlevel"); }
 
@@ -39519,26 +39525,26 @@ public:
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter(X): answers, every output by name, in the outputs' order (Outputs: filtered_state_means F32, filtered_state_covariances F32).
     Outputs filter(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// smooth(X): answers, every output by name, in the outputs' order (Outputs: smoothed_state_means F32, smoothed_state_covariances F32).
     Outputs smooth(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// loglikelihood(X): answers, every output by name, in the outputs' order (Outputs: loglikelihood F32).
     Outputs loglikelihood(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter_information(X, initial_information_vector, initial_information_matrix, initial_information_vector, initial_information_matrix): answers, every output by name, in the outputs' order (Outputs: information_vectors F32, information_matrices F32).
     /// Keywords (by name): initial_information_vector (array or None, default None): The information vector of the state at the first observation, (n_dim_state,).; initial_information_matrix (array or None, default None): Its information matrix; give both or neither (default: made from the initial mean and covariance)..
     Outputs filter_information(const Input &X, const Value &initial_information_vector = Value(), const Value &initial_information_matrix = Value(), const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords, {{"initial_information_vector", &initial_information_vector}, {"initial_information_matrix", &initial_information_matrix}});
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 3, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords, {{"initial_information_vector", &initial_information_vector}, {"initial_information_matrix", &initial_information_matrix}});
     }
 };
 
@@ -39607,13 +39613,13 @@ public:
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter(X): answers, every output by name, in the outputs' order (Outputs: filtered_state_means F32, filtered_state_covariances F32).
     Outputs filter(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// loglikelihood(X): answers, every output by name, in the outputs' order (Outputs: loglikelihood F32).
     Outputs loglikelihood(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 };
 
@@ -39697,13 +39703,13 @@ public:
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// filter(X): answers, every output by name, in the outputs' order (Outputs: filtered_state_means F32, filtered_state_covariances F32).
     Outputs filter(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// loglikelihood(X): answers, every output by name, in the outputs' order (Outputs: loglikelihood F32).
     Outputs loglikelihood(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+        return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, -2}, X, Input(), Input(), keywords);
     }
 };
 

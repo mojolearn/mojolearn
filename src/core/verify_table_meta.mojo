@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_META_LANE_COUNT = 236
+comptime VERIFY_META_LANE_COUNT = 238
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -4897,6 +4897,29 @@ def _lane_235() raises -> VerifyLane:
     return lane^
 
 
+def _lane_236() raises -> VerifyLane:
+    var lane = VerifyLane(String("doors.resample-uint8"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.resample")
+    lane.keys.append(String("n_samples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("arrays"), 4, _shape([Int64(4), Int64(3)]), verify_hex_bytes(String("0102030405060708090a0b0c"))))
+    return lane^
+
+
+def _lane_237() raises -> VerifyLane:
+    var lane = VerifyLane(String("doors.resample-rank3-bool"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("resample.resample")
+    lane.keys.append(String("n_samples"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(5), String("")))
+    lane.keys.append(String("random_state"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
+    lane.arrays.append(VerifyArray(String("arrays"), 4, _shape([Int64(4), Int64(2), Int64(2)]), verify_hex_bytes(String("0102030405060708090a0b0c0d0e0f10"))))
+    lane.arrays.append(VerifyArray(String("arrays"), 16, _shape([Int64(4)]), verify_hex_bytes(String("01000001"))))
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -5382,6 +5405,10 @@ def _lanes_3(at: Int) raises -> VerifyLane:
         return _lane_234()
     if at == 235:
         return _lane_235()
+    if at == 236:
+        return _lane_236()
+    if at == 237:
+        return _lane_237()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the meta table")
 
 
@@ -5393,9 +5420,9 @@ def verify_meta_lane(at: Int) raises -> VerifyLane:
         return _lanes_1(at)
     if at >= 0 and at < 192:
         return _lanes_2(at)
-    if at >= 0 and at < 236:
+    if at >= 0 and at < 238:
         return _lanes_3(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 236 lanes of the meta table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 238 lanes of the meta table")
 
 
 def verify_meta_answer(aa: Int, na: Int) raises:

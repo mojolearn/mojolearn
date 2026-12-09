@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 814354938537831618LL
+#define MOJOLEARN_SCHEMA_HASH 51096743576693855LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -10503,6 +10503,7 @@
  *   get_level          MOJOLEARN_OP_PREDICT query 80 (, *, level=null, *, order="natural", *, decompose=true) -> (data F32, natural_index I64, path TEXT)
  *   __getitem__        MOJOLEARN_OP_PREDICT query 81 (, *, path=null) -> (data F32, path TEXT)
  *   reconstruct        MOJOLEARN_OP_PREDICT query 82 (, *, update=true) -> (data F32)
+ *   __setitem__        MOJOLEARN_OP_PREDICT query 83 (, *, path=null, *, data=null) -> (data F32)
  * WaveletPacket attributes:
  *   maxlevel               MOJOLEARN_BLOCK_SCALARS scalar F64
  *   data                   MOJOLEARN_BLOCK_FAMILY [n,d] F32
@@ -10941,10 +10942,10 @@
  *   n_dim_obs                  number                 call      default null
  *   device                     device                 construct default null
  * KalmanFilter methods:
- *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32[r,s], filtered_state_covariances F32[r,q])
- *   smooth             MOJOLEARN_OP_PREDICT query 1 (X:F32[n,m]) -> (smoothed_state_means F32[r,s], smoothed_state_covariances F32[r,q])
- *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32[b])
- *   filter_information MOJOLEARN_OP_PREDICT query 3 (X:F32[n,m], *, initial_information_vector=null, *, initial_information_matrix=null) -> (information_vectors F32[r,s], information_matrices F32[r,q])
+ *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32, filtered_state_covariances F32)
+ *   smooth             MOJOLEARN_OP_PREDICT query 1 (X:F32[n,m]) -> (smoothed_state_means F32, smoothed_state_covariances F32)
+ *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32)
+ *   filter_information MOJOLEARN_OP_PREDICT query 3 (X:F32[n,m], *, initial_information_vector=null, *, initial_information_matrix=null) -> (information_vectors F32, information_matrices F32)
  * KalmanFilter attributes:
  */
 
@@ -10966,8 +10967,8 @@
  *   square_root                union                  call      default false
  *   device                     device                 construct default null
  * ExtendedKalmanFilter methods:
- *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32[r,s], filtered_state_covariances F32[r,q])
- *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32[b])
+ *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32, filtered_state_covariances F32)
+ *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32)
  * ExtendedKalmanFilter attributes:
  */
 
@@ -10994,8 +10995,8 @@
  *   kappa                      number                 call      default 0.0
  *   device                     device                 construct default null
  * UnscentedKalmanFilter methods:
- *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32[r,s], filtered_state_covariances F32[r,q])
- *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32[b])
+ *   filter             MOJOLEARN_OP_PREDICT query 0 (X:F32[n,m]) -> (filtered_state_means F32, filtered_state_covariances F32)
+ *   loglikelihood      MOJOLEARN_OP_PREDICT query 2 (X:F32[n,m]) -> (loglikelihood F32)
  * UnscentedKalmanFilter attributes:
  */
 

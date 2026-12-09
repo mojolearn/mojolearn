@@ -493,7 +493,7 @@ const _F_resample_bootstrap = _Function("resample.bootstrap", _NO_TYPES; lists =
 const _F_resample_permutation_test = _Function("resample.permutation_test", _NO_TYPES)
 const _F_resample_monte_carlo_integrate = _Function("resample.monte_carlo_integrate", Dict{String,String}("lower" => "list|tuple|array", "upper" => "list|tuple|array"))
 const _F_resample_resample_indices = _Function("resample.resample_indices", _NO_TYPES; positions = String["indices"])
-const _F_resample_resample = _Function("resample.resample", Dict{String,String}("stratify" => "array|None", "sample_weight" => "array|None"); lists = String["arrays"])
+const _F_resample_resample = _Function("resample.resample", Dict{String,String}("stratify" => "array|None", "sample_weight" => "array|None"); lists = String["arrays"], named = String["arrays"])
 const _F_numeric_mode = _Function("numeric_mode", _NO_TYPES)
 const _F_vendor = _Function("vendor", _NO_TYPES)
 const _F_gpu_arch = _Function("gpu_arch", _NO_TYPES)
@@ -1103,8 +1103,8 @@ export shared_neighbors_graph
 
 Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
 
-- `X`: an array (U8/I32/I64/F32).
-- `Y`: an array (U8/I32/I64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -1119,8 +1119,8 @@ export tanimoto_similarity
 
 MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
 
-- `X`: an array (U8/I32/I64/F32).
-- `Y`: an array (U8/I32/I64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
@@ -1135,8 +1135,8 @@ export minmax_similarity
 
 Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
 
-- `X`: an array (U8/I32/I64/F32).
-- `Y`: an array (U8/I32/I64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
 - `metric` (default `"tanimoto"`): 'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
@@ -1152,8 +1152,8 @@ export fingerprint_distances
 
 Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
 
-- `X`: an array (U8/I32/I64/F32).
-- `Y`: an array (U8/I32/I64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
 - `n_neighbors` (default `5`): Neighbors per query, in [1, the rows searched] (one fewer without Y).
 - `metric` (default `"tanimoto"`): 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive.
 - `return_distance` (default `true`): Return the distances as well as the indices.
@@ -1171,8 +1171,8 @@ export fingerprint_kneighbors
 
 Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
 
-- `X`: an array (U8/I32/I64/F32).
-- `Y`: an array (U8/I32/I64/F32), optional.
+- `X`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+- `Y`: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
 - `radius` (default `0.3`): Largest distance kept (float() of the value); negative or NaN refused.
 - `metric` (default `"tanimoto"`): 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -9386,7 +9386,7 @@ resample_indices(; n, n_samples = Mojolearn._UNSET, replace = Mojolearn._UNSET, 
 
 Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
 
-- `arrays`: a list of arrays (F32/F64/I32/I64), optional.
+- `arrays`: a list of arrays (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), optional.
 - `replace` (default `true`): Draw with replacement (Python's truthiness).
 - `n_samples` (default `nothing`): Number of rows to draw; None means the array's length.
 - `random_state` (default `0`): Seed.

@@ -1790,7 +1790,7 @@ pub struct TanimotoSimilarity<'a> {
 }
 
 impl<'a> TanimotoSimilarity<'a> {
-    /// the array `Y` (U8/I32/I64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -1841,7 +1841,7 @@ pub struct MinmaxSimilarity<'a> {
 }
 
 impl<'a> MinmaxSimilarity<'a> {
-    /// the array `Y` (U8/I32/I64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -1892,7 +1892,7 @@ pub struct FingerprintDistances<'a> {
 }
 
 impl<'a> FingerprintDistances<'a> {
-    /// the array `Y` (U8/I32/I64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -1950,7 +1950,7 @@ pub struct FingerprintKneighbors<'a> {
 }
 
 impl<'a> FingerprintKneighbors<'a> {
-    /// the array `Y` (U8/I32/I64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -2022,7 +2022,7 @@ pub struct FingerprintRadiusNeighborsGraph<'a> {
 }
 
 impl<'a> FingerprintRadiusNeighborsGraph<'a> {
-    /// the array `Y` (U8/I32/I64/F32).
+    /// the array `Y` (U8/I8/I16/U16/I32/U32/I64/U64/F32).
     pub fn y(mut self, y: impl Into<ArrayRef<'a>>) -> Self {
         let call = &mut self.call;
         call.array(c"Y", y.into());
@@ -31395,10 +31395,10 @@ pub mod resample {
     }
 
     impl<'a> Resample<'a> {
-        /// the arrays `arrays` (F32/F64/I32/I64), in order.
-        pub fn arrays(mut self, arrays: impl IntoIterator<Item = ArrayRef<'a>>) -> Self {
+        /// the named arrays `arrays` (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), one per item.
+        pub fn arrays(mut self, arrays: impl IntoIterator<Item = (&'a str, ArrayRef<'a>)>) -> Self {
             let call = &mut self.call;
-            for array in arrays { call.array(c"arrays", array); }
+            for (item, array) in arrays { call.array_named("arrays", item, array); }
             self
         }
 

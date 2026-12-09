@@ -2,8 +2,8 @@ function varargout = fingerprint_kneighbors(varargin)
 %FINGERPRINT_KNEIGHBORS  Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
 %   [distances, indices] = mojolearn.fingerprint_kneighbors(X, Y, n_neighbors, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (U8/I32/I64/F32).
-%     Y: an array (U8/I32/I64/F32), optional.
+%     X: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+%     Y: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
 %     n_neighbors: Neighbors per query, in [1, the rows searched] (one fewer without Y) (int, default 5).
 %     metric: 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive (str, default "tanimoto").
 %     return_distance: Return the distances as well as the indices (bool|int|float|str|None, default true).

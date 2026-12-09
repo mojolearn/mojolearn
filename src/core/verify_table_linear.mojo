@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_LINEAR_LANE_COUNT = 188
+comptime VERIFY_LINEAR_LANE_COUNT = 189
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -2569,6 +2569,19 @@ def _lane_183() raises -> VerifyLane:
 
 
 def _lane_184() raises -> VerifyLane:
+    var lane = VerifyLane(String("doors.scaler-partial-fit-flags"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("StandardScaler")
+    lane.fit_partial = True
+    lane.expect_refusal = String("with_mean / with_std changed since the first batch")
+    lane.set_keys.append(String("with_mean"))
+    lane.set_values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.set_after_fit = True
+    return lane^
+
+
+def _lane_185() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.ridgecv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -2585,7 +2598,7 @@ def _lane_184() raises -> VerifyLane:
     return lane^
 
 
-def _lane_185() raises -> VerifyLane:
+def _lane_186() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.lassocv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -2606,7 +2619,7 @@ def _lane_185() raises -> VerifyLane:
     return lane^
 
 
-def _lane_186() raises -> VerifyLane:
+def _lane_187() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.logisticcv-splitter"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -2623,7 +2636,7 @@ def _lane_186() raises -> VerifyLane:
     return lane^
 
 
-def _lane_187() raises -> VerifyLane:
+def _lane_188() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.doors.ridgecv-int-weighted"), VERIFY_KIND_ESTIMATOR, String(""), False)
     lane.fixture = 0
     lane.fit_form = 0
@@ -3020,6 +3033,8 @@ def _lanes_2(at: Int) raises -> VerifyLane:
         return _lane_186()
     if at == 187:
         return _lane_187()
+    if at == 188:
+        return _lane_188()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the linear table")
 
 
@@ -3029,9 +3044,9 @@ def verify_linear_lane(at: Int) raises -> VerifyLane:
         return _lanes_0(at)
     if at >= 0 and at < 128:
         return _lanes_1(at)
-    if at >= 0 and at < 188:
+    if at >= 0 and at < 189:
         return _lanes_2(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 188 lanes of the linear table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 189 lanes of the linear table")
 
 
 def verify_linear_answer(aa: Int, na: Int) raises:

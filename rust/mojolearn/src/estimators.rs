@@ -210,7 +210,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 814354938537831618;
+pub const SCHEMA_HASH: i64 = 51096743576693855;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -48889,7 +48889,7 @@ impl RadiusNeighborsBuilder {
         self
     }
 
-    /// 'auto' and 'rbc' both search the exact random ball cover. Python default: `'auto'`.
+    /// 'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken. Python default: `'auto'`.
     pub fn algorithm(mut self, value: &str) -> Self {
         self.params.put_static(c"algorithm", Value::Text(value.to_owned()));
         self
@@ -85157,6 +85157,7 @@ static M_WAVELETPACKET__FIT: MethodCell = MethodCell::new(c"WaveletPacket", c"fi
 static M_WAVELETPACKET__GET_LEVEL: MethodCell = MethodCell::new(c"WaveletPacket", c"get_level");
 static M_WAVELETPACKET____GETITEM__: MethodCell = MethodCell::new(c"WaveletPacket", c"__getitem__");
 static M_WAVELETPACKET__RECONSTRUCT: MethodCell = MethodCell::new(c"WaveletPacket", c"reconstruct");
+static M_WAVELETPACKET____SETITEM__: MethodCell = MethodCell::new(c"WaveletPacket", c"__setitem__");
 
 impl WaveletPacket {
     /// A builder with every parameter at the Python class's default.
@@ -85200,6 +85201,22 @@ impl WaveletPacket {
     /// - `update` (bool, default `True`): Replace the tree's data with the reconstruction.
     pub fn reconstruct_with<'a>(&self, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_WAVELETPACKET__RECONSTRUCT.get()?, View::none(), None, Some(options))
+    }
+
+    /// `__setitem__` of the Python class: no input -> its named outputs ([`Outputs`]: `data`). `path`, `data` by name in [`Options`].
+    pub fn set_item(&self) -> Result<Outputs> {
+        self.inner.call_result(M_WAVELETPACKET____SETITEM__.get()?, View::none(), None, None)
+    }
+
+    /// `__setitem__` of the Python class: no input -> its named outputs ([`Outputs`]: `data`). `path`, `data` by name in [`Options`].
+    ///
+    /// With [`Options`]: the method's keywords, `path` by name, `data` by name.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `path` (str, default `None`): The node's path ('' the root, 'a', 'ad', ...).
+    /// - `data` (array, default `None`): The node's new coefficients, in the node's shape.
+    pub fn set_item_with<'a>(&self, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_WAVELETPACKET____SETITEM__.get()?, View::none(), None, Some(options))
     }
 
     /// Depth of the tree (the given maxlevel, or the largest useful one) (`scalar`, I64).

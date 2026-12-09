@@ -8,7 +8,7 @@ classdef RadiusNeighbors < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     radius: Default search radius; must be positive and finite (float, default 1.0).
 %     metric: Any distance that satisfies the triangle inequality, by name (str, default "euclidean").
-%     algorithm: 'auto' and 'rbc' both search the exact random ball cover (str, default "auto").
+%     algorithm: 'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken (str, default "auto").
 %     p: Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1 (float, default 2).
 %     device: Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation (str|None, default null). Kernels exist for: cpu, gpu; the loaded library runs one column (mojolearn.Model.column()).
 %   Methods: radius_neighbors

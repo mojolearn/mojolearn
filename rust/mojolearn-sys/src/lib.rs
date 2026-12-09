@@ -119,7 +119,9 @@ pub const MOJOLEARN_DTYPE_NONE: i64 = 14;
 /// `#define MOJOLEARN_DTYPE_DATETIME_NS` of the header.
 pub const MOJOLEARN_DTYPE_DATETIME_NS: i64 = 15;
 /// ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
-/// array in place during the call (an optimizer step's parameters); it must then be float32, row-major.
+/// array in place during the call (an optimizer step's parameters); it must then be float32, row-major. Or-ed into
+/// the x_dtype of mojolearn_member_call / _call_named (lane doors-data P9): X is writable, for a scaler's copy=False
+/// (mojolearn_member_call's note); every other X is const.
 pub const MOJOLEARN_ARRAY_INOUT: i64 = 512;
 /// or-ed into x_dtype / an array dtype word: the pointer is a mojolearn_sparse (core/member_csr_input.mojo
 /// MEMBER_LAYOUT_SPARSE)
@@ -852,6 +854,10 @@ pub const MOJOLEARN_FUNCTION_DTYPE_C128: i64 = 4096;
 /// float16 (MOJOLEARN_DTYPE_F16 6; 1 << 13, never 1 << 6, which is LABELS): core/function_call.mojo FUNCTION_DTYPE_F16
 /// (lane AUDIT-W2-CAPI: the core declared it, the header did not)
 pub const MOJOLEARN_FUNCTION_DTYPE_F16: i64 = 8192;
+/// bool (MOJOLEARN_DTYPE_BOOL 16, one byte 0 / 1; 1 << 17) taken as given by an array that lists it (resample's frame
+/// columns: a bool column's resampled rows come back bool, lane doors-data P6): core/function_call.mojo
+/// FUNCTION_DTYPE_BOOL
+pub const MOJOLEARN_FUNCTION_DTYPE_BOOL: i64 = 131072;
 /// The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
 /// answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2. ABI 11: an array of ANY rank 0 .. 8 (numpy.fft's `a`; its rank and
 /// extents are read by the entry) answers MOJOLEARN_FUNCTION_RANK_ANY; one of rank 2 or 3 MOJOLEARN_FUNCTION_RANK_2_OR_3.
@@ -862,6 +868,9 @@ pub const MOJOLEARN_FUNCTION_RANK_1_OR_2: i64 = 12;
 pub const MOJOLEARN_FUNCTION_RANK_ANY: i64 = 13;
 /// `#define MOJOLEARN_FUNCTION_RANK_2_OR_3` of the header.
 pub const MOJOLEARN_FUNCTION_RANK_2_OR_3: i64 = 14;
+/// An array of rank 1 .. 8 whose first axis is the rows the call binds ("[n,...]": resample's arrays, lane doors-data
+/// P6) answers MOJOLEARN_FUNCTION_RANK_LEAD; its later extents are its own.
+pub const MOJOLEARN_FUNCTION_RANK_LEAD: i64 = 15;
 /// mojolearn_function_outputs writes, per visible output, its rank, its dtype and MOJOLEARN_FUNCTION_RANK_MAX extents
 /// (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words).
 pub const MOJOLEARN_FUNCTION_SIZE_WORDS: i64 = 10;
@@ -994,7 +1003,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 814354938537831618;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 51096743576693855;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6604,7 +6613,12 @@ extern "C" {
     /// its fit (the CALL stage) is refused here with that text, as Python's first predict / transform refuses it; a method
     /// the C path does not serve yet (its manifest "c_pending" words) is refused here in those words. x is never written
     /// (const): an in-place transform (StandardScaler(copy=False)) is the caller passing its own X buffer as dst, of the
-    /// same dtype, layout and shape (ABI 8).
+    /// same dtype, layout and shape (ABI 8). THE ONE EXCEPTION, which the caller asks for (lane doors-data P9): x_dtype
+    /// or-ed with MOJOLEARN_ARRAY_INOUT says X is WRITABLE (here and in mojolearn_member_call_named); a StandardScaler or
+    /// MinMaxScaler transform / inverse_transform whose copy is False (the call's keyword, else the constructor's) then
+    /// also writes its result into X when X is a dense row-major float32 host matrix of the output's shape that the core
+    /// read in place (any other X: a copy, as numpy's copy=False; not written). The bit is taken out of x_dtype before X
+    /// is read; without it X is never written by any operation.
     pub fn mojolearn_member_call(family: i64, state: i64, op: i64, x: *const c_void, rows: i64, cols: i64, x_dtype: i64, y: *const c_void, y_rows: i64, y_cols: i64, y_dtype: i64, weights: *const c_void, weights_len: i64, weights_dtype: i64, dst: *mut c_void, dst_rows: i64, dst_cols: i64, dst_dtype: i64, flags: i64, value: *mut f64) -> i64;
     /// `mojolearn_member_outputs` of the header.
     pub fn mojolearn_member_outputs(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, out_rows: *mut i64, out_cols: *mut i64, out_dtype: *mut i64) -> i64;

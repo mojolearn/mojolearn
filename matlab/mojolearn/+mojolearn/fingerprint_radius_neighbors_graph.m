@@ -2,8 +2,8 @@ function varargout = fingerprint_radius_neighbors_graph(varargin)
 %FINGERPRINT_RADIUS_NEIGHBORS_GRAPH  Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
 %   [graph] = mojolearn.fingerprint_radius_neighbors_graph(X, Y, radius, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (U8/I32/I64/F32).
-%     Y: an array (U8/I32/I64/F32), optional.
+%     X: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+%     Y: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
 %     radius: Largest distance kept (float() of the value); negative or NaN refused (float|int|bool|str, default 0.3).
 %     metric: 'tanimoto' (or 'jaccard') or 'minmax', case-insensitive (str, default "tanimoto").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).

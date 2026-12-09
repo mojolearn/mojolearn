@@ -280,6 +280,7 @@
 #   pharmacometrics.simulate.term_shapes: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_shapes from R
 #   pharmacometrics.simulate.term_indices: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_indices from R
 #   pharmacometrics.simulate.term_values: LEFT: a C-only part of terms: R passes terms whole and the core reads no separate term_values from R
+#   resample.resample.arrays: LEFT: BF16: R has no bfloat16 type; the other dtypes of arrays are passed
 #   array_reduce.a: LEFT: BF16: R has no bfloat16 type; the other dtypes of a are passed
 # LEFT: IVFPQIndex.search: Python's positional keywords (filter) are given by name in R
 # LEFT: IVFSQIndex.search: Python's positional keywords (filter) are given by name in R
@@ -636,6 +637,7 @@
 # LEFT: Pelt.fit_predict: Python's positional keywords (pen) are given by name in R
 # LEFT: WaveletPacket.get_level: Python's positional keywords (level, order, decompose) are given by name in R
 # LEFT: WaveletPacket.reconstruct: Python's positional keywords (update) are given by name in R
+# LEFT: WaveletPacket.__setitem__: Python's positional keywords (path, data) are given by name in R
 # LEFT: DiffusionMap.pseudotime: Python's positional keywords (root) are given by name in R
 # LEFT: KFold.split: Python's positional keywords (groups) are given by name in R
 # LEFT: KFold.get_n_splits: Python's positional keywords (groups) are given by name in R
@@ -739,7 +741,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "814354938537831618"
+.ml_schema_hash <- "51096743576693855"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -2633,7 +2635,7 @@
     model_file = FALSE),
   WaveletPacket = list(r_class = "mojolearn_wavelet_packet", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SIGNAL",
     values = c(wavelet = "str", mode = "str", maxlevel = "int|None", axis = "int", device = "str|None"),
-    methods = list(fit = list(output = "self", shape = NULL), get_level = list(output = "result", shape = NULL, params = c(level = "int", order = "str", decompose = "bool"), query = 80L, call = "result", outputs = c("data", "natural_index", "path")), "__getitem__" = list(output = "result", shape = NULL, params = c(path = "str"), query = 81L, call = "result", outputs = c("data", "path")), reconstruct = list(output = "result", shape = NULL, params = c(update = "bool"), query = 82L, call = "result")),
+    methods = list(fit = list(output = "self", shape = NULL), get_level = list(output = "result", shape = NULL, params = c(level = "int", order = "str", decompose = "bool"), query = 80L, call = "result", outputs = c("data", "natural_index", "path")), "__getitem__" = list(output = "result", shape = NULL, params = c(path = "str"), query = 81L, call = "result", outputs = c("data", "path")), reconstruct = list(output = "result", shape = NULL, params = c(update = "bool"), query = 82L, call = "result"), "__setitem__" = list(output = "result", shape = NULL, params = c(path = "str", data = "array"), query = 83L, call = "result")),
     attributes = c("maxlevel", "data", "_coeffs"),
     model_file = FALSE),
   SpectralClustering = list(r_class = "mojolearn_spectral_clustering", role = "clusterer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPECTRAL",
@@ -2771,17 +2773,17 @@
     model_file = FALSE),
   KalmanFilter = list(r_class = "mojolearn_kalman_filter", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE",
     values = c(transition_matrices = "array|None", observation_matrices = "array|None", transition_covariance = "array|None", observation_covariance = "array|None", transition_offsets = "array|None", observation_offsets = "array|None", initial_state_mean = "array|None", initial_state_covariance = "array|None", random_state = "int|None", em_vars = "list|str|None", n_dim_state = "int|None", n_dim_obs = "int|None", device = "str|None"),
-    methods = list(filter = list(output = "result", shape = "[r,s]", query = 0L, call = "result", outputs = c("filtered_state_means", "filtered_state_covariances")), smooth = list(output = "result", shape = "[r,s]", query = 1L, call = "result", outputs = c("smoothed_state_means", "smoothed_state_covariances")), loglikelihood = list(output = "result", shape = "[b]", query = 2L, call = "result"), filter_information = list(output = "result", shape = "[r,s]", params = c(initial_information_vector = "array|None", initial_information_matrix = "array|None"), query = 3L, call = "result", outputs = c("information_vectors", "information_matrices"))),
+    methods = list(filter = list(output = "result", shape = NULL, query = 0L, call = "result", outputs = c("filtered_state_means", "filtered_state_covariances")), smooth = list(output = "result", shape = NULL, query = 1L, call = "result", outputs = c("smoothed_state_means", "smoothed_state_covariances")), loglikelihood = list(output = "result", shape = NULL, query = 2L, call = "result"), filter_information = list(output = "result", shape = NULL, params = c(initial_information_vector = "array|None", initial_information_matrix = "array|None"), query = 3L, call = "result", outputs = c("information_vectors", "information_matrices"))),
     attributes = c(),
     model_file = FALSE),
   ExtendedKalmanFilter = list(r_class = "mojolearn_extended_kalman_filter", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE",
     values = c(transition_model = "str", observation_model = "str", dt = "float", sensor_position = "tuple|None", transition_covariance = "array|None", observation_covariance = "array|None", initial_state_mean = "array|None", initial_state_covariance = "array|None", square_root = "bool", device = "str|None"),
-    methods = list(filter = list(output = "result", shape = "[r,s]", query = 0L, call = "result", outputs = c("filtered_state_means", "filtered_state_covariances")), loglikelihood = list(output = "result", shape = "[b]", query = 2L, call = "result")),
+    methods = list(filter = list(output = "result", shape = NULL, query = 0L, call = "result", outputs = c("filtered_state_means", "filtered_state_covariances")), loglikelihood = list(output = "result", shape = NULL, query = 2L, call = "result")),
     attributes = c(),
     model_file = FALSE),
   UnscentedKalmanFilter = list(r_class = "mojolearn_unscented_kalman_filter", role = "spec", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE",
     values = c(transition_model = "str", observation_model = "str", dt = "float", sensor_position = "tuple|None", transition_covariance = "array|None", observation_covariance = "array|None", initial_state_mean = "array|None", initial_state_covariance = "array|None", square_root = "bool", alpha = "float", beta = "float", kappa = "float", transition_functions = "None", observation_functions = "None", device = "str|None"),
-    methods = list(filter = list(output = "result", shape = "[r,s]", query = 0L, call = "result", outputs = c("filtered_state_means", "filtered_state_covariances")), loglikelihood = list(output = "result", shape = "[b]", query = 2L, call = "result")),
+    methods = list(filter = list(output = "result", shape = NULL, query = 0L, call = "result", outputs = c("filtered_state_means", "filtered_state_covariances")), loglikelihood = list(output = "result", shape = NULL, query = 2L, call = "result")),
     attributes = c(),
     model_file = FALSE),
   UnobservedComponents = list(r_class = "mojolearn_unobserved_components", role = "forecaster", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "STATESPACE", result_r_class = "mojolearn_unobserved_components_results",
@@ -6322,7 +6324,7 @@ k_neighbors_regressor <- function(n_neighbors = 5, query_tile = 0, ..., weights 
 #'
 #' @param radius Default search radius; must be positive and finite. (default 1.0)
 #' @param metric Any distance that satisfies the triangle inequality, by name. (default "euclidean")
-#' @param algorithm 'auto' and 'rbc' both search the exact random ball cover. (default "auto")
+#' @param algorithm 'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken. (default "auto")
 #' @param p Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1. (default 2)
 #' @param device Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Kernels exist for: cpu, gpu; this package runs on the column of the core library it was installed against (mojolearn_column()). (default NULL)
 #' @param ... nothing positional: the parameters after it are given by name (Python's keyword-only ones); a misspelled name is refused by the core in Python's words.
@@ -12633,6 +12635,11 @@ reconstruct <- function(model, ...) UseMethod("reconstruct")
 
 reconstruct.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reconstruct", ...)
 
+#' set_item of a model (the Python method `__setitem__`) Its core name is `__setitem__`.
+set_item <- function(model, ...) UseMethod("set_item")
+
+set_item.mojolearn_model <- function(model, ...) .ml_apply_any(model, "__setitem__", ...)
+
 #' pseudotime of a model (the Python method `pseudotime`)
 pseudotime <- function(model, ...) UseMethod("pseudotime")
 
@@ -13277,7 +13284,7 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "resample.permutation_test" = list(arrays = c("x", "y"), values = c(statistic = "str|int", n_resamples = "int", alternative = "str|int", random_state = "int", r_first = "int", numeric_mode = "str|None", permutation_type = "str", device = "str|None"), outputs = c(statistic = "scalar", null_distribution = "array", pvalue = "scalar", count_less = "scalar", count_greater = "scalar"), result_class = list(r_class = "mojolearn_permutation_test_result", parts = list())),
   "resample.monte_carlo_integrate" = list(arrays = c(), values = c(integrand = "str|int", lower = "list|tuple|array", upper = "list|tuple|array", n_samples = "int", random_state = "int", i_first = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(integral = "scalar", mean = "scalar", volume = "scalar", closed_form = "scalar"), result_class = list(r_class = "mojolearn_monte_carlo_result", parts = list())),
   "resample.resample_indices" = list(arrays = c(), values = c(n = "int", n_samples = "int|None", replace = "bool", random_state = "int", numeric_mode = "str|None", device = "str|None"), outputs = c(indices = "array"), positions = c("indices")),
-  "resample.resample" = list(arrays = c("arrays"), values = c(replace = "bool", n_samples = "int|None", random_state = "int", stratify = "array|None", sample_weight = "array|None", numeric_mode = "str|None", device = "str|None"), outputs = c(resampled = "data"), lists = c("arrays")),
+  "resample.resample" = list(arrays = c("arrays"), values = c(replace = "bool", n_samples = "int|None", random_state = "int", stratify = "array|None", sample_weight = "array|None", numeric_mode = "str|None", device = "str|None"), outputs = c(resampled = "data"), lists = c("arrays"), named = c("arrays")),
   "numeric_mode" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "vendor" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "gpu_arch" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),

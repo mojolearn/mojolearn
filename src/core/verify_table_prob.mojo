@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_PROB_LANE_COUNT = 69
+comptime VERIFY_PROB_LANE_COUNT = 71
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -1134,6 +1134,50 @@ def _lane_68() raises -> VerifyLane:
     return lane^
 
 
+def _lane_69() raises -> VerifyLane:
+    var lane = VerifyLane(String("doors.labels-uint8"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("GaussianNB")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("fit"))
+    call_0.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_0.arrays.append(VerifyArray(String("y"), 4, _shape([Int64(12)]), verify_hex_bytes(String("030709030709030709030709"))))
+    call_0.tamper = True
+    lane.calls.append(call_0^)
+    var call_1 = VerifyCall(String("predict"))
+    call_1.arrays.append(VerifyArray(String("X"), 0, _shape([Int64(12), Int64(3)]), verify_hex_bytes(String("000080be000000000000803e000000000000803e000080be0000803e000080be00000000000080be000000000000803e000000000000803e000080be0000803e000080be0000000000001c410000204100002441000020410000244100001c410000244100001c410000204100001c410000204100002441000020410000244100001c410000244100001c4100002041"))))
+    call_1.digest = True
+    lane.calls.append(call_1^)
+    lane.digest_call = 1
+    return lane^
+
+
+def _lane_70() raises -> VerifyLane:
+    var lane = VerifyLane(String("doors.gp-tanimoto-uint8-words"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    var make_0 = VerifyMake(String("TanimotoKernel"))
+    make_0.keys.append(String("variance"))
+    make_0.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    lane.makes.append(make_0^)
+    var make_1 = VerifyMake(String("GaussianProcessRegressor"))
+    make_1.refs.append(VerifyRef(String("kernel"), False, _ints([0]), List[String]()))
+    make_1.fit = True
+    make_1.fit_arrays.append(VerifyArray(String("X"), 4, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("0b4000030b410721ff010c42"))))
+    make_1.fit_arrays.append(VerifyArray(String("y"), 0, _shape([Int64(6)]), verify_hex_bytes(String("0000003f0000c03f0000803e000000400000803f0000403f"))))
+    lane.makes.append(make_1^)
+    lane.estimator = String("GaussianProcessRegressor")
+    lane.fit_method = String("")
+    var call_0 = VerifyCall(String("predict"))
+    call_0.on = 1
+    call_0.arrays.append(VerifyArray(String("X"), 4, _shape([Int64(3), Int64(2)]), verify_hex_bytes(String("0b410001c803"))))
+    call_0.digest = True
+    lane.calls.append(call_0^)
+    lane.digest_call = 0
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -1277,6 +1321,10 @@ def _lanes_1(at: Int) raises -> VerifyLane:
         return _lane_67()
     if at == 68:
         return _lane_68()
+    if at == 69:
+        return _lane_69()
+    if at == 70:
+        return _lane_70()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the prob table")
 
 
@@ -1284,9 +1332,9 @@ def verify_prob_lane(at: Int) raises -> VerifyLane:
     """Lane `at` of this table with its inputs (its reference is the front's), built fresh (its own lists)."""
     if at >= 0 and at < 64:
         return _lanes_0(at)
-    if at >= 0 and at < 69:
+    if at >= 0 and at < 71:
         return _lanes_1(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 69 lanes of the prob table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 71 lanes of the prob table")
 
 
 def verify_prob_answer(aa: Int, na: Int) raises:

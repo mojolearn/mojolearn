@@ -7,8 +7,8 @@
 tanimoto_similarity(X, Y = NULL, ..., numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{X}{an array (U8/I32/I64/F32).}
-\item{Y}{an array (U8/I32/I64/F32).}
+\item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).}
+\item{Y}{an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).}
 \item{numeric_mode}{Numeric mode of this call: None or this library's own (default NULL).}
 \item{device}{Where the computation runs: None uses this library's column (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}

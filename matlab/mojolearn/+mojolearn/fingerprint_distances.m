@@ -2,8 +2,8 @@ function varargout = fingerprint_distances(varargin)
 %FINGERPRINT_DISTANCES  Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
 %   [distances] = mojolearn.fingerprint_distances(X, Y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
-%     X: an array (U8/I32/I64/F32).
-%     Y: an array (U8/I32/I64/F32), optional.
+%     X: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).
+%     Y: an array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional.
 %     metric: 'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive (str, default "tanimoto").
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's column (str|None, default null).

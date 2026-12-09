@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 561
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 814354938537831618LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 51096743576693855LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -1720,8 +1720,8 @@
 #define MOJOLEARN_FN_TANIMOTO_SIMILARITY "tanimoto_similarity"
 /* tanimoto_similarity: Tanimoto (Jaccard) similarity of bit-packed fingerprints (RDKit TanimotoSimilarity).
  *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          U8/I32/I64/F32 [n,w]
- *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   array  X                    x          U8/I8/I16/U16/I32/U32/I64/U64/F32 [n,w]
+ *   array  Y                    y          U8/I8/I16/U16/I32/U32/I64/U64/F32 [m,v] (optional)
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output similarity           data   F32 [n,m]
@@ -1730,8 +1730,8 @@
 #define MOJOLEARN_FN_MINMAX_SIMILARITY "minmax_similarity"
 /* minmax_similarity: MinMax (generalised Tanimoto) similarity of count fingerprints: sum(min) / sum(max).
  *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          U8/I32/I64/F32 [n,w]
- *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   array  X                    x          U8/I8/I16/U16/I32/U32/I64/U64/F32 [n,w]
+ *   array  Y                    y          U8/I8/I16/U16/I32/U32/I64/U64/F32 [m,v] (optional)
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
  *   output similarity           data   F32 [n,m]
@@ -1740,8 +1740,8 @@
 #define MOJOLEARN_FN_FINGERPRINT_DISTANCES "fingerprint_distances"
 /* fingerprint_distances: Pairwise fingerprint distances: one minus the Tanimoto or MinMax index.
  *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          U8/I32/I64/F32 [n,w]
- *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   array  X                    x          U8/I8/I16/U16/I32/U32/I64/U64/F32 [n,w]
+ *   array  Y                    y          U8/I8/I16/U16/I32/U32/I64/U64/F32 [m,v] (optional)
  *   value  metric               enum                   construct default "tanimoto"
  *   value  numeric_mode         mode                   construct default null
  *   value  device               device                 construct default null
@@ -1751,8 +1751,8 @@
 #define MOJOLEARN_FN_FINGERPRINT_KNEIGHBORS "fingerprint_kneighbors"
 /* fingerprint_kneighbors: Nearest fingerprints by Tanimoto or MinMax distance (NearestNeighbors.kneighbors semantics).
  *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          U8/I32/I64/F32 [n,w]
- *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   array  X                    x          U8/I8/I16/U16/I32/U32/I64/U64/F32 [n,w]
+ *   array  Y                    y          U8/I8/I16/U16/I32/U32/I64/U64/F32 [m,v] (optional)
  *   value  metric               enum                   construct default "tanimoto"
  *   value  n_neighbors          number                 construct default 5
  *   value  return_distance      truthy                 construct default true
@@ -1765,8 +1765,8 @@
 #define MOJOLEARN_FN_FINGERPRINT_RADIUS_NEIGHBORS_GRAPH "fingerprint_radius_neighbors_graph"
 /* fingerprint_radius_neighbors_graph: Fingerprints within a Tanimoto or MinMax distance, as a CSR graph (radius_neighbors_graph semantics).
  *   devices cpu, gpu, modes identical, fast
- *   array  X                    x          U8/I32/I64/F32 [n,w]
- *   array  Y                    y          U8/I32/I64/F32 [m,v] (optional)
+ *   array  X                    x          U8/I8/I16/U16/I32/U32/I64/U64/F32 [n,w]
+ *   array  Y                    y          U8/I8/I16/U16/I32/U32/I64/U64/F32 [m,v] (optional)
  *   value  radius               number                 construct default 0.3
  *   value  metric               enum                   construct default "tanimoto"
  *   value  numeric_mode         mode                   construct default null
@@ -6127,7 +6127,7 @@
 #define MOJOLEARN_FN_RESAMPLE_RESAMPLE "resample.resample"
 /* resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
  *   devices cpu, gpu, modes identical, fast
- *   array  arrays               data       F32/F64/I32/I64 [n] or [n,c] (optional)
+ *   array  arrays               data       F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL [n,...] (optional)
  *   value  replace              truthy                 fit_data  default true
  *   value  n_samples            number                 fit_data  default null
  *   value  random_state         number                 fit_data  default 0

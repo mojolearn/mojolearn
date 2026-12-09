@@ -3452,7 +3452,7 @@ def shared_neighbors_graph(knn, prune_snn=_FD_F_shared_neighbors_graph[0], numer
     """
     return _function_call(_F_shared_neighbors_graph, (('knn', knn),), (('prune_snn', prune_snn, _FD_F_shared_neighbors_graph[0]), ('numeric_mode', numeric_mode, _FD_F_shared_neighbors_graph[1]), ('device', device, _FD_F_shared_neighbors_graph[2])))
 
-_F_tanimoto_similarity = _Function('tanimoto_similarity', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')})
+_F_tanimoto_similarity = _Function('tanimoto_similarity', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')})
 _FD_F_tanimoto_similarity = (None, None)
 
 
@@ -3461,8 +3461,8 @@ def tanimoto_similarity(X, Y=None, *, numeric_mode=_FD_F_tanimoto_similarity[0],
 
     Parameters
     ----------
-    X : array (U8/I32/I64/F32)
-    Y : array (U8/I32/I64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -3474,7 +3474,7 @@ def tanimoto_similarity(X, Y=None, *, numeric_mode=_FD_F_tanimoto_similarity[0],
     """
     return _function_call(_F_tanimoto_similarity, (('X', X), ('Y', Y)), (('numeric_mode', numeric_mode, _FD_F_tanimoto_similarity[0]), ('device', device, _FD_F_tanimoto_similarity[1])))
 
-_F_minmax_similarity = _Function('minmax_similarity', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')})
+_F_minmax_similarity = _Function('minmax_similarity', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')})
 _FD_F_minmax_similarity = (None, None)
 
 
@@ -3483,8 +3483,8 @@ def minmax_similarity(X, Y=None, *, numeric_mode=_FD_F_minmax_similarity[0], dev
 
     Parameters
     ----------
-    X : array (U8/I32/I64/F32)
-    Y : array (U8/I32/I64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
     numeric_mode : str or None, default=None
         Numeric mode of this call: None or this library's own.
     device : str or None, default=None
@@ -3496,7 +3496,7 @@ def minmax_similarity(X, Y=None, *, numeric_mode=_FD_F_minmax_similarity[0], dev
     """
     return _function_call(_F_minmax_similarity, (('X', X), ('Y', Y)), (('numeric_mode', numeric_mode, _FD_F_minmax_similarity[0]), ('device', device, _FD_F_minmax_similarity[1])))
 
-_F_fingerprint_distances = _Function('fingerprint_distances', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')})
+_F_fingerprint_distances = _Function('fingerprint_distances', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')})
 _FD_F_fingerprint_distances = ('tanimoto', None, None)
 
 
@@ -3505,8 +3505,8 @@ def fingerprint_distances(X, Y=None, *, metric=_FD_F_fingerprint_distances[0], n
 
     Parameters
     ----------
-    X : array (U8/I32/I64/F32)
-    Y : array (U8/I32/I64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
     metric : str, default='tanimoto'
         'tanimoto' (or its name 'jaccard') or 'minmax', case-insensitive.
     numeric_mode : str or None, default=None
@@ -3520,7 +3520,7 @@ def fingerprint_distances(X, Y=None, *, metric=_FD_F_fingerprint_distances[0], n
     """
     return _function_call(_F_fingerprint_distances, (('X', X), ('Y', Y)), (('metric', metric, _FD_F_fingerprint_distances[0]), ('numeric_mode', numeric_mode, _FD_F_fingerprint_distances[1]), ('device', device, _FD_F_fingerprint_distances[2])))
 
-_F_fingerprint_kneighbors = _Function('fingerprint_kneighbors', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')})
+_F_fingerprint_kneighbors = _Function('fingerprint_kneighbors', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')})
 _FD_F_fingerprint_kneighbors = (5, 'tanimoto', True, None, None)
 
 
@@ -3529,8 +3529,8 @@ def fingerprint_kneighbors(X, Y=None, n_neighbors=_FD_F_fingerprint_kneighbors[0
 
     Parameters
     ----------
-    X : array (U8/I32/I64/F32)
-    Y : array (U8/I32/I64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
     n_neighbors : int, default=5
         Neighbors per query, in [1, the rows searched] (one fewer without Y).
     metric : str, default='tanimoto'
@@ -3548,7 +3548,7 @@ def fingerprint_kneighbors(X, Y=None, n_neighbors=_FD_F_fingerprint_kneighbors[0
     """
     return _function_call(_F_fingerprint_kneighbors, (('X', X), ('Y', Y)), (('n_neighbors', n_neighbors, _FD_F_fingerprint_kneighbors[0]), ('metric', metric, _FD_F_fingerprint_kneighbors[1]), ('return_distance', return_distance, _FD_F_fingerprint_kneighbors[2]), ('numeric_mode', numeric_mode, _FD_F_fingerprint_kneighbors[3]), ('device', device, _FD_F_fingerprint_kneighbors[4])))
 
-_F_fingerprint_radius_neighbors_graph = _Function('fingerprint_radius_neighbors_graph', {}, dtypes={'X': ('U8', 'I32', 'I64', 'F32'), 'Y': ('U8', 'I32', 'I64', 'F32')}, sparse_outputs=('graph',))
+_F_fingerprint_radius_neighbors_graph = _Function('fingerprint_radius_neighbors_graph', {}, dtypes={'X': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32'), 'Y': ('U8', 'I8', 'I16', 'U16', 'I32', 'U32', 'I64', 'U64', 'F32')}, sparse_outputs=('graph',))
 _FD_F_fingerprint_radius_neighbors_graph = (0.3, 'tanimoto', None, None)
 
 
@@ -3557,8 +3557,8 @@ def fingerprint_radius_neighbors_graph(X, Y=None, radius=_FD_F_fingerprint_radiu
 
     Parameters
     ----------
-    X : array (U8/I32/I64/F32)
-    Y : array (U8/I32/I64/F32), optional
+    X : array (U8/I8/I16/U16/I32/U32/I64/U64/F32)
+    Y : array (U8/I8/I16/U16/I32/U32/I64/U64/F32), optional
     radius : float or int or bool or str, default=0.3
         Largest distance kept (float() of the value); negative or NaN refused.
     metric : str, default='tanimoto'
@@ -12338,17 +12338,17 @@ def resample_indices(n, n_samples=_FD_F_resample_resample_indices[0], replace=_F
     """
     return _function_call(_F_resample_resample_indices, (), (('n', n, _REQUIRED), ('n_samples', n_samples, _FD_F_resample_resample_indices[0]), ('replace', replace, _FD_F_resample_resample_indices[1]), ('random_state', random_state, _FD_F_resample_resample_indices[2]), ('numeric_mode', numeric_mode, _FD_F_resample_resample_indices[3]), ('device', device, _FD_F_resample_resample_indices[4])))
 
-_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64')}, lists={'arrays': 'list'}, list_outputs={'resampled': 'arrays_resampled_'}, star='arrays')
+_F_resample_resample = _Function('resample.resample', {'stratify': 'array|None', 'sample_weight': 'array|None'}, dtypes={'arrays': ('F32', 'F64', 'I32', 'I64', 'U8', 'I8', 'I16', 'U16', 'U32', 'U64', 'F16', 'BF16', 'C64', 'C128', 'BOOL')}, lists={'arrays': 'named'}, list_outputs={'resampled': 'arrays_resampled_'})
 _FD_F_resample_resample = (True, None, 0, None, None, None, None)
 
 
-def resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=_FD_F_resample_resample[3], sample_weight=_FD_F_resample_resample[4], numeric_mode=_FD_F_resample_resample[5], device=_FD_F_resample_resample[6]):
+def resample(arrays=None, *, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resample_resample[1], random_state=_FD_F_resample_resample[2], stratify=_FD_F_resample_resample[3], sample_weight=_FD_F_resample_resample[4], numeric_mode=_FD_F_resample_resample[5], device=_FD_F_resample_resample[6]):
     """Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same
     random_state gives every array the same rows).
 
     Parameters
     ----------
-    *arrays : arrays, each a positional argument (F32/F64/I32/I64), optional
+    arrays : dict of arrays (F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL), optional
     replace : bool, default=True
         Draw with replacement (Python's truthiness).
     n_samples : int or None, default=None
@@ -12366,7 +12366,7 @@ def resample(*arrays, replace=_FD_F_resample_resample[0], n_samples=_FD_F_resamp
 
     Returns
     -------
-    a list: for each array its resampled, in order; one array gives its result alone
+    its output
     """
     return _function_call(_F_resample_resample, (('arrays', arrays),), (('replace', replace, _FD_F_resample_resample[0]), ('n_samples', n_samples, _FD_F_resample_resample[1]), ('random_state', random_state, _FD_F_resample_resample[2]), ('stratify', stratify, _FD_F_resample_resample[3]), ('sample_weight', sample_weight, _FD_F_resample_resample[4]), ('numeric_mode', numeric_mode, _FD_F_resample_resample[5]), ('device', device, _FD_F_resample_resample[6])))
 

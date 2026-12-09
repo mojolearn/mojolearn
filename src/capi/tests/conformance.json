@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 814354938537831618,
+  "schema_hash": 51096743576693855,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -241702,6 +241702,368 @@
       }
     },
     {
+      "name": "doors.labels-uint8",
+      "verify": {
+        "estimator": "GaussianNB",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "fit",
+            "tamper": true,
+            "arrays": [
+              {
+                "key": "X",
+                "from": "x"
+              },
+              {
+                "key": "y",
+                "dtype": "U8",
+                "shape": [
+                  12
+                ],
+                "data": [
+                  3,
+                  7,
+                  9,
+                  3,
+                  7,
+                  9,
+                  3,
+                  7,
+                  9,
+                  3,
+                  7,
+                  9
+                ]
+              }
+            ]
+          },
+          {
+            "method": "predict",
+            "arrays": [
+              {
+                "key": "X",
+                "from": "x"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "doors.wavelet-packet-set-node",
+      "verify": {
+        "estimator": "WaveletPacket",
+        "fixture": "fields",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "wavelet",
+            "kind": "str",
+            "value": "db2"
+          },
+          {
+            "param": "maxlevel",
+            "kind": "int",
+            "value": 1
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "__setitem__",
+            "values": [
+              {
+                "key": "path",
+                "kind": "str",
+                "text": "d"
+              },
+              {
+                "key": "data",
+                "kind": "numbers",
+                "tuple": [
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0,
+                  0
+                ]
+              }
+            ]
+          },
+          {
+            "method": "reconstruct",
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "doors.knn-tanimoto-uint32",
+      "verify": {
+        "estimator": "KNeighborsClassifier",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "KNeighborsClassifier",
+            "construct": [
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "metric",
+                "kind": "str",
+                "value": "tanimoto"
+              },
+              {
+                "param": "weights",
+                "kind": "str",
+                "value": "distance"
+              }
+            ],
+            "refs": [],
+            "fit": true,
+            "fit_arrays": [
+              {
+                "key": "X",
+                "dtype": "U32",
+                "rows": 6,
+                "cols": 2,
+                "data": [
+                  11,
+                  64,
+                  0,
+                  0,
+                  11,
+                  64,
+                  7,
+                  33,
+                  4294967295,
+                  1,
+                  12,
+                  66
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "I64",
+                "shape": [
+                  6
+                ],
+                "data": [
+                  0,
+                  1,
+                  0,
+                  1,
+                  0,
+                  1
+                ]
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "on": 0,
+            "method": "predict_proba",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "U32",
+                "rows": 3,
+                "cols": 2,
+                "data": [
+                  11,
+                  65,
+                  0,
+                  1,
+                  200,
+                  3
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "doors.gp-tanimoto-uint8-words",
+      "verify": {
+        "estimator": "GaussianProcessRegressor",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [
+          {
+            "estimator": "TanimotoKernel",
+            "construct": [
+              {
+                "param": "variance",
+                "kind": "float",
+                "value": 1.0
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "GaussianProcessRegressor",
+            "construct": [],
+            "refs": [
+              {
+                "param": "kernel",
+                "list": false,
+                "makes": [
+                  0
+                ],
+                "names": []
+              }
+            ],
+            "fit": true,
+            "fit_arrays": [
+              {
+                "key": "X",
+                "dtype": "U8",
+                "rows": 6,
+                "cols": 2,
+                "data": [
+                  11,
+                  64,
+                  0,
+                  3,
+                  11,
+                  65,
+                  7,
+                  33,
+                  255,
+                  1,
+                  12,
+                  66
+                ]
+              },
+              {
+                "key": "y",
+                "dtype": "F32",
+                "shape": [
+                  6
+                ],
+                "data": [
+                  0.5,
+                  1.5,
+                  0.25,
+                  2.0,
+                  1.0,
+                  0.75
+                ]
+              }
+            ]
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "on": 1,
+            "method": "predict",
+            "arrays": [
+              {
+                "key": "X",
+                "dtype": "U8",
+                "rows": 3,
+                "cols": 2,
+                "data": [
+                  11,
+                  65,
+                  0,
+                  1,
+                  200,
+                  3
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "doors.scaler-partial-fit-flags",
+      "verify": {
+        "estimator": "StandardScaler",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "expect_refusal": "with_mean / with_std changed since the first batch",
+        "fit_partial": true,
+        "set_params": [
+          {
+            "param": "with_mean",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "set_params_after_fit": true
+      }
+    },
+    {
       "name": "identity.resident-scope.kmeans.plain",
       "verify": {
         "estimator": "GridSearchCV",
@@ -285053,6 +285415,107 @@
           }
         ]
       },
+      "expect_refusal": ""
+    },
+    {
+      "name": "doors.resample-uint8",
+      "function": "resample.resample",
+      "values": [
+        {
+          "key": "n_samples",
+          "kind": "int",
+          "integer": 5
+        },
+        {
+          "key": "random_state",
+          "kind": "int",
+          "integer": 3
+        }
+      ],
+      "arrays": [
+        {
+          "key": "arrays",
+          "dtype": "U8",
+          "rows": 4,
+          "cols": 3,
+          "data": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": ""
+    },
+    {
+      "name": "doors.resample-rank3-bool",
+      "function": "resample.resample",
+      "values": [
+        {
+          "key": "n_samples",
+          "kind": "int",
+          "integer": 5
+        },
+        {
+          "key": "random_state",
+          "kind": "int",
+          "integer": 3
+        }
+      ],
+      "arrays": [
+        {
+          "key": "arrays",
+          "dtype": "U8",
+          "rows": 4,
+          "cols": 4,
+          "shape": [
+            4,
+            2,
+            2
+          ],
+          "data": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ]
+        },
+        {
+          "key": "arrays",
+          "dtype": "BOOL",
+          "rows": 4,
+          "cols": 0,
+          "data": [
+            1,
+            0,
+            0,
+            1
+          ]
+        }
+      ],
+      "verify": {},
       "expect_refusal": ""
     },
     {

@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 814354938537831618
+const schemaHash int64 = 51096743576693855
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -34968,7 +34968,7 @@ func RadiusNeighborsMetric(v string) Option {
 	return With("metric", Str(v))
 }
 
-// RadiusNeighborsAlgorithm sets algorithm: 'auto' and 'rbc' both search the exact random ball cover. One of 'auto', 'rbc'. Default: 'auto'.
+// RadiusNeighborsAlgorithm sets algorithm: 'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken. One of 'auto', 'rbc', 'brute'. Default: 'auto'.
 func RadiusNeighborsAlgorithm(v string) Option {
 	return With("algorithm", Str(v))
 }
@@ -71174,6 +71174,23 @@ func WaveletPacketReconstructUpdate(v bool) CallOption {
 	return Keyword("update", Bool(v))
 }
 
+var waveletPacketSetitemMethod = &methodInfo{name: "__setitem__", op: opPredict, fitOutput: 0, query: 83, takesY: false, noX: true, result: true}
+
+// SetItem returns the Python method __setitem__: its outputs by name (data), each read once from the core's RESULT. Its keyword options: WaveletPacketSetitemPath, WaveletPacketSetitemData.
+func (e *WaveletPacket) SetItem(opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(waveletPacketSetitemMethod, nil, nil, opts)
+}
+
+// WaveletPacketSetitemPath sets path: The node's path ("" the root, 'a', 'ad', ...). Required.
+func WaveletPacketSetitemPath(v string) CallOption {
+	return Keyword("path", Str(v))
+}
+
+// WaveletPacketSetitemData sets data: The node's new coefficients, in the node's shape. Required.
+func WaveletPacketSetitemData(v *Matrix[float64]) CallOption {
+	return Keyword("data", MatrixValue(v))
+}
+
 // Maxlevel returns the fitted attribute maxlevel: Depth of the tree (the given maxlevel, or the largest useful one).
 func (e *WaveletPacket) Maxlevel() (int64, error) {
 	return attributeScalar[int64](e.base(), "maxlevel")
@@ -71189,7 +71206,7 @@ func (e *WaveletPacket) Coeffs() ([]float32, error) {
 	return attributeVector[float32](e.base(), "_coeffs")
 }
 
-var waveletPacketInfo = &estimatorInfo{name: "WaveletPacket", fit: waveletPacketConstructFitMethod, methods: []*methodInfo{waveletPacketGetLevelMethod, waveletPacketGetitemMethod, waveletPacketReconstructMethod}, attributes: []string{"maxlevel", "data", "_coeffs"}}
+var waveletPacketInfo = &estimatorInfo{name: "WaveletPacket", fit: waveletPacketConstructFitMethod, methods: []*methodInfo{waveletPacketGetLevelMethod, waveletPacketGetitemMethod, waveletPacketReconstructMethod, waveletPacketSetitemMethod}, attributes: []string{"maxlevel", "data", "_coeffs"}}
 
 // SpectralClustering is Spectral clustering on a graph affinity.
 //

@@ -484,6 +484,7 @@ One public call is one member operation (serial by nature; the member's RUN is p
    RNNClassifier.load_state_dict: a method without X: Mojo's method forms take X (List[Float32])
    Pelt.fit: takes X of dtype given: Mojo's X is List[Float32] (no datetime or complex form in Member)
    Pelt.fit_predict: call form "result" (breakpoints): a fit through call_named (Member.fit_result): no generated wrapper yet
+   WaveletPacket.__setitem__: its keywords data have no Mojo form here (the core's defaults hold)
    KFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
    KFold.get_n_splits: call form "result" (n_splits): takes y: the Mojo call_named wrapper passes X only
    StratifiedKFold.split: call form "result" (train, train_ends, test, test_ends): takes y: the Mojo call_named wrapper passes X only
@@ -924,7 +925,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 814354938537831618
+comptime MOJO_API_SCHEMA_HASH = 51096743576693855
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -49133,6 +49134,15 @@ struct WaveletPacket(Movable):
             keys.append(String("update"))
             values.append(named_bool(update.value()))
         return self.member.call_named(MEMBER_OP_PREDICT, 82, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
+
+    def set_item(mut self, *, path: Optional[String] = None) raises -> NamedOutputs:
+        """`set_item` (the Python method __setitem__) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if path:
+            keys.append(String("path"))
+            values.append(named_text(path.value()))
+        return self.member.call_named(MEMBER_OP_PREDICT, 83, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def maxlevel(self) raises -> Int:
         """Depth of the tree (the given maxlevel, or the largest useful one) (shape scalar, I64)."""

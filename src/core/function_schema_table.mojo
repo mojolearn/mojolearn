@@ -43,16 +43,17 @@ from core.member_schema_types import (
 )
 from core.function_call import (
     FunctionLayout, FunctionArraySpec, FunctionOutputSpec, FunctionTextSpec,
-    FUNCTION_DTYPE_BF16, FUNCTION_DTYPE_C128, FUNCTION_DTYPE_C64, FUNCTION_DTYPE_F16,
-    FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64, FUNCTION_DTYPE_I16, FUNCTION_DTYPE_I32,
-    FUNCTION_DTYPE_I64, FUNCTION_DTYPE_I8, FUNCTION_DTYPE_LABELS, FUNCTION_DTYPE_TEXT,
-    FUNCTION_DTYPE_U16, FUNCTION_DTYPE_U32, FUNCTION_DTYPE_U64, FUNCTION_DTYPE_U8,
-    FUNCTION_RANK_1_OR_2, FUNCTION_RANK_2_OR_3, FUNCTION_RANK_ANY,
+    FUNCTION_DTYPE_BF16, FUNCTION_DTYPE_BOOL, FUNCTION_DTYPE_C128, FUNCTION_DTYPE_C64,
+    FUNCTION_DTYPE_F16, FUNCTION_DTYPE_F32, FUNCTION_DTYPE_F64, FUNCTION_DTYPE_I16,
+    FUNCTION_DTYPE_I32, FUNCTION_DTYPE_I64, FUNCTION_DTYPE_I8, FUNCTION_DTYPE_LABELS,
+    FUNCTION_DTYPE_TEXT, FUNCTION_DTYPE_U16, FUNCTION_DTYPE_U32, FUNCTION_DTYPE_U64,
+    FUNCTION_DTYPE_U8, FUNCTION_RANK_1_OR_2, FUNCTION_RANK_2_OR_3, FUNCTION_RANK_ANY,
+    FUNCTION_RANK_LEAD,
 )
 
 comptime FUNCTION_SCHEMA_COUNT = 561
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 814354938537831618
+comptime FUNCTION_SCHEMA_HASH = 51096743576693855
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -12681,7 +12682,7 @@ comptime SCHEMA_TEXT_FNRESAMPLERESAMPLE_DEVICE_KIND5: StaticString = "TypeError:
 comptime SCHEMA_TEXT_FNRESAMPLERESAMPLE_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_FNRESAMPLERESAMPLE_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_FNRESAMPLERESAMPLE_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
-comptime SCHEMA_TEXT_FN_RESAMPLE_RESAMPLE_ARRAYS_SHAPE_TEXT: StaticString = "ValueError: mojolearn core C API: resample(): each of {name} is an array of rank 1 or 2, got rank {got}"
+comptime SCHEMA_TEXT_FN_RESAMPLE_RESAMPLE_ARRAYS_SHAPE_TEXT: StaticString = "ValueError: mojolearn core C API: resample(): each of {name} is an array of rank 1 or more, got rank {got}"
 comptime SCHEMA_TEXT_FN_RESAMPLE_RESAMPLE_ARRAYS_MISMATCH: StaticString = "mojolearn resample: Found input variables with inconsistent numbers of samples: {lengths}"
 comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND0: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
 comptime SCHEMA_TEXT_FNNUMERICPROFILE_USE_KIND1: StaticString = "ValueError: mojolearn: use must be one of ('inference', 'training'), got {repr}"
@@ -33448,14 +33449,14 @@ def _layout_125() -> FunctionLayout:
     lay.dim_slots.append(4)
     lay.dims.append(String("v"))
     lay.dim_slots.append(5)
-    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 0)
+    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 0)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 0
     a0.cast_from = FUNCTION_DTYPE_F64
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 1)
+    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 1)
     a1.role = String("y")
     a1.optional = True
     a1.dim0 = 2
@@ -33524,14 +33525,14 @@ def _layout_126() -> FunctionLayout:
     lay.dim_slots.append(4)
     lay.dims.append(String("v"))
     lay.dim_slots.append(5)
-    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 0)
+    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 0)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 0
     a0.cast_from = FUNCTION_DTYPE_F64
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 1)
+    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 1)
     a1.role = String("y")
     a1.optional = True
     a1.dim0 = 2
@@ -33621,14 +33622,14 @@ def _layout_127() -> FunctionLayout:
     lay.dim_slots.append(4)
     lay.dims.append(String("v"))
     lay.dim_slots.append(5)
-    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 0)
+    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 0)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 0
     a0.cast_from = FUNCTION_DTYPE_F64
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 1)
+    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 1)
     a1.role = String("y")
     a1.optional = True
     a1.dim0 = 2
@@ -33757,14 +33758,14 @@ def _layout_128() -> FunctionLayout:
     lay.dim_fallback.append(-1)
     lay.dim_param_slots.append(7)
     lay.dim_fallback.append(-1)
-    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 0)
+    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 0)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 0
     a0.cast_from = FUNCTION_DTYPE_F64
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 1)
+    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 1)
     a1.role = String("y")
     a1.optional = True
     a1.dim0 = 2
@@ -33876,14 +33877,14 @@ def _layout_129() -> FunctionLayout:
     lay.dim_slots.append(4)
     lay.dims.append(String("v"))
     lay.dim_slots.append(5)
-    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 0)
+    var a0 = FunctionArraySpec(String("X"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 0)
     a0.role = String("x")
     a0.dim0 = 0
     a0.dim1 = 1
     a0.dtype_slot = 0
     a0.cast_from = FUNCTION_DTYPE_F64
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_F32, 0, 2, 1)
+    var a1 = FunctionArraySpec(String("Y"), FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F32, 0, 2, 1)
     a1.role = String("y")
     a1.optional = True
     a1.dim0 = 2
@@ -71399,13 +71400,13 @@ def _layout_448() -> FunctionLayout:
     lay.dim_fallback.append(-1)
     lay.dim_param_slots.append(15)
     lay.dim_fallback.append(0)
-    var a0 = FunctionArraySpec(String("arrays"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, FUNCTION_RANK_1_OR_2, 0)
+    var a0 = FunctionArraySpec(String("arrays"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_I8 | FUNCTION_DTYPE_I16 | FUNCTION_DTYPE_U16 | FUNCTION_DTYPE_U32 | FUNCTION_DTYPE_U64 | FUNCTION_DTYPE_F16 | FUNCTION_DTYPE_BF16 | FUNCTION_DTYPE_C64 | FUNCTION_DTYPE_C128 | FUNCTION_DTYPE_BOOL, -1, FUNCTION_RANK_LEAD, 0)
     a0.role = String("data")
     a0.optional = True
     a0.dim0 = 0
-    a0.dim1 = 1
     a0.shape_text = String(SCHEMA_TEXT_FN_RESAMPLE_RESAMPLE_ARRAYS_SHAPE_TEXT)
     a0.list = True
+    a0.named = True
     a0.min_items = 0
     a0.mismatch_text = String(SCHEMA_TEXT_FN_RESAMPLE_RESAMPLE_ARRAYS_MISMATCH)
     lay.arrays.append(a0^)

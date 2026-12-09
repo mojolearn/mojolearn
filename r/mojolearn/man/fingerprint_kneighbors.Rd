@@ -7,8 +7,8 @@
 fingerprint_kneighbors(X, Y = NULL, n_neighbors = 5, ..., metric = "tanimoto", return_distance = TRUE, numeric_mode = NULL, device = NULL)
 }
 \arguments{
-\item{X}{an array (U8/I32/I64/F32).}
-\item{Y}{an array (U8/I32/I64/F32).}
+\item{X}{an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).}
+\item{Y}{an array (U8/I8/I16/U16/I32/U32/I64/U64/F32).}
 \item{n_neighbors}{Neighbors per query, in [1, the rows searched] (one fewer without Y) (default 5).}
 \item{metric}{'tanimoto' (or 'jaccard') or 'minmax', case-insensitive (default "tanimoto").}
 \item{return_distance}{Return the distances as well as the indices (default TRUE).}

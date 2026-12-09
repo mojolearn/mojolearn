@@ -14,7 +14,7 @@ from core.verify_scratch import verify_scratch_dir, verify_scratch_write
 from core.verify_types import verify_hex_bytes
 
 #: The schema the cases were generated from (the manifest's; mojolearn_core_schema_hash of the core).
-comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 814354938537831618
+comptime FUNCTION_CONFORMANCE_SCHEMA_HASH = 51096743576693855
 
 
 def _numbers(values: List[Float64]) -> List[Float64]:

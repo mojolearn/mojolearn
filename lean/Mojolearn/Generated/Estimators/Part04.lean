@@ -2679,7 +2679,7 @@ structure Params where
   radius : Arg := .unset
   /-- Any distance that satisfies the triangle inequality, by name. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "tanimoto", "jaccard", "minmax". Default: `"euclidean"`. -/
   metric : Arg := .unset
-  /-- 'auto' and 'rbc' both search the exact random ball cover. One of: "auto", "rbc". Default: `"auto"`. -/
+  /-- 'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken. One of: "auto", "rbc", "brute". Default: `"auto"`. -/
   algorithm : Arg := .unset
   /-- Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1. Default: `2`. -/
   p : Arg := .unset

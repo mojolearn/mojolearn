@@ -3473,7 +3473,7 @@ end Pelt
 
 /-- Wavelet packet decomposition tree, as pywt.WaveletPacket.
 
-Make it with `WaveletPacket.new` from its data. Methods: `getLevel`, `get`, `reconstruct`. Fitted attributes: `maxlevel`, `data`, `_coeffs`. -/
+Make it with `WaveletPacket.new` from its data. Methods: `getLevel`, `get`, `reconstruct`, `setItem`. Fitted attributes: `maxlevel`, `data`, `_coeffs`. -/
 structure WaveletPacket where
   /-- The core's state of this model (the dynamic `Estimator` API reads it too). -/
   model : Estimator
@@ -3514,6 +3514,10 @@ def get (m : WaveletPacket) (path : Arg := .unset) (kwargs : Kwargs := #[]) : IO
 /-- Python's `WaveletPacket.reconstruct`: the core runs it and returns its output. -/
 def reconstruct (m : WaveletPacket) (update : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.call m.model 1628 "reconstruct" Option.none Option.none Option.none (Runtime.given #[("update", update)] kwargs)
+
+/-- Python's `WaveletPacket.__setitem__`: the core runs it and returns its output. -/
+def setItem (m : WaveletPacket) (path : Arg := .unset) (data : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1629 "__setitem__" Option.none Option.none Option.none (Runtime.given #[("path", path), ("data", data)] kwargs)
 
 /-- Depth of the tree (the given maxlevel, or the largest useful one). (Python's `maxlevel`, shape scalar.) -/
 def maxlevel (m : WaveletPacket) : IO Value := Runtime.attr m.model "maxlevel" 0
@@ -3613,15 +3617,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SpectralClustering := d
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SpectralClustering) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1629 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1630 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
 def fitPredict (m : SpectralClustering) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1630 "fit_predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1631 "fit_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
 def predict (m : SpectralClustering) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1631 "predict" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1632 "predict" (Option.some X) Option.none Option.none kwargs
 
 /-- Cluster of each training row. (Python's `labels_`, shape [n].) -/
 def labels_ (m : SpectralClustering) : IO Value := Runtime.attr m.model "labels_" 0
@@ -3737,11 +3741,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO SpectralEmbedding := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : SpectralEmbedding) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1632 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1633 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : SpectralEmbedding) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1633 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1634 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- The spectral embedding of the training rows. (Python's `embedding_`, shape [n,c].) -/
 def embedding_ (m : SpectralEmbedding) : IO Value := Runtime.attr m.model "embedding_" 0
@@ -3819,15 +3823,15 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO DiffusionMap := do
 
 /-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
 def fit (m : DiffusionMap) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.call m.model 1634 "fit" (Option.some X) Option.none Option.none kwargs
+  let _ ← Runtime.call m.model 1635 "fit" (Option.some X) Option.none Option.none kwargs
 
 /-- Fit the model as `fit` does and return the transformed training rows from the same call. -/
 def fitTransform (m : DiffusionMap) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1635 "fit_transform" (Option.some X) Option.none Option.none kwargs
+  Runtime.call m.model 1636 "fit_transform" (Option.some X) Option.none Option.none kwargs
 
 /-- Python's `DiffusionMap.pseudotime`: the core runs it and returns its output. -/
 def pseudotime (m : DiffusionMap) (root : Arg := .unset) (nDcs : Arg := .unset) (nBranchings : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1636 "pseudotime" Option.none Option.none Option.none (Runtime.given #[("root", root), ("n_dcs", nDcs), ("n_branchings", nBranchings)] kwargs)
+  Runtime.call m.model 1637 "pseudotime" Option.none Option.none Option.none (Runtime.given #[("root", root), ("n_dcs", nDcs), ("n_branchings", nBranchings)] kwargs)
 
 /-- The diffusion components (Scanpy's X_diffmap). (Python's `embedding_`, shape [n,c].) -/
 def embedding_ (m : DiffusionMap) : IO Value := Runtime.attr m.model "embedding_" 0
@@ -3903,11 +3907,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO KFold := do
 
 /-- Python's `KFold.split`: the core runs it and returns its output. -/
 def split (m : KFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1637 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1638 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- Python's `KFold.get_n_splits`: the core runs it and returns its output. -/
 def getNSplits (m : KFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1638 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1639 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : KFold) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -3974,11 +3978,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO StratifiedKFold := do
 
 /-- Python's `StratifiedKFold.split`: the core runs it and returns its output. -/
 def split (m : StratifiedKFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1639 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1640 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- Python's `StratifiedKFold.get_n_splits`: the core runs it and returns its output. -/
 def getNSplits (m : StratifiedKFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1640 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1641 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : StratifiedKFold) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -4045,11 +4049,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO GroupKFold := do
 
 /-- Python's `GroupKFold.split`: the core runs it and returns its output. -/
 def split (m : GroupKFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1641 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1642 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- Python's `GroupKFold.get_n_splits`: the core runs it and returns its output. -/
 def getNSplits (m : GroupKFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1642 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1643 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : GroupKFold) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -4116,11 +4120,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO StratifiedGroupKFold :=
 
 /-- Python's `StratifiedGroupKFold.split`: the core runs it and returns its output. -/
 def split (m : StratifiedGroupKFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1643 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1644 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- Python's `StratifiedGroupKFold.get_n_splits`: the core runs it and returns its output. -/
 def getNSplits (m : StratifiedGroupKFold) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1644 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1645 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : StratifiedGroupKFold) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -4189,11 +4193,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO TimeSeriesSplit := do
 
 /-- Python's `TimeSeriesSplit.split`: the core runs it and returns its output. -/
 def split (m : TimeSeriesSplit) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1645 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1646 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- Python's `TimeSeriesSplit.get_n_splits`: the core runs it and returns its output. -/
 def getNSplits (m : TimeSeriesSplit) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1646 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1647 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : TimeSeriesSplit) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=
@@ -4254,11 +4258,11 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LeaveOneOut := do
 
 /-- Python's `LeaveOneOut.split`: the core runs it and returns its output. -/
 def split (m : LeaveOneOut) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1647 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1648 "split" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- Python's `LeaveOneOut.get_n_splits`: the core runs it and returns its output. -/
 def getNSplits (m : LeaveOneOut) (X : Option NDArray := Option.none) (y : Option NDArray := Option.none) (groups : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1648 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
+  Runtime.call m.model 1649 "get_n_splits" X y Option.none (Runtime.given #[("groups", groups)] kwargs)
 
 /-- scikit-learn's `set_params`: the given fields replace the model's own (a fit is kept where the core can carry it). -/
 def setParams (m : LeaveOneOut) (p : Params := {}) (kwargs : Kwargs := #[]) : IO Unit :=

@@ -510,6 +510,7 @@
 #   Pelt.fit_predict: Julia: its positional order ['X', 'pen'] puts pen where the Julia rule has a keyword
 #   WaveletPacket.get_level: Julia: its positional order ['level', 'order', 'decompose'] puts level where the Julia rule has a keyword
 #   WaveletPacket.reconstruct: Julia: its positional order ['update'] puts update where the Julia rule has a keyword
+#   WaveletPacket.__setitem__: Julia: its positional order ['path', 'data'] puts path where the Julia rule has a keyword
 #   DiffusionMap.pseudotime: Julia: its positional order ['root'] puts root where the Julia rule has a keyword
 #   KFold.split: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
 #   KFold.get_n_splits: Julia: its positional order ['X', 'y', 'groups'] puts groups where the Julia rule has a keyword
@@ -10724,7 +10725,7 @@ A keyword you do not pass keeps the default shown below; `nothing` is Python's N
 # Keywords
 - `radius` (default `1.0`): Default search radius; must be positive and finite.
 - `metric` (default `"euclidean"`): Any distance that satisfies the triangle inequality, by name. One of: "euclidean", "l2", "cityblock", "l1", "manhattan", "taxicab", "chebyshev", "linf", "minkowski", "lp", "tanimoto", "jaccard", "minmax".
-- `algorithm` (default `"auto"`): 'auto' and 'rbc' both search the exact random ball cover. One of: "auto", "rbc".
+- `algorithm` (default `"auto"`): 'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken. One of: "auto", "rbc", "brute".
 - `p` (default `2`): Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1.
 - `device` (default `nothing`): Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Kernels exist for: cpu, gpu; the package runs on the column of the library it loaded (mojolearn_column()).
 
