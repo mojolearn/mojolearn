@@ -18,6 +18,7 @@ from checks.native_tests.parity_a_models_check_suite import run_checks as models
 from checks.native_tests.parity_a_tail_check_suite import run_checks as tail_checks
 from checks.native_tests.parity_a_tail2_check_suite import run_checks as tail2_checks
 from checks.native_tests.parity_a_meta2_check_suite import run_checks as meta2_checks
+from checks.native_tests.parity_a_search_check_suite import run_checks as search_checks
 
 
 def test_device_boundary() raises:
@@ -70,6 +71,10 @@ def test_long_tail_two() raises:
 
 def test_meta_members_and_rfe_rounds() raises:
     meta2_checks()
+
+
+def test_searches_scorers_and_splitters() raises:
+    search_checks()
 
 
 def main() raises:
