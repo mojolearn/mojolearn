@@ -1077,11 +1077,15 @@ def _mint(words: _F64P, count: Int) raises -> Int:
             slot[].kp_coef0 = words[8]
             slot[].kp_remove_zero = words[9] != 0.0
         elif slot[].kind == XNEIGHBORS_KIND_PCS:
-            slot[].pc_degree = Int(words[1])
-            slot[].pc_components = Int(words[2])
-            slot[].pc_gamma = words[3]
-            slot[].pc_coef0 = words[4]
-            slot[].pc_seed = Int(words[5])
+            # THE SCHEMA'S SIX WORDS (core/schema/xneighbors.json PolynomialCountSketch: [kind, gamma, degree, coef0,
+            # n_components, random_state's int64 bits (None: 0)]). lane fix-classical (smoke 2afcec3334: "degree and
+            # n_components must be >= 1", 2 verify lanes): the member read a seven-word layout no caller packs any more
+            # (degree from gamma's word, so gamma=0.5 read as degree 0)
+            slot[].pc_gamma = words[1]
+            slot[].pc_degree = Int(words[2])
+            slot[].pc_coef0 = words[3]
+            slot[].pc_components = Int(words[4])
+            slot[].pc_seed = Int(bitcast[DType.int64](words[5]))
         elif slot[].kind == XNEIGHBORS_KIND_ACHI2:
             slot[].ac_steps = Int(words[1])
             slot[].ac_interval = words[2]
@@ -4165,10 +4169,10 @@ def _new(call: _CallPtr) raises:
             raise Error("member ABI: a KernelPCA member takes eleven parameters (kind, kernel, n_components, "
                 + "auto solver, resident, gamma given, gamma, degree, coef0, remove_zero_eig, reserved)")
     elif kind == XNEIGHBORS_KIND_PCS:
-        if call[].param_count != 7:
-            raise Error("member ABI: a PolynomialCountSketch member takes seven parameters (kind, degree, "
-                + "n_components, gamma, coef0, seed word, reserved)")
-        _ = pcs_options(Int(words[1]), Int(words[2]))
+        if call[].param_count != 6:
+            raise Error("member ABI: a PolynomialCountSketch member takes six parameters (kind, gamma, degree, "
+                + "coef0, n_components, the seed's bits)")
+        _ = pcs_options(Int(words[2]), Int(words[4]))
     elif kind == XNEIGHBORS_KIND_ACHI2:
         if call[].param_count != 5:
             raise Error("member ABI: an AdditiveChi2Sampler member takes five parameters (kind, sample_steps, "
@@ -4316,10 +4320,10 @@ def _xneighbors_member(operation: Int, address: Int) raises -> Int:
             call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[1])
             return 0
         if asked == XNEIGHBORS_KIND_PCS:
-            if call[].param_count != 7:
-                raise Error("member ABI: a PolynomialCountSketch member takes seven parameters")
+            if call[].param_count != 6:
+                raise Error("member ABI: a PolynomialCountSketch member takes six parameters")
             call[].classes = 0
-            call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[2])
+            call[].out_cols = Int(_F64P(unsafe_from_address=call[].params)[4])  # n_components (the schema's word 4)
             return 0
         _outputs(asked, call[].classes, call)
         return 0
