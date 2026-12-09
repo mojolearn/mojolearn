@@ -24,44 +24,55 @@ in every language (no adapter +1); "no position" is -1 from the core everywhere;
 the four R single-cell helpers are deleted; generated wrappers emit parameter data once (Go table; Rust / C++ typed
 setters, docs once; Python and MATLAB public form unchanged); `device='cpu'` on a GPU library is served by the core.
 
-WAVE 6, STATE AT 17:30 (integration head cfb0d8e278, pushed; tool tests, generators and checks pass; nothing compiled).
+WAVE 6, STATE AT 18:25 (integration head 20068a0ace + this note, pushed; generators, checks and 1,301 tool tests
+pass; nothing compiled). Briefs `<lane>.md`, results `<lane>-RESULT.md` in `~/mojolearn-evidence/briefs-20261209/`.
 
-MERGED: dev-cpu (the core forwards `device='cpu'` from a GPU library to the CPU library beside it: 47 C entries,
-`src/core/column_forward.mojo`), gaps-core, lock-core (`src/core/process_lock.mojo`, not yet called), csmoke-a / -b /
--c (31 checks deleted, 9 moved; about 3,300 stay in C until the member case form exists), tools-clean (38 dead files),
-thin6-core, thin6-g1, thin6-g2. Generated sizes now: Rust estimators.rs 27,600 (was 98,022), Go 57,127 (91,105),
-C++ 29,423 (48,829), Python 35,973 (67,968).
+MERGED since bdcbf79818: dev-cpu + dev-cpu-audit (the core forwards `device='cpu'` from a GPU library and
+`numeric_mode='identical'` from a fast library to the library beside it; CausalLM, HostGBDT, LanguageModelInference,
+the HF tokenizer served; `set_params(device=)` moves a state), gaps-core, lock-core (the process lock is in the core
+and the C entries; adapters' own locks deleted in C++, Rust, Go, Julia, Lean, Python), csmoke-a/b/c, tools-clean,
+thin6-core, thin7-core (set-attribute entry; Python `_runtime.py` 7,315 lines), thin6-g1, g1-size2, thin6-g2,
+thin6-g2b, thin6-g3, checks-b (two runs), checks-fn (389 function cases in 24 files).
+Generated sizes: Rust estimators.rs 27,600 (was 98,022), Go 46,886 (91,105), C++ 18,195 (48,829), Python 35,973
+(67,968). Rule change: AGENTS.md part 5 "Python tests are for the Python adapter" (replaces "No new Python tests").
 
-RUNNING (10), worktree `~/mojolearn-wt/<lane>`, brief `<lane>.md`:
+RUNNING (10):
 
 | Lane | Work |
 |---|---|
-| checks-a, checks-b | (continued in their worktrees) Mojo native checks for the old tests with no successor: the estimator rows still owed |
-| checks-c | the neural / Sequential / Session / generation rows (about 300) |
-| checks-fn | the module-function rows, as shared function conformance cases |
-| cases-m | ONE member-level case form (make, calls, expectations as data), its generator side and C interpreter, eleven proof conversions |
-| dev-cpu-audit | audit of the forward; `numeric_mode='identical'` asked of a fast library served; CausalLM `device='cpu'`; every other device refusal; the process lock wired into the core and the C root |
-| thin7-core | every core mechanism the sixth pass listed (X4 images, UNTYPED array items, mapping containers, shapes_from, a set-attribute entry, ...); Python error fields; Python lock deleted |
-| thin6-g3 | Lean and the Mojo API: sixth-pass deletions, lock, the forward on the Mojo API path, the trait-default trial file |
-| g1-size2 | audit of thin6-g1; Go and C++ toward a third by embedding / CRTP mixins; lock and error fields |
-| thin6-g2b | the full line-by-line read of the Julia / R / MATLAB runtimes; lock; error fields |
+| capi-root2 | the C root's owner: thin7-core's / the language lanes' exact edits for the C root and admission; the rule-a layering edge (capi -> recipe/check_entry); a meta holding states of both libraries; the lock released around device work (about 30 sections); `_array_block` into the core; RFE fit-keyword arrays |
+| mojo-over-c | the Mojo API through the C entries (it called the core directly: no forward, no lock) |
+| csmoke2-a, -b, -c | the 87 C smoke headers converted to member cases (cut from lane/cases-m) |
+| mrun-g2, mrun-g3, mrun-py | the member-case (`M` record) interpreter in the Julia / R / MATLAB, Lean / Mojo and Python runners; mrun-py also writes the Python-adapter boundary tests (about 600 old rows) |
+| nn-gaps | `Sequential.add('<name>')` with default arguments, `Sequential.check`, byte-LM `native_vendor`, other gaps the checks lanes listed |
+| checks-c | (continued) the 102 neural rows still owed |
 
-QUEUE:
-1. After cases-m: its interpreter in the other eight runners (one lane per language group), and three conversion
-   lanes over the 87 C smoke headers.
-2. After thin7-core: the language deletions it lists (one lane per group), then audits of thin7-core and of the
-   language groups.
-3. ON A QUIET TREE: the refusal class words (13,149 sites, parallel lanes by top directory), more out of `src/`,
-   the 138 layering edges.
-4. Orchestrator: AGENTS.md names tools that no longer exist (tools-clean-RESULT.md: lines 118-119, 684, 695, 881)
-   and the `src/` paths; README / SUPPORT_MATRIX / CHANGELOG / docs-site counts; run `gen_parity_fsum.py --write` and
-   `gen_parity_linear.py --write` and pack the fixtures (checks-a); `tools/ops/wheel_verify_smoke.sh` at the compile
-   round (the smoke tool changed).
-5. THEN the one compile round (section 3), with the Mojo trait-default trial and, after it, the copyright-line commit.
-   "Stop committing generated output" is decided after the first build exists.
-6. FOR ANDREW, not blocking: about 560 old tests check only the Python adapter itself (pickle, clone, hooks, NumPy
-   types, signatures); they cannot be Mojo checks and new Python test files are forbidden (2026-12-09): listed in
-   checks-a-missing-python.tsv and checks-b-RESULT.md, not written.
+NOT MERGED YET, ON PURPOSE: lane/cases-m (830ccb6d3b: the member case form, generator side, C interpreter) and the
+csmoke2 / mrun lanes built on it: they merge TOGETHER, once every runner reads `M` records (mrun-g1 for C++ / Rust /
+Go is still to launch), or every runner fails on the unknown kind. lane/checks-a (597333d3e1) and lane/checks-c are
+pushed and merge when their runs end.
+
+QUEUE (as slots free):
+1. mrun-g1 (brief written): the `M` interpreter in the C++ / Rust / Go runners.
+2. checks-a, fourth run: 106 rows owed (fixture-heavy: Program / Session / MCMC / language models / Mamba / ARIMA /
+   medical image files), list in checks-a-RESULT.md.
+3. fn-gaps: `fftn(axes=())` refused (src/x_fft/fft_door_plan.mojo:219); metric length-mismatch refusals without a class
+   word; then the case-form features checks-fn needs for about 150 more rows (a function `device` value, dict values,
+   an estimator handle as an argument, shape-only / NaN / absent expectations, two calls compared).
+4. A Go size pass if g1-size2-RESULT.md's breakdown shows a real cut (Andrew expected about 37k).
+5. Audits of thin7-core, capi-root2, mojo-over-c, cases-m and the mrun / csmoke2 groups.
+6. ON A QUIET TREE: the refusal class words (13,149 sites, parallel lanes by top directory), more out of `src/`,
+   the layering edges (a=1 until capi-root2 lands, b=138).
+7. LAST BEFORE THE COMPILE: one public-API comparison of the old package (git history) against the new manifest
+   (names, signatures, defaults), fixed in the same lane.
+8. Orchestrator: AGENTS.md names tools that no longer exist (tools-clean-RESULT.md) and the `src/` paths; README /
+   SUPPORT_MATRIX / CHANGELOG / docs-site counts; `gen_parity_fsum.py --write`, `gen_parity_linear.py --write` and the
+   fixture pack (checks-a); `tools/ops/capi_smoke_each.sh:51` gains `adapters_thin member`;
+   `tools/identity_lanes/native_faults.checks:938,947` name deleted C cases (cases-m); each fast library ships with
+   its identical library and each GPU library with the CPU library beside it (packagers already keep one directory).
+9. THEN the one compile round (section 3), with the Mojo trait-default trial
+   (`src/mojo_api/tests/trait_default_trial.mojo`; template switch COMPACT_COMMON off) and, after it, the
+   copyright-line commit. "Stop committing generated output" is decided after the first build exists.
 
 Section 7's items "device='cpu' beside a GPU column", "process lock" and "R single-cell helpers" are DECIDED above.
 
