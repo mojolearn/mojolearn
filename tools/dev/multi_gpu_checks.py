@@ -909,7 +909,7 @@ def _allocation():
 
 
 def alloc_cores():
-    """The cores of this allocation (bindings/mojolearn/_allocation.py `cores`: MOJOLEARN_ALLOC_CORES, else affinity
+    """The cores of this allocation (tools/ops/allocation.py `cores`: MOJOLEARN_ALLOC_CORES, else affinity
     capped by the cgroup v2 or v1 quota), not the host's visible CPUs."""
     return _allocation().cores()[0]
 
