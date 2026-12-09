@@ -798,9 +798,6 @@ def category_apply_column(
 # array keeps int32 / int64 offsets (slot i .. i + 1 bound the UTF-8 bytes
 # of element i) and one data buffer.
 
-comptime _CodeU8 = MutPointer[UInt8, MutUntrackedOrigin]
-comptime _CodeU16 = MutPointer[UInt16, MutUntrackedOrigin]
-comptime _CodeU32 = MutPointer[UInt32, MutUntrackedOrigin]
 comptime _CodeU64 = MutPointer[UInt64, MutUntrackedOrigin]
 
 
