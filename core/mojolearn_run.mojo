@@ -16,7 +16,7 @@ from glm.estimators_entry_table import EstimatorsEntryKey, estimators_table_publ
 from x_decomp.pca_native_fold import PCA_FOLD_API, pca_fold_native_v1
 from x_decomp.tsvd_native_fold import tsvd_fold_native_v1
 from model_selection.msel_fold_transport import msel_fold_store_v1
-from parallel.parallel_base_entry_device import CORE_DEVCTX_SLOT
+from core.core_devctx_slot import CORE_DEVCTX_SLOT  # lane untangle3: the shared word, not the Parallel base entry
 from core.shared_slot import SharedSlot
 from cluster.kmeans_native_api import KMEANS_NATIVE_ABI
 from cluster.kmeans_native_device import kmeans_device_native_v1

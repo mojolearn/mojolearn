@@ -23,11 +23,9 @@ from core.shared_slot import SharedSlot
 from core.hotpath_device_run import ordered_fold_f32_device_run
 from model_selection.msel_device_run import msel_rebase_offsets_i32_device_run
 
-#: The GPU base binding's ONE process-lifetime DeviceContext
-#: (core/neural_context.mojo, lane/devctx-lifetime): a context per call
-#: exhausts Metal command queues. `bindings/_mojolearn.mojo` names it
-#: `_DEVCTX_SLOT`; it is defined here once so this entry shares it.
-comptime CORE_DEVCTX_SLOT = "MojolearnCoreContextIdenticalV3" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnCoreContextFastV3"
+# CORE_DEVCTX_SLOT (the process DeviceContext slot's name): core/core_devctx_slot.mojo (lane untangle3, moved
+# unchanged: the series family names it too), imported back
+from core.core_devctx_slot import CORE_DEVCTX_SLOT
 
 
 def shard_topk_merge_f32_device_run(ta: Int, s_count: Int, nq: Int, kk: Int, od: Int, oi: Int) raises -> Int:
