@@ -504,8 +504,10 @@ def tree_nested_of_held(handle: Int64) -> SchemaNested:
         return SchemaNested()
     try:
         var entry = member_state_find_held(Int(handle))
-        if entry[].library != MEMBER_STATE_LIBRARY:
-            return SchemaNested()
+        # (lane capi-root2, item 5: a held state the caller then moved to another library of the process by
+        # set_params(device=...) / numeric_mode (capi `_set_params_moved` / `_home`: the same handle, another library's
+        # state) is still the holder's: described through ITS plan, so that library's member code reads its state words.
+        # Only for a handle the holder already names, as before)
         return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
     except:
         return SchemaNested()

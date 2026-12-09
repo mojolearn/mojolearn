@@ -5115,7 +5115,13 @@ def _set_params_moved(state: Int, library: Int, n: Int, keys: Int, kinds: Int, n
             _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", library), made_family, made)
             capi_error_set(words_kept^)
             return rc
-        member_state_swap(state, made)
+        try:
+            member_state_swap(state, made)
+        except problem:
+            # (lane capi-root2, item 5: a swap refused (the caller's handle freed meanwhile) leaked the other
+            # library's restored state; it is freed there, the refusal kept)
+            _ = column_call2(_fwd(_FW_FREE, "mojolearn_member_free", library), made_family, made)
+            raise problem^
         _free(old_family, made)  # `made` now names the old state, this library's
         return CAPI_OK
     except error:
@@ -5130,6 +5136,14 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
     state is freed by the CPU library. A refusal on the way leaves the caller's state as it was. Once per such
     set_params."""
     try:
+        # (lane capi-root2, item 5: a specification another state copied when it was made is refused here as the CPU
+        # library's own set_params refuses it (core/member_host_door.mojo, the `lent_to` words); the fresh state
+        # restored below has no `lent_to`, so moving it home bypassed that refusal. The record is read in place: one
+        # table entry layout in every library)
+        var held_by = member_state_find(state)[].record.lent_to.copy()
+        if held_by.byte_length() > 0:
+            raise Error("ValueError: mojolearn core C API: this estimator was given to a " + held_by + ", which "
+                + "copied it when it was made: set its parameters before giving it, or set them on the " + held_by)
         var size = List[Int64](length=1, fill=Int64(0))
         var save = _fwd(_FW_STATE_SAVE, "mojolearn_state_save", library)
         var rc = column_call5(save, family, state, 0, 0, Int(size.unsafe_ptr()))
@@ -5154,16 +5168,24 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
             _free(made_entry[].family, made)
             return _named_refusal(given)
         try:
-            member_host_set_params(made_entry[].plan, made_entry[].state, made_entry[].record, given.keys,
-                                   given.values)
-            member_state_hold_callers(made_entry)
+            # (lane capi-root2, item 5: the process lock under the state's rule, and always for a META state, as
+            # mojolearn_estimator_set_params takes it; this path reached the body with none held)
+            with ProcessLockScope(made_entry[].process_lock,
+                                  0 if made_entry[].family == MEMBER_FAMILY_ENSEMBLE else made_entry[].record.mask):
+                member_host_set_params(made_entry[].plan, made_entry[].state, made_entry[].record, given.keys,
+                                       given.values)
+                member_state_hold_callers(made_entry)
             if len(given.made) > 0:
                 _made_owned_by_state(made, given.made)
         except problem:
             _free_made_all(given)
             _free(made_entry[].family, made)
             raise problem^
-        member_state_swap(state, made)
+        try:
+            member_state_swap(state, made)
+        except problem:
+            _free(made_entry[].family, made)  # (lane capi-root2, item 5: the restored state was leaked)
+            raise problem^
         # `made` now names the old CPU state (its library word the CPU column's): its free is forwarded there
         return mojolearn_member_free(family, made)
     except error:
