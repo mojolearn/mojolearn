@@ -83,8 +83,9 @@ from core.result_store import (
 from core.fitted_digest import fitted_digest_hex
 from core.member_families import MEMBER_FAMILY_LM_BYTE  # lane wire-core (lane LM2 W4)
 # rt4r2-walk: a META's nested members (`_meta_nested`, modelled on core/meta_admit_result.mojo `meta_nested_result`)
-from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.member_abi import MEMBER_OP_FREE
+from core.member_families import MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_CONFORMAL
+from core.member_abi import MEMBER_OP_FREE, MEMBER_BLOCK_FAMILY
+from core.member_state_table import member_state_find
 from core.ensemble_member import (
     meta_state_view, META_VOTE_CLASSIFIER, META_VOTE_REGRESSOR, META_STACK_CLASSIFIER, META_STACK_REGRESSOR,
     META_ITERIMP,
@@ -504,6 +505,8 @@ def member_digest_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
         # rt4r2-walk: one compare for every other family; IterativeImputer keeps its steps in its own owner
         # (core/meta_iterimp_owner.mojo, as core/meta_admit_result.mojo `meta_nested_result` routes it)
         _meta_nested(record, state, members)
+    elif plan.family == MEMBER_FAMILY_CONFORMAL:
+        _conformal_held(plan, state, members)  # rt4r2-walk: the held fitted models
     # the views read the state's own words, which no call changes before the hash (one call, the caller's state)
     var digest = fitted_digest_hex(e.name, members)
     return digest^
@@ -534,13 +537,61 @@ def _meta_nested(record: MemberSchemaRecord, state: Int, mut members: List[Nativ
                                  view.plans[u], view.states[u])
         if hex.byte_length() == 0:
             continue
-        var bytes = List[UInt8](capacity=hex.byte_length())
-        var raw = hex.as_bytes()
-        for b in range(len(raw)):  # small-loop(64 hex digits)
-            bytes.append(raw[b])
-        members.append(archive_owned(String("~nested[") + String(u) + "]", String("utf-8"),
-                                     List[Int](length=1, fill=len(bytes)), 1, bytes^))
+        members.append(_hex_member(String("~nested[") + String(u) + "]", hex))
     _ = len(view.states)  # the nested plans and states read above
+
+
+def _child_hex(plan: MemberPlan, record: MemberSchemaRecord, state: Int, ce: SchemaEstimator) raises -> String:
+    """A nested state's digest by the attribute and settings rule (no nested member of its own: not recursive)."""
+    _admit(plan, record, state)
+    var child = List[NativeArchiveMember]()
+    _attributes(plan, record, state, ce, _ANSWER, child)
+    _settings(ce, record, child)
+    var hex = fitted_digest_hex(ce.name, child)
+    return hex^
+
+
+def _hex_member(name: String, hex: String) -> NativeArchiveMember:
+    """A nested state's 64 hex digits as one utf-8 member."""
+    var bytes = List[UInt8](capacity=hex.byte_length())
+    var raw = hex.as_bytes()
+    for b in range(len(raw)):  # small-loop(64 hex digits)
+        bytes.append(raw[b])
+    var n = len(bytes)
+    return archive_owned(name, String("utf-8"), List[Int](length=1, fill=n), 1, bytes^)
+
+
+def _conformal_held(plan: MemberPlan, state: Int, mut members: List[NativeArchiveMember]) raises:
+    """rt4r2-walk (2026-12-08): a conformal estimator's held fitted models (core/conformal_member.mojo
+    CONF_BLOCK_ESTIMATOR = FAMILY + 2: [family, C handle]; CONF_BLOCK_ESTIMATORS = FAMILY + 3: m x [family, C handle],
+    the state-table states its predict reads), each hashed by the attribute and settings rule on its own state-table
+    entry as `~held[i]`. Absent (AttributeError: not fitted with one) hashes nothing. Before, they were RESULT
+    attributes and hashed nothing. Once per digest; never on a fit or a call."""
+    var at = 0
+    for b in range(2):  # small-loop(estimator_, then estimators_)
+        var call = MemberCall(plan.route, state)
+        call.block = MEMBER_BLOCK_FAMILY + 2 + b
+        try:
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+        except error:
+            if _absent(error):
+                continue
+            raise error^
+        var view = call.dst
+        var handles = List[Int]()
+        for i in range(view.rows):  # small-loop(the held models)
+            var row = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data + i * view.stride * 8)
+            handles.append(Int(row[1]))
+        for i in range(len(handles)):  # driver-loop: over the held models (one digest each)
+            var entry = member_state_find(handles[i])
+            if not entry[].record.named():
+                continue
+            ref ce = schema_estimator_ref(entry[].record.index)[]
+            if ce.family == MEMBER_FAMILY_ENSEMBLE:
+                continue  # a nested META: not walked (as `_meta_nested`)
+            var hex = _child_hex(entry[].plan, entry[].record, entry[].state, ce)
+            members.append(_hex_member(String("~held[") + String(at) + "]", hex))
+            at += 1
 
 
 def _nested_digest(index: Int, keys: List[String], values: List[SchemaValue], plan: MemberPlan,
@@ -556,11 +607,7 @@ def _nested_digest(index: Int, keys: List[String], values: List[SchemaValue], pl
     var hex = String("")
     try:
         made.record.fitted = True
-        _admit(plan, made.record, state)
-        var child = List[NativeArchiveMember]()
-        _attributes(plan, made.record, state, ce, _ANSWER, child)
-        _settings(ce, made.record, child)
-        hex = fitted_digest_hex(ce.name, child)
+        hex = _child_hex(plan, made.record, state, ce)
     except error:
         var free = MemberCall(made.plan.route, made.state)
         try:
