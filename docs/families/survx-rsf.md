@@ -4,7 +4,7 @@ Plan row "Random survival forests" of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_P
 one-bit difference: "flips a decision: split ties"; reuses: forests). Release family `survx` (the survx family's
 other estimators are in `docs/families/survx.md`); public name `mojolearn.survx.RandomSurvivalForest`; bindings
 `_mojolearn_x_survx_rsf` (GPU) and `_mojolearn_x_survx_rsf_host` (CPU column); table "mojolearn.survx_rsf.v1"
-(`survx/rsf_words.mojo`). Registration: `survx/REGISTRATION_RSF.md`.
+(`survx/rsf_words.mojo`).
 
 ## Method
 

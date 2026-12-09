@@ -1,7 +1,6 @@
 # Sequential models: hidden Markov models and particle filters (`seqmc`)
 
-Lane nf-particle-hmm, 2026-12-01 (plan group 1, `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`). Code only; the
-first compile, the native checks and the lane records are owed (seqmc/REGISTRATION.md).
+Lane nf-particle-hmm, 2026-12-01 (plan group 1, `~/CascadeProjects/mlsys/FUTURE_FAMILIES_PLAN.md`).
 
 ## Methods
 
@@ -50,8 +49,7 @@ public interface when that lands (only that file changes).
 - `decode(algorithm="map")` returns hmmlearn's score for MAP, the sum of every observation's largest posterior.
 - ParticleFilter takes `particles`' `N`, `resampling`, `ESSrmin`, `store_history`, `verbose`, `qmc`, `collect`;
   only systematic and stratified resampling exist, and `store_history`, `verbose`, `qmc` must be False and
-  `collect` None. A Python model class or a `mojolearn.ops` Program as a model is refused (seqmc/REGISTRATION.md,
-  "left").
+  `collect` None. A Python model class or a `mojolearn.ops` Program as a model is refused.
 - The auxiliary filter's look-ahead is `log p(y_t | c + F x_{t-1})` (Pitt and Shephard's point estimate).
 
 ## The comparison owed (correctness, not bits; not run here)

@@ -3,7 +3,7 @@
 Lane nf-pde, 2026-12-01 (plan group 5, "Fields and physical simulation"). Code: `pde/` (bodies, request, host
 column, device column, native checks, sabotage patches), the door `bindings/pde_door.mojo`, the bindings
 `_mojolearn_x_pde` and `_mojolearn_x_pde_host`, the module `python/mojolearn/pde.py`, the verify lanes
-`tools/identity_lanes/pde.py`. Shared-file edits the integrator makes: `pde/REGISTRATION.md`.
+`tools/identity_lanes/pde.py`.
 (2026-12-08, lane old-python-core: the door, the bindings, the Python module and the old verify lanes are deleted with
 the old Python package; the family is reached through the C library (`capi/`) and verified by the core verify,
 `core/schema/verify_lanes.d/G7.json`.)
@@ -24,9 +24,8 @@ Every method is a GPU method: one thread per grid point, mode or cell for every 
 iterations as the driver loop, nothing on the host between the upload and the download. The host column runs the
 same bodies across the host's cores in fixed chunks.
 
-Neural operators (a Fourier neural operator layer and model, DeepONet) are not in this family yet: they need a
-spectral-convolution op on the autograd tape, a Sequential layer kind for it and a two-input (branch and trunk)
-model container, all in the neural family's shared files. `pde/REGISTRATION.md` "Left" has the design.
+Neural operators are the neuralops family's (`docs/families/neuralops.md`): `neuralops.deeponet` and the spectral
+convolution, also a `Sequential` layer kind (`spectral_conv1d`, `autograd/nn_graph_kinds.mojo`).
 
 ## Pinned decisions (hazard rows)
 

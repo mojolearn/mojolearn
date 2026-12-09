@@ -73,6 +73,23 @@ def _fingerprint_refuse(record: MemberSchemaRecord) raises:
             + "'jaccard', 'minmax'); keep the fingerprints and call fit again")
 
 
+def _saved_labels(record: MemberSchemaRecord, j: Int) raises -> List[Int]:
+    """Output `j`'s class labels as the file's integers (the record's numeric labels; empty: a fit on codes), refused
+    in the save's words for str or real labels. Once per output per save."""
+    var labels = List[Int]()
+    if len(record.labels) > j:
+        ref kept = record.labels[j]
+        if kept.is_text():
+            raise Error("ValueError: mojolearn: save stores integer class labels; this model was fit on str labels")
+        if kept.dtype != MEMBER_I64:
+            raise Error("ValueError: mojolearn: save stores integer class labels; this model was fit on real "
+                + "labels")
+        var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kept.address())
+        for c in range(kept.count()):  # small-loop(the fit's classes)
+            labels.append(Int(words[c]))
+    return labels^
+
+
 def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, kind: Int) raises -> List[NativeArchiveMember]:
     """`kind` 0 NearestNeighbors, 1 KNeighborsClassifier, 2 KNeighborsRegressor (the reader's numbering)."""
     # lane fix-classical: the fingerprint refusal first (a fitted fingerprint state refuses the walk's export in those
@@ -91,23 +108,15 @@ def archive_save_knn(plan: MemberPlan, record: MemberSchemaRecord, state: Int, k
         targets = archive_block(plan, state, MEMBER_BLOCK_FAMILY + 1, est)
         outputs = targets.rows if targets.rows > 0 else 1
     if kind == 1:
-        # the codes as the file's integer labels: the record's numeric labels (one output), else the codes themselves
-        var labels = List[Int]()
-        if len(record.labels) > 0:
-            ref kept = record.labels[0]
-            if kept.is_text():
-                raise Error("ValueError: mojolearn: save stores integer class labels; this model was fit on str labels")
-            if kept.dtype != MEMBER_I64:
-                raise Error("ValueError: mojolearn: save stores integer class labels; this model was fit on real "
-                    + "labels")
-            var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kept.address())
-            for c in range(kept.count()):  # small-loop(the fit's classes)
-                labels.append(Int(words[c]))
+        # the codes as the file's integer labels: the record's numeric labels (each output its own: lane labels-2d, a
+        # multi-output fit keeps one table per output), else the codes themselves
         var codes = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=targets.data)
         var flat = List[Int](capacity=outputs * n)
         var counts = List[Int]()
         var classes = List[Int]()
+        var per_output = len(record.labels) == outputs and outputs > 1
         for o in range(outputs):  # driver-loop: over the classifier's outputs
+            var labels = _saved_labels(record, o if per_output else 0)
             var top = 0
             for i in range(n):  # small-loop(the n targets of one output, once per save)
                 top = max(top, Int(codes[o * targets.stride + i]))
@@ -167,9 +176,9 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
         load.fitted_shape(nf, outputs, 0)
         return load^
     if outputs != 1:
-        raise Error("NotImplementedError: mojolearn core C API: a KNeighborsClassifier saved with " + String(outputs)
-            + " outputs does not load through the C library yet: the core keeps one output's class labels for a "
-            + "state (MemberSchemaRecord.labels), and a several-output state takes class codes only")
+        # lane labels-2d: the core keeps one class table per output (MemberSchemaRecord.labels), so a several-output
+        # file loads (it was refused here)
+        return _load_knn_outputs(load^, plan, y, n, nf, outputs)
     var count = plan.ints[6]
     var labels = List[Int]()
     for c in range(count):  # small-loop(the saved classes)
@@ -200,6 +209,54 @@ def archive_load_knn(members: List[NativeArchiveDecoded], kind: Int) raises -> A
     load.classes = count
     load.labels_i64(labels)
     load.fitted_shape(nf, 1, count)
+    return load^
+
+
+def _load_knn_outputs(var load: ArchiveLoad, plan: NativeArchivePlan, y: NativeArchiveDecoded, n: Int, nf: Int,
+                      outputs: Int) raises -> ArchiveLoad:
+    """A KNeighborsClassifier file of several outputs (lane labels-2d): the reader's per-output class counts
+    (`plan.ints[6 .. 6 + outputs)`) and sorted labels after them (core/native_archive_knn.mojo, checked there against
+    the targets), each output's saved targets (`y_cols` [outputs, n], element (o, i) at o * n + i in C order) as codes
+    (their places in that output's labels), the outputs x n codes block, each output's class count for the completing
+    import (`ArchiveLoad.class_counts`, the member's `call.class_counts`) and the labels output after output
+    (`labels_i64` of them all, split by the counts at the restore). Once per load: one walk of the n x outputs targets,
+    a binary search each."""
+    var counts = List[Int](capacity=outputs)
+    var labels = List[Int]()
+    var at = 6 + outputs
+    for o in range(outputs):  # driver-loop: over the saved outputs
+        var count = plan.ints[6 + o]
+        if count < 1 and n > 0:
+            raise Error("ValueError: mojolearn: the model bytes hold " + String(n) + " KNeighborsClassifier targets "
+                + "and no saved class for output " + String(o))
+        counts.append(count)
+        for c in range(count):  # small-loop(one output's saved classes)
+            labels.append(plan.ints[at + c])
+        at += count
+    var codes = List[Int](capacity=outputs * n)
+    var base = 0
+    for o in range(outputs):  # driver-loop: over the saved outputs (their targets as codes)
+        var count = counts[o]
+        for i in range(n):  # small-loop(the n saved targets of one output, once per load)
+            var label = archive_i32(y, o * n + i)
+            var low = 0
+            var high = count - 1
+            while low < high:  # small-loop(a binary search over the output's sorted classes)
+                var middle = (low + high) // 2
+                if labels[base + middle] < label:
+                    low = middle + 1
+                else:
+                    high = middle
+            if labels[base + low] != label:
+                raise Error("ValueError: mojolearn: the model bytes hold the KNeighborsClassifier target " + String(label)
+                    + ", which the saved classes of output " + String(o) + " do not list")
+            codes.append(low)
+        base += count
+    load.block(ArchiveBlock(MEMBER_BLOCK_FAMILY + 1, outputs, n, MEMBER_I32, _i32_bytes(codes)))
+    load.classes = 0
+    load.class_counts = counts^
+    load.labels_i64(labels)
+    load.fitted_shape(nf, outputs, 0)
     return load^
 
 

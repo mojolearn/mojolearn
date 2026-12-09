@@ -1,8 +1,8 @@
-diff --git a/sequence/recurrent.mojo b/sequence/recurrent.mojo
+diff --git a/sequence/rnn_fit.mojo b/sequence/rnn_fit.mojo
 index db57384dfc..c87433151d 100644
---- a/sequence/recurrent.mojo
-+++ b/sequence/recurrent.mojo
-@@ -929,7 +929,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
+--- a/sequence/rnn_fit.mojo
++++ b/sequence/rnn_fit.mojo
+@@ -263,7 +263,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
  #:   VAL_AHEAD: the validation loss of a pass is taken one step late, after the read-ahead batch (the next pass's
  #:   first) has trained.
  comptime STREAM_FIT_SABOTAGE_CW_BATCH = is_defined["MOJOLEARN_STREAM_FIT_SABOTAGE_CW_BATCH"]()

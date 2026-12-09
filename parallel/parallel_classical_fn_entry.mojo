@@ -84,7 +84,7 @@ from parallel.parallel_drive import (
     par_twin_free,
 )
 from parallel.parallel_fn_entry import _Blocks, _export_all
-from sequence.forecast_x_member import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
+from sequence.forecast_x_words import FX_BLOCK_HW_COMPS, FX_BLOCK_HW_STATS, FX_BLOCK_HW_FLAGS, FX_FIT_SERIES_GIVEN
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, schema_attribute_read

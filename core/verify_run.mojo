@@ -259,6 +259,22 @@ def _tamper_codes(mut codes: List[Int32], classes: Int, bump: Int):
     codes[0] = codes[0] + Int32(step)
 
 
+def _fixture_y_codes(entry: MemberStatePtr, inputs: Int, fx: VerifyFixture) -> Bool:
+    """WIRING fix-trees-meta W2 (applied and merged with fix-classical W2 by audit verify-parts, 2026-12-09; 21 score
+    lanes and the regressor-search make_scorer lanes): whether a lane's fixture fit gives y as the int32 CODES (else
+    the float column). The fit method's SCHEMA_INPUT_Y_CODES, as before; and a classifier state (the record's
+    classifier bit: its own class, or a META over a classifier, whose schema y is generic) takes the codes; a
+    non-classifier META (a regressor search, RFE over a regressor) whose schema says codes takes the float y. The score
+    call (`_call_digest`) gives the SAME y the fit got. Two bit tests, once per fit or call."""
+    var codes = (inputs & SCHEMA_INPUT_Y_CODES) != 0
+    var classifier = (entry[].record.mask & MEMBER_CAN_CLASSIFIER) != 0
+    if not codes and (inputs & SCHEMA_INPUT_Y) != 0 and classifier and len(fx.codes) >= fx.rows:
+        return True
+    if codes and entry[].plan.family == MEMBER_FAMILY_ENSEMBLE and not classifier:
+        return False
+    return codes
+
+
 def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: VerifyFixture, tamper: Bool,
                  later: Bool) raises -> Bool:
     """The lane's state fitted on its fixture as capi/tests/capi_smoke.c `case_fit_of` / `case_fit_call` fit it (the
@@ -277,13 +293,16 @@ def _fixture_fit(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     var y_cols = 0
     var y_dtype = MEMBER_F32
     var classes = 0
-    if (inputs & SCHEMA_INPUT_Y_CODES) != 0:
+    # WIRING fix-trees-meta W2 (applied by audit verify-parts, 2026-12-09): codes or the float column by
+    # `_fixture_y_codes` (a META over a classifier: codes; a non-classifier META whose schema says codes: the float y)
+    var use_codes = _fixture_y_codes(entry, inputs, fx)
+    if (inputs & (SCHEMA_INPUT_Y_CODES | SCHEMA_INPUT_Y)) != 0 and use_codes:
         y_at = 1
         y_rows = fx.rows
         y_cols = 1
         y_dtype = MEMBER_I32
         classes = fx.classes
-    elif (inputs & SCHEMA_INPUT_Y) != 0:
+    elif (inputs & (SCHEMA_INPUT_Y_CODES | SCHEMA_INPUT_Y)) != 0:
         y_at = 2
         y_rows = fx.rows
         y_cols = 1
@@ -648,6 +667,7 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         fx.bytes[0] = fx.bytes[0] + UInt8(lane.bump % 256)  # the TEXT fixture's X is its bytes (lane wire-core3)
     elif tamper:
         _bump_f32(fx.x, lane.bump)
+    var score_pairs = List[Float32]()  # W5: the PAIRS y of a MultiOutput score (empty: no heap)
     var call = MemberCall(entry[].plan.route, entry[].state)
     if lane.call_input != VERIFY_INPUT_NONE:
         call.x = _view(Int(fx.x.unsafe_ptr()), fx.rows, fx.cols, MEMBER_F32)
@@ -656,9 +676,16 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         # WIRING fix-classical W2 (applied by audit verify-parts, 2026-12-09; 19 score lanes): a classifier fitted on
         # the fixture's int32 codes (`_fixture_fit`: its fit reads SCHEMA_INPUT_Y_CODES) scores the same codes with
         # their class count, as the C smoke's call does, never the float y. Two bit tests per lane call
-        if ((e.methods[m].inputs & (SCHEMA_INPUT_Y_CODES | SCHEMA_INPUT_Y_LABELS)) != 0 and len(fx.codes) > 0
-                and lane.fit_method.byte_length() > 0
-                and (_fit_inputs(index, lane.fit_method) & SCHEMA_INPUT_Y_CODES) != 0):
+        # (fix-trees-meta W2, merged: the score gets the y the fixture fit got, `_fixture_y_codes`: a META over a
+        # classifier too. W5: a fit on the PAIRS y (MultiOutput) is scored on the same two columns, `score_pairs`)
+        if lane.fit_form == VERIFY_FIT_Y_PAIRS:
+            score_pairs = List[Float32](length=2 * fx.rows, fill=Float32(0.0))
+            for i in range(fx.rows):  # small-loop(the fixture's rows: a dozen, once per lane call)
+                score_pairs[2 * i] = fx.codes[i].cast[DType.float32]()
+                score_pairs[2 * i + 1] = fx.y[i]
+            call.y = _view(Int(score_pairs.unsafe_ptr()), fx.rows, 2, MEMBER_F32)  # a call takes no Y_MATRIX mark (only a fit strips it)
+        elif (len(fx.codes) >= fx.rows and lane.fit_method.byte_length() > 0
+                and _fixture_y_codes(entry, _fit_inputs(index, lane.fit_method), fx)):
             call.y = _view(Int(fx.codes.unsafe_ptr()), fx.rows, 1, MEMBER_I32)
             call.classes = fx.classes
     if len(fx.bytes) > 0 and lane.call_input != VERIFY_INPUT_NONE:
@@ -692,6 +719,7 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         _ = len(fx.x)
         _ = len(fx.y)
         _ = len(fx.codes)  # W2: a score call reads the codes
+    _ = len(score_pairs)  # W5: read through call.y
         _ = len(fx.bytes)
         _ = len(fx.lengths)
         if len(made) == 0:
@@ -709,6 +737,7 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
     _ = len(fx.x)  # the call's views read the fixture's lists: alive past the call (AGENTS.md part 6)
     _ = len(fx.y)
     _ = len(fx.codes)  # W2: a score call reads the codes
+    _ = len(score_pairs)  # W5: read through call.y
     _ = len(fx.bytes)
     _ = len(fx.lengths)
     if lane.digest_make >= 0:
@@ -1074,7 +1103,7 @@ def _makes(lane: VerifyLane, mut held: List[Int], tamper: Bool, arrays: List[Ver
                 raise Error("RuntimeError: " + _WORDS + lane.name + " make " + String(k) + " calls on make "
                     + String(mk.on_make) + " of " + String(len(held)))
             var keys = mk.keys.copy()
-            var values = mk.values.copy()
+            var values = _scratch_values(mk.values)  # fix-trees-meta W3 (audit verify-parts): "{verify_dir}" here too
             for r in range(len(mk.refs)):  # small-loop(the call's made-state values: a few)
                 keys.append(mk.refs[r].param.copy())
                 values.append(_ref_value(mk.refs[r], held))

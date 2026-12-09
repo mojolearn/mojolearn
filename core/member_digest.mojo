@@ -749,6 +749,10 @@ def _answer_rest(plan: MemberPlan, e: SchemaEstimator, record: MemberSchemaRecor
         _iterimp_steps(record, state, members)  # rt4r2-rest: a supplied estimator's fitted steps
     elif plan.family == MEMBER_FAMILY_CONFORMAL:
         _conformal_held(plan, state, members)  # rt4r2-walk: the held fitted models
+    elif len(record.labels) > 1:
+        # lane labels-2d: a multi-output labelled fit of any other family (the k-NN classifiers): every output's
+        # labels, as a META's (`classes_` reads output 0's whole); one length test for every other digest
+        _meta_labels(record, members)
     # the views read the state's own words, which no call changes before the caller's hash (one call, its state)
 
 

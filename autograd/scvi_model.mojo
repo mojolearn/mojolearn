@@ -68,9 +68,9 @@ from autograd.scvi_sabotage_marginal import SCVI_SABOTAGE_MARGINAL, SCVI_SABOTAG
 from std.memory import unsafe_memcpy
 # the configuration words, the slot kinds, the inference words and the typed values (ScviConfig, ScviSlot, ScviLayout,
 # scvi_param_count, ScviCounts, ScviFitOptions, ScviFitResult, SCVI_LN_MEAN_STREAM, ScviInferOptions,
-# scvi_infer_width): moved UNCHANGED to the leaf autograd/scvi_types.mojo (sub-lane split-stack-nn: the SCVI member
+# scvi_infer_width): moved UNCHANGED to the leaf core/scvi_types.mojo (sub-lane split-stack-nn: the SCVI member
 # holds them without compiling this model; its whole fit and inference reach this module through the stack unit)
-from autograd.scvi_types import (
+from core.scvi_types import (
     SCVI_INIT_NORMAL_KEY, SCVI_SPLIT_KEY, SCVI_CFG_INTS, SCVI_DISP_GENE, SCVI_DISP_GENE_BATCH, SCVI_DISP_GENE_LABEL,
     SCVI_DISP_GENE_CELL, SCVI_LIK_ZINB, SCVI_LIK_NB, SCVI_LIK_POISSON, SCVI_LATENT_NORMAL, SCVI_LATENT_LN,
     SCVI_VAR_EPS, SCVI_BN_MOMENTUM, SCVI_BN_EPS, SCVI_LN_EPS, SCVI_COUNT_EPS, _K_UNIFORM, _K_ONES, _K_ZEROS,
@@ -478,7 +478,7 @@ def _one_hot[E: Exec & Movable & Deinitable](mut s: OpsSession[E], codes: CastIn
 
 
 # ---------------------------------------------------------------- the counts: dense or CSR (lane scvi-3)
-# (ScviCounts: autograd/scvi_types.mojo, imported at the top)
+# (ScviCounts: core/scvi_types.mojo, imported at the top)
 
 
 def _upload_csr[E: Exec & Movable & Deinitable](
@@ -547,7 +547,7 @@ def _csr_log_library[E: Exec & Movable & Deinitable](
 
 
 # ---------------------------------------------------------------- fit
-# (ScviFitOptions: autograd/scvi_types.mojo, imported at the top)
+# (ScviFitOptions: core/scvi_types.mojo, imported at the top)
 
 
 def _library_stats[E: Exec & Movable & Deinitable](
@@ -571,7 +571,7 @@ def _library_stats[E: Exec & Movable & Deinitable](
     s.free(bt)
 
 
-# (ScviFitResult: autograd/scvi_types.mojo, imported at the top)
+# (ScviFitResult: core/scvi_types.mojo, imported at the top)
 
 
 def scvi_fit[E: Exec & Movable & Deinitable](
@@ -765,7 +765,7 @@ def scvi_fit[E: Exec & Movable & Deinitable](
 
 
 # ---------------------------------------------------------------- inference
-# (SCVI_LN_MEAN_STREAM, ScviInferOptions, scvi_infer_width: autograd/scvi_types.mojo, imported at the top)
+# (SCVI_LN_MEAN_STREAM, ScviInferOptions, scvi_infer_width: core/scvi_types.mojo, imported at the top)
 
 
 def _marginal_chunk[E: Exec & Movable & Deinitable](

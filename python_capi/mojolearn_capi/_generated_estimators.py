@@ -13798,6 +13798,7 @@ class GradientBoostingClassifier(_Estimator):
     _FIT = _M_GradientBoostingClassifier_fit
     _KWARGS = True
     _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-gbdt-1'
 
     def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None, **kwargs):
         self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs, arrays=None, x=None, trees=None)
@@ -14036,6 +14037,7 @@ class GradientBoostingRegressor(_Estimator):
     _FIT = _M_GradientBoostingRegressor_fit
     _KWARGS = True
     _MODEL_FILE = True
+    _MODEL_FORMAT = 'mojolearn-gbdt-1'
 
     def __init__(self, *, n_estimators=None, max_depth=6, learning_rate=None, l2_leaf_reg=None, border_count=128, random_state=0, leaf_estimation_method=None, leaf_estimation_iterations=None, bootstrap_type=None, bagging_temperature=1.0, subsample=None, od_type=None, od_pvalue=None, od_wait=None, use_best_model=None, best_model_min_trees=1, score_function=None, nan_mode='Min', random_strength=None, use_pointwise_searcher=False, boost_from_average=None, border_build_max_samples=200000, class_weights=None, grow_policy=None, max_leaves=None, min_data_in_leaf=1, min_split_gain=None, min_child_hessian=None, feature_fraction=1.0, feature_border_type='GreedyLogSum', boosting_type=None, fold_len_multiplier=2.0, fold_permutation_block=None, monotone_constraints=None, interaction_constraints=None, reg_alpha=None, max_delta_step=None, scale_pos_weight=None, monotone_constraints_method='basic', monotone_penalty=0.0, numeric_mode=None, device=None, **kwargs):
         self._construct((n_estimators, max_depth, learning_rate, l2_leaf_reg, border_count, random_state, leaf_estimation_method, leaf_estimation_iterations, bootstrap_type, bagging_temperature, subsample, od_type, od_pvalue, od_wait, use_best_model, best_model_min_trees, score_function, nan_mode, random_strength, use_pointwise_searcher, boost_from_average, border_build_max_samples, class_weights, grow_policy, max_leaves, min_data_in_leaf, min_split_gain, min_child_hessian, feature_fraction, feature_border_type, boosting_type, fold_len_multiplier, fold_permutation_block, monotone_constraints, interaction_constraints, reg_alpha, max_delta_step, scale_pos_weight, monotone_constraints_method, monotone_penalty, numeric_mode, device), kwargs, arrays=None, x=None, trees=None)
@@ -24482,7 +24484,7 @@ class KNeighborsClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_KNeighborsClassifier_predict_proba, X, None, None, None)
+        return _split_cols(self._apply(_M_KNeighborsClassifier_predict_proba, X, None, None, None), self.classes_)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves
@@ -24987,7 +24989,7 @@ class RadiusNeighborsClassifier(_Estimator):
         -------
         array of shape [n,c]
         """
-        return self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None)
+        return _split_cols(self._apply(_M_RadiusNeighborsClassifier_predict_proba, X, None, None, None), self.classes_)
 
     def score(self, X, y, sample_weight=None):
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves

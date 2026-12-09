@@ -10,7 +10,7 @@ words) is computed once on the host by a shared function and handed to both colu
 Random numbers: `mcrisk/streams.mojo`, the one adapter to the counter-based streams (Philox4x32-10 of
 `core/philox.mojo`, the word-to-float maps of `core/philox_neural.mojo`). A draw is a pure function of
 (random_state, purpose, unit, index), so a path or a sample does not depend on the path count, the launch shape or the
-core count. Depends on lane nf-randstreams for the public interface (see `mcrisk/REGISTRATION.md`).
+core count. The stream words are the randstreams family's (`randstreams/stream.mojo`).
 
 ## Methods
 
@@ -56,7 +56,7 @@ symbols (S0, mu, sigma, kappa, theta, xi, rho, T).
 `fn-mcrisk-bs`, `fn-mcrisk-iv`, `fn-mcrisk-sde`, `fn-mcrisk-price`, `fn-mcrisk-american`, `fn-mcrisk-var`,
 `fn-mcrisk-mcvar`, `fn-mcrisk-copula`: light dedicated fixtures (48 options, 64 to 512 paths of 6 to 8 steps, 9000 x 3
 P&L words, 4096 scenarios, 256 samples), both sides. Fault arms: `mcrisk/sabotage/*.patch` (rows in
-`mcrisk/REGISTRATION.md`).
+`tools/identity_lanes/coverage_sabotage.tsv`).
 
 ## Comparison against the field's reference (to measure later; not run)
 

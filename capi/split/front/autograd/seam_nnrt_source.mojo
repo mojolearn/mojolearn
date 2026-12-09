@@ -7,11 +7,11 @@ kept-source addresses the unit answers are this process's own; the caller reads 
 (autograd/batch_source.mojo, a leaf). Imports no session runtime."""
 from core.split_unit import split_unit_seam
 from core.split_unit_map import SPLIT_UNIT_NNRT
-from autograd.seam_nnrt_ids import (
+from core.seam_ids_nnrt import (
     SEAM_NNRT_SOURCE_OPEN, SEAM_NNRT_SOURCE_MOVED, SEAM_NNRT_SOURCE_SPEC, SEAM_NNRT_SOURCE_OPEN_AT,
     SEAM_NNRT_SOURCE_POSITION_OUT,
 )
-from autograd.batch_source import BatchSourceSpec
+from core.batch_source_spec import BatchSourceSpec
 
 
 def seam_batch_source_open(handle: Int, what: String) raises -> Tuple[Int, Int]:

@@ -57,22 +57,21 @@ for a mode it does not ship raises a named error rather than running a weaker mo
 
 ## How do I check that my machine gives the published bits?
 
-Install the verify extra and run the verifier:
+Run the verifier; it needs nothing beyond the package:
 
 ```sh
-python -m pip install "mojolearn[verify]"
 python -m mojolearn verify --quick
 ```
 
 `python -m mojolearn verify --cross-check` compares your GPU against your own CPU without relying on
-the project's recorded table. See [Verify on your hardware](../user_guide/verify.md).
+the project's recorded references. See [Verify on your hardware](../user_guide/verify.md).
 
 ## How do I report a mismatch?
 
 1. Confirm both runs used `identical` and the same release: compare `numeric_mode_used()` and
    `mojolearn.__version__`. Fast kernels can produce different bits.
 2. Save a verifier report on each machine:
-   `python -m mojolearn verify --all --json-out report.json`.
+   `python -m mojolearn verify --json-out report.json`.
 3. Run `mojolearn bug-report reproducer.py` with a minimal reproducer to build a support bundle, and
    review it before uploading.
 4. Open an issue with the "Identity divergence" template at

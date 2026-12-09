@@ -79,11 +79,9 @@ or per row. Serial by nature: the nested estimators of one META are a handful an
 """
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_kind_capabilities,
-    MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y, MEMBER_F32, MEMBER_F64,
-    MEMBER_I32, MEMBER_I64,
+    MEMBER_OP_CAPABILITIES, MEMBER_CAN_CLASSIFIER, MEMBER_CAN_PREDICT, MEMBER_IGNORES_Y,
 )
-from core.member_convert import member_convert
-from core.member_labels import MemberLabels, member_labels_encode
+from core.member_labels import MemberLabels, member_labels_encode, member_labels_encode_columns
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SCHEMA_VALUE_NONE
@@ -391,11 +389,6 @@ def meta_admit_release(plan: MemberPlan):
 # before the member fit), whose kinds share these parts (lane E1c wrote them for the search; one body now).
 
 
-#: The caller's dtype word's column-major bit (core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR, restated: this
-#: light file imports no door).
-comptime _LAYOUT_COLUMN_MAJOR = 256
-
-
 # `MetaAdmitFit` (what the fit-time admission hands the C owner's fit) moved unchanged to core/meta_words.mojo (lane
 # split-seams-a); imported above
 
@@ -411,46 +404,24 @@ def meta_admit_encode(y: MemberMatrix, name: String, mut fit: MetaAdmitFit) rais
 
 def meta_admit_encode_outputs(y: MemberMatrix, name: String, mut fit: MetaAdmitFit) raises:
     """A MULTI-OUTPUT classifier fit's labels (MultiOutputClassifier: the Python door encodes each output's column
-    on its own): output j's column copied out once (core/member_convert.mojo, row tasks), encoded
-    (`member_labels_encode`, over the host's cores) into its own block of an outputs x rows table, then the table
-    transposed ONCE into the rows x outputs codes the member reads (`member_convert`, column-major write); each
-    output's labels and class count kept. TEXT labels are one column (the C ABI's TEXT y): refused in words for
-    several outputs. Once per fit; O(rows x outputs) words, no serial row loop here."""
+    on its own): THE ONE column encode, core/member_labels.mojo `member_labels_encode_columns` (lane labels-2d: this
+    body was its first copy; the k-NN classifiers' labelled fit runs the same one), each output's labels and class
+    count kept, the rows x outputs codes the member reads. TEXT labels are one column (the C ABI's TEXT y): refused in
+    words for several outputs. Once per fit; the outputs encoded across the host's cores."""
     var outputs = y.cols
     var rows = y.rows
     if outputs < 2:
         meta_admit_encode(y, name, fit)
         return
-    var dtype = y.dtype & (_LAYOUT_COLUMN_MAJOR - 1)
-    var column_major = (y.dtype & _LAYOUT_COLUMN_MAJOR) != 0
-    if dtype != MEMBER_I32 and dtype != MEMBER_I64 and dtype != MEMBER_F32 and dtype != MEMBER_F64:
-        raise Error("NotImplementedError: mojolearn core C API: " + name + " takes a multi-output y as numeric labels "
-            + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
-    # the element size of the DTYPE part (audit-p3-e0b: `y.element_bytes()` read the whole word, so a column-major
-    # float32 / int32 y, dtype | 256 as R and Julia hand it, was walked as 8-byte words)
-    var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
-    # care-classical (2026-12-08): no zero pass: every word of `column` (per output), `table` (each output its block)
-    # and `fit.codes` (the transpose) is written by member_convert before it is read
-    var column = List[UInt8](unsafe_uninit_length=max(rows * bytes, 1))
-    var table = List[Int32](unsafe_uninit_length=max(outputs * rows, 1))
-    var first = y.data + y.offset * y.stride * bytes
-    for j in range(outputs):  # driver-loop: over the outputs (one copy and one encode each, as the door's)
-        var src = first + j * rows * bytes if column_major else first + j * bytes
-        member_convert(src, dtype, 1 if column_major else y.stride, Int(column.unsafe_ptr()), dtype, rows, 1, False)
-        var one = List[Int32]()
-        var encoded = member_labels_encode(MemberMatrix(Int(column.unsafe_ptr()), rows, 1, dtype), name, one)
-        fit.counts.append(encoded.count())
-        fit.labels.append(encoded^)
-        member_convert(Int(one.unsafe_ptr()), MEMBER_I32, rows, Int(table.unsafe_ptr()) + 4 * j * rows, MEMBER_I32,
-                       1, rows, False)
-        _ = len(one)
-    _ = len(column)
-    # the outputs x rows table, written column-major as rows x outputs: element (i, j) at codes[i * outputs + j]
-    fit.codes = List[Int32](unsafe_uninit_length=max(rows * outputs, 1))
-    fit.codes[0] = Int32(0)  # the placeholder word at zero rows is defined; otherwise member_convert overwrites it
-    member_convert(Int(table.unsafe_ptr()), MEMBER_I32, rows, Int(fit.codes.unsafe_ptr()), MEMBER_I32, outputs, rows,
-                   True)
-    _ = len(table)
+    # three fresh locals moved in (audit labels-2d C: three `mut` fields of one struct in one call may be read by the
+    # exclusivity check as one value passed mutably three times; `fit` is fresh, meta_admit_vote.mojo `MetaAdmitFit()`)
+    var codes = List[Int32]()
+    var labels = List[MemberLabels]()
+    var counts = List[Int]()
+    member_labels_encode_columns(y, name, codes, labels, counts)
+    fit.codes = codes^
+    fit.labels = labels^
+    fit.counts = counts^
     fit.rows = rows
     fit.outputs = outputs
 

@@ -323,7 +323,16 @@ def _nested_clones(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
                     swap(kept, again.record)
                     handle = member_state_mint(again.plan.copy(), again.state, kept^)
             else:
-                var made = member_host_new_named(src[].record.index, src[].record.keys, src[].record.values)
+                # WIRING fix-trees-meta W4, corrected (audit verify-parts, 2026-12-09; 3 causal lanes: "LogisticRegression
+                # PropensityModel is made by name through the C library's construction of a causal estimator ... it has
+                # no state made from raw words"): the copy of a CAUSAL nested model (a propensity model given to IPW / DR /
+                # an X-learner) is made through its admission (`member_host_meta_new_named`: meta_admit_causal mints its
+                # settings), as the caller's own was; the leaf construction left its store word 0 and its NEW refused. The
+                # W4 text put the fix in the verify's makes, which already make by name. One compare per copy
+                ref src_e = schema_estimator_ref(src[].record.index)[]
+                var made = (member_host_meta_new_named(src[].record.index, src_e, src[].record.keys, src[].record.values)
+                            if src_e.family == MEMBER_FAMILY_CAUSAL
+                            else member_host_new_named(src[].record.index, src[].record.keys, src[].record.values))
                 var record = MemberSchemaRecord()
                 swap(record, made.record)
                 if len(src[].record.kept_arrays) > 0:
