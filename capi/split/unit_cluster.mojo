@@ -11,6 +11,7 @@ from core.split_unit import (
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_CLUSTER
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from cluster.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,
 )
@@ -27,6 +28,7 @@ from cluster.member_admit_stats import member_admit_stats_answer
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.seam_ids_meta import SEAM_KMEANS_ROWS_RESIDENT
 from cluster.estimator import kmeans_fit_rows_resident
+from cluster.seam_kmeans_ivf_answer import kmeans_ivf_seam_answer  # audit untangle2-map I: seams 503-505
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
@@ -54,22 +56,30 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         return
     if front_seam_cluster_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo (440)
         return
-    if seam == SEAM_KMEANS_ROWS_RESIDENT:
-        # audit untangle2-meta (O10, id 545; core/seam_ids_meta.mojo's layout): once per HMM fit, after the per-call
-        # seams above. The caller's context and buffers by address; the result is not read (as the single form).
-        var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        var x = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
-        var centroids = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
-        var labels = MutPointer[DeviceBuffer[DType.uint32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
-        var tol = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
-        var seed = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))
-        var over = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 6))
-        _ = kmeans_fit_rows_resident(
-            ctx[], x[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), centroids, labels[],
-            max_iter=split_int(pp, np, 4), tol=tol[], seed=seed[], n_init=split_int(pp, np, 5),
-            init=split_int(pp, np, 6), metric=split_int(pp, np, 7), oversampling_factor=over[],
-        )
+    # audit untangle2-map I (503-505): the IVF-Flat device build's k-means steps, once per build or extend (a GPU build
+    # only: the answer's column guard)
+    if kmeans_ivf_seam_answer(seam, aa, na, pp, np):
         return
+    # audit untangle2-map G (THE COLUMN GUARD of capi/split/unit_nbr.mojo `_entry_code`): the resident fit launches
+    # device kernels, so it is referenced only in a GPU build, as its caller seqmc/hmm_device.mojo is reached only there
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if seam == SEAM_KMEANS_ROWS_RESIDENT:
+            # audit untangle2-meta (O10, id 545; core/seam_ids_meta.mojo's layout): once per HMM fit, after the per-call
+            # seams above. The caller's context and buffers by address; the result is not read (as the single form).
+            var ctx = MutPointer[DeviceContext, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+            var x = MutPointer[DeviceBuffer[DType.float32], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+            var centroids = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+            var labels = MutPointer[DeviceBuffer[DType.uint32], MutUntrackedOrigin](
+                unsafe_from_address=split_int(aa, na, 3))
+            var tol = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
+            var seed = MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))
+            var over = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 6))
+            _ = kmeans_fit_rows_resident(
+                ctx[], x[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3), centroids, labels[],
+                max_iter=split_int(pp, np, 4), tol=tol[], seed=seed[], n_init=split_int(pp, np, 5),
+                init=split_int(pp, np, 6), metric=split_int(pp, np, 7), oversampling_factor=over[],
+            )
+            return
     raise split_not_here("cluster", "seam " + String(seam))
 
 

@@ -18,3 +18,19 @@ comptime SEAM_STATS_PKPD_ENTRY = 501
 #: addresses [plan ClsRunPlan, program ClsProgram, sources List[ClsBorrowed], kept Int, done Optional[ClsBorrowedDone]]
 #: | ints [scope]. Answered by the prep unit (capi/split/unit_prep.mojo).
 comptime SEAM_PREP_CLS_RUN = 502
+
+# ---- cluster/seam_kmeans_ivf.mojo (audit of lane untangle2-map, 2026-12-09, section I): the k-means steps the nbr
+#: stack's IVF-Flat device build and extend run (ivf/impl/neighbors/ivf_flat/ivf_flat_build.mojo, through the typed leaf
+#: cluster/kmeans_ivf_seam.mojo), answered by the cluster unit (cluster/seam_kmeans_ivf_answer.mojo) on the caller's
+#: DeviceContext and device buffers BY ADDRESS, in a GPU build only. Each once per index build (the fit, the fresh
+#: assignment and the scale) or once per extend (the assignment); nothing per row, per list or per iteration.
+#: 503 the traced fit (cluster/impl/detail/kmeans.mojo `kmeans_fit_main_traced`, its result not read). Layout:
+#: addresses [ctx, x, weights, centroids, labels, params KMeansParams, sum_scale Float32, weight_scale Float32,
+#: trace IdentityTrace, tag_prefix String] | ints [n_samples, n_features].
+comptime SEAM_CLUSTER_KMEANS_FIT_TRACED = 503
+#: 504 one assignment pass (cluster/impl/kmeans.mojo `predict`). Layout: addresses [ctx, x, x_norm, centroids, labels,
+#: min_dist, params KMeansParams] | ints [n_samples, n_features].
+comptime SEAM_CLUSTER_KMEANS_PREDICT = 504
+#: 505 the device fixed-point scale (cluster/estimator.mojo `plan_sum_scale`). Layout: addresses [ctx, x, the caller's
+#: Float64 the answer is written into] | ints [n_samples, n_features].
+comptime SEAM_CLUSTER_PLAN_SUM_SCALE = 505
