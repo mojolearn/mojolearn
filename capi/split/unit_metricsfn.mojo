@@ -60,6 +60,9 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams: first (every score call), before VERIFY, HELLO and FN_ROUTE
+        _seam(aa, na, pp, np)
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_metricsfn_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_metricsfn.mojo)
         return
@@ -68,8 +71,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np)
     else:
         raise split_not_here("metricsfn", "operation " + String(operation) + " (it holds no member family)")
 

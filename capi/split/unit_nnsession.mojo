@@ -36,12 +36,7 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_VERIFY:
-        verify_nnsession_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnsession.mojo)
-        return
-    if operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_NNSESSION, aa, na)
-    elif operation == SPLIT_OP_SEAM:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was third)
         var seam = split_int(pp, np, 0)
         if seam == SEAM_SCHEMA_HOOK:
             split_hooks_answer(aa, na, pp, np)
@@ -50,6 +45,10 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             optim_member_device_set(split_int(pp, np, 1), word[], split_int(pp, np, 2))
         else:
             raise split_not_here("nnsession", "seam " + String(seam))
+    elif operation == SPLIT_OP_VERIFY:
+        verify_nnsession_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnsession.mojo)
+    elif operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_NNSESSION, aa, na)
     elif operation == SPLIT_OP_REFUSAL:
         var family = split_int(pp, np, 0)
         var text = String("")

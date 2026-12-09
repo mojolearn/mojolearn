@@ -22,10 +22,16 @@ from tokenizer.corpus_entry import tok_state_mint
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_VERIFY:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was fourth)
+        if split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
+            split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_lmtok.mojo)
+            return
+        if split_int(pp, np, 0) != SEAM_TOK_STATE_MINT:
+            raise split_not_here("lmtok", "seam " + String(split_int(pp, np, 0)))
+        split_put_result(result, tok_state_mint(split_int(pp, np, 1), split_int(pp, np, 2)))
+    elif operation == SPLIT_OP_VERIFY:
         verify_lmtok_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_lmtok.mojo)
-        return
-    if operation == SPLIT_OP_HELLO:
+    elif operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_LMTOK, aa, na)
     elif operation == SPLIT_OP_FN_ROUTE:
         var table = split_table_at(split_int(aa, na, 0))
@@ -33,13 +39,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             raise split_not_here("lmtok", "the function entry table '" + table[] + "'")
         split_put_function_route(split_int(aa, na, 1), fn_lm1_route(table[]))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM:
-        if split_int(pp, np, 0) == SEAM_SCHEMA_HOOK:
-            split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_lmtok.mojo)
-            return
-        if split_int(pp, np, 0) != SEAM_TOK_STATE_MINT:
-            raise split_not_here("lmtok", "seam " + String(split_int(pp, np, 0)))
-        split_put_result(result, tok_state_mint(split_int(pp, np, 1), split_int(pp, np, 2)))
     elif operation == SPLIT_OP_NEW_KIND:
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:

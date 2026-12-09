@@ -45,14 +45,16 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
     module answers its own seams (`*_answer`: True when the seam is its)."""
     var seam = split_int(pp, np, 0)
+    # audit2-seams (2026-12-09): the per-public-call admission answers first (they were behind the hook and archive
+    # compares), then per param admission, per save / load, per fit, per build
+    if member_admit_cluster_answer(seam, aa, na, pp, np):
+        return
+    if member_admit_stats_answer(seam, aa, na, pp, np):  # lane untangle2-meta: Graph's X-shape rule (SEAM_ADMIT_SHAPE)
+        return
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)  # this unit's param hooks (generated: core/split_hooks_cluster.mojo)
         return
     if archive_unit_cluster_answer(seam, aa, na, pp, np):
-        return
-    if member_admit_cluster_answer(seam, aa, na, pp, np):
-        return
-    if member_admit_stats_answer(seam, aa, na, pp, np):  # lane untangle2-meta: Graph's X-shape rule (SEAM_ADMIT_SHAPE)
         return
     if front_seam_cluster_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_door_family.mojo (440)
         return
@@ -104,14 +106,14 @@ def _kmeans_answer(operation: Int, family: Int, aa: Int, na: Int, pp: Int, np: I
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams: first (per public call), before VERIFY and HELLO
+        _seam(aa, na, pp, np)
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_cluster_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_cluster.mojo)
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_CLUSTER, aa, na)
-        return
-    if operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np)
         return
     var family = split_int(pp, np, 0)
     if not fam2d_route_serves(family):

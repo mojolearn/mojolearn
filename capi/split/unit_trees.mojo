@@ -59,6 +59,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): ints [seam id, words...], addresses as
     core/seam_ids_a.mojo lays them out."""
     var seam = split_int(pp, np, 0)
+    # audit2-seams (2026-12-09): the per-public-call admission first (x deferred, value, after_xy, weights: it was
+    # behind the hook, DART and archive compares), then per param admission, per construction, per save / load
+    if member_admit_trees_answer(seam, aa, na, pp, np):
+        return
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)
         return
@@ -66,10 +70,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         dart_schema_finish_words(split_int(pp, np, 1), words[])
         return
-    # the front's archive, admission and host-forest calls (split-seams-b: core/seam_ids_b.mojo)
+    # the front's archive and host-forest calls (split-seams-b: core/seam_ids_b.mojo)
     if archive_unit_trees_answer(seam, aa, na, pp, np):
-        return
-    if member_admit_trees_answer(seam, aa, na, pp, np):
         return
     if host_forest_admit_answer(seam, aa, na, pp, np):
         return
@@ -123,6 +125,11 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    # audit2-seams (2026-12-09): SEAM first (asked per public call; it was tested after the seven operations asked once
+    # per process, verify lane, route or function plan); the others after it in their order
+    if operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np, result)
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_trees_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_trees.mojo)
         return
@@ -145,8 +152,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             raise split_not_here("trees", "the function entry table '" + table[] + "'")
         split_put_function_route(split_int(aa, na, 1), fn_p3gbdt_route(table[]))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np, result)
     else:
         raise split_not_here("trees", "operation " + String(operation))
 

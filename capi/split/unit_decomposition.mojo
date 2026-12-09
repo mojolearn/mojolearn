@@ -36,11 +36,13 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM): the seam id, then its words and addresses; each family
     module answers its own seams (`*_answer`: True when the seam is its)."""
     var seam = split_int(pp, np, 0)
-    if archive_unit_decomposition_answer(seam, aa, na, pp, np):
-        return
+    # audit2-seams (2026-12-09): the per-public-call admission (62-65, 68) first, then the PCA ops tables (per route)
+    # and the archive (per save / load)
     if member_admit_decomposition_answer(seam, aa, na, pp, np):
         return
     if pca_ops_unit_answer(seam, pp, np, result):
+        return
+    if archive_unit_decomposition_answer(seam, aa, na, pp, np):
         return
     raise split_not_here("decomposition", "seam " + String(seam))
 
@@ -64,6 +66,9 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams: first (per public call), before VERIFY, HELLO and FN_ROUTE
+        _seam(aa, na, pp, np, result)
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_decomposition_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_decomposition.mojo)
         return
@@ -73,9 +78,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     if operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
-        return
-    if operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np, result)
         return
     var family = split_int(pp, np, 0)
     if not fam2e_route_serves(family):

@@ -45,6 +45,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
     var seam = split_int(pp, np, 0)
     if member_admit_prob_answer(seam, aa, na, pp, np):
         return
+    # the GP schema finishes 430 / 431 (once per construction; audit2-seams: asked after the per-public-call admission
+    # above, which `_answer` used to test them before)
+    if front_seam_prob_answer(seam, aa, na, pp, np):
+        return
     if archive_unit_prob_answer(seam, aa, na, pp, np):
         return
     if seam == SEAM_PROB_GP_DEVICE_TABLE:
@@ -64,9 +68,10 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    # the front's GP finishes (once per construction); any other seam falls through to this unit's own seam answer
-    # when it has one (lane untangle-classical adds `_seam` below), else to the unknown-operation refusal
-    if operation == SPLIT_OP_SEAM and front_seam_prob_answer(split_int(pp, np, 0), aa, na, pp, np):
+    # audit2-seams (2026-12-09): SEAM first (NaiveBayes / Discriminant admission, per public call; it was the last of
+    # eight operations, after the GP finishes' answer); the others after it in their order
+    if operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np, result)
         return
     if operation == SPLIT_OP_VERIFY:
         verify_prob_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prob.mojo)
@@ -85,8 +90,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
         pass
-    elif operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np, result)
     else:
         raise split_not_here("prob", "operation " + String(operation))
 

@@ -83,12 +83,7 @@ def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_VERIFY:
-        verify_nnlayer_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnlayer.mojo)
-        return
-    if operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_NNLAYER, aa, na)
-    elif operation == SPLIT_OP_SEAM:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams (2026-12-09): first of the operations (was third)
         var seam = split_int(pp, np, 0)
         if seam == SEAM_SCHEMA_HOOK:
             split_hooks_answer(aa, na, pp, np)
@@ -118,6 +113,10 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             pass
         elif not archive_unit_nnlayer_answer(seam, aa, na, pp, np):  # split-seams-b: core/seam_archive.mojo
             raise split_not_here("nnlayer", "seam " + String(seam))
+    elif operation == SPLIT_OP_VERIFY:
+        verify_nnlayer_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_nnlayer.mojo)
+    elif operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_NNLAYER, aa, na)
     elif operation == SPLIT_OP_REFUSAL:
         split_put_text(split_int(aa, na, 0), _refusal(split_int(pp, np, 0), split_int(pp, np, 1),
             split_int(pp, np, 2), split_int(pp, np, 3), split_int(pp, np, 4)))

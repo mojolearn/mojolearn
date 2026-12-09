@@ -76,19 +76,12 @@ comptime _ValuesAt = MutPointer[List[SchemaValue], MutUntrackedOrigin]
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     """One front call (core/split_unit.mojo SPLIT_OP_SEAM; core/seam_meta.mojo's split form): ints [seam id, words...],
-    addresses as core/seam_ids_a.mojo lays them out; each answered with the direct call the single form makes."""
+    addresses as core/seam_ids_a.mojo lays them out; each answered with the direct call the single form makes.
+    ORDER (audit2-seams, 2026-12-09): by how often the front asks, so a frequent seam pays no compare per cold id
+    before it: per public call first (a META fit's renew, an attribute read's result, a notice read, a META state's
+    free), then per param admission (the schema hooks), then per construction, save, load, digest or verify lane."""
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_SCHEMA_HOOK:
-        split_hooks_answer(aa, na, pp, np)
-    elif seam == SEAM_CROSS_VENDOR_PORT_WORD:
-        _IntAt(unsafe_from_address=split_int(aa, na, 0))[] = cross_vendor_port_word(split_int(pp, np, 1))
-    elif seam == SEAM_META_ADMIT_NAMED:
-        var e = MutPointer[SchemaEstimator, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
-        var keys = _KeysAt(unsafe_from_address=split_int(aa, na, 1))
-        var values = _ValuesAt(unsafe_from_address=split_int(aa, na, 2))
-        var nested = MutPointer[List[MetaNested], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
-        _PlanAt(unsafe_from_address=split_int(aa, na, 4))[] = meta_admit_named(e[], keys[], values[], nested[])
-    elif seam == SEAM_META_ADMIT_RENEW:
+    if seam == SEAM_META_ADMIT_RENEW:
         var y = MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         var keys = _KeysAt(unsafe_from_address=split_int(aa, na, 1))
         var values = _ValuesAt(unsafe_from_address=split_int(aa, na, 2))
@@ -99,10 +92,22 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         var name = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))[] = (
             meta_admit_result(MemberStatePtr(unsafe_from_address=split_int(pp, np, 1)), name[]))
+    elif seam == SEAM_META_SEARCH_NOTICES_KEEP:
+        meta_search_notices_keep(MemberStatePtr(unsafe_from_address=split_int(pp, np, 1)))
     elif seam == SEAM_META_ADMIT_RELEASE:
         meta_admit_release(_PlanAt(unsafe_from_address=split_int(aa, na, 0))[])
     elif seam == SEAM_META_CAUSAL_RELEASE:
         meta_admit_causal_release(_PlanAt(unsafe_from_address=split_int(aa, na, 0))[])
+    elif seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)
+    elif seam == SEAM_META_ADMIT_NAMED:
+        var e = MutPointer[SchemaEstimator, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var keys = _KeysAt(unsafe_from_address=split_int(aa, na, 1))
+        var values = _ValuesAt(unsafe_from_address=split_int(aa, na, 2))
+        var nested = MutPointer[List[MetaNested], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+        _PlanAt(unsafe_from_address=split_int(aa, na, 4))[] = meta_admit_named(e[], keys[], values[], nested[])
+    elif seam == SEAM_CROSS_VENDOR_PORT_WORD:
+        _IntAt(unsafe_from_address=split_int(aa, na, 0))[] = cross_vendor_port_word(split_int(pp, np, 1))
     elif seam == SEAM_META_FITTED_CLONE:
         var keys = _KeysAt(unsafe_from_address=split_int(aa, na, 0))
         var values = _ValuesAt(unsafe_from_address=split_int(aa, na, 1))
@@ -119,8 +124,6 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     elif seam == SEAM_META_STATE_NESTED_WORDS:
         var words = MutPointer[List[List[Float64]], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         meta_state_nested_words(split_int(pp, np, 1), words[])
-    elif seam == SEAM_META_SEARCH_NOTICES_KEEP:
-        meta_search_notices_keep(MemberStatePtr(unsafe_from_address=split_int(pp, np, 1)))
     elif seam == SEAM_PARALLEL_MEMBER_ATTACH:
         var record = MutPointer[MemberSchemaRecord, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
         var keys = _KeysAt(unsafe_from_address=split_int(aa, na, 1))
@@ -187,6 +190,11 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    # audit2-seams (2026-12-09): SEAM first (asked per public call and per construction; it was tested after the seven
+    # operations asked once per process, verify lane or route); the others after it in their order
+    if operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
+        return
     if operation == SPLIT_OP_VERIFY:
         verify_meta_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_meta.mojo)
         return
@@ -207,8 +215,6 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_FN_ROUTE:
         _function_route(split_int(aa, na, 0), split_int(aa, na, 1))
         split_put_result(result, 1)
-    elif operation == SPLIT_OP_SEAM:
-        _seam(aa, na, pp, np)
     else:
         raise split_not_here("meta", "operation " + String(operation))
 

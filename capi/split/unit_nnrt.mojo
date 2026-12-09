@@ -140,10 +140,9 @@ def _entry(which: Int) raises -> NativeDescriptorCall:
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     var seam = split_int(pp, np, 0)
-    if seam == SEAM_NNRT_ENTRY:
-        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _address_of(
-            _entry(split_int(pp, np, 1)))
-    elif seam == SEAM_NNRT_SCVI_FIT:
+    # audit2-seams (2026-12-09): the whole runs (SCVI fit / inference, a BatchSource fit's opens and moves) before the
+    # entry tables (once per table per process: the front keeps them, SplitNnrtEntries)
+    if seam == SEAM_NNRT_SCVI_FIT:
         # addresses: cfg ints, cfg floats, fit options, counts, batch codes, labels, the caller's ScviFitResult;
         # ints: warm address, warm count, curve, validation curve (autograd/seam_nnrt_scvi.mojo split form)
         MutPointer[ScviFitResult, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 6))[] = scvi_fit_run(
@@ -183,15 +182,18 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
             split_int(pp, np, 2), split_int(pp, np, 3))
     elif seam == SEAM_NNRT_SOURCE_POSITION_OUT:
         session_batch_source_position_out(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))
+    elif seam == SEAM_NNRT_ENTRY:
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = _address_of(
+            _entry(split_int(pp, np, 1)))
     else:
         raise split_not_here("nnrt", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
-    if operation == SPLIT_OP_HELLO:
-        split_unit_hello(SPLIT_UNIT_NNRT, aa, na)
-    elif operation == SPLIT_OP_SEAM:
+    if operation == SPLIT_OP_SEAM:  # audit2-seams: first; HELLO is once per process
         _seam(aa, na, pp, np)
+    elif operation == SPLIT_OP_HELLO:
+        split_unit_hello(SPLIT_UNIT_NNRT, aa, na)
     else:
         # a stack unit serves no family, function table or verify lane (tools/ops/capi_units.json "nnrt")
         raise split_not_here("nnrt", "operation " + String(operation))
