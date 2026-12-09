@@ -312,7 +312,7 @@ def splitDescriptor (X : NDArray) (y : NDArray) (estimator : Arg := .unset) (cv 
 
 /-- The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise. Arrays: `y` (labels). Python's `model_selection.default_folds`; returns its output (several: `Value.fields` by name: train, test). -/
 def defaultFolds (y : NDArray) (nSplits : Arg := .unset) (classifier : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  (Runtime.withoutOutputs #["test_ends", "train_ends"] <$> Runtime.function 314 "model_selection.default_folds" (#[("y", (Option.some y))]) (Runtime.given #[("n_splits", nSplits), ("classifier", classifier), ("device", device)] kwargs))
+  Runtime.function 314 "model_selection.default_folds" (#[("y", (Option.some y))]) (Runtime.given #[("n_splits", nSplits), ("classifier", classifier), ("device", device)] kwargs)
 
 /-- Turn a cv argument into a splitter: an int (None: 5) makes KFold, or StratifiedKFold for a classifier with discrete y; a splitter is returned as is. Arrays: `y` (F32/F64/I32/I64/labels, optional). Python's `model_selection.check_cv`; returns its output. -/
 def checkCv (cv : Arg := .unset) (y : Option NDArray := Option.none) (classifier : Arg := .unset) (shuffle : Arg := .unset) (randomState : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=

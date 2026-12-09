@@ -1473,13 +1473,9 @@ struct MCMC(Movable):
             values.append(var_names.value().named())
         return self.member.call_named(MEMBER_OP_PREDICT, 3, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def last_state(self, item: Int) raises -> List[Float64]:
-        """After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params): item `item`, float64 row-major."""
-        return self.member.attribute_item_f64(String("last_state"), item)
-
-    def last_state_count(self) raises -> Int:
-        """The item count of last_state."""
-        return self.member.attribute_items(String("last_state"))
+    def last_state(self) raises -> NamedOutputs:
+        """After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params) (Python's dict over the keys z, step_size, inverse_mass_matrix: each key's values by `.f64(key)`)."""
+        return self.member.attribute_result(String("last_state"))
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MCMC of the same parameters."""
@@ -17206,13 +17202,18 @@ struct ByteLanguageModelConfig(Movable):
         """Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (shape [t], I64)."""
         return self.member.attribute_as_f64(String("offsets"))
 
-    def parameter_shapes(self) raises -> List[Int]:
-        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's ragged of int)."""
+    def parameter_shapes(self) raises -> List[List[Int]]:
+        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's tuple of int tuples, each its own length)."""
         var r = self.member.attribute_result(String("parameter_shapes"))
         var n = max(r.count(""), 0)
-        var out = List[Int](capacity=n)
-        for k in range(n):  # small-loop(the container's items)
-            out.append(r.int_at(String(k)))
+        var out = List[List[Int]](capacity=n)
+        for i in range(n):  # small-loop(the tuples)
+            var p = String(i)
+            var w = max(r.count(p), 0)
+            var row = List[Int](capacity=w)
+            for k in range(w):  # small-loop(one tuple's items)
+                row.append(r.int_at(p + "." + String(k)))
+            out.append(row^)
         return out^
 
     def _parameter_shape_ends(self) raises -> List[Float64]:
@@ -17309,13 +17310,18 @@ struct LanguageModelConfig(Movable):
         """Start offset of every parameter tensor in the flat parameter vector, plus the total (n_tensors + 1 values) (shape [t], I64)."""
         return self.member.attribute_as_f64(String("offsets"))
 
-    def parameter_shapes(self) raises -> List[Int]:
-        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's ragged of int)."""
+    def parameter_shapes(self) raises -> List[List[Int]]:
+        """The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor) (Python's tuple of int tuples, each its own length)."""
         var r = self.member.attribute_result(String("parameter_shapes"))
         var n = max(r.count(""), 0)
-        var out = List[Int](capacity=n)
-        for k in range(n):  # small-loop(the container's items)
-            out.append(r.int_at(String(k)))
+        var out = List[List[Int]](capacity=n)
+        for i in range(n):  # small-loop(the tuples)
+            var p = String(i)
+            var w = max(r.count(p), 0)
+            var row = List[Int](capacity=w)
+            for k in range(w):  # small-loop(one tuple's items)
+                row.append(r.int_at(p + "." + String(k)))
+            out.append(row^)
         return out^
 
     def _parameter_shape_ends(self) raises -> List[Float64]:
@@ -40620,13 +40626,15 @@ struct ParallelQueries(Movable):
             values.append(named_bool(sort_results.value()))
         return self.member.call_named(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
-    def last_shards_(self) raises -> List[Float64]:
-        """One row per block of the last query: its first row, its end row and its device (Python: a list of dicts) (Python's records of float)."""
+    def last_shards_(self) raises -> List[List[Int]]:
+        """One row per block of the last query: its first row, its end row and its device (Python: a list of dicts) (Python's list of dicts, one per row: each row's start, end, device in that order)."""
         var r = self.member.attribute_result(String("last_shards_"))
         var n = max(r.count(""), 0)
-        var out = List[Float64](capacity=n)
-        for k in range(n):  # small-loop(the container's items)
-            out.append(r.f64_at(String(k)))
+        var out = List[List[Int]](capacity=n)
+        for i in range(n):  # driver-loop: over the records (one per row)
+            var p = String(i) + "."
+            var row: List[Int] = [r.int_at(p + "start"), r.int_at(p + "end"), r.int_at(p + "device")]
+            out.append(row^)
         return out^
 
     def clone(self) raises -> Self:
@@ -40701,13 +40709,15 @@ struct ReferenceShardedNeighbors(Movable):
             values.append(named_bool(return_distance.value()))
         return self.member.call_result(MEMBER_OP_PREDICT, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values)
 
-    def last_shards_(self) raises -> List[Float64]:
-        """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (Python's records of float)."""
+    def last_shards_(self) raises -> List[List[Int]]:
+        """One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device (Python's list of dicts, one per row: each row's query_start, query_end, reference_start, reference_end, reference_bytes, device in that order)."""
         var r = self.member.attribute_result(String("last_shards_"))
         var n = max(r.count(""), 0)
-        var out = List[Float64](capacity=n)
-        for k in range(n):  # small-loop(the container's items)
-            out.append(r.f64_at(String(k)))
+        var out = List[List[Int]](capacity=n)
+        for i in range(n):  # driver-loop: over the records (one per row)
+            var p = String(i) + "."
+            var row: List[Int] = [r.int_at(p + "query_start"), r.int_at(p + "query_end"), r.int_at(p + "reference_start"), r.int_at(p + "reference_end"), r.int_at(p + "reference_bytes"), r.int_at(p + "device")]
+            out.append(row^)
         return out^
 
     def clone(self) raises -> Self:
@@ -51744,13 +51754,17 @@ struct BayesianGaussianMixture(Movable):
         """[rank, extents...] of precisions_cholesky_ as this fit's settings shape it."""
         return self.member.attribute_shape(String("precisions_cholesky_"))
 
-    def weight_concentration_(self) raises -> List[Float64]:
-        """The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution' (Python's rows_tuple of float)."""
+    def weight_concentration_(self) raises -> List[List[Float64]]:
+        """The Dirichlet parameters of the weights: two rows (the Beta parameters) for 'dirichlet_process', one for 'dirichlet_distribution' (Python's tuple of its rows; a read that is not a matrix: one row)."""
         var r = self.member.attribute_result(String("weight_concentration_"))
-        var n = max(r.count(""), 0)
-        var out = List[Float64](capacity=n)
-        for k in range(n):  # small-loop(the container's items)
-            out.append(r.f64_at(String(k)))
+        var n = r.count("")
+        if n < 0:
+            var one = List[List[Float64]](capacity=1)
+            one.append(r.f64(String("weight_concentration_")))
+            return one^
+        var out = List[List[Float64]](capacity=n)
+        for i in range(n):  # small-loop(the read's rows)
+            out.append(r.f64(String(i)))
         return out^
 
     def degrees_of_freedom_(self) raises -> List[Float32]:
@@ -55825,9 +55839,9 @@ struct LogisticRegressionCV(Movable):
         """The number of features seen in `fit` (shape scalar, I64)."""
         return self.member.attribute_int(String("n_features_in_"))
 
-    def scores_(self) raises -> List[Float64]:
-        """The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (Python's labels_dict of float)."""
-        return self.member.attribute_as_f64(String("scores_"))
+    def scores_(self) raises -> List[Float32]:
+        """The held-out accuracy of each fold and C (one table every class label shares; Python: {class label: that table}, the first label left out for two classes) (shape [f,m], F32)."""
+        return self.member.attribute_f32(String("scores_"))
 
     def Cs_(self) raises -> List[Float64]:
         """The grid of C values searched (Python's list of float)."""
