@@ -11,6 +11,8 @@ every text below, file:line beside each), so every adapter shows the same warnin
                                       ratios' bits) and consecutive OneHotEncoder triples give ONE
   member_notices_render(plan, state)  the warnings of a fitted state's pending notices (its export, then the texts):
                                       what the C entry `mojolearn_estimator_notice` (W1) reads
+  member_notices_render_named(plan, state, record)  the same, reading a notice's named value from the state's record
+                                      (MEMBER_NOTICE_RADIUS_OUTLIER's label repr; lane doors-meta D4)
   member_notice_category_name(c)      the Python class of a category ("UserWarning", "RuntimeWarning",
                                       "UndefinedMetricWarning", "DataConversionWarning": scikit-learn's
                                       sklearn.exceptions classes)
@@ -33,8 +35,10 @@ from core.member_notices import (
     MEMBER_NOTICE_FOLD_LACKING, MEMBER_NOTICE_ONEHOT_UNKNOWN, MEMBER_NOTICE_METRIC_KAPPA, MEMBER_NOTICE_METRIC_CLR,
     MEMBER_NOTICE_METRIC_ROC_ONE, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_SCORE_FAILED, MEMBER_NOTICE_UMAP_INIT,
     MEMBER_NOTICE_UMAP_NEIGHBORS, MEMBER_NOTICE_SAMPLER_SPACE, MEMBER_NOTICE_RADIUS_NAN, member_lacking_warning,
-    member_bag_bootstrap_warning, member_notices_take, MEMBER_NOTICE_NUMERIC_SPEED,
+    member_bag_bootstrap_warning, member_notices_take, MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_RADIUS_OUTLIER,
 )
+from core.member_schema_state import MemberSchemaRecord
+from core.outlier_label_decode import outlier_label_reprs  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_g
 from core.numeric_profile_table import np_speed_text
 from core.rf_notices import rf_notice_text, RF_NOTICE_MAX_SAMPLES_IGNORED, RF_NOTICE_OOB_PARTIAL, RF_NOTICE_ALL
@@ -188,6 +192,13 @@ def _metric(mut found: MemberNoticeTexts, code: Int, a: Float64, b: Float64):
 def member_notice_texts(words: List[Float64]) raises -> MemberNoticeTexts:
     """The warnings of `words` (module note), in the order and number the Python PACK raises them
     (bindings/member_fit_notices_pack.mojo:93-177). An unknown code is refused in the PACK's words."""
+    var none = List[String]()
+    return _notice_texts(words, none)
+
+
+def _notice_texts(words: List[Float64], outlier_reprs: List[String]) raises -> MemberNoticeTexts:
+    """`member_notice_texts`' body; `outlier_reprs` each output's outlier_label repr (MEMBER_NOTICE_RADIUS_OUTLIER,
+    `member_notices_render_named`; empty: the output's number is shown)."""
     var found = MemberNoticeTexts()
     var count = len(words) // MEMBER_NOTICE_WORDS
     var onehot_columns = List[Int]()
@@ -255,6 +266,13 @@ def member_notice_texts(words: List[Float64]) raises -> MemberNoticeTexts:
             # RadiusNeighborsRegressor (audit-p3-m-nbr SN4; scikit-learn's UserWarning)
             found.add(MEMBER_NOTICE_CATEGORY_USER,
                       String("One or more samples have no neighbors within specified radius; predicting NaN."))
+        elif code == MEMBER_NOTICE_RADIUS_OUTLIER:
+            # lane doors-meta D4: RadiusNeighborsClassifier, an outlier_label that is no class (scikit-learn's
+            # UserWarning; the deleted door's e8b04101e1^ bindings/radius_estimators_door.mojo:564-570)
+            var j = Int(a)
+            var shown = outlier_reprs[j].copy() if j < len(outlier_reprs) else ("of output " + String(j))
+            found.add(MEMBER_NOTICE_CATEGORY_USER, "Outlier label " + shown + " is not in training classes. All "
+                + "class probabilities of outliers will be assigned with 0.")
         elif code == MEMBER_NOTICE_NUMERIC_SPEED:
             # lane old-python-core r2 F9: a CausalLM construction's NumericProfileSpeedWarning (core/numeric_profile_
             # table.mojo `np_speed_text`, the door's words)
@@ -270,3 +288,18 @@ def member_notices_render(plan: MemberPlan, state: Int) raises -> MemberNoticeTe
     var words = List[Float64]()
     member_notices_take(plan, state, words)
     return member_notice_texts(words)
+
+
+def member_notices_render_named(plan: MemberPlan, state: Int, record: MemberSchemaRecord) raises -> MemberNoticeTexts:
+    """`member_notices_render` for a state with its record (the C entry `mojolearn_estimator_notice`, the Mojo API's
+    `Member.notices`): a notice whose words name a value of the state (MEMBER_NOTICE_RADIUS_OUTLIER: the outlier
+    label's repr, core/outlier_label_decode.mojo `outlier_label_reprs`) reads it from `record`. One code compare per
+    notice; the reprs only when such a notice is held."""
+    var words = List[Float64]()
+    member_notices_take(plan, state, words)
+    var reprs = List[String]()
+    for i in range(len(words) // MEMBER_NOTICE_WORDS):  # small-loop(a state's notices: a few)
+        if Int(words[MEMBER_NOTICE_WORDS * i]) == MEMBER_NOTICE_RADIUS_OUTLIER:
+            reprs = outlier_label_reprs(record, max(len(record.labels), 1))
+            break
+    return _notice_texts(words, reprs)

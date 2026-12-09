@@ -9,8 +9,9 @@ TypeError) and becomes the output's outlier column (its class index, -1 when it 
 the core encoded y into class indices, so the member never sees the labels: the schema packs NEW word [5] = 2 for a
 given label (core/schema/neighbors.json) and the core matches the label here, at fit_data, once the fit's classes are
 known, handing the member each output's (column, code) as int32 pairs (core/neighbors_member.mojo `_radius_tables`).
-A C-path prediction is a class INDEX decoded through classes_, so a label that is not one of the fit's classes (which
-Python predicts as itself) cannot be shown: it is refused in words.
+A C-path prediction is a class INDEX decoded through classes_; a label that is not one of the fit's classes (which
+Python predicts as itself) is handed as column -1 and the code one past the classes, which the core decodes to the
+label (lane doors-meta D4, core/outlier_label_decode.mojo); only a fit on class codes (no labels) still refuses it.
 
 Cost: once per fit of a RadiusNeighborsClassifier given a label: a scan of its named values and of each output's
 classes (metadata); nothing for any other state.
@@ -106,6 +107,7 @@ def outlier_label_block(record: MemberSchemaRecord, classes: List[MemberLabels],
         var number = value.numbers[j] if (listed and not text) else (
             Float64(value.integer) if value.kind == SCHEMA_VALUE_INT else value.number)
         var column = -1
+        var outside = -1  # lane doors-meta D4: the code one past this output's classes, for a label that is none
         if j < len(classes):
             ref labels = classes[j]
             if labels.dtype == MEMBER_LABELS_TEXT and not text:
@@ -115,16 +117,25 @@ def outlier_label_block(record: MemberSchemaRecord, classes: List[MemberLabels],
                 raise Error("TypeError: The dtype of outlier_label " + _repr(value)
                     + " is inconsistent with classes in y.")
             column = _text_column(labels, label_text) if text else _number_column(labels, number)
+            outside = labels.count()
         elif codes_count > 0:
             if text:
                 raise Error("TypeError: The dtype of outlier_label " + _repr(value)
                     + " is inconsistent with classes in y.")
             if number == Float64(Int(number)) and Int(number) >= 0 and Int(number) < codes_count:
                 column = Int(number)
+        if column < 0 and outside >= 0:
+            # lane doors-meta D4: a label that is no class (scikit-learn's and the deleted door's `_outlier_tables`:
+            # column -1, the label itself): the column -1 (the outlier row's probabilities stay zero) and the code one
+            # past the classes, which the core decodes to the label (core/outlier_label_decode.mojo)
+            out[2 * j] = Int32(-1)
+            out[2 * j + 1] = Int32(outside)
+            continue
         if column < 0:
+            # a fit on class CODES (no labels to decode through): the predict answers codes, which cannot show it
             raise Error("NotImplementedError: mojolearn core C API: outlier_label=" + _repr(value) + " is not one of "
-                + "the fit's classes: the C path predicts class indices, which cannot show it; give one of the "
-                + "classes, 'most_frequent' or None")
+                + "the fit's classes: a fit on class codes predicts class indices, which cannot show it; fit on the "
+                + "labels, or give one of the classes, 'most_frequent' or None")
         out[2 * j] = Int32(column)
         out[2 * j + 1] = Int32(column)
     return out^

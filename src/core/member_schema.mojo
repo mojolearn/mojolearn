@@ -1952,6 +1952,11 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
     A number a CV parameter takes (its fold count) is range-checked as a number and packed by its pack when it has
     one. True when refused (packing mode)."""
     if value.kind == SCHEMA_VALUE_NONE:
+        if p.reads == SCHEMA_CV and p.none_number != 0.0 and p.pack != SCHEMA_PACK_NONE:
+            # lane doors-meta P4: a cv whose None is a fold count (LassoCV / ElasticNetCV / LogisticRegressionCV:
+            # "none": 5, scikit-learn's 5 folds) packs it, as the number reading packed it before these parameters
+            # took the "cv" reading; a cv with no such word (every other) packs nothing, as before
+            _put(e, p, sink, p.none_number, _int64_of(p.none_number))
         return False
     if p.reads == SCHEMA_PARAM_GRID:
         # filled through mojolearn_estimator_grid only (core/member_host_door.mojo `member_host_grid`): a value given
@@ -2121,6 +2126,10 @@ def _nested_reading(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, fina
             if validate:
                 var range_on = p.range_when < 0 or _cond(e, p.range_when, finals, at)
                 if _number_checks(e, SchemaCheck(p), value, value.number, finals, at, validate, range_on, False):
+                    return True
+                # lane doors-meta P4: an int cv above X's rows in the parameter's `rows_text` (the x_linear CV
+                # classes' bound, which they kept as number readings); a cv without rows_text pays one length test
+                if _rows_checks(e, p, value, finals, at, validate):
                     return True
             if p.pack != SCHEMA_PACK_NONE:
                 var integer = value.integer if value.kind == SCHEMA_VALUE_INT else _int64_of(value.number)

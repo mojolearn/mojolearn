@@ -1167,6 +1167,13 @@ struct MemberPlan(Copyable, Movable):
     # this public operation (`MemberCall.y_pin`), 0: none offered.
     var y_pin: Int
     var weights_pin: Int
+    # APPENDED 2026-12-09 (audit doors-meta G, P3 a): a NESTED estimator's own fit option words (MEMBER_FIT_OPTIONS)
+    # and fit flags (C19), as its construction packed them for its standalone fit (core/member_host_door.mojo
+    # `_fit_steps`), carried into a META's member set (ensemble/meta_admit.mojo `meta_nested_carry`) and handed to
+    # its FIT by core/member_set_run.mojo's worker and RFE's fit (x_prep/prep_select_run.mojo `rfe_member_fit`).
+    # Empty / 0 for every other plan (no allocation: an empty list); nothing else reads them.
+    var fit_options: List[Float64]
+    var fit_flags: Int
 
     def __init__(out self):
         self.family = -1
@@ -1181,6 +1188,8 @@ struct MemberPlan(Copyable, Movable):
         self.pin = 0
         self.y_pin = 0
         self.weights_pin = 0
+        self.fit_options = List[Float64]()
+        self.fit_flags = 0
 
 
 def member_publish[family: Int](mode: Int, vendor: Int, publisher: Int, entry: NativeDescriptorCall) raises:

@@ -37,6 +37,11 @@ from core.member_schema_types import (
 from core.member_schema_text import schema_repr_text
 from core.member_schema_text import schema_float_repr  # lane verify-in-core U3: an alpha / power's printed words
 from model_selection.msel_scorer_run import MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_metric_name
+# lane doors-meta P2: the row kinds a make_scorer's pos_label / response reads (core/msel_scorer_run.mojo)
+from model_selection.msel_scorer_run import (
+    msel_scorer_positive, msel_scorer_ap, msel_scorer_brier, msel_scorer_regression,
+)
+from core.member_route_rule import member_route_mode_refusal  # lane doors-meta P2: numeric_mode's other library
 
 #: The SPLIT family kind of the make_scorer SPEC estimator (core/schema/scorer.json "fixed" word 0; the SPLIT member
 #: keeps its record as it keeps PermutationMethod's, core/split_member.mojo: SHARED NEED N-SPLIT-1 of p3-f8-RESULT.md).
@@ -94,12 +99,42 @@ struct MselScorerResolved(Movable):
     var opts: MselScorerOptions
     var decision: Int
     var param_text: String
+    # lane doors-meta D9 (the deleted door judged a make_scorer's keywords PER SCORE: `_refuse`, `_kwarg_refusal`,
+    # e8b04101e1^ bindings/member_ensemble_boundary_door.mojo:3328, :3610): the words every score raises (inside the
+    # score's try, so a numeric error_score replaces them), "" none; `stand_in` when no row was resolved (a keyword the
+    # metric does not take): a stand-in row scores, refused before any metric runs
+    var refusal: String
+    var stand_in: Bool
+    # lane doors-meta P2: the make_scorer's response methods (its response_method, a tuple split on chr(31)) and
+    # whether they differ from the row's (`resp_mode` 1: the admission resolves them against the class as
+    # scikit-learn's _check_response_method does, then the row reads that response: a regression row any response
+    # (`_non_predict_response` / `resp_any`), a label or hinge row of a classifier another answer (`opts.wrong`,
+    # `resp_tuple`); door :3760-3775, :3986-3998, :4463-4524)
+    var responses: List[String]
+    var resp_mode: Int
+    # lane doors-meta P2: a pos_label other than the row's (an exact int 1) on a row that reads one (the binary label
+    # rows, average_precision, brier and d2_brier: `given_pos`, door :3861-3875), read by the admission against the
+    # fit's labels (door :4709-4809)
+    var pos_given: Bool
+    var pos: SchemaValue
+    # lane doors-meta P2: average=None (the per-label values: `avg_none`) and the scorer's words (`str(scorer)`, which
+    # scikit-learn's refusal of a non-number score names: door :4538-4543)
+    var avg_none: Bool
+    var shown: String
 
     def __init__(out self):
         self.name = String("")
         self.opts = MselScorerOptions()
         self.decision = -1
         self.param_text = String("")
+        self.refusal = String("")
+        self.stand_in = False
+        self.responses = List[String]()
+        self.resp_mode = 0
+        self.pos_given = False
+        self.pos = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+        self.avg_none = False
+        self.shown = String("")
 
 
 # ---------------------------------------------------------------- the named table
@@ -324,11 +359,8 @@ def _takes_multioutput(metric: String) -> Bool:
             or metric == "d2_absolute_error_score" or metric == "mean_pinball_loss" or metric == "d2_pinball_score")
 
 
-def _owed(spec: MselScorerSpec, what: String) -> Error:
-    return Error("NotImplementedError: mojolearn core C API: make_scorer(" + spec.metric + ", " + what + ") is not "
-        + "served through the C library yet (owed: the Python search admission's typed reading of that option, "
-        + "bindings/member_ensemble_boundary_door.mojo `_scorer_name` :3690-4008, into core/msel_scorer_spec.mojo "
-        + "`msel_scorer_spec_resolve`); use a scoring name, or make_scorer(" + spec.metric + ") without it")
+# (lane doors-meta P2: `_owed`, the "not served through the C library yet" refusal, is gone: every option the deleted
+# door read is read above, and a keyword it did not read is refused in its own words, `_unserved`)
 
 
 def _no_row(metric: String) -> Error:
@@ -337,29 +369,75 @@ def _no_row(metric: String) -> Error:
         + "native scorer row computes that metric; use one of get_scorer_names()")
 
 
-def _want_response(spec: MselScorerSpec, wanted: String) raises:
-    """The spec's response is the row's (a make_scorer over another response is owed: `_non_predict_response`,
-    `resp_tuple`, `_response_within` of the Python admission)."""
-    if spec.response != wanted:
-        raise _owed(spec, "response_method=" + schema_repr_text(spec.response.replace(MSEL_SCORER_TUPLE, ", ")))
+def _unserved(metric: String, key: String) -> Error:
+    """The deleted door's words for a keyword no typed word of the metric's row carries (door :3970-3972: a make_scorer
+    no table row matched reached the metric rows, whose `_metric_row_kwarg` did not take the keyword)."""
+    return Error("NotImplementedError: mojolearn: make_scorer(" + metric + ", " + key + "=...) is not served natively by "
+        + "a search: no native scorer row reads that option; use a scoring name, or make_scorer(" + metric
+        + ") without it")
 
 
-def _dual_response(spec: MselScorerSpec) raises -> Int:
+def _dual_response(spec: MselScorerSpec) -> Int:
     """A dual row's response (MselScorerResolved.decision): the row's own tuple -1, one name within it 0 / 1; any
-    other response is owed (the Python admission answers "" there: its door scores it)."""
+    other response -2 (no table row matches it; these metrics have no metric row: `_no_row`, door :3978)."""
     if spec.response == _DUAL:
         return -1
     if spec.response == "predict_proba":
         return 0
     if spec.response == "decision_function":
         return 1
-    raise _owed(spec, "response_method=" + schema_repr_text(spec.response.replace(MSEL_SCORER_TUPLE, ", ")))
+    return -2
 
 
-def _text_value(spec: MselScorerSpec, key: String, v: SchemaValue) raises -> String:
-    if v.kind != SCHEMA_VALUE_TEXT:
-        raise _owed(spec, key + "=<a " + ("None" if v.kind == SCHEMA_VALUE_NONE else "non-text") + " value>")
-    return v.text.copy()
+def _value_str(v: SchemaValue) -> String:
+    """Python's str() of a keyword's value, as scikit-learn's scorer repr prints it (`f", {k}={v}"`)."""
+    if v.kind == SCHEMA_VALUE_NONE:
+        return String("None")
+    if v.kind == SCHEMA_VALUE_BOOL:
+        return String("True") if v.integer != 0 else String("False")
+    if v.kind == SCHEMA_VALUE_INT:
+        return String(v.integer)
+    if v.kind == SCHEMA_VALUE_FLOAT:
+        return schema_float_repr(v.number)
+    if v.kind == SCHEMA_VALUE_TEXT:
+        return v.text.copy()
+    return schema_repr_text(v.text)
+
+
+def _shown(spec: MselScorerSpec) -> String:
+    """`str(scorer)`: scikit-learn 1.9's _BaseScorer.__repr__ ("make_scorer(<metric>[, greater_is_better=False],
+    response_method=<repr>[, <key>=<str(value)> ...])"), the words a refusal of a scorer's non-number names (door
+    :4542-4543). Once per admission of a scorer that needs them."""
+    var shown = "make_scorer(" + spec.metric
+    if spec.sign < 0:
+        shown += ", greater_is_better=False"
+    var names = spec.response.split(MSEL_SCORER_TUPLE)
+    if len(names) == 1:
+        shown += ", response_method=" + schema_repr_text(spec.response)
+    else:
+        shown += ", response_method=("
+        for i in range(len(names)):  # small-loop(the response names)
+            shown += ("" if i == 0 else ", ") + schema_repr_text(String(names[i]))
+        shown += ")"
+    for i in range(len(spec.keys)):  # small-loop(the spec's keywords)
+        shown += ", " + spec.keys[i] + "=" + _value_str(spec.values[i])
+    return shown + ")"
+
+
+def _responses(spec: MselScorerSpec) -> List[String]:
+    """The make_scorer's response method names (a tuple travels joined by chr(31))."""
+    var out = List[String]()
+    var names = spec.response.split(MSEL_SCORER_TUPLE)
+    for i in range(len(names)):  # small-loop(the response names)
+        out.append(String(names[i]))
+    return out^
+
+
+def _refuse(mut dst: MselScorerResolved, words: String):
+    """The first refused keyword's words, raised per score (D9; door `_refuse` :3328). (Audit doors-meta: the
+    parameter was named `out`, a reserved word: AGENTS.md part 6.)"""
+    if dst.refusal.byte_length() == 0:
+        dst.refusal = words.copy()
 
 
 def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
@@ -368,16 +446,30 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
     with a typed metric row (`msel_scorer_metric_name`) is that row. The keywords read into the options: average and
     multi_class (they pick the row), normalize, k, zero_division, beta (fbeta_score), pos_label None or 1 (the rows'
     own), numeric_mode None. Every other keyword or value is refused in words naming the owed work. Once per
-    admission."""
+    admission.
+    Lane doors-meta (P2, D9): a value the deleted door refused PER SCORE (`_refuse`) is `out.refusal`, never raised
+    here; a response other than the row's is resolved by the admission (`resp_mode`); a pos_label other than 1 on a
+    row that reads one is `out.pos`; zero_division NaN on fbeta; average=None and 'samples'; a keyword no typed word
+    carries is refused in the deleted door's own words (`_unserved`)."""
+    var out = MselScorerResolved()
+    out.responses = _responses(spec)
+    out.shown = _shown(spec)
     if spec.unknown:
         # lane wiring-rows (parity-main G14 W10): origin/main bindings/msel_scorer_native_door.mojo:306-310, the scorer's
-        # prepare refused a keyword its metric does not read, before anything else
-        raise Error("TypeError: native metric received an unexpected keyword argument")
-    var out = MselScorerResolved()
+        # prepare refused a keyword its metric does not read, before anything else. Lane doors-meta D9: on every
+        # score, through a stand-in row (door `_kwarg_refusal` :3610-3630, `kw.stand_in` :3727-3732), so a numeric
+        # error_score replaces it as scikit-learn's _score does; it was raised once at the search's fit
+        out.refusal = String("TypeError: native metric received an unexpected keyword argument")
+        out.stand_in = True
+        out.name = String("accuracy")
+        return out^
     var average = String("")
+    var average_none = False  # lane doors-meta P2: average=None given
     var multi = String("")
     var normalize = -1
     var beta = -1.0
+    var zd_nan = False  # lane doors-meta P2: zero_division=NaN (fbeta's door takes it, `zd` 2)
+    var pos_at = -1  # lane doors-meta P2: the pos_label keyword's index
     var has_alpha = False  # lane verify-in-core U3: alpha / power given (checked against the metric below)
     var has_power = False
     var ff = -1  # force_finite: -1 the row's, 0, 1
@@ -387,36 +479,76 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
         ref key = spec.keys[i]
         ref v = spec.values[i]
         if key == "average":
-            average = _text_value(spec, key, v)
+            # lane doors-meta P2: None is the per-label values (`avg_none`); another non-text value is the rows'
+            # refusal (door :3386-3390, :3427), judged below by the metric
+            if v.kind == SCHEMA_VALUE_TEXT:
+                average = v.text.copy()
+            elif v.kind == SCHEMA_VALUE_NONE:
+                average_none = True
+            else:
+                average = String("\x00")  # no average a row takes (its words below)
         elif key == "multi_class":
-            multi = _text_value(spec, key, v)
+            # lane doors-meta P2: a non-text multi_class is roc_auc's own (its binary arm ignores it, door :3355-3359)
+            if v.kind == SCHEMA_VALUE_TEXT:
+                multi = v.text.copy()
+            elif spec.metric != "roc_auc_score":
+                raise _unserved(spec.metric, key)
         elif key == "normalize":
-            if v.kind != SCHEMA_VALUE_BOOL:
-                raise Error("normalize must be a bool")
-            normalize = 1 if v.integer != 0 else 0
+            if spec.metric == "top_k_accuracy_score":
+                normalize = 1 if _truth(v) else 0  # top_k's door reads its truth (`mx_truthy`, door :3844)
+            elif v.kind != SCHEMA_VALUE_BOOL:
+                _refuse(out, "normalize must be a bool")  # per score (door :3557-3560, :3837-3840)
+            else:
+                normalize = 1 if v.integer != 0 else 0
         elif key == "k":
             if v.kind != SCHEMA_VALUE_INT or v.integer < 1:
-                raise Error("k must be a positive integer")
-            out.opts.k = Int(v.integer)
+                _refuse(out, "k must be a positive integer")  # per score (door :3876-3884)
+            else:
+                out.opts.k = Int(v.integer)
         elif key == "zero_division":
             if v.kind == SCHEMA_VALUE_TEXT and v.text == "warn":
                 continue
             var zv = v.number if (v.kind == SCHEMA_VALUE_FLOAT or v.kind == SCHEMA_VALUE_INT) else -1.0
+            if v.kind == SCHEMA_VALUE_FLOAT and zv != zv:
+                zd_nan = True  # NaN: fbeta's door takes it (door :3894-3897); every other metric below
+                continue
             if zv != 0.0 and zv != 1.0:
-                raise _owed(spec, "zero_division=<other than 'warn', 0 or 1>")
+                raise _unserved(spec.metric, key)  # the door's metric rows read no other value (door :3898, :3970)
             out.opts.zd = Int(zv)
         elif key == "beta":
+            if spec.metric == "v_measure_score":
+                # lane doors-meta P2: v_measure's beta, `float(beta)` as its door reads it (door :3455-3466)
+                if v.kind != SCHEMA_VALUE_FLOAT and v.kind != SCHEMA_VALUE_INT and v.kind != SCHEMA_VALUE_BOOL:
+                    _refuse(out, "TypeError: float() argument must be a string or a real number, not '"
+                        + ("NoneType" if v.kind == SCHEMA_VALUE_NONE else "str") + "'")
+                    continue
+                out.opts.param = v.number if v.kind == SCHEMA_VALUE_FLOAT else Float64(v.integer)
+                out.opts.param_word = MSEL_SCORER_PARAM_UNSHOWN
+                out.param_text = _value_str(v)
+                continue
             if v.kind != SCHEMA_VALUE_FLOAT and v.kind != SCHEMA_VALUE_INT:
-                raise Error("beta should be >=0 in the F-beta score")
-            beta = v.number
+                _refuse(out, "beta should be >=0 in the F-beta score")  # per score (door :3811-3818)
+                beta = 1.0
+                continue
+            beta = v.number if v.kind == SCHEMA_VALUE_FLOAT else Float64(v.integer)
             if not (beta >= 0.0):
-                raise Error("beta should be >=0 in the F-beta score")
+                _refuse(out, "beta should be >=0 in the F-beta score")
+                beta = 1.0
         elif key == "pos_label":
-            if not (v.kind == SCHEMA_VALUE_NONE or (v.kind == SCHEMA_VALUE_INT and v.integer == 1)):
-                raise _owed(spec, "pos_label=<a label other than None or 1>")
+            pos_at = i  # judged below, once the row is known (door :3861-3875)
         elif key == "numeric_mode":
-            if v.kind != SCHEMA_VALUE_NONE:
-                raise _owed(spec, "numeric_mode=<a mode>")
+            # lane doors-meta P2 (door `_mode_word` :3633-3650): None or this library's mode is the row's; the other
+            # mode is answered by the library of that mode (one library per column and mode: its route's words); any
+            # other value is the door's refusal, per score
+            if v.kind == SCHEMA_VALUE_NONE:
+                continue
+            var clean = String(v.text.strip()).lower() if v.kind == SCHEMA_VALUE_TEXT else String("")
+            if clean != "fast" and clean != "identical":
+                _refuse(out, "ValueError: numeric_mode must be 'fast' or 'identical'")
+                continue
+            var elsewhere = member_route_mode_refusal(1 if clean == "identical" else 0)
+            if elsewhere.byte_length() > 0:
+                raise Error(elsewhere)
         elif key == "alpha" or key == "power":
             # lane verify-in-core U3 (2026-12-08): the regression metrics' alpha (mean_pinball_loss, d2_pinball_score)
             # and power (mean_tweedie_deviance, d2_tweedie_score), the rows' `param` (core/msel_scorer_run.mojo
@@ -426,7 +558,10 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
             if v.kind == SCHEMA_VALUE_NONE:
                 continue  # None: the metric's default
             if v.kind != SCHEMA_VALUE_FLOAT and v.kind != SCHEMA_VALUE_INT:
-                raise _owed(spec, key + "=<a value that is no number>")
+                # lane doors-meta D9: the door's words per score (`_check_alpha` / `_tweedie_power`, door :3536-3550)
+                _refuse(out, String("alpha must be a real number in [0, 1]") if key == "alpha" else String(
+                    "power must be a real number"))
+                continue
             if key == "alpha":
                 has_alpha = True
             else:
@@ -439,12 +574,12 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
             # r2_score / explained_variance_score's force_finite and balanced_accuracy_score's adjusted, which the
             # search's scorer row already runs (model_selection/msel_scorer_run.mojo `msel_scorer_row`: `ff`, `flag`;
             # lane mf-score8) and only this admission refused as owed
-            if v.kind != SCHEMA_VALUE_BOOL:
-                raise Error("TypeError: " + key + " must be a bool, got " + schema_repr_text(v.text))
+            # lane doors-meta P2: the deleted door read both by their truth (`bool(force_finite)`, `mx_truthy(adjusted)`,
+            # door :3532-3534, :3563-3565); the C reading refused any value that was no bool
             if key == "force_finite":
-                ff = 1 if v.integer != 0 else 0
+                ff = 1 if _truth(v) else 0
             else:
-                adjusted = 1 if v.integer != 0 else 0
+                adjusted = 1 if _truth(v) else 0
         elif key == "weights":
             # audit fix-trees-meta F (identity.public-scorer-factories.kappa): cohen_kappa_score's weights, the row's
             # `wmode` (0 None, 1 'linear', 2 'quadratic': metrics/metrics_cls_entry.mojo word 6)
@@ -455,7 +590,8 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
             elif v.kind == SCHEMA_VALUE_TEXT and v.text == "quadratic":
                 kappa_weights = 2
             else:
-                raise Error("ValueError: Unknown kappa weighting type.")
+                # lane doors-meta D9: the door's words, per score (door :3588-3589)
+                _refuse(out, "ValueError: weights must be None, 'linear' or 'quadratic'")
         elif key == "multioutput":
             # lane smoke-rest (smoke 17b5d89640 identity.public-scorer-factories.r2_raw): a regression metric's
             # multioutput, the search row's `mo` (model_selection/msel_scorer_run.mojo `msel_scorer_row`: lane
@@ -464,7 +600,7 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
             # `_metric_row_kwarg` :3504-3527): None the default, the allowed strings ('variance_weighted' only for r2 /
             # explained variance), custom weights refused. Was refused here as owed. Once per admission
             if not _takes_multioutput(spec.metric):
-                raise _owed(spec, key + "=...")
+                raise _unserved(spec.metric, key)
             if v.kind == SCHEMA_VALUE_NONE:
                 continue
             var variance = spec.metric == "r2_score" or spec.metric == "explained_variance_score"
@@ -475,14 +611,15 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
             elif v.kind == SCHEMA_VALUE_TEXT and v.text == "variance_weighted" and variance:
                 out.opts.mo = 2
             elif v.kind == SCHEMA_VALUE_TEXT:
+                # lane doors-meta D9: per score, as the door's `kw.refuse_text` (door :3519-3523)
                 var allowed = (String("('raw_values', 'uniform_average', 'variance_weighted')") if variance
                                else String("('raw_values', 'uniform_average')"))
-                raise Error("ValueError: Allowed 'multioutput' string values are " + allowed
-                            + ". You provided multioutput=" + schema_repr_text(v.text))
+                _refuse(out, "ValueError: Allowed 'multioutput' string values are " + allowed
+                        + ". You provided multioutput=" + schema_repr_text(v.text))
             else:
-                raise Error("ValueError: Custom weights are useful only in multi-output cases.")
+                _refuse(out, "ValueError: Custom weights are useful only in multi-output cases.")  # door :3525-3530
         else:
-            raise _owed(spec, key + "=...")
+            raise _unserved(spec.metric, key)
     # each option only on the metric that reads it (the row refuses any other in RuntimeError words)
     if ff >= 0:
         if spec.metric != "r2_score" and spec.metric != "explained_variance_score":
@@ -498,8 +635,9 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
         out.opts.wmode = kappa_weights
     var m = spec.metric.copy()
     var name = String("")
+    var wanted = String("predict")  # lane doors-meta P2: the row's own response (the spec's is compared below)
+    var dual_metric = False
     if m == "precision_score" or m == "recall_score" or m == "f1_score" or m == "jaccard_score" or m == "fbeta_score":
-        _want_response(spec, "predict")
         var base = String("precision")
         if m == "recall_score":
             base = String("recall")
@@ -509,27 +647,59 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
             base = String("jaccard")
         if m == "fbeta_score":
             if beta < 0.0:
-                raise Error("TypeError: fbeta_score() missing 1 required keyword-only argument: 'beta'")
+                # the call's TypeError, per score (door :3902-3906)
+                _refuse(out, "TypeError: fbeta_score() missing 1 required keyword-only argument: 'beta'")
+                beta = 1.0
             base = String("f1")
             out.opts.beta = beta
+            if zd_nan:
+                out.opts.zd = 2  # NaN: fbeta's door takes it (`_epi_zd`, door :3894-3897)
         elif beta >= 0.0:
-            raise _owed(spec, "beta=...")
-        if average.byte_length() == 0 or average == "binary":
+            raise _unserved(m, "beta")
+        if zd_nan and m != "fbeta_score":
+            raise _unserved(m, "zero_division")
+        if average_none:
+            # lane doors-meta P2: average=None on an averaged label row: the per-label values (`avg_none`, door
+            # :3852-3857; the first averaged row of the table, the macro one, is the row it matched)
+            name = base + "_macro"
+            out.avg_none = True
+        elif average.byte_length() == 0 or average == "binary":
             name = base
         elif average == "micro" or average == "macro" or average == "weighted":
             name = base + "_" + average
+        elif average == "samples":
+            name = base + "_macro"
+            out.opts.samples = True  # refused per score in the door's words (door :3858-3860)
         else:
-            raise _owed(spec, "average=" + schema_repr_text(average))
+            raise _unserved(m, "average")
     elif m == "roc_auc_score":
+        dual_metric = True
         var dual = _dual_response(spec)
         var proba = dual == 0
+        if average == "\x00":
+            _refuse(out, "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
+            average = String("")
         var avg = String("macro") if average.byte_length() == 0 else average.copy()
-        if multi.byte_length() == 0 or multi == "raise":
-            if avg != "macro":
-                raise _owed(spec, "average=" + schema_repr_text(avg))
+        if multi.byte_length() == 0 or multi == "raise" or (multi != "ovr" and multi != "ovo"):
+            # (any other multi_class is the binary row's own: its door ignores it there, door :3355-3359)
+            if average_none:
+                pass  # the binary arm validates average None and ignores it (door :3382-3391)
+            elif avg != "macro" and avg != "micro" and avg != "weighted" and avg != "samples":
+                _refuse(out, "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
             name = String("roc_auc")
             out.decision = dual
-        elif multi == "ovr" or multi == "ovo":
+        elif average_none:
+            # lane doors-meta P2 (door `_multi_class_row` :3304-3309): one-vs-rest's per-class values; one-vs-one has
+            # none, refused per score in scikit-learn's words
+            if multi == "ovr":
+                name = String("roc_auc(multi_class='ovr', average=None)")
+                out.avg_none = True
+                out.decision = dual
+            else:
+                name = String("roc_auc(multi_class='ovo')")
+                out.decision = dual
+                _refuse(out, "NotImplementedError: average=None is not implemented for multi_class='ovo'.")
+        else:
             if proba and avg == "macro":
                 name = "roc_auc_" + multi  # a predict_proba row: nothing for the class to pick
             elif proba and avg == "weighted":
@@ -544,19 +714,39 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
                 name = String("roc_auc(multi_class='ovr', average='micro')")
                 out.decision = dual
             else:
-                raise _owed(spec, "average=" + schema_repr_text(avg))
-        else:
-            raise _owed(spec, "multi_class=" + schema_repr_text(multi))
+                # the multiclass rows' words, per score (door :3317-3320)
+                name = "roc_auc(multi_class='" + multi + "')"
+                out.decision = dual
+                if multi == "ovr":
+                    _refuse(out, "average must be one of ('micro', 'macro', 'weighted', None) for multiclass problems")
+                else:
+                    _refuse(out, "average must be one of ('macro', 'weighted', None) for multiclass problems")
     elif m == "average_precision_score":
+        dual_metric = True
         out.decision = _dual_response(spec)
         name = String("average_precision")
+        # lane doors-meta P2: average_precision's average as its door reads it (door :3412-3428): macro the row's,
+        # weighted / micro / samples a flag word, None the per-class values, anything else refused per score
+        if average_none:
+            out.opts.flag = 3
+            out.avg_none = True
+        elif average == "weighted":
+            out.opts.flag = 1
+        elif average == "micro":
+            out.opts.flag = 2
+        elif average == "samples":
+            out.opts.flag = 4
+        elif average.byte_length() > 0 and average != "macro":
+            _refuse(out, "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples')")
+        average = String("")  # read here (the check below is for the metrics that take no average)
     elif m == "top_k_accuracy_score":
+        dual_metric = True
         out.decision = _dual_response(spec)
         name = String("top_k_accuracy")
         if normalize == 0:
             out.opts.flag = 0
     elif m == "brier_score_loss" or m == "log_loss" or m == "d2_log_loss_score" or m == "d2_brier_score":
-        _want_response(spec, "predict_proba")
+        wanted = String("predict_proba")
         if m == "brier_score_loss":
             name = String("neg_brier_score")
         elif m == "log_loss":
@@ -566,38 +756,69 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
         else:
             name = m.copy()
     elif m == "hinge_loss":
-        _want_response(spec, "decision_function")
+        wanted = String("decision_function")
         name = m.copy()
     else:
-        _want_response(spec, "predict")
         name = msel_scorer_metric_name(m, normalize != 0)
         if name.byte_length() == 0:
             name = m.copy()  # the clustering rows carry the metric's own name (model_selection.py:1312-1317)
+    if dual_metric and out.decision == -2:
+        # a response outside the dual row's tuple: no table row holds it and these metrics have no metric row (the
+        # door's metric path refused it natively, door :3974-3979)
+        raise _no_row(m)
+    if average_none and not out.avg_none and m != "roc_auc_score":
+        raise _unserved(m, "average")
+    if average == "\x00":
+        raise _unserved(m, "average")
     if (average.byte_length() > 0 and m != "precision_score" and m != "recall_score" and m != "f1_score"
             and m != "jaccard_score" and m != "fbeta_score" and m != "roc_auc_score"):
-        raise _owed(spec, "average=...")
+        raise _unserved(m, "average")
     if multi.byte_length() > 0 and m != "roc_auc_score":
-        raise _owed(spec, "multi_class=...")
+        raise _unserved(m, "multi_class")
     if out.opts.k > 0 and m != "top_k_accuracy_score":
-        raise _owed(spec, "k=...")
+        raise _unserved(m, "k")
     if normalize >= 0 and m != "accuracy_score" and m != "zero_one_loss" and m != "log_loss" and (
             m != "top_k_accuracy_score"):
-        raise _owed(spec, "normalize=...")
-    if out.opts.zd >= 0 and not (m == "precision_score" or m == "recall_score" or m == "f1_score"
-                                 or m == "jaccard_score" or m == "fbeta_score"):
-        raise _owed(spec, "zero_division=...")
+        raise _unserved(m, "normalize")
+    if (out.opts.zd >= 0 or zd_nan) and not (m == "precision_score" or m == "recall_score" or m == "f1_score"
+                                             or m == "jaccard_score" or m == "fbeta_score"):
+        raise _unserved(m, "zero_division")
     # lane verify-in-core U3: alpha and power belong to the metrics that take them (one of each at most)
     if has_alpha and (has_power or (m != "mean_pinball_loss" and m != "d2_pinball_score")):
-        raise _owed(spec, "alpha=...")
+        raise _unserved(m, "alpha")
     if has_power and m != "mean_tweedie_deviance" and m != "d2_tweedie_score":
-        raise _owed(spec, "power=...")
+        raise _unserved(m, "power")
     var code = msel_scorer_code(name, True)
     if code < 0:
         code = msel_scorer_code(name, False)
     if code < 0:
         raise _no_row(m)
+    var row = msel_scorer_row(code)
+    # lane doors-meta P2: A RESPONSE OTHER THAN THE ROW'S (the door's `_response_within` / `_non_predict_response` /
+    # `resp_tuple`, :3760-3775, :3986-3998): a dual row's own tuple or one name in it is the row's (`decision`); any
+    # other response on a METRIC row (a regression metric, accuracy, the label metric rows, hinge, the D^2 probability
+    # scores: `msel_scorer_metric_name`) is resolved by the admission against the class; on a table-only metric (the
+    # label F rows, brier, log_loss, the clustering scores) it matches no row, refused in the door's words (`_no_row`)
+    if not dual_metric and spec.response != wanted:
+        if msel_scorer_metric_name(m, True).byte_length() == 0 and not msel_scorer_regression(row):
+            raise _no_row(m)
+        out.resp_mode = 1
+    # lane doors-meta P2: A POS_LABEL (door :3861-3875): an exact int 1 is every row's own; on a row that reads one (a
+    # binary label row, average_precision, brier, d2_brier) any other value (None included) is the given pos_label
+    # the admission reads against the fit's labels; on an averaged row None is scikit-learn's ignored value, any other
+    # is no row's (the door's metric path words)
+    if pos_at >= 0:
+        ref pv = spec.values[pos_at]
+        var own = pv.kind == SCHEMA_VALUE_INT and pv.integer == 1
+        if not own:
+            if (msel_scorer_positive(row) or msel_scorer_ap(row) or msel_scorer_brier(row)
+                    or m == "d2_brier_score"):
+                out.pos_given = True
+                out.pos = pv.copy()
+            elif pv.kind != SCHEMA_VALUE_NONE:
+                raise _unserved(m, "pos_label")
     # the row's sign is its get_scorer sign (+1 for a metric row); a make_scorer whose sign differs flips it
     # (member_ensemble_boundary_door.mojo:3906-3907, :4000-4001)
-    out.opts.flip = Int(msel_scorer_row(code).sign) != spec.sign
+    out.opts.flip = Int(row.sign) != spec.sign
     out.name = name^
     return out^

@@ -148,6 +148,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_at
 # ~/mojolearn-evidence/briefs-20261206/audit-p3-m-nbr-RESULT.md, added to core/member_notices.mojo by the wiring).
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_F64
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_RADIUS_NAN
+from core.member_notices import MEMBER_NOTICE_RADIUS_OUTLIER, member_notice_add  # lane doors-meta D4
 from std.atomic import Atomic, Ordering
 from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_classify_run, knn_regress_run,
@@ -1407,7 +1408,10 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
         for j in range(outputs):  # driver-loop: over the outputs
             var col = Int(slot[].outlier_given[2 * j])
             var classes = slot[].class_off[j + 1] - slot[].class_off[j]
-            if imported and (col < 0 or col >= classes):
+            # lane doors-meta D4: column -1 with the code `classes` is a label that is no class (its outlier rows'
+            # probabilities zero, the code decoded by the core to the label: core/outlier_label_decode.mojo)
+            var outside = col == -1 and Int(slot[].outlier_given[2 * j + 1]) == classes
+            if imported and not outside and (col < 0 or col >= classes):
                 raise Error("ValueError: mojolearn: the model bytes name outlier class column " + String(col)
                     + " of output " + String(j) + ", which has " + String(classes) + " classes")
             slot[].outlier_cols[j] = col
@@ -2800,17 +2804,24 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(estimator, MEMBER_OP_PREDICT_PROBA)
     _whole(call, estimator)
     var x = call[].x
-    if not slot[].fp:  # fingerprint queries: admitted by the fingerprint search (`_fp_radius_csr`, lane parity-large-a)
-        _dense(x, MEMBER_F32, "X", estimator)
+    # lane doors-meta P5: X not given (predict(X=None) / predict_proba(X=None)) queries the training rows, each row
+    # left out of its own neighbours, as the deleted door did (e8b04101e1^ bindings/radius_estimators_door.mojo:
+    # 483-520 `_rn_classify`: `skip = source is None`, NB_RADIUS_SELF; scikit-learn's RadiusNeighborsMixin with
+    # X=None). The search reads the fitted rows (`_radius_csr`'s self_query) and the vote skips each row's own id
+    # (RnVoteRequest.skip_self, neighbors/radius_vote.mojo `_skipped`). One Bool test for every other predict
+    var self_query = not x.given()
+    if not self_query:
+        if not slot[].fp:  # fingerprint queries: admitted by the fingerprint search (`_fp_radius_csr`, lane parity-large-a)
+            _dense(x, MEMBER_F32, "X", estimator)
     neighbor_radius_admit(slot[].radius)
-    if not slot[].fp:
+    if not self_query and not slot[].fp:
         neighbor_features_admit(x.cols, slot[].features)
-    var nq = x.rows
+    var nq = slot[].rows if self_query else x.rows
     var outputs = slot[].outputs
     var starts = List[Int32](length=nq + 1, fill=Int32(0))
     var ids = List[Int64]()
     var dist = List[Float32]()
-    var nnz = _radius_csr(slot, call, estimator, slot[].radius, False, False, starts, ids, dist)
+    var nnz = _radius_csr(slot, call, estimator, slot[].radius, self_query, False, starts, ids, dist)
     var counts = List[Int32](length=max(nq, 1), fill=Int32(0))
     var weighted = slot[].weights == 1
     var entry = call[].route.entry.call
@@ -2819,7 +2830,7 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
             raise Error("ValueError: the prediction buffer holds one value per row of X and output")
         var average = RnVoteRequest(Int(starts.unsafe_ptr()), Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
             slot[].targets_addr, call[].dst.data, 0, Int(counts.unsafe_ptr()), 0, 0, slot[].rows, nq, nnz, outputs,
-            False, weighted, False, False, List[Int](), List[Int]())
+            False, weighted, self_query, False, List[Int](), List[Int]())
         nb_radius_regress_call(entry, average)
         _ = len(starts) + len(ids) + len(dist)  # read by the entry through their addresses
         # lane AUDIT-P3-M-NBR: scikit-learn's UserWarning "One or more samples have no neighbors within specified
@@ -2862,11 +2873,27 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         proba = Int(proba_held.unsafe_ptr())
     var vote = RnVoteRequest(Int(starts.unsafe_ptr()), Int(ids.unsafe_ptr()), Int(dist.unsafe_ptr()),
         slot[].targets_addr, labels, proba, Int(counts.unsafe_ptr()), Int(slot[].class_values.unsafe_ptr()),
-        Int(slot[].outlier_values.unsafe_ptr()), slot[].rows, nq, nnz, outputs, want_proba, weighted, False,
+        Int(slot[].outlier_values.unsafe_ptr()), slot[].rows, nq, nnz, outputs, want_proba, weighted, self_query,
         has_outlier, n_classes^, outlier_cols^)
     nb_radius_classify_call(entry, vote)
     _ = len(starts) + len(ids) + len(dist)  # read by the entry through their addresses
-    if not has_outlier and nq > 0 and _lowest_i32(Int(counts.unsafe_ptr()), nq) == 0:
+    # lane doors-meta D4 (doors-audit-ADDITIONS.md): an output whose given outlier_label is no class (column -1) and a
+    # query row with no neighbour: scikit-learn's UserWarning "Outlier label <repr> is not in training classes. ..."
+    # (the deleted door's e8b04101e1^ bindings/radius_estimators_door.mojo:564-570), one per such output, as this
+    # predict's notice (the state's notices are its last predict's, as the regressor's). One small loop over the
+    # outputs when an outlier label is set; the parallel minimum over the row counts only when it can matter
+    slot[].notices = List[Float64]()
+    var outside = False
+    if has_outlier:
+        for j in range(outputs):  # small-loop(the outputs' outlier columns)
+            if slot[].outlier_cols[j] < 0:
+                outside = True
+    var any_empty = (not has_outlier or outside) and nq > 0 and _lowest_i32(Int(counts.unsafe_ptr()), nq) == 0
+    if any_empty and has_outlier:
+        for j in range(outputs):  # small-loop(the outputs: one notice per output given a label that is no class)
+            if slot[].outlier_cols[j] < 0:
+                member_notice_add(slot[].notices, MEMBER_NOTICE_RADIUS_OUTLIER, Float64(j))
+    if any_empty and not has_outlier:
         var empty = String("array([")
         var first = True
         for i in range(nq):  # driver-loop: over the query rows, the refusal message only
@@ -3585,7 +3612,9 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             if kind[].regressor:
                 # lane AUDIT-P3-M-NBR: the member form's predict leaves scikit-learn's "predicting NaN" notice
                 return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0)
-            return _CLASSIFIER
+            # lane doors-meta D4: the classifier's member form leaves scikit-learn's "Outlier label ... is not in
+            # training classes" notice (MEMBER_NOTICE_RADIUS_OUTLIER)
+            return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0)
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds
     if operation == MEMBER_OP_NEW:
         # Six words; THE DOOR ROUTE (lane L4c) may append the estimator's
@@ -3725,6 +3754,11 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
     if slot[].unsupervised and operation == MEMBER_OP_OUTPUTS:
         member_unsupported(_name(slot), operation)
     if operation == MEMBER_OP_OUTPUTS:
+        if slot[].fitted and slot[].kind >= NB_KIND_RADIUS_CLASSIFIER and not slot[].door_route and call[].x.rows == 0:
+            # lane doors-meta P5: a radius estimator's predict / predict_proba with X not given answers the training
+            # rows (`_member_radius_vote`'s self query): its output rows are the fitted rows (`call.dst.rows`, the
+            # member's own rows, core/member_host_door.mojo `member_host_outputs`). Two compares otherwise
+            call[].dst.rows = slot[].rows
         if slot[].fitted and slot[].outputs > 1:
             # THE 2-D y (lane w3f3-k): rows x outputs, or every output's
             # class columns in turn.

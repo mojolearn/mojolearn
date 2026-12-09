@@ -101,6 +101,8 @@ from model_selection.meta_admit_search import meta_search_fitted_words, meta_sea
 from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
 )
+from ensemble.ensemble_member import meta_state_search_failures_read  # audit doors-meta (P2): a carrier's failed score
+from model_selection.msel_search_run import msel_all_fits_failed_words  # audit doors-meta (P2)
 from model_selection.msel_route_entries import meta_route_entries  # lane untangle2-meta: not the Ensemble rows
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.fn_entry_kit import (
@@ -1128,6 +1130,32 @@ def _permutation_test_score(a: _IntP, q: _IntP, f: _F64P) raises -> Int:
     _ = len(order.offsets)
     _ = len(order.inverse)
     return _mint(fields^, notices, categories)
+
+
+def msel_carrier_fit_words(error: String) -> String:
+    """A ONE-UNIT carrier's fit failure under a numeric error_score (audit doors-meta, doors-audit-ADDITIONS.md P2:
+    the parallel cross_val_score's `_cv_scored`): the search raises scikit-learn's "All the 1 fits failed" words
+    around the fit's own (core/msel_search_run.mojo `msel_all_fits_failed_words`); the fit's own words are what the
+    caller's fold rule reports, so the head that function writes for one failure is taken off (the same function
+    makes it: no second copy of the words). Any other error (an admission's, raised before the fit) is kept."""
+    var none: List[String] = [String("")]
+    var head = msel_all_fits_failed_words(1, none)
+    if error.startswith(head) and error.byte_length() > head.byte_length():
+        return String(error[byte=head.byte_length():])
+    return error.copy()
+
+
+def msel_carrier_score_failed(handle: Int) raises -> String:
+    """The words of a ONE-UNIT carrier's failed score under a numeric error_score (the search kept them,
+    `meta_state_search_failures_read`), empty when its score did not fail (audit doors-meta: the parallel
+    cross_val_score tells a failed score from a failed fit, as scikit-learn and the deleted door
+    e8b04101e1^ bindings/parallel_cv_native_door.mojo:548-549 did). Once per fold."""
+    var fit_failed = List[String]()
+    var score_failed = List[String]()
+    meta_state_search_failures_read(member_state_find(handle)[].state, fit_failed, score_failed)
+    if len(score_failed) > 0:
+        return score_failed[0].copy()
+    return String("")
 
 
 def _targets_of(handle: Int, mut fits: List[Int], mut fit_failed: List[List[String]],

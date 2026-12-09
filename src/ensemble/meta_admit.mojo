@@ -50,9 +50,12 @@ lane's RESULT). The words are the state's named construction words (core/member_
 handle's NEW read. A nested META's plan store entry is DEEP-COPIED (core/ensemble_member.mojo `meta_plan_clone`),
 so the nested handle's free cannot reach the copy.
 
-C_PENDING (refused in words, never silently different): a nested state whose construction packed fit-stage option
-words or fit flags (spec C19 / C21: the sequence and neighbors families' fit options; the member set of a META fits
-its nested members without them) or call-stage option words (C22); a nested state with lent array parameters
+THE NESTED FIT OPTIONS (audit doors-meta G, 2026-12-09; were C_PENDING): a nested leaf's fit-stage option words and
+fit flags (spec C19 / C21) ride on its plan (`meta_nested_carry`, `MemberPlan.fit_options` / `fit_flags`) to every
+fit the META's member set makes of it (core/member_set_run.mojo's worker; RFE's fit).
+C_PENDING (refused in words, never silently different): a nested META's own option words; a nested class_weight dict
+that packs a fit word (its table over each nested fit's classes); call-stage option words (C22: the nested non-fit
+calls do not hand them yet); a nested state with lent array parameters
 (`record.aux`, an aux_lent estimator's own copy: spec 9.1 D11, 9.4); a nested state made by raw words
 (`mojolearn_member_new`: its words are not kept). THE NESTED FIT-STAGE CHECKS: the Python door admits each nested
 estimator at the META's fit (its fit-stage refusals run there); a C META's nested fit-stage checks run in the META's
@@ -85,6 +88,8 @@ from core.member_labels import MemberLabels, member_labels_encode, member_labels
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_text import schema_float_repr
 from core.member_schema_types import SCHEMA_VALUE_NONE
+from core.member_schema_types import SCHEMA_VALUE_DICT  # audit doors-meta G: a nested class_weight dict
+from std.memory import bitcast  # audit doors-meta G: a carried option word's bits
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
 from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES,
@@ -219,17 +224,68 @@ def meta_nested_options_refused(family: Int, fit_words: List[Float64], fit_flags
             or len(call_words) > 0)
 
 
+comptime META_NESTED_CW_DICT = (
+    "NotImplementedError: mojolearn core C API: a meta-estimator does not yet read a nested estimator's class_weight"
+    " dict over the labels its own fit hands that estimator (c_pending: the table over each nested fit's classes,"
+    " bindings/member_ensemble_boundary_door.mojo `_child_labels`, `member_cw_fill`); give class_weight None or"
+    " 'balanced': "
+)
+
+
+def meta_nested_carry(mut plan: MemberPlan, family: Int, name: String, fit_words: List[Float64], fit_flags: Int,
+                      call_words: List[Float64], keys: List[String], values: List[SchemaValue],
+                      served_fit_words: Int) raises:
+    """THE NESTED FIT OPTIONS (audit doors-meta G, P3 a; was refused as C_PENDING): a nested estimator's fit option
+    words and fit flags as its construction packed them, carried on its plan (`MemberPlan.fit_options` /
+    `fit_flags`) so the META's member set hands them to every fit of it (core/member_set_run.mojo's worker, RFE's
+    fit), as the estimator's standalone fit does (core/member_host_door.mojo `_fit_steps`: the constructor's words,
+    the record's flags). The words a kind serves itself (`served_fit_words`, bit k: word k; Bagging / AdaBoost turn
+    a tree's class_weight into their own words) are zeroed so nothing is applied twice; a tree, forest or extra-trees
+    zero word is "none" (`_options_refused`'s rule), so such a plan whose words are all zero carries none; the tree
+    families' schema flags are left off, as the Python door fits its nested members without them
+    (`_TREE_SCHEMA_FIT_FLAGS`). Still refused in words: a class_weight DICT (its table is made over each fit's
+    classes, which the member set does not build: `META_NESTED_CW_DICT`) unless the kind serves word 1, and any
+    call-stage option word (`META_NESTED_OPTIONS`: the nested non-fit calls do not hand them yet). Once per nested
+    estimator per construction."""
+    if len(call_words) > 0:
+        raise Error(String(META_NESTED_OPTIONS) + name)
+    var zero_free = (family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_FOREST
+                     or family == MEMBER_FAMILY_EXTRA_TREES)
+    var words = List[Float64](capacity=len(fit_words))
+    var nonzero = False
+    for k in range(len(fit_words)):  # small-loop(the option words of one nested estimator)
+        var w = fit_words[k]
+        if k < 62 and (served_fit_words & (1 << k)) != 0:
+            w = 0.0  # the kind turns this word into its own words
+        if bitcast[DType.uint64](w) != 0:
+            nonzero = True
+        words.append(w)
+    if nonzero and (served_fit_words & 2) == 0:
+        # a dict that packs a fit option word (the tree families' class_weight word 1 and its table after the words);
+        # a dict read at the fit by the host door alone (x_linear's MEMBER_CW_GIVEN) packs none and keeps its kind's
+        # own refusal (ensemble/meta_admit_vote.mojo `_cw_dict_refusal`)
+        for k in range(len(keys)):  # small-loop(the nested estimator's named values)
+            if keys[k] == "class_weight" and values[k].kind == SCHEMA_VALUE_DICT:
+                raise Error(String(META_NESTED_CW_DICT) + name)
+    if len(words) > 0 and (nonzero or not zero_free):
+        plan.fit_options = words^
+    plan.fit_flags = (fit_flags & ~_TREE_SCHEMA_FIT_FLAGS) if zero_free else fit_flags
+
+
 def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raises -> MetaNested:
     """The clone of the nested C state `entry` holds (module note): this library's route of its family and kind, its
     construction words, its record's kind-exact mask, class name and named values; a nested META's plan store entry
-    deep-copied (`owned`). Refusals in words: another library's state, a state not made by name, fit- or
-    call-stage option words the caller does not serve (C_PENDING; `_options_refused`), an IterativeImputer or a
-    search as a nested estimator."""
+    deep-copied (`owned`); a leaf's fit option words and flags carried on its plan (`meta_nested_carry`). Refusals
+    in words: another library's state, a state not made by name, a nested META's option words, call-stage option
+    words and a fit-word class_weight dict (C_PENDING), lent arrays, an IterativeImputer or a search as a nested
+    estimator."""
     var family = entry[].family
     if not entry[].record.named():
         raise Error(META_NESTED_NOT_NAMED)
-    if meta_nested_options_refused(family, entry[].record.fit_words, entry[].record.fit_flags,
-                                   entry[].record.call_words, served_fit_words):
+    if family == MEMBER_FAMILY_ENSEMBLE and meta_nested_options_refused(
+            family, entry[].record.fit_words, entry[].record.fit_flags, entry[].record.call_words, served_fit_words):
+        # a nested META's own option words: its member FIT does not read MEMBER_FIT_OPTIONS (a leaf's are carried
+        # below, `meta_nested_carry`: audit doors-meta G)
         raise Error(String(META_NESTED_OPTIONS) + entry[].record.name)
     if len(entry[].record.aux) > 0:
         # spec 9.4 E0 item (lane RECONCILE): a state with LENT ARRAYS (aux_lent, D11: its own float32 copy lent at
@@ -279,6 +335,9 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
     else:
         # a leaf state's construction words: the schema's words after `member_route_words`, what its NEW read
         plan.params = entry[].record.words.copy()
+        # its fit option words and fit flags, carried to every nested fit (audit doors-meta G; were refused)
+        meta_nested_carry(plan, family, entry[].record.name, entry[].record.fit_words, entry[].record.fit_flags,
+                          entry[].record.call_words, entry[].record.keys, entry[].record.values, served_fit_words)
     plan.classes = 0
     _family_union(plan)
     var nested = MetaNested(plan^, entry[].record.mask)

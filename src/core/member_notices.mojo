@@ -131,6 +131,14 @@ comptime MEMBER_NOTICE_RADIUS_NAN = 23
 #: word, the text `np_speed_text(a)`), the old package's NumericProfileSpeedWarning
 #: (bindings/mojolearn/_numeric_profile.py:258).
 comptime MEMBER_NOTICE_NUMERIC_SPEED = 24
+#: lane doors-meta D4 (doors-audit-ADDITIONS.md, G5-reread row 15): RadiusNeighborsClassifier's member form
+#: (cluster/neighbors_member.mojo `_member_radius_vote`), a PREDICT notice, the state's last predict's: a query row had
+#: no training row within the radius and output a's outlier_label is not one of its classes, so its probabilities are
+#: all zero; scikit-learn's UserWarning "Outlier label <repr> is not in training classes. All class probabilities of
+#: outliers will be assigned with 0." (the deleted door's e8b04101e1^ bindings/radius_estimators_door.mojo:564-570),
+#: one per such output. The label's repr is read from the state's record by the renderer (core/member_notice_text.mojo
+#: `member_notices_render_named`, core/outlier_label_decode.mojo `outlier_label_reprs`); b unused.
+comptime MEMBER_NOTICE_RADIUS_OUTLIER = 25
 
 #: The words scikit-learn's cross_val_predict adds to its imbalanced-fold
 #: warning and refusals (model_selection/_validation.py

@@ -71,6 +71,7 @@ from core.member_schema_types import (
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_release, meta_admit_plan, meta_admit_handle, meta_admit_release,
 )
+from ensemble.meta_admit import META_NESTED_OPTIONS  # audit doors-meta G (the IterativeImputer owner's refusal)
 from x_prep.x_prep_native_owner_run import xprep_r3
 from x_prep.prep_member import PREP_KIND_IMPUTER
 from x_prep.prep_x_record import PREP_ROUTE_OUT
@@ -576,6 +577,13 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
             var name = clone.name.copy()
             meta_nested_release(clone)
             raise Error(String(ITERIMP_NESTED_META) + name)
+        if len(clone.plan.fit_options) > 0 or clone.plan.fit_flags != 0:
+            # audit doors-meta G: the owner keeps the leaf's NEW words only (core/meta_iterimp_owner.mojo), so the
+            # fit options a nested plan now carries (ensemble/meta_admit.mojo `meta_nested_carry`) would not reach
+            # its fits: refused in words, as before the carry (c_pending: the owner's words would keep them)
+            var name = clone.name.copy()
+            meta_nested_release(clone)
+            raise Error(String(META_NESTED_OPTIONS) + name)
         var pending = _iterimp_pending(clone)
         if pending.byte_length() > 0:
             meta_nested_release(clone)

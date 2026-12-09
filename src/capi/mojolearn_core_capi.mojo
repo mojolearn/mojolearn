@@ -92,6 +92,7 @@ from core.member_abi import (
     MEMBER_HOME_HOST, MEMBER_BLOCK_FITTED_SHAPE, MEMBER_SERIES_MAJOR, MEMBER_COLS_ZERO_WIDTH,
 )
 from core.member_labels import MEMBER_CLASSES_LABELS
+from core.admitted_weights import admitted_fill  # lane doors-meta D6: a 0-d sample_weight broadcast to X's rows
 from core.index_base import index_base_add as _add_base  # the body moved unchanged (lane split-coremove, 2026-12-08)
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
@@ -188,7 +189,7 @@ from core.member_schema_cache import schema_estimator_ref
 # (inlined direct calls in the single library; the meta unit's entry in a split build)
 from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
 from core.meta_words import meta_search_renews
-from core.member_notice_text import member_notices_render
+from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
 )
@@ -338,9 +339,15 @@ def _x_cols(call: MemberCall, x_dtype: Int, cols: Int) -> Int:
 
 
 def _w_view(weights: Int, weights_len: Int, weights_dtype: Int) -> MemberMatrix:
-    """A call's sample weights: `_view` (a vector), or a STRIDED word's placeholder (`_y_view`'s rule)."""
+    """A call's sample weights: `_view` (a vector), or a STRIDED word's placeholder (`_y_view`'s rule). Lane
+    doors-meta D6: a non-NULL pointer with weights_len 0 is GIVEN and EMPTY (`_y_view`'s decision (o) rule): kept
+    with its address (given() stays false) so `_strided_in` refuses it in the deleted door's words, as
+    `check_sample_weight` did (e8b04101e1^ bindings/admitted_family_door.mojo:412 `_weight_buffer`); it was read as
+    "not given" and ignored. One compare per call."""
     if weights != 0 and (weights_dtype & ADMIT_LAYOUT_STRIDED) != 0:
         return MemberMatrix(weights, 1, 1, weights_dtype)
+    if weights != 0 and weights_len == 0:
+        return MemberMatrix(weights, 0, 1, weights_dtype)
     return _view(weights, weights_len, 1, weights_dtype)
 
 
@@ -356,11 +363,13 @@ struct _StridedHeld(Movable):
     var x: List[UInt64]
     var y: List[UInt64]
     var weights: List[UInt64]
+    var weights_fill: List[Float32]  # lane doors-meta D6: a 0-d sample_weight broadcast to X's rows
 
     def __init__(out self):
         self.x = List[UInt64]()
         self.y = List[UInt64]()
         self.weights = List[UInt64]()
+        self.weights_fill = List[Float32]()
 
 
 def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld) raises:
@@ -370,7 +379,9 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
     the view the core's casts read (by pointer when dense in an accepted dtype, else ONE converted copy kept in `held`):
     X rank 2 (rank 3: n x t x f, its steps the second extent), accepted as the core's reals (as given: the given dtypes)
     and written float32 when converted; y rank 1 or 2 (rank 2: MOJOLEARN_LAYOUT_Y_MATRIX or-ed in, the descriptor says
-    its rank), ints kept; weights rank 1, float32 or float64. CARE: three bit tests for a call without a strided word.
+    its rank), ints kept; weights rank 1, float32 or float64 (rank 0: one weight for every row, filled into
+    `held.weights_fill`, which the callers keep alive with `held`: lane doors-meta D6). CARE: three bit tests and one
+    compare (a given empty sample_weight) for a call without a strided word.
     THE TABLE X (lane old-python-core r2 F8; MOJOLEARN_X_TABLE): admitted once by core/admission_table.mojo
     `table_admit` into `held.x` (the dense float32 X, the keyed columns' keys and info rows, one block), `call.x` the
     dense X and `call.x_text` / `x_text_info` the keys, which only the Gbdt member reads (`family`): any other family
@@ -394,9 +405,26 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         if a.rows == 0:
             call.y.data = a.address if a.address != 0 else 1  # a given empty y stays given (decision (o))
     if (call.weights.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.weights.data != 0:
-        var a = admission_array(call.weights.data, ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1, "sample_weight", False, True,
+        # lane doors-meta D6: rank 0 too (bit 1 << 0), a scalar weight broadcast to X's rows as the deleted door did
+        # (e8b04101e1^ bindings/admitted_family_door.mojo:412 `_weight_buffer`, scikit-learn's _check_sample_weight)
+        var a = admission_array(call.weights.data, ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1 | 1, "sample_weight", False, True,
                                 held.weights)
-        call.weights = MemberMatrix(a.address, a.rows, 1, a.dtype)
+        if a.rank == 0:
+            var value = Float32(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a.address)[]) if (
+                (a.dtype & 255) == MEMBER_F64) else MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a.address)[]
+            var n = call.x.rows if call.x.data != 0 else 0
+            held.weights_fill = List[Float32](unsafe_uninit_length=max(n, 1))
+            admitted_fill[DType.float32](MutPointer[Float32, MutUntrackedOrigin](
+                unsafe_from_address=Int(held.weights_fill.unsafe_ptr())), n, value)  # row tasks across the cores
+            call.weights = MemberMatrix(Int(held.weights_fill.unsafe_ptr()), n, 1, MEMBER_F32)
+        else:
+            call.weights = MemberMatrix(a.address, a.rows, 1, a.dtype)
+            if a.rows == 0:
+                call.weights.data = a.address if a.address != 0 else 1  # given and empty (below), as y's rule
+    if call.weights.data != 0 and call.weights.rows == 0 and call.x.rows > 0:
+        # lane doors-meta D6: a GIVEN EMPTY sample_weight (`_w_view`) is refused in the deleted door's words
+        # (check_sample_weight, e8b04101e1^ bindings/admitted_family_door.mojo:412); one compare for every other call
+        raise Error("ValueError: sample_weight.shape == (0,), expected (" + String(call.x.rows) + ",)!")
 
 
 def _x_view(x: Int, rows: Int, cols: Int, x_dtype: Int) -> MemberMatrix:
@@ -799,6 +827,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         _ = len(strided.x)  # read through call's views during the fit
         _ = len(strided.y)
         _ = len(strided.weights)
+        _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         return CAPI_NOTICED if noticed else CAPI_OK
     except error:
         return _refused(String(error))
@@ -870,6 +899,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
         _ = len(strided.weights)
+        _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         # lane old-python-core r2 F9: a complex t's ComplexWarning (ProphetForecaster.predict; two compares otherwise)
         if member_state_complex_notices(entry, x_dtype if x != 0 else -1, -1) and notices_word != 0:
             noticed = True
@@ -1829,6 +1859,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
         _ = len(strided.y)
         _ = len(strided.weights)
+        _ = len(strided.weights_fill)  # lane doors-meta D6: a 0-d sample_weight's filled rows (AGENTS.md part 6)
         _ = len(names_held)
         _ = len(exog_held)  # lane runtime-decisions: the named regressors' float32 words, read through call.x
         _ = len(x_cols_held)  # audit runtime-decisions: the stacked columns, read through call.x / call.y
@@ -4291,7 +4322,7 @@ def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, ca
         # state's kind-exact mask (its record's, read once at construction) is given to a copy of the plan here
         var plan = entry[].plan.copy()
         plan.member.capabilities = entry[].record.mask
-        var notes = member_notices_render(plan, entry[].state)
+        var notes = member_notices_render_named(plan, entry[].state, entry[].record)
         if count != 0:
             _put(count, notes.count())
         if index < 0:

@@ -212,8 +212,10 @@ from core.member_schema_types import (
     SCHEMA_INPUT_Y_OPTIONAL, SCHEMA_ESTIMATOR_FORECASTER, SCHEMA_ESTIMATOR_SPEC, SCHEMA_OP_NAMES, SCHEMA_ATTR_STATE,
     SCHEMA_DTYPE_TEXT, SchemaAttribute, SCHEMA_PACK_FIT_OPTION, SCHEMA_VALUE_DICT, SCHEMA_ESTIMATOR_SPLITTER,
     SCHEMA_INPUT_Y_RAW, SchemaMethod, SCHEMA_STAGE_UNFITTED_CALL, SCHEMA_SIZE_SQUARE, SCHEMA_SPARSE_OUTPUT_CSR,
+    SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
+from core.outlier_label_decode import outlier_label_given, outlier_decode_labels, outlier_score_codes  # doors-meta D4
 from core.member_schema_text import schema_float_repr
 from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
@@ -1550,6 +1552,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     var splits_held = PrepSplitsHeld()
     if plan.family == MEMBER_FAMILY_PREP and call.fit_output == MEMBER_OP_TRANSFORM and named >= 0:
         _ = seam_prep_target_splits(record, call, est, splits_held)
+    elif (plan.family == MEMBER_FAMILY_XLINEAR and named >= 0 and operation == MEMBER_OP_FIT
+            and (len(record.cv_spec) > 0 or len(record.fold_test_ends) > 0)):
+        # lane doors-meta P4: RidgeCV / LassoCV / ElasticNetCV / LogisticRegressionCV given a splitter (its spec copied
+        # at construction) or explicit folds (mojolearn_estimator_folds): the splits of THIS fit's rows, by the same
+        # body (the splitter's plans over the class codes or the targets), as MEMBER_SPLITS_GIVEN rows the member's
+        # split path reads (x_linear/xlinear_member.mojo), as the deleted door's `_xl_cv_spec` / `_xl_listed` /
+        # `_xl_cv_splits` made them (e8b04101e1^ bindings/member_xlinear_boundary_door.mojo:279, :326;
+        # x_linear_cv_unpack.mojo:93). An integer cv or None: two length tests, nothing else
+        _ = seam_prep_target_splits(record, call, est, splits_held)
     # lane doors-device (D9): IsolationForest's device plan of the process (MOJOLEARN_IFOREST_DEVICE_COUNT > 1, no plan
     # bound by a cooperative caller) handed to the member as `call.devices`, as the old GPU door handed it
     # (bindings/member_isolation_forest_boundary_door.mojo:303-310); the member keeps it for every run of the state.
@@ -2006,7 +2017,12 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the caller passes its X as the
     # transform's dst (an explicit output; an elementwise transform may alias X), so the core never writes the
     # caller's const X (lane AUDIT-READER: the write into x is gone; capi/mojolearn_core.h mojolearn_member_call)
-    _out_close(sink, record.labels)  # read only when the predict was decoded to labels
+    if sink.labels and _outlier_decoded(plan, record, operation):
+        # lane doors-meta D4: a RadiusNeighborsClassifier given an outlier_label that is no class decodes its outlier
+        # rows' code `count` to that label (core/outlier_label_decode.mojo); two compares for every other call
+        _out_close(sink, outlier_decode_labels(record))
+    else:
+        _out_close(sink, record.labels)  # read only when the predict was decoded to labels
     member_host_sparse_dst_close(sp_held)  # a SAME output's values and structure (lane sparse; one Bool otherwise)
     if second_convert:
         var column_major = (second.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and second.rows > 1 and second.cols > 1
@@ -2601,7 +2617,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     member_host_call(plan, record, operation, call, keys, values, second, unused)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
     var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (1 if cols == 1 else 2)
-    if text_coded:
+    if text_coded and _outlier_decoded(plan, record, operation):
+        # lane doors-meta D4: TEXT labels with a given outlier_label that is no class (core/outlier_label_decode.mojo)
+        kept.append(member_result_text_labels(name0^, outlier_decode_labels(record), Int(first.unsafe_ptr()),
+                                              MEMBER_I32, rows, cols))
+        _ = len(first)  # read through its address above
+    elif text_coded:
         kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols))
         _ = len(first)  # read through its address above
     elif rank0 == 1 and cols == 1:
@@ -2937,7 +2958,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             per = outs
         elif labelled:
             member_labels_codes(record.labels[0], call.y, est, codes)
-        else:
+        if labelled and _outlier_decoded(plan, record, MEMBER_OP_PREDICT):
+            # lane doors-meta D4: y holding a given outlier_label that is no class is a hit where the predict answers
+            # that label (core/outlier_label_decode.mojo); four compares for every other labelled score
+            outlier_score_codes(record, call.y, est, codes)
+        if not labelled:
             var y = call.y
             var y_codes = y.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
             # lane core-labels-out (NOT_IN_CORE row 4): int64 codes are narrowed here once (python_capi `_score_y` copied
@@ -3102,6 +3127,26 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
     return answer^
 
 
+def _outlier_decoded(plan: MemberPlan, record: MemberSchemaRecord, operation: Int) -> Bool:
+    """Lane doors-meta D4: a PREDICT of a RadiusNeighborsClassifier made with a given outlier_label, whose outlier
+    rows may carry the code one past the classes (core/outlier_label_decode.mojo). Family and op compares first."""
+    return (plan.family == MEMBER_FAMILY_NEIGHBORS and operation == MEMBER_OP_PREDICT
+            and record.name == "RadiusNeighborsClassifier" and outlier_label_given(record))
+
+
+def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
+    """Lane doors-meta P5: the plain method of `operation` (no query) takes an OPTIONAL X ("X:F32[n,d]?": its inputs
+    hold SCHEMA_INPUT_X beside SCHEMA_INPUT_NO_X), so its X-less call is the same method without X, not a method of
+    keywords only. Once per sizing call of a state with an X-less method."""
+    if not record.named():
+        return False
+    ref e = schema_estimator_ref(record.index)[]
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per sizing call)
+        if e.methods[i].op == operation and e.methods[i].query < 0:
+            return (e.methods[i].inputs & SCHEMA_INPUT_X) != 0 and (e.methods[i].inputs & SCHEMA_INPUT_NO_X) != 0
+    return False
+
+
 def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
                               rows: Int, features: Int, targets: Int) raises -> List[Int]:
     """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
@@ -3117,6 +3162,18 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
     # y) is sized by its member as a plain method (audit-p3-m-prep SN3); two compares for every other state
     var label_sized = query < 0 and (record.mask & MEMBER_LABEL_TRANSFORMER) != 0 and (
         operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM)
+    if (query < 0 and not label_sized and len(record.no_x_ops) > 0 and record.no_x(operation, query)
+            and _x_optional(record, operation)):
+        # lane doors-meta P5: a PLAIN method whose X is optional ("X:F32[n,d]?": the radius estimators' predict /
+        # predict_proba, X None the training rows) is sized as a plain method: its member's OUTPUTS answers the rows
+        # it writes when X is not given (`rows` 0: the fitted rows, `call.dst.rows`), else the call's rows. Only a
+        # state that has an X-less method pays the schema walk
+        var plain = member_host_outputs(plan, record, state, operation, features, targets, rows)
+        var own_rows = plain[2]
+        plain[2] = plain[1]
+        plain[1] = plain[0]
+        plain[0] = rows if (rows > 0 or own_rows <= 0) else own_rows
+        return plain^
     if query >= 0 or (not label_sized and len(record.no_x_ops) > 0 and record.no_x(operation, query)):
         if not record.named():
             raise Error("ValueError: mojolearn core C API: a query method is sized by the schema: make the state by "
@@ -3735,9 +3792,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
     record.call_words = packed.call_words.copy()
     record.y_labels = _fit_takes_labels(e, keys, values)
     record.precomputed = _precomputed(e, keys, values)
-    if plan.family == MEMBER_FAMILY_PREP:
+    if plan.family == MEMBER_FAMILY_PREP or plan.family == MEMBER_FAMILY_XLINEAR:
         # TargetEncoder's cv splitter, its spec copied now (lane parity-large-a round 2; once per construction or
-        # set_params, a scan of the few named values; one family compare for every other state)
+        # set_params, a scan of the few named values; one family compare for every other state). Lane doors-meta P4:
+        # the x_linear CV classes' cv splitter too (the same "cv" key, the same copy)
         seam_prep_target_cv_capture(record)
     record.role = e.role
     record.aux_eval_x = e.aux_eval_x  # UMAP's init array lent in eval_x (M-MANI SN3)

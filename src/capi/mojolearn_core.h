@@ -150,7 +150,10 @@
  * NULL: return 2, or 1 for a NULL estimator name, which the core's name lookup refuses). "out" = an output pointer; "may be NULL" = not written then. Arrays are NULL exactly when their count
  * (rows / n / n_keywords / n_arrays / n_dst / n_values) is 0 ("not given"); a NULL array with a count > 0 is refused.
  * Exception (ABI 11, decision (o)): y of mojolearn_member_fit / _call / _call_named with a non-NULL pointer and y_rows 0
- * is GIVEN and EMPTY (Python's y=[]: refused as an empty y in the Python words), not a missing y.
+ * is GIVEN and EMPTY (Python's y=[]: refused as an empty y in the Python words), not a missing y. The same for
+ * weights (lane doors-meta D6): a non-NULL weights with weights_len 0 is a GIVEN EMPTY sample_weight, refused as
+ * scikit-learn's check_sample_weight refuses it ("sample_weight.shape == (0,), expected (n,)!"); a strided
+ * sample_weight of rank 0 is one weight for every row.
  * COUNTS (ABI 11, lane AUDIT-W2-CAPI): a matrix whose rows x cols exceeds 2^59 elements (so its byte count would not fit
  * an int64), a labels count above it, and more than 16777216 named values in one call are refused in words (return 2)
  * before anything is read: no buffer of that size can exist, and the product would wrap.
@@ -1270,7 +1273,7 @@ int64_t mojolearn_member_used(int64_t family, int64_t state, int64_t *device, in
 
 /* FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
  * transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
- * _F64, cast once by the core; NULL / 0: none); classes is a classifier's class count (y holds int32 codes
+ * _F64, cast once by the core; NULL: none; non-NULL with 0: given empty, refused); classes is a classifier's class count (y holds int32 codes
  * 0 .. classes-1), MOJOLEARN_CLASSES_LABELS (y holds the caller's numeric labels: the core encodes them, ABI 6), 0
  * otherwise; flags (ABI 8: the caller's fields only; the core sets a fit's own flags; any other bit is refused in
  * words): 0 for FIT, or MOJOLEARN_OP_PARTIAL_FIT (partial_fit: one more batch over the state, after the same
@@ -1303,8 +1306,8 @@ int64_t mojolearn_member_fit(int64_t family, int64_t state,
  * IMPORT have their own functions and are refused here; PARTIAL_FIT is mojolearn_member_fit's flags
  * MOJOLEARN_OP_PARTIAL_FIT). x as for fit; y only for SCORE (else NULL /
  * 0; the labels themselves for a classifier fitted on numeric labels: a label the fit did not see is a miss);
- * weights (ABI 8) SCORE's sample_weight, weights_len of weights_dtype (MOJOLEARN_DTYPE_F32 or _F64, cast once; NULL /
- * 0: none; refused for every other op);
+ * weights (ABI 8) SCORE's sample_weight, weights_len of weights_dtype (MOJOLEARN_DTYPE_F32 or _F64, cast once; NULL:
+ * none; non-NULL with 0: given empty, refused; refused for every other op);
  * dst is dst_rows x dst_cols of dst_dtype (its dtype and layout as the caller wants them: "DTYPES"; a classifier
  * fitted on numeric labels predicts the labels), written by the call (NULL / 0 for SCORE); *value receives SCORE's
  * value (value may be NULL for every other op). flags (ABI 8): bits 0-15 the method's QUERY field: its *query from

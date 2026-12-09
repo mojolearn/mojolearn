@@ -112,7 +112,7 @@ from core.admission_table import (
 from core.admission_array import ADMIT_STRIDED_WORDS
 from core.member_abi import MEMBER_CAN_NOTICES
 from core.member_abi import MEMBER_COLS_ZERO_WIDTH  # parity-api: an (n, 0) output
-from core.member_notice_text import member_notices_render
+from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
 from core.member_digest import member_digest_hex, member_training_digest_hex
 # ABI 10 (lane W1C-CAPI): what a state runs on (lane F9), the model file's bytes (lane S1)
 from core.member_used import member_used
@@ -1157,7 +1157,7 @@ struct Member(Movable):
         # the kept plan's member carries no capability mask; the record's is given to a copy (as the C entry does)
         var plan = self.plan.copy()
         plan.member.capabilities = self.record.mask
-        var found = member_notices_render(plan, self.state)
+        var found = member_notices_render_named(plan, self.state, self.record)
         for k in range(found.count()):  # small-loop(the fit's notices: a few)
             out.texts.append(found.texts[k].copy())
             out.categories.append(found.categories[k])

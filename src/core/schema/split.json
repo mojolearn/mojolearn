@@ -244,7 +244,21 @@
            {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "Every split's test rows, end to end, in split order."},
            {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each split's test rows end in test."}
          ],
-         "note": "Python yields the combinations lazily, in lexicographic order; the C form holds them all."},
+         "iterated": {"window": "split_window", "total": "get_n_splits", "chunk": 4096},
+         "note": "Python yields the combinations lazily, in lexicographic order. Audit doors-meta H: so does every adapter's split, generated over the windows of split_window (its \"iterated\": the window method, the method giving the split count, the splits a window holds); this method answers every split at once (refused past the int64 bound)."},
+        {"name": "split_window", "op": "TRANSFORM", "query": 1, "inputs": ["X:F32[n,d]"], "c_new": true,
+         "params": [
+           {"name": "start", "type": "number", "required": true, "default": null, "pack": {"option": 0}, "kind_texts": ["", "TypeError: start must be an integer", "", "TypeError: start must be an integer", "TypeError: start must be an integer"], "stage": "call", "value": "int", "doc": "The position of the window's first split in split's order."},
+           {"name": "count", "type": "number", "required": true, "default": null, "pack": {"option": 1}, "kind_texts": ["", "TypeError: count must be an integer", "", "TypeError: count must be an integer", "TypeError: count must be an integer"], "stage": "call", "value": "int", "doc": "The most splits the window holds (cut at the last split)."}
+         ],
+         "outputs": [
+           {"name": "train", "kind": "data", "dtype": "I64", "block": "FAMILY", "positions": true, "doc": "The window's splits' train rows, end to end, in split order."},
+           {"name": "train_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+1", "doc": "Where each of the window's splits' train rows end in train."},
+           {"name": "test", "kind": "data", "dtype": "I64", "block": "FAMILY+2", "positions": true, "doc": "The window's splits' test rows, end to end, in split order."},
+           {"name": "test_ends", "kind": "data", "dtype": "I64", "block": "FAMILY+3", "doc": "Where each of the window's splits' test rows end in test."}
+         ],
+         "doc": "The splits from position start, at most count of them, in split's order (each test the next combination of p rows, lexicographic; its train every other row). split iterates these windows.",
+         "note": "audit doors-meta H (D9's lazy LeavePOut splits): model_selection/split_member.mojo `_lpo_window` (TRANSFORM query 1): each split unranked from its position (itertools.combinations' order, scikit-learn's LeavePOut._iter_test_indices), the window's splits across the host's workers; a C form of its own (scikit-learn has no such method), so every adapter's split stays lazy."},
         {"name": "get_n_splits", "op": "SCORE", "inputs": ["X:F32[n,d]?", "y:F32[n,o]?"],
          "python_positional": ["groups"],
          "params": [{"name": "groups","type": "number_list", "default": null, "pack": {"count_tail": 1}, "none_flag_word": 0, "kind_texts": ["TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}", "", "", "", ""], "stage": "call", "value": "array|list|str|None", "doc": "Ignored; accepted for scikit-learn compatibility."}],

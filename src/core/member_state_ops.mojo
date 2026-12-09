@@ -107,6 +107,7 @@ from core.member_notice_text import (
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.meta_words import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT, MetaAdmitFit, meta_admit_renews
 from core.seam_meta import seam_meta_admit_release, seam_meta_admit_renew
+from core.fit_refusal_words import fit_refusal_family, fit_refusal_reworded  # lane doors-meta D8 (a leaf)
 
 
 def member_state_mint_made(var made: MemberNamed) raises -> Int:
@@ -783,6 +784,11 @@ def member_state_fit(entry: MemberStatePtr, mut call: MemberCall, operation: Int
         if meta_fit.encoded() and kept.labels_set:
             swap(kept.labels, meta_fit.labels)
         entry[].record.keep_fit(kept)
+        if fit_refusal_family(plan.family) and entry[].record.index >= 0:
+            # lane doors-meta D8: the deleted doors' words of a refused manifold / neighbors / PLS fit on one row or
+            # one column (core/fit_refusal_words.mojo); refusal path only, one family compare chain otherwise
+            raise fit_refusal_reworded(error, plan.family, schema_estimator_ref(entry[].record.index)[].name, rows,
+                                       cols)
         raise error^
     if meta_fit.encoded():
         kept.labels_set = True

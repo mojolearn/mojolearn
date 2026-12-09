@@ -818,7 +818,11 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # attribute it names (None: one output, the answer whole); every adapter renders it (audit: ONE path)
                "split_by_attribute",
                # lane wiring-core (G08 W7; manifest only): X (..., d) as (prod(leading), d), the answer in X's shape
-               "x_lead_rows"}
+               "x_lead_rows",
+               # audit doors-meta H (manifest only): a method whose answer every adapter ITERATES lazily, a window at a
+               # time: {"window": <the method answering the splits [start, start + count)>, "total": <the method
+               # giving their count>, "chunk": <the splits a window asks>} (LeavePOut.split over split_window)
+               "iterated"}
 #: lane parity-wiring round 2: the forms of a method's "python_answer"
 PYTHON_ANSWERS = ("self", "none", "scalar_dict", "shaped",
                   # lane wiring-core: the RESULT's fields as a dict / SimpleNamespace (G08 W4 config, get_state,
@@ -2658,6 +2662,19 @@ def check_method(e, m, where):
                                              and set(m["python_tuple_property"]) == {"count"}
                                              and isinstance(m["python_tuple_property"]["count"], str)):
         problem(w, "python_tuple_property is {\"count\": <the attribute giving the item count>}")
+    if "iterated" in m:
+        # audit doors-meta H: the window method and the count method are methods of this estimator, the chunk a
+        # positive int; the window method takes the method's inputs and the two call keywords start and count
+        it = m["iterated"]
+        names = [q.get("name") for q in e.get("methods", []) if isinstance(q, dict)]
+        if not (isinstance(it, dict) and set(it) == {"window", "total", "chunk"} and it.get("window") in names
+                and it.get("total") in names and isinstance(it.get("chunk"), int) and it["chunk"] > 0):
+            problem(w, "iterated is {\"window\": <a method>, \"total\": <a method>, \"chunk\": <a positive int>}")
+        else:
+            wm = [q for q in e["methods"] if isinstance(q, dict) and q.get("name") == it["window"]][0]
+            wp = [q.get("name") for q in wm.get("params", []) if isinstance(q, dict)]
+            if wp[:2] != ["start", "count"]:
+                problem(w, "iterated's window method %r takes start and count first" % it["window"])
     if "python_state_dict" in m:
         sdk = m["python_state_dict"]
         arr_names = [a.get("name") for a in m.get("arrays", []) if isinstance(a, dict)] \
@@ -6047,7 +6064,9 @@ def manifest_method(m):
                 # lane wiring-core: a fit's forwarded keywords (**fit_params). (lane runtime-decisions: "python_rank3"
                 # left the manifest: the core presents a staged answer at rank 3, schema "staged_by")
                 "fit_keywords_of", "x_vector_row", "x_vector_column", "x_any_rank",
-                "y_structured", "split_by_attribute", "x_lead_rows"):
+                "y_structured", "split_by_attribute", "x_lead_rows",
+                # audit doors-meta H: an answer every adapter iterates a window at a time
+                "iterated"):
         if key in m:
             out[key] = copy.deepcopy(m[key])
     for key in ("python_no_y", "dict_keywords"):
@@ -8023,10 +8042,13 @@ def check_conformance_verify(estimators, functions=(), classes=None):
                     problem(w, "method %r is no served method of %s that is not a fit" % (c.get("method"), name))
                 else:
                     reads_x = any(isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", []))
+                    # lane doors-meta P5: an OPTIONAL X ("X:F32[n,d]?", Python's X=None) may be left out ("none")
+                    optional_x = any(isinstance(s, str) and s.startswith("X:") and s.endswith("?")
+                                     for s in m.get("inputs", []))
                     word = c.get("input", "x" if reads_x else "none")
                     if word not in VERIFY_CALL_INPUTS:
                         problem(w, "input %r (%s)" % (word, " | ".join(VERIFY_CALL_INPUTS)))
-                    elif (word != "none") != reads_x:
+                    elif (word != "none") != reads_x and not (word == "none" and optional_x):
                         problem(w, "input %r, but %s.%s %s X" % (word, name, m["name"],
                                                                  "reads" if reads_x else "reads no"))
                     else:
