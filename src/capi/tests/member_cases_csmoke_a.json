@@ -2324,6 +2324,57 @@
      "refusal": {"text": "ValueError: decomposition_type must be 'multiplicative' or 'additive'"}},
     {"name": "fam2g_ets_model_amn", "fixture": "capi/tests/smoke_fam2g.h:363-366 fam2g_forecast_seq_case: ETS(model='AMN') refused at construction in sequence/forecast_seq_admit.mojo ets_spec_check's words",
      "estimator": "ETS", "construct": [{"param": "model", "kind": "str", "value": "AMN"}],
-     "refusal": {"text": "NotImplementedError: ETS: multiplicative trend is not implemented"}}
+     "refusal": {"text": "NotImplementedError: ETS: multiplicative trend is not implemented"}},
+
+    {"name": "lack_b_lackb_one_to_one_standardscaler", "fixture": "capi/tests/smoke_lack_b.h:77-98 lackb_one_to_one: StandardScaler(): get_feature_names_out before a fit refused with NotFittedError; fitted on LACKB_X43 (4 x 3): names x0, x1, x2 (OneToOneFeatureMixin); input_features 'a\\x1fb\\x1fc' answers a, b, c; two names refused in scikit-learn's words",
+     "estimator": "StandardScaler",
+     "calls": [
+       {"method": "get_feature_names_out", "refusal": {"contains": "NotFittedError"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 3, "data": [1, 2, 3, 4, 0, 6, 7, 8, 1, 2, 5, 9]}]},
+       {"method": "get_feature_names_out", "expect": [{"of": "names", "text": "x0", "contains": "x0\nx1\nx2\n", "shape": [3]}]},
+       {"method": "get_feature_names_out", "values": [{"key": "input_features", "kind": "str", "text": "a\u001fb\u001fc"}],
+        "expect": [{"of": "names", "text": "a", "contains": "a\nb\nc\n", "shape": [3]}]},
+       {"method": "get_feature_names_out", "values": [{"key": "input_features", "kind": "str", "text": "a\u001fb"}],
+        "refusal": {"contains": "input_features should have length equal to number of features (3), got 2"}}
+     ]},
+    {"name": "lack_b_lackb_one_to_one_binarizer", "fixture": "capi/tests/smoke_lack_b.h:77-98, :184-186 lackb_one_to_one: the same for Binarizer() (the stateless PREP rule)",
+     "estimator": "Binarizer",
+     "calls": [
+       {"method": "get_feature_names_out", "refusal": {"contains": "NotFittedError"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 3, "data": [1, 2, 3, 4, 0, 6, 7, 8, 1, 2, 5, 9]}]},
+       {"method": "get_feature_names_out", "expect": [{"of": "names", "text": "x0", "contains": "x0\nx1\nx2\n", "shape": [3]}]},
+       {"method": "get_feature_names_out", "values": [{"key": "input_features", "kind": "str", "text": "a\u001fb\u001fc"}],
+        "expect": [{"of": "names", "text": "a", "contains": "a\nb\nc\n", "shape": [3]}]},
+       {"method": "get_feature_names_out", "values": [{"key": "input_features", "kind": "str", "text": "a\u001fb"}],
+        "refusal": {"contains": "input_features should have length equal to number of features (3), got 2"}}
+     ]},
+    {"name": "lack_b_lackb_spline", "fixture": "capi/tests/smoke_lack_b.h:100-115 lackb_spline: SplineTransformer() (n_knots 5, degree 3: 7 splines per feature) on 6 x 2: 14 names, x0_sp_0 first, x0_sp_6 the seventh and x1_sp_0 the eighth",
+     "estimator": "SplineTransformer",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 5, 1, 4, 2, 3, 3, 2, 4, 1, 5, 0]}]},
+       {"method": "get_feature_names_out", "expect": [{"of": "names", "text": "x0_sp_0", "contains": "x0_sp_6\nx1_sp_0\n", "shape": [14]}]}
+     ]},
+    {"name": "lack_b_isotonic_names", "fixture": "capi/tests/smoke_lack_b.h:188-193 lackb_prefixed: IsotonicRegression fitted on x 1 .. 5, y [1, 3, 2, 4, 5] (y as given, MOJOLEARN_CLASSES_GIVEN): one name, isotonicregression0",
+     "estimator": "IsotonicRegression",
+     "calls": [
+       {"method": "fit", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 1, "data": [1, 2, 3, 4, 5]}, {"key": "y", "dtype": "F32", "rows": 5, "cols": 0, "data": [1, 3, 2, 4, 5]}]},
+       {"method": "get_feature_names_out", "expect": [{"of": "names", "text": "isotonicregression0", "shape": [1]}]}
+     ]},
+    {"name": "lack_b_kernelpca_names", "fixture": "capi/tests/smoke_lack_b.h:195-202 lackb_prefixed: KernelPCA(n_components 2) on 6 x 2: kernelpca0, kernelpca1",
+     "estimator": "KernelPCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 1, 1, 0, 2, 3, 3, 2, 4, 6, 6, 4]}]},
+       {"method": "get_feature_names_out", "expect": [{"of": "names", "text": "kernelpca0", "contains": "kernelpca0\nkernelpca1\n", "shape": [2]}]}
+     ]},
+    {"name": "lack_b_lackb_tree_score", "fixture": "capi/tests/smoke_lack_b.h:157-178 lackb_tree_score: DecisionTreeClassifier() on separable 6 x 1 data (y given as int32 codes, MOJOLEARN_CLASSES_GIVEN): score against the labels with row 0 flipped is 5/6, and with weights 3, 1, 1, 1, 1, 1 it is (8 - 3) / 8 = 0.625 (scikit-learn's weighted accuracy), each to 1e-12",
+     "estimator": "DecisionTreeClassifier",
+     "calls": [
+       {"method": "fit", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}, {"key": "y", "dtype": "I32", "rows": 6, "cols": 0, "data": [0, 0, 0, 1, 1, 1]}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}, {"key": "y", "dtype": "I32", "rows": 6, "cols": 0, "data": [1, 0, 0, 1, 1, 1]}],
+        "expect": [{"values": [0.8333333333333334], "tolerance": 1e-12}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}, {"key": "y", "dtype": "I32", "rows": 6, "cols": 0, "data": [1, 0, 0, 1, 1, 1]},
+                                      {"key": "sample_weight", "dtype": "F32", "rows": 6, "cols": 0, "data": [3, 1, 1, 1, 1, 1]}],
+        "expect": [{"values": [0.625], "tolerance": 1e-12}]}
+     ]}
   ]
 }
