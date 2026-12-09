@@ -116,6 +116,7 @@ from core.member_abi import MEMBER_BLOCK_NOTICES
 from core.member_notices import MEMBER_NOTICE_NUMERIC_SPEED, MEMBER_NOTICE_WORDS
 from mamba.nn_block_member import _mint as nn_block_mint
 from tokenizer.impl.unicode_class import UNICODE_VERSION_PINNED
+from core.sha256 import Sha256, sha256_hex_text  # rt4r2-rest: `_content_sha256`
 
 comptime LM_CAUSAL_KIND_CAUSAL_LM = 0
 comptime LM_CAUSAL_KIND_STATE = 1
@@ -269,6 +270,9 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
     # lane old-python-core r2 F9: the speed warnings this model's construction raised (core/numeric_profile_table.mojo
     # `np_speed_notices` words), handed out once by the MEMBER_BLOCK_NOTICES export after the construction and cleared
     var speed_notices: List[Int]
+    # rt4r2-rest (2026-12-08): a Checkpoint's / SafetensorsFile's `_content_sha256` (the 64 hex digits), made at its
+    # first export and kept (`_content_sha256`); "" until then
+    var content_sha: String
 
     def __init__(out self):
         self.live = False
@@ -299,6 +303,7 @@ struct LmCausalSlot(Copyable, Movable, Defaultable):
         self.layer_devices = List[Int]()
         self.parallel = False
         self.speed_notices = List[Int]()
+        self.content_sha = String()
 
 
 struct LmCausalStore(Defaultable, Movable):
@@ -2077,6 +2082,50 @@ def _export_plan(slot: _SlotPtr, call: _CallPtr, k: Int) raises:
         _int_view(slot, call, [1 if kind == 2 else 0])
 
 
+#: rt4r2-rest: the content digest's block of a Checkpoint / SafetensorsFile (by name only: past the by-index span)
+comptime LM_B_CONTENT_SHA = 24
+#: the bytes one read of the content digest takes from a file (bounded memory for a multi-gigabyte shard)
+comptime _SHA_CHUNK = 16777216
+
+
+def _file_sha256_hex(path: String) raises -> String:
+    """The SHA-256 (64 hex digits) of every byte of the file at `path` (its header and its data section: all a reader
+    answers from), read in `_SHA_CHUNK` pieces. Serial by nature: SHA-256 is one chain over the bytes and the read is
+    bound by the one file's storage; it runs once per state (`_content_sha256` keeps it)."""
+    var hash = Sha256()
+    var remaining = getsize(path)
+    with open(path, "r") as fh:
+        while remaining > 0:  # driver-loop: over the file's 16 MiB pieces
+            var want = min(remaining, _SHA_CHUNK)
+            var chunk = fh.read_bytes(want)
+            if len(chunk) != want:
+                raise Error("ValueError: safetensors file changed after header admission")
+            hash.update(Int(chunk.unsafe_ptr()), want)
+            _ = len(chunk)  # named after the hash read it
+            remaining -= want
+    return hash.hexdigest()
+
+
+def _content_sha256(slot: _SlotPtr) raises -> String:
+    """rt4r2-rest (2026-12-08): `_content_sha256` of a SafetensorsFile (the SHA-256 of its file, `sha256sum`'s value)
+    or a Checkpoint (the SHA-256 of the ASCII concatenation of each shard file's hex SHA-256, in the shard order the
+    reader merges them, `paths`: core/sha256.mojo `sha256_sliced8_hex`'s joined form), so the core's digest
+    (core/member_digest.mojo) sees the bytes the reader answers from, not only their path (a run name). Made at the
+    first export and kept in the slot: never at construction, never per tensor read."""
+    if slot[].content_sha.byte_length() > 0:
+        return slot[].content_sha.copy()
+    var digest = String()
+    if slot[].kind == LM_CAUSAL_KIND_SAFETENSORS:
+        digest = _file_sha256_hex(slot[].file.path)
+    else:
+        var joined = String()
+        for p in range(len(slot[].checkpoint.paths)):  # driver-loop: over the checkpoint's shard files
+            joined += _file_sha256_hex(slot[].checkpoint.paths[p])
+        digest = sha256_hex_text(joined)
+    slot[].content_sha = digest.copy()
+    return digest^
+
+
 def _export(slot: _SlotPtr, call: _CallPtr) raises:
     var block = call[].block
     if block == MEMBER_BLOCK_NOTICES and (call[].flags & MEMBER_BLOCK_BY_INDEX) == 0:
@@ -2133,6 +2182,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _text_view(slot, call, slot[].file.path, True)
     elif kind == LM_CAUSAL_KIND_CHECKPOINT and k == LM_B_NAME:
         _text_view(slot, call, slot[].checkpoint.root, True)
+    elif (kind == LM_CAUSAL_KIND_SAFETENSORS or kind == LM_CAUSAL_KIND_CHECKPOINT) and k == LM_B_CONTENT_SHA:
+        # rt4r2-rest (2026-12-08): the content digest (`_content_sha256`), a 64-hex text block
+        var digest = _content_sha256(slot)
+        _text_view(slot, call, digest, True)
     elif kind == LM_CAUSAL_KIND_CAUSAL_LM or kind == LM_CAUSAL_KIND_PARALLEL:
         # rt4r2-walk (2026-12-08): ParallelCausalLM holds its model as CausalLM does (`_model_of`, the same heap; NEW
         # treats the two kinds alike); its schema attributes are CausalLM's, whose reads were refused here, so its

@@ -267,7 +267,8 @@
          "outputs": [{"name": "none", "kind": "none", "doc": "The opened shards are dropped (a later read opens them again)."}]}
       ],
       "attributes": [
-        {"name": "root", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The directory the checkpoint's files are in."}
+        {"name": "root", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The directory the checkpoint's files are in."},
+        {"name": "_content_sha256", "block": "FAMILY+24", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "SHA-256 hex digest of the checkpoint's content: the SHA-256 of the concatenated hex SHA-256 of each shard file, in shard order.", "note": "rt4r2-rest (2026-12-08): the file content was not hashed by the core's digest (root is a path, a run name). transformer/causal_member.mojo `_content_sha256`: by name only, made at the first export and kept in the slot (never at construction, never per tensor read)."}
       ]
     },
     {
@@ -310,7 +311,8 @@
          "outputs": [{"name": "none", "kind": "none", "doc": "Releases the file (the C reader keeps no handle open between reads)."}]}
       ],
       "attributes": [
-        {"name": "path", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The file's path."}
+        {"name": "path", "block": "FAMILY+0", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The file's path."},
+        {"name": "_content_sha256", "block": "FAMILY+24", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "SHA-256 hex digest of the file's bytes (header and data).", "note": "rt4r2-rest (2026-12-08): the file content was not hashed by the core's digest (path is a run name). transformer/causal_member.mojo `_content_sha256`: by name only, made at the first export and kept in the slot (never at construction, never per tensor read)."}
       ]
     },
     {
