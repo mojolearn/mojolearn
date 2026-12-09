@@ -48,6 +48,18 @@ comptime VERIFY_ASK_INPUT = 4
 #: the request's address words
 comptime VERIFY_ASK_ADDRESSES = 3
 
+# THE VERIFY'S SEAMS (SPLIT_OP_SEAM, ids of sub-lane split-verify's range 350-399; core/seam_verify_evidence.mojo and
+# core/seam_verify_peer.mojo, their split forms in capi/split/front/core/; answered by the unit roots named there)
+#: the multi-GPU evidence test's in-process run (core/multi_gpu_evidence.mojo `multi_gpu_evidence`): addresses
+#: [out_path String, answer Bool], ints [seam, max_devices, processes, parts]; once per command
+comptime SEAM_VERIFY_MULTI_GPU = 350
+#: one role of its OS-process form (`multi_gpu_evidence_role`): addresses [out_path String, mode String, answer Bool],
+#: ints [seam]; once per command
+comptime SEAM_VERIFY_MULTI_GPU_ROLE = 351
+#: the address of a CrossVendor Coordinator's bound-port word (core/cross_vendor_member.mojo `cross_vendor_slot`):
+#: ints [seam, handle]; the answer is the address; once per loopback verify lane run
+comptime SEAM_VERIFY_PEER_PORT_WORD = 352
+
 
 struct VerifyOutcome(Copyable, Movable, Defaultable):
     """One lane's outcome: VERIFY_OUTCOME_*, the digest it got ("" none), the digest expected ("" none) and the

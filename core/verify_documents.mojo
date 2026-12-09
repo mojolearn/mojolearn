@@ -51,15 +51,19 @@ from core.seed_none import os_entropy_bytes
 from core.core_verify import (
     verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_name, verify_lane_names, verify_lane_kind,
     verify_lane_count,
-    verify_ready, verify_all_lanes, VerifyOutcome,
+    verify_ready, verify_all_lanes,
 )
+# sub-lane split-verify: the lane's input bytes are built by the table that holds the lane (`lane_input_bytes`), its
+# reference read from the front's index; the outcome is core/split_verify.mojo's (moved from core/core_verify.mojo)
+from core.core_verify import verify_lane_input
+from core.split_verify import VerifyOutcome
 from core.verify_types import (
     VERIFY_FLAG_TAMPER, VERIFY_KIND_FUNCTION, VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_DIFFERS, VERIFY_OUTCOME_OWED,
     VERIFY_OUTCOME_REFUSED, VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_OUTCOME_UNSTABLE, VERIFY_REPEATS_MAX, VerifyLane,
     VerifyFixture,
 )
 from core.verify_table import (
-    VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, verify_lane, verify_fixture,
+    VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, verify_lane_expected,
 )
 from core.verify_profiles import outcome_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
@@ -1054,13 +1058,15 @@ def verify_report(as_json: Bool) raises -> String:
     var owed = json_add_array(doc)
     var n_backed = 0
     var n_owed = 0
+    # sub-lane split-verify: names, kinds and references from the front's index (was: every lane built to read them)
+    var names = verify_lane_names()
     for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their references, nothing run)
-        var lane = verify_lane(k)
+        var expected = verify_lane_expected(k)
         var row = json_add_object(doc)
-        json_put(doc, row, String("lane"), json_add_string(doc, lane.name))
-        json_put(doc, row, String("kind"), json_add_int(doc, lane.kind))
-        if lane.expected.byte_length() > 0:
-            json_put(doc, row, String("reference"), json_add_string(doc, lane.expected))
+        json_put(doc, row, String("lane"), json_add_string(doc, names[k]))
+        json_put(doc, row, String("kind"), json_add_int(doc, verify_lane_kind(k)))
+        if expected.byte_length() > 0:
+            json_put(doc, row, String("reference"), json_add_string(doc, expected))
             json_push(doc, backed, row)
             n_backed += 1
         else:
@@ -1103,61 +1109,15 @@ def verify_env(as_json: Bool) raises -> String:
     return _answer(lines, EXIT_VERIFIED, text)
 
 
-def _put_text(mut out: List[UInt8], text: String):
-    var view = text.as_bytes()
-    for i in range(len(view)):  # small-loop(one header line's bytes)
-        out.append(view[i])
-
-
-def _put_bytes(mut out: List[UInt8], address: Int, n: Int):
-    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=address)
-    for i in range(n):  # small-loop(one light input array's bytes)
-        out.append(src[i])
-
-
 def lane_input_bytes(k: Int) raises -> List[UInt8]:
     """Lane k's INPUT BYTES, rebuilt from the verify table in one canonical stream (check-fixture hashes it, a
     conformance bundle ships it): a header line per part, then its little-endian bytes. An estimator lane's fixture (X,
     y and class codes as float32 / int32; a text fixture's bytes and int64 lengths), a function lane's arrays (key,
     dtype, int64 extents, bytes), every call's and make's given arrays (a ramp array as its rule word and shape: the
-    core fills it), the lane's files."""
-    var lane = verify_lane(k)
-    var out = List[UInt8]()
-    _put_text(out, lane.name + "\n")
-    if lane.kind != VERIFY_KIND_FUNCTION:
-        var fx = verify_fixture(lane.fixture)
-        _put_text(out, String("fixture ") + fx.name + " " + String(fx.rows) + "x" + String(fx.cols) + "\n")
-        _put_bytes(out, Int(fx.x.unsafe_ptr()), 4 * len(fx.x))
-        _put_bytes(out, Int(fx.y.unsafe_ptr()), 4 * len(fx.y))
-        _put_bytes(out, Int(fx.codes.unsafe_ptr()), 4 * len(fx.codes))
-        _put_bytes(out, Int(fx.bytes.unsafe_ptr()), len(fx.bytes))
-        _put_bytes(out, Int(fx.lengths.unsafe_ptr()), 8 * len(fx.lengths))
-        _ = len(fx.x)
-        _ = len(fx.y)
-        _ = len(fx.codes)
-        _ = len(fx.bytes)
-        _ = len(fx.lengths)
-    for j in range(len(lane.arrays)):  # small-loop(the lane's arrays)
-        ref a = lane.arrays[j]
-        _put_text(out, String("array ") + a.key + " " + String(a.dtype) + "\n")
-        _put_bytes(out, Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
-        _put_bytes(out, Int(a.bytes.unsafe_ptr()), len(a.bytes))
-    for c in range(len(lane.calls)):  # small-loop(the lane's calls)
-        for j in range(len(lane.calls[c].arrays)):  # small-loop(one call's arrays)
-            ref a = lane.calls[c].arrays[j]
-            _put_text(out, String("call ") + String(c) + " " + a.key + " " + String(a.dtype) + "\n")
-            _put_bytes(out, Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
-            _put_bytes(out, Int(a.bytes.unsafe_ptr()), len(a.bytes))
-    for m in range(len(lane.makes)):  # small-loop(the lane's makes)
-        for j in range(len(lane.makes[m].fit_arrays)):  # small-loop(one make's fit arrays)
-            ref a = lane.makes[m].fit_arrays[j]
-            _put_text(out, String("make ") + String(m) + " " + a.key + " " + String(a.dtype) + "\n")
-            _put_bytes(out, Int(a.shape.unsafe_ptr()), 8 * len(a.shape))
-            _put_bytes(out, Int(a.bytes.unsafe_ptr()), len(a.bytes))
-    for f in range(len(lane.file_texts)):  # small-loop(the lane's files)
-        _put_text(out, String("file ") + lane.file_names[f] + "\n" + lane.file_texts[f] + "\n")
-    _ = len(lane.arrays)
-    return out^
+    core fills it), the lane's files. (Sub-lane split-verify: built by the table that holds the lane,
+    core/verify_run.mojo `verify_input_bytes`, the same statements; asked through core/core_verify.mojo
+    `verify_lane_input`.)"""
+    return verify_lane_input(k)
 
 
 def _lane_input_digest(k: Int) raises -> String:
@@ -1316,7 +1276,7 @@ def verify_identity(lanes_text: String, keep_path: String, repeats: Int, check_o
             return _refusal_answer(error)
         var recorded = 0
         for k in range(VERIFY_LANE_COUNT):  # small-loop(the table's lanes: their references)
-            if verify_lane(k).expected.byte_length() > 0:
+            if verify_lane_expected(k).byte_length() > 0:  # the front's index (sub-lane split-verify)
                 recorded += 1
         lines.append(_env_line())
         lines.append(String("verify table ready: ") + String(VERIFY_LANE_COUNT) + " lanes, " + String(recorded)

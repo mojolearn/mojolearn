@@ -23,7 +23,8 @@ Python, so a case's `native_calls` is the one word "core".
 
 CARE: a verification tool, once per call; the lanes run as the core verify runs them (the pool, then the serial pass).
 """
-from core.core_verify import verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_names, VerifyOutcome
+from core.core_verify import verify_select, verify_outcomes_selected, verify_lane_find, verify_lane_names
+from core.split_verify import VerifyOutcome  # sub-lane split-verify: moved from core/core_verify.mojo
 from core.verify_types import (
     VERIFY_OUTCOME_MATCHED, VERIFY_OUTCOME_OWED, VERIFY_OUTCOME_NOT_ON_COLUMN, VERIFY_OUTCOME_WORDS,
 )

@@ -20,7 +20,7 @@ from std.testing import TestSuite
 from core.member_abi import MEMBER_F32
 from core.result_store import ResultArray
 from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR
-from core.core_verify import _expect_check
+from core.verify_run import _expect_check  # sub-lane split-verify: the lane run moved out of core/core_verify.mojo
 from core.verify_lm_capture import _lcg
 from core.verify_documents import challenge_of, verify_challenge_bump, commitment_of
 from core.native_json_value import (
