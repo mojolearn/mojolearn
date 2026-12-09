@@ -128,7 +128,7 @@ from core.neural_descriptor_run import NeuralDescriptorRecord, neural_descriptor
 from x_decomp.linalg_ops_lowbit_run import LIN_OPERATION_COUNT, LIN_OP_CHOL_JITTER
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the table itself: seam_linalg_native()
 # TSNE
-from x_ann.tsne_member import tsne_member_v2
+from umap.tsne_member import tsne_member_v2
 from x_ann.neighbors_entry_table_ann import ANN_OPERATION_COUNT
 from x_decomp.decomp_entry_table_pca import PCA_OPERATION_COUNT
 # the ANN entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a split build)
@@ -338,9 +338,9 @@ def cholesky_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
 
 
 def tsne_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
-    """TSNE (x_ann/tsne_member.mojo; bindings/mani_tsne_native_unpack.mojo `_tsne_public_plan`): `entry` the ANN
+    """TSNE (umap/tsne_member.mojo; bindings/mani_tsne_native_unpack.mojo `_tsne_public_plan`): `entry` the ANN
     operations entry, `second` the decomposition image's PCA owned-fit entry. The Python plan fills `second` for
-    init='pca' only; the member reads it for init='pca' only (x_ann/tsne_member.mojo:200), so a route of every init
+    init='pca' only; the member reads it for init='pca' only (umap/tsne_member.mojo:200), so a route of every init
     is the same answer."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode

@@ -217,7 +217,7 @@ def tsne_host_after_fit_xy(x: MemberMatrix) raises:
     with a bad numeric_mode for the rows where Python refuses the mode). Once per fit, two integer compares.
     X's finite test is the member's entries' own (MEMBER_CAN_TEST_ROWS). The checks against the data that follow
     the parameters (perplexity < n_samples, the PCA start's bound) are the member's with TSNE_FIT_RESOLVE
-    (x_ann/tsne_member.mojo)."""
+    (umap/tsne_member.mojo)."""
     tsne_check_samples(x.rows, x.cols)
 
 
