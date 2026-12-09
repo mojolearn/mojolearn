@@ -503,7 +503,9 @@ classdef Model < handle
             % where MATLAB's own size does not say it, as a function array or as a parameter value: a vector of rank
             % 1 vs a one-column or one-row matrix ([1 3]: a 1 x 3 matrix, which MATLAB holds as a row vector), a
             % list of one element ([1]: Python's [5], which MATLAB holds as the number 5), a scalar of rank 0. data is
-            % a MATLAB array of that many elements, in MATLAB's order (reshape(data, shape) is the array meant).
+            % a MATLAB array of that many elements, in MATLAB's order (reshape(data, shape) is the array meant). As X,
+            % shaped(x, [n]) is Python's 1-D X: the library reads it in the method's vector form (one row or one
+            % column) and refuses it, in its words, for a method that takes none.
             a = struct('mojolearn_shaped', true, 'data', {data}, 'shape', double(shape(:)'));
         end
 

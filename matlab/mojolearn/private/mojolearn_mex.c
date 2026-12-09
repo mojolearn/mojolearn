@@ -1028,9 +1028,24 @@ static void ml_x_of(const mxArray *X, ml_xarg *x) {
          * drops a trailing extent of 1), its data a numeric array of rows * steps * features elements in MATLAB's
          * order; or [rows features], a matrix */
         const mxArray *shape = mxGetField(X, 0, "shape"), *data = mxGetField(X, 0, "data");
-        if (shape == NULL || data == NULL || (mxGetNumberOfElements(shape) != 3 && mxGetNumberOfElements(shape) != 2) ||
+        if (shape == NULL || data == NULL || mxGetNumberOfElements(shape) < 1 || mxGetNumberOfElements(shape) > 3 ||
             mxIsComplex(data) || mxIsSparse(data) || (!mxIsNumeric(data) && !mxIsLogical(data))) {
-            ml_fail("a shaped X is numeric data with a shape of [rows features] or [rows steps features]");
+            ml_fail("a shaped X is numeric data with a shape of [n], [rows features] or [rows steps features]");
+        }
+        if (mxGetNumberOfElements(shape) == 1) {
+            /* thin4-g2 (thin3-core rows 23, D2): mojolearn.Model.shaped(x, [n]), Python's 1-D X (MATLAB holds no rank-1
+             * array: a vector is a matrix): ONE rank-1 strided descriptor of the data as MATLAB holds it (no copy), its
+             * sizing word MOJOLEARN_FEATURES_VECTOR, so mojolearn_member_output_form sizes it by the method's vector
+             * form and the core refuses it, in its words, for a method that takes none */
+            int64_t n = 0;
+            if (!ml_whole(ml_as_double(shape)[0], &n) || n < 0) ml_fail("a shape is whole extents");
+            if ((uint64_t)n != (uint64_t)mxGetNumberOfElements(data)) {
+                ml_fail("a shaped X's shape does not hold its %llu elements", (unsigned long long)mxGetNumberOfElements(data));
+            }
+            int64_t ext[3] = {n, 0, 0};
+            ml_x_described(data, ext, 1, x);
+            x->cols = MOJOLEARN_FEATURES_VECTOR;
+            return;
         }
         double *s = ml_as_double(shape);
         int64_t ext[3] = {0, 0, 1};
