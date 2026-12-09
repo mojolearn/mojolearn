@@ -3,17 +3,43 @@
 measured 12.0 GiB, split by rows file; core/split_unit.mojo): NaiveBayes, Discriminant, Gp
 (core/member_route_rows_fam2bp.mojo), with core/member_route_resolve.mojo's statements for them. Exports
 `mjunit_prob_v1` only."""
-from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.member_families import member_family_name
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS,
     split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result, split_unit_fail, split_with_kind,
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_PROB
-from core.split_unit import SPLIT_OP_VERIFY
+from core.split_unit import SPLIT_OP_VERIFY, SPLIT_OP_SEAM
 from core.verify_table_prob import verify_prob_answer
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
+# other families' coarse uses of this unit's tables (lane untangle-classical: gaussian_process/seam_prob.mojo, ids
+# core/seam_ids_prob.mojo), answered with the value the single form returns
+from core.seam_ids_prob import SEAM_PROB_GP_DEVICE_TABLE
+from gaussian_process.gp_native_provider import gp_native_v1
+from gaussian_process.gp_native_device import GPDeviceKernels
+
+
+def _code_of(entry: NativeDescriptorCall) -> Int:
+    """The code address of a thin C entry (core/split_unit.mojo `_split_locate`'s form, as capi/split/unit_nbr.mojo)."""
+    var held = entry
+    var code = UnsafePointer(to=held).bitcast[Int]()[]
+    _ = held
+    return code
+
+
+def _seam(pp: Int, np: Int, result: Int) raises:
+    """Once per Cholesky route or route-word fill of the decomposition unit (never per call of the member)."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_PROB_GP_DEVICE_TABLE:
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            raise split_not_here("prob", "the GP device table on the CPU column")
+        else:
+            split_put_result(result, _code_of(gp_native_v1[GPDeviceKernels]))
+    else:
+        raise split_not_here("prob", "seam " + String(seam))
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -34,6 +60,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         split_put_result(result, -1)
     elif operation == SPLIT_OP_WORDS:
         pass
+    elif operation == SPLIT_OP_SEAM:
+        _seam(pp, np, result)
     else:
         raise split_not_here("prob", "operation " + String(operation))
 

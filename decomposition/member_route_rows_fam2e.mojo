@@ -121,8 +121,9 @@ from cholesky.cholesky_member import (
     cholesky_member_v2, CHOLESKY_IMAGE_WORD, CHOLESKY_RECORD_WORD, CHOLESKY_JITTER_WORD,
 )
 from gaussian_process.gp_native_api import GPDriver, GP_NATIVE_COUNT
-from gaussian_process.gp_native_provider import gp_native_v1
-from gaussian_process.gp_native_device import GPDeviceKernels
+# the GP device table: the prob unit's coarse entry (gaussian_process/seam_prob.mojo, lane untangle-classical: once per
+# Cholesky route or route-word fill; a split build asks the prob unit)
+from gaussian_process.seam_prob import prob_gp_device_table
 from core.neural_descriptor_run import NeuralDescriptorRecord, neural_descriptor_record_call
 from x_decomp.linalg_ops_lowbit_run import LIN_OPERATION_COUNT, LIN_OP_CHOL_JITTER
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the table itself: seam_linalg_native()
@@ -324,7 +325,7 @@ def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     return route^
 
 
-def cholesky_route_row(mode: Int, vendor: Int) -> DeviceRoute:
+def cholesky_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """Cholesky (cholesky/cholesky_member.mojo; bindings/linalg_native_door.mojo `_chol_member_plan`): on a GPU column
     `entry` the GP image's table (`gp_table_resolve` of the image's key: `gp_native_v1[GPDeviceKernels]`, the entry
     _mojolearn_gp publishes); on the CPU column no slot (the linalg table runs through its record, NEW word [2])."""
@@ -332,7 +333,7 @@ def cholesky_route_row(mode: Int, vendor: Int) -> DeviceRoute:
     route.mode = mode
     route.vendor = vendor
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(gp_native_v1[GPDeviceKernels], entry_ref_word(mode, vendor, GP_NATIVE_COUNT))
+        route.entry = EntryRef(prob_gp_device_table(), entry_ref_word(mode, vendor, GP_NATIVE_COUNT))
     return route^
 
 
@@ -498,7 +499,7 @@ def _cholesky_profile_jitter(record: Int) raises -> Float64:
         var value = word[0]
         return value
     else:
-        return GPDriver(gp_native_v1[GPDeviceKernels]).chol_jitter()
+        return GPDriver(prob_gp_device_table()).chol_jitter()
 
 
 def fam2e_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:
