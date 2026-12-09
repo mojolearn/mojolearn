@@ -10,7 +10,7 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.shared_slot import SharedSlot
 from core.split_unit import split_unit_seam, SPLIT_SECTIONS, SPLIT_SECTION
 from core.split_unit_map import SPLIT_UNIT_NBR
-from neighbors.seam_ids import (
+from core.seam_ids_nbr import (
     SEAM_NBR_ENTRY, SEAM_NBR_OPS_PUBLISHER,
     NBR_TABLE_XN_HOST, NBR_TABLE_XN_DEVICE, NBR_TABLE_ANN_HOST, NBR_TABLE_ANN_DEVICE,
     NBR_TABLE_NB_HOST, NBR_TABLE_NB_DEVICE, NBR_TABLE_IVF_HOST, NBR_TABLE_IVF_DEVICE, NBR_TABLE_COUNT,

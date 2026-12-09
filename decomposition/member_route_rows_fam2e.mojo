@@ -88,9 +88,9 @@ from x_decomp.seam_linalg import (
     seam_linalg_native,
 )
 # PLS
-from x_decomp.pls_member import pls_member_v2
+from decomposition.pls_member import pls_member_v2
 # Decomposition: PCA, TruncatedSVD
-from x_decomp.decomposition_member import (
+from decomposition.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_TSQR, DECOMP_ROUTE_TSQR_MISSING, DECOMP_ROUTE_RANDOMIZED,
     DECOMP_ROUTE_RESIDENT, DECOMP_KIND_PCA,
 )
@@ -102,7 +102,7 @@ from decomposition.pca_native_device import PCADeviceKernels, pca_device_native_
 from decomposition.tsvd_native_host import TSVDHostKernels, tsvd_host_native_v1
 from decomposition.tsvd_native_device import TSVDDeviceKernels, tsvd_device_native_v1
 # XDecomp
-from x_decomp.xdecomp_member import (
+from decomposition.xdecomp_member import (
     xdecomp_member_v2, XDECOMP_ROUTE_RESIDENT, XDECOMP_ROUTE_NMF_INVERSE, XDECOMP_ROUTE_POOL,
     XDECOMP_ROUTE_KIT_RESIDENT, XDECOMP_ROUTE_KIT_SHIFT,
     XDECOMP_KIND_ISOMAP, XDECOMP_KIND_LLE, XDECOMP_KIND_MDS, XDECOMP_KIND_CMDS, XDECOMP_LLE_HELPER_WORD,
@@ -110,7 +110,7 @@ from x_decomp.xdecomp_member import (
     XDECOMP_KIND_ALS,
 )
 from x_decomp.ipca_native_api import IPCA_NATIVE_COUNT
-from x_decomp.nmf_native_api import NMF_NATIVE_COUNT
+from x_decomp.nmf_words import NMF_NATIVE_COUNT
 # Manifold: UMAP
 from umap.manifold_member import manifold_member_v2, MF_INIT_WORD, MANIFOLD_INIT_RANDOM, MANIFOLD_INIT_PCA
 from umap.neighbors_entry_table_umap import UMAP_OPERATION_COUNT
@@ -121,13 +121,14 @@ from cholesky.cholesky_member import (
     cholesky_member_v2, CHOLESKY_IMAGE_WORD, CHOLESKY_RECORD_WORD, CHOLESKY_JITTER_WORD,
 )
 from gaussian_process.gp_native_api import GPDriver, GP_NATIVE_COUNT
-from gaussian_process.gp_native_provider import gp_native_v1
-from gaussian_process.gp_native_device import GPDeviceKernels
+# the GP device table: the prob unit's coarse entry (gaussian_process/seam_prob.mojo, lane untangle-classical: once per
+# Cholesky route or route-word fill; a split build asks the prob unit)
+from gaussian_process.seam_prob import prob_gp_device_table
 from core.neural_descriptor_run import NeuralDescriptorRecord, neural_descriptor_record_call
 from x_decomp.linalg_ops_lowbit_run import LIN_OPERATION_COUNT, LIN_OP_CHOL_JITTER
 from gemm.linalg_native_abi import LINALG_NATIVE_ABI_NAME  # the table itself: seam_linalg_native()
 # TSNE
-from x_ann.tsne_member import tsne_member_v2
+from umap.tsne_member import tsne_member_v2
 from x_ann.neighbors_entry_table_ann import ANN_OPERATION_COUNT
 from x_decomp.decomp_entry_table_pca import PCA_OPERATION_COUNT
 # the ANN entries, handed out by the nbr stack (inlined in the single library; the nbr unit's in a split build)
@@ -174,7 +175,7 @@ def _xdecomp_table(mode: Int, vendor: Int) raises -> EntryRef:
 
 
 def pls_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
-    """PLSRegression / PLSCanonical / CCA (x_decomp/pls_member.mojo: `entry`, `flags`, `fifth`): the x_decomp table,
+    """PLSRegression / PLSCanonical / CCA (decomposition/pls_member.mojo: `entry`, `flags`, `fifth`): the x_decomp table,
     flags = 1 (keyed) | 2 (resident: a GPU image) | DK_HAS_* << 2; on a GPU column the image's device pool as the
     scope transport in `fifth` with SEQ_ROUTE_STORE, as `_pls_route` adds it (read only under a scope, which no C
     call carries: the plain X path is the same)."""
@@ -324,7 +325,7 @@ def manifold_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     return route^
 
 
-def cholesky_route_row(mode: Int, vendor: Int) -> DeviceRoute:
+def cholesky_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
     """Cholesky (cholesky/cholesky_member.mojo; bindings/linalg_native_door.mojo `_chol_member_plan`): on a GPU column
     `entry` the GP image's table (`gp_table_resolve` of the image's key: `gp_native_v1[GPDeviceKernels]`, the entry
     _mojolearn_gp publishes); on the CPU column no slot (the linalg table runs through its record, NEW word [2])."""
@@ -332,14 +333,14 @@ def cholesky_route_row(mode: Int, vendor: Int) -> DeviceRoute:
     route.mode = mode
     route.vendor = vendor
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(gp_native_v1[GPDeviceKernels], entry_ref_word(mode, vendor, GP_NATIVE_COUNT))
+        route.entry = EntryRef(prob_gp_device_table(), entry_ref_word(mode, vendor, GP_NATIVE_COUNT))
     return route^
 
 
 def tsne_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
-    """TSNE (x_ann/tsne_member.mojo; bindings/mani_tsne_native_unpack.mojo `_tsne_public_plan`): `entry` the ANN
+    """TSNE (umap/tsne_member.mojo; bindings/mani_tsne_native_unpack.mojo `_tsne_public_plan`): `entry` the ANN
     operations entry, `second` the decomposition image's PCA owned-fit entry. The Python plan fills `second` for
-    init='pca' only; the member reads it for init='pca' only (x_ann/tsne_member.mojo:200), so a route of every init
+    init='pca' only; the member reads it for init='pca' only (umap/tsne_member.mojo:200), so a route of every init
     is the same answer."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
@@ -498,7 +499,7 @@ def _cholesky_profile_jitter(record: Int) raises -> Float64:
         var value = word[0]
         return value
     else:
-        return GPDriver(gp_native_v1[GPDeviceKernels]).chol_jitter()
+        return GPDriver(prob_gp_device_table()).chol_jitter()
 
 
 def fam2e_route_words(family: Int, kind: Int, mut words: List[Float64]) raises:

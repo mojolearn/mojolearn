@@ -33,9 +33,9 @@ from x_prep.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_R
 # lane F2b: survival functions, scorecard
 from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
 # lane F3a: linalg, linalg_fast
-from x_decomp.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A_ROUTE_TABLES
+from decomposition.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route, FN_F3A_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
-from x_decomp.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
+from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # lane F4: image, medimg, signal, neuralops
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE_TABLES
 # lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
@@ -45,7 +45,7 @@ from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6
 # lane F6b: bayes, chem, geostat functions
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
 # lane F7: graph, manifold functions
-from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
+from decomposition.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_ROUTE_TABLES
 # lane F8: model_selection functions
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
 # lane N-NLME: pharmacometrics.read_nmtran / write

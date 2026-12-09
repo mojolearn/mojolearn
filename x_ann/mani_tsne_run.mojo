@@ -101,7 +101,7 @@ def tsne_fit_tests_input(mode: Int) -> Bool:
 
 #: THE SCHEMA'S WORDS OF A TSNE FIT (core/schema/tsne.json; lane fam1-e, 2026-12-06): the NEW words a caller with no
 #: Python makes from named values (core/member_schema.mojo), which cannot know n_samples at construction. The
-#: member (x_ann/tsne_member.mojo, its fit flag TSNE_FIT_RESOLVE) turns them into the words the Python door builds
+#: member (umap/tsne_member.mojo, its fit flag TSNE_FIT_RESOLVE) turns them into the words the Python door builds
 #: (bindings/mani_tsne_native_unpack.mojo `_tsne_fit`) once X's shape is known, with this function:
 #:   [2] max_iter as its exact int64 bits (as the door)      -> [3] the exploration iterations' bits (derived)
 #:   [6] learning_rate, [10] 1.0 when it was 'auto'           -> [6] max(n / early_exaggeration / 4, 50) for 'auto'
@@ -114,7 +114,7 @@ comptime TSNE_WORD_AUTO_RATE = 10
 
 def tsne_resolve_fit_words(mut words: List[Float64], n: Int, d: Int) raises:
     """Resolve the schema's TSNE words in place for a fit of n x d (see above). Once per fit, eleven words: no
-    loop over data. `words` must be the eleven NEW words of x_ann/tsne_member.mojo's layout."""
+    loop over data. `words` must be the eleven NEW words of umap/tsne_member.mojo's layout."""
     var perplexity = words[4]
     if not tsne_perplexity_below_samples(perplexity, n):
         # Python's str of the float word (afam1-e2 A1: one core float repr; the C path's perplexity is its float64

@@ -10,7 +10,7 @@ Layout (addresses | ints after the seam id):
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.split_unit import split_unit_seam
 from core.split_unit_map import SPLIT_UNIT_NBR
-from neighbors.seam_ids import SEAM_NBR_IVF_GRAPH_ENQUEUE, SEAM_NBR_IVF_GRAPH_HOST
+from core.seam_ids_nbr import SEAM_NBR_IVF_GRAPH_ENQUEUE, SEAM_NBR_IVF_GRAPH_HOST
 
 
 def seam_ivf_graph_enqueue(
