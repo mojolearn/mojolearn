@@ -1,0 +1,20 @@
+{"source": "lane thin4-core (2026-12-09; the fourth adapter pass, D1 (h)): Array.astype in the core (core/array_reduce.mojo array_astype_into, runtime.json array_astype), the old Python method's semantics: float to integer truncates toward zero, a value outside the target's range refused, never wrapped.",
+ "lanes": [
+  {"lane": "identity.array-astype.f64-to-i32", "old_case": "python_capi/mojolearn_capi/_runtime.py Array.astype (map(int, ...) then the array module)", "profile": "identity",
+   "note": "array_astype(a, '<i4') of float64 values with fractions of both signs: truncated toward zero.",
+   "function": "array_astype",
+   "values": [{"key": "dtype", "kind": "str", "text": "<i4"}],
+   "arrays": [{"key": "a", "dtype": "F64", "rows": 6, "cols": 0, "data": [2.9, -2.9, 0.5, -0.5, 1000000.75, -7.0]}]},
+  {"lane": "identity.array-astype.i64-to-f32", "old_case": "python_capi/mojolearn_capi/_runtime.py Array.astype (float(int) then the array module's 'f')", "profile": "identity",
+   "note": "array_astype(a, 'float32') of int64 values past 2**24: rounded through float64 to nearest even.",
+   "function": "array_astype",
+   "values": [{"key": "dtype", "kind": "str", "text": "float32"}],
+   "arrays": [{"key": "a", "dtype": "I64", "rows": 4, "cols": 0, "data": [16777217, -16777219, 3, 0]}]},
+  {"lane": "identity.array-astype.range-refused", "old_case": "python_capi/mojolearn_capi/_runtime.py Array.astype (the array module's OverflowError)", "profile": "identity",
+   "note": "array_astype(a, '|u1') of an int32 300 must be refused in the core's words (expect_refusal), never wrapped.",
+   "function": "array_astype",
+   "values": [{"key": "dtype", "kind": "str", "text": "|u1"}],
+   "arrays": [{"key": "a", "dtype": "I32", "rows": 3, "cols": 0, "data": [1, 300, 2]}],
+   "expect_refusal": "is out of range for uint8"}
+ ]
+}

@@ -1854,10 +1854,13 @@ class Array:
         typestr = _array_typestr(dtype)
         if typestr == self.typestr:
             return self.copy()
-        flat = self._flat_view().tolist()
-        if _FORMAT[_CODE_OF_TYPESTR[typestr]] not in "efd" and _FORMAT[_CODE_OF_TYPESTR[self.typestr]] in "efd":
-            flat = list(map(int, flat))  # truncation toward zero, as numpy's float -> integer cast
-        return type(self)(_pack_values(flat, typestr), typestr, self.shape)
+        # glue (lane thin4-core, D1 h): the conversion is the core's `array_astype` (core/array_reduce.mojo
+        # `array_astype_into`, the old method's semantics, across the host's cores); its answer is the new elements'
+        # bytes, held here as the Array of the new dtype in this shape (no copy). Was this method's element loop.
+        from ._generated_functions import array_astype
+        raw = array_astype(self.ravel(), typestr)
+        buf = raw._buf if isinstance(raw, Array) else raw
+        return type(self)(buf if len(raw) else bytearray(1), typestr, self.shape)
 
     def reshape(self, *shape):
         """A view of the same memory with a new shape (one dimension may be ``-1``).

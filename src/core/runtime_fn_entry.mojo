@@ -39,6 +39,9 @@ THE OPERATION WORD (RUNTIME_OP_*), THE REQUEST (borrowed until return):
   RUNTIME_OP_RESIDENT_STATS 21    int 8 the scope's handle (-1: the calling thread's open scope)
   RUNTIME_OP_ARRAY_REDUCE 22      address 3 the array, int 8 what, int 9 its dtype, ints 10 .. 18 its rank and extents
                                   (core/array_reduce.mojo)
+  RUNTIME_OP_ARRAY_ASTYPE 23      address 3 the array, int 8 the target dtype (MEMBER_*), int 9 its dtype, ints 10 ..
+                                  18 its rank and extents; the answer is the converted ELEMENTS (raw bytes, no JSON)
+                                  at address 0 (lane thin4-core; core/array_reduce.mojo `array_astype_into`)
   (lane doors-device: ints 8 .. 18 added; RUNTIME_INTS 19 for every op)
 THE RESULT: the result word is the output's byte count. A capacity below it is refused in words (the output's bound
 keeps every answer under it; `runtime_report` and `numeric_profiles` are under 4 KB).
@@ -75,6 +78,7 @@ from checks.mode_policy import mode_policy_mask
 from core.resident_scope import resident_open, resident_close, resident_stats, resident_active  # doors-device P1
 from core.member_abi import MEMBER_SCOPE_NONE
 from core.array_reduce import array_reduce_json  # lane doors-device (P11)
+from core.array_reduce import array_astype_into  # lane thin4-core (D1 h: Array.astype)
 
 comptime RUNTIME_ABI = "mojolearn.runtime.v1"
 comptime RUNTIME_OP_NUMERIC_MODE = 0
@@ -118,7 +122,11 @@ comptime RUNTIME_OP_RESIDENT_STATS = 21
 #: array_reduce (lane doors-device, P11; core/array_reduce.mojo): the array at address 3, its dtype int 9, its rank
 #: int 10 and extents ints 11 .. 18 (one [rank, extents] block), what int 8 (0 min, 1 max, 2 sum, 3 argmax)
 comptime RUNTIME_OP_ARRAY_REDUCE = 22
-comptime RUNTIME_OPERATION_COUNT = 23
+#: array_astype (lane thin4-core, D1 (h): was python_capi Array.astype's element loop): the array at address 3 (dtype
+#: int 9, rank int 10, extents ints 11 .. 18, as array_reduce), the target dtype int 8; its answer is the converted
+#: elements' bytes written at address 0 (capacity int 0), not a JSON text (`runtime_entry_v1`)
+comptime RUNTIME_OP_ARRAY_ASTYPE = 23
+comptime RUNTIME_OPERATION_COUNT = 24
 comptime _I_RESIDENT = 8
 comptime _I_REDUCE_WHAT = 8
 comptime _I_REDUCE_DTYPE = 9
@@ -595,6 +603,13 @@ def runtime_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: runtime entry: the request layout differs")
         var a = _IntP(unsafe_from_address=aa)
         var q = _IntP(unsafe_from_address=pp)
+        if operation == RUNTIME_OP_ARRAY_ASTYPE:
+            # lane thin4-core: the converted elements straight into the caller's output (no JSON, no copy); one
+            # compare for every other op
+            var extents = _IntP(unsafe_from_address=Int(q) + _I_REDUCE_EXTENTS * 8)
+            _IntP(unsafe_from_address=result)[] = array_astype_into(a[3], q[_I_REDUCE_DTYPE], q[_I_REDUCE_RANK],
+                                                                    extents, q[_I_REDUCE_WHAT], a[0], q[0])
+            return 0
         var text = runtime_answer(operation, a, q)
         var bytes = text.as_bytes()
         var length = len(bytes)
