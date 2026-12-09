@@ -48,7 +48,7 @@ these bodies are the generic dtype form, one per layer, the brief's rule for a n
 """
 from std.math import fma, sqrt
 from std.memory import bitcast, unsafe_memcpy
-from std.sys.info import size_of
+from std.sys.info import size_of, is_amd_gpu
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceContext, DeviceBuffer
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU, COLUMN_APPLE
@@ -56,7 +56,6 @@ from checks.numerics import (
     ftz, identical_mul, identical_mul64, identical_div, identical_exp, identical_log, identical_sqrt, identical_tanh,
     identical_sigmoid, identical_exp64, identical_log64, identical_pow64, identical_mul_add, identical_log1p,
 )
-from checks.mode_policy import ROW_VENDOR_MATH
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_BOOL, CAST_KIND_BFLOAT, label_kind_of
 from core.soft_f64 import sf64_to_f32
 from core.philox import philox4x32_10
@@ -100,7 +99,7 @@ from autograd.nn_optim import (
 from core.normal_dist_helpers_run import erfc64
 from core.tails64 import log1p64, expm1_64, tanh64
 # lane mathlint (2026-12-09): the host scalars' float64 sqrt (_att_args, _radam64, _opt_launch) is the owned dsqrt64
-# (IEEE on the host: the same words); `_sqrt` keeps std sqrt for the device bodies (allow list, SAFE-EXACT)
+# (IEEE on the host: the same words); `_sqrt` keeps std sqrt on the host and NVIDIA, dsqrt64 on AMD (its note)
 from core.d64_words import dsqrt64
 # lane audit-wide (2026-12-07): the embedding's run-sorted scatter-add (the float32 tape's bodies, one body), the
 # schedules' binary64 cosine, the training session's store
@@ -373,7 +372,16 @@ def _log[A: DType](x: Scalar[A]) -> Scalar[A]:
 @always_inline
 def _sqrt[A: DType](x: Scalar[A]) -> Scalar[A]:
     comptime if A == DType.float64:
-        return sqrt(x)
+        # mathlint audit (2026-12-09): binary64 sqrt per target, chosen at compile time. The host and NVIDIA
+        # (sqrt.rn.f64) are IEEE correctly rounded: the hardware word. AMD lowers a float64 sqrt to a v_rsq_f64 seed
+        # and refinement, which tools/ops/hip_contract.py refuses in an identical library (APPROX_OPS; only the f64
+        # DIVISION expansion is admitted) and which is the MI300X doubt of the module note: AMD takes dsqrt64, the
+        # integer sf64_sqrt (correctly rounded: the same word as the host and NVIDIA; a fast build's
+        # CF_D64_DEVICE_NATIVE gives it the hardware back). Apple never runs this arm (a float64 model is refused).
+        comptime if is_amd_gpu():
+            return rebind[Scalar[A]](dsqrt64(rebind[Float64](x)))
+        else:
+            return sqrt(x)
     else:
         return rebind[Scalar[A]](ftz(identical_sqrt(rebind[Float32](x))))
 
