@@ -1,0 +1,8 @@
+--- a/tokenizer/lm_batch_run.mojo
++++ b/tokenizer/lm_batch_run.mojo
+@@ -91,4 +91,4 @@ def lm_batch_steps_run(request: LmBatchRequest, steps: List[Int], target: Int) raises:
+             raise Error("ValueError: tokens_gather_rows: bad dims")
+         if row > 0 and step > _WORD_MAX // row:
+             raise Error("ValueError: token row position exceeds native indexing")
+-        _ = lm_batch_run(request, step * row, target + k * cells * 4, cells)
++        _ = lm_batch_run(request, step * row + 1, target + k * cells * 4, cells)
