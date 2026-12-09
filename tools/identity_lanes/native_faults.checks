@@ -787,6 +787,11 @@ checks/native_tests/misca_check.mojo	core/sabotage/misca_learning_units.patch
 # conformity score fewer (both columns: the request's m); SplitConformalRegressor.predict_interval. Caught by
 # test_scr_intervals_are_the_score_order_statistics. Core verify: SplitConformalRegressor's lane (the intervals' digest)
 checks/native_tests/conformal_member_check.mojo	core/sabotage/misca2_conformal_scores.patch
+# coverage-conformal-wrapper (recut by lane fault-arms, 2026-12-09; was a door arm of coverage_sabotage.tsv):
+# conformal/conformal_member.mojo:850 `_scr_conformalize` keeps conformity_scores_ sorted, not in the rows' order (both
+# columns); SplitConformalRegressor.conformalize / conformity_scores_. Caught by
+# test_scr_conformity_scores_keep_the_rows_order. Core verify: none (the intervals read the sorted copy)
+checks/native_tests/conformal_member_check.mojo	conformal/sabotage/wrapper_scores.patch
 # misca2-explain-scales (lane misc-a2): xtrees/explain_member.mojo:346 `_flat_forest` weighs each tree 1 / (n_trees + 1)
 # (both columns: the prepare's scales); TreeExplainer over a forest. Caught by
 # test_tree_shap_values_add_up_to_the_prediction (additivity). Core verify: TreeExplainer's lane (the values' digest)

@@ -1,0 +1,13 @@
+diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
+--- a/conformal/conformal_member.mojo
++++ b/conformal/conformal_member.mojo
+@@ -847,7 +847,8 @@
+     _run(call, req)
+     _ = len(y.words)
+     _ = len(yhat.words)
+-    s[].scores = scores^
++    _ = len(scores)
++    s[].scores = sorted.copy()  # SABOTAGE coverage-conformal-wrapper: conformity_scores_ kept sorted, not as given
+     s[].scores_rows = m
+     s[].scores_cols = 0
+     s[].sorted = sorted^
