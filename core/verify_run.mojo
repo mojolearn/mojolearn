@@ -132,6 +132,7 @@ from core.member_schema_types import SchemaArray
 from core.member_abi import MEMBER_U8
 from core.member_schema_types import SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NUMBERS
 from core.member_schema_types import SCHEMA_VALUE_ARRAY  # audit verify-parts (W1): `_fit_keyword_value`
+from core.member_schema_types import SCHEMA_VALUE_DICT  # WIRING fix-neural W1: `_dict_refs`
 from core.verify_batch_shards import batch_source_light_write
 # lane core-asks: a fit from a BatchSource of the lane fixture's rows (VerifyLane.source_batch)
 from core.verify_batch_shards import batch_source_rows_write
@@ -1386,6 +1387,8 @@ def _run_lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut o
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " names no product of call "
                 + String(r))
         _append_product(keys, values, vc.ref_keys[s], outs[r])
+    if len(vc.array_ref_calls) > 0:
+        _dict_refs(lane, c, fields, keys, values)  # WIRING fix-neural W1: "*dict" refs as one DICT value
     if vc.function.byte_length() > 0 or vc.make.byte_length() > 0:
         # lane verify-in-core round 3 (sub-lane P3): THE FUNCTION CALL (VerifyCall.function: lowbit.pack between a
         # block's calls, set_numeric_profile around one) and THE MAKE CALL (VerifyCall.make: a construction after the
@@ -1517,6 +1520,12 @@ def _resolved_arrays(lane: VerifyLane, c: Int, fields: List[ResultArray]) raises
                     else:
                         out.append(_field_array(name, fields[k]))
                 found = True
+            elif want == "*dict":
+                # WIRING fix-neural W1 (applied by audit verify-parts): a flattened dict param's arrays (rank >= 1 numeric
+                # fields) by their names; its rank-0 numeric fields go as one DICT value (`_dict_refs`)
+                if fields[k].dtype != RESULT_DTYPE_TEXT and fields[k].rank > 0:
+                    out.append(_field_array(name, fields[k]))
+                found = True
             elif want == "#0":
                 # the RESULT's FIRST field under the ref array's own key (a transform's one output as inverse_transform's
                 # X, whatever the output is named)
@@ -1531,6 +1540,50 @@ def _resolved_arrays(lane: VerifyLane, c: Int, fields: List[ResultArray]) raises
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " reads field '" + want
                 + "' of an earlier call's RESULT, which holds no such field")
     return out^
+
+
+def _dict_refs(lane: VerifyLane, c: Int, fields: List[ResultArray], mut keys: List[String],
+               mut values: List[SchemaValue]) raises:
+    """WIRING fix-neural W1 (applied by audit verify-parts, 2026-12-09; smoke 2afcec3334 identity.optim-resume.*.resumed:
+    "<Opt>.load_state_dict() missing 1 required positional argument"): each "*dict" ref array of call `c` gives the kept
+    RESULT's rank-0 numeric fields as ONE DICT value under the ref array's key (an optimizer's flattened state dict:
+    the member reads finals[0] as the state's numeric leaves, as python_capi `_flatten_dict` sends them). Nothing for
+    any other ref. Once per such call."""
+    ref vc = lane.calls[c]
+    var r = 0
+    for j in range(len(vc.arrays)):  # small-loop(the call's arrays: a few)
+        if vc.arrays[j].dtype != VERIFY_ARRAY_REF:
+            continue
+        if r >= len(vc.array_ref_calls) or r >= len(vc.array_ref_fields):
+            return  # `_resolved_arrays` refuses it in words
+        var want = vc.array_ref_fields[r].copy()
+        var prefix = String(vc.array_ref_calls[r]) + ":"
+        r += 1
+        if want != "*dict":
+            continue
+        var d = SchemaValue(SCHEMA_VALUE_DICT, 0.0, String(""))
+        for k in range(len(fields)):  # small-loop(the kept fields: a handful)
+            ref f = fields[k]
+            if not f.name.startswith(prefix) or f.dtype == RESULT_DTYPE_TEXT or f.rank != 0 or len(f.data) == 0:
+                continue
+            d.keys.append(String(f.name[byte = prefix.byte_length() : f.name.byte_length()]))
+            d.numbers.append(_scalar_f64(f))
+        keys.append(vc.arrays[j].key.copy())
+        values.append(d^)
+
+
+def _scalar_f64(f: ResultArray) -> Float64:
+    """A rank-0 RESULT field's one element as float64 (F64, F32, I64, I32, U8: the dtypes a state_dict answers)."""
+    var p = Int(f.data.unsafe_ptr())
+    if f.dtype == MEMBER_F64 and len(f.data) >= 8:
+        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=p)[]
+    if f.dtype == MEMBER_I64 and len(f.data) >= 8:
+        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=p)[])
+    if f.dtype == MEMBER_F32 and len(f.data) >= 4:
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=p)[])
+    if f.dtype == MEMBER_I32 and len(f.data) >= 4:
+        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=p)[])
+    return Float64(Int(f.data[0]))
 
 
 def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) raises:
