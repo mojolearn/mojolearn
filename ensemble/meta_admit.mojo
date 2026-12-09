@@ -304,6 +304,21 @@ def meta_nested_release(mut nested: MetaNested):
     nested.owned = List[Int]()
 
 
+def meta_nested_keep_settings(mut nested: List[MetaNested]):
+    """THE DOOR'S REFUSAL FIRST keeps the settings (native-fix3, 2026-12-09; native check core_state_check
+    test_meta_clone_is_made_from_settings: a BaggingRegressor over a LinearRegression handle is refused first, its
+    clones were released and the list emptied, so the META kept no copy of the nested settings and its clone, save and
+    get_params failed once the caller freed the handle, against capi/mojolearn_core.h THREADS "once the construction
+    returns it shares no state with the handles it was given"). Each entry's plan store clones are released (as
+    `meta_nested_release`) and its plan dropped; its class index, name and values stay, marked `settings_only`, for the
+    META's record (core/member_host_params.mojo `member_host_meta_new_named`). Never raises. Once per refused
+    construction (a refusal path only)."""
+    for u in range(len(nested)):  # small-loop(the clones made before the refusal)
+        meta_nested_release(nested[u])
+        nested[u].plan = MemberPlan()
+        nested[u].settings_only = True
+
+
 def meta_nested_serves(nested: MetaNested, needs: Int, classifier: Bool) -> Bool:
     """The Python admission's test of one nested member (bindings/member_ensemble_boundary_door.mojo `_admit_nested`
     :410-492), in its order: a nested META by its kind-exact mask alone (:447-448: every bit of `needs`, the

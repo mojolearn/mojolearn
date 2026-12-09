@@ -95,6 +95,7 @@ from core.member_schema_types import (
 )
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_serves, meta_nested_release, meta_admit_cap,
+    meta_nested_keep_settings,
     meta_admit_plan, meta_admit_handle, meta_admit_release,
 )
 from ensemble.ensemble_member import (
@@ -439,8 +440,12 @@ def _refused_first(kind: Int, cap: Int, var words: String, mut nested: List[Meta
     words: the Python door checks the META's settings first). `cap`: the worker bound word the Python
     `_refuse_first` writes too (its `_finish` reads `_cap_of(fields)` for every plan, bindings/
     member_ensemble_boundary_door.mojo:962, :1089; audit p3-e1b: this wrote 0 for a Bagging whose n_jobs is an
-    exact int, so the refused plan's NEW words differed from the Python plan's)."""
-    _release_all(nested)
+    exact int, so the refused plan's NEW words differed from the Python plan's).
+    native-fix3 (2026-12-09): the clones go but their SETTINGS stay in `nested`, marked settings_only
+    (core/meta_admit.mojo `meta_nested_keep_settings`), so the META's record keeps a copy of each nested estimator's
+    settings (it was emptied: a clone or save after the caller freed the handle was refused); the plan still holds no
+    member and its fit runs no nested stage check before the words."""
+    meta_nested_keep_settings(nested)
     var none = List[MetaNested]()
     var plan = meta_admit_plan(kind, 0.0, 0, cap, False, none, List[Float64](), List[Int](), List[Float64](),
                                List[List[Int32]](), List[List[Int32]]())

@@ -83,6 +83,7 @@ from core.member_schema_types import (
 )
 from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves, meta_admit_cap,
+    meta_nested_keep_settings,
     meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
     meta_nested_options_refused,
     # the fit-time admission's shared parts (lane p3-e0b)
@@ -186,7 +187,7 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     var listed = _final(e, given, "estimators")
     var shape = _list_refusal(e, listed)
     if shape.byte_length() > 0:
-        return _refused(kind, cap, shape^, made)
+        return _refused(kind, cap, shape^, made, nested)
     # 'hard' or 'soft' by the door's equality (a value the fit refuses reads as the default 'hard')
     var soft = classifier and _is_text(_final(e, given, "voting"), "soft")
     var needs = MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0)
@@ -198,12 +199,12 @@ def _admit_vote(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
         var at = len(made) - 1
         var cw = _cw_dict_refusal(e, made[at])
         if cw.byte_length() > 0:
-            return _refused(kind, cap, cw^, made)
+            return _refused(kind, cap, cw^, made, nested)
         if not meta_nested_serves(made[at], needs, classifier):
             var refusal = _unserved(e, made[at], String("a voting member must be a ")
                 + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier
                    else String("regressor with a native fit")))
-            return _refused(kind, cap, refusal^, made)
+            return _refused(kind, cap, refusal^, made, nested)
     var weights = List[Float64]()
     var late = _vote_weights(_final(e, given, "weights"), len(made), weights)
     return _admitted(kind, 1.0 if soft else 0.0, 0, cap, made, weights^, List[Int](), List[Float64](), late^, nested,
@@ -221,7 +222,7 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
     var listed = _final(e, given, "estimators")
     var shape = _list_refusal(e, listed)
     if shape.byte_length() > 0:
-        return _refused(kind, cap, shape^, made)
+        return _refused(kind, cap, shape^, made, nested)
     var cv = _final(e, given, "cv")
     # a SPLIT state as cv (lane p3-e0b; the Python admission's `_split_cv` :1039 reads our splitter as typed words):
     # its spec read now (C words for a handle that is no splitter of this library), copied into the plan entry, read
@@ -243,26 +244,26 @@ def _admit_stack(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPacked, k
         stack_kinds.append(method)
         var cw = _cw_dict_refusal(e, made[at])
         if cw.byte_length() > 0:
-            return _refused(kind, cap, cw^, made)
+            return _refused(kind, cap, cw^, made, nested)
         if not meta_nested_serves(made[at], base | _stack_need(method), classifier):
             var refusal = _unserved(e, made[at], "a stacked member must be a " + role + " with a native fit, predict and "
                 + _stack_name(method))
-            return _refused(kind, cap, refusal^, made)
+            return _refused(kind, cap, refusal^, made, nested)
     var last_given = _final(e, given, "final_estimator")
     if last_given.kind == SCHEMA_VALUE_ESTIMATOR:
         _clone(_handle(last_given), made)
     elif last_given.kind == SCHEMA_VALUE_NONE:
         _clone_default(e, "final_estimator", made)
     else:
-        return _refused(kind, cap, _not_estimator(e, last_given), made)
+        return _refused(kind, cap, _not_estimator(e, last_given), made, nested)
     var last = len(made) - 1
     var cw_final = _cw_dict_refusal(e, made[last])
     if cw_final.byte_length() > 0:
-        return _refused(kind, cap, cw_final^, made)
+        return _refused(kind, cap, cw_final^, made, nested)
     # the final estimator is only fitted by a fit (wave 4i): its native fit is asked, as the door's clone set did
     if not meta_nested_serves(made[last], MEMBER_CAN_FIT | (MEMBER_CAN_CLASSIFIER if classifier else 0), classifier):
         var final_refusal = _unserved(e, made[last], "the final estimator must be a " + role + " with a native fit")
-        return _refused(kind, cap, final_refusal^, made)
+        return _refused(kind, cap, final_refusal^, made, nested)
     return _admitted(kind, flag, folds, cap, made, List[Float64](), stack_kinds^, List[Float64](), String(""), nested,
                      spec)
 
@@ -274,16 +275,16 @@ def _admit_ovr(e: SchemaEstimator, given: SchemaGiven, cap: Int, mut nested: Lis
     var made = List[MetaNested]()
     var base = _final(e, given, "estimator")
     if base.kind != SCHEMA_VALUE_ESTIMATOR:
-        return _refused(META_OVR, cap, _not_estimator(e, base), made)
+        return _refused(META_OVR, cap, _not_estimator(e, base), made, nested)
     _clone(_handle(base), made)
     var cw = _cw_dict_refusal(e, made[0])
     if cw.byte_length() > 0:
-        return _refused(META_OVR, cap, cw^, made)
+        return _refused(META_OVR, cap, cw^, made, nested)
     var decision = _class_has(made[0], "decision_function")
     if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
         var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
             + "fit reads no target")
-        return _refused(META_OVR, cap, refusal^, made)
+        return _refused(META_OVR, cap, refusal^, made, nested)
     var words: List[Float64] = [1.0 if decision else 0.0]  # META_OVR_DECISION
     return _admitted(META_OVR, 0.0, 0, cap, made, List[Float64](), List[Int](), words^, String(""), nested,
                      MselSplitSpec())
@@ -306,13 +307,13 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     elif base.kind == SCHEMA_VALUE_NONE:
         _clone_default(e, "estimator", made)
     else:
-        return _refused(META_CALIBRATED, cap, _not_estimator(e, base), made)
+        return _refused(META_CALIBRATED, cap, _not_estimator(e, base), made, nested)
     # a LabelPropagation / LabelSpreading base (lane p3-e0b: was refused, `_CAL_MARKER_PENDING`): its unlabeled
     # marker is read over each fit's labels by the fit-time admission (`meta_vote_renew`), as the Python admission
     # reads it at each fit (`_admit_cal_base`)
     var cw = _cw_dict_refusal(e, made[0])
     if cw.byte_length() > 0:
-        return _refused(META_CALIBRATED, cap, cw^, made)
+        return _refused(META_CALIBRATED, cap, cw^, made, nested)
     # method='sigmoid' unless the door's equality says 'isotonic' (a value the fit refuses reads as 'sigmoid')
     var sigmoid = not _is_text(_final(e, given, "method"), "isotonic")
     var whole = _word(packed, 3) != 0.0
@@ -320,7 +321,7 @@ def _admit_calibrated(e: SchemaEstimator, given: SchemaGiven, packed: SchemaPack
     if not meta_nested_serves(made[0], MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER, True):
         var refusal = _unserved(e, made[0], String("the base must be a classifier with a native fit, or an estimator whose ")
             + "fit reads no target")
-        return _refused(META_CALIBRATED, cap, refusal^, made)
+        return _refused(META_CALIBRATED, cap, refusal^, made, nested)
     # META_CAL_SIGMOID, META_CAL_ENSEMBLE, META_CAL_DECISION, META_CAL_INT_CV
     var words: List[Float64] = [1.0 if sigmoid else 0.0, 1.0 if whole else 0.0, 1.0 if decision else 0.0,
                                 1.0 if int_cv else 0.0]
@@ -338,27 +339,27 @@ def _admit_multi(e: SchemaEstimator, given: SchemaGiven, kind: Int, cap: Int,
     var made = List[MetaNested]()
     var base = _final(e, given, "estimator")
     if base.kind != SCHEMA_VALUE_ESTIMATOR:
-        return _refused(kind, cap, _not_estimator(e, base), made)
+        return _refused(kind, cap, _not_estimator(e, base), made, nested)
     _clone(_handle(base), made)
     var cw = _cw_dict_refusal(e, made[0])
     if cw.byte_length() > 0:
-        return _refused(kind, cap, cw^, made)
+        return _refused(kind, cap, cw^, made, nested)
     var needs = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT
     if classifier:
         if made[0].plan.family == MEMBER_FAMILY_ENSEMBLE:
-            return _refused(kind, cap, String(_MULTI_META_PENDING) + made[0].name, made)
+            return _refused(kind, cap, String(_MULTI_META_PENDING) + made[0].name, made, nested)
         needs = MEMBER_CAN_FIT | MEMBER_CAN_CLASSIFIER
     else:
         comptime if MULTIOUT_RIDGE:
             # the Python public fit's ridge route (`_ridge_multi_entry`): a plain Ridge (its exact class), normalize
             # falsy; a Ridge made with device='cpu' cannot be a state of this GPU library (refused at its NEW)
             if made[0].name == "Ridge" and not _given_truthy(made[0], "normalize"):
-                return _refused(kind, cap, String(_RIDGE_ROUTE_PENDING), made)
+                return _refused(kind, cap, String(_RIDGE_ROUTE_PENDING), made, nested)
     if not meta_nested_serves(made[0], needs, classifier):
         var refusal = _unserved(e, made[0], String("the base must be a ")
             + (String("classifier with a native fit, or an estimator whose fit reads no target") if classifier
                else String("regressor with a native fit and predict")))
-        return _refused(kind, cap, refusal^, made)
+        return _refused(kind, cap, refusal^, made, nested)
     var words: List[Float64] = [0.0]  # META_MULTI_WORDS
     # THE HOST DOOR'S DECODE GUARD (audit-p3-e0b; core/ensemble_member.mojo META_MULTI_HOST_DECODE): a C
     # MultiOutputClassifier's flag word says the C host door decodes its predict and codes its score's y, which reads
@@ -395,11 +396,18 @@ def _admitted(kind: Int, flag: Float64, folds: Int, cap: Int, mut made: List[Met
     return plan^
 
 
-def _refused(kind: Int, cap: Int, var words: String, mut made: List[MetaNested]) raises -> MemberPlan:
+def _refused(kind: Int, cap: Int, var words: String, mut made: List[MetaNested],
+             mut nested: List[MetaNested]) raises -> MemberPlan:
     """THE DOOR'S REFUSAL FIRST (the Python admission's `_refuse_first` :955): the clones made so far released, a plan
     entry with no member whose FIT raises `words` before it reads anything (core/ensemble_member.mojo
-    `meta_plan_refuse`, `late` False; its NEW checks nothing, its capabilities are `_refused_mask`'s)."""
-    _release(made)
+    `meta_plan_refuse`, `late` False; its NEW checks nothing, its capabilities are `_refused_mask`'s).
+    native-fix3 (2026-12-09): their SETTINGS are handed to `nested`, marked settings_only (core/meta_admit.mojo
+    `meta_nested_keep_settings`), so the META's record keeps a copy of each for clone, save and get_params after the
+    caller frees its handles (they were dropped: such a META could not be cloned or saved once a handle was freed)."""
+    meta_nested_keep_settings(made)
+    for u in range(len(made)):  # small-loop(the settings of the clones made before the refusal)
+        nested.append(made[u].copy())
+    made = List[MetaNested]()
     var none = List[MetaNested]()
     var plan = meta_admit_plan(kind, 0.0, 0, cap, False, none, List[Float64](), List[Int](), List[Float64](),
                                List[List[Int32]](), List[List[Int32]]())

@@ -124,6 +124,10 @@ def member_host_meta_new_named(index: Int, e: SchemaEstimator, keys: List[String
         for u in range(len(nested)):  # small-loop(the nested estimators of one META, once per construction)
             if nested[u].index >= 0:
                 member_host_nested_fit(made.record, nested[u].index, nested[u].keys, nested[u].values)
+                if nested[u].settings_only:
+                    # native-fix3: an admission refused first keeps the settings copy (clone, save, get_params) but
+                    # no fit-stage check: its fit raises the door's words before reading anything
+                    made.record.nested_stages[len(made.record.nested_stages) - 1] = 0
         return made^
     except error:
         seam_meta_admit_release(kept)

@@ -82,6 +82,12 @@ struct MetaNested(Copyable, Movable):
     var keys: List[String]
     var values: List[SchemaValue]
     var owned: List[Int]
+    # native-fix3 (2026-12-09): the admission REFUSED FIRST (its plan holds no member; its fit raises the door's words
+    # before reading anything): this entry's clone is released and only its settings (`index`, `keys`, `values`) are
+    # kept by the META's record (core/member_host_params.mojo `member_host_meta_new_named`), for clone, save and
+    # get_params after the caller frees the handle (capi/mojolearn_core.h THREADS: a META clones its nested estimators
+    # when it is made); its fit stages are not checked (the refusal comes first, as the Python door's)
+    var settings_only: Bool
 
     def __init__(out self, var plan: MemberPlan, mask: Int):
         self.plan = plan^
@@ -92,6 +98,7 @@ struct MetaNested(Copyable, Movable):
         self.keys = List[String]()
         self.values = List[SchemaValue]()
         self.owned = List[Int]()
+        self.settings_only = False
 
     def classifier(self) -> Bool:
         """The nested estimator's CLASS is a classifier (`type_classifier`: the door's `plan["classifier"]`)."""
