@@ -6,7 +6,10 @@
  * mojolearn_function_find once per name, then mojolearn_function_call by id; data-sized outputs read BY NAME from a
  * RESULT handle (mojolearn_result_get / _count / _free).
  *
- * THE TWO-FUNCTION FIXTURE (the lane's deciding test), every expectation from its source, never from our output:
+ * THE TWO-FUNCTION FIXTURE (the lane's deciding test), every expectation from its source, never from our output.
+ * (lane csmoke-c, 2026-12-09: the VALUES and REFUSALS below are shared cases now, replayed by every language's runner:
+ * capi/tests/function_conformance_metrics.json and function_conformance_csmoke_c.json; r2_case / roc_case keep only
+ * the C interface's part: entry-made sizes, the RESULT handle, ranks, float32 against float64 bits.)
  *   metrics.r2_score   y_true [3, -0.5, 2, 7], y_pred [2.5, 0, 2, 8]: 0.948608137044967 (scikit-learn's r2_score
  *                      docstring example, sklearn/metrics/_regression.py; here every input is dyadic, so the sums are
  *                      exact in float32: 1 - 1.5 / 29.1875), to 1e-6 (Mojolearn computes R^2 in float32:
@@ -396,44 +399,15 @@ static const double R2_TRUE[] = {3.0, -0.5, 2.0, 7.0};
 static const double R2_PRED[] = {2.5, 0.0, 2.0, 8.0};
 static const float R2_TRUE32[] = {3.0f, -0.5f, 2.0f, 7.0f};
 static const float R2_PRED32[] = {2.5f, 0.0f, 2.0f, 8.0f};
-static const double R2_NAN[] = {3.0, NAN, 2.0, 7.0};
-static const char *const R2_OUT[] = {"score"};
-static const double R2_DOC[] = {0.948608137044967};
-static const double R2_ONE[] = {1.0};
-static const double *const R2_DOC_VALUES[] = {R2_DOC};
-static const double *const R2_ONE_VALUES[] = {R2_ONE};
-static const int64_t ONE_COUNT[] = {1};
-static const double TOL_DOC[] = {1e-6};
-static const double TOL_BITS[] = {0.0};
 
+/* lane csmoke-c (2026-12-09): the construct-call-compare checks of this part are shared cases now, made by every
+   language's runner. The docstring value (to 1e-6) and the default route's NaN refusal were twins of
+   capi/tests/function_conformance_metrics.json cases 0 and 2 (deleted here); y_pred = y_true giving 1.0, the
+   two-output raw_values scores, the unknown keyword and the missing y_pred moved to
+   capi/tests/function_conformance_csmoke_c.json cases 0-3. What stays is the C interface: the sizing protocol, the
+   RESULT's rank and shape, the float32 / float64 bits, the rank refusals. (The C copies: bdcbf79818.) */
 static void r2_case(void) {
     const void *docs[] = {R2_TRUE, R2_PRED};
-    const void *perfect[] = {R2_TRUE, R2_TRUE};
-    const void *nan_true[] = {R2_NAN, R2_PRED};
-    mojolearn_function_case doc = {
-        "metrics.r2_score", "scikit-learn r2_score docstring example (sklearn/metrics/_regression.py)",
-        0, NULL, NULL, NULL, NULL, NULL, NULL,
-        2, R2_KEYS, docs, R2_ROWS, R2_COLS, R2_F64,
-        1, R2_OUT, R2_DOC_VALUES, ONE_COUNT, TOL_DOC, NULL};
-    replay_case(&doc);
-    mojolearn_function_case one = doc;
-    one.fixture = "the definition: a zero residual sum gives 1 - 0 / ssto = 1.0";
-    one.arrays = perfect;
-    one.expect_values = R2_ONE_VALUES;
-    one.expect_tolerances = TOL_BITS;
-    replay_case(&one);
-    mojolearn_function_case nan = doc;
-    /* lane fnfix: the default call (multioutput the str 'uniform_average', a 1-D y) takes Python's table route, whose
-       1-D loader refuses a non-finite target in its own words; the program route's reg_check_target words
-       ("mojolearn r2_score: y_true contains NaN or infinity") are the 'raw_values' call's, a generated case
-       (capi/tests/function_conformance_metrics.json) */
-    nan.fixture = "bindings/metrics_vector_input_pyapi_unpack.mojo:69-72 mc_f32_1d (the default call's route, "
-                  "bindings/mcls_cluster_door.mojo:663; core/metrics_fn_regression.mojo `_table_side`)";
-    nan.arrays = nan_true;
-    nan.refusal = "mojolearn metrics: y_true contains NaN or infinity; refused here (metrics/README.md HAND-OFF ask 3) "
-                  "rather than letting it reach a kernel whose answer for it is a washed sentinel";
-    replay_case(&nan);
-
     int64_t function = -1;
     OK(mojolearn_function_find("metrics.r2_score", &function));
     if (function < 0) return;
@@ -487,26 +461,10 @@ static void r2_case(void) {
     REFUSED(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, R2_KEYS, docs, rank3,
                                     shapes3, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result),
             "a rank-3 y_true for r2_score");
-    /* an unknown keyword, in Python's own words */
-    const char *bogus_key[] = {"bogus"};
-    const int64_t bogus_kind[] = {MOJOLEARN_VALUE_INT};
-    const double bogus_number[] = {1.0};
-    const int64_t bogus_integer[] = {1};
-    REFUSED_WITH(mojolearn_function_call(function, 1, bogus_key, bogus_kind, bogus_number, bogus_integer, NULL, NULL,
-                                         NULL, 2, R2_KEYS, docs, r2.ranks, r2.shapes, R2_F64, 0, NULL, NULL, NULL, NULL,
-                                         v64, 64, &result),
-                 "TypeError: r2_score() got an unexpected keyword argument 'bogus'");
-    /* a missing array, in Python's own words */
-    REFUSED_WITH(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 1, R2_KEYS, docs,
-                                         r2.ranks, r2.shapes, R2_F64, 0, NULL, NULL, NULL, NULL, v64, 64, &result),
-                 "TypeError: r2_score() missing 1 required positional argument: 'y_pred'");
 
-    /* multioutput='raw_values' (audit P3-F0-AUDIT: an output that exists only for a param value): scikit-learn's
-       two-output docstring data (sklearn/metrics/_regression.py r2_score: y_true [[0.5, 1], [-1, 1], [7, -6]],
-       y_pred [[0, 2], [-1, 2], [8, -5]]), each column's R^2 by the definition 1 - SSres / SStot, exact fractions:
-       column 0 1 - 1.25 / (217 / 6) = 209.5 / 217, column 1 1 - 3 / (98 / 3) = 89 / 98 (their mean is the
-       docstring's uniform_average 0.936...), to 1e-5 (float32 sums). Lane fnfix (the schema since audit-p3-f1b):
-       the one output 'score' is then the [2] float64 array (Python's raw_values answer), minted by the entry. */
+    /* multioutput='raw_values' (audit P3-F0-AUDIT: an output that exists only for a param value) on scikit-learn's
+       two-output docstring data: its values are function_conformance_csmoke_c.json case 1; here the entry-made sizes
+       before the call and the 'score' RESULT field's rank and shape after it (Python's raw_values answer, [2]). */
     static const double MO_TRUE[] = {0.5, 1.0, -1.0, 1.0, 7.0, -6.0};
     static const double MO_PRED[] = {0.0, 2.0, -1.0, 2.0, 8.0, -5.0};
     static const int64_t MO_ROWS[] = {3, 3};
@@ -517,17 +475,6 @@ static void r2_case(void) {
     static const int64_t MO_INTEGER[] = {0};
     static const char *const MO_TEXT[] = {"raw_values"};
     const void *mo_arrays[] = {MO_TRUE, MO_PRED};
-    static const char *const MO_OUT[] = {"score"};
-    static const double MO_SCORES[] = {209.5 / 217.0, 89.0 / 98.0};
-    static const double *const MO_VALUES[] = {MO_SCORES};
-    static const int64_t MO_COUNT[] = {2};
-    static const double TOL_F32[] = {1e-5};
-    mojolearn_function_case raw = {
-        "metrics.r2_score", "scikit-learn r2_score two-output docstring data, multioutput='raw_values', the definition",
-        1, MO_KEY, MO_KIND, MO_NUMBER, MO_INTEGER, MO_TEXT, NULL,
-        2, R2_KEYS, mo_arrays, MO_ROWS, MO_COLS, R2_F64,
-        1, MO_OUT, MO_VALUES, MO_COUNT, TOL_F32, NULL};
-    replay_case(&raw);
     ranked_arrays mo;
     ranked(2, MO_ROWS, MO_COLS, &mo);
     memset(&s, 0, sizeof s);
@@ -558,35 +505,16 @@ static const int64_t ROC_COLS[] = {0, 0};
    or only integers ...", bindings/metrics_exp_common_unpack.mojo:253-254); the docstring's [0, 0, 1, 1] as int64 */
 static const int64_t ROC_DTYPES[] = {MOJOLEARN_DTYPE_I64, MOJOLEARN_DTYPE_F32};
 static const int64_t ROC_TRUE[] = {0, 0, 1, 1};
-static const int64_t ROC_FLOAT_DTYPES[] = {MOJOLEARN_DTYPE_F64, MOJOLEARN_DTYPE_F32};
-static const double ROC_FLOAT_TRUE[] = {0.0, 0.0, 1.0, 1.0};
 static const float ROC_SCORE[] = {0.1f, 0.4f, 0.35f, 0.8f};
-static const char *const ROC_OUT[] = {"fpr", "tpr", "thresholds"};
-static const double ROC_FPR[] = {0.0, 0.0, 0.5, 0.5, 1.0};
-static const double ROC_TPR[] = {0.0, 0.5, 0.5, 1.0, 1.0};
-static const int64_t ROC_COUNTS[] = {5, 5, 5};
-static const double ROC_TOL[] = {0.0, 0.0, 0.0};
-static const char *const ROC_DROP_KEY[] = {"drop_intermediate"};
-static const int64_t ROC_DROP_KIND[] = {MOJOLEARN_VALUE_BOOL};
-static const double ROC_DROP_TRUE[] = {1.0};
-static const int64_t ROC_DROP_INT[] = {1};
 
+/* lane csmoke-c (2026-12-09): the docstring curves at the default drop_intermediate and the float-label refusal were
+   twins of capi/tests/function_conformance_metrics.json's roc_curve cases (deleted here); the curves with
+   drop_intermediate=True given and the unknown keyword moved to capi/tests/function_conformance_csmoke_c.json cases
+   4-5. What stays is the C interface: the entry-made sizes, the RESULT handle (fields by name, rank and shape, a
+   short buffer, a missing field, a freed handle, a second free), a float32 read of a float64 field. (The C copies:
+   bdcbf79818.) */
 static void roc_case(void) {
-    /* the thresholds are the float32 scores widened, the first +inf (computed from the inputs, not our output) */
-    const double thresholds[5] = {INFINITY, (double)0.8f, (double)0.4f, (double)0.35f, (double)0.1f};
-    const double *expect[] = {ROC_FPR, ROC_TPR, thresholds};
     const void *arrays[] = {ROC_TRUE, ROC_SCORE};
-    mojolearn_function_case doc = {
-        "metrics.roc_curve", "scikit-learn roc_curve docstring example (sklearn/metrics/_ranking.py), labels {0, 1}",
-        1, ROC_DROP_KEY, ROC_DROP_KIND, ROC_DROP_TRUE, ROC_DROP_INT, NULL, NULL,
-        2, ROC_KEYS, arrays, ROC_ROWS, ROC_COLS, ROC_DTYPES,
-        3, ROC_OUT, expect, ROC_COUNTS, ROC_TOL, NULL};
-    replay_case(&doc);
-    mojolearn_function_case defaults = doc;
-    defaults.fixture = "the same example with drop_intermediate left at its default (True)";
-    defaults.n_values = 0;
-    replay_case(&defaults);
-
     int64_t function = -1;
     OK(mojolearn_function_find("metrics.roc_curve", &function));
     if (function < 0) return;
@@ -606,14 +534,6 @@ static void roc_case(void) {
     /* the RESULT handle: three fields, read by name, freed once; a stale handle refused; a second free a no-op */
     double values[64];
     int64_t result = 0;
-    /* float labels are refused in Python's words (bindings/metrics_exp_common_unpack.mojo:253-254) */
-    const void *float_arrays[] = {ROC_FLOAT_TRUE, ROC_SCORE};
-    REFUSED_WITH(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS,
-                                         float_arrays, rr.ranks, rr.shapes, ROC_FLOAT_DTYPES, 0, NULL, NULL, NULL,
-                                         NULL, values, 64, &result),
-                 "TypeError: y_true must contain only strings or only integers; floating labels, missing labels and "
-                 "mixed types are unsupported");
-    result = 0;
     OK(mojolearn_function_call(function, 0, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 2, ROC_KEYS, arrays, rr.ranks,
                                rr.shapes, ROC_DTYPES, 0, NULL, NULL, NULL, NULL, values, 64, &result));
     CHECK(result != 0, "roc_curve kept no result");
@@ -642,14 +562,6 @@ static void roc_case(void) {
     OK(mojolearn_result_free(result));
     REFUSED(mojolearn_result_get(result, "fpr", NULL, 0, -1, &rows, &cols, &dtype), "a freed result");
     OK(mojolearn_result_free(result)); /* a second free: a no-op */
-    const char *bogus_key[] = {"bogus"};
-    const int64_t bogus_kind[] = {MOJOLEARN_VALUE_INT};
-    const double bogus_number[] = {1.0};
-    const int64_t bogus_integer[] = {1};
-    REFUSED_WITH(mojolearn_function_call(function, 1, bogus_key, bogus_kind, bogus_number, bogus_integer, NULL, NULL,
-                                         NULL, 2, ROC_KEYS, arrays, rr.ranks, rr.shapes, ROC_DTYPES, 0, NULL, NULL,
-                                         NULL, NULL, values, 64, &result),
-                 "TypeError: roc_curve() got an unexpected keyword argument 'bogus'");
 }
 
 /* ---- ESTIMATOR CASES (interface version 13, lane wire-core applying lane P1a's W3 / W4; the struct before the
