@@ -719,7 +719,7 @@ def _call_digest(entry: MemberStatePtr, index: Int, lane: VerifyLane, mut fx: Ve
         _ = len(fx.x)
         _ = len(fx.y)
         _ = len(fx.codes)  # W2: a score call reads the codes
-    _ = len(score_pairs)  # W5: read through call.y
+        _ = len(score_pairs)  # W5: read through call.y
         _ = len(fx.bytes)
         _ = len(fx.lengths)
         if len(made) == 0:
