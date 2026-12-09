@@ -1364,6 +1364,28 @@
      "estimator": "ImportedTreeModel",
      "refusal": {"contains": "neither an XGBoost JSON model nor a LightGBM text model"}},
 
+    {"name": "wire6_fast_kernels2_haversine",
+     "fixture": "capi/tests/smoke_wire6.h:149-163 wire6_fast_kernels2 (lane fast-kernels2's estimator_cases_fast_kernels2, hand-derived; a FAST GPU library only, an identical library refuses the option): NearestNeighbors(metric='haversine', n_neighbors=1) fit on [[0, 0], [0, 1.5707963], [1.5707963, 0]]; kneighbors([[0, 0.1]]): row 0 at 2 asin(sin 0.05) = 0.1 within 1e-6",
+     "estimator": "NearestNeighbors",
+     "column": "gpu_fast",
+     "construct": [{"param": "metric", "kind": "str", "value": "haversine"}, {"param": "n_neighbors", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 0.0, 1.5707963, 1.5707963, 0.0]}]},
+       {"method": "kneighbors", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 0.1]}],
+        "expect": [{"of": "indices", "values": [0]}, {"of": "distances", "values": [0.1], "tolerance": 1e-6}]}
+     ]},
+
+    {"name": "wire6_fast_kernels2_minkowski_subnormal",
+     "fixture": "capi/tests/smoke_wire6.h:164-174 wire6_fast_kernels2: on a FAST CUDA / HIP library, NearestNeighbors(metric='minkowski', n_neighbors=2, p=1e-40) fit on [[0, 0], [1, 0], [1, 1]]; kneighbors([[0, 0]]) as SciPy's minkowski at a subnormal p: rows 0, 1 at 0 (no differing feature) and 1 (one)",
+     "estimator": "NearestNeighbors",
+     "column": "gpu_fast_cuda_hip",
+     "construct": [{"param": "metric", "kind": "str", "value": "minkowski"}, {"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "p", "kind": "float", "value": 1e-40}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.0, 0.0, 1.0, 0.0, 1.0, 1.0]}]},
+       {"method": "kneighbors", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [0.0, 0.0]}],
+        "expect": [{"of": "indices", "values": [0, 1]}, {"of": "distances", "values": [0.0, 1.0]}]}
+     ]},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
