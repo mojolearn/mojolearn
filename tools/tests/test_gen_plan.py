@@ -253,8 +253,11 @@ def test_list_form_is_the_core_s():
     m = plan.method_plan({"name": "shape", "outputs": [{"name": "shape", "kind": "data", "container": "tuple",
                                                         "item_types": ["int"]}]})
     assert m["outputs"][0]["container_form"] is None and m["outputs"][0]["nested"]
-    band = plan.output_plan({"name": "band", "kind": "array", "container": "tuple", "item_types": ["float"]})
-    assert band["container_form"] == {"container": "tuple", "item_types": ["float"], "rows": False}
+    # (lane thin6-core, item 1: and a FUNCTION output's container is the core's too: the manifest marks it
+    # "core_nested", the adapter reads it nested and wraps nothing)
+    band = plan.output_plan({"name": "band", "kind": "array", "container": "tuple", "item_types": ["float"],
+                             "core_nested": True})
+    assert band["container_form"] is None and band["nested"] and plan.output_container(band) is None
     f = {"name": "digest", "params": [{"name": "structure", "tree_structure": True, "adapter_filled": "value"}],
          "arrays": [{"name": "items", "list": True, "adapter_filled": "value"}],
          "outputs": [{"name": "train", "kind": "data", "split_by": "train_ends"}]}

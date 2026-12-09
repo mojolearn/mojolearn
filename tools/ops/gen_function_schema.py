@@ -318,6 +318,21 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
 #: lane thin2-core (row 32; core/function_call.mojo FUNCTION_TEXT_*): a U8 output's "text" form the core answers itself:
 #: one TEXT value (its trailing NULs dropped) or the bytes as BOOL; "uint8" stays the bytes
 TEXT_FORM_CODES = {"utf8": 1, "json": 1, "json_tuple": 1, "bool": 2}
+#: lane thin6-core (item 1; FunctionOutputSpec.container_form): a function output's container as the RESULT nesting
+#: form (core/result_store.mojo RESULT_FORM_LIST 1, RESULT_FORM_TUPLE 2)
+OUTPUT_CONTAINER_FORMS = {"list": 1, "tuple": 2}
+#: the item class each output dtype's elements are (a container's stated item types must be it)
+ITEM_CLASS_OF_DTYPE = {"I64": "int", "I32": "int", "U8": "int", "U32": "int", "I8": "int", "F64": "float",
+                       "F32": "float", "BOOL": "bool"}
+
+
+def nested_container(o):
+    """True for a function output the core answers nested by `_contain_outputs` (lane thin6-core, item 1): a tuple /
+    list container (not a split output's), a split output's parts as tuples ("python_nested"), or a fixed-length output
+    as a mapping ("python_fields")."""
+    return bool((o.get("container") in OUTPUT_CONTAINER_FORMS and "split_by" not in o)
+                or (o.get("python_nested") == "tuple" and isinstance(o.get("split_by"), str))
+                or o.get("python_fields"))
 #: the notice categories (capi mojolearn_estimator_notice / mojolearn_result_notice: 1 UserWarning, 2 RuntimeWarning,
 #: 3 UndefinedMetricWarning)
 NOTICE_CATEGORIES = {"user": 1, "runtime": 2, "undefined_metric": 3}
@@ -701,6 +716,15 @@ def check_function(gen, f):
                 gen.problem(w, "item_types is a nonempty list of int / float / bool / str")
             if "container_rows" in o and o["container_rows"] is not True:
                 gen.problem(w, "container_rows takes true")
+            # lane thin6-core (item 1): the core answers a tuple / list output's items in the output's own dtype
+            # (`_contain_outputs`), so the stated item types must be that dtype's class; a dict output is refused (no
+            # core form: its keys are another read's values)
+            if o.get("container") == "dict" and "split_by" not in o:
+                gen.problem(w, "a function output's container is tuple or list (the core answers it nested)")
+            for t in o.get("item_types") or () if o.get("container") in OUTPUT_CONTAINER_FORMS else ():
+                if t != ITEM_CLASS_OF_DTYPE.get(o.get("dtype")):
+                    gen.problem(w, "item type %r is not the class of the output's dtype %s (the core answers the "
+                                   "items in that dtype)" % (t, o.get("dtype")))
             if "split_by" in o and (o["split_by"] not in outs or o["split_by"] == o.get("name")):
                 gen.problem(w, "split_by names another output of the function (its lengths)")
             if "split_minus" in o and (not gen._is_int(o["split_minus"]) or "split_by" not in o):
@@ -2067,6 +2091,11 @@ def manifest_output(gen, f, o):
                 "optional", "given_param", "python_nested", "python_namedtuple"):
         if key in o:
             out[key] = list(o[key]) if isinstance(o[key], list) else o[key]
+    if nested_container(o):
+        # lane thin6-core (item 1): the core answers this output nested (core/function_call.mojo `_contain_outputs`: a
+        # container, a split output's tuple parts, a mapping by name); every adapter reads it with its one nested
+        # reader by the output's name, gives it no dst and wraps nothing (plan.output_plan "nested")
+        out["core_nested"] = True
     if "handle_of" in o:
         out["handle_family"] = gen.family_of(o["handle_of"])  # lane wiring-core (G18 W4): the state's family number
     # an output whose lengths cut another (split_by) is that output's layout, not a public result of its own
@@ -2432,12 +2461,26 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.families_of = %d" % (v, names.index(o["state_family"])))
         if o.get("dtype") == "U8" and o.get("text") in TEXT_FORM_CODES:
             out.append("    %s.text_form = %d" % (v, TEXT_FORM_CODES[o["text"]]))
+        elif o.get("kind") == "scalar" and o.get("text") == "bool":
+            # lane thin6-core (item 1): a scalar flag the core answers as MOJOLEARN_DTYPE_BOOL (function_route.mojo
+            # sizing, function_call.mojo's result-object field); was every adapter's bool_outputs map
+            out.append("    %s.text_form = %d" % (v, TEXT_FORM_CODES["bool"]))
         if isinstance(o.get("split_by"), str) and o["split_by"] in names:
             out.append("    %s.split_by = %d" % (v, names.index(o["split_by"])))
             ends = o.get("split_ends")
             out.append("    %s.split_form = %d" % (v, 2 if ends == "offsets" else (1 if ends else 0)))
             if o.get("split_minus"):
                 out.append("    %s.split_minus = %d" % (v, int(o["split_minus"])))
+        # lane thin6-core (item 1; core/function_call.mojo `_contain_outputs`): a function output's container, its rows,
+        # a split output's parts as tuples and a fixed-length output's names, answered nested by the core
+        if o.get("container") in OUTPUT_CONTAINER_FORMS and "split_by" not in o:
+            out.append("    %s.container_form = %d" % (v, OUTPUT_CONTAINER_FORMS[o["container"]]))
+            if o.get("container_rows"):
+                out.append("    %s.container_rows = True" % v)
+        if o.get("python_nested") == "tuple" and isinstance(o.get("split_by"), str):
+            out.append("    %s.parts_tuple = True" % v)
+        for name in o.get("python_fields") or ():
+            out.append("    %s.field_names.append(String(%s))" % (v, json.dumps(name)))
         for j, n in enumerate(o.get("notices", [])):
             # audit-p3-f1b ONE LIST row 2 (W2-CORE's FunctionOutputSpec notice_bits / notice_categories / notice_texts)
             out.append("    %s.notice_bits.append(%d)" % (v, n["bit"]))
@@ -2465,6 +2508,7 @@ def layout_lines(gen, i, f, abi, texts):
     if any((o.get("list") and o.get("entry")) or isinstance(o.get("split_by"), str)
            or ("per_item" in o and not per_item_of_output(f, o))
            or isinstance(o.get("state_family"), str)  # lane thin2-core: rows 16-17, 32 run in `_nest_outputs` too
+           or nested_container(o)  # lane thin6-core (item 1): `_contain_outputs` runs inside `_nest_outputs`
            or (o.get("dtype") == "U8" and o.get("text") in TEXT_FORM_CODES) for o in f["outputs"]):
         out.append("    lay.nested_outputs = True")  # lane adapters-thin: `_nest_outputs` runs for this function only
     if f.get("result_object"):

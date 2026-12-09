@@ -532,3 +532,35 @@ def test_the_name_check_fails_an_illegal_or_colliding_python_name():
     clash = chk.check_identifiers("python", [("class:T", "attribute", "a.b", "a__b"),
                                              ("class:T", "attribute", "a__b", "a__b")])
     assert clash and "collides" in clash[0]
+
+
+def test_docs_are_written_once_and_compose_to_the_literal():
+    """lane thin6-core (item 4): the generated estimators carry every docstring line once (`_DOC_LINES`); a class's and
+    a method's doc are rows composed at import to the characters the literal held."""
+    import ast
+    lines = ["    First line \\ with \"\"\" quotes.", "", "    Parameters", "    ----------", "    x : int"]
+    literal = "\n".join(pt.doc_head(lines, 4))  # no table active: the literal
+    value = ast.literal_eval(literal.strip())
+    table = pt._DocTable()
+    rows = ast.literal_eval(table.ref([lines[0].strip()] + lines[1:]))
+    assert "\n".join(table.lines[i] for i in rows) + "\n" + " " * 4 == value
+    text = estimators_text(manifest(estimator(methods=[method()])))
+    assert "_DOC_LINES = (" in text and "_doc = _doc_reader(_DOC_LINES)" in text
+    assert "    __doc__ = _doc((" in text and "_set_docs(T, (('fit', (" in text and '"""' not in text.split(
+        "class T(", 1)[1].split("\n", 2)[1]
+
+
+def test_c_signatures_are_generated_from_the_header():
+    """lane thin6-core (item 5): the runtime's ctypes table is the header's prototypes by the stated convention (was a
+    hand table checked by tools/ops/check_python_signatures.py)."""
+    text = ("int64_t mojolearn_a(void);\n"
+            "/* a comment */ int64_t mojolearn_b(int64_t state, const char *name, char *buf, int64_t *length,\n"
+            "    const char *const *keys, const double *numbers, double value, const int64_t *const *handles);\n")
+    table = pt.c_signatures(text)
+    assert table == {"mojolearn_a": (), "mojolearn_b": ("I", "S", "V", "PI", "PS", "PD", "D", "V")}
+    header = pt.c_signatures(pt.HEADER_PATH.read_text(encoding="utf-8"))
+    assert header["mojolearn_result_free"] == ("I",) and header["mojolearn_core_abi_version"] == ()
+    assert header["mojolearn_member_output_form_x"] == ("I", "I", "I", "I", "V", "I", "I", "I", "PI")
+    assert not (ROOT / "tools" / "ops" / "check_python_signatures.py").exists()
+    runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text(encoding="utf-8")
+    assert '"mojolearn_member_call_named": (' not in runtime and "_K.C_SIGNATURES" in runtime

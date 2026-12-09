@@ -130,6 +130,10 @@ from core.member_result import member_result_reshape  # lane thin5-core (D3): a 
 # lane thin2-core (THE RESULT CONTAINERS, rows 16-17, 32): the (family, handle) rows and the text forms (`_nest_outputs`)
 from core.member_abi import MEMBER_BOOL
 from core.member_result import member_result_text_value, member_result_state_rows
+# lane thin6-core (item 1): the function output containers (`_contain_outputs`): the nesting forms and the rows' width
+# rule the attribute containers use (no cycle: neither module imports this one)
+from core.result_store import RESULT_FORM_TUPLE
+from core.member_container_result import container_row_width
 
 #: the dtypes a strided function array keeps as they are (every standard code, float16 and bfloat16): the admission
 #: changes the layout and the element types only a descriptor carries; the function's own dtype rules then apply
@@ -472,6 +476,16 @@ struct FunctionOutputSpec(Copyable, Movable):
     # value, its trailing NULs dropped; FUNCTION_TEXT_BOOL ("bool") the same bytes as MOJOLEARN_DTYPE_BOOL; 0 as stored
     var families_of: Int
     var text_form: Int
+    # lane thin6-core (item 1; was python_capi `_contain` / `.one`, the "python_nested" tuple and the "python_fields"
+    # dict, and each language's wrap of them; `_contain_outputs`): `container_form` RESULT_FORM_TUPLE / _LIST (0 none) a
+    # function output answered as that container of its numbers (schema "container"), `container_rows` one container
+    # per row in a LIST (schema "container_rows"); `parts_tuple` a "split_by" output's parts each a TUPLE in a TUPLE
+    # (schema "python_nested": "tuple"); `field_names` a fixed-length output answered as a MAPPING of its values by
+    # these names, each a rank-0 float64 field "<output>.<name>" (schema "python_fields")
+    var container_form: Int
+    var container_rows: Bool
+    var parts_tuple: Bool
+    var field_names: List[String]
 
     def __init__(out self, var name: String, kind: Int, dtype: Int, rank: Int, slot: Int):
         self.name = name^
@@ -521,6 +535,10 @@ struct FunctionOutputSpec(Copyable, Movable):
         self.split_minus = 0
         self.families_of = -1
         self.text_form = 0
+        self.container_form = 0
+        self.container_rows = False
+        self.parts_tuple = False
+        self.field_names = List[String]()
         if self.is_state:
             self.kind = FUNCTION_OUTPUT_DATA
             self.by_entry = True
@@ -2722,6 +2740,11 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
                 # every scalar field as float64, so an int field such as OptimizeResult.nit read back as a double)
                 var bytes = List[UInt8](length=8, fill=UInt8(0))
                 MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = raw
+                if o.text_form == FUNCTION_TEXT_BOOL:
+                    # lane thin6-core (item 1): a scalar flag ("text": "bool") is a one-byte BOOL field, 0 false (was
+                    # every adapter's bool_outputs map); the sizing answers it MOJOLEARN_DTYPE_BOOL too
+                    bytes = List[UInt8](length=1, fill=UInt8(1) if value != 0.0 else UInt8(0))
+                    raw_dtype = MEMBER_BOOL
                 kept.append(ResultArray(o.name.copy(), raw_dtype, 0, 1, 0, bytes^))
             if to_values:
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=values_out)[scalar] = value
@@ -2947,6 +2970,7 @@ def _nest_outputs(plan: FunctionPlan, items: List[List[Int]], mut fields: List[R
                     known = True
             if not known:
                 drop.append(sizes_name^)
+    _contain_outputs(plan, fields, nesting)  # lane thin6-core (item 1): after the cuts, whose parts it may shape
     for d in range(len(drop)):  # small-loop(the sizes outputs the cuts used)
         var gone = _field_at(fields, drop[d])
         if gone >= 0:
@@ -2954,6 +2978,107 @@ def _nest_outputs(plan: FunctionPlan, items: List[List[Int]], mut fields: List[R
     var declared = nesting.fields()
     for d in range(len(declared)):  # small-loop(the three nesting fields)
         fields.append(declared[d].copy())
+
+
+def _nesting_at(nesting: ResultNesting, path: String) -> Int:
+    """The index of `path` among the nesting's listed paths, -1 none. A scan of a handful of paths."""
+    for i in range(len(nesting.paths)):  # small-loop(the nested value's listed paths)
+        if nesting.paths[i] == path:
+            return i
+    return -1
+
+
+def _element_f64(field: ResultArray, i: Int) raises -> Float64:
+    """Element `i` of a numeric field as float64 (the six numeric dtypes a function output holds)."""
+    var at = Int(field.data.unsafe_ptr())
+    if field.dtype == MEMBER_F64:
+        return MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=at)[i]
+    if field.dtype == MEMBER_F32:
+        return Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at)[i])
+    if field.dtype == MEMBER_I64:
+        return Float64(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i])
+    if field.dtype == MEMBER_I32:
+        return Float64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i])
+    if field.dtype == MEMBER_U8 or field.dtype == MEMBER_BOOL:
+        return Float64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=at)[i])
+    raise Error("RuntimeError: mojolearn core: the output " + field.name + " (dtype " + String(field.dtype)
+        + ") is not a field of numbers")
+
+
+def _contain_outputs(plan: FunctionPlan, mut fields: List[ResultArray], mut nesting: ResultNesting) raises:
+    """THE FUNCTION OUTPUT CONTAINERS (lane thin6-core, item 1; was python_capi `_contain` / `.one` over a function's
+    outputs, the "python_nested" tuple of tuples and the "python_fields" dict, and every other language's wrap of the
+    same outputs: C++ FunctionTable::apply_forms, Rust / Go tupleOf / rowsOf, Julia's `:rows`, R / MATLAB items),
+    answered in the RESULT's one nesting grammar (core/result_store.mojo) that every adapter's nested reader reads:
+      container       (FunctionOutputSpec.container_form) the output's numbers as ONE LEAF listed TUPLE / LIST: the
+                      field laid out at rank 1, its elements the items (causal's band, (lower, upper));
+      container_rows  the field cut into rows of the width `container_row_width` gives (the field's columns for a
+                      rank-2 field, else pairs), "<output>.<r>" each a TUPLE / LIST leaf, "<output>" a LIST of the rows
+                      (model_selection's fold_sizes, [[n_train, n_test], ...]); a count that is not whole rows refused;
+      parts_tuple     a "split_by" output's parts (already "<output>.<j>", "<output>" a LIST) each a TUPLE leaf and
+                      "<output>" a TUPLE (butina_clustering's clusters, a tuple of tuples of row indices);
+      field_names     a fixed-length output's values as a MAPPING: fields "<output>.<name>", rank-0 float64, in the
+                      names' order, the output's own field removed; a length other than the names' refused in words
+                      (pharmacometrics' npde_tests).
+    The items keep the field's dtype (the schema's item types state the same class: tools/ops/gen_function_schema.py
+    refuses a mismatch), so no adapter casts. Once per call of such a function, after `_nest_outputs`' cuts; a handful
+    of values (a band, the folds' sizes, eleven statistics) except the parts' leaves, which list each part once (no
+    element is copied: a leaf IS the part's field)."""
+    ref lay = plan.layout
+    for i in range(len(lay.outputs)):  # small-loop(the function's outputs)
+        ref o = lay.outputs[i]
+        if o.container_form != 0:
+            var at = _field_at(fields, o.name)
+            if at < 0:
+                continue  # written into a caller's dst, or absent in this call
+            if fields[at].dtype == _FUNCTION_DTYPE_TEXT:
+                raise Error("TypeError: mojolearn core: " + lay.path + " output '" + o.name
+                    + "' is text, not a container of numbers")
+            var n = fields[at].count()
+            # (the rows' width from the field as written: its columns when rank 2, read before it is laid out flat)
+            var width = container_row_width(0, fields[at].rank, fields[at].cols)
+            member_result_reshape(fields[at], List[Int](length=1, fill=n))
+            if not o.container_rows:
+                if o.container_form == RESULT_FORM_TUPLE:
+                    nesting.as_tuple(o.name, n)
+                else:
+                    nesting.as_list(o.name, n)
+                continue
+            if n % width != 0:
+                raise Error("ValueError: mojolearn core: " + lay.path + " output '" + o.name + "' holds " + String(n)
+                    + " values, not rows of " + String(width))
+            var m = n // width
+            member_result_list_by(fields, at, List[Int](length=m, fill=width), False, nesting)
+            for r in range(m):  # small-loop(the rows of one setting-sized output)
+                if o.container_form == RESULT_FORM_TUPLE:
+                    nesting.as_tuple(o.name + "." + String(r), width)
+                else:
+                    nesting.as_list(o.name + "." + String(r), width)
+        if o.parts_tuple:
+            var root = _nesting_at(nesting, o.name)
+            if root < 0:
+                continue  # not cut in this call (written into a caller's dst)
+            nesting.forms[root] = RESULT_FORM_TUPLE
+            for j in range(nesting.counts[root]):  # small-loop(the parts: one listed path each, no element copied)
+                var part = o.name + "." + String(j)
+                var p = _field_at(fields, part)
+                nesting.as_tuple(part, fields[p].count() if p >= 0 else 0)
+        if len(o.field_names) > 0:
+            var at = _field_at(fields, o.name)
+            if at < 0:
+                continue
+            var k = len(o.field_names)
+            if fields[at].count() != k:
+                raise Error("RuntimeError: mojolearn core: " + lay.path + " output '" + o.name + "' holds "
+                    + String(fields[at].count()) + " values for its " + String(k) + " names")
+            var named = List[ResultArray](capacity=k)
+            for j in range(k):  # small-loop(the output's names: a handful)
+                var bytes = List[UInt8](length=8, fill=UInt8(0))
+                MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = _element_f64(
+                    fields[at], j)
+                named.append(ResultArray(o.name + "." + o.field_names[j], MEMBER_F64, 0, 1, 0, bytes^))
+            _ = fields.pop(at)
+            fields.extend(named^)
 
 
 def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], array_keys: List[String],

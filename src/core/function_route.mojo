@@ -86,8 +86,11 @@ from core.function_call import (
     function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS,
     # interface version 14 (lane wire5-core): a strided descriptor's shape for the sizing question
     function_has_strided, function_strided_shapes,
+    # lane thin6-core (item 1): a scalar flag output answered as MOJOLEARN_DTYPE_BOOL
+    FUNCTION_OUTPUT_SCALAR, FUNCTION_TEXT_BOOL,
 )
 from core.member_abi import MEMBER_I32
+from core.member_abi import MEMBER_BOOL  # lane thin6-core (item 1)
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 # THE GENERATED TABLE (tools/ops/gen_function_schema.py; docs/plans/C_LIBRARY_PASS3_SPEC.md 4.5)
 from core.function_schema_table import (
@@ -364,6 +367,11 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
             continue
         sizes[at] = o.rank
         sizes[at + 1] = o.dtype
+        if o.kind == FUNCTION_OUTPUT_SCALAR and o.text_form == FUNCTION_TEXT_BOOL:
+            # lane thin6-core (item 1; was every adapter's "bool_outputs" map from the manifest: Python's bool(),
+            # Julia / R / MATLAB / Lean / C++ / Go): a scalar flag (has_fused, is_packed) is answered as
+            # MOJOLEARN_DTYPE_BOOL; its value word is still 0 or 1, and a result object keeps it as a BOOL field
+            sizes[at + 1] = MEMBER_BOOL
         for axis in range(o.rank):  # small-loop(the output's axes: at most FUNCTION_RANK_MAX)
             sizes[at + 2 + axis] = function_output_extent(plan[], i, dims, axis)
         if o.kind == FUNCTION_OUTPUT_DATA and o.rank > 0:
