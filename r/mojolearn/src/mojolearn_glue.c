@@ -1873,10 +1873,28 @@ static SEXP ml_result_field_as(int64_t result, const char *name, int ints) {
      * thin5-g2 (thin4-core: "@read_dtype" and the item fields state U8 4 and BOOL 16 apart): only a BOOL field is R's
      * logical; a U8 field is R's integer (the core widens it into the int32 dst, below; was logical too) */
     if (dtype == MOJOLEARN_DTYPE_BOOL) {
-        unsigned char *buf = (unsigned char *)ml_alloc(rows * width > 0 ? rows * width : 1, 1);
-        if (rows * width > 0) rc = mojolearn_result_get(result, name, buf, rows * width, -1, &rows, &cols, &dtype);
+        /* thin6-g2b: the core writes a BOOL field of any rank in COLUMN-MAJOR order in its own dtype
+         * (core/result_store.mojo `_result_copy_column_major_nd`, as MATLAB's gateway reads it): R's logical is each
+         * byte made 0 / 1, its dim the field's shape. (Deleted here: the row-major read and ml_bytes_logical's
+         * transpose; a byte ATTRIBUTE keeps it, FOR thin7-core R1.) */
+        int64_t n = rows * width;
+        unsigned char *buf = (unsigned char *)ml_alloc(n > 0 ? n : 1, 1);
+        if (n > 0) {
+            rc = mojolearn_result_get(result, name, buf, n, MOJOLEARN_DTYPE_BOOL | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows,
+                                      &cols, &dtype);
+        }
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
-        return ml_bytes_logical(buf, rank, rows, width);
+        SEXP lg = PROTECT(Rf_allocVector(LGLSXP, (R_xlen_t)n));
+        int *dst = LOGICAL(lg);  /* taken once */
+        for (int64_t i = 0; i < n; i++) dst[i] = buf[i] != 0;  /* one change of type of the field's bytes */
+        if (rank >= 2) {
+            SEXP dims = PROTECT(Rf_allocVector(INTSXP, (R_xlen_t)rank));
+            for (int64_t a = 0; a < rank; a++) INTEGER(dims)[a] = (int)shape[a];
+            Rf_setAttrib(lg, R_DimSymbol, dims);
+            UNPROTECT(1); /* dims: held by lg */
+        }
+        UNPROTECT(1);
+        return lg;
     }
     SEXP obj;
     if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) {
