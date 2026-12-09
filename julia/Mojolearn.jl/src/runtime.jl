@@ -2264,6 +2264,8 @@ struct _Windows
     n::Int
 end
 Base.IteratorSize(::Type{_Windows}) = Base.HasLength()
+# (thin4-g2 audit: the items' type is the core's answer, read as they come: `collect` narrows to it)
+Base.IteratorEltype(::Type{_Windows}) = Base.EltypeUnknown()
 Base.length(w::_Windows) = w.n
 function Base.iterate(w::_Windows, state = (0, Any[], 1))
     start, items, k = state
@@ -2513,7 +2515,7 @@ function _attribute_value(m::Estimator, est::String, h::Int64, name::AbstractStr
             _check("estimator_result", ccall(_fp_estimator_result[], Int64, (Int64, Cstring, Ptr{Int64}), h, name,
                                              result))
             try
-                _result_value(result[])
+                _int64_items(_result_value(result[]))
             finally
                 ccall(_fp_result_free[], Int64, (Int64,), result[])
             end
@@ -2527,6 +2529,20 @@ function _attribute_value(m::Estimator, est::String, h::Int64, name::AbstractStr
         _read_present(est, h, name, -1, kind, form[3:2+r], form[6])
     end
 end
+
+# thin4-g2 (audit of thin3-g2, D1 a): a container attribute's "int" items are Julia's Int64, as every one was before
+# thin2-core (Lars / LassoLars `active_`: Int64). The core now writes an int item of an int32 / uint8 read in that class
+# (core/member_container_result.mojo `container_int_dtype`, for R's integers and MATLAB's classes) and states the read's
+# class in "@read_dtype"; Julia's answer does not depend on the read's class (an int item was Int64 for every read), so
+# "@read_dtype" is not read here: each rank-0 Int32 / UInt8 item (only an int item has those types in a container
+# RESULT: a bool item is Bool, a float Float64, a text String) is widened to Int64. A CSR record's arrays stay as stored.
+# Once per container read, over its few items.
+_int64_items(x::Union{Int32,UInt8}) = Int64(x)
+_int64_items(x::Tuple) = map(_int64_items, x)
+_int64_items(x::Vector{Any}) = Any[_int64_items(e) for e in x]
+_int64_items(x::NamedTuple) = map(_int64_items, x)
+_int64_items(x::AbstractDict) = Dict{Any,Any}(k => _int64_items(e) for (k, e) in x)
+_int64_items(x) = x
 
 # One value in its presented form: the bytes copied once into the Julia value of that shape (a rank-0 value a number;
 # TEXT values a Vector{String}; booleans a Bool / BitArray; an array of rank 1 a Vector, 2 a Matrix, 3 an (n, t, f)
