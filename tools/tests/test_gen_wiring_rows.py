@@ -307,9 +307,17 @@ def test_positions_outputs_expected_with_the_index_base():
     assert plan.expected_values([0, 2, 5], "members", marks["f"], 1) == [1, 3, 6]
     assert plan.expected_values([0, 2], "other", marks["f"], 1) == [0, 2]
     assert plan.expected_values([0, 2], "members", marks["f"], 0) == [0, 2]
-    case = {"expect": [{"name": "members", "values": [0, 1]}], "values": [], "arrays": []}
-    text = julia_template.function_case_jl(case, marks["f"])
-    assert "Float64[1" in text and "2" in text
+    # (thin-g2: the cases come from the one shared case file now, src/capi/tests/conformance.cases, with the core's
+    # 0-based values; Julia's runner adds the base to an output its function slot marks positions. The slot carries
+    # the marks the plan gives, and the runner reads them from the slot and adds 1 to those outputs only.)
+    f = {"path": "f", "structured_params": [], "list_arrays": [], "named_list_arrays": [],
+         "position_outputs": sorted(marks["f"]), "position_params": [], "dst_pairs": [], "follows": [],
+         "by_key_outputs": [], "outputs": [{"name": "members", "nested": False}], "sizes_outputs": [],
+         "bool_outputs": []}
+    assert 'positions = String["members"]' in julia_template.function_slot(f)
+    runner = (ROOT / "julia" / "Mojolearn.jl" / "test" / "runtests.jl").read_text(encoding="utf-8")
+    assert 'Mojolearn._FUNCTIONS[slot_i].positions' in runner
+    assert '(x["name"] in positions ? 1 : 0)' in runner
 
 
 # ---- G12 W7: UserModel param_names name the samples

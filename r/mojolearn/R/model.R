@@ -411,7 +411,8 @@ centers <- function(model, ...) UseMethod("centers")
 # dims) an ARRAY node (item k of `items`, passed as it is), a result object (class "mojolearn_result") a
 # MOJOLEARN_TREE_RECORD (its Python class, then every field as a key node and its value node), a length-one integer an
 # int and a length-one double a float (R's own types, as the digest read them), any other value MOJOLEARN_TREE_OTHER
-# (its class). The core writes the structure text. (Deleted: `.ml_digest_parts`, the structure encoder.)
+# (its class). The core writes the structure text. (Deleted: `.ml_digest_parts`, the structure encoder; its reading of
+# every value is kept in the `leaves` branch, in its order: thin-g2 audit.)
 .ml_tree <- function(key, x, types = NULL, leaves = FALSE) {
   words <- double(0)
   numbers <- double(0)
@@ -427,23 +428,57 @@ centers <- function(model, ...) UseMethod("centers")
     count <- 0
     exact <- 0
     record <- NULL
-    if (is.null(x)) {
+    if (leaves) {
+      # digest(value) (thin-g2 audit): the old encoder's reading (`.ml_digest_parts` at ff270fa293), branch for branch
+      # in its order, so every value keeps the digest it had: a length-one logical (NA as FALSE, as isTRUE read it),
+      # integer or double (NA kept: the double's bits; a Date a double) and a length-one string ("NA" for NA, as
+      # charToRaw read it) are scalars; then raw, numeric / logical arrays, result objects, a list with names a dict
+      # (an empty name a key too; a model is its fields), any other list or a character vector a list, anything else
+      # (a factor, a Date vector) OTHER. The node words below are the TREE's; the core writes the structure text.
+      one <- length(x) == 1L && is.null(dim(x))
+      if (is.null(x)) {
+        kind <- vk[["None"]]
+      } else if (is.logical(x) && one) {
+        kind <- vk[["bool"]]
+        numbers[j] <<- if (isTRUE(x)) 1 else 0
+      } else if (is.integer(x) && one) {
+        if (is.na(x)) stop(sprintf("%s holds an integer NA: give a value (NULL for None)", key), call. = FALSE)
+        kind <- vk[["int"]]
+        exact <- x
+        numbers[j] <<- as.double(x)
+      } else if (is.double(x) && one) {
+        kind <- vk[["float"]]
+        numbers[j] <<- as.vector(unclass(x))
+      } else if (is.character(x) && length(x) == 1L) {
+        kind <- vk[["str"]]
+        texts[j] <<- if (is.na(x)) "NA" else enc2utf8(as.vector(x))
+      } else if (is.raw(x)) {
+        kind <- 24  # MOJOLEARN_TREE_BYTES
+        texts[j] <<- paste(format(as.hexmode(as.integer(x)), width = 2), collapse = "")
+      } else if (is.numeric(x) || is.logical(x)) {
+        items[[length(items) + 1L]] <<- x
+        kind <- 23  # MOJOLEARN_TREE_ARRAY
+        exact <- length(items) - 1L
+      } else if (inherits(x, "mojolearn_result")) {
+        cls <- attr(x, "python_class")
+        if (is.null(cls) || !nzchar(cls)) cls <- class(x)[[1L]]
+        kind <- 26  # MOJOLEARN_TREE_RECORD
+        count <- length(x)
+        texts[j] <<- cls
+        record <- x
+      } else if (is.list(x) && !is.null(names(x))) {
+        kind <- 22  # MOJOLEARN_TREE_DICT
+        count <- length(x)
+        record <- x
+      } else if (is.list(x) || is.character(x)) {
+        kind <- 20  # MOJOLEARN_TREE_LIST
+        count <- length(x)
+      } else {
+        kind <- 27  # MOJOLEARN_TREE_OTHER
+        texts[j] <<- class(x)[[1L]]
+      }
+    } else if (is.null(x)) {
       kind <- vk[["None"]]
-    } else if (leaves && is.raw(x)) {
-      kind <- 24  # MOJOLEARN_TREE_BYTES
-      texts[j] <<- paste(format(as.hexmode(as.integer(x)), width = 2), collapse = "")
-    } else if (leaves && (is.numeric(x) || is.logical(x)) && !is.factor(x) &&
-               (length(x) != 1L || !is.null(dim(x)))) {
-      items[[length(items) + 1L]] <<- x
-      kind <- 23  # MOJOLEARN_TREE_ARRAY
-      exact <- length(items) - 1L
-    } else if (leaves && inherits(x, "mojolearn_result")) {
-      cls <- attr(x, "python_class")
-      if (is.null(cls) || !nzchar(cls)) cls <- class(x)[[1L]]
-      kind <- 26  # MOJOLEARN_TREE_RECORD
-      count <- length(x)
-      texts[j] <<- cls
-      record <- x
     } else if (.ml_is_model(x)) {
       states[[length(states) + 1L]] <<- .ml_nested_state(x)
       kind <- vk[["estimator"]]
@@ -454,9 +489,6 @@ centers <- function(model, ...) UseMethod("centers")
     } else if (is.list(x) || (is.atomic(x) && length(x) != 1L)) {
       kind <- 20  # MOJOLEARN_TREE_LIST
       count <- length(x)
-    } else if (leaves && !(is.logical(x) || is.numeric(x) || is.character(x))) {
-      kind <- 27  # MOJOLEARN_TREE_OTHER
-      texts[j] <<- class(x)[[1L]]
     } else if (is.na(x)) {
       stop(sprintf("%s holds NA: give a value (NULL for None)", key), call. = FALSE)
     } else if (is.logical(x)) {
@@ -465,11 +497,6 @@ centers <- function(model, ...) UseMethod("centers")
     } else if (is.character(x)) {
       kind <- vk[["str"]]
       texts[j] <<- x
-    } else if (leaves && is.numeric(x)) {
-      # (digest: R's own type; an integer an int, a double a float)
-      kind <- if (is.integer(x)) vk[["int"]] else vk[["float"]]
-      if (is.integer(x)) exact <- x
-      numbers[j] <<- as.double(x)
     } else if (is.numeric(x)) {
       parts <- if (is.null(under) || is.null(types) || is.na(types[under])) character(0) else
         strsplit(types[[under]], "|", fixed = TRUE)[[1L]]
@@ -487,12 +514,13 @@ centers <- function(model, ...) UseMethod("centers")
     }
     words[2L * j - 1L] <<- kind + count * 256
     words[2L * j] <<- exact
-    if (kind == 22) {
+    if (kind == 22 && is.null(record)) {
       for (k in names(x)) {
         node(k)
         node(x[[k]], k)
       }
-    } else if (kind == 26) {
+    } else if (kind == 26 || kind == 22) {
+      # (a result object's fields, and digest's dict: by position, every name as given, "" and repeats included)
       nm <- names(record)
       for (k in seq_along(record)) {
         node(if (is.null(nm)) "" else nm[[k]])
@@ -1305,8 +1333,6 @@ is_live <- function(model) {
 # every other one keeps mojolearn_member_call (one call, no keyword packing).
 .ml_apply <- function(model, method, X, y = NULL, sample_weight = NULL, keywords = list()) {
   spec <- .ml_spec(model$estimator)$methods[[method]]
-  # (lane adapters-thin: a method answered lazily, the manifest's "iterated": `.ml_windows`)
-  if (!is.null(spec$iterated)) return(.ml_windows(model, X, keywords, spec$iterated))
   if (!is.null(spec$rich_kw) && any(names(keywords) %in% spec$array_kw &
                                     !vapply(keywords, is.null, logical(1)))) {
     # lane wire-gen2 (lack-a2 W10): a fit GIVEN keyword arrays (eval_set, group_id, ...) sends them in the array block
@@ -1363,26 +1389,10 @@ is_live <- function(model) {
   .ml_output(model, method, m[[6L]], out, X)
 }
 
-# lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): R's lazy form, an iterator
-# FUNCTION: each call answers the next (train, test) pair and NULL past the end; the count read once (`total`), the
-# window method called once per `chunk` pairs as they are asked (nothing computed here).
-.ml_windows <- function(model, X, keywords, it) {
-  total <- .ml_apply(model, it$total, X, keywords = keywords)
-  n <- as.integer(if (length(total) > 0L) total[[1L]] else 0L)
-  start <- 0L
-  buffer <- list()
-  function() {
-    if (length(buffer) == 0L) {
-      if (start >= n) return(NULL)
-      buffer <<- as.list(.ml_apply(model, it$window, X, keywords = list(start = start, count = it$chunk)))
-      start <<- start + it$chunk
-      if (length(buffer) == 0L) return(NULL)
-    }
-    item <- buffer[[1L]]
-    buffer <<- buffer[-1L]
-    item
-  }
-}
+# (thin-g2 audit, OWED: the lazy split over split_window, `.ml_windows`, is undone: the core answers a window's splits
+# FLAT (train, train_ends, test, test_ends), so the iterator yielded those four vectors of each window, not (train,
+# test) pairs, and a split asked by name answered an iterator where it answered the flat list. R's split keeps its
+# whole answer, as at ff270fa293, until the core answers a window's splits as (train, test) pairs.)
 
 # lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form, called with
 # the sparse X and its answer kept in a RESULT. The fields: `data` (in X's stored order when the core keeps X's
@@ -1594,7 +1604,7 @@ attribute <- function(model, name) {
     if (answer$form == "rows") {
       # lane adapters-thin (K4; open decision 5): a "container_rows" attribute read FLAT (the glue's
       # ml_attribute_flat), one R list per row of a matrix, else one list of the read, items in their stated types
-      values <- .ml_classed(.Call(C_ml_attribute_flat, .state(model), name))
+      values <- .ml_function_output(.ml_classed(.Call(C_ml_attribute_flat, .state(model), name)))
       return(.ml_rows_container(values, answer$item_types))
     }
     if (answer$form == "keyed") {

@@ -950,7 +950,10 @@ end
     # X of rank 3 (samples, steps, features): DESCRIBED as Julia holds it (ABI 14: no permuting copy), n rows of t * f
     A = reshape(Float32.(1:24), 2, 3, 4)                # n 2, t 3, f 4
     a = Mojolearn._described(A, "X")
-    @test a.steps == 3 && a.rows == 2 && a.cols == 12 && !a.copied && a.dtype == Mojolearn._LAYOUT_STRIDED
+    # (lane adapters-thin K7 row 22: `_Arr` has no steps; the sizing ask's MOJOLEARN_X_STEPS(t) is read from the
+    # descriptor, `_steps_word`)
+    @test Mojolearn._steps_word(a) == Int64(3) << 16 && a.rank == 3 && a.rows == 2 && a.cols == 12 && !a.copied &&
+          a.dtype == Mojolearn._LAYOUT_STRIDED
     @test a.data.words[3] == 3 && a.data.words[7:9] == [2, 3, 4] && a.data.words[15:17] == [4, 8, 24]
     P = PermutedDimsArray(permutedims(A, (3, 2, 1)), (3, 2, 1))
     b = Mojolearn._described(P, "X")
@@ -977,7 +980,7 @@ using SparseArrays, LinearAlgebra
     S = sparse([1, 3, 2], [1, 1, 2], [1.0, 2.0, 3.0], 3, 2)
     s = Mojolearn._Method("Probe", "fit", :none, Dict{String,String}())
     s.inputs = Mojolearn._INPUT.X | Mojolearn._INPUT.sparse
-    a, _ = Mojolearn._x_arg(S, s)
+    a = Mojolearn._x_arg(S, s)  # (lane adapters-thin K7 row 22: `_x_arg` answers the argument alone, no step word)
     @test a.dtype == Mojolearn._LAYOUT_SPARSE && !a.copied && a.rows == 3 && a.cols == 2
     d = a.data.ref[]
     one_counted = Mojolearn._SPARSE_ONE_BASED | Mojolearn._SPARSE_COUNTED
@@ -996,21 +999,21 @@ using SparseArrays, LinearAlgebra
     @test d.data == Ptr{Cvoid}(pointer(S.nzval)) && d.indices == Ptr{Cvoid}(pointer(S.rowval)) &&
           d.pointers == Ptr{Cvoid}(pointer(S.colptr)) && d.reserved == 0
     @test S.colptr[1] == 1 && d.pointer_dtype == Mojolearn._DTYPE_I64
-    t, _ = Mojolearn._x_arg(transpose(S), s)
+    t = Mojolearn._x_arg(transpose(S), s)
     @test t.data.ref[].layout == Mojolearn._SPARSE_CSR && t.rows == 2 && t.cols == 3
     # the transpose's CSR arrays are S's own CSC arrays (no copy), its nnz S's
     td = t.data.ref[]
     @test td.pointers == d.pointers && td.indices == d.indices && td.nnz == 3 && td.flags == one_counted
     # Int32 indices are passed as they are; Float32 values too
     S32 = SparseArrays.SparseMatrixCSC{Float32,Int32}(S)
-    a32, _ = Mojolearn._x_arg(S32, s)
+    a32 = Mojolearn._x_arg(S32, s)
     d32 = a32.data.ref[]
     @test d32.index_dtype == Mojolearn._DTYPE_I32 && d32.pointer_dtype == Mojolearn._DTYPE_I32 &&
           d32.data_dtype == Mojolearn._DTYPE_F32 && d32.pointers == Ptr{Cvoid}(pointer(S32.colptr))
     # a method that takes no sparse X (ABI 14, core-admission row 34): the descriptor with MOJOLEARN_SPARSE_DENSIFY, the
     # core makes it dense (never this runtime)
     s.inputs = Mojolearn._INPUT.X
-    dense, _ = Mojolearn._x_arg(S, s)
+    dense = Mojolearn._x_arg(S, s)
     @test dense.dtype == Mojolearn._LAYOUT_SPARSE && !dense.copied
     @test (dense.data.ref[].flags & Mojolearn._SPARSE_DENSIFY) != 0
     # (the densify rebuild keeps the counts and the flag)
@@ -1261,8 +1264,8 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     cat = _TableTestCat(UInt32[2, 0, 1], ["blue", "red"])
     X = (age = age, city = city, color = cat)
     s = Mojolearn._Method("Probe", "fit", :none, Dict{String,String}(); x_table = true)
-    a, steps = Mojolearn._x_arg(X, s)
-    @test a.dtype == Mojolearn._X_TABLE && a.rows == 3 && a.cols == 3 && steps == 0 && !a.copied
+    a = Mojolearn._x_arg(X, s)
+    @test a.dtype == Mojolearn._X_TABLE && a.rows == 3 && a.cols == 3 && Mojolearn._steps_word(a) == 0 && !a.copied
     h = a.data
     @test h isa Mojolearn._TableHold
     GC.@preserve h begin
@@ -1299,7 +1302,7 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     end
     # cells of other kinds: an integer's value, a float's Float64 bits, nothing NONE, a wide unsigned, any other OTHER
     mixed = Any[7, 2.5f0, nothing, typemax(UInt64), true, 1 // 2]
-    b, _ = Mojolearn._x_arg((m = mixed,), s)
+    b = Mojolearn._x_arg((m = mixed,), s)
     hb = b.data
     GC.@preserve hb begin
         pm = words(words(Mojolearn._ptr(b), Mojolearn._TABLE_WORDS)[4], Mojolearn._COLUMN_WORDS)
@@ -1312,7 +1315,7 @@ Mojolearn._codes_of(c::_TableTestCat) = (c.refs, c.levels)
     # a method whose plan takes no table refuses one in words; a matrix X never reaches the table code
     s.x_table = false
     @test_throws ArgumentError Mojolearn._x_arg(X, s)
-    m, _ = Mojolearn._x_arg(rand(Float32, 3, 2), s)
+    m = Mojolearn._x_arg(rand(Float32, 3, 2), s)
     @test m.dtype != Mojolearn._X_TABLE
     # a fit's eval_set X through the array block: rank 2, rows x cols, MOJOLEARN_X_TABLE
     data, rank, shape, dtype = Mojolearn._rich_array(X, String[], "eval_set")

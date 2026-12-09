@@ -644,10 +644,16 @@ classdef Model < handle
             if isfield(spec, 'nested_names') && isstruct(formed)
                 % the outputs the core answers NESTED (a cut "<out>.<j>", a list "<out>.<i>"), each by its name from the
                 % one nested reading of the RESULT; nothing is cut or parsed here
-                tree = mojolearn.Model.formed_value(formed);
+                % (thin-g2 audit: read_result, not formed_value: a RESULT whose one top-level field is the nested
+                % output, the others in their dsts, would be unwrapped to that list by list_or_value and lost here)
+                tree = mojolearn.Model.read_result(formed.names, formed.values, formed);
                 for k = find(ismember(onames, spec.nested_names))
                     if isstruct(tree) && isfield(tree, onames{k})
                         outs{k} = tree.(onames{k});
+                        if iscell(outs{k})
+                            % (thin-g2 audit: the items in a COLUMN cell, as `split_outputs` cut them at ff270fa293)
+                            outs{k} = outs{k}(:);
+                        end
                     end
                 end
             end
@@ -1483,7 +1489,7 @@ classdef Model < handle
             end
             values = cellfun(@(v) mojolearn.Model.adopt_field(v), values, 'UniformOutput', false);
             out = cell(1, n);
-            if numel(mi.outputs) > 1 && n > 1
+            if numel(mi.outputs) > 1
                 order = [mi.outputs, setdiff(names, mi.outputs, 'stable')];
                 for k = 1:n
                     if k <= numel(order)
@@ -1492,6 +1498,13 @@ classdef Model < handle
                             out{k} = values{j};
                         end
                     end
+                end
+                % (thin-g2 audit: one output asked of a method of several is its FIRST output, as at ff270fa293; only
+                % a nested result (dotted names: a nested_result method, which mi.nested marked before) is its struct)
+                nested = any(cellfun(@(s) any(s == '.'), names)) || ...
+                         (isstruct(meta) && isfield(meta, 'ml_form') && meta.ml_form(2) ~= 0);
+                if nested && n == 1
+                    out{1} = mojolearn.Model.read_result(names, values, meta);
                 end
                 return;
             end
@@ -1844,7 +1857,13 @@ classdef Model < handle
             v = mojolearn.internal.mojolearn_mex('attribute', h, obj.Estimator, name, 0, max(want, -1));
             % ABI 15 (lane adapters-thin K4): a container attribute is the core's nested RESULT (a tuple / list a cell
             % row of items in their stated types, rows a column cell of rows, a CSR a MATLAB sparse matrix)
+            formed = isstruct(v) && isscalar(v) && isfield(v, 'ml_form') && isfield(v, 'names');
             v = mojolearn.Model.formed_value(v);
+            if formed && iscell(v) && ~isempty(v) && all(cellfun(@iscell, v(:)'))
+                % (thin-g2 audit: rows are a COLUMN cell of cell rows, as `contain` made them at ff270fa293; the
+                % nested reader makes every list a cell row)
+                v = v(:);
+            end
             if want == -2 && isnumeric(v)
                 v = v ~= 0;
             end

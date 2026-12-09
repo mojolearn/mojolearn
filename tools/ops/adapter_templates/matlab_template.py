@@ -745,8 +745,9 @@ def method_info(m):
         # call_rich lay it out with table_in; the gateway passes THE TABLE X); written only then
         container += ", 'x_table', true"
     # (lane adapters-thin K2: no 'split_by': THE LIST FORM is the core's (Model.apply_plain reads the list nested); K6:
-    # no 'nested': a nested_result RESULT arrives with dotted names. "iterated" (LeavePOut.split over split_window):
-    # MATLAB has no lazy iterator idiom, so the method keeps its whole answer)
+    # no 'nested': a nested_result RESULT arrives with dotted names. "iterated" (LeavePOut.split over split_window): the
+    # method keeps its whole answer (thin-g2 audit, OWED: the core answers a window's splits flat, train / train_ends /
+    # test / test_ends, so no lazy sequence of (train, test) pairs can be made without cutting here; as in Julia and R)
     return ("struct('call', %s, 'outputs', {%s}, 'param_names', {%s}, 'param_types', {%s}, 'positional', {%s}, "
             "'result_object', {%s}, 'rich', {%s}, 'sparse_out', %s, 'rich_kw', {%s}, "
             "'array_kw', {%s}%s)" % (

@@ -822,11 +822,14 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         elseif x isa Integer
             # (an integer beyond Int64: its digits, as Python's; a BIGINT leaf for digest)
             kind, text = leaves ? _TREE_BIGINT : _VALUE.str, string(x)
-        elseif x isa Real
+        elseif x isa Real && (!leaves || x isa AbstractFloat)
+            # (thin-g2 audit: for digest only an AbstractFloat is a float, as `_digest_parts` read it; a Rational or an
+            # Irrational stays OTHER below)
             kind = _VALUE.float; numbers[end] = Float64(x)
         elseif x isa _TextLike
             kind, text = _VALUE.str, String(x)
-        elseif x isa AbstractEstimator
+        elseif !leaves && x isa AbstractEstimator
+            # (digest reads a model as the struct it is, a RECORD below, as `_digest_parts` did)
             push!(v.nested, x)
             kind, exact = _VALUE.estimator, _live(x)
         elseif x isa AbstractDict || x isa NamedTuple
@@ -837,8 +840,8 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
             end
         elseif leaves && x isa AbstractVector{UInt8}
             kind, text = _TREE_BYTES, bytes2hex(x)
-        elseif x isa Pair
-            # (a fold given as train => test: a TUPLE of its two sides)
+        elseif !leaves && x isa Pair
+            # (a fold given as train => test: a TUPLE of its two sides; digest reads a Pair as the struct it is)
             kind, count = _TREE_TUPLE, 2
             node(first(x)); node(last(x))
         elseif x isa Tuple || (x isa AbstractVector && !(eltype(x) <: Number && arrays !== nothing))
@@ -993,6 +996,47 @@ function _base1!(v::_Named, x)
 end
 
 # ---- construction
+
+# THE ESTIMATOR TABLE (adapters-dedup PLAN Layer 2, lane thin-g2): src/estimators_generated.jl writes every estimator
+# whose constructor is the plain one as ONE ROW of `_ESTIMATOR_ROWS`, and this defines, at load (precompile), exactly
+# what the per-estimator lines defined before: `const <Julia name> = Estimator{:<Class>}` with its docstring, the keyword
+# constructor (a required keyword has no default, every other one `_UNSET`; `kwargs...` passed on for the core to refuse
+# in Python's words), `_param_names`, `_attribute_names`, `_methods`, the export, and each PLAIN method (a `_apply` /
+# `_fit!` of the data arguments: X required, optional or none, y = nothing, sample_weight = nothing, then the keywords).
+# A row is (type, Julia name, docstring, ((keyword, param name, required), ...), attribute names, method names,
+# ((function, slot, X form 0 none / 1 X / 2 X = nothing, y, sample_weight, fit, send y, Base), ...)). Every other
+# constructor and method form stays written out in the generated file. Serial by nature: one pass over the rows at load,
+# each a few definitions (no data).
+function _define_estimators(rows)
+    for (T, J, doc, params, attrs, mnames, defs) in rows  # driver-loop: over the estimators (once, at load)
+        kws = Any[req ? k : Expr(:kw, k, :_UNSET) for (k, _, req) in params]
+        push!(kws, Expr(:..., :kwargs))
+        given = isempty(params) ? :(NamedTuple()) : Expr(:tuple, (Expr(:(=), k, k) for (k, _, _) in params)...)
+        names = Tuple(String(n) for (_, n, _) in params)
+        Core.eval(@__MODULE__, :(const $J = $T))
+        Core.eval(@__MODULE__, Expr(:(=), Expr(:call, Expr(:(::), Expr(:curly, :Type, T)), Expr(:parameters, kws...)),
+                                    :(_construct($T, $given, kwargs))))
+        Core.eval(@__MODULE__, :(_param_names(::Type{$T}) = $names))
+        Core.eval(@__MODULE__, :(_attribute_names(::Type{$T}) = $(QuoteNode(attrs))))
+        Core.eval(@__MODULE__, :(_methods(::Type{$T}) = $(Tuple(String(m) for m in mnames))))
+        Core.eval(@__MODULE__, :(@doc $doc $J))
+        Core.eval(@__MODULE__, Expr(:export, J))
+        for (f, slot, x, y, w, fit, send_y, base) in defs  # driver-loop: over the estimator's plain methods
+            args = Any[Expr(:(::), :model, J)]
+            x == 1 && push!(args, :X)
+            x == 2 && push!(args, Expr(:kw, :X, :nothing))
+            y && push!(args, Expr(:kw, :y, :nothing))
+            mkws = Any[]
+            w && push!(mkws, Expr(:kw, :sample_weight, :nothing))
+            push!(mkws, Expr(:..., :kwargs))
+            call = Expr(:call, fit ? :_fit! : :_apply, :model, slot, x > 0 ? :X : :nothing, send_y ? :y : :nothing,
+                        w ? :sample_weight : :nothing, :kwargs)
+            fname = base ? Expr(:., :Base, QuoteNode(f)) : f
+            Core.eval(@__MODULE__, Expr(:(=), Expr(:call, fname, Expr(:parameters, mkws...), args...), call))
+        end
+    end
+    return nothing
+end
 
 # A new state of estimator N from the given values (keywords not given are not sent: the core's defaults hold;
 # `nothing` is None; `extra`: names the constructor has no keyword for, passed on so the core refuses them in
@@ -2193,14 +2237,10 @@ end
 # it is.
 _with_positional(kwargs, given::NamedTuple) = (; kwargs..., (k => v for (k, v) in pairs(given) if !(v isa _Unset))...)
 
-# lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the answer as Julia's LAZY
-# sequence: the count once (`total(model, X; kwargs...)`), then one `window(model, X; start, count)` call per `chunk`
-# items, as each is iterated (the core answers each window's (train, test) pairs; nothing is computed here)
-function _windows(model, X, kwargs, total, window, chunk::Int)
-    count = total(model, X; kwargs...)
-    n = Int(count isa AbstractArray ? first(count) : count)
-    return Iterators.flatten(window(model, X; start = s, count = chunk) for s in 0:chunk:n-1)
-end
+# (thin-g2 audit, OWED: the lazy split over split_window, `_windows`, is undone: the core answers a window's splits
+# FLAT (train, train_ends, test, test_ends), so flattening the windows yielded those four vectors of each window, not
+# (train, test) pairs. A split keeps its whole answer, as at ff270fa293, until the core answers a window's splits as
+# (train, test) pairs.)
 
 # get_feature_names_out's input_features: a list of texts (one String or Symbol given alone is a list of one)
 function _names_keywords(kwargs)
@@ -3467,7 +3507,9 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
             fields = r == 0 ? String[] : _result_names(r)
             r == 0 || append!(notes, _result_notices(r))
             # (lane adapters-thin K3: the nested outputs by name, from one nested read of the RESULT)
-            tree = r == 0 || isempty(f.nested) ? nothing : _result_by_name(r, fields)
+            # (thin-g2 audit: the dotted fields only, the nested outputs' items: every other output is read once below,
+            # not copied a second time here)
+            tree = r == 0 || isempty(f.nested) ? nothing : _result_by_name(r, filter(n -> occursin('.', n), fields))
             scalar = 0
             for k in 1:no
                 name = f.out_names[k]

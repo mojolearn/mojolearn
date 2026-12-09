@@ -85,13 +85,33 @@ def test_model_fields_carry_lent_and_no_estimator_name_list():
     assert ":lent" in text
 
 
+def test_plain_estimators_are_one_table_defined_by_one_loop():
+    # lane thin-g2 (adapters-dedup PLAN Layer 2): the plain estimator is a row; its const, docstring, constructor,
+    # traits, export and plain methods are made by src/runtime.jl `_define_estimators`, the slots stay written out
+    text = estimators_text(manifest([estimator()]))
+    assert "const _ESTIMATOR_ROWS = Any[" in text and "_define_estimators(_ESTIMATOR_ROWS)" in text
+    assert '    (Estimator{:Est}, Symbol("Est"), "    Est(; alpha)\\n\\nAn estimator.' in text
+    assert '((Symbol("alpha"), "alpha", false),), (Symbol("coef_"),), ("fit", "predict"), (' in text
+    assert '(Symbol("fit!"), Symbol("_M_Est_fit"), 1, true, ' in text
+    assert 'const _M_Est_predict = _Method("Est", "predict", :one, _NO_TYPES; x_table = true)' in text
+    assert "const Est = " not in text and "export Est\n" not in text and "_param_names(::Type{" not in text
+    assert text.index("_define_estimators(_ESTIMATOR_ROWS)") < text.index("const _M_Est_fit")
+    runtime = (ROOT / PKG / "src" / "runtime.jl").read_text(encoding="utf-8")
+    for made in ("const $J = $T", "_construct($T, $given, kwargs)", "_param_names(::Type{$T}) = $names",
+                 "Expr(:export, J)", ":(@doc $doc $J)", "fit ? :_fit! : :_apply"):
+        assert made in runtime, made
+
+
 def test_result_form_outputs_positions():
     kn = method("kneighbors", outputs=[{"name": "distances", "kind": "rows"},
                                        {"name": "indices", "kind": "rows", "positions": True}])
     text = estimators_text(manifest([estimator(methods=[fit(), kn])]))
     assert ('const _M_Est_kneighbors = _Method("Est", "kneighbors", :one, _NO_TYPES; call = :result, '
             'outputs = String["distances", "indices"], positions = String["indices"], x_table = true)') in text
-    assert "kneighbors(model::Est, X; kwargs...) = _apply(model, _M_Est_kneighbors, X, nothing, nothing, kwargs)" in text
+    # (lane thin-g2, Layer 2: a plain method is its entry of the estimator table; src/runtime.jl `_define_estimators`
+    # defines `kneighbors(model::Est, X; kwargs...) = _apply(model, _M_Est_kneighbors, X, nothing, nothing, kwargs)`)
+    assert '(Symbol("kneighbors"), Symbol("_M_Est_kneighbors"), 1, false, false, false, false, false)' in text
+    assert "kneighbors(model::Est" not in text
 
 
 def test_names_form_and_x_less_result():
@@ -208,7 +228,7 @@ def test_never_raises_on_sparse_manifest():
     big_default = estimator(name="Big", params=[{"name": "seed", "doc": "Seed.", "value": "int", "default": 2 ** 70,
                                                  "keyword_only": False}])
     files = render(manifest([bare, big_default]))
-    assert "const Bare = Estimator{:Bare}" in files[PKG + "src/estimators_generated.jl"]
+    assert '    (Estimator{:Bare}, Symbol("Bare"), ' in files[PKG + "src/estimators_generated.jl"]
     assert "default: the core's" in files[PKG + "src/estimators_generated.jl"]
 
 
@@ -243,9 +263,11 @@ def test_reserved_word_keyword_escaped_and_method_renamed():
     params = [{"name": "end", "doc": "The end.", "value": "int|None", "default": None, "keyword_only": False}]
     where = method("where", inputs=())
     text = estimators_text(manifest([estimator(params=params, methods=[fit(), method("predict"), where])]))
-    assert 'var"end" = _UNSET' in text
+    # (lane thin-g2, Layer 2: the keyword and the method are the estimator table's; `_define_estimators` makes
+    # `var"end" = _UNSET` of the Symbol end and defines `where_(model::Est; kwargs...)`)
+    assert '(Symbol("end"), "end", false)' in text
     assert "function where_ end" in text and "Its core name is `where`." in text
-    assert "where_(model::Est" in text
+    assert '(Symbol("where_"), Symbol("_M_Est_where"), 0, ' in text
     assert "is a reserved word" not in text
     assert jt.keyword("end") == 'var"end"' and jt.keyword("alpha") == "alpha"
     assert jt.identifier("export", "method") == "export_"
