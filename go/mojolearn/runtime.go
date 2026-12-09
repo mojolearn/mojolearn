@@ -2285,6 +2285,10 @@ func xStrided(xv arrayView, pin *runtime.Pinner) arrayView {
 	d.stride2 = es
 	d.stride1 = es * xv.extents[2]
 	d.stride0 = es * xv.extents[1] * xv.extents[2]
+	// cgo: d (Go memory handed to C) holds X's data pointer, so that buffer is pinned too (a Go pointer stored in Go
+	// memory passed to C must be pinned; a dense X passed directly as an argument needs no pin, this one does: thin-g1
+	// audit). Pin is a no-op for C memory.
+	pin.Pin(xv.ptr)
 	pin.Pin(d)
 	out := xv
 	out.ptr = unsafe.Pointer(d)
