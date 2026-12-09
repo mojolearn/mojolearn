@@ -317,17 +317,25 @@ struct FunctionOutputs(Movable):
         self.exact[self.index(name)][0] = 0
         return AnsweredState(family, h)
 
-    def take_state(mut self, name: String, families: String, item: Int) raises -> AnsweredState:
-        """Lane forms-b round 2 (the manifest's "state_family": cross_validate's estimator): item `item` of an output
-        of NEW state handles, its family from the families output (the generated FN_<PATH>_<OUTPUT>_STATE_FAMILY),
-        owned by the AnsweredState (0, a failed fit: an empty one); taken once (the item then holds 0)."""
+    def state_count(self, name: String) raises -> Int:
+        """The number of states an output of NEW states holds (the manifest's "state_family": cross_validate's
+        estimator): its (family, handle) rows."""
         var k = self.index(name)
-        var j = self.index(families)
-        if k < 0 or j < 0 or k >= len(self.exact) or item < 0 or item >= len(self.exact[k]):
+        if k < 0 or not self.present[k] or k >= len(self.exact):
+            raise mojo_api_error("no state output named '" + name + "' in this call's outputs")
+        return len(self.exact[k]) // 2
+
+    def take_state(mut self, name: String, item: Int) raises -> AnsweredState:
+        """Lane forms-b round 2 (the manifest's "state_family": cross_validate's estimator): item `item` of an output
+        of NEW states, which the core answers as int64 rows (family, handle) (lane thin3-g3; thin2-core rows 16-17: was
+        the handle here and its family read from the families output, which the core now leaves out), owned by the
+        AnsweredState (handle 0, a failed fit: an empty one); taken once (the item's handle then holds 0)."""
+        var k = self.index(name)
+        if k < 0 or k >= len(self.exact) or item < 0 or 2 * item + 1 >= len(self.exact[k]):
             raise mojo_api_error("no state item " + String(item) + " of output '" + name + "' in this call's outputs")
-        var h = Int(self.exact[k][item])
-        self.exact[k][item] = 0
-        var family = Int(self.values[j][item]) if item < len(self.values[j]) else 0
+        var family = Int(self.exact[k][2 * item])
+        var h = Int(self.exact[k][2 * item + 1])
+        self.exact[k][2 * item + 1] = 0
         return AnsweredState(family, h)
 
     def list(self, name: String) raises -> List[List[Float64]]:

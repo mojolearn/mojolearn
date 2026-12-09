@@ -295,7 +295,9 @@ def test_round2_function_output_keys():
                      {"name": "offsets", "kind": "array"}]}
     text = render(manifest(functions=[f]))[mojo_template.FUNCTIONS_OUT]
     assert 'FunctionOutputs.flag("packed")' in text
-    assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY = "estimator_family"' in text
+    # (lane thin3-g3: the core answers the states as (family, handle) rows; no families constant)
+    assert 'FunctionOutputs.take_state("estimator", item)' in text
+    assert "_STATE_FAMILY" not in text
     assert "comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_HANDLE_FAMILY = 37" in text
     assert 'comptime FN_MODEL_SELECTION_CROSS_VALIDATE_SPLITTER_GIVEN_PARAM = "cv"' in text
     # lane adapters-thin (K3): train / members cut by the core, read with FunctionOutputs.list; no SPLIT constants

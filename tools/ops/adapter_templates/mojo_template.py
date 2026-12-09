@@ -1621,8 +1621,8 @@ def function_forms_lines(f):
 
 def function_state_lines(f, base):
     """Lane forms-b round 2 (wiring-core's function output keys) in Mojo's words: a scalar flag (plan "bool_outputs")
-    read with FunctionOutputs.flag; an output of NEW state handles with its families output ("state_family") taken item
-    by item (FunctionOutputs.take_state, FN_<PATH>_<OUTPUT>_STATE_FAMILY); a scalar state handle ("handle_family")
+    read with FunctionOutputs.flag; an output of NEW states ("state_family"), the core's (family, handle) rows, taken
+    item by item (FunctionOutputs.take_state / state_count); a scalar state handle ("handle_family")
     taken with its family (FunctionOutputs.take_handle, FN_<PATH>_<OUTPUT>_HANDLE_FAMILY) unless it is the handle of the
     estimator given as FN_<PATH>_<OUTPUT>_GIVEN_PARAM (FunctionOutputs.handle compares)."""
     lines = []
@@ -1631,9 +1631,10 @@ def function_state_lines(f, base):
     for o in f.get("outputs") or []:
         upper = names.plain(LANG, o["name"]).upper()  # (lane adapter-names: an identifier part)
         if o.get("state_family"):
-            lines += ["#: %s's %s holds new states (Python's fitted estimators): FunctionOutputs.take_state(%s, "
-                      "FN_%s_%s_STATE_FAMILY, item)." % (f["path"], o["name"], json.dumps(o["name"]), base, upper),
-                      "comptime FN_%s_%s_STATE_FAMILY = %s" % (base, upper, json.dumps(o["state_family"]))]
+            # (lane thin3-g3, thin2-core rows 16-17: the core answers (family, handle) rows; no families constant)
+            lines += ["#: %s's %s holds new states (Python's fitted estimators): FunctionOutputs.take_state(%s, item), "
+                      "item below FunctionOutputs.state_count(%s)." % (
+                          f["path"], o["name"], json.dumps(o["name"]), json.dumps(o["name"]))]
         if "handle_family" in o:
             lines += ["#: %s's %s is a state handle: FunctionOutputs.take_handle(%s, FN_%s_%s_HANDLE_FAMILY), unless "
                       "FunctionOutputs.handle(%s) is the estimator you gave as FN_%s_%s_GIVEN_PARAM." % (
