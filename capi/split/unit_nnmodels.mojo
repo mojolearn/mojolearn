@@ -12,7 +12,7 @@ from core.split_unit import (
 )
 from core.split_unit_map import SPLIT_UNIT_NNMODELS
 from core.split_hooks_nnmodels import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
-from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
+from sequence.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 # the host door's Sequence state_dict seams (seams-a ids 37, 38), answered directly
 from core.member_abi import MemberPlan
 from core.member_schema_state import MemberSchemaRecord

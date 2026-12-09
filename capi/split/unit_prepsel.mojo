@@ -11,7 +11,7 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_PREPSEL
-from core.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
+from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:

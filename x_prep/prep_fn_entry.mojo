@@ -112,7 +112,7 @@ from x_prep.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_o
 from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
 from x_prep.prep_scprep_run import SpInput
 from core.member_families import MEMBER_FAMILY_SELECT
-from core.member_route_rows_fam2f import (
+from x_prep.member_route_rows_fam2f import (
     fam2f_route_words, FAM2F_IDN_FAM, FAM2F_LABEL_PACKED, FAM2F_LABEL_FALLBACK,
 )
 from core.select_member import (

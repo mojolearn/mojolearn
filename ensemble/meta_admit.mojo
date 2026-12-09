@@ -94,7 +94,7 @@ from core.member_families import (
 from core.device_work_lock import device_work_at
 from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, member_route_column_name
 from core.member_route_resolve import member_route
-from core.member_route_rows_meta import meta_route
+from ensemble.member_route_rows_meta import meta_route
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_table import schema_estimator
 from core.member_state_table import MemberStatePtr, member_state_find

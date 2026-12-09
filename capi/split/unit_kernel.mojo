@@ -12,7 +12,7 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_KERNEL
-from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
+from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:

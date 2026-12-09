@@ -85,7 +85,7 @@ from core.member_families import (
 )
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_MODE_DEFAULT
 from core.member_route_resolve import member_route, member_route_words
-from core.member_route_rows_meta import meta_route_glue
+from ensemble.member_route_rows_meta import meta_route_glue
 from core.member_schema import schema_find, schema_words_staged_on, schema_repr, schema_str, schema_type_name, schema_format
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_text import schema_parse_int, schema_parse_float, schema_repr_text

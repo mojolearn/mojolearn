@@ -23,22 +23,22 @@ from core.split_unit_map import SPLIT_UNIT_STATS
 from core.split_unit_fn import split_put_function_route
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_stats import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
-from core.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
-from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
-from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
-from core.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
-from core.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
-from core.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
-from core.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
-from core.member_route_rows_new_finance import finance_route_serves, finance_route
-from core.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
-from core.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route
-from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route
-from core.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
-from core.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route
-from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
-from core.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
-from core.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
+from survival.member_route_rows_surv import surv_route_serves, surv_route, surv_route_refusal
+from mixedmodels.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbayes_route
+from nlme.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
+from geostat.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
+from randstreams.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
+from x_neighbors.member_route_rows_graph import graph_route_serves, graph_route_refusal, graph_route
+from biomed.member_route_rows_biomed import biomed_route_serves, biomed_route, biomed_route_refusal
+from covariance.member_route_rows_new_finance import finance_route_serves, finance_route
+from causal.member_route_rows_causal import causal_route_serves, causal_route, causal_route_refusal
+from survival.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route
+from pkpd.function_rows_f5 import fn_f5_route_serves, fn_f5_route
+from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route
+from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route
+from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
+from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
+from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
 
 #: core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE.
 comptime _KIND_NONE = -1

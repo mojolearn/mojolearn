@@ -14,12 +14,12 @@ from core.split_unit import (
 )
 from core.split_unit_map import SPLIT_UNIT_DECOMPOSITION
 from core.split_unit_fn import split_put_function_route
-from core.member_route_rows_fam2e import (
+from decomposition.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
 )
-from core.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route
-from core.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route
-from core.function_rows_f7 import fn_f7_route_serves, fn_f7_route
+from x_decomp.function_rows_f3a import fn_f3a_route_serves, fn_f3a_route
+from x_decomp.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route
+from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route
 
 
 @always_inline

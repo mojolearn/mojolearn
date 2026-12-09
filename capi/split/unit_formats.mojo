@@ -9,9 +9,9 @@ from core.split_unit import (
 )
 from core.split_unit_map import SPLIT_UNIT_FORMATS
 from core.split_unit_fn import split_put_function_route
-from core.function_rows_formats import fn_formats_route_serves, fn_formats_route
-from core.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route
-from core.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route
+from formats.function_rows_formats import fn_formats_route_serves, fn_formats_route
+from medimg.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route
+from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:

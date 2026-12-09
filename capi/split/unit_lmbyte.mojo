@@ -15,8 +15,8 @@ from core.split_unit import (
 from core.split_unit_map import SPLIT_UNIT_LMBYTE
 from core.split_unit_fn import split_put_function_route
 from core.split_hooks_lmbyte import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
-from core.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
-from core.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route
+from training.member_route_rows_lm2 import lm2_route_serves, lm2_route, lm2_route_refusal
+from training.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route
 from training.byte_lm_member import byte_lm_model_save, byte_lm_trainer_from_checkpoint_bytes, byte_lm_member_digest
 
 

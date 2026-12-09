@@ -9,8 +9,8 @@ from core.split_unit import (
 )
 from core.split_unit_map import SPLIT_UNIT_RECIPE
 from core.split_unit_fn import split_put_function_route
-from core.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route
-from core.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route
+from recipe.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route
+from recipe.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:

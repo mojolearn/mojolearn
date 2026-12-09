@@ -10,15 +10,15 @@ from core.split_unit import (
 )
 from core.split_unit_map import SPLIT_UNIT_METRICSFN
 from core.split_unit_fn import split_put_function_route
-from core.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
-from core.function_rows_f1 import fn_f1_route_serves, fn_f1_route
-from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route
-from core.function_rows_f8 import fn_f8_route_serves, fn_f8_route
-from core.function_rows_misca import fn_misca_route_serves, fn_misca_route
+from metrics.function_rows_metrics import fn_metrics_route_serves, fn_metrics_route
+from metrics.function_rows_f1 import fn_f1_route_serves, fn_f1_route
+from x_prep.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route
+from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route
+from model_selection.function_rows_misca import fn_misca_route_serves, fn_misca_route
 # the host door's composed score (core/seam_metrics.mojo, seams-a: SPLIT_OP_SEAM ids 33-36), answered directly
 from core.split_unit import SPLIT_OP_SEAM
 from core.seam_ids_a import SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, SEAM_SCORE_R2, SEAM_SCORE_R2_WEIGHTED
-from core.member_score import (
+from metrics.member_score import (
     member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
 )
 

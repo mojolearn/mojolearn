@@ -15,7 +15,7 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_NNSCVI
-from core.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
+from autograd.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
 from autograd.scvi_member import scvi_member_v2, scvi_member_settings, scvi_member_device_set, scvi_member_file_bytes
 from autograd.scvi_archive import scvi_archive_load
 

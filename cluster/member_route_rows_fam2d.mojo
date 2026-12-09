@@ -101,7 +101,7 @@ from neighbors.neighbors_entry_table import NB_OPERATION_COUNT
 from neighbors.seam_entries import (
     nbr_neighbors_host_entry, nbr_neighbors_device_entry, nbr_xn_host_entry, nbr_xn_device_entry,
 )
-from core.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
+from x_neighbors.member_route_rows_p3nbr import p3nbr_host_slots, p3nbr_device_slots
 # XNeighbors (12): the host and the device files each define `xn_native_v1`
 from x_neighbors.xneighbors_member import (
     xneighbors_member_v2, XNEIGHBORS_KIND_NEAREST_CENTROID, XNEIGHBORS_KIND_OCSVM, XNEIGHBORS_KIND_PCS,

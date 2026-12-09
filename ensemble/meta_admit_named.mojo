@@ -34,7 +34,7 @@ from ensemble.meta_admit import MetaNested
 #      the owner of this file, from the four lanes' WIRING LINES)
 from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote, meta_vote_renews, meta_vote_renew
 from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
-from core.meta_admit_search import (
+from model_selection.meta_admit_search import (
     meta_admit_search_serves, meta_admit_search, meta_search_renews, meta_search_renew, meta_search_attribute,
 )
 from ensemble.meta_admit_result import meta_nested_result

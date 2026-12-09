@@ -12,8 +12,8 @@ from core.split_unit import (
     split_library_refusal, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_LINEAR
-from core.member_route_rows_own import own_route_serves, own_route_row
-from core.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
+from glm.member_route_rows_own import own_route_serves, own_route_row
+from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:

@@ -17,13 +17,13 @@ from core.split_unit_fn import split_put_function_route
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_series import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 from tsa.forecast_x_rows import forecast_x_route_serves, forecast_x_route
-from core.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
-from core.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
-from core.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
-from core.function_rows_f9 import fn_f9_route_serves, fn_f9_route
-from core.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route
-from core.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
-from core.function_rows_f4 import fn_f4_route_serves, fn_f4_route
+from seqmc.member_route_rows_p3seqss import p3seqss_route_serves, p3seqss_route
+from signal.member_route_rows_sigspec import sigspec_route_serves, sigspec_route, sigspec_route_refusal
+from signal.member_route_rows_new_csp import signal_spatial_route_serves, signal_spatial_route
+from tsa.function_rows_f9 import fn_f9_route_serves, fn_f9_route
+from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route
+from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
+from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:

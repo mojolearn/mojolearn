@@ -19,7 +19,7 @@ per process, at its plan."""
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.member_route_rows_fam2e import _xdecomp_present
+from decomposition.member_route_rows_fam2e import _xdecomp_present
 from x_fft.fn_entry import fft_fn_entry_v1, FFT_FN_ABI, FFT_FN_OPERATION_COUNT
 from x_fft.host.native_entry import fft_host_native_v1
 from x_fft.native_entry import fft_native_v1

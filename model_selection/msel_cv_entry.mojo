@@ -97,11 +97,11 @@ from core.member_state_ops import member_state_new_named, member_state_free, mem
 from core.member_state_table import member_state_find, MemberStatePtr
 from ensemble.meta_admit_named import meta_admit_renew
 from ensemble.meta_admit_result import meta_fitted_clone
-from core.meta_admit_search import meta_search_fitted_words
+from model_selection.meta_admit_search import meta_search_fitted_words
 from ensemble.ensemble_member import (
     META_SEARCH_HEAD, meta_state_search_targets, meta_state_search_tool, meta_state_kept_units, meta_state_base_plan,
 )
-from core.member_route_rows_meta import meta_route_entries
+from ensemble.member_route_rows_meta import meta_route_entries
 from core.result_store import ResultArray, result_mint, result_notices_append
 from core.fn_entry_kit import (
     fn_text, fn_numbers, fn_word_int, fn_given, field_bytes, field_vector, field_matrix, field_f64, field_i64, field_text,

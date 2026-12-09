@@ -11,7 +11,7 @@ from core.split_unit import (
     split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_PROB
-from core.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
+from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
