@@ -288,10 +288,17 @@ test_that("a split method answers one matrix per output", {
     Y <- matrix(case$y, nrow = case$rows, ncol = case$outputs, byrow = TRUE)
     make <- getExportedValue("mojolearn", case$fn)
     call <- getExportedValue("mojolearn", case$method)
-    parts <- call(mojolearn::fit(make(), X, Y), X)
+    args <- list()
+    if (!is.null(case$nested_param)) {
+      # lane fault-arms (2026-12-09): a META made from a nested base (multi_output_classifier(estimator = ...)): the
+      # base made with its defaults and handed over (the core clones it at construction)
+      args[[case$nested_param]] <- getExportedValue("mojolearn", case$nested_fn)()
+    }
+    parts <- call(mojolearn::fit(do.call(make, args), X, Y), X)
     expect_true(is.list(parts) && !is.matrix(parts))
     expect_identical(length(parts), as.integer(case$outputs))
     expect_identical(lapply(parts, dim), lapply(case$counts, function(k) c(case$rows, k)))
+    if (isFALSE(case$whole)) next  # a META fits a 2-D label matrix only: no one-output answer to compare
     whole <- call(mojolearn::fit(make(), X, Y[, 1]), X)
     expect_true(is.matrix(whole))
     expect_identical(dim(whole), c(case$rows, case$counts[[1]]))
