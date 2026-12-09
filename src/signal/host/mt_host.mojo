@@ -14,10 +14,9 @@ every word is the device's (signal/device/mt_device.mojo).
               (multitaper.mojo THE ADAPTIVE UNITS); complex: one per (signal, taper, frequency); F-test: one per
               (signal, frequency)
 No accelerator import. No module state."""
-from std.math import sqrt
 from core.host_parallel import host_parallelize
 from core.soft_f64 import sf64_to_f32
-from core.d64_words import dw, dv
+from core.d64_words import dw, dv, dsqrt64  # dsqrt64: the owned float64 sqrt (lane mathlint)
 from signal.design_words import DW
 from signal.dpss import DPSS_NORM_L2
 from signal.host.dpss_host import dpss_host
@@ -223,7 +222,7 @@ def mt_run_host(mut req: MtRequest) raises:
     var complex_out = req.output == MT_OUTPUT_COMPLEX
     if complex_out:
         var pairs = rows * nf
-        var inv_sqrt2 = Float32(1.0 / sqrt(2.0))
+        var inv_sqrt2 = Float32(1.0 / dsqrt64(2.0))
 
         def cplx_task(c: Int) {imm spp, imm y, imm nf, imm kk, imm f_lo, imm keep, imm NF, imm inv_sqrt2, imm sd,
                                imm pairs}:
