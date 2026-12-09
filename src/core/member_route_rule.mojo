@@ -66,8 +66,14 @@ comptime MEMBER_ROUTE_CPU_FORWARD_TEXT: StaticString = "ValueError: device='cpu'
 #: The part of MEMBER_ROUTE_CPU_FORWARD_TEXT the C root looks for in a refusal (it may arrive inside another refusal's
 #: words: a META's nested member, a load).
 comptime MEMBER_ROUTE_CPU_FORWARD_MARK: StaticString = "device='cpu' runs in the CPU column's library (libmojolearn_core): a GPU library's C entries forward it there"
-#: numeric_mode='identical' asked of a fast library.
-comptime MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT: StaticString = "ValueError: numeric_mode='identical' runs in the identical library of this column, and this library is its fast set. Load libmojolearn_core_<target>_identical beside it, or leave numeric_mode=None"
+#: numeric_mode='identical' asked of a fast library's ROUTE (lane dev-cpu-audit, 2026-12-09: was a refusal telling the
+#: caller to load the identical library itself). It is SERVED: a fast GPU library's C entries forward such a call whole
+#: to this column's identical library beside it (core/column_forward.mojo, target COLUMN_FORWARD_IDENTICAL), and catch
+#: these words (MEMBER_ROUTE_IDENTICAL_FORWARD_MARK) on the paths that reach the route first (a construction, a load, a
+#: function call). A caller sees them only on a path with no C entry in front of it (the Mojo API of a fast build).
+comptime MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT: StaticString = "ValueError: numeric_mode='identical' runs in this column's identical library (libmojolearn_core_<target>_identical): a fast library's C entries forward it there, and this call reached the fast library's route without that forwarding; call it through the C library, or leave numeric_mode=None"
+#: The part of MEMBER_ROUTE_IDENTICAL_ELSEWHERE_TEXT the C root looks for in a refusal.
+comptime MEMBER_ROUTE_IDENTICAL_FORWARD_MARK: StaticString = "numeric_mode='identical' runs in this column's identical library (libmojolearn_core_<target>_identical): a fast library's C entries forward it there"
 #: A GPU library built with no accelerator target.
 comptime MEMBER_ROUTE_NO_TARGET_TEXT: StaticString = "RuntimeError: this core library was built for the GPU column with no accelerator target; rebuild it with tools/ops/capi_build.sh --target <metal | sm_80 | sm_89 | gfx942>"
 

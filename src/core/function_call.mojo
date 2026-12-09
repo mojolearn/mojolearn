@@ -90,6 +90,7 @@ from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_op, entry_ref_unresolved, entry_ref_vendor
 from core.device_work_lock import DeviceWorkHold, device_work_at
+from core.process_lock import process_lock_at
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_abi import (
     MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8,
@@ -741,6 +742,9 @@ struct FunctionPlan(Movable):
     # lane device-lock (core/device_work_lock.mojo): the device-work table address of a GPU column's entry, resolved
     # once in `function_plan_make`; 0 on the CPU column (the call takes nothing)
     var work: Int
+    # lane dev-cpu-audit (wave 6 decision 5, lane lock-core's design): the process lock's address, resolved once in
+    # `function_plan_make`; 0 for a function whose describe answers MOJOLEARN_GIL_FREE (none yet)
+    var process_lock: Int
     # some array takes labels (audit-p3-f8 F0-F8f: a TEXT value may be given under its key); once per plan
     var labels_arrays: Bool
     # some output's dtype follows an input ("dtype_follows", lane wire6); once per plan (lane care-spine: was a scan of
@@ -756,6 +760,7 @@ struct FunctionPlan(Movable):
         self.scalars = List[Int]()
         self.scratch_at = List[Int]()
         self.work = 0
+        self.process_lock = 0
         self.labels_arrays = False
         self.dtype_follows = False
         self.device_param = -1
@@ -1044,6 +1049,8 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     # THE DEVICE-WORK LOCK (lane device-lock): resolved here, once per function per process; a served route only
     if plan.route.served:
         plan.work = device_work_at(entry_ref_vendor(plan.route.entry))
+    # THE PROCESS LOCK (lane lock-core's design; core/process_lock.mojo): resolved here, once per function per process
+    plan.process_lock = process_lock_at()
     return plan^
 
 

@@ -75,6 +75,7 @@ from core.member_schema_text import schema_float_repr, schema_parse_float
 from core.member_state_table import member_state_at
 from tokenizer.tokenizer_text import utf8_decode_into, utf8_policy_code
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
+from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: CausalLM(device='cpu') forwarded
 from parallel.parallel_causal_native_run import causal_route_plan, causal_layer_map_admit, causal_weight_format_admit
 from mamba.nn_block_member import NNB_TRANSFORMER
 from core.member_used import member_used_mode_name, member_used_vendor_name
@@ -781,6 +782,14 @@ def _model_options(v: LmCall, first: Int, mut slot: LmCausalSlot) raises:
     if dev.kind != SCHEMA_VALUE_NONE and dev.kind != SCHEMA_VALUE_TEXT:
         raise Error("TypeError: CausalLM weight format and device require ordinary strings")
     slot.pending_device = dev.text if dev.kind == SCHEMA_VALUE_TEXT else String()
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if slot.pending_device == "cpu":
+            # lane dev-cpu-audit (2026-12-09; decided item 8, brief item C): CausalLM(device='cpu') asked of a GPU
+            # library is SERVED: refused here, at its construction, in the shared device='cpu' words (they carry
+            # MEMBER_ROUTE_CPU_FORWARD_MARK), so the C root forwards the construction (by name, or the one-call
+            # construction with its weights) to the CPU column's library beside it. Was refused only at the model build
+            # (transformer/causal_lm_core.mojo `causal_core_build`), after a GPU state was already made. One compare
+            raise Error(String(MEMBER_ROUTE_CPU_FORWARD_TEXT))
     var prof = v.at(first + 3)
     slot.pending_profile_given = prof.kind != SCHEMA_VALUE_NONE
     slot.pending_mask = -1

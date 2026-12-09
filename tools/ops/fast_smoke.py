@@ -30,10 +30,14 @@ lib/columns.json, its file installed). A case runs its two arms as two processes
   - 0.05 x |identical|), AGREE_REL for a transform with no quality number (max |fast - identical| <= 0.01 x
   max |identical|).
 
-  REFUSAL CASES, each asserted ONCE in the fast library: device='cpu' at construction (a GPU library is no CPU
-  column: core/member_route_rule.mojo MEMBER_ROUTE_CPU_ELSEWHERE_TEXT), a model fitted fast, saved and read through
-  the host entry `host_predict` (it loads with device='cpu': the same refusal; the CPU column answers a fast file
-  with its identical kernels), `digest_` of a fast model (identical only: core/member_digest.mojo), and, in the
+  SERVED CASES, each run ONCE in the fast library (decided item 8: a device request the old package served is
+  served; lane dev-cpu-audit): device='cpu' at construction, and a model fitted fast, saved and read through the
+  host entry `host_predict` (it loads with device='cpu'): the GPU library forwards both to the CPU column's library
+  beside it (core/column_forward.mojo), which answers a fast request with its identical kernels; finite outputs and
+  `vendor_used() == 'cpu'` pass.
+
+  REFUSAL CASES, each asserted ONCE in the fast library: `digest_` of a fast model (identical only:
+  core/member_digest.mojo), and, in the
   Apple fast set only, the byte LM's chunked head v2 (training/byte_lm_config.mojo; n/a on other vendors, whose
   fast set runs it). The verify refusal (exit 3) is the smoke's selftest step and is not repeated here. (The old
   package's `_training_impl.train_to_device` refusal has no case: training/optimizer_native_api.mojo keeps its text,
@@ -76,6 +80,17 @@ def fit_case(name, family, metric):
     (model, [outputs], quality or None)."""
     def register(fn):
         CASES[name] = dict(kind="fit", family=family, metric=metric, fn=fn)
+        return fn
+    return register
+
+
+def served_case(name, family):
+    """A served case (lane dev-cpu-audit, 2026-12-09: decided item 8, a device request the old package served is
+    served): the function takes (ml, data) and returns (model or None, [outputs]); run once in the fast library, it
+    must return finite outputs, and a model's `vendor_used()` must read back 'cpu' (the GPU library forwarded it to the
+    CPU column's library beside it, core/column_forward.mojo, which answers `fast` with its identical kernels)."""
+    def register(fn):
+        CASES[name] = dict(kind="served", family=family, fn=fn)
         return fn
     return register
 
@@ -305,30 +320,34 @@ def _(ml, d):
     return m, [logits], None
 
 
-# ------------------------------------------------------------------ refusal cases (each once, in the fast library)
-#: the refusal of device='cpu' in a GPU library (core/member_route_rule.mojo MEMBER_ROUTE_CPU_ELSEWHERE_TEXT, raised at
-#: construction by core/member_route_resolve.mojo; audit of lane leftovers-tools, 2026-12-09: the text the case first
-#: matched, core/device_route.mojo device_cpu_fast, is reached only from checks/)
-CPU_ELSEWHERE = r"device='cpu' runs on the CPU column, and this library is a GPU column"
+# ------------------------------------------------------------------ served cases (each once, in the fast library)
+# Lane dev-cpu-audit (2026-12-09; decided item 8, AGENTS.md "No release without CPU and GPU working"): device='cpu' in
+# a GPU library was refused (MEMBER_ROUTE_CPU_ELSEWHERE_TEXT, deleted by lane dev-cpu) and is SERVED now: the GPU
+# library forwards the C call to the CPU column's library beside it (core/column_forward.mojo), which answers `fast`
+# with its identical kernels. These two cases were the refusal cases `refuse-cpu-device` and `refuse-host-fast-model`.
 
 
-@refusal_case("refuse-cpu-device", "device='cpu' in the fast GPU library", CPU_ELSEWHERE, ("ValueError",))
+@served_case("serve-cpu-device", "device='cpu' in the fast GPU library")
 def _(ml, d):
-    ml.KMeans(n_clusters=2, random_state=3, device="cpu").fit(d["X"][:256])
+    m = ml.KMeans(n_clusters=2, random_state=3, device="cpu").fit(d["X"][:256])
+    return m, [m.predict(d["Xh"][:64])]
 
 
-@refusal_case("refuse-host-fast-model", "a fast model through the host entry (host_predict) in the fast GPU library",
-              CPU_ELSEWHERE, ("ValueError",))
+@served_case("serve-host-fast-model", "a fast model through the host entry (host_predict) in the fast GPU library")
 def _(ml, d):
     # host_predict loads the file with device='cpu' (core/host_fn_entry.mojo, core/archive_member_common.mojo
-    # archive_load_state): a GPU library refuses it by the route's words; the CPU column answers a fast file with its
-    # identical kernels (core/member_route_rule.mojo member_route_mode_refusal), so nothing else is refused there.
-    # (host_model returns a bare state handle, never an estimator: host_predict is the call.)
+    # archive_load_state): the GPU library forwards the host function to the CPU column's library (capi root
+    # `_function_host_only`), which answers a fast file with its identical kernels (core/member_route_rule.mojo
+    # member_route_mode_refusal). (host_model returns a bare state handle, never an estimator: host_predict is the
+    # call, so no model reads back its vendor here.)
     m = ml.GaussianMixture(n_components=2, max_iter=10, random_state=3).fit(d["X"][:2000, :4])
     with tempfile.TemporaryDirectory(prefix="fast-smoke-host-") as root:
         path = os.path.join(root, "gmm.model")
         m.save(path)
-        ml.host_predict(path, d["Xh"][:8, :4])
+        return None, [ml.host_predict(path, d["Xh"][:8, :4])]
+
+
+# ------------------------------------------------------------------ refusal cases (each once, in the fast library)
 
 
 @refusal_case("refuse-byte-lm-chunked-head-apple", "the byte LM's chunked head v2 in the Apple fast set",
@@ -411,12 +430,12 @@ def install():
 
 
 def expectation(spec, fast_library, vendor=None):
-    """What one case must answer on this install: 'fit', 'refusal', or 'n/a:<reason>'."""
+    """What one case must answer on this install: 'fit', 'served', 'refusal', or 'n/a:<reason>'."""
     if fast_library is None:
         return "n/a:this install has no fast library for the device present"
     if spec.get("vendors") and vendor not in spec["vendors"]:
         return "n/a:refused only in the fast set of %s, this column is %s" % ("/".join(spec["vendors"]), vendor)
-    return "fit" if spec["kind"] == "fit" else "refusal"
+    return spec["kind"] if spec["kind"] in ("fit", "served") else "refusal"
 
 
 def cmd_list(args):
@@ -463,6 +482,17 @@ def cmd_arm(args):
             np.savez(args.npz, *arrays)
             record.update(ok=True, shapes=[list(a.shape) for a in arrays], finite=all(_finite(a) for a in arrays),
                           quality=None if quality is None else float(quality), numeric_mode_used=used,
+                          vendor_used=vendor_used)
+        elif spec["kind"] == "served":
+            model, outputs = spec["fn"](ml, data())
+            vendor_used = None
+            if model is not None:
+                try:
+                    vendor_used = model.vendor_used()
+                except Exception as error:  # a class without the read-back: recorded, judged by the parent
+                    vendor_used = "unreadable: %s: %s" % (type(error).__name__, error)
+            arrays = [np.asarray(o) for o in outputs]
+            record.update(ok=True, shapes=[list(a.shape) for a in arrays], finite=all(_finite(a) for a in arrays),
                           vendor_used=vendor_used)
         else:
             try:
@@ -562,6 +592,16 @@ def cmd_run(args):
             if not problems:
                 problems = _judge_fit(spec, arms["identical"], arms["fast"], vendor, base)
             record.update(identical=arms["identical"], fast=arms["fast"])
+        elif expect == "served":
+            arm = _run_arms(args.case, {"fast": fast_library}, base)["fast"]
+            record.update(fast=arm)
+            if not arm.get("ok"):
+                problems.append("the call was not served in the fast library: %s" % str(arm.get("error"))[:600])
+            else:
+                if not arm.get("finite"):
+                    problems.append("the served outputs are not finite")
+                if arm.get("vendor_used") is not None and arm["vendor_used"] != "cpu":
+                    problems.append("the served call ran vendor_used()=%r, not 'cpu'" % (arm["vendor_used"],))
         else:
             arm = _run_arms(args.case, {"fast": fast_library}, base)["fast"]
             record.update(pattern=spec["pattern"], fast=arm)

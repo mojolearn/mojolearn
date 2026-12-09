@@ -118,6 +118,7 @@ from core.member_abi import (
     member_call_from_spans, member_unsupported,
 )
 from core.device_route import DeviceRoute, DEVICE_CPU
+from core.member_route_rule import MEMBER_ROUTE_CPU_FORWARD_TEXT  # lane dev-cpu-audit: host-only kind on a GPU column
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.admitted_ids import admitted_ids_i32
@@ -621,8 +622,11 @@ def _new_trainer(call: _CallPtr) raises -> Int:
 
 def _new_inference(call: _CallPtr) raises -> Int:
     comptime if not _CPU_COLUMN:
-        raise Error("NotImplementedError: LanguageModelInference runs on the CPU library only (\"on the CPU, with no "
-                    + "GPU\"); load mojolearn's CPU library beside this one and make it there")
+        # LanguageModelInference runs on the CPU only ("on the CPU, with no GPU"). Lane dev-cpu-audit (2026-12-09;
+        # decided item 8): the shared device='cpu' words (they carry MEMBER_ROUTE_CPU_FORWARD_MARK), so a GPU library's
+        # C entries forward the construction and a load of its model to the CPU column's library beside it, as the old
+        # package ran it on the host images beside a GPU set (was a refusal telling the caller to load that library)
+        raise Error(String(MEMBER_ROUTE_CPU_FORWARD_TEXT))
     var count = call[].param_count
     if count < LM_INFERENCE_WORDS:
         raise Error("member ABI: a LanguageModelInference member takes " + String(LM_INFERENCE_WORDS) + " NEW words")
@@ -2163,7 +2167,7 @@ def byte_lm_inference_from_checkpoint(path: String, threaded: Int, threads: Int)
     """`LanguageModelInference.from_checkpoint(path, threaded=, threads=)` (the CPU library): the trainer's JSON
     checkpoint with the trainer's own integrity checks (the whole state validated), then the parameters alone."""
     comptime if not _CPU_COLUMN:
-        raise Error("NotImplementedError: LanguageModelInference runs on the CPU library only")
+        raise Error(String(MEMBER_ROUTE_CPU_FORWARD_TEXT))  # forwarded by a GPU library's C entry (`_new_inference`)
     var data = byte_json_checkpoint_read_path(path, 1)
     var shape = byte_shape_of_data(data)
     # lane lm2b: the door's order (bindings/byte_lm_host_trainer_native_door.mojo `byte_lm_host_inference_checkpoint`:

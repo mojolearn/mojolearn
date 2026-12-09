@@ -244,8 +244,11 @@ class FastSmoke(unittest.TestCase):
         spec.loader.exec_module(fs)   # the module imports the stdlib only; NumPy and mojolearn inside the cases
         fits = {n for n, c in fs.CASES.items() if c["kind"] == "fit"}
         refusals = {n for n, c in fs.CASES.items() if c["kind"] == "refusal"}
-        self.assertEqual(refusals, {"refuse-cpu-device", "refuse-host-fast-model", "refuse-digest",
-                                    "refuse-byte-lm-chunked-head-apple"})
+        self.assertEqual(refusals, {"refuse-digest", "refuse-byte-lm-chunked-head-apple"})
+        # lane dev-cpu-audit (decided item 8): device='cpu' in a GPU library is served (forwarded to the CPU library)
+        served = {n for n, c in fs.CASES.items() if c["kind"] == "served"}
+        self.assertEqual(served, {"serve-cpu-device", "serve-host-fast-model"})
+        self.assertEqual({fs.expectation(fs.CASES[n], "lib") for n in served}, {"served"})
         self.assertEqual(fs.CASES["refuse-byte-lm-chunked-head-apple"]["vendors"], ("metal",))
         self.assertTrue(all(not fs.CASES[n].get("vendors") for n in refusals - {"refuse-byte-lm-chunked-head-apple"}))
         self.assertTrue(all(fs.CASES[n]["metric"] in ("abs", "rel", "agree") for n in fits))

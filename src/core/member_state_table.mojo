@@ -23,16 +23,18 @@ the labels were three process-wide stores (`MojolearnMemberSchemaStatesV2`, `Moj
 `member_state_at` read below reaches it: no lock, no scan, no copy. A fit writes what it changed into the entry
 (`MemberSchemaRecord.keep_fit`), an import forgets the fit (`forget_fit`), release drops the record.
 
-THE STORE: one process-wide named slot (`MojolearnMemberStateTableV15`, core/shared_slot.mojo) of fixed chunks of 256
+THE STORE: one process-wide named slot (`MojolearnMemberStateTableV16`, core/shared_slot.mojo) of fixed chunks of 256
 entries that never move (the member stores' form: hdbscan/hdbscan_member.mojo "a process-wide store of fixed chunks"),
 found through `addresses`, a list of _CHUNKS chunk addresses sized once at creation and never grown, so a reader takes
 no lock: the slot index picks the chunk word, the entry is compared by generation and family. One lock word, taken
 only by mint and release. Using a state concurrently with its free stays the caller's contract, as before.
 
 SECOND BINARY: only the C library imports this file (capi/mojolearn_core_capi.mojo). Two C libraries loaded in one
-process (a CPU and a GPU column) share the slot by name, with the same source and layout; an entry holds the plan of
-the library that made it (its compile-time entries), so a handle used through the other library still runs the
-making library's kernels, as the header's lifetime rule says a state belongs to its library.
+process (a CPU and a GPU column) share the slot by name, with the same source and layout (the layout word stops the
+process otherwise); an entry holds the plan of the library that made it and its `library` word. A GPU library that
+is handed a state the CPU column's library made (device='cpu') forwards the WHOLE C call to that library
+(core/column_forward.mojo; the C root compares `library` once per call), so a state's member code only ever runs in
+the library that compiled it: no library reads another library's member state words.
 
 Cost: mint and release are one locked append / free-list operation each; `member_state_at` is one named-slot fetch
 (the runtime's hash of the name, as every member store's accessor) and four integer compares, and it is the only
@@ -44,13 +46,15 @@ from core.member_families import member_family_name
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
 from core.member_schema_state import MemberSchemaRecord
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.process_lock import process_lock_at
 
 #: THIS LIBRARY'S WORD (ABI 9, lane P3-W1): (device * 4 + vendor) * 2 + mode, the plan table's section form
 #: (core/function_route.mojo `_PLANS_SECTION`). Kept in each entry at mint, so a caller that holds a handle of ANY
 #: library loaded in the process (the table is shared by name) can tell a state of another library (another column or
 #: mode) apart from its own without a route resolution: the resolver of a nested estimator handle refuses it in words
-#: (capi/mojolearn_core_capi.mojo `_c_named`). Read only there: `member_state_at` does not compare it (a handle used
-#: through the other library still runs the making library's kernels, as before).
+#: (capi/mojolearn_core_capi.mojo `_c_named`), and a GPU library's C entries compare it once per call to forward a
+#: CPU state's call to the CPU column's library (core/column_forward.mojo `column_forward_owned`). `member_state_at`
+#: itself does not compare it.
 comptime MEMBER_STATE_LIBRARY = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + MEMBER_ROUTE_MODE
 
 comptime _CHUNK = 256
@@ -83,9 +87,13 @@ struct MemberStateEntry(Copyable, Movable, Defaultable):
     # outputs (0, the core's; 1 for a 1-based language: Julia, R), set once by mojolearn_estimator_index_base and added
     # by the core where it writes an attribute, method output or RESULT field the schema marks "positions"
     var index_base: Int
+    # lane dev-cpu-audit (wave 6 decision 5, lane lock-core's design): the process lock's address, resolved once at
+    # mint (core/process_lock.mojo); every C call naming the state holds it unless its live mask carries GIL_FREE
+    var process_lock: Int
 
     def __init__(out self):
         self.index_base = 0
+        self.process_lock = 0
         self.generation = 0
         self.live = False
         self.family = -1
@@ -136,7 +144,7 @@ struct MemberStateTable(Defaultable, Movable):
 # V12 (lane wiring-core, 2026-12-08): the entry gained `index_base`; name and version move together
 # V13 (merges of 2026-12-09: lanes doors-device, doors-meta, runtime-decisions and their audits changed the record /
 # plan layouts the entry holds); name and version move together
-comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV15", 15]  # V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
+comptime _TABLE = SharedSlot[MemberStateTable, "MojolearnMemberStateTableV16", 16]  # V16: the entry gained `process_lock` (lane dev-cpu-audit, 2026-12-09); V15: the layout moved in the closing adapter pass (thin5 lanes; check_hand_numbers); V14: MemberPlan gained call_options, cw_given and the lent words (lane nested-meta, 2026-12-09)
 comptime MemberStatePtr = MutPointer[MemberStateEntry, MutUntrackedOrigin]
 
 
@@ -149,6 +157,7 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
     """Keep `plan`, the member's `state` word and its `record` in a free slot and return its C handle. Once per
     construction."""
     var table = _TABLE.get_or_create_ptr()
+    var plock = process_lock_at()  # once per construction, outside the table's lock (one named-slot fetch)
     var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
     shared_slot_lock(lock)
     try:
@@ -179,6 +188,7 @@ def member_state_mint(var plan: MemberPlan, state: Int, var record: MemberSchema
         entry[].free_pending = False
         entry[].held = List[Int]()
         entry[].index_base = 0  # lane wiring-core: positions count from 0 until the adapter says 1
+        entry[].process_lock = plock
         entry[].live = True
         return entry[].generation * _INDEX_SPAN + index + 1
     finally:
@@ -246,6 +256,27 @@ def member_state_find_held(handle: Int) raises -> MemberStatePtr:
     if address == 0:
         raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
     return MemberStatePtr(unsafe_from_address=address)
+
+
+def member_state_swap(a: Int, b: Int) raises:
+    """Lane dev-cpu-audit (set_params(device=...) / numeric_mode moving a state to another library of the process,
+    capi root `_set_params_moved`): exchange what live handles `a` and `b` HOLD (family, member state word, plan,
+    record, making library, the handles it holds) and keep what names each HANDLE (generation, liveness, its holders,
+    a deferred free, its index base, the process lock's address). After it, the caller's handle `a` is the state the
+    other library made and `b` holds the old one, which its caller frees. Once per such set_params, under the table's
+    lock."""
+    var ea = member_state_find(a)
+    var eb = member_state_find(b)
+    var table = _TABLE.get_or_create_ptr()
+    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](table[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    swap(ea[].family, eb[].family)
+    swap(ea[].state, eb[].state)
+    swap(ea[].plan, eb[].plan)
+    swap(ea[].record, eb[].record)
+    swap(ea[].library, eb[].library)
+    swap(ea[].held, eb[].held)
+    shared_slot_unlock(lock)
 
 
 def member_state_release(handle: Int):

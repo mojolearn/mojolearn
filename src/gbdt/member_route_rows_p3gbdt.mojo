@@ -38,7 +38,7 @@ Cost: a metadata operation (a handful of word writes, no call, no lookup); resol
 per public call where the C library re-plans, never per row. Serial by nature. SECOND BINARY: none of this holds state
 (the member's state store is gbdt/gbdt_member.mojo's own, one per image, as before).
 """
-from core.device_route import DeviceRoute
+from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
 from core.member_families import MEMBER_FAMILY_GBDT, MEMBER_FAMILY_COUNT
@@ -97,9 +97,12 @@ def p3gbdt_route_refusal(family: Int, kind: Int, device: Int, mode: Int, vendor:
         return refusal^
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         if kind == _KIND_HOST_MODEL:
-            return String("NotImplementedError: mojolearn core: HostGBDT is CPU inference for a saved model "
-                + "(bindings/mojolearn/_gbdt_host.py): it is made and predicts on the CPU column; load the CPU C "
-                + "library for it, or a GradientBoosting from the same file on this GPU column")
+            # HostGBDT is CPU inference for a saved model: it runs in the CPU column's library. Lane dev-cpu-audit
+            # (2026-12-09; decided item 8): the shared device='cpu' words, which carry MEMBER_ROUTE_CPU_FORWARD_MARK, so
+            # the GPU library's C entries forward the call (a construction AND a load of a HostGBDT model file) to the
+            # CPU column's library beside it, as the old package ran it on the host images beside a GPU set (was a
+            # NotImplementedError of its own: a load through a GPU library was refused)
+            return member_route_device_refusal(DEVICE_CPU)
     return String("")
 
 

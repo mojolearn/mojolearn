@@ -30,9 +30,21 @@ interface version and its schema hash are checked against this library's: a libr
 build is refused in words naming the file. A refusal is kept (the open is not retried per call) and names exactly
 which file is missing and where it was looked for. The handle is never closed (states and plans point into it).
 
+THE IDENTICAL LIBRARY BESIDE A FAST ONE (lane dev-cpu-audit, 2026-12-09; the same mechanism for a MODE request): the
+old package served `numeric_mode='identical'` on an estimator beside a fast default, from the identical set. A GPU
+column's FAST library (libmojolearn_core_<target>_fast) asked for `identical` (a construction, a load, a function
+whose kernels exist in identical only) forwards the C call the same way to its column's identical library
+`libmojolearn_core_<target>_identical` beside it (target COLUMN_FORWARD_IDENTICAL; the file is its own file's name
+with `_fast` changed to `_identical`; checked: device and vendor this library's, mode identical, the same C interface
+and schema). A state that library made carries its library word (COLUMN_FORWARD_IDENTICAL_LIBRARY), and every later
+call of it is forwarded there. `column_forward_owned` stays ONE compare for a state of this library
+(`library != MEMBER_STATE_LIBRARY` first).
+
 SECOND BINARY: this module is compiled into every C library (CPU and GPU columns, the single library and the front of a
-split build). Its one piece of state is the named slot `MojolearnColumnForwardV1`; only a GPU library writes it (the
-CPU library never opens itself), so two copies in one process agree.
+split build). Its one piece of state is the named slot `MojolearnColumnForwardV2`; only a GPU library writes it (the
+CPU library never opens anything), each target's part only by the libraries that forward to it, under the slot's
+lock, so two copies in one process agree (a fast and an identical GPU library of one column, both loaded, share it:
+the identical one never forwards to itself, and the CPU target's part is the same file for both).
 
 Cost: once per process (the open), once per forwarded entry per process (the symbol), one compare per call of a GPU
 library's state, nothing in a CPU library. Serial by nature: the open and the symbol lookups are metadata steps of
@@ -43,13 +55,25 @@ from std.ffi import OwnedDLHandle, c_int, external_call
 from std.sys.info import CompilationTarget
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.device_route import DEVICE_CPU, VENDOR_CPU
-from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, member_route_column_name
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE, member_route_column_name,
+)
 from core.member_schema_table import SCHEMA_HASH
 
 #: The library word (core/member_state_table.mojo MEMBER_STATE_LIBRARY) of the CPU column's library: device CPU,
 #: vendor CPU, identical (the host column is identical only).
 comptime COLUMN_FORWARD_CPU_LIBRARY = (DEVICE_CPU * 4 + VENDOR_CPU) * 2 + 1
-#: Room for the forwarded C entries (the C root numbers its forwarded entries 0 .. COLUMN_FORWARD_SLOTS - 1).
+#: The library word of THIS column's identical library (device and vendor this library's, mode identical): the
+#: forward target of a fast GPU library's `identical` requests (module note THE IDENTICAL LIBRARY BESIDE A FAST ONE).
+comptime COLUMN_FORWARD_IDENTICAL_LIBRARY = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + 1
+#: This library's own word (the formula of core/member_state_table.mojo MEMBER_STATE_LIBRARY, kept here so this module
+#: stays a leaf): a state with it is never forwarded.
+comptime _OWN_LIBRARY = (MEMBER_ROUTE_DEVICE * 4 + MEMBER_ROUTE_VENDOR) * 2 + MEMBER_ROUTE_MODE
+#: The forward targets: the CPU column's library, and (in a fast GPU library only) this column's identical library.
+comptime COLUMN_FORWARD_CPU = 0
+comptime COLUMN_FORWARD_IDENTICAL = 1
+comptime _TARGETS = 2
+#: Room for the forwarded C entries per target (the C root numbers its forwarded entries 0 .. COLUMN_FORWARD_SLOTS - 1).
 comptime COLUMN_FORWARD_SLOTS = 64
 
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
@@ -92,36 +116,58 @@ comptime _REFUSED = 2
 
 
 struct ColumnForward(Defaultable, Movable):
-    """The CPU column's library of this process, as a GPU library opened it: `state` _NOT_TRIED / _OPEN / _REFUSED
-    (written under `lock`, read with an acquire load), `entries` the forwarded C entries' addresses (0 until resolved),
-    `libraries` the dlopen handle (never closed), `refusal` the kept words of a refused open."""
+    """The forward targets of this process, as GPU libraries opened them (per target t, COLUMN_FORWARD_CPU /
+    COLUMN_FORWARD_IDENTICAL): `state[t]` _NOT_TRIED / _OPEN / _REFUSED (written under `lock`), `entries[t *
+    COLUMN_FORWARD_SLOTS + which]` the forwarded C entries' addresses (0 until resolved; read with an acquire load),
+    `opened[t]` the index of its dlopen handle in `libraries` (never closed; -1 none), `refusals[t]` the kept words
+    of a refused open."""
     var lock: List[Int64]
     var state: List[Int64]
     var entries: List[Int64]
     var libraries: List[OwnedDLHandle]
-    var refusal: String
+    var opened: List[Int]
+    var refusals: List[String]
 
     def __init__(out self):
         # side-effect free besides building the value (core/shared_slot.mojo, FIRST CREATION)
         self.lock = List[Int64](length=1, fill=Int64(0))
-        self.state = List[Int64](length=1, fill=Int64(_NOT_TRIED))
-        self.entries = List[Int64](length=COLUMN_FORWARD_SLOTS, fill=Int64(0))
+        self.state = List[Int64](length=_TARGETS, fill=Int64(_NOT_TRIED))
+        self.entries = List[Int64](length=_TARGETS * COLUMN_FORWARD_SLOTS, fill=Int64(0))
         self.libraries = List[OwnedDLHandle]()
-        self.refusal = String("")
+        self.opened = List[Int](length=_TARGETS, fill=-1)
+        self.refusals = List[String](length=_TARGETS, fill=String(""))
 
 
-comptime _SLOT = SharedSlot[ColumnForward, "MojolearnColumnForwardV1", 1]
+# V2 (lane dev-cpu-audit, 2026-12-09): a second target (this column's identical library beside a fast one); name and
+# version move together
+comptime _SLOT = SharedSlot[ColumnForward, "MojolearnColumnForwardV2", 2]
 comptime _ColumnPtr = UnsafePointer[ColumnForward, MutUntrackedOrigin]
 
 
 @always_inline
 def column_forward_owned(library: Int) -> Bool:
-    """Whether a state whose entry names `library` (its MEMBER_STATE_LIBRARY) is the CPU column's and this is a GPU
-    library: the call is then forwarded. One compare in a GPU library; False at compile time in the CPU library."""
+    """Whether a state whose entry names `library` (its MEMBER_STATE_LIBRARY) belongs to a library this GPU library
+    forwards to (the CPU column's, or, in a fast library, this column's identical one): the call is then forwarded.
+    ONE compare for a state of this library; False at compile time in the CPU library."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return False
     else:
-        return library == COLUMN_FORWARD_CPU_LIBRARY
+        if library == _OWN_LIBRARY:
+            return False
+        comptime if MEMBER_ROUTE_MODE == 0:
+            return library == COLUMN_FORWARD_CPU_LIBRARY or library == COLUMN_FORWARD_IDENTICAL_LIBRARY
+        else:
+            return library == COLUMN_FORWARD_CPU_LIBRARY
+
+
+@always_inline
+def column_forward_target(library: Int) -> Int:
+    """The forward target of a state `column_forward_owned` answered True for: COLUMN_FORWARD_IDENTICAL for this
+    column's identical library's state (a fast library only), else COLUMN_FORWARD_CPU. Forwarded calls only."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST and MEMBER_ROUTE_MODE == 0:
+        if library == COLUMN_FORWARD_IDENTICAL_LIBRARY:
+            return COLUMN_FORWARD_IDENTICAL
+    return COLUMN_FORWARD_CPU
 
 
 def _column_forward_anchor(word: Int) abi("C") -> Int:
@@ -144,8 +190,8 @@ def _c_text(address: Int) -> String:
     return text^
 
 
-def _own_directory() raises -> String:
-    """The directory this library was loaded from (dladdr of `_column_forward_anchor`)."""
+def _own_path() raises -> String:
+    """The file this library was loaded from (dladdr of `_column_forward_anchor`)."""
     var anchor: _AnchorCall = _column_forward_anchor
     var code = UnsafePointer(to=anchor).bitcast[Int]()[]
     _ = anchor
@@ -154,7 +200,10 @@ def _own_directory() raises -> String:
     if found == 0 or info[0] == 0:
         raise Error("RuntimeError: mojolearn core: device='cpu' runs in the CPU column's library beside this "
             + member_route_column_name() + " library, and this library's own file could not be located (dladdr)")
-    var path = _c_text(info[0])
+    return _c_text(info[0])
+
+
+def _directory_of(path: String) -> String:
     var slash = path.rfind("/")
     if slash < 0:
         return String(".")
@@ -168,15 +217,39 @@ def _cpu_file_name() -> String:
         return String("libmojolearn_core.so")
 
 
-def _open_library(path: String, directory: String) raises -> OwnedDLHandle:
-    """dlopen of the CPU column's library at `path`, RTLD_NOW | RTLD_LOCAL; a failure names the file and the
-    directory it was looked for in."""
+def _identical_file_name(own: String) raises -> String:
+    """This column's identical library's file name: this (fast) library's own file name with its mode word `_fast`
+    changed to `_identical` (libmojolearn_core_<target>_fast.<ext> -> libmojolearn_core_<target>_identical.<ext>)."""
+    var slash = own.rfind("/")
+    var name = String(own[byte=slash + 1:]) if slash >= 0 else own.copy()
+    var at = name.rfind("_fast")
+    if at < 0:
+        raise Error("RuntimeError: mojolearn core: numeric_mode='identical' runs in this column's identical library, "
+            + "and this fast library's file name (" + name + ") has no '_fast' word to name it by")
+    return String(name[byte=0:at]) + "_identical" + String(name[byte=at + 5:])
+
+
+def _what(target: Int) -> String:
+    """The request a target serves, for the refusal words."""
+    if target == COLUMN_FORWARD_IDENTICAL:
+        return String("numeric_mode='identical' runs in this column's identical library")
+    return String("device='cpu' runs in the CPU column's library")
+
+
+def _open_library(path: String, directory: String, target: Int) raises -> OwnedDLHandle:
+    """dlopen of a target library at `path`, RTLD_NOW | RTLD_LOCAL; a failure names the file and the directory it
+    was looked for in."""
     var flags = 2  # RTLD_NOW | RTLD_LOCAL (Linux RTLD_LOCAL is 0)
     comptime if CompilationTarget.is_macos():
         flags = 2 | 4
     try:
         return OwnedDLHandle(path, flags=flags)
     except problem:
+        if target == COLUMN_FORWARD_IDENTICAL:
+            raise Error("RuntimeError: mojolearn core: " + _what(target) + ", which this fast "
+                + member_route_column_name() + " library loads from its own directory: " + path + " could not be "
+                + "loaded (" + String(problem) + "). Install this column's identical library in " + directory
+                + " (the build's tools/ops/capi_build.sh with the identical mode), or leave numeric_mode=None")
         raise Error("RuntimeError: mojolearn core: device='cpu' runs in the CPU column's library " + _cpu_file_name()
             + ", which this " + member_route_column_name() + " library loads from its own directory: " + path
             + " could not be loaded (" + String(problem) + "). Install the CPU column's library " + _cpu_file_name()
@@ -199,56 +272,69 @@ def _call0(address: Int) -> Int:
     return callee()
 
 
-def _open(slot: _ColumnPtr, abi_version: Int) raises:
-    """Open and check the CPU column's library (module note OPENING). Under the slot's lock, once per process."""
-    var directory = _own_directory()
-    var path = directory + "/" + _cpu_file_name()
-    var library = _open_library(path, directory)
+def _open(slot: _ColumnPtr, abi_version: Int, target: Int) raises:
+    """Open and check a target's library (module note OPENING). Under the slot's lock, once per process per target.
+    Its handle is appended to `libraries` (never closed) and `opened[target]` names it."""
+    var own = _own_path()
+    var directory = _directory_of(own)
+    var path = directory + "/" + (_identical_file_name(own) if target == COLUMN_FORWARD_IDENTICAL else _cpu_file_name())
+    var library = _open_library(path, directory, target)
     var words = List[Int](length=3, fill=-1)
     _ = column_call3(_symbol(library, String("mojolearn_core_column"), path), Int(words.unsafe_ptr()),
                      Int(words.unsafe_ptr()) + 8, Int(words.unsafe_ptr()) + 16)
     var device = words[0]
     var vendor = words[1]
+    var mode = words[2]
     _ = words
-    if device != DEVICE_CPU or vendor != VENDOR_CPU:
-        raise Error("RuntimeError: mojolearn core: device='cpu' runs in the CPU column's library, and " + path
-            + " is not it (it reports device " + String(device) + ", vendor " + String(vendor) + "); install the CPU "
-            + "column's library built with this one there")
+    var right = device == DEVICE_CPU and vendor == VENDOR_CPU
+    if target == COLUMN_FORWARD_IDENTICAL:
+        right = device == MEMBER_ROUTE_DEVICE and vendor == MEMBER_ROUTE_VENDOR and mode == 1
+    if not right:
+        raise Error("RuntimeError: mojolearn core: " + _what(target) + ", and " + path + " is not it (it reports "
+            + "device " + String(device) + ", vendor " + String(vendor) + ", mode " + String(mode) + "); install the "
+            + "library built with this one there")
     var abi = _call0(_symbol(library, String("mojolearn_core_abi_version"), path))
     var schema = _call0(_symbol(library, String("mojolearn_core_schema_hash"), path))
     if abi != abi_version or schema != SCHEMA_HASH:
-        raise Error("RuntimeError: mojolearn core: device='cpu' runs in the CPU column's library, and " + path
+        raise Error("RuntimeError: mojolearn core: " + _what(target) + ", and " + path
             + " was built from another version of Mojolearn (C interface " + String(abi) + ", schema " + String(schema)
             + "; this " + member_route_column_name() + " library: " + String(abi_version) + ", " + String(SCHEMA_HASH)
-            + "); install the CPU column's library built with this one there")
+            + "); install the library built with this one there")
+    slot[].opened[target] = len(slot[].libraries)
     slot[].libraries.append(library^)
 
 
-def _ensure_open(slot: _ColumnPtr, abi_version: Int) raises:
-    """The CPU column's library open (under the slot's lock, held by the caller), or its kept refusal raised."""
-    var state = Int(slot[].state[0])
+def _ensure_open(slot: _ColumnPtr, abi_version: Int, target: Int) raises:
+    """A target's library open (under the slot's lock, held by the caller), or its kept refusal raised."""
+    var state = Int(slot[].state[target])
     if state == _OPEN:
         return
     if state == _REFUSED:
-        raise Error(slot[].refusal)
+        raise Error(slot[].refusals[target])
     try:
-        _open(slot, abi_version)
-        slot[].state[0] = Int64(_OPEN)
+        _open(slot, abi_version, target)
+        slot[].state[target] = Int64(_OPEN)
     except problem:
-        slot[].refusal = String(problem)
-        slot[].state[0] = Int64(_REFUSED)
+        slot[].refusals[target] = String(problem)
+        slot[].state[target] = Int64(_REFUSED)
         raise problem^
 
 
-def column_forward_entry(which: Int, name: StaticString, abi_version: Int) raises -> Int:
-    """The address of the CPU column's library's C entry `name` (forwarded entry number `which`, 0 ..
-    COLUMN_FORWARD_SLOTS - 1, the C root's): the library opened at the first forwarded call of the process, the
-    symbol at the first call of that entry (under the slot's lock); afterwards one acquire load. Refused in words when
-    the library is not beside this one, or is of another column or build (module note OPENING)."""
-    if which < 0 or which >= COLUMN_FORWARD_SLOTS:
-        raise Error("RuntimeError: mojolearn core: no forwarded entry " + String(which))
+def column_forward_entry(which: Int, name: StaticString, abi_version: Int,
+                         target: Int = COLUMN_FORWARD_CPU) raises -> Int:
+    """The address of a target library's C entry `name` (forwarded entry number `which`, 0 .. COLUMN_FORWARD_SLOTS
+    - 1, the C root's; `target` COLUMN_FORWARD_CPU or, in a fast GPU library, COLUMN_FORWARD_IDENTICAL): the library
+    opened at the first forwarded call of the process, the symbol at the first call of that entry (under the slot's
+    lock); afterwards one acquire load. Refused in words when the library is not beside this one, or is of another
+    column, mode or build (module note OPENING)."""
+    if which < 0 or which >= COLUMN_FORWARD_SLOTS or target < 0 or target >= _TARGETS:
+        raise Error("RuntimeError: mojolearn core: no forwarded entry " + String(which) + " of target "
+            + String(target))
+    comptime if MEMBER_ROUTE_MODE != 0:
+        if target == COLUMN_FORWARD_IDENTICAL:
+            raise Error("RuntimeError: mojolearn core: only a fast library forwards to its column's identical library")
     var slot = _SLOT.get_or_create_ptr()
-    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()) + which
+    var word = rebind[_WordPtr](slot[].entries.unsafe_ptr()) + (target * COLUMN_FORWARD_SLOTS + which)
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address != 0:
         return address
@@ -257,8 +343,8 @@ def column_forward_entry(which: Int, name: StaticString, abi_version: Int) raise
     try:
         address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
         if address == 0:
-            _ensure_open(slot, abi_version)
-            address = _symbol(slot[].libraries[0], String(name), String("the CPU column's library"))
+            _ensure_open(slot, abi_version, target)
+            address = _symbol(slot[].libraries[slot[].opened[target]], String(name), _what(target))
             Atomic.store[ordering=Ordering.RELEASE](word, Int64(address))
     finally:
         shared_slot_unlock(lock)
@@ -275,7 +361,24 @@ def column_forward_available(abi_version: Int) -> Bool:
     shared_slot_lock(lock)
     var ok = True
     try:
-        _ensure_open(slot, abi_version)
+        _ensure_open(slot, abi_version, COLUMN_FORWARD_CPU)
+    except:
+        ok = False
+    shared_slot_unlock(lock)
+    return ok
+
+
+def column_forward_identical_available(abi_version: Int) -> Bool:
+    """Whether this column's identical library is beside this FAST GPU library and opens (the modes a library serves:
+    `identical` too, forwarded). False in the CPU library and in an identical library. Once per question."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST or MEMBER_ROUTE_MODE != 0:
+        return False
+    var slot = _SLOT.get_or_create_ptr()
+    var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
+    shared_slot_lock(lock)
+    var ok = True
+    try:
+        _ensure_open(slot, abi_version, COLUMN_FORWARD_IDENTICAL)
     except:
         ok = False
     shared_slot_unlock(lock)

@@ -737,9 +737,15 @@ def _device_check(slot: _Slot, call: _Call, method: String, word: Float64) raise
     var side = DEVICE_GPU if call[].route.device == DEVICE_GPU else DEVICE_CPU
     if asked == side:
         return
-    if asked == DEVICE_GPU:
-        device_gpu_absent()
     var explicit = len(slot[].options) > 10 and slot[].options[10] != 0.0
+    if asked == DEVICE_GPU:
+        # lane dev-cpu-audit (2026-12-09): a state constructed with an explicit device='cpu' is a CPU state on a GPU
+        # installation too (a GPU library forwards its calls here, core/column_forward.mojo): 'gpu' asked of it is the
+        # constructor's conflict (`function_device_member`'s words), never "this installation is CPU only". A state
+        # whose constructor said None runs here only on a CPU-only installation: the absent-GPU words
+        if explicit:
+            _ = function_device_member(asked, side, method, _EST)
+        device_gpu_absent()
     if explicit:
         _ = function_device_member(asked, side, method, _EST)
     function_device_fitted(FunctionDevice(DEVICE_CPU, True), DEVICE_INSTALL, method, _EST)
