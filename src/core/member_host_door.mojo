@@ -1287,6 +1287,10 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     leaves `kept` empty: the member was not refitted, the record keeps what it had, except a first partial_fit's
     classes, kept as soon as they are encoded (Python's classes_; AUDIT M-NB). `classes_given`: partial_fit's
     `classes=` taken out of the keywords by `member_host_partial_fit` (core/member_partial_classes.mojo; empty: none)."""
+    if sparse_given(call.y) or sparse_given(call.weights):
+        # lane thin7-core (thin6-g3 T1; was lean.c `ml_inputs_sparse`'s local refusal): a sparse matrix is taken as X
+        # only; a sparse y or sample_weight refused in the core's words for every language. Two bit tests per fit
+        raise Error("ValueError: y and sample_weight are dense arrays (a sparse matrix is taken as X)")
     var partial = operation == MEMBER_OP_PARTIAL_FIT
     var keywords = len(fit_keys) > 0
     var named = record.index

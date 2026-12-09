@@ -70,6 +70,16 @@ def schema_attribute_find(e: SchemaEstimator, name: String) -> Int:
     return -1
 
 
+def schema_attribute_index(e: SchemaEstimator, name: String) raises -> Int:
+    """The index of attribute `name` of `e`, or THE core's one refusal of an unknown attribute in Python's words (lane
+    thin7-core, thin6-g3 T11: the C root's `_attribute_index` and the Mojo API's three copies of the text call this).
+    Once per attribute read."""
+    var which = schema_attribute_find(e, name)
+    if which < 0:
+        raise Error("AttributeError: '" + e.name + "' object has no attribute '" + name + "'")
+    return which
+
+
 struct SchemaAttributeRead(Copyable, Movable):
     """Where an attribute is: `rows` x `cols` elements of `dtype`; `held` True: the one int64 `value` (a
     fitted-shape entry); else row i at `data + (i * stride) * element size` (a view of the state's words, valid
