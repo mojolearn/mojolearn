@@ -222,5 +222,6 @@ import Mojolearn.Generated.Functions.Part03
 import Mojolearn.Generated.Functions.Part04
 import Mojolearn.Generated.Functions.Part05
 import Mojolearn.Generated.Functions.Part06
+import Mojolearn.Generated.Functions.Part07
 import Mojolearn.Generated.Constructors
 import Mojolearn.Generated.Verify

@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 11187059676762188,
+  "schema_hash": 313081349440904935,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -48400,6 +48400,76 @@
       "owes_case": true,
       "refusal": null,
       "unknown_keyword": "TypeError: cite() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": true
+    },
+    {
+      "function": "resident_open",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "min_words",
+        "kind": "str",
+        "value": "x",
+        "text": "TypeError: 'str' object cannot be interpreted as an integer"
+      },
+      "unknown_keyword": "TypeError: resident_open() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "resident_close",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "scope",
+        "kind": "str",
+        "value": "x",
+        "text": "TypeError: 'str' object cannot be interpreted as an integer"
+      },
+      "unknown_keyword": "TypeError: resident_close() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "resident_stats",
+      "verify_none": "Its answer counts device uploads, which differ between the CPU library (none) and a GPU library by design; the scope's effect on results is verified by the identity.resident-scope lanes.",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "scope",
+        "kind": "str",
+        "value": "bogus",
+        "stage": "construct",
+        "text": "TypeError: 'str' object cannot be interpreted as an integer"
+      },
+      "unknown_keyword": "TypeError: resident_stats() got an unexpected keyword argument 'bogus'",
+      "data_outputs": [
+        "value"
+      ],
+      "twice": false
+    },
+    {
+      "function": "array_reduce",
+      "source": null,
+      "cases": [],
+      "owes_case": true,
+      "refusal": {
+        "param": "what",
+        "kind": "str",
+        "value": "mean",
+        "text": "ValueError: array_reduce(): what must be one of ('min', 'max', 'sum', 'argmax'), got 'mean'"
+      },
+      "unknown_keyword": "TypeError: array_reduce() got an unexpected keyword argument 'bogus'",
       "data_outputs": [
         "value"
       ],

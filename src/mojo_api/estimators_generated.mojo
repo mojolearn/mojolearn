@@ -924,7 +924,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 11187059676762188
+comptime MOJO_API_SCHEMA_HASH = 313081349440904935
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -35962,6 +35962,19 @@ struct Session(Movable):
         var flags_ = List[Bool]()
         flags_.append(True)
         return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
+
+    def upload(mut self, mut words_: List[Int64], a: MemberMatrix, *, x: Optional[Int] = None) raises -> NamedOutputs:
+        """`upload` (the Python method upload): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        arrays_.append(a)
+        if x:
+            keys.append(String("x"))
+            values.append(named_int(x.value()))
+        var flags_ = List[Bool]()
+        flags_.append(True)
+        return self.member.call_admit(MEMBER_OP_PREDICT, 149, keys, values, arrays_, flags_, words_)
 
     def ids(mut self, mut words_: List[Int64], x: MemberMatrix) raises -> NamedOutputs:
         """`ids` (the Python method ids): a typed core admission. Outputs: result (tensor); output k's word (a tensor id, an int) is words_[k]."""

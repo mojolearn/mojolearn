@@ -4,7 +4,7 @@
 # row-major, refusal texts; doubles as hexadecimal constants, read back to the same bits);
 # test-function-conformance.R replays them.
 function_conformance <- list(
-  schema_hash = "11187059676762188",
+  schema_hash = "313081349440904935",
   functions = list(
     list(path = "refine", skip = NULL, unknown_keyword = "TypeError: refine() got an unexpected keyword argument 'bogus'", refusal = list(param = "metric", value = "inner_product", text = "mojolearn refine: metric must be 'sqeuclidean' or 'euclidean' (inner product is not implemented), got 'inner_product'"),
          required_arrays = 3L, owes_case = FALSE, twice = TRUE,
@@ -4954,6 +4954,22 @@ function_conformance <- list(
 )),
     list(path = "cite", skip = NULL, unknown_keyword = "TypeError: cite() got an unexpected keyword argument 'bogus'", refusal = NULL,
          required_arrays = 0L, owes_case = TRUE, twice = TRUE,
+         cases = list(
+)),
+    list(path = "resident_open", skip = NULL, unknown_keyword = "TypeError: resident_open() got an unexpected keyword argument 'bogus'", refusal = list(param = "min_words", value = "x", text = "TypeError: 'str' object cannot be interpreted as an integer"),
+         required_arrays = 0L, owes_case = TRUE, twice = FALSE,
+         cases = list(
+)),
+    list(path = "resident_close", skip = NULL, unknown_keyword = "TypeError: resident_close() got an unexpected keyword argument 'bogus'", refusal = list(param = "scope", value = "x", text = "TypeError: 'str' object cannot be interpreted as an integer"),
+         required_arrays = 0L, owes_case = TRUE, twice = FALSE,
+         cases = list(
+)),
+    list(path = "resident_stats", skip = NULL, unknown_keyword = "TypeError: resident_stats() got an unexpected keyword argument 'bogus'", refusal = list(param = "scope", value = "bogus", text = "TypeError: 'str' object cannot be interpreted as an integer"),
+         required_arrays = 0L, owes_case = TRUE, twice = FALSE,
+         cases = list(
+)),
+    list(path = "array_reduce", skip = NULL, unknown_keyword = "TypeError: array_reduce() got an unexpected keyword argument 'bogus'", refusal = list(param = "what", value = "mean", text = "ValueError: array_reduce(): what must be one of ('min', 'max', 'sum', 'argmax'), got 'mean'"),
+         required_arrays = 1L, owes_case = TRUE, twice = TRUE,
          cases = list(
 )),
     list(path = "models.safetensors.widen_f16", skip = NULL, unknown_keyword = "TypeError: widen_f16() got an unexpected keyword argument 'bogus'", refusal = list(param = "device", value = "tpu", text = "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"),

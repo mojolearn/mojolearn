@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 11187059676762188LL;
+inline constexpr std::int64_t schema_hash = 313081349440904935LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -28763,6 +28763,14 @@ public:
         static const detail::Method method_ = detail::method_of(python_class, "tensor");
         std::vector<Input> arrays_;
         arrays_.push_back(x);
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
+    }
+
+    /// upload: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: result (tensor).
+    std::int64_t upload(const Input &a, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "upload");
+        std::vector<Input> arrays_;
+        arrays_.push_back(a);
         return call_admit(method_, arrays_, std::vector<std::string>(), {"tensor"}, keywords).words[0];
     }
 

@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_METRICSFN_LANE_COUNT = 191
+comptime VERIFY_METRICSFN_LANE_COUNT = 193
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -1925,6 +1925,34 @@ def _lane_190() raises -> VerifyLane:
     return lane^
 
 
+def _lane_191() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.resident-scope.metric-regression"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("metrics.r2_score")
+    lane.same_as = String("identity.x-metrics-regression")
+    lane.resident = True
+    lane.keys.append(String("multioutput"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("variance_weighted")))
+    lane.keys.append(String("force_finite"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
+    lane.arrays.append(VerifyArray(String("y_true"), 1, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("000000000000f03f000000000000d03f0000000000000440000000000000e03f000000000000e03f000000000000e83f0000000000000840000000000000d03f0000000000000040000000000000f03f0000000000001240000000000000e03f"))))
+    lane.arrays.append(VerifyArray(String("y_pred"), 1, _shape([Int64(6), Int64(2)]), verify_hex_bytes(String("000000000000f43f000000000000e03f0000000000000040000000000000e03f000000000000e83f000000000000e03f0000000000000640000000000000d03f0000000000000440000000000000e83f0000000000001040000000000000e83f"))))
+    lane.arrays.append(VerifyArray(String("sample_weight"), 1, _shape([Int64(6)]), verify_hex_bytes(String("0000000000000000000000000000f83f0000000000000240000000000000e83f000000000000f03f0000000000000440"))))
+    return lane^
+
+
+def _lane_192() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.resident-scope.metric-classification"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("metrics.cohen_kappa_score")
+    lane.same_as = String("identity.x-metrics-classification")
+    lane.resident = True
+    lane.keys.append(String("weights"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("quadratic")))
+    lane.arrays.append(VerifyArray(String("y1"), 3, _shape([Int64(10)]), verify_hex_bytes(String("0000000000000000010000000000000002000000000000000300000000000000000000000000000001000000000000000200000000000000030000000000000001000000000000000200000000000000"))))
+    lane.arrays.append(VerifyArray(String("y2"), 3, _shape([Int64(10)]), verify_hex_bytes(String("0000000000000000010000000000000003000000000000000300000000000000010000000000000001000000000000000200000000000000000000000000000001000000000000000300000000000000"))))
+    lane.arrays.append(VerifyArray(String("sample_weight"), 1, _shape([Int64(10)]), verify_hex_bytes(String("0000000000000000000000000000f83f0000000000000240000000000000e83f000000000000f03f0000000000000440000000000000e03f000000000000f43f0000000000000840000000000000d03f"))))
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -2316,6 +2344,14 @@ def _lanes_2(at: Int) raises -> VerifyLane:
         return _lane_189()
     if at == 190:
         return _lane_190()
+    if at == 191:
+        return _lane_191()
+    raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the metricsfn table")
+
+
+def _lanes_3(at: Int) raises -> VerifyLane:
+    if at == 192:
+        return _lane_192()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the metricsfn table")
 
 
@@ -2325,9 +2361,11 @@ def verify_metricsfn_lane(at: Int) raises -> VerifyLane:
         return _lanes_0(at)
     if at >= 0 and at < 128:
         return _lanes_1(at)
-    if at >= 0 and at < 191:
+    if at >= 0 and at < 192:
         return _lanes_2(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 191 lanes of the metricsfn table")
+    if at >= 0 and at < 193:
+        return _lanes_3(at)
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 193 lanes of the metricsfn table")
 
 
 def verify_metricsfn_answer(aa: Int, na: Int) raises:

@@ -1003,6 +1003,14 @@ comptime FN_CHECK_VERDICT = "check_verdict"
 comptime FN_MODE_POLICY_MASK = "mode_policy_mask"
 #: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 comptime FN_CITE = "cite"
+#: Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.
+comptime FN_RESIDENT_OPEN = "resident_open"
+#: Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused.
+comptime FN_RESIDENT_CLOSE = "resident_close"
+#: What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope.
+comptime FN_RESIDENT_STATS = "resident_stats"
+#: A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.
+comptime FN_ARRAY_REDUCE = "array_reduce"
 #: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
 comptime FN_MODELS_SAFETENSORS_WIDEN_F16 = "models.safetensors.widen_f16"
 #: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).

@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_SERIES_LANE_COUNT = 362
+comptime VERIFY_SERIES_LANE_COUNT = 368
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -4501,6 +4501,61 @@ def _lane_361() raises -> VerifyLane:
     return lane^
 
 
+def _lane_362() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-reduce.sum-f32"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_reduce")
+    lane.keys.append(String("what"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sum")))
+    lane.arrays.append(VerifyArray(String("a"), 0, _shape([Int64(2), Int64(4)]), verify_hex_bytes(String("cdcccc3d000020c0000050406f12833a0000e040000040bf000000409a99993e"))))
+    return lane^
+
+
+def _lane_363() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-reduce.sum-i64"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_reduce")
+    lane.keys.append(String("what"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("sum")))
+    lane.arrays.append(VerifyArray(String("a"), 3, _shape([Int64(4)]), verify_hex_bytes(String("000084e2506ce67c000084e2506ce67cfbffffffffffffff0c00000000000000"))))
+    return lane^
+
+
+def _lane_364() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-reduce.max-f64"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_reduce")
+    lane.keys.append(String("what"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("max")))
+    lane.arrays.append(VerifyArray(String("a"), 1, _shape([Int64(6)]), verify_hex_bytes(String("000000000000f8bf00000000000011400000000000000000000000000000114000000000000000800000000000000840"))))
+    return lane^
+
+
+def _lane_365() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-reduce.argmax-i32"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_reduce")
+    lane.keys.append(String("what"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("argmax")))
+    lane.arrays.append(VerifyArray(String("a"), 2, _shape([Int64(2), Int64(3)]), verify_hex_bytes(String("0300000009000000feffffff090000000000000001000000"))))
+    return lane^
+
+
+def _lane_366() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-reduce.min-u8"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_reduce")
+    lane.keys.append(String("what"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("min")))
+    lane.arrays.append(VerifyArray(String("a"), 4, _shape([Int64(5)]), verify_hex_bytes(String("c811ff035a"))))
+    return lane^
+
+
+def _lane_367() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.array-reduce.what-refused"), VERIFY_KIND_FUNCTION, String(""), False)
+    lane.function_path = String("array_reduce")
+    lane.expect_refusal = String("what must be one of")
+    lane.keys.append(String("what"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("mean")))
+    lane.arrays.append(VerifyArray(String("a"), 0, _shape([Int64(3)]), verify_hex_bytes(String("0000803f0000004000004040"))))
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -5246,6 +5301,18 @@ def _lanes_5(at: Int) raises -> VerifyLane:
         return _lane_360()
     if at == 361:
         return _lane_361()
+    if at == 362:
+        return _lane_362()
+    if at == 363:
+        return _lane_363()
+    if at == 364:
+        return _lane_364()
+    if at == 365:
+        return _lane_365()
+    if at == 366:
+        return _lane_366()
+    if at == 367:
+        return _lane_367()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the series table")
 
 
@@ -5261,9 +5328,9 @@ def verify_series_lane(at: Int) raises -> VerifyLane:
         return _lanes_3(at)
     if at >= 0 and at < 320:
         return _lanes_4(at)
-    if at >= 0 and at < 362:
+    if at >= 0 and at < 368:
         return _lanes_5(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 362 lanes of the series table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 368 lanes of the series table")
 
 
 def verify_series_answer(aa: Int, na: Int) raises:

@@ -132,7 +132,7 @@ pub struct FunctionCase {
     pub cases: &'static [FnCase],
 }
 
-pub const SCHEMA_HASH: i64 = 11187059676762188;
+pub const SCHEMA_HASH: i64 = 313081349440904935;
 
 pub static FIXTURES: &[Fixture] = &[
     Fixture {
@@ -9835,6 +9835,46 @@ pub static FUNCTION_CASES: &[FunctionCase] = &[
         required_arrays: 0,
         owes_case: true,
         refusal: None,
+        twice: true,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "resident_open",
+        skip: None,
+        unknown_keyword: "TypeError: resident_open() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: Some(Refusal { param: "min_words", value: CaseValue::Str("x"), stage: "", text: "TypeError: 'str' object cannot be interpreted as an integer" }),
+        twice: false,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "resident_close",
+        skip: None,
+        unknown_keyword: "TypeError: resident_close() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: Some(Refusal { param: "scope", value: CaseValue::Str("x"), stage: "", text: "TypeError: 'str' object cannot be interpreted as an integer" }),
+        twice: false,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "resident_stats",
+        skip: None,
+        unknown_keyword: "TypeError: resident_stats() got an unexpected keyword argument 'bogus'",
+        required_arrays: 0,
+        owes_case: true,
+        refusal: Some(Refusal { param: "scope", value: CaseValue::Str("bogus"), stage: "construct", text: "TypeError: 'str' object cannot be interpreted as an integer" }),
+        twice: false,
+        cases: &[],
+    },
+    FunctionCase {
+        path: "array_reduce",
+        skip: None,
+        unknown_keyword: "TypeError: array_reduce() got an unexpected keyword argument 'bogus'",
+        required_arrays: 1,
+        owes_case: true,
+        refusal: Some(Refusal { param: "what", value: CaseValue::Str("mean"), stage: "", text: "ValueError: array_reduce(): what must be one of ('min', 'max', 'sum', 'argmax'), got 'mean'" }),
         twice: true,
         cases: &[],
     },

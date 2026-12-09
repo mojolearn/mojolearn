@@ -210,7 +210,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 11187059676762188;
+pub const SCHEMA_HASH: i64 = 313081349440904935;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -65611,6 +65611,7 @@ static M_SESSION__EXECUTION_PROFILE_END: MethodCell = MethodCell::new(c"Session"
 static M_SESSION__PROFILE_RESET: MethodCell = MethodCell::new(c"Session", c"profile_reset");
 static M_SESSION__PROFILE_REPORT: MethodCell = MethodCell::new(c"Session", c"profile_report");
 static M_SESSION__TENSOR: MethodCell = MethodCell::new(c"Session", c"tensor");
+static M_SESSION__UPLOAD: MethodCell = MethodCell::new(c"Session", c"upload");
 static M_SESSION__IDS: MethodCell = MethodCell::new(c"Session", c"ids");
 static M_SESSION__STATE: MethodCell = MethodCell::new(c"Session", c"state");
 static M_SESSION__SHAPE: MethodCell = MethodCell::new(c"Session", c"shape");
@@ -65922,6 +65923,14 @@ impl Session {
     pub fn tensor(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<i64> {
         let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
         self.inner.call_admit(M_SESSION__TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// `upload` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn upload(&self, a: ArrayRef<'_>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(a)];
+        self.inner.call_admit(M_SESSION__UPLOAD.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
     }
 
     /// `ids` of the Python class: a typed core admission (its values checked by the core, in Python's

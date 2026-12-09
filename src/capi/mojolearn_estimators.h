@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 11187059676762188LL
+#define MOJOLEARN_SCHEMA_HASH 313081349440904935LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -8202,6 +8202,7 @@
  *   profile_reset      MOJOLEARN_OP_PREDICT query 7 admit () -> ()
  *   profile_report     MOJOLEARN_OP_PREDICT query 8 admit () -> (report TEXT)
  *   tensor             MOJOLEARN_OP_PREDICT query 21 admit (x[], *, requires_grad=false) -> (result tensor)
+ *   upload             MOJOLEARN_OP_PREDICT query 149 admit (a[], *, x=null) -> (result tensor)
  *   ids                MOJOLEARN_OP_PREDICT query 22 admit (x[]) -> (result tensor)
  *   state              MOJOLEARN_OP_PREDICT query 133 admit (x[], *, ids=false) -> (result tensor)
  *   shape              MOJOLEARN_OP_PREDICT query 23 admit (, *, h=null) -> (shape I64)

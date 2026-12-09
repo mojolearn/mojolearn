@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 11187059676762188,
+  "schema_hash": 313081349440904935,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -241346,6 +241346,812 @@
       }
     },
     {
+      "name": "identity.resident-scope.kmeans.plain",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "KMeans",
+            "construct": [
+              {
+                "param": "n_clusters",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "init",
+                "kind": "array",
+                "value": [
+                  [
+                    0.0,
+                    0.25,
+                    -0.25
+                  ],
+                  [
+                    10.0,
+                    10.25,
+                    9.75
+                  ]
+                ],
+                "cols": 3
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "max_iter",
+            "values": [
+              {
+                "param": "max_iter",
+                "kind": "int",
+                "value": 20
+              },
+              {
+                "param": "max_iter",
+                "kind": "int",
+                "value": 50
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.resident-scope.kmeans",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "KMeans",
+            "construct": [
+              {
+                "param": "n_clusters",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "init",
+                "kind": "array",
+                "value": [
+                  [
+                    0.0,
+                    0.25,
+                    -0.25
+                  ],
+                  [
+                    10.0,
+                    10.25,
+                    9.75
+                  ]
+                ],
+                "cols": 3
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "max_iter",
+            "values": [
+              {
+                "param": "max_iter",
+                "kind": "int",
+                "value": 20
+              },
+              {
+                "param": "max_iter",
+                "kind": "int",
+                "value": 50
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        },
+        "resident": true,
+        "same_as": "identity.resident-scope.kmeans.plain"
+      }
+    },
+    {
+      "name": "identity.resident-scope.kneighbors.plain",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "KNeighborsClassifier",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "n_neighbors",
+            "values": [
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 5
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.resident-scope.kneighbors",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "KNeighborsClassifier",
+            "construct": [],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "n_neighbors",
+            "values": [
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "n_neighbors",
+                "kind": "int",
+                "value": 5
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        },
+        "resident": true,
+        "same_as": "identity.resident-scope.kneighbors.plain"
+      }
+    },
+    {
+      "name": "identity.resident-scope.forest.plain",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 7
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "max_depth",
+            "values": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 4
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.resident-scope.forest",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 7
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "max_depth",
+            "values": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 4
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        },
+        "resident": true,
+        "same_as": "identity.resident-scope.forest.plain"
+      }
+    },
+    {
+      "name": "identity.resident-scope.search",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "scoring",
+            "kind": "str",
+            "value": "r2"
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "cv",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "GradientBoostingRegressor",
+            "construct": [
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "KFold",
+            "construct": [
+              {
+                "param": "n_splits",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "shuffle",
+                "kind": "bool",
+                "value": true
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 17
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "max_depth",
+            "values": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 4
+              }
+            ]
+          },
+          {
+            "dict": 0,
+            "key": "n_estimators",
+            "values": [
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 3
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        },
+        "resident": true,
+        "same_as": "identity.x-metrics-search"
+      }
+    },
+    {
+      "name": "identity.resident-scope.stacking",
+      "verify": {
+        "estimator": "StackingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "passthrough",
+            "kind": "bool",
+            "value": true
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "dt",
+              "rf"
+            ]
+          },
+          {
+            "param": "final_estimator",
+            "list": false,
+            "makes": [
+              2
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        },
+        "resident": true,
+        "same_as": "identity.trees-stacking-clf"
+      }
+    },
+    {
+      "name": "identity.session.upload-in-place",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "upload",
+            "tamper": true,
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              }
+            ],
+            "arrays": [
+              {
+                "key": "a",
+                "dtype": "F64",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  1.0,
+                  -2.0,
+                  3.5,
+                  4.0,
+                  0.25,
+                  -6.0
+                ]
+              }
+            ]
+          },
+          {
+            "method": "numpy",
+            "values": [
+              {
+                "key": "h",
+                "ref": "$x"
+              }
+            ],
+            "digest": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "identity.session.upload-in-place.shape-refused",
+      "verify": {
+        "estimator": "Session",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "record",
+            "kind": "bool",
+            "value": false
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "calls": [
+          {
+            "method": "tensor",
+            "arrays": [
+              {
+                "key": "x",
+                "dtype": "F32",
+                "shape": [
+                  2,
+                  3
+                ],
+                "data": [
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "as": "$x"
+          },
+          {
+            "method": "upload",
+            "tamper": true,
+            "values": [
+              {
+                "key": "x",
+                "ref": "$x"
+              }
+            ],
+            "arrays": [
+              {
+                "key": "a",
+                "dtype": "F32",
+                "shape": [
+                  3,
+                  2
+                ],
+                "data": [
+                  1.0,
+                  2.0,
+                  3.0,
+                  4.0,
+                  5.0,
+                  6.0
+                ]
+              }
+            ],
+            "digest": true
+          }
+        ],
+        "expect_refusal": "uploaded array shape does not match the device tensor"
+      }
+    },
+    {
       "name": "identity.gemm-bf16",
       "function": "linalg.matmul_bf16",
       "values": [
@@ -283114,6 +283920,323 @@
         ]
       },
       "expect_refusal": ""
+    },
+    {
+      "name": "identity.resident-scope.metric-regression",
+      "function": "metrics.r2_score",
+      "values": [
+        {
+          "key": "multioutput",
+          "kind": "str",
+          "text": "variance_weighted"
+        },
+        {
+          "key": "force_finite",
+          "kind": "bool",
+          "number": 0.0
+        }
+      ],
+      "arrays": [
+        {
+          "key": "y_true",
+          "dtype": "F64",
+          "rows": 6,
+          "cols": 2,
+          "data": [
+            1.0,
+            0.25,
+            2.5,
+            0.5,
+            0.5,
+            0.75,
+            3.0,
+            0.25,
+            2.0,
+            1.0,
+            4.5,
+            0.5
+          ]
+        },
+        {
+          "key": "y_pred",
+          "dtype": "F64",
+          "rows": 6,
+          "cols": 2,
+          "data": [
+            1.25,
+            0.5,
+            2.0,
+            0.5,
+            0.75,
+            0.5,
+            2.75,
+            0.25,
+            2.5,
+            0.75,
+            4.0,
+            0.75
+          ]
+        },
+        {
+          "key": "sample_weight",
+          "dtype": "F64",
+          "rows": 6,
+          "cols": 0,
+          "data": [
+            0.0,
+            1.5,
+            2.25,
+            0.75,
+            1.0,
+            2.5
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": "",
+      "same_as": "identity.x-metrics-regression",
+      "resident": true
+    },
+    {
+      "name": "identity.resident-scope.metric-classification",
+      "function": "metrics.cohen_kappa_score",
+      "values": [
+        {
+          "key": "weights",
+          "kind": "str",
+          "text": "quadratic"
+        }
+      ],
+      "arrays": [
+        {
+          "key": "y1",
+          "dtype": "I64",
+          "rows": 10,
+          "cols": 0,
+          "data": [
+            0,
+            1,
+            2,
+            3,
+            0,
+            1,
+            2,
+            3,
+            1,
+            2
+          ]
+        },
+        {
+          "key": "y2",
+          "dtype": "I64",
+          "rows": 10,
+          "cols": 0,
+          "data": [
+            0,
+            1,
+            3,
+            3,
+            1,
+            1,
+            2,
+            0,
+            1,
+            3
+          ]
+        },
+        {
+          "key": "sample_weight",
+          "dtype": "F64",
+          "rows": 10,
+          "cols": 0,
+          "data": [
+            0.0,
+            1.5,
+            2.25,
+            0.75,
+            1.0,
+            2.5,
+            0.5,
+            1.25,
+            3.0,
+            0.25
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": "",
+      "same_as": "identity.x-metrics-classification",
+      "resident": true
+    },
+    {
+      "name": "identity.array-reduce.sum-f32",
+      "function": "array_reduce",
+      "values": [
+        {
+          "key": "what",
+          "kind": "str",
+          "text": "sum"
+        }
+      ],
+      "arrays": [
+        {
+          "key": "a",
+          "dtype": "F32",
+          "rows": 2,
+          "cols": 4,
+          "data": [
+            0.1,
+            -2.5,
+            3.25,
+            0.001,
+            7.0,
+            -0.75,
+            2.0,
+            0.3
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": ""
+    },
+    {
+      "name": "identity.array-reduce.sum-i64",
+      "function": "array_reduce",
+      "values": [
+        {
+          "key": "what",
+          "kind": "str",
+          "text": "sum"
+        }
+      ],
+      "arrays": [
+        {
+          "key": "a",
+          "dtype": "I64",
+          "rows": 4,
+          "cols": 0,
+          "data": [
+            9000000000000000000,
+            9000000000000000000,
+            -5,
+            12
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": ""
+    },
+    {
+      "name": "identity.array-reduce.max-f64",
+      "function": "array_reduce",
+      "values": [
+        {
+          "key": "what",
+          "kind": "str",
+          "text": "max"
+        }
+      ],
+      "arrays": [
+        {
+          "key": "a",
+          "dtype": "F64",
+          "rows": 6,
+          "cols": 0,
+          "data": [
+            -1.5,
+            4.25,
+            0.0,
+            4.25,
+            -0.0,
+            3.0
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": ""
+    },
+    {
+      "name": "identity.array-reduce.argmax-i32",
+      "function": "array_reduce",
+      "values": [
+        {
+          "key": "what",
+          "kind": "str",
+          "text": "argmax"
+        }
+      ],
+      "arrays": [
+        {
+          "key": "a",
+          "dtype": "I32",
+          "rows": 2,
+          "cols": 3,
+          "data": [
+            3,
+            9,
+            -2,
+            9,
+            0,
+            1
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": ""
+    },
+    {
+      "name": "identity.array-reduce.min-u8",
+      "function": "array_reduce",
+      "values": [
+        {
+          "key": "what",
+          "kind": "str",
+          "text": "min"
+        }
+      ],
+      "arrays": [
+        {
+          "key": "a",
+          "dtype": "U8",
+          "rows": 5,
+          "cols": 0,
+          "data": [
+            200,
+            17,
+            255,
+            3,
+            90
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": ""
+    },
+    {
+      "name": "identity.array-reduce.what-refused",
+      "function": "array_reduce",
+      "values": [
+        {
+          "key": "what",
+          "kind": "str",
+          "text": "mean"
+        }
+      ],
+      "arrays": [
+        {
+          "key": "a",
+          "dtype": "F32",
+          "rows": 3,
+          "cols": 0,
+          "data": [
+            1.0,
+            2.0,
+            3.0
+          ]
+        }
+      ],
+      "verify": {},
+      "expect_refusal": "what must be one of"
     }
   ],
   "split_outputs": [

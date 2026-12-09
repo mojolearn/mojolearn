@@ -105,11 +105,12 @@ function c = ml_generated()
 %   lowbit.BF16Weight.bits: BF16: MATLAB has no bfloat16 type; the other dtypes of bits are passed
 %   lowbit.Int8Weight.codes: BF16: MATLAB has no bfloat16 type; the other dtypes of codes are passed
 %   lowbit.Int8Weight.exponents: BF16: MATLAB has no bfloat16 type; the other dtypes of exponents are passed
+%   array_reduce.a: BF16: MATLAB has no bfloat16 type; the other dtypes of a are passed
 %   linalg.PROFILE: MATLAB: the name PROFILE is also linalg.profile's (one file per name, case-insensitively)
 
 c = struct();
 % the schema the classes were made from: Model.m refuses a library built from another (a text: a double cannot hold 60 bits)
-c.schema_hash = '11187059676762188';
+c.schema_hash = '313081349440904935';
 c.abi_version = 15;
 c.package_version = '0.9.1';
 c.inputs = struct('X', 1, 'y', 2, 'y_codes', 4, 'sample_weight', 8, 'y_labels', 16, 'classes', 32, 'exog', 64, 'lengths', 128, 'no_x', 256, 'x3', 512, 'scalars', 1024, 'y_optional', 2048, 'sparse', 4096, 'y_raw', 8192, 'x4', 16384, 'y_vector', 32768);

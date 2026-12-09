@@ -4395,6 +4395,139 @@ impl<'a> Cite<'a> {
 
 static F_CITE: FunctionCell = FunctionCell::new(c"cite");
 
+/// Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ResidentOpen`].
+pub fn resident_open<'a>() -> ResidentOpen<'a> {
+    let call = FunctionCall::new();
+    ResidentOpen { call }
+}
+
+/// The call of [`resident_open`]: its optional arguments, then [`ResidentOpen::call`].
+#[must_use]
+pub struct ResidentOpen<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ResidentOpen<'a> {
+    /// Inputs smaller than this many 4-byte elements are not kept on the device (one upload pays only for a large buffer); 0 keeps every input (default `65536`).
+    pub fn min_words(mut self, min_words: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"min_words", Value::Int(min_words));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_RESIDENT_OPEN)
+    }
+}
+
+static F_RESIDENT_OPEN: FunctionCell = FunctionCell::new(c"resident_open");
+
+/// Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ResidentClose`].
+pub fn resident_close<'a>(scope: i64) -> ResidentClose<'a> {
+    let mut call = FunctionCall::new();
+    call.value(c"scope", Value::Int(scope));
+    ResidentClose { call }
+}
+
+/// The call of [`resident_close`]: its optional arguments, then [`ResidentClose::call`].
+#[must_use]
+pub struct ResidentClose<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ResidentClose<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_RESIDENT_CLOSE)
+    }
+}
+
+static F_RESIDENT_CLOSE: FunctionCell = FunctionCell::new(c"resident_close");
+
+/// What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ResidentStats`].
+pub fn resident_stats<'a>() -> ResidentStats<'a> {
+    let call = FunctionCall::new();
+    ResidentStats { call }
+}
+
+/// The call of [`resident_stats`]: its optional arguments, then [`ResidentStats::call`].
+#[must_use]
+pub struct ResidentStats<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ResidentStats<'a> {
+    /// A handle resident_open returned, or -1 for this thread's open scope (default `-1`).
+    pub fn scope(mut self, scope: i64) -> Self {
+        let call = &mut self.call;
+        call.value(c"scope", Value::Int(scope));
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_RESIDENT_STATS)
+    }
+}
+
+static F_RESIDENT_STATS: FunctionCell = FunctionCell::new(c"resident_stats");
+
+/// A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.
+///
+/// Its outputs: `value` (data). Optional arguments through [`ArrayReduce`].
+pub fn array_reduce<'a>(a: impl Into<ArrayRef<'a>>, what: &str) -> ArrayReduce<'a> {
+    let mut call = FunctionCall::new();
+    call.array(c"a", a.into());
+    call.value(c"what", Value::Text(what.to_owned()));
+    ArrayReduce { call }
+}
+
+/// The call of [`array_reduce`]: its optional arguments, then [`ArrayReduce::call`].
+#[must_use]
+pub struct ArrayReduce<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> ArrayReduce<'a> {
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_ARRAY_REDUCE)
+    }
+}
+
+static F_ARRAY_REDUCE: FunctionCell = FunctionCell::new(c"array_reduce");
+
 /// Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
 ///
 /// Its outputs: `n_features` (data), `max_n_bins` (data), `dtype` (data), `n_bins` (data), `n_prebins` (data), `n_valid` (data), `splits` (data), `n_splits` (data), `categories` (data), `category_bins` (data), `n_categories` (data), `status` (data), `monotonic_trend` (data), `count` (data), `event` (data), `non_event` (data), `event_rate` (data), `woe` (data), `iv` (data), `js` (data), `total_iv` (data), `total_js` (data), `_binning` (data). Optional arguments through [`WoeBinning`].

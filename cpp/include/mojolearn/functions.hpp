@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(11187059676762188LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(313081349440904935LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -17100,6 +17100,112 @@ inline AnyArray cite(const Keywords &keywords = Keywords()) {
     detail::Pack values;
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of resident_open (Python's names); a field left unset is not sent: the core's default applies.
+struct resident_open_params {
+    /// int, default 65536: Inputs smaller than this many 4-byte elements are not kept on the device (one upload pays only for a large buffer); 0 keeps every input.
+    std::optional<Value> min_words;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (min_words) pack_values.add("min_words", *min_words);
+        return pack_values;
+    }
+};
+
+/// Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.
+/// Python: resident_open(min_words=65536). Returns the array value (U8 [m]).
+inline AnyArray resident_open(const resident_open_params &params = resident_open_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("resident_open");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of resident_close (Python's names); a field left unset is not sent: the core's default applies.
+struct resident_close_params {
+    /// int, required: The handle resident_open returned.
+    std::optional<Value> scope;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (scope) pack_values.add("scope", *scope);
+        return pack_values;
+    }
+};
+
+/// Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused.
+/// Python: resident_close(scope). Returns the array value (U8 [m]).
+inline AnyArray resident_close(const resident_close_params &params = resident_close_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("resident_close");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of resident_stats (Python's names); a field left unset is not sent: the core's default applies.
+struct resident_stats_params {
+    /// int, default -1: A handle resident_open returned, or -1 for this thread's open scope.
+    std::optional<Value> scope;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (scope) pack_values.add("scope", *scope);
+        return pack_values;
+    }
+};
+
+/// What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope.
+/// Python: resident_stats(scope=-1). Returns the array value (U8 [m]).
+inline AnyArray resident_stats(const resident_stats_params &params = resident_stats_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("resident_stats");  // found once per process
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(nullptr, nullptr, 0, values);
+    return answer.take(0);
+}
+
+
+
+/// The parameters of array_reduce (Python's names); a field left unset is not sent: the core's default applies.
+struct array_reduce_params {
+    /// str, required: 'min', 'max', 'sum' or 'argmax'.
+    std::optional<Value> what;
+
+    /// The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
+    detail::Pack pack() const {
+        detail::Pack pack_values;
+        pack_values.reserve(1);
+        if (what) pack_values.add("what", *what);
+        return pack_values;
+    }
+};
+
+/// A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.
+/// Python: array_reduce(a, what). Returns the array value (U8 [m]).
+inline AnyArray array_reduce(const Input &a, const array_reduce_params &params = array_reduce_params(), const Keywords &keywords = Keywords()) {
+    static const detail::FunctionTable table("array_reduce");  // found once per process
+    static const char *const names[] = {"a"};
+    const Input arrays[] = {a};
+    detail::Pack values = params.pack();
+    values.add_all(keywords);
+    Outputs answer = table.call(names, arrays, 1, values);
     return answer.take(0);
 }
 

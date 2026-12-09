@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 11187059676762188,
+  "schema_hash": 313081349440904935,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -102242,6 +102242,74 @@
           "arrays": [
             {
               "name": "x",
+              "role": "input",
+              "dtypes": [
+                "F32",
+                "F64",
+                "F16",
+                "I8",
+                "I32",
+                "I64",
+                "U8",
+                "U32"
+              ],
+              "rank": [
+                0,
+                8
+              ],
+              "optional": false,
+              "variadic": false
+            }
+          ]
+        },
+        {
+          "name": "upload",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "a",
+            "x"
+          ],
+          "query": 149,
+          "params": [
+            {
+              "name": "x",
+              "value": "int",
+              "default": null,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "",
+              "required": true,
+              "reading": "tensor",
+              "list": false,
+              "none": false
+            }
+          ],
+          "outputs": [
+            {
+              "name": "result",
+              "kind": "tensor",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "doc": "Write the host array `a` into the existing tensor `x` in place (cast as `tensor` casts; an ids tensor takes integers) and return `x`. `a` must have the tensor's shape; a tensor computed by an operation is refused (its values belong to the recorded graph), as load_weights refuses it.",
+          "python_positional": [
+            "x",
+            "a"
+          ],
+          "arrays": [
+            {
+              "name": "a",
               "role": "input",
               "dtypes": [
                 "F32",
@@ -248776,6 +248844,235 @@
       "signature": [],
       "params": [],
       "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "resident_open",
+      "module": "",
+      "path": "resident_open",
+      "doc": "Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "min_words",
+          "array": false,
+          "keyword_only": false
+        }
+      ],
+      "params": [
+        {
+          "name": "min_words",
+          "value": "int",
+          "default": 65536,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "Inputs smaller than this many 4-byte elements are not kept on the device (one upload pays only for a large buffer); 0 keeps every input."
+        }
+      ],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "resident_close",
+      "module": "",
+      "path": "resident_close",
+      "doc": "Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "scope",
+          "array": false,
+          "keyword_only": false
+        }
+      ],
+      "params": [
+        {
+          "name": "scope",
+          "value": "int",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "The handle resident_open returned.",
+          "required": true
+        }
+      ],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "resident_stats",
+      "module": "",
+      "path": "resident_stats",
+      "doc": "What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "scope",
+          "array": false,
+          "keyword_only": false
+        }
+      ],
+      "params": [
+        {
+          "name": "scope",
+          "value": "int",
+          "default": -1,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "A handle resident_open returned, or -1 for this thread's open scope."
+        }
+      ],
+      "arrays": [],
+      "outputs": [
+        {
+          "name": "value",
+          "kind": "data",
+          "dtype": "U8",
+          "shape": "[m]",
+          "rank": 1,
+          "conditional": false,
+          "text": "json"
+        }
+      ],
+      "takes_estimator": false,
+      "result_object": false,
+      "entry_result": false,
+      "fixture": null
+    },
+    {
+      "name": "array_reduce",
+      "module": "",
+      "path": "array_reduce",
+      "doc": "A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.",
+      "devices": [
+        "cpu",
+        "gpu"
+      ],
+      "modes": [
+        "identical",
+        "fast"
+      ],
+      "c_pending": null,
+      "signature": [
+        {
+          "name": "a",
+          "array": true,
+          "keyword_only": false
+        },
+        {
+          "name": "what",
+          "array": false,
+          "keyword_only": false
+        }
+      ],
+      "params": [
+        {
+          "name": "what",
+          "value": "str",
+          "default": null,
+          "keyword_only": false,
+          "stage": "construct",
+          "doc": "'min', 'max', 'sum' or 'argmax'.",
+          "required": true,
+          "choices": [
+            "min",
+            "max",
+            "sum",
+            "argmax"
+          ]
+        }
+      ],
+      "arrays": [
+        {
+          "name": "a",
+          "role": "data",
+          "dtypes": [
+            "F32",
+            "F64",
+            "F16",
+            "I8",
+            "I32",
+            "I64",
+            "U8",
+            "U32",
+            "BF16"
+          ],
+          "cast": null,
+          "cast_from": [],
+          "shape": "[n]",
+          "rank": 1,
+          "optional": false,
+          "inplace": false,
+          "order": "C",
+          "any_rank": true
+        }
+      ],
       "outputs": [
         {
           "name": "value",

@@ -17519,6 +17519,63 @@ func Cite(opts ...Option) (Outputs, error) {
 	return fnCite.call(nil, opts)
 }
 
+var fnResidentOpen = &function{path: "resident_open"}
+
+// ResidentOpen is resident_open: Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.
+// Its options: ResidentOpenMinWords.
+// It returns the function's outputs by name: value (data).
+func ResidentOpen(opts ...Option) (Outputs, error) {
+	return fnResidentOpen.call(nil, opts)
+}
+
+// ResidentOpenMinWords sets min_words: Inputs smaller than this many 4-byte elements are not kept on the device (one upload pays only for a large buffer); 0 keeps every input. Default: 65536.
+func ResidentOpenMinWords(v int64) Option {
+	return With("min_words", Int(v))
+}
+
+var fnResidentClose = &function{path: "resident_close"}
+
+// ResidentClose is resident_close: Close the resident scope `scope` (a handle resident_open returned on this thread): the outermost close frees every device copy the scope kept. Returns true (JSON text). A handle that is not this thread's open scope is refused.
+// Its options: ResidentCloseScope.
+// It returns the function's outputs by name: value (data).
+func ResidentClose(opts ...Option) (Outputs, error) {
+	return fnResidentClose.call(nil, opts)
+}
+
+// ResidentCloseScope sets scope: The handle resident_open returned. Required.
+func ResidentCloseScope(v int64) Option {
+	return With("scope", Int(v))
+}
+
+var fnResidentStats = &function{path: "resident_stats"}
+
+// ResidentStats is resident_stats: What a resident scope kept: for each family's cache, [uploads, hits] (the uploads made and the calls served from the device), as a JSON object; null when scope is -1 and this thread has no open scope.
+// Its options: ResidentStatsScope.
+// It returns the function's outputs by name: value (data).
+func ResidentStats(opts ...Option) (Outputs, error) {
+	return fnResidentStats.call(nil, opts)
+}
+
+// ResidentStatsScope sets scope: A handle resident_open returned, or -1 for this thread's open scope. Default: -1.
+func ResidentStatsScope(v int64) Option {
+	return With("scope", Int(v))
+}
+
+var fnArrayReduce = &function{path: "array_reduce"}
+
+// ArrayReduce is array_reduce: A reduction of an array of any rank over its elements in storage order, as JSON text: 'min' and 'max' as Python's min and max (the first of equal values; a NaN is skipped unless it is the first element), 'argmax' the index of that maximum, 'sum' the exact integer sum of an integer array or the float64 sum of a float array (fixed blocks of 65536 elements, each summed in order, then the blocks in order). min, max and argmax of an empty array are refused; its sum is 0 or 0.0.
+// Its arrays: a (F32/F64/F16/I8/I32/I64/U8/U32/BF16).
+// Its options: ArrayReduceWhat.
+// It returns the function's outputs by name: value (data).
+func ArrayReduce(a Array, opts ...Option) (Outputs, error) {
+	return fnArrayReduce.call([]fnArray{{"a", a, rankAsGiven}}, opts)
+}
+
+// ArrayReduceWhat sets what: 'min', 'max', 'sum' or 'argmax'. One of 'min', 'max', 'sum', 'argmax'. Required.
+func ArrayReduceWhat(v string) Option {
+	return With("what", Str(v))
+}
+
 var fnModelsSafetensorsWidenF16 = &function{path: "models.safetensors.widen_f16"}
 
 // ModelsSafetensorsWidenF16 is models.safetensors.widen_f16: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
