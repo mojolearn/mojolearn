@@ -109,15 +109,15 @@ def mi_check_neighbors(k: Int) raises:
 
 def mi_check_shape(n: Int, d: Int) raises:
     if n == 0 or d == 0:
-        raise Error("mojolearn: X must be a nonempty two-dimensional array")
+        raise Error("ValueError: mojolearn: X must be a nonempty two-dimensional array")
     if n * d > SEL_INT32_MAX:
-        raise Error("mojolearn: X exceeds the native Int32 indexing bound")
+        raise Error("ValueError: mojolearn: X exceeds the native Int32 indexing bound")
 
 
 def mi_mask_of_bools(values: List[Bool], d: Int) raises -> List[Bool]:
     """`discrete_features` as a bool mask: one entry per column of X."""
     if len(values) != d:
-        raise Error("mojolearn: discrete_features mask has " + String(len(values)) + " entries; X has " + String(d)
+        raise Error("ValueError: mojolearn: discrete_features mask has " + String(len(values)) + " entries; X has " + String(d)
                     + " features")
     return values.copy()
 
@@ -189,7 +189,7 @@ def mi_class_check(counts: List[Int], continuous: Bool) raises:
     for i in range(len(counts)):  # driver-loop: over the class counts (class count)
         most = max(most, counts[i])
     if continuous and most < 2:
-        raise Error("mojolearn: mutual_info: every class has one sample (the reference's "
+        raise Error("ValueError: mojolearn: mutual_info: every class has one sample (the reference's "
                     + "neighbour search over the classes with more than one finds 0 samples)")
 
 
@@ -198,7 +198,7 @@ def mi_discrete_check(kx: List[Int], disc: List[Int], n: Int) raises:
     refused (the reference's neighbour search finds 0 samples)."""
     for c in range(len(kx)):  # driver-loop: over the per-column category counts (discrete feature count)
         if kx[c] == n:
-            raise Error("mojolearn: mutual_info: discrete feature " + String(disc[c]) + " has one sample per "
+            raise Error("ValueError: mojolearn: mutual_info: discrete feature " + String(disc[c]) + " has one sample per "
                         + "value (the reference's neighbour search finds 0 samples)")
 
 
@@ -349,7 +349,7 @@ def rfe_step_count(d: Int, is_fraction: Bool, fraction: Float64, count: Int) rai
         var v = fraction * Float64(d)
         step = 1 if v <= 1.0 else Int(v)
     if step <= 0:
-        raise Error("mojolearn: step must be > 0")
+        raise Error("ValueError: mojolearn: step must be > 0")
     return step
 
 
@@ -827,12 +827,12 @@ def rfe_member_importances(plan: MemberPlan, mut call: MemberCall, x: Int, n: In
     if row >= 0:
         # One row of the block (a StandardScaler's var_ of its stats block, ...).
         if row >= view.rows:
-            raise Error("mojolearn: RFE importances have 0 columns, expected " + String(m))
+            raise Error("ValueError: mojolearn: RFE importances have 0 columns, expected " + String(m))
         first = row
         rows = 1
     if view.cols != m:
         # The deleted door's words for a named attribute of another width (`_keys_of`).
-        raise Error("mojolearn: RFE importances have " + String(view.cols) + " columns, expected " + String(m))
+        raise Error("ValueError: mojolearn: RFE importances have " + String(view.cols) + " columns, expected " + String(m))
     if rows == 0 and squared and row < 0:
         # Lane mf-member8: an empty (0 x m) attribute (an AffinityPropagation fit with no exemplar): scikit-learn
         # squares it and sums it over its rows (sklearn/feature_selection/_base.py `_get_feature_importances`),
@@ -840,7 +840,7 @@ def rfe_member_importances(plan: MemberPlan, mut call: MemberCall, x: Int, n: In
         rows = 1
         return List[Float32](length=m, fill=0)
     if rows < 1 or (rows > 1 and not squared):
-        raise Error("mojolearn: RFE importances are " + String(view.rows) + " x " + String(view.cols)
+        raise Error("ValueError: mojolearn: RFE importances are " + String(view.rows) + " x " + String(view.cols)
                     + " words, expected " + String(m) + " columns")
     var count = rows * m
     var words = List[Float32](length=count, fill=0)
@@ -870,7 +870,7 @@ def _rfe_bayes_sigma(plan: MemberPlan, mut call: MemberCall, m: Int, mut rows: I
     call.block = MEMBER_BLOCK_SCALARS
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     if not call.dst.dense_host(MEMBER_F64) or call.dst.rows * call.dst.cols < 3:
-        raise Error("mojolearn: RFE: a BayesianRidge member's scalars are [intercept, alpha_, lambda_, n_iter]")
+        raise Error("ValueError: mojolearn: RFE: a BayesianRidge member's scalars are [intercept, alpha_, lambda_, n_iter]")
     var scalars = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call.dst.data)
     var alpha = scalars[1]
     var lam = scalars[2]
@@ -878,7 +878,7 @@ def _rfe_bayes_sigma(plan: MemberPlan, mut call: MemberCall, m: Int, mut rows: I
     _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
     var view = call.dst
     if view.cols != m or view.rows != m + 1 or not view.dense_host(MEMBER_F32):
-        raise Error("mojolearn: RFE importances have " + String(view.cols) + " columns, expected " + String(m))
+        raise Error("ValueError: mojolearn: RFE importances have " + String(view.cols) + " columns, expected " + String(m))
     var words = List[Float32](length=m * m, fill=0)
     xl_bayes_sigma_run(view.data, view.data + 4 * m * m, m, alpha, lam, Int(words.unsafe_ptr()))
     rows = m

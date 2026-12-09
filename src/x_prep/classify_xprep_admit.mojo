@@ -71,9 +71,9 @@ def xprep_classify_admit_x(x: MemberMatrix) raises:
         var shape = "(" + String(rows) + ", " + String(cols) + ")"
         admitted_empty_refuse("X", shape, rows != 0)
     if x.dense_host(MEMBER_F32) and not host_all_finite_f32(_F32P(unsafe_from_address=x.data), x.rows * x.cols):
-        raise Error("Input X contains NaN or infinity")
+        raise Error("ValueError: Input X contains NaN or infinity")
     if x.rows > _INT32_MAX // x.cols:
-        raise Error("mojolearn: X exceeds the native Int32 indexing bound")
+        raise Error("ValueError: mojolearn: X exceeds the native Int32 indexing bound")
 
 
 def xprep_classify_admit_y(x: MemberMatrix, y: MemberMatrix, classes: Int, est: String) raises:
@@ -82,7 +82,7 @@ def xprep_classify_admit_y(x: MemberMatrix, y: MemberMatrix, classes: Int, est: 
     if not y.given():
         return
     if y.rows != x.rows:
-        raise Error("mojolearn: X and y have different numbers of rows")
+        raise Error("ValueError: mojolearn: X and y have different numbers of rows")
     if y.dense_host(MEMBER_I32) and classes > 0 and not admitted_codes_in_range(y.data, y.rows * y.cols, 0, classes):
         raise Error("ValueError: y holds a class code outside 0 .. " + String(classes - 1)
             + " (the C API takes the labels encoded as codes; " + est + ")")
@@ -94,9 +94,9 @@ def discriminant_admit_counts(kind: Int, rows: Int, classes: Int) raises:
     reads of the fit_data stage, as the Python door orders them. The member repeats them at FIT (two compares)."""
     if kind == XPREP_DA_LDA:
         if classes < 2 or rows <= classes:
-            raise Error("mojolearn: LinearDiscriminantAnalysis needs at least two classes and more samples than classes")
+            raise Error("ValueError: mojolearn: LinearDiscriminantAnalysis needs at least two classes and more samples than classes")
     elif classes < 2:
-        raise Error("mojolearn: QuadraticDiscriminantAnalysis needs at least two classes")
+        raise Error("ValueError: mojolearn: QuadraticDiscriminantAnalysis needs at least two classes")
 
 
 def naive_bayes_admit_weights(weights: MemberMatrix, rows: Int) raises:
@@ -112,11 +112,11 @@ def naive_bayes_admit_weights(weights: MemberMatrix, rows: Int) raises:
         return  # another dtype: the member's own view refusal
     var status = admitted_weight_status[DType.float32](_F32P(unsafe_from_address=weights.data), weights.rows, False)
     if status == WEIGHTS_NONFINITE:
-        raise Error("Input sample_weight contains NaN or infinity.")
+        raise Error("ValueError: Input sample_weight contains NaN or infinity.")
     if status == WEIGHTS_NEGATIVE:
-        raise Error("Negative values in data passed to `sample_weight`")
+        raise Error("ValueError: Negative values in data passed to `sample_weight`")
     if status == WEIGHTS_ALL_ZERO:
-        raise Error("Sample weights must contain at least one non-zero number.")
+        raise Error("ValueError: Sample weights must contain at least one non-zero number.")
 
 
 def xprep_classify_host_admit(family: Int, kind: Int, operation: Int, x: MemberMatrix, y: MemberMatrix,

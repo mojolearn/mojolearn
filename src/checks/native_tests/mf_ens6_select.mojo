@@ -198,7 +198,7 @@ def check_negative_k() raises:
     var y = fixture_i32(BM_DIR + "mi-y.i32", N)
     var yr = fixture_f32(BM_DIR + "mi-yr.f32", N)
     var words = _refusal(_plan(SELECT_SCORE_F_CLASSIF, -1, False), x, y, yr)
-    var expected = String("mojolearn: k should be 0 <= k <= n_features = 4; got -1")
+    var expected = String("ValueError: mojolearn: k should be 0 <= k <= n_features = 4; got -1")
     require(words == expected, "f_classif k=-1: got '" + words + "'")
 
 
@@ -210,7 +210,7 @@ def check_all_and_range() raises:
     for j in range(D):  # small-loop(oracle: every column kept)
         require(got.support[j] != 0, "k='all': column " + String(j) + " dropped")
     var words = _refusal(_plan(SELECT_SCORE_MI_CLASSIF, 5, False), x, y, yr)
-    require(words == "mojolearn: k should be 0 <= k <= n_features = 4; got 5", "mutual_info k=5: got '" + words + "'")
+    require(words == "ValueError: mojolearn: k should be 0 <= k <= n_features = 4; got 5", "mutual_info k=5: got '" + words + "'")
 
 
 def test_mf_ens6_select() raises:

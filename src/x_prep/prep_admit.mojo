@@ -128,9 +128,9 @@ def _scaler_target(rows: Int, y: MemberMatrix) raises:
         var finite = (host_all_finite_f32(_F32P(unsafe_from_address=y.data), count) if code == MEMBER_F32
                       else host_all_finite_f64(_F64P(unsafe_from_address=y.data), count))
         if not finite:
-            raise Error("Input y contains NaN or infinity (MaxAbsScaler).")
+            raise Error("ValueError: Input y contains NaN or infinity (MaxAbsScaler).")
     if y.rows != rows:
-        raise Error("Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(rows) + ", "
             + String(y.rows) + "]")
 
 

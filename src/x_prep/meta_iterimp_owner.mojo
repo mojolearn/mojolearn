@@ -737,7 +737,7 @@ def _transform(slot: _SlotPtr, call: _CallPtr) raises:
     var d = call[].x.cols
     if d != slot[].d:
         # `_check_width` (bindings/prep_encode_cats_unpack.mojo:68), the imputer's and its initial imputer's
-        raise Error("mojolearn: X has " + String(d) + " features, IterativeImputer was fitted with " + String(slot[].d))
+        raise Error("ValueError: mojolearn: X has " + String(d) + " features, IterativeImputer was fitted with " + String(slot[].d))
     ref w = slot[].words
     var mark = w[II_OWNER_MARK] != 0.0
     var missing = w[II_OWNER_MISSING]
