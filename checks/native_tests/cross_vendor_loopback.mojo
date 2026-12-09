@@ -34,7 +34,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from parallel.parallel_base_entry_host import publish_parallel_base_host
 from core.native_posix_transport_run import posix_close, posix_socket_prepare
 from core.native_transport_run import transport_send_words, transport_receive_into
-from core.parallel_byte_native_run import ParallelByteSession, PARALLEL_REPLICA
+from parallel.parallel_byte_native_run import ParallelByteSession, PARALLEL_REPLICA
 from training.cross_vendor_native_run import (
     CROSS_PROTOCOL, CROSS_SCHEME_V1, CROSS_DEFECT_NONE, CROSS_CONTINUE, CROSS_COMMIT, CROSS_DONE, CROSS_HOST_FOLD,
     CrossCoordinatorState, CrossWorkerState,

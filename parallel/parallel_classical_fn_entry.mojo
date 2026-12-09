@@ -79,7 +79,7 @@ from core.member_abi import (
 from core.member_host_door import member_host_fit
 from core.member_host_door import member_host_fit_checks  # lane audit-wire (audit-par item 12)
 from core.member_schema_state import MemberFitKept
-from core.parallel_drive import (
+from parallel.parallel_drive import (
     par_dispatch, par_unit_enter, par_unit_exit, par_errors_raise, par_shards, par_place_cols, par_rows_call, par_halves,
     par_twin_free,
 )

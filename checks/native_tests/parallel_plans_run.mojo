@@ -22,7 +22,7 @@ from parallel.parallel_shard_native_run import (
     ivf_parts_count, ivf_part_start, ivf_map_address, ivf_cosine_finalize,
 )
 from parallel.parallel_shard_common_run import shard_wave_end, shard_worker_of
-from core.parallel_byte_native_run import (
+from parallel.parallel_byte_native_run import (
     PARALLEL_REPLICA, PARALLEL_MODEL_POOL, PARALLEL_OFFLOAD,
     byte_shape_admit, byte_tensor_count, byte_tensor_name, byte_tensor_shape, byte_registry_add,
     byte_profile_base, byte_optimizer_scalar_admit, byte_devices_admit, byte_pool_optimizer, byte_model_pool_admit,

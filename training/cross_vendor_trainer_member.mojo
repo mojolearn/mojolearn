@@ -101,7 +101,7 @@ from core.native_posix_transport_run import posix_close, posix_errno, posix_fail
 from core.byte_checkpoint_native_run import ByteCheckpointWriteFailure, byte_file_read
 from core.lm_corpus_files_run import corpus_run_file_size
 from core.lm_batch_run import lm_batch_dims, lm_batch_steps_run
-from core.parallel_byte_native_run import (
+from parallel.parallel_byte_native_run import (
     ParallelByteSession, PARALLEL_SCHEDULE_ABI_NAME, PARALLEL_SCHEDULE_OPERATIONS,
     PARALLEL_REPLICA, PARALLEL_MODEL_POOL, PARALLEL_OFFLOAD, PARALLEL_SCALAR_LR,
     parallel_session_apply_gradient, parallel_session_close, parallel_session_export, parallel_session_fold,

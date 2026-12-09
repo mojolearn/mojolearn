@@ -98,7 +98,7 @@ from core.ivf_entry_table import (
 )
 from ivf.index_arrays_impl import ivf_shard_plan_host, ivf_merge_shards_host, ivf_finalize_distances_host
 from neighbors.neighbors_knn_run import knn_vote_classify_run, knn_vote_regress_run
-from core.parallel_drive import (
+from parallel.parallel_drive import (
     ParIntP, ParStrP, par_state, par_class_admit, par_fitted_admit, par_width, par_route_admit,
     par_coop_enter, par_coop_exit, par_twin_fitted, par_twin_free, par_rows_call, par_dispatch, par_unit_enter,
     par_unit_exit, par_errors_raise, par_epoch, par_twin_sweep, par_twin_take, par_twin_put, par_twin_give,

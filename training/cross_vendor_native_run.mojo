@@ -28,7 +28,7 @@ from core.transport_header import (
     transport_header_bool, transport_header_words, transport_header_text,
 )
 from core.native_transport_run import transport_clock, transport_send_words, transport_receive_into
-from core.parallel_byte_native_run import (
+from parallel.parallel_byte_native_run import (
     ParallelByteSession, PARALLEL_REPLICA, PARALLEL_SCALAR_LR,
     parallel_session_openable, parallel_session_require_split, parallel_session_set_lr,
     parallel_session_shard_gradient, parallel_session_apply_gradient, parallel_session_fold,
