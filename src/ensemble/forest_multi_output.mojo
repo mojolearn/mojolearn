@@ -142,6 +142,56 @@ def multi_output_codes_ok(src: Int, rows: Int, n_outputs: Int, stride: Int) -> B
     return True
 
 
+def multi_output_codes_first_bad(src: Int, rows: Int, n_outputs: Int, stride: Int) -> Int:
+    """The smallest word index (`row * n_outputs + output`) of `src` (int32 rows x n_outputs, row-major) whose code
+    lies outside [0, stride), or `rows * n_outputs` when every code is in range: the multi-output ExtraTrees host
+    column's admission check (audit trees-multi2 C), the device's `class_codes_check_kernel` answer. Split over the
+    host workers by rows: each task its own first bad word, then the smallest over the tasks, so the index is the
+    one a serial scan finds. Fit admission on the host, once per fit."""
+    var words = rows * n_outputs
+    var tasks = host_predict_task_count_work(rows, words)
+    var chunk = host_predict_chunk(rows, tasks)
+    var firsts = List[Int](length=max(tasks, 1), fill=words)
+    var source = _I32P(unsafe_from_address=src)
+    var first = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(firsts.unsafe_ptr()))
+
+    def task(unit: Int) {imm source, imm first, imm chunk, imm rows, imm n_outputs, imm stride, imm words}:
+        var at = words
+        for i in range(unit * chunk * n_outputs, min((unit + 1) * chunk, rows) * n_outputs):  # native data loop (one host task's codes)
+            var c = Int(source[i])
+            if c < 0 or c >= stride:
+                at = i
+                break
+        first[unit] = at
+
+    host_parallelize(task, tasks)
+    var bad = words
+    for t in range(len(firsts)):  # small-loop(tasks): one first-bad word per host task
+        if firsts[t] < bad:
+            bad = firsts[t]
+    return bad
+
+
+def multi_output_gather_rows(src: Int, dst: Int, rows_addr: Int, kept: Int, n_outputs: Int):
+    """`dst[k * n_outputs + o] = src[rows[k] * n_outputs + o]`: the kept rows' codes (int32 rows x n_outputs,
+    row-major) gathered row by row, `rows` the `kept` Int row numbers at `rows_addr` (audit trees-multi2 C: the
+    multi-output ExtraTrees host column's zero-weight drop, the device's `et_gather_label_rows_kernel`). Split over
+    the host workers by kept rows; every word written once, so the task count moves no bit."""
+    var tasks = host_predict_task_count_work(kept, kept * n_outputs)
+    var chunk = host_predict_chunk(kept, tasks)
+    var source = _I32P(unsafe_from_address=src)
+    var target = _I32P(unsafe_from_address=dst)
+    var ids = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=rows_addr)
+
+    def task(unit: Int) {imm source, imm target, imm ids, imm chunk, imm kept, imm n_outputs}:
+        for k in range(unit * chunk, min((unit + 1) * chunk, kept)):  # native data loop (one host task's kept rows)
+            var r = ids[k]
+            for o in range(n_outputs):  # native data loop (one row's outputs)
+                target[k * n_outputs + o] = source[r * n_outputs + o]
+
+    host_parallelize(task, tasks)
+
+
 def multi_output_argmax[wide: Bool](src: Int, dst: Int, rows: Int, shape: MultiOutputShape):
     """Each row's class code per output: the first-max column among output o's `k_o` columns of the vote (`src`
     float32 rows x `n_outputs * stride`), written int32 (`wide`: int64) at `dst` rows x n_outputs, row-major (the

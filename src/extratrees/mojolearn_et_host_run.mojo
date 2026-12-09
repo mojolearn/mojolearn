@@ -19,9 +19,9 @@ core/forest_host_strict_run.mojo, core/forest_host_groves_run.mojo)."""
 from xtrees.common.weight_compact_host import (
     host_gather_colmajor,
     host_gather_f32,
-    host_gather_i32,
     host_nonzero_weight_rows,
 )
+from ensemble.forest_multi_output import multi_output_gather_rows
 from ensemble.forest_export_run import ForestExportRegistry
 from ensemble.forest_export_binding_impl import validate_forest_export_destinations
 from ensemble.mojolearn_forest_host_impl import forest_host_vote_into
@@ -233,11 +233,13 @@ def _et_host_multi_fit(params: ForestFitArgs, var x: List[Float32], n_rows: Int,
         var rows = host_nonzero_weight_rows(w)
         if len(rows) > 0 and len(rows) < n_rows:
             x = host_gather_colmajor(x, n_rows, n_features, rows)
-            var wide = List[Int](capacity=len(rows) * n_out)
-            for k in range(len(rows)):  # small-loop(the kept rows' code words, as host_gather_i32's index)
-                for o in range(n_out):
-                    wide.append(rows[k] * n_out + o)
-            codes = host_gather_i32(codes, wide)
+            # audit trees-multi2 C: the kept rows' codes gathered across the host workers (fit admission, once per
+            # fit; the device column drops on the device, DeviceDataset.keep_rows)
+            var kept_codes = List[Int32](length=len(rows) * n_out, fill=Int32(0))
+            multi_output_gather_rows(
+                Int(codes.unsafe_ptr()), Int(kept_codes.unsafe_ptr()), Int(rows.unsafe_ptr()), len(rows), n_out,
+            )
+            codes = kept_codes^
             w = host_gather_f32(w, rows)
             n_fit = len(rows)
     return fit_extra_trees_classifier_host_multi(

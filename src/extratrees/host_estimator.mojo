@@ -31,6 +31,7 @@ from extratrees.impl.randomforest.host_forest import (
     fit_forest_exact,
     fit_regression,
 )
+from ensemble.forest_multi_output import multi_output_codes_first_bad
 
 
 def fit_extra_trees_classifier_reference(
@@ -206,13 +207,15 @@ def fit_extra_trees_classifier_host_multi(
     var n_acc = Int(n_outputs) * Int(stride)
     if n_outputs < 2 or stride < 1 or len(codes) != Int(n_rows) * Int(n_outputs):
         raise Error("a multi-output ExtraTrees fit needs two or more outputs, a class stride and rows x outputs codes")
-    for i in range(len(codes)):  # small-loop(the codes' range check, as the device check kernel)
-        if codes[i] < 0 or codes[i] >= stride:
-            raise Error(
-                "class code " + String(codes[i]) + " at row " + String(i // Int(n_outputs)) + ", output "
-                + String(i % Int(n_outputs)) + " is outside [0, " + String(stride) + "). The device score kernel "
-                + "would index its shared accumulator out of bounds; refused by name."
-            )
+    # audit trees-multi2 C: the range check split over the host workers (fit admission, once per fit; the smallest
+    # bad word, as the device's class_codes_check_kernel reports it)
+    var i = multi_output_codes_first_bad(Int(codes.unsafe_ptr()), Int(n_rows), Int(n_outputs), Int(stride))
+    if i < len(codes):
+        raise Error(
+            "class code " + String(codes[i]) + " at row " + String(i // Int(n_outputs)) + ", output "
+            + String(i % Int(n_outputs)) + " is outside [0, " + String(stride) + "). The device score kernel "
+            + "would index its shared accumulator out of bounds; refused by name."
+        )
     var rw = HostRowWeights(False, List[Int32](), Int64(0), Float64(1.0))
     if len(weights) > 0:
         rw = host_quantize_row_weights(
