@@ -281,7 +281,7 @@ from x_decomp.fa_native_run import (
     fa_fit_plan, fa_check_count, fa_psi_word, fa_check_noise_init, fa_fit_refuse, fa_check_width,
 )
 from x_decomp.nmf import NmfArgs
-from x_decomp.nmf_owner import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM
+from x_decomp.nmf_words import NMF_INIT_NNDSVDAR, NMF_INIT_GIVEN, NMF_TRANSFORM  # the leaf (split-stack-linalg)
 from x_decomp.nmf_native_run import nmf_components, nmf_fit_init, nmf_fit_request, nmf_check_features, nmf_check_custom
 from x_decomp.decomp_owner_common_run import decomp_gemm_check, decomp_min_samples
 from core.member_families import MEMBER_FAMILY_XDECOMP
