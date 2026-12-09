@@ -3,7 +3,7 @@
 \alias{solve_model}
 \alias{solve_model.mojolearn_model}
 \title{solve_model of a fitted model}
-\description{The fitted model's solve_model (the Python method solve): the core runs the operation and gives its output.}
+\description{The fitted model's solve_model (the Python method solve): the core runs the operation and gives its output. Its core name is `solve`.}
 \usage{
 solve_model(model, ...)
 \method{solve_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

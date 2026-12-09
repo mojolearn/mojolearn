@@ -3,7 +3,7 @@
 \alias{split_model}
 \alias{split_model.mojolearn_model}
 \title{split_model of a fitted model}
-\description{The fitted model's split_model (the Python method split): the core runs the operation and gives its output.}
+\description{The fitted model's split_model (the Python method split): the core runs the operation and gives its output. Its core name is `split`.}
 \usage{
 split_model(model, ...)
 \method{split_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

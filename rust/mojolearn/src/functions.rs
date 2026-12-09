@@ -2709,9 +2709,81 @@ impl<'a> Matmul<'a> {
 
 static F_MATMUL: FunctionCell = FunctionCell::new(c"matmul");
 
-// LEFT: SmallByteLanguageModelTrainer.parameter_registry: function SmallByteLanguageModelTrainer.parameter_registry: 'SmallByteLanguageModelTrainer.parameter_registry' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+/// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
+///
+/// Its core name is `SmallByteLanguageModelTrainer.parameter_registry`.
+///
+/// Its outputs: `registry` (data). Optional arguments through [`SmallByteLanguageModelTrainerParameterRegistry`].
+pub fn smallbytelanguagemodeltrainer_parameter_registry<'a>() -> SmallByteLanguageModelTrainerParameterRegistry<'a> {
+    let call = FunctionCall::new();
+    SmallByteLanguageModelTrainerParameterRegistry { call }
+}
 
-// LEFT: LanguageModelTrainer.parameter_registry: function LanguageModelTrainer.parameter_registry: 'LanguageModelTrainer.parameter_registry' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+/// The call of [`smallbytelanguagemodeltrainer_parameter_registry`]: its optional arguments, then [`SmallByteLanguageModelTrainerParameterRegistry::call`].
+#[must_use]
+pub struct SmallByteLanguageModelTrainerParameterRegistry<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> SmallByteLanguageModelTrainerParameterRegistry<'a> {
+    /// Model dimensions (a ByteLanguageModelConfig); None uses the defaults (default `None`).
+    pub fn shape(mut self, shape: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"shape", shape.into());
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_SMALLBYTELANGUAGEMODELTRAINER_PARAMETER_REGISTRY)
+    }
+}
+
+static F_SMALLBYTELANGUAGEMODELTRAINER_PARAMETER_REGISTRY: FunctionCell = FunctionCell::new(c"SmallByteLanguageModelTrainer.parameter_registry");
+
+/// Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+///
+/// Its core name is `LanguageModelTrainer.parameter_registry`.
+///
+/// Its outputs: `registry` (data). Optional arguments through [`LanguageModelTrainerParameterRegistry`].
+pub fn languagemodeltrainer_parameter_registry<'a>() -> LanguageModelTrainerParameterRegistry<'a> {
+    let call = FunctionCall::new();
+    LanguageModelTrainerParameterRegistry { call }
+}
+
+/// The call of [`languagemodeltrainer_parameter_registry`]: its optional arguments, then [`LanguageModelTrainerParameterRegistry::call`].
+#[must_use]
+pub struct LanguageModelTrainerParameterRegistry<'a> {
+    call: FunctionCall<'a>,
+}
+
+impl<'a> LanguageModelTrainerParameterRegistry<'a> {
+    /// Model dimensions (a LanguageModelConfig); None uses the defaults (default `None`).
+    pub fn shape(mut self, shape: impl Into<Value>) -> Self {
+        let call = &mut self.call;
+        call.value(c"shape", shape.into());
+        self
+    }
+
+    /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+    pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+        self.call.keyword(name, value.into());
+        self
+    }
+
+    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+    pub fn call(self) -> Result<Outputs> {
+        self.call.run(&F_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY)
+    }
+}
+
+static F_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY: FunctionCell = FunctionCell::new(c"LanguageModelTrainer.parameter_registry");
 
 /// Evaluate an estimator by cross-validation and return one score per fold.
 ///
@@ -3912,6 +3984,8 @@ pub struct NumericProfile<'a> {
 
 impl<'a> NumericProfile<'a> {
     /// Which default to return: 'inference' or 'training' (default `'inference'`).
+    ///
+    /// Its core name is `use`.
     pub fn use_(mut self, use_: &str) -> Self {
         let call = &mut self.call;
         call.value(c"use", Value::Text(use_.to_owned()));
@@ -3949,6 +4023,8 @@ pub struct SetNumericProfile<'a> {
 
 impl<'a> SetNumericProfile<'a> {
     /// Which default to set: 'inference' or 'training' (default `'inference'`).
+    ///
+    /// Its core name is `use`.
     pub fn use_(mut self, use_: &str) -> Self {
         let call = &mut self.call;
         call.value(c"use", Value::Text(use_.to_owned()));
@@ -6176,6 +6252,8 @@ impl<'a> KpssTest<'a> {
     }
 
     /// Order of seasonal differencing; D > 0 needs s >= 2, and d + D is at most 2 (default `0`).
+    ///
+    /// Its core name is `D`.
     pub fn d_upper(mut self, d_upper: i64) -> Self {
         let call = &mut self.call;
         call.value(c"D", Value::Int(d_upper));
@@ -13377,6 +13455,8 @@ pub mod image {
         }
 
         /// The source region ('pil' only): (left, upper, right, lower) for a 2-D image, else (start, stop) per resized axis; a value that is not a sequence is refused (default `None`).
+        ///
+        /// Its core name is `box`.
         pub fn box_(mut self, box_: impl Into<Value>) -> Self {
             let call = &mut self.call;
             call.value(c"box", box_.into());
@@ -24968,7 +25048,37 @@ pub mod ops {
 
     static F_GRADCHECK: FunctionCell = FunctionCell::new(c"ops.gradcheck");
 
-    // LEFT: ops.BatchSource.seal: function ops.BatchSource.seal: 'BatchSource.seal' gives no Rust identifier under the naming rule (lower case [a-z0-9_])
+    /// Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).
+    ///
+    /// Its core name is `ops.BatchSource.seal`.
+    ///
+    /// Its outputs: `result` (scalar). Optional arguments through [`BatchSourceSeal`].
+    pub fn batchsource_seal<'a>(path: &str) -> BatchSourceSeal<'a> {
+        let mut call = FunctionCall::new();
+        call.value(c"path", Value::Text(path.to_owned()));
+        BatchSourceSeal { call }
+    }
+
+    /// The call of [`batchsource_seal`]: its optional arguments, then [`BatchSourceSeal::call`].
+    #[must_use]
+    pub struct BatchSourceSeal<'a> {
+        call: FunctionCall<'a>,
+    }
+
+    impl<'a> BatchSourceSeal<'a> {
+        /// Any other keyword by its Python name (the core refuses an unknown one in Python's words).
+        pub fn keyword(mut self, name: &str, value: impl Into<Value>) -> Self {
+            self.call.keyword(name, value.into());
+            self
+        }
+
+        /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path).
+        pub fn call(self) -> Result<Outputs> {
+            self.call.run(&F_BATCHSOURCE_SEAL)
+        }
+    }
+
+    static F_BATCHSOURCE_SEAL: FunctionCell = FunctionCell::new(c"ops.BatchSource.seal");
 
 }
 

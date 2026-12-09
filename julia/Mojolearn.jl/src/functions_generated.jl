@@ -1342,30 +1342,30 @@ matmul(a, b; transpose_a = Mojolearn._UNSET, transpose_b = Mojolearn._UNSET, out
 export matmul
 
 """
-    SmallByteLanguageModelTrainer.parameter_registry(; shape, kwargs...)
+    SmallByteLanguageModelTrainer_parameter_registry(; shape, kwargs...)
 
-Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor.
+Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON: one {"name", "shape", "offset", "size"} record per tensor. Its core name is `SmallByteLanguageModelTrainer.parameter_registry`.
 
 - `shape` (default `nothing`): Model dimensions (a ByteLanguageModelConfig); None uses the defaults.
 
 Returns its output, or a NamedTuple of its outputs by name (registry).
 """
-SmallByteLanguageModelTrainer.parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_SmallByteLanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs); texts = Dict{String,String}("registry" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+SmallByteLanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_SmallByteLanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs); texts = Dict{String,String}("registry" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
 
-export SmallByteLanguageModelTrainer.parameter_registry
+export SmallByteLanguageModelTrainer_parameter_registry
 
 """
-    LanguageModelTrainer.parameter_registry(; shape, kwargs...)
+    LanguageModelTrainer_parameter_registry(; shape, kwargs...)
 
-Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry).
+Name, shape, offset and size of every parameter tensor of a model shape, in the order of the flat parameter vector, as JSON (the same function as SmallByteLanguageModelTrainer.parameter_registry). Its core name is `LanguageModelTrainer.parameter_registry`.
 
 - `shape` (default `nothing`): Model dimensions (a LanguageModelConfig); None uses the defaults.
 
 Returns its output, or a NamedTuple of its outputs by name (registry).
 """
-LanguageModelTrainer.parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_LanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs); texts = Dict{String,String}("registry" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
+LanguageModelTrainer_parameter_registry(; shape = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_LanguageModelTrainer_parameter_registry, NamedTuple(), (shape = shape,), kwargs); texts = Dict{String,String}("registry" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
 
-export LanguageModelTrainer.parameter_registry
+export LanguageModelTrainer_parameter_registry
 
 """
     cross_val_score(X, y; estimator, cv, scoring, groups, n_jobs, error_score, device, kwargs...)
@@ -7722,15 +7722,15 @@ Returns its output, or a NamedTuple of its outputs by name (passed, report).
 gradcheck(inputs; forward, backward, saved = Mojolearn._UNSET, outputs = Mojolearn._UNSET, expected = Mojolearn._UNSET, eps = Mojolearn._UNSET, atol = Mojolearn._UNSET, rtol = Mojolearn._UNSET, seed = Mojolearn._UNSET, raise_exception = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_finish(Mojolearn._function_call(Mojolearn._F_ops_gradcheck, (inputs = inputs,), (forward = forward, backward = backward, saved = saved, outputs = outputs, expected = expected, eps = eps, atol = atol, rtol = rtol, seed = seed, raise_exception = raise_exception, numeric_mode = numeric_mode, device = device), kwargs); texts = Dict{String,String}("report" => "json"), states = Dict{String,String}(), parts = Pair{String,Vector{Pair{String,String}}}[])
 
 """
-    BatchSource.seal(; path, kwargs...)
+    BatchSource_seal(; path, kwargs...)
 
-Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict).
+Write the content digests of a shard directory's index once, so a training position can be bound to these shards (Program.save_training(source=), Session.load_training(source=), BatchSource.load_state_dict). Its core name is `BatchSource.seal`.
 
 - `path` (required): The shard directory.
 
 Returns its output, or a NamedTuple of its outputs by name (result).
 """
-BatchSource.seal(; path, kwargs...) = Mojolearn._function_call(Mojolearn._F_ops_BatchSource_seal, NamedTuple(), (path = path,), kwargs)
+BatchSource_seal(; path, kwargs...) = Mojolearn._function_call(Mojolearn._F_ops_BatchSource_seal, NamedTuple(), (path = path,), kwargs)
 
 end # @eval Ops
 

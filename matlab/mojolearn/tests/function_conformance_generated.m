@@ -6,7 +6,8 @@ function fc = function_conformance_generated()
 
 fc = struct();
 fc.schema_hash = '1136416063521475032';
-fc.offered = {'activity_begin', 'activity_end', 'adapters.h5ad.read_h5ad', 'adapters.medimage.one_hot', ...
+fc.offered = {'LanguageModelTrainer.parameter_registry', 'SmallByteLanguageModelTrainer.parameter_registry', ...
+    'activity_begin', 'activity_end', 'adapters.h5ad.read_h5ad', 'adapters.medimage.one_hot', ...
     'adapters.medimage.read_image', 'adapters.medimage.read_mask', 'adapters.medimage.read_pairs', ...
     'adapters.medimage.write_dicom', 'adapters.medimage.write_mask', 'adapters.medimage.write_nifti', ...
     'astro.ballistic_trajectory', 'astro.earth_rotation_angle', 'astro.ecef2enu', 'astro.ecef2geodetic', ...
@@ -95,14 +96,14 @@ fc.offered = {'activity_begin', 'activity_end', 'adapters.h5ad.read_h5ad', 'adap
     'neuralops.mpnn_backward', 'neuralops.sage_conv', 'neuralops.sage_conv_backward', 'neuralops.spectral_conv1d', ...
     'neuralops.spectral_conv1d_backward', 'neuralops.spectral_conv2d', 'neuralops.spectral_conv2d_backward', ...
     'nhood_enrichment', 'numeric_mode', 'numeric_profile', 'numeric_profile_measured', 'numeric_profiles', ...
-    'ops.gradcheck', 'optimize.linprog', 'optimize.minimize', 'optimize.solve_qp', 'overlap_diagnostics', ...
-    'parallel_classical.apply_kernel_method', 'parallel_classical.bootstrap', 'parallel_classical.device_plan_log', ...
-    'parallel_classical.fit_arima', 'parallel_classical.fit_cholesky', 'parallel_classical.fit_coordinate_descent', ...
-    'parallel_classical.fit_dbscan', 'parallel_classical.fit_exponential_smoothing', ...
-    'parallel_classical.fit_gaussian_mixture', 'parallel_classical.fit_gaussian_process', ...
-    'parallel_classical.fit_gram_estimator', 'parallel_classical.fit_hdbscan', ...
-    'parallel_classical.fit_kernel_method', 'parallel_classical.fit_kmeans', 'parallel_classical.fit_logistic', ...
-    'parallel_classical.fit_svm', 'parallel_classical.monte_carlo_integrate', ...
+    'ops.BatchSource.seal', 'ops.gradcheck', 'optimize.linprog', 'optimize.minimize', 'optimize.solve_qp', ...
+    'overlap_diagnostics', 'parallel_classical.apply_kernel_method', 'parallel_classical.bootstrap', ...
+    'parallel_classical.device_plan_log', 'parallel_classical.fit_arima', 'parallel_classical.fit_cholesky', ...
+    'parallel_classical.fit_coordinate_descent', 'parallel_classical.fit_dbscan', ...
+    'parallel_classical.fit_exponential_smoothing', 'parallel_classical.fit_gaussian_mixture', ...
+    'parallel_classical.fit_gaussian_process', 'parallel_classical.fit_gram_estimator', ...
+    'parallel_classical.fit_hdbscan', 'parallel_classical.fit_kernel_method', 'parallel_classical.fit_kmeans', ...
+    'parallel_classical.fit_logistic', 'parallel_classical.fit_svm', 'parallel_classical.monte_carlo_integrate', ...
     'parallel_classical.permutation_test', 'parallel_classical.predict_gaussian_mixture', ...
     'parallel_classical.predict_gaussian_process', 'parallel_classical.predict_svm', ...
     'parallel_classical.solve_cholesky', 'parallel_classical.transform_rbf_sampler', ...
@@ -4524,11 +4525,43 @@ f.cases{end + 1} = k;
 fc.functions{end + 1} = f;
 f = struct();
 f.path = 'SmallByteLanguageModelTrainer.parameter_registry';
-f.skip = 'not offered by the MATLAB functions (capi/mojolearn_api.json)';
+f.skip = '';
+f.matlab_name = 'mojolearn.SmallByteLanguageModelTrainer_parameter_registry';
+f.spec = struct('positional', {{'shape'}}, 'array_names', {cell(1, 0)}, 'array_ranks', zeros(1, 0), 'array_lists', logical(zeros(1, 0)), 'array_named', logical(zeros(1, 0)), 'param_names', {{'shape'}}, 'param_types', {{'estimator|None'}}, 'output_names', {{'registry'}});
+f.unknown_keyword = 'TypeError: SmallByteLanguageModelTrainer.parameter_registry() got an unexpected keyword argument ''bogus''';
+f.refusal = struct('param', 'shape', 'value', {'bogus'}, 'text', 'TypeError: shape must be a ByteLanguageModelConfig');
+f.required_arrays = 0;
+f.owes_case = false;
+f.twice = true;
+f.cases = {};
+k = struct();
+k.source = 'bindings/byte_lm_trainer_native_door.mojo `_registry`: the default shape (ByteLanguageModelConfig() : 2 layers, vocabulary 256, d_model 32); the call succeeds. FIRST of the succeeding cases: the core verify''s lane';
+k.skip = '';
+k.values = cell(0, 2);
+k.arrays = cell(0, 2);
+k.expect = {};
+k.refusal = '';
+f.cases{end + 1} = k;
+k = struct();
+k.source = 'bindings/byte_lm_trainer_native_door.mojo `_shape_argument` :1776: a str is no ByteLanguageModelConfig';
+k.skip = '';
+k.values = {'shape', 'small'};
+k.arrays = cell(0, 2);
+k.expect = {};
+k.refusal = 'TypeError: shape must be a ByteLanguageModelConfig';
+f.cases{end + 1} = k;
 fc.functions{end + 1} = f;
 f = struct();
 f.path = 'LanguageModelTrainer.parameter_registry';
-f.skip = 'not offered by the MATLAB functions (capi/mojolearn_api.json)';
+f.skip = '';
+f.matlab_name = 'mojolearn.LanguageModelTrainer_parameter_registry';
+f.spec = struct('positional', {{'shape'}}, 'array_names', {cell(1, 0)}, 'array_ranks', zeros(1, 0), 'array_lists', logical(zeros(1, 0)), 'array_named', logical(zeros(1, 0)), 'param_names', {{'shape'}}, 'param_types', {{'estimator|None'}}, 'output_names', {{'registry'}});
+f.unknown_keyword = 'TypeError: LanguageModelTrainer.parameter_registry() got an unexpected keyword argument ''bogus''';
+f.refusal = struct('param', 'shape', 'value', {'bogus'}, 'text', 'TypeError: shape must be a ByteLanguageModelConfig');
+f.required_arrays = 0;
+f.owes_case = true;
+f.twice = true;
+f.cases = {};
 fc.functions{end + 1} = f;
 f = struct();
 f.path = 'lm_corpus.prepare';
@@ -8837,7 +8870,15 @@ f.cases = {};
 fc.functions{end + 1} = f;
 f = struct();
 f.path = 'ops.BatchSource.seal';
-f.skip = 'not offered by the MATLAB functions (capi/mojolearn_api.json)';
+f.skip = '';
+f.matlab_name = 'mojolearn.ops.BatchSource_seal';
+f.spec = struct('positional', {{'path'}}, 'array_names', {cell(1, 0)}, 'array_ranks', zeros(1, 0), 'array_lists', logical(zeros(1, 0)), 'array_named', logical(zeros(1, 0)), 'param_names', {{'path'}}, 'param_types', {{'str'}}, 'output_names', {{'result'}});
+f.unknown_keyword = 'TypeError: BatchSource.seal() got an unexpected keyword argument ''bogus''';
+f.refusal = struct('param', 'path', 'value', {[]}, 'text', 'TypeError: expected str, bytes or os.PathLike object, not NoneType');
+f.required_arrays = 0;
+f.owes_case = true;
+f.twice = true;
+f.cases = {};
 fc.functions{end + 1} = f;
 f = struct();
 f.path = 'training.linear_forward';

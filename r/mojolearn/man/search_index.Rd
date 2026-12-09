@@ -3,7 +3,7 @@
 \alias{search_index}
 \alias{search_index.mojolearn_model}
 \title{search_index of a fitted model}
-\description{The fitted model's search_index (the Python method search): the core runs the operation and gives its output.}
+\description{The fitted model's search_index (the Python method search): the core runs the operation and gives its output. Its core name is `search`.}
 \usage{
 search_index(model, ...)
 \method{search_index}{mojolearn_model}(model, X = NULL, y = NULL, ...)

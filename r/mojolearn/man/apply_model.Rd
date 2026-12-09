@@ -3,7 +3,7 @@
 \alias{apply_model}
 \alias{apply_model.mojolearn_model}
 \title{apply_model of a fitted model}
-\description{The fitted model's apply_model (the Python method apply): the core runs the operation and gives its output.}
+\description{The fitted model's apply_model (the Python method apply): the core runs the operation and gives its output. Its core name is `apply`.}
 \usage{
 apply_model(model, ...)
 \method{apply_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

@@ -4,7 +4,6 @@
 -- Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_function_schema.py && python3 tools/ops/gen_adapters.py --lang lean.
 --
 -- NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
---   NearestNeighborMatch.match: Lean: the method match is a Lean keyword
 --   Cholesky.profile_jitter: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
 --   ProphetForecaster.add_seasonality: returns the model from an operation that is not a fit: the runtime has no such call
 --   SmallByteLanguageModelTrainer.close: returns the model from an operation that is not a fit: the runtime has no such call
@@ -17,19 +16,13 @@
 --   ParallelCausalLM.vendor_used: Lean: the name vendorUsed is taken in ParallelCausalLM's namespace
 --   ParallelCausalLM.numeric_mode_used: Lean: the name numericModeUsed is taken in ParallelCausalLM's namespace
 --   ParallelCausalLM.check: the top-level check(estimator, X, method=...) function is this method (the core's check driver)
---   Checkpoint.open: Lean: the constructor open is a Lean keyword
 --   HFConfig.getitem: Lean: the name get is taken in HFConfig's namespace
---   TensorInfo.end: Lean: the attribute end is a Lean keyword
 --   GEE.model: Lean: the name model is taken in GEE's namespace
 --   MixedLM.model: Lean: the name model is taken in MixedLM's namespace
 --   MixedGLM.model: Lean: the name model is taken in MixedGLM's namespace
---   Mamba1Block.load_state_dict: Lean: 'norm.weight' is not an identifier
 --   Mamba1Block.to: returns the model from an operation that is not a fit: the runtime has no such call
---   Mamba2Block.load_state_dict: Lean: 'block_norm.weight' is not an identifier
 --   Mamba2Block.to: returns the model from an operation that is not a fit: the runtime has no such call
---   Mamba3Block.load_state_dict: Lean: 'block_norm.weight' is not an identifier
 --   Mamba3Block.to: returns the model from an operation that is not a fit: the runtime has no such call
---   TransformerBlock.load_state_dict: Lean: 'input_layernorm.weight' is not an identifier
 --   TransformerBlock.to: returns the model from an operation that is not a fit: the runtime has no such call
 --   Mamba1DecodeSession.sync_state: returns the model from an operation that is not a fit: the runtime has no such call
 --   Mamba1DecodeSession.load_state: returns the model from an operation that is not a fit: the runtime has no such call
@@ -68,29 +61,6 @@
 --   AdaptiveMaxPool2d.backward_tensor: Lean: the name backward is taken in AdaptiveMaxPool2d's namespace
 --   BasicBlock.forward_tensor: Lean: the name forward is taken in BasicBlock's namespace
 --   BasicBlock.backward_tensor: Lean: the name backward is taken in BasicBlock's namespace
---   BasicBlock.conv1.weight_: Lean: 'conv1.weight_' is not an identifier
---   BasicBlock.bn1.weight_: Lean: 'bn1.weight_' is not an identifier
---   BasicBlock.bn1.bias_: Lean: 'bn1.bias_' is not an identifier
---   BasicBlock.bn1.running_mean_: Lean: 'bn1.running_mean_' is not an identifier
---   BasicBlock.bn1.running_var_: Lean: 'bn1.running_var_' is not an identifier
---   BasicBlock.conv2.weight_: Lean: 'conv2.weight_' is not an identifier
---   BasicBlock.bn2.weight_: Lean: 'bn2.weight_' is not an identifier
---   BasicBlock.bn2.bias_: Lean: 'bn2.bias_' is not an identifier
---   BasicBlock.bn2.running_mean_: Lean: 'bn2.running_mean_' is not an identifier
---   BasicBlock.bn2.running_var_: Lean: 'bn2.running_var_' is not an identifier
---   BasicBlock.downsample.0.weight_: Lean: 'downsample.0.weight_' is not an identifier
---   BasicBlock.downsample.1.weight_: Lean: 'downsample.1.weight_' is not an identifier
---   BasicBlock.downsample.1.bias_: Lean: 'downsample.1.bias_' is not an identifier
---   BasicBlock.downsample.1.running_mean_: Lean: 'downsample.1.running_mean_' is not an identifier
---   BasicBlock.downsample.1.running_var_: Lean: 'downsample.1.running_var_' is not an identifier
---   SAGEConv.lin_l.weight_: Lean: 'lin_l.weight_' is not an identifier
---   SAGEConv.lin_l.bias_: Lean: 'lin_l.bias_' is not an identifier
---   SAGEConv.lin_l.grad_weight_: Lean: 'lin_l.grad_weight_' is not an identifier
---   SAGEConv.lin_l.grad_bias_: Lean: 'lin_l.grad_bias_' is not an identifier
---   SAGEConv.lin.weight_: Lean: 'lin.weight_' is not an identifier
---   SAGEConv.lin.bias_: Lean: 'lin.bias_' is not an identifier
---   SAGEConv.lin.grad_weight_: Lean: 'lin.grad_weight_' is not an identifier
---   SAGEConv.lin.grad_bias_: Lean: 'lin.grad_bias_' is not an identifier
 --   MoEBlock.forward_tensor: Lean: the name forward is taken in MoEBlock's namespace
 --   MoEBlock.backward_tensor: Lean: the name backward is taken in MoEBlock's namespace
 --   LayerNorm.forward_tensor: Lean: the name forward is taken in LayerNorm's namespace
@@ -211,11 +181,8 @@
 --   Sequential.compile: returns the model from an operation that is not a fit: the runtime has no such call
 --   Sequential.add: returns the model from an operation that is not a fit: the runtime has no such call
 --   Sequential.load_state_dict: Lean: its argument state meets another argument or a name the wrapper uses
---   Sequential.export: Lean: the method export is a Lean keyword
---   Session.where: Lean: the method where is a Lean keyword
 --   Session.save_state: Lean: the name saveState is taken in Session's namespace
 --   Session.load_state: Lean: the name loadState is taken in Session's namespace
---   Session.repeat: Lean: the method repeat is a Lean keyword
 --   Session.eye: Lean: its argument m meets another argument or a name the wrapper uses
 --   Program.describe: the adapter's own call (a hidden method of the construction): no public method
 --   ImportedProgram.io: the adapter's own call (a hidden method of the construction): no public method
@@ -236,9 +203,6 @@
 --   DecisionTreeRegressor.get_depth: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
 --   DecisionTreeRegressor.get_n_leaves: one number from an operation that is not SCORE: mojolearn_member_call answers a value for SCORE only
 --   EllipticEnvelope.score: its y is class codes the core does not take as labels here: encoding labels is the core's
---   SmallByteLanguageModelTrainer.parameter_registry: Lean: 'SmallByteLanguageModelTrainer.parameter_registry' is not an identifier
---   LanguageModelTrainer.parameter_registry: Lean: 'LanguageModelTrainer.parameter_registry' is not an identifier
---   ops.BatchSource.seal: Lean: 'BatchSource.seal' is not an identifier
 import Mojolearn.Generated.Constants
 import Mojolearn.Generated.Estimators.Part00
 import Mojolearn.Generated.Estimators.Part01

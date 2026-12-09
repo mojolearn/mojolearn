@@ -3,7 +3,7 @@
 \alias{scale_model}
 \alias{scale_model.mojolearn_model}
 \title{scale_model of a fitted model}
-\description{The fitted model's scale_model (the Python method scale): the core runs the operation and gives its output.}
+\description{The fitted model's scale_model (the Python method scale): the core runs the operation and gives its output. Its core name is `scale`.}
 \usage{
 scale_model(model, ...)
 \method{scale_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

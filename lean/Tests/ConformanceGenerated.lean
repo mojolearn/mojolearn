@@ -943,7 +943,7 @@ def cases : Array Case := #[
 ]
 
 /-- A split method's case: the per-output cut (split_by_attribute) of `method` after a fit on `outputs` label
-columns; `attribute` the attribute whose values cut it (Runtime.split, as the generated method). -/
+columns; `countsAttribute` the attribute whose values cut it (Runtime.split, as the generated method). -/
 structure SplitCase where
   estimator : String
   method : String

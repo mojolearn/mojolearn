@@ -3,7 +3,7 @@
 \alias{mahalanobis_model}
 \alias{mahalanobis_model.mojolearn_model}
 \title{mahalanobis_model of a fitted model}
-\description{The fitted model's mahalanobis_model (the Python method mahalanobis): the core runs the operation and gives its output.}
+\description{The fitted model's mahalanobis_model (the Python method mahalanobis): the core runs the operation and gives its output. Its core name is `mahalanobis`.}
 \usage{
 mahalanobis_model(model, ...)
 \method{mahalanobis_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)

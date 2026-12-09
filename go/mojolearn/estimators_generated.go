@@ -65320,7 +65320,7 @@ func (e *MinMaxScaler) FeatureRange() ([]float64, error) {
 
 var minMaxScalerInfo = &estimatorInfo{name: "MinMaxScaler", fit: minMaxScalerFitMethod, methods: []*methodInfo{minMaxScalerFitMethod, minMaxScalerTransformMethod, minMaxScalerFitTransformMethod, minMaxScalerInverseTransformMethod, minMaxScalerPartialFitMethod, minMaxScalerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "n_samples_seen_", "data_min_", "data_max_", "data_range_", "scale_", "min_", "clip_", "feature_range_", "numeric_mode_"}}
 
-// LEFT: make_scorer: go_template: estimator make_scorer gives 'make_scorer', which is not a Go identifier: add a naming rule
+// LEFT: make_scorer: go_template: estimator make_scorer and estimator MakeScorer (its Python function make_scorer) both give the Go name MakeScorer: add a naming rule
 
 // VarianceThreshold is Feature selector that removes low-variance features.
 //

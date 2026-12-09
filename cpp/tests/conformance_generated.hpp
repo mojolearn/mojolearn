@@ -1873,7 +1873,7 @@ struct MethodRow {
     mojolearn::detail::Method words;
 };
 
-inline constexpr std::array<MethodRow, 1899> methods = {{
+inline constexpr std::array<MethodRow, 1901> methods = {{
     MethodRow{"IVFPQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
     MethodRow{"IVFPQIndex", "search", mojolearn::detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}},
     MethodRow{"IVFSQIndex", "fit", mojolearn::detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}},
@@ -3464,6 +3464,8 @@ inline constexpr std::array<MethodRow, 1899> methods = {{
     MethodRow{"LeavePGroupsOut", "get_n_splits", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"PredefinedSplit", "split", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"PredefinedSplit", "get_n_splits", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"_IterableCV", "split", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
+    MethodRow{"_IterableCV", "get_n_splits", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"ShuffleSplit", "split", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"ShuffleSplit", "get_n_splits", mojolearn::detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
     MethodRow{"GroupShuffleSplit", "split", mojolearn::detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, -1, MOJOLEARN_ROLE_VALUES, 1}},
@@ -6612,8 +6614,15 @@ inline std::vector<FunctionEntry> function_entries() {
                                  FunctionCase{"the definition with transpose_a (OP_TN, _linalg_impl.py:247-253; audit P3-F3a): a stored (2, 1) [[1], [2]], b (2, 1) [[3], [4]]: a.T @ b = [[11]]", mojolearn::Keywords{{"transpose_a", mojolearn::Value(true)}}, {FunctionArray{"a", MOJOLEARN_DTYPE_F32, 2LL, 1LL, function_170_1_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F32, 2LL, 1LL, function_170_1_a1, {}}}, {FunctionExpect{"product", function_170_1_e0, 1, 0.0, nullptr, -1, false, {}}}, nullptr},
                                  FunctionCase{"bindings/linalg_ops_lowbit_door.mojo:434-439 (the contracted extents; audit P3-F3a)", mojolearn::Keywords{}, {FunctionArray{"a", MOJOLEARN_DTYPE_F32, 1LL, 2LL, function_170_2_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F32, 3LL, 1LL, function_170_2_a1, {}}}, {}, "mojolearn.linalg.matmul: contracted extents disagree, a gives k=2 and b gives k=3 (a.shape=(1, 2), b.shape=(3, 1), transpose_a=False, transpose_b=False). The row-major shapes for each op are in this function's table and in contract section 0.1."},
                                  FunctionCase{"bindings/linalg_ops_lowbit_door.mojo:328-335 lin_operand (a float64 operand is refused, never cast; audit P3-F3a)", mojolearn::Keywords{}, {FunctionArray{"a", MOJOLEARN_DTYPE_F64, 1LL, 1LL, function_170_3_a0, {}}, FunctionArray{"b", MOJOLEARN_DTYPE_F32, 1LL, 1LL, function_170_3_a1, {}}}, {}, "TypeError: mojolearn.linalg: a has dtype float64, and only float32 is in this profile (mojolearn.identical.gemm.fp32.v1; contract section 1 makes FP32 a hard requirement, and section 0.5 excludes FP16, BF16, TF32 and float64). Refused rather than cast, because a cast from float64 drops mantissa bits you may care about. Convert it yourself with np.asarray(a, dtype=np.float32) if that is what you want."}}});
-    out.push_back(FunctionEntry{"SmallByteLanguageModelTrainer.parameter_registry", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
-    out.push_back(FunctionEntry{"LanguageModelTrainer.parameter_registry", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
+    out.push_back(FunctionEntry{"SmallByteLanguageModelTrainer.parameter_registry", nullptr, false, "TypeError: SmallByteLanguageModelTrainer.parameter_registry() got an unexpected keyword argument 'bogus'",
+                                true, "shape", mojolearn::Value("bogus"), "TypeError: shape must be a ByteLanguageModelConfig",
+                                true, 0,
+                                {FunctionCase{"bindings/byte_lm_trainer_native_door.mojo `_registry`: the default shape (ByteLanguageModelConfig() : 2 layers, vocabulary 256, d_model 32); the call succeeds. FIRST of the succeeding cases: the core verify's lane", mojolearn::Keywords{}, {}, {}, nullptr},
+                                 FunctionCase{"bindings/byte_lm_trainer_native_door.mojo `_shape_argument` :1776: a str is no ByteLanguageModelConfig", mojolearn::Keywords{{"shape", mojolearn::Value("small")}}, {}, {}, "TypeError: shape must be a ByteLanguageModelConfig"}}});
+    out.push_back(FunctionEntry{"LanguageModelTrainer.parameter_registry", nullptr, true, "TypeError: LanguageModelTrainer.parameter_registry() got an unexpected keyword argument 'bogus'",
+                                true, "shape", mojolearn::Value("bogus"), "TypeError: shape must be a ByteLanguageModelConfig",
+                                true, 0,
+                                {}});
     out.push_back(FunctionEntry{"lm_corpus.prepare", nullptr, false, "TypeError: prepare() got an unexpected keyword argument 'bogus'",
                                 true, "vocab_size", mojolearn::Value(std::int64_t(0LL)), "ValueError: mojolearn: vocab_size must be a positive int",
                                 true, 0,
@@ -7397,7 +7406,10 @@ inline std::vector<FunctionEntry> function_entries() {
                                 true, "forward", mojolearn::Value("bogus"), "TypeError: gradcheck: forward must be a Program",
                                 true, 1,
                                 {}});
-    out.push_back(FunctionEntry{"ops.BatchSource.seal", "not offered by the C++ adapter: LEFT by functions.hpp (its LEFT line)", false, nullptr, false, nullptr, mojolearn::Value(), nullptr, false, 0, {}});
+    out.push_back(FunctionEntry{"ops.BatchSource.seal", nullptr, true, "TypeError: BatchSource.seal() got an unexpected keyword argument 'bogus'",
+                                true, "path", mojolearn::Value(mojolearn::none), "TypeError: expected str, bytes or os.PathLike object, not NoneType",
+                                true, 0,
+                                {}});
     out.push_back(FunctionEntry{"training.linear_forward", nullptr, false, "TypeError: linear_forward() got an unexpected keyword argument 'bogus'",
                                 true, "device", mojolearn::Value("tpu"), "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'",
                                 true, 2,

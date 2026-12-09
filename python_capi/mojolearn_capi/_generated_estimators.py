@@ -43,30 +43,7 @@
 #   AdaptiveMaxPool2d.backward_tensor: Python: the name backward is also another method's
 #   BasicBlock.forward_tensor: Python: the name forward is also another method's
 #   BasicBlock.backward_tensor: Python: the name backward is also another method's
-#   BasicBlock.conv1.weight_: Python: the attribute 'conv1.weight_' is not a Python identifier
-#   BasicBlock.bn1.weight_: Python: the attribute 'bn1.weight_' is not a Python identifier
-#   BasicBlock.bn1.bias_: Python: the attribute 'bn1.bias_' is not a Python identifier
-#   BasicBlock.bn1.running_mean_: Python: the attribute 'bn1.running_mean_' is not a Python identifier
-#   BasicBlock.bn1.running_var_: Python: the attribute 'bn1.running_var_' is not a Python identifier
-#   BasicBlock.conv2.weight_: Python: the attribute 'conv2.weight_' is not a Python identifier
-#   BasicBlock.bn2.weight_: Python: the attribute 'bn2.weight_' is not a Python identifier
-#   BasicBlock.bn2.bias_: Python: the attribute 'bn2.bias_' is not a Python identifier
-#   BasicBlock.bn2.running_mean_: Python: the attribute 'bn2.running_mean_' is not a Python identifier
-#   BasicBlock.bn2.running_var_: Python: the attribute 'bn2.running_var_' is not a Python identifier
-#   BasicBlock.downsample.0.weight_: Python: the attribute 'downsample.0.weight_' is not a Python identifier
-#   BasicBlock.downsample.1.weight_: Python: the attribute 'downsample.1.weight_' is not a Python identifier
-#   BasicBlock.downsample.1.bias_: Python: the attribute 'downsample.1.bias_' is not a Python identifier
-#   BasicBlock.downsample.1.running_mean_: Python: the attribute 'downsample.1.running_mean_' is not a Python identifier
-#   BasicBlock.downsample.1.running_var_: Python: the attribute 'downsample.1.running_var_' is not a Python identifier
 #   Generator.dropout_backward_tensor: Python: its required argument p follows an optional one
-#   SAGEConv.lin_l.weight_: Python: the attribute 'lin_l.weight_' is not a Python identifier
-#   SAGEConv.lin_l.bias_: Python: the attribute 'lin_l.bias_' is not a Python identifier
-#   SAGEConv.lin_l.grad_weight_: Python: the attribute 'lin_l.grad_weight_' is not a Python identifier
-#   SAGEConv.lin_l.grad_bias_: Python: the attribute 'lin_l.grad_bias_' is not a Python identifier
-#   SAGEConv.lin.weight_: Python: the attribute 'lin.weight_' is not a Python identifier
-#   SAGEConv.lin.bias_: Python: the attribute 'lin.bias_' is not a Python identifier
-#   SAGEConv.lin.grad_weight_: Python: the attribute 'lin.grad_weight_' is not a Python identifier
-#   SAGEConv.lin.grad_bias_: Python: the attribute 'lin.grad_bias_' is not a Python identifier
 #   MoEBlock.forward_tensor: Python: the name forward is also another method's
 #   MoEBlock.backward_tensor: Python: its required argument x follows an optional one
 #   LayerNorm.forward_tensor: Python: the name forward is also another method's
@@ -29246,12 +29223,45 @@ class BasicBlock(_Estimator):
         Channels of the output.
     training : scalar
         1 in training mode, 0 after eval().
+    conv1__weight_ : array of shape [planes,inplanes*9]
+        conv1's weights (planes, inplanes, 3, 3), row-major. Its core name is `conv1.weight_`.
+    bn1__weight_ : array of shape [planes]
+        bn1's scale. Its core name is `bn1.weight_`.
+    bn1__bias_ : array of shape [planes]
+        bn1's shift. Its core name is `bn1.bias_`.
+    bn1__running_mean_ : array of shape [planes]
+        bn1's running mean. Its core name is `bn1.running_mean_`.
+    bn1__running_var_ : array of shape [planes]
+        bn1's running variance. Its core name is `bn1.running_var_`.
+    conv2__weight_ : array of shape [planes,planes*9]
+        conv2's weights (planes, planes, 3, 3), row-major. Its core name is `conv2.weight_`.
+    bn2__weight_ : array of shape [planes]
+        bn2's scale. Its core name is `bn2.weight_`.
+    bn2__bias_ : array of shape [planes]
+        bn2's shift. Its core name is `bn2.bias_`.
+    bn2__running_mean_ : array of shape [planes]
+        bn2's running mean. Its core name is `bn2.running_mean_`.
+    bn2__running_var_ : array of shape [planes]
+        bn2's running variance. Its core name is `bn2.running_var_`.
+    downsample__0__weight_ : array of shape [planes,inplanes]
+        The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample. Its core name is
+        `downsample.0.weight_`.
+    downsample__1__weight_ : array of shape [planes]
+        The shortcut batch norm's scale; only with a downsample. Its core name is `downsample.1.weight_`.
+    downsample__1__bias_ : array of shape [planes]
+        The shortcut batch norm's shift; only with a downsample. Its core name is `downsample.1.bias_`.
+    downsample__1__running_mean_ : array of shape [planes]
+        The shortcut batch norm's running mean; only with a downsample. Its core name is
+        `downsample.1.running_mean_`.
+    downsample__1__running_var_ : array of shape [planes]
+        The shortcut batch norm's running variance; only with a downsample. Its core name is
+        `downsample.1.running_var_`.
     """
 
     _NAME = 'BasicBlock'
     _PARAMS = ('inplanes', 'planes', 'stride', 'downsample', 'random_state', 'input_shape', 'numeric_mode', 'device')
     _VALUE_TYPES = {'input_shape': 'tuple|None'}
-    _ATTRIBUTE_NAMES = ('inplanes', 'planes', 'training')
+    _ATTRIBUTE_NAMES = ('inplanes', 'planes', 'training', 'conv1.weight_', 'bn1.weight_', 'bn1.bias_', 'bn1.running_mean_', 'bn1.running_var_', 'conv2.weight_', 'bn2.weight_', 'bn2.bias_', 'bn2.running_mean_', 'bn2.running_var_', 'downsample.0.weight_', 'downsample.1.weight_', 'downsample.1.bias_', 'downsample.1.running_mean_', 'downsample.1.running_var_')
     _FIT = _M_BasicBlock_fit
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for BasicBlock')
@@ -29341,6 +29351,21 @@ class BasicBlock(_Estimator):
     inplanes = _LiveAttribute('inplanes', _Attribute('inplanes', 0, -1, 'Channels of the input.'))
     planes = _LiveAttribute('planes', _Attribute('planes', 0, -1, 'Channels of the output.'))
     training = _Attribute('training', 0, -1, '1 in training mode, 0 after eval().')
+    conv1__weight_ = _Attribute('conv1.weight_', 2, -1, "conv1's weights (planes, inplanes, 3, 3), row-major. Its core name is `conv1.weight_`.")
+    bn1__weight_ = _Attribute('bn1.weight_', 1, -1, "bn1's scale. Its core name is `bn1.weight_`.")
+    bn1__bias_ = _Attribute('bn1.bias_', 1, -1, "bn1's shift. Its core name is `bn1.bias_`.")
+    bn1__running_mean_ = _Attribute('bn1.running_mean_', 1, -1, "bn1's running mean. Its core name is `bn1.running_mean_`.")
+    bn1__running_var_ = _Attribute('bn1.running_var_', 1, -1, "bn1's running variance. Its core name is `bn1.running_var_`.")
+    conv2__weight_ = _Attribute('conv2.weight_', 2, -1, "conv2's weights (planes, planes, 3, 3), row-major. Its core name is `conv2.weight_`.")
+    bn2__weight_ = _Attribute('bn2.weight_', 1, -1, "bn2's scale. Its core name is `bn2.weight_`.")
+    bn2__bias_ = _Attribute('bn2.bias_', 1, -1, "bn2's shift. Its core name is `bn2.bias_`.")
+    bn2__running_mean_ = _Attribute('bn2.running_mean_', 1, -1, "bn2's running mean. Its core name is `bn2.running_mean_`.")
+    bn2__running_var_ = _Attribute('bn2.running_var_', 1, -1, "bn2's running variance. Its core name is `bn2.running_var_`.")
+    downsample__0__weight_ = _Attribute('downsample.0.weight_', 2, -1, "The shortcut convolution's weights (planes, inplanes, 1, 1); only with a downsample. Its core name is `downsample.0.weight_`.")
+    downsample__1__weight_ = _Attribute('downsample.1.weight_', 1, -1, "The shortcut batch norm's scale; only with a downsample. Its core name is `downsample.1.weight_`.")
+    downsample__1__bias_ = _Attribute('downsample.1.bias_', 1, -1, "The shortcut batch norm's shift; only with a downsample. Its core name is `downsample.1.bias_`.")
+    downsample__1__running_mean_ = _Attribute('downsample.1.running_mean_', 1, -1, "The shortcut batch norm's running mean; only with a downsample. Its core name is `downsample.1.running_mean_`.")
+    downsample__1__running_var_ = _Attribute('downsample.1.running_var_', 1, -1, "The shortcut batch norm's running variance; only with a downsample. Its core name is `downsample.1.running_var_`.")
 
 
 # ---- Generator
@@ -29857,10 +29882,26 @@ class SAGEConv(_Estimator):
 
     Attributes
     ----------
+    lin_l__weight_ : array of shape [f,d]
+        The neighbour projection's weight (out_channels, in_channels). Its core name is `lin_l.weight_`.
+    lin_l__bias_ : array of shape [f]
+        The neighbour projection's bias (zeros without bias). Its core name is `lin_l.bias_`.
+    lin_l__grad_weight_ : array of shape [f,d]
+        Its weight gradient of the last backward. Its core name is `lin_l.grad_weight_`.
+    lin_l__grad_bias_ : array of shape [f]
+        Its bias gradient of the last backward. Its core name is `lin_l.grad_bias_`.
     weight_r_ : array of shape [f,d]
         Root weight; None without root_weight.
     grad_weight_r_ : array of shape [f,d]
         Root weight gradient of the last backward.
+    lin__weight_ : array of shape [d,d]
+        The source projection's weight; None without project. Its core name is `lin.weight_`.
+    lin__bias_ : array of shape [d]
+        The source projection's bias. Its core name is `lin.bias_`.
+    lin__grad_weight_ : array of shape [d,d]
+        Its weight gradient of the last backward. Its core name is `lin.grad_weight_`.
+    lin__grad_bias_ : array of shape [d]
+        Its bias gradient of the last backward. Its core name is `lin.grad_bias_`.
     in_channels : scalar
         Features per input node.
     out_channels : scalar
@@ -29871,7 +29912,7 @@ class SAGEConv(_Estimator):
 
     _NAME = 'SAGEConv'
     _PARAMS = ('in_channels', 'out_channels', 'aggr', 'normalize', 'root_weight', 'bias', 'project', 'random_state', 'numeric_mode', 'cached', 'device')
-    _ATTRIBUTE_NAMES = ('weight_r_', 'grad_weight_r_', 'in_channels', 'out_channels', 'cached')
+    _ATTRIBUTE_NAMES = ('lin_l.weight_', 'lin_l.bias_', 'lin_l.grad_weight_', 'lin_l.grad_bias_', 'weight_r_', 'grad_weight_r_', 'lin.weight_', 'lin.bias_', 'lin.grad_weight_', 'lin.grad_bias_', 'in_channels', 'out_channels', 'cached')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for SAGEConv')
     load = _Unavailable('the core writes no model file for SAGEConv')
@@ -29936,8 +29977,16 @@ class SAGEConv(_Estimator):
 
     cached = _PropertySetter('cached', 'set_cached')
 
+    lin_l__weight_ = _Attribute('lin_l.weight_', 2, -1, "The neighbour projection's weight (out_channels, in_channels). Its core name is `lin_l.weight_`.")
+    lin_l__bias_ = _Attribute('lin_l.bias_', 1, -1, "The neighbour projection's bias (zeros without bias). Its core name is `lin_l.bias_`.")
+    lin_l__grad_weight_ = _Attribute('lin_l.grad_weight_', 2, -1, 'Its weight gradient of the last backward. Its core name is `lin_l.grad_weight_`.')
+    lin_l__grad_bias_ = _Attribute('lin_l.grad_bias_', 1, -1, 'Its bias gradient of the last backward. Its core name is `lin_l.grad_bias_`.')
     weight_r_ = _Attribute('weight_r_', 2, -1, 'Root weight; None without root_weight.')
     grad_weight_r_ = _Attribute('grad_weight_r_', 2, -1, 'Root weight gradient of the last backward.')
+    lin__weight_ = _Attribute('lin.weight_', 2, -1, "The source projection's weight; None without project. Its core name is `lin.weight_`.")
+    lin__bias_ = _Attribute('lin.bias_', 1, -1, "The source projection's bias. Its core name is `lin.bias_`.")
+    lin__grad_weight_ = _Attribute('lin.grad_weight_', 2, -1, 'Its weight gradient of the last backward. Its core name is `lin.grad_weight_`.')
+    lin__grad_bias_ = _Attribute('lin.grad_bias_', 1, -1, 'Its bias gradient of the last backward. Its core name is `lin.grad_bias_`.')
     in_channels = _LiveAttribute('in_channels', _Attribute('in_channels', 0, 3, 'Features per input node.'))
     out_channels = _LiveAttribute('out_channels', _Attribute('out_channels', 0, 3, 'Features per output node.'))
     cached = _LiveAttribute('cached', _Attribute('cached', 0, -1, 'Whether the graph is keyed by identity only.'))

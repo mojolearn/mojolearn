@@ -3,7 +3,7 @@
 \alias{sample_model}
 \alias{sample_model.mojolearn_model}
 \title{sample_model of a fitted model}
-\description{The fitted model's sample_model (the Python method sample): the core runs the operation and gives its output.}
+\description{The fitted model's sample_model (the Python method sample): the core runs the operation and gives its output. Its core name is `sample`.}
 \usage{
 sample_model(model, ...)
 \method{sample_model}{mojolearn_model}(model, X = NULL, y = NULL, ...)
