@@ -1183,19 +1183,6 @@ def _method_lines(e, cls, m, form, names):
 
 # ---- estimators: attributes ------------------------------------------------------------------------------------------
 
-def kept_container(o):
-    """(item types, rows, width) of a FUNCTION output whose container the adapter still presents this wave (plan
-    output "container_form", plan.output_container: causal's band tuple, model_selection's fold_sizes rows; open
-    decision 5), or None (a split, list or per_item output is the core's: read nested). Width: the stated "width",
-    else the item types when several, else 0 (the runtime's rule: the read's columns when rank 2, else pairs)."""
-    cf = plan.output_container(o)
-    if cf is None or cf["container"] not in ("tuple", "list"):
-        return None
-    items = cf["item_types"]
-    width = o.get("width") if isinstance(o.get("width"), int) else (len(items) if len(items) > 1 else 0)
-    return items, cf["rows"], width
-
-
 def method_output_nested(o):
     """True when a METHOD's output is answered nested by the core and read by the one nested reader by its name: a
     split / list output (plan output "nested"), or, lane thin5-core D3 (plan.method_plan), an output with a tuple / list
@@ -1222,32 +1209,27 @@ def keyed_state_cpp(a, attributes):
 
 
 def function_forms_cpp(f):
-    """The detail::OutputForm items of a function (FunctionTable): each output the adapter still presents (a kept
-    container, a flag, NEW states, one handle: contract K3 (c) and K8) and, lane adapters-thin, each output the core
-    answers nested (`nested`: no dst, Outputs::nested) and each sizes output the core cuts by and leaves (`sizes`: no
-    dst, not offered), or [] when none. Fields: name, items, rows, width, boolean, state_rows, handle, handle_family,
-    given, nested, sizes. (lane thin3-g1, rows 16-17: a "state_family" output is answered by the core as int64 rows
-    (family, handle), `state_rows`; its families output is the plan's sizes output: it leaves, never read.)"""
+    """The detail::OutputForm items of a function (FunctionTable): NEW states and one handle (contract K8) and, lane
+    adapters-thin, each output the core answers nested (`nested`: no dst, Outputs::nested: a split, a list and,
+    thin6-core M1, a container output) and each sizes output the core cuts by and leaves (`sizes`: no dst, not
+    offered), or [] when none. Fields: name, state_rows, handle, handle_family, given, nested, sizes. (lane thin3-g1,
+    rows 16-17: a "state_family" output is answered by the core as int64 rows (family, handle), `state_rows`; its
+    families output is the plan's sizes output: it leaves, never read.) (Deleted, lane thin6-g1: the kept container,
+    kept_container, thin6-core M1; a flag by plan `bool_outputs`, the core's BOOL dtype now, thin6-core M3.)"""
     items = []
-    bools = set(f.get("bool_outputs") or [])
     sizes = set(f.get("sizes_outputs") or [])
     state_rows = set(f.get("state_rows_outputs") or [])
 
-    def form(name, kept=("", False, 0), boolean=False, rows_of_states=False, handle=False, handle_family=0, given="",
-             nested=False, is_sizes=False):
-        return "{%s, %s, %s, %d, %s, %s, %s, %d, %s, %s, %s}" % (
-            cstr(name), cstr(kept[0]), "true" if kept[1] else "false", kept[2], "true" if boolean else "false",
-            "true" if rows_of_states else "false", "true" if handle else "false", handle_family, cstr(given),
-            "true" if nested else "false", "true" if is_sizes else "false")
+    def form(name, rows_of_states=False, handle=False, handle_family=0, given="", nested=False, is_sizes=False):
+        return "{%s, %s, %s, %d, %s, %s, %s}" % (
+            cstr(name), "true" if rows_of_states else "false", "true" if handle else "false", handle_family,
+            cstr(given), "true" if nested else "false", "true" if is_sizes else "false")
 
     for o in f["outputs"]:
-        # lane forms-a round 2 (lane wiring-core's function output keys): a flag (bool_outputs), NEW states as the
-        # core's (family, handle) rows (state_rows_outputs), one handle of a known family (handle_family / given_param)
+        # lane forms-a round 2 (lane wiring-core's function output keys): NEW states as the core's (family, handle)
+        # rows (state_rows_outputs), one handle of a known family (handle_family / given_param)
         if o["name"] in sizes:
             items.append(form(o["name"], is_sizes=True))
-            continue
-        if o["name"] in bools:
-            items.append(form(o["name"], boolean=True))
             continue
         if o["name"] in state_rows:
             items.append(form(o["name"], rows_of_states=True))
@@ -1255,10 +1237,6 @@ def function_forms_cpp(f):
         if "handle_family" in o:
             items.append(form(o["name"], handle=True, handle_family=int(o["handle_family"]),
                               given=o.get("given_param") or ""))
-            continue
-        kept = kept_container(o)
-        if kept is not None:
-            items.append(form(o["name"], kept=(",".join(kept[0]), kept[1], kept[2])))
             continue
         if o.get("nested"):
             items.append(form(o["name"], nested=True))
@@ -1933,7 +1911,7 @@ def function_lines(f, scope_names, scope, mode=None):
         sizes = set(f.get("sizes_outputs") or [])
         returns = "the outputs by name: %s" % ", ".join(
             "%s (%s%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "",
-                             ", nested: Outputs::nested" if o.get("nested") and kept_container(o) is None else "")
+                             ", nested: Outputs::nested" if o.get("nested") else "")
             for o in outputs if o["name"] not in sizes)
     if mode == "array" and not dst_params:
         # thin2-g1 (thin-g1 audit doubt): the TREE overload, which the array overload calls for a non-numeric array, is

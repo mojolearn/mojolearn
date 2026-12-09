@@ -188,11 +188,11 @@ def test_function_forms_and_the_record_sent_as_its_parts():
     top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
     text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
     # lane adapters-thin (K3): the split output is the core's (nested, no dst), its sizes output the core's (not
-    # offered); the band tuple stays the adapter's this wave (contract K3 (c))
+    # offered); lane thin6-g1 (thin6-core M1): a container output is no form of the adapter's (the core nests it)
     assert ('static const detail::FunctionTable table("chem.fp", {}, false, '
-            '{{"edges", "", false, 0, false, false, false, 0, "", true, false}, '
-            '{"n_bins", "", false, 0, false, false, false, 0, "", false, true}, '
-            '{"band", "float", false, 0, false, false, false, 0, "", false, false}});') in text
+            '{{"edges", false, false, 0, "", true, false}, '
+            '{"n_bins", false, false, 0, "", false, true}') in text
+    assert '"float"' not in text
     assert "inline Outputs fp(const Outputs &molecules, const Keywords &keywords = Keywords()) {" in text
     assert 'return fp(Input(), detail::record_part(molecules, "atom_ptr"), keywords);' in text
 
@@ -232,7 +232,8 @@ def test_tree_filled_digest_has_an_array_and_a_tree_overload():
 def test_round2_bool_outputs():
     text = _fn_text([{"name": "ok", "kind": "scalar", "dtype": "I64", "text": "bool"},
                      {"name": "n", "kind": "scalar", "dtype": "I64"}])
-    assert '{"ok", "", false, 0, true, false, false, 0, "", false, false}' in text
+    # lane thin6-g1 (thin6-core M3): a flag is the core's BOOL scalar, read by its dtype word: no form
+    assert '{"ok",' not in text
 
 
 def test_round2_state_family_and_handle_family():
@@ -240,9 +241,9 @@ def test_round2_state_family_and_handle_family():
                      {"name": "fam", "kind": "data", "dtype": "I64"},
                      {"name": "cv", "kind": "scalar", "dtype": "I64", "handle_family": 7, "given_param": "cv"}])
     # lane thin3-g1 (rows 16-17): the core answers the states as (family, handle) rows; the families output leaves
-    assert '{"estimator", "", false, 0, false, true, false, 0, "", false, false}' in text
-    assert '{"fam", "", false, 0, false, false, false, 0, "", false, true}' in text
-    assert '{"cv", "", false, 0, false, false, true, 7, "cv", false, false}' in text
+    assert '{"estimator", true, false, 0, "", false, false}' in text
+    assert '{"fam", false, false, 0, "", false, true}' in text
+    assert '{"cv", false, true, 7, "cv", false, false}' in text
 
 
 def test_split_ends_are_the_cores():
@@ -250,8 +251,8 @@ def test_split_ends_are_the_cores():
     text = _fn_text([{"name": "members", "kind": "data", "dtype": "I64", "split_by": "offsets",
                       "split_ends": "offsets"},
                      {"name": "offsets", "kind": "data", "dtype": "I64"}])
-    assert '{"members", "", false, 0, false, false, false, 0, "", true, false}' in text
-    assert '{"offsets", "", false, 0, false, false, false, 0, "", false, true}' in text
+    assert '{"members", false, false, 0, "", true, false}' in text
+    assert '{"offsets", false, false, 0, "", false, true}' in text
     assert "members (data, nested: Outputs::nested)" in text and "offsets (data" not in text
 
 
