@@ -27,10 +27,9 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from x_cnn.nn_cnn_layer_member import nn_layer_family_member_v2
-from sequence.model_host_dispatch import model_native_v1 as nncnn_model_host_v1
-from sequence.model_device_dispatch import model_native_v1 as nncnn_model_device_v1
-from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1
-from x_cnn.entry_runs import x_cnn_entry_v1
+# the column's model and x_cnn tables through the nn stack's seam (sub-lane split-stack-nn: once per route; the same
+# pointers in the single library)
+from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_xcnn
 
 comptime NNCNN_ROUTE_FAMILIES = "NnLayer (64)"
 
@@ -75,12 +74,8 @@ def nncnn_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Memb
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(nncnn_model_host_v1, 0)
-        route.second = EntryRef(x_cnn_host_entry_v1, 0)
-    else:
-        route.entry = EntryRef(nncnn_model_device_v1, 0)
-        route.second = EntryRef(x_cnn_entry_v1, 0)
+    route.entry = EntryRef(nnrt_entry_seq_model(), 0)  # the column's tables (chosen inside the getters)
+    route.second = EntryRef(nnrt_entry_xcnn(), 0)
     route.has_second = True
     plan.route = route^
     plan.member = MemberRef(EntryRef(nn_layer_family_member_v2, 0), 0)

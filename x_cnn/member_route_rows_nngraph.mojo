@@ -47,10 +47,9 @@ from core.member_route_rows import member_route_row_device
 from sequence.nn_graph_layer_member import (
     nn_graph_layer_member_v2, NN_GRAPH_KIND_GCN, NN_GRAPH_KIND_SAGE, NN_GRAPH_KIND_MOE, NN_GRAPH_KIND_EMBEDDING,
 )
-from sequence.model_host_dispatch import model_native_v1 as nngraph_model_host_v1
-from sequence.model_device_dispatch import model_native_v1 as nngraph_model_device_v1
-from x_cnn.host.entry_runs_host import x_cnn_host_entry_v1 as nngraph_xcnn_host_v1
-from x_cnn.entry_runs import x_cnn_entry_v1 as nngraph_xcnn_device_v1
+# the column's model and x_cnn tables through the nn stack's seam (sub-lane split-stack-nn: once per route; the same
+# pointers in the single library)
+from autograd.seam_nnrt_entries import nnrt_entry_seq_model, nnrt_entry_xcnn
 
 #: The kinds these rows route, for the resolver's words.
 comptime NNGRAPH_ROUTE_KINDS = "NnLayer (64) kinds GCNConv (12), SAGEConv (13), MoEBlock (15), Embedding (16)"
@@ -105,15 +104,9 @@ def nngraph_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) r
     route.mode = m
     route.vendor = v
     if kind == NN_GRAPH_KIND_GCN or kind == NN_GRAPH_KIND_SAGE:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.entry = EntryRef(nngraph_xcnn_host_v1, 0)
-        else:
-            route.entry = EntryRef(nngraph_xcnn_device_v1, 0)
+        route.entry = EntryRef(nnrt_entry_xcnn(), 0)  # the column's table (chosen inside the getter)
     elif kind == NN_GRAPH_KIND_MOE:
-        comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.entry = EntryRef(nngraph_model_host_v1, 0)
-        else:
-            route.entry = EntryRef(nngraph_model_device_v1, 0)
+        route.entry = EntryRef(nnrt_entry_seq_model(), 0)
     # Embedding: no entry (module note); `route.entry` stays the DeviceRoute's unresolved default and is never read
     plan.route = route
     plan.member = MemberRef(EntryRef(nn_graph_layer_member_v2, 0), 0)

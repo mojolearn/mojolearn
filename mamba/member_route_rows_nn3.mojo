@@ -36,8 +36,9 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from mamba.nn_block_member import nn_block_member_v2
-from mamba.host.native_block_dispatch import mamba_host_state_v1
-from mamba.native_state_dispatch import mamba_state_v1
+# the column's Mamba state table through the nn stack's seam (sub-lane split-stack-nn: once per route; the same pointer
+# in the single library)
+from autograd.seam_nnrt_entries import nnrt_entry_mamba_state
 
 #: The family this file routes (on either column), for the refusal's words.
 comptime NN3_ROUTE_FAMILIES = "NN_BLOCK (65)"
@@ -72,10 +73,7 @@ def nn3_route(family: Int, device: Int, mode: Int, vendor: Int) raises -> Member
     var route = DeviceRoute(member_route_row_device(v))
     route.mode = m
     route.vendor = v
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(mamba_host_state_v1, 0)
-    else:
-        route.entry = EntryRef(mamba_state_v1, 0)
+    route.entry = EntryRef(nnrt_entry_mamba_state(), 0)  # the column's table (chosen inside the getter)
     plan.member = MemberRef(EntryRef(nn_block_member_v2, 0), 0)
     plan.route = route
     return plan^

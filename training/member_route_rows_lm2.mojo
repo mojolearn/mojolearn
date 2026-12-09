@@ -35,12 +35,11 @@ from core.member_route_rows import member_route_row_device
 from training.byte_lm_member import byte_lm_member_v2
 from training.byte_lm_entry_table_sessions import BS_OP_COUNT
 from training.byte_lm_glue_abi import BYTE_LM_TRAINER_OPS, BG_OP_COUNT
-from training.byte_lm_host_session_entry import byte_lm_host_sessions_v1
-from training.byte_lm_host_trainer_dispatch import host_trainer_native_v1
-from training.byte_lm_host_glue_entry import byte_lm_host_glue_v1
-from training.byte_lm_session_entry import byte_lm_sessions_v1
-from training.byte_lm_native_dispatch import byte_lm_native_v1
-from training.byte_lm_glue_entry import byte_lm_glue_v1
+# the column's byte-LM tables through the nn stack's seam (sub-lane split-stack-nn: once per route; the same pointers
+# in the single library)
+from autograd.seam_nnrt_entries import (
+    nnrt_entry_byte_lm_sessions, nnrt_entry_byte_lm_trainer, nnrt_entry_byte_lm_glue,
+)
 
 #: The families these rows route, for a refusal's words (the wiring lane adds "LmByte (71)" to
 #: core/member_route_resolve.mojo MEMBER_ROUTE_FAMILIES).
@@ -52,19 +51,15 @@ def lm2_route_serves(family: Int) -> Bool:
     return family == MEMBER_FAMILY_LM_BYTE
 
 
-def lm2_route_row(mode: Int, vendor: Int) -> DeviceRoute:
-    """The LM_BYTE route (module note): the column's resident session entry, trainer dispatch and glue entry."""
+def lm2_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
+    """The LM_BYTE route (module note): the column's resident session entry, trainer dispatch and glue entry (each
+    the column's, chosen inside its getter)."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
-    comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.entry = EntryRef(byte_lm_host_sessions_v1, entry_ref_word(mode, vendor, BS_OP_COUNT))
-        route.second = EntryRef(host_trainer_native_v1, entry_ref_word(mode, vendor, BYTE_LM_TRAINER_OPS))
-        route.third = EntryRef(byte_lm_host_glue_v1, entry_ref_word(mode, vendor, BG_OP_COUNT))
-    else:
-        route.entry = EntryRef(byte_lm_sessions_v1, entry_ref_word(mode, vendor, BS_OP_COUNT))
-        route.second = EntryRef(byte_lm_native_v1, entry_ref_word(mode, vendor, BYTE_LM_TRAINER_OPS))
-        route.third = EntryRef(byte_lm_glue_v1, entry_ref_word(mode, vendor, BG_OP_COUNT))
+    route.entry = EntryRef(nnrt_entry_byte_lm_sessions(), entry_ref_word(mode, vendor, BS_OP_COUNT))
+    route.second = EntryRef(nnrt_entry_byte_lm_trainer(), entry_ref_word(mode, vendor, BYTE_LM_TRAINER_OPS))
+    route.third = EntryRef(nnrt_entry_byte_lm_glue(), entry_ref_word(mode, vendor, BG_OP_COUNT))
     route.has_second = True
     route.has_third = True
     return route^
