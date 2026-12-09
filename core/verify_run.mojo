@@ -2186,6 +2186,32 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     if method.query >= 0:
         call.flags = MEMBER_FAMILY_QUERY
         call.block = method.query
+    if (method.op == MEMBER_OP_FIT or method.op == MEMBER_OP_PARTIAL_FIT) and method.fit_output == 0 and method.query < 0:
+        # WIRING fix-neural W6 (applied by audit verify-parts, 2026-12-09; identity.sequence-composed-losses-4.*): a
+        # plain fit of a method that DECLARES an array block (a fit without one is `_run_fit_call`'s) runs the C
+        # library's fit body as mojolearn_member_call_named runs it: x / y as this call gave them (y as given, routed by
+        # the core: MEMBER_CLASSES_GIVEN), the block in call.arrays, the call's values as the fit keywords. Was in the
+        # W6 text also for ARIMA, whose fit declares no block (its exog a named value there). One compare otherwise
+        call.weights = MemberMatrix()
+        call.classes = MEMBER_CLASSES_GIVEN if call.y.given() else 0
+        call.fit_output = 0
+        member_state_fit(t_entry, call, MEMBER_OP_PARTIAL_FIT if method.op == MEMBER_OP_PARTIAL_FIT else 0,
+                         call.x.rows, call.x.cols, keys, values)
+        _ = len(extents)
+        _ = len(ptrs)
+        _ = len(ranks)
+        _ = len(shapes)
+        _ = len(dtypes)
+        _ = len(bptrs)
+        _ = len(branks)
+        _ = len(bshapes)
+        _ = len(bdtypes)
+        _ = len(key_bufs)
+        _ = len(key_ptrs)
+        _ = len(descs)
+        var fitted = _CallDone(List[Int](), List[ResultArray](), e.name + "." + method_name)
+        swap(fitted.bufs, bufs)  # HELD VIEWS (fix-neural W3)
+        return fitted^
     var kept = List[ResultArray]()
     if xy:
         # lane verify-in-core round 2: a call on X (and y) runs as the lane's one call runs (`_call_digest`): every
