@@ -14,6 +14,10 @@ fail-proof edit (the edit that makes the case fail).
                                weigh their code, the rest 1.0, all-one when every weight is 1, a str key or an absent
                                code refused in scikit-learn's words listing the unweighted codes. Fail-proof: match
                                keys to codes + 1.
+    test_cw_held               (nested-meta AUDIT C / H) a lacking fold's held codes weigh as their codes; the refusal
+                               names the held classes (as codes, or as a labels fit's printed labels).
+    test_cw_plan_tables        (AUDIT H) the plan-level bodies: the option table, the GIVEN table over held codes, an
+                               IterativeImputer step's table over its class values and its refusal words.
     test_cw_option_table       the tree families' table after their class_weight option word: [k, all-one, weights],
                                as core/member_host_door.mojo `_class_weight_table` writes it. Fail-proof: write the
                                table at the option word itself.
@@ -38,6 +42,10 @@ from core.member_abi import (
 )
 from core.member_plan_cw import member_plan_cw_spec, member_plan_cw_codes, member_plan_cw_option_table
 from core.member_plan_cw import member_plan_cw_held  # nested-meta AUDIT C
+from core.member_plan_cw import (  # nested-meta AUDIT H
+    member_plan_cw_dict, member_plan_cw_table, member_plan_cw_narrow, member_plan_cw_values,
+)
+from core.member_abi import MEMBER_CW_FORM_OPTION, MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT H
 from core.member_plan_own import member_plan_own_words, member_plan_own_read
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT
 from ensemble.ensemble_member import (
@@ -132,17 +140,65 @@ def test_cw_held() raises:
     var spec = member_plan_cw_spec(_dict([0.0, 1.0, 2.0, 2.0, 5.0, 7.0], List[String]()))
     var held: List[Int32] = [0, 2]
     var all_one = True
-    var w = member_plan_cw_held(spec, held, all_one)
+    var w = member_plan_cw_held(spec, held, List[String](), all_one)
     require(len(w) == 2 and w[0] == 2.0 and w[1] == 7.0, "re-coded class c' weighs as its held code")
     require(not all_one, "not all one")
     var partial = member_plan_cw_spec(_dict([1.0, 3.0], List[String]()))
     var said = String("")
     try:
-        _ = member_plan_cw_held(partial, held, all_one)
+        _ = member_plan_cw_held(partial, held, List[String](), all_one)
     except error:
         said = String(error)
     require(said == "ValueError: The classes, [0, 2], are not in class_weight",
             "the absent-key rule over the held codes, listed as the codes")
+    # AUDIT H: a labels fit's spec names its classes as scikit-learn prints them (MemberPlan.cw_names)
+    var printed: List[String] = ["'a'", "'b'", "'c'"]
+    said = String("")
+    try:
+        _ = member_plan_cw_held(partial, held, printed, all_one)
+    except error:
+        said = String(error)
+    require(said == "ValueError: The classes, ['a', 'c'], are not in class_weight", "the labels, not the codes")
+
+
+def test_cw_plan_tables() raises:
+    # nested-meta AUDIT H: the plan-level bodies every META kind calls (core/member_plan_cw.mojo). Fail-proof: write
+    # the GIVEN table for an OPTION plan in `member_plan_cw_write`.
+    var plan = MemberPlan()
+    plan.cw_form = MEMBER_CW_FORM_OPTION
+    plan.cw_word = 1
+    plan.fit_options = [0.0, 2.0]
+    plan.cw_keys = member_plan_cw_spec(_dict([1.0, 4.0], List[String]()))
+    require(member_plan_cw_dict(plan), "an OPTION plan has a dict")
+    member_plan_cw_table(plan, 2)
+    require(len(plan.fit_options) == 6 and plan.fit_options[2] == 2.0 and plan.fit_options[5] == 4.0,
+            "the option table over the codes")
+    require(len(plan.cw_given) == 0, "no GIVEN words for an OPTION plan")
+    var given = MemberPlan()
+    given.cw_form = MEMBER_CW_FORM_GIVEN
+    given.cw_keys = member_plan_cw_spec(_dict([1.0, 4.0], List[String]()))
+    var held: List[Int32] = [1, 2]
+    member_plan_cw_narrow(given, held)
+    require(len(given.cw_given) == 2 and given.cw_given[0] == 4.0 and given.cw_given[1] == 1.0,
+            "the GIVEN table over a lacking fold's held codes")
+    # an IterativeImputer step: the dict keyed by the target's VALUES
+    var step = MemberPlan()
+    step.cw_form = MEMBER_CW_FORM_GIVEN
+    step.cw_keys = member_plan_cw_spec(_dict([10.0, 3.0], List[String]()))
+    var values: List[Float32] = [-0.25, 10.0, 10.25]
+    member_plan_cw_values(step, values)
+    require(len(step.cw_given) == 3 and step.cw_given[1] == 3.0 and step.cw_given[0] == 1.0, "a value's weight")
+    var absent = MemberPlan()
+    absent.cw_form = MEMBER_CW_FORM_GIVEN
+    absent.cw_keys = member_plan_cw_spec(_dict([7.0, 3.0], List[String]()))
+    var said = String("")
+    try:
+        member_plan_cw_values(absent, values)
+    except error:
+        said = String(error)
+    require(said == "ValueError: The classes, [-0.25, 10, 10.25], are not in class_weight",
+            "scikit-learn's words over the step's values (an integral value as an int)")
+    require(not member_plan_cw_dict(MemberPlan()), "a plan without a dict")
 
 
 def test_cw_option_table() raises:
@@ -162,6 +218,9 @@ def test_own_words_round_trip() raises:
     plan.lent_rows = 1
     plan.lent_cols = 3
     plan.lent_slot = MEMBER_LENT_EVAL_X
+    plan.cw_form = MEMBER_CW_FORM_GIVEN  # nested-meta AUDIT H: the class_weight block
+    plan.cw_word = -1
+    plan.cw_keys = [0.0, 1.0, 10.0, 3.0]
     var aux: List[Float32] = [0.1, -2.5, 3.0e-7]
     var words: List[Float64] = [9.0]  # an owner's own words before
     member_plan_own_words(plan, aux, words)
@@ -172,6 +231,8 @@ def test_own_words_round_trip() raises:
     require(back.fit_options == plan.fit_options and back.fit_flags == plan.fit_flags, "fit words and flags")
     require(back.call_options == plan.call_options, "call words")
     require(back.lent_rows == 1 and back.lent_cols == 3 and back.lent_slot == MEMBER_LENT_EVAL_X, "the lent shape")
+    require(back.cw_form == MEMBER_CW_FORM_GIVEN and back.cw_word == -1 and back.cw_keys == plan.cw_keys,
+            "the class_weight block (AUDIT H)")
     for k in range(len(aux)):  # small-loop(three words)
         require(bitcast[DType.uint32](got[k]) == bitcast[DType.uint32](aux[k]), "the lent words bit for bit")
     var none = MemberPlan()
