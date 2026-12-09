@@ -247,9 +247,10 @@ def init_text(e):
                 args.append("*")
                 star = True
             args.append("%s: List[MemberMatrix]" % arg)
-            # adapters3 (NOT_IN_CORE row 28): the core's construction steps deliver them (Member.construct_block,
-            # core/member_construct_steps.mojo), not a method this template names
-            after.append("        self.member.construct_block(%s.copy(), List[String](), True)" % arg)
+            # adapters3 (NOT_IN_CORE row 28): the core's construction steps deliver them (lane mojo-over-c: in the one
+            # construction call, Member.with_block = mojolearn_estimator_new_with_block), not a method this template
+            # names
+            after.append(("held", arg))
             continue
         if p["name"] in delivered:
             # lane adapt2 (lm2b GEN 3): the value as an array, or its dict form as named arrays (None at the
@@ -264,7 +265,7 @@ def init_text(e):
                      "%s_keys: Optional[List[String]] = None" % arg,
                      "%s_arrays: Optional[List[MemberMatrix]] = None" % arg]
             # adapters3 (row 28; leftovers3 W-LO13): the dict form is the DICT naming each array's element count at the
-            # construction, its arrays the construction's block, delivered by the core's steps (Member.construct_block)
+            # construction, its arrays the construction's block, delivered by the core's steps (Member.with_block)
             body += ["        keys.append(String(%s))" % key,
                      "        if %s:" % arg,
                      "            values.append(named_array(%s.value(), %s_cols))" % (arg, arg),
@@ -275,9 +276,7 @@ def init_text(e):
                      "            values.append(named_dict(%s_keys.value(), counts_))" % arg,
                      "        else:",
                      "            values.append(named_none())"]
-            after += ["        if %s_keys and %s_arrays:" % (arg, arg),
-                      "            self.member.construct_block(%s_arrays.value().copy(), %s_keys.value(), False)" % (
-                          arg, arg)]
+            after.append(("delivered", arg))
             continue
         mojo_type, helper = param_type(p)
         if mojo_type is None:
@@ -350,12 +349,37 @@ def init_text(e):
         args.append("%s: %s = %s" % (p["name"], mojo_type, mojo_literal(p["default"], mojo_type)))
         # lane adapters-thin Layer 2: one helper call per parameter (mojo_api/member.mojo `put`), the same public API
         body.append("        put(keys, values, %s, %s(%s))" % (key, helper, p["name"]))
-    body.append("        self.member = Member(String(%s), keys^, values^)" % json.dumps(e["name"]))
+    ename = json.dumps(e["name"])
+    fits = e.get("construct_fit") is not None
+    if after:
+        # lane mojo-over-c: a construction with an ARRAY BLOCK is ONE call (Member.with_block,
+        # mojolearn_estimator_new_with_block): the core delivers the block to the methods its construction steps name
+        # and runs a construct fit on X in the same call (was: Member.construct_block after the construction, which
+        # chose the delivering methods in the adapter from core/member_construct_steps.mojo)
+        if len(after) != 1:
+            raise ValueError("%s: %d construction array blocks; the one-call construction takes one" % (
+                e["name"], len(after)))
+        block_kind, arg = after[0]
+        x = 'f32_matrix(data, data_rows, data_cols, "X")' if fits else "MemberMatrix()"
+        if block_kind == "held":
+            body.append("        self.member = Member.with_block(String(%s), keys^, values^, %s, List[String](), True, "
+                        "%s)" % (ename, arg, x))
+        else:
+            body += ["        if %s_keys and %s_arrays:" % (arg, arg),
+                     "            self.member = Member.with_block(String(%s), keys^, values^, %s_arrays.value(), "
+                     "%s_keys.value(), False, %s)" % (ename, arg, arg, x),
+                     "        else:",
+                     "            self.member = Member(String(%s), keys^, values^)" % ename]
+            if fits:
+                body.append('            self.member.fit(f32_matrix(data, data_rows, data_cols, "X"), MemberMatrix(), '
+                            'MemberMatrix(), 0)')
+        fits = False  # (the construct fit ran in the one call)
+    else:
+        body.append("        self.member = Member(String(%s), keys^, values^)" % ename)
     if lends_f32(e):
         # lane forms-b: the pins live with the Member (and its clones): the state reads the lent float32 views
         body.append("        self.member.pins = pins^")
-    body += after
-    if e.get("construct_fit") is not None:
+    if fits:
         body.append('        self.member.fit(f32_matrix(data, data_rows, data_cols, "X"), MemberMatrix(), MemberMatrix(), 0)')
     doc = "%s (the Python class's parameters, names, order and defaults" % e["doc"].rstrip(".")
     if e.get("construct_fit") is not None:
@@ -1330,7 +1354,7 @@ def admit_method_text(m):
     with word outputs (tensor ids, ints), those words beside it."""
     name = method_ident(m)
     if m["hidden"]:
-        name = "_" + name  # lane adapt2 (nn2b2 W2): the core's construction step (Member.construct_block), private by name
+        name = "_" + name  # lane adapt2 (nn2b2 W2): the core's construction step (Member.with_block), private by name
     taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_"}
     args, body = [], ["        var keys = List[String]()", "        var values = List[SchemaValue]()",
                       "        var arrays_ = List[MemberMatrix]()"]
@@ -1413,11 +1437,14 @@ def admit_method_text(m):
         body.append("        var flags_ = List[Bool]()")
         for k in kinds:
             body.append("        flags_.append(%s)" % ("True" if k in ("tensor", "int") else "False"))
-        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, flags_, words_, "
-                    "states_)" % (op_word(m), query))
+        # (lane mojo-over-c: the count of state outputs, which the entry appends last to the call's RESULT as (family,
+        # handle) pairs: Member._admit reads them from there)
+        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, flags_, %d, words_, "
+                    "states_)" % (op_word(m), query, kinds.count("state")))
         doc = ('        """`%s` (the Python method %s): a typed core admission. Outputs: %s; output k\'s word (a tensor '
-               'id, an int) is words_[k]; the new states (%s) are states_[2j] (member handles, 0 when not made), each '
-               'adopted with self.member.adopt_made(states_[2j], class)."""' % (
+               'id, an int) is words_[k]; the new states (%s) are states_[2j] (their handles, 0 when not made) and '
+               'states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], '
+               'class)."""' % (
                    name, m["name"], ", ".join("%s (%s)" % (o.get("name"), o.get("kind"))
                                               for o in m.get("outputs") or []), ", ".join(classes)))
         sig = "".join(", " + a for a in ["mut words_: List[Int64]", "mut states_: List[Int]"] + args)
@@ -1843,21 +1870,14 @@ def render(manifest, conformance, function_conformance=None):
             out += ["", "    @staticmethod",
                     "    def with_arrays(var keys: List[String], var values: List[SchemaValue], array_keys: List[String], "
                     "arrays: List[MemberMatrix]) raises -> %s:" % sname,
-                    '        """Python\'s %s(...) with its arrays: made by name from the named values, then the arrays '
-                    'handed to %s (%s)."""' % (e["name"], cw["name"], "by the caller's names" if named
-                                               else "in its declared order; array_keys unread"),
-                    "        var made = %s(wrapped=Member(String(%s), keys^, values^))" % (sname,
-                                                                                        json.dumps(e["name"])),
-                    "        var words = List[Int64]()",
-                    "        var flags = List[Bool]()"]
-            if named:
-                out.append("        _ = made.member.call_admit_named(%s, %d, List[String](), List[SchemaValue](), "
-                           "arrays, array_keys, flags, words)" % (op_word(cw), cw["query"] if cw.get("query") is not None
-                                                                  else -1))
-            else:
-                out.append("        _ = made.member.call_admit(%s, %d, List[String](), List[SchemaValue](), arrays, "
-                           "flags, words)" % (op_word(cw), cw["query"] if cw.get("query") is not None else -1))
-            out.append("        return made^")
+                    '        """Python\'s %s(...) with its arrays: made by name from the named values and the arrays '
+                    'handed to %s (%s) in ONE call (the core delivers them: mojolearn_estimator_new_with_block)."""' % (
+                        e["name"], cw["name"], "by the caller's names" if named
+                        else "in its declared order; array_keys unread"),
+                    # lane mojo-over-c: the core's construction steps deliver the block (was: the admit call of the
+                    # method this template named, after the construction)
+                    "        return %s(wrapped=Member.with_block(String(%s), keys^, values^, arrays, %s, False, "
+                    "MemberMatrix()))" % (sname, json.dumps(e["name"]), "array_keys" if named else "List[String]()")]
         fit_params = next((m.get("params", []) for m in e["methods"] if m["name"] == "fit"), [])
         for m in e["offered_methods"]:
             out.append("")
@@ -2045,14 +2065,14 @@ def render(manifest, conformance, function_conformance=None):
     return files
 
 
-#: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (core-side: it calls the core verify directly, as the C library's
-#: mojolearn_verify_run does, and reads its RESULT through core/result_store.mojo)
+#: ABI 12 (lane CORE-VERIFY): the Mojo adapter's verify (lane mojo-over-c: through the C entries mojolearn_verify_run /
+#: _coverage, called in process, its RESULT read by mojo_api/capi_pack.mojo)
 VERIFY_OUT = "src/mojo_api/verify_generated.mojo"
 
 
 def verify_text(verify):
     """mojo_api/verify_generated.mojo: `verify(tamper)` and `verify_coverage()` from the manifest's "verify" tables: one
-    call each (core/core_verify.mojo `verify_run_report` / `verify_coverage_report`, the report's RESULT read by name),
+    call each (the C entries mojolearn_verify_run / mojolearn_verify_coverage, the report's RESULT read by name),
     one struct row per lane, the outcome and kind codes as the manifest's words. Nothing is compared or hashed here.
     "" for a manifest without the tables."""
     if not verify:
@@ -2067,31 +2087,25 @@ def verify_text(verify):
     out = ["# SPDX-License-Identifier: Apache-2.0",
            "# GENERATED by tools/ops/gen_adapters.py --lang mojo from capi/mojolearn_api.json; do not edit.",
            '"""THE CORE VERIFY FOR MOJO (ABI 12, lane CORE-VERIFY): `verify(tamper)` runs every lane of the core verify',
-           "(core/core_verify.mojo) on this binary's column and answers one row per lane; `verify_coverage()` lists which",
-           "estimators and functions it covers. The core compares and hashes; this reads the report. THREADS: as every",
-           "call of this adapter, the caller serializes it (it makes, fits and frees states of kinds without GIL_FREE).",
+           "on this binary's column through the C entry (mojolearn_verify_run, called in process: mojo_api/member.mojo",
+           "module note) and answers one row per lane; `verify_coverage()` (mojolearn_verify_coverage) lists which",
+           "estimators and functions it covers. The core compares and hashes; this reads the report's RESULT by name",
+           "(mojo_api/capi_pack.mojo). THREADS: the core takes the process-wide lock for the whole run.",
            "Regenerate with python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang mojo.",
            '"""',
-           "from core.core_verify import verify_run_report, verify_coverage_report",
-           "from core.process_setup import process_setup",
-           "from core.result_store import result_at, result_field, result_release",
+           "from capi.mojolearn_core_capi import mojolearn_core_abi_version, mojolearn_verify_run, "
+           "mojolearn_verify_coverage",
+           "from mojo_api.capi_pack import capi_check, result_text_bytes, result_i64, result_free",
            "from mojo_api.member import text_values", "",
-           "comptime VERIFY_TAMPER = %d" % verify["tamper"], "", "",
+           "comptime VERIFY_TAMPER = %d" % verify["tamper"],
+           "#: capi/mojolearn_core.h MOJOLEARN_VERIFY_ALL (every lane)",
+           "comptime VERIFY_ALL = -1", "", "",
            "def _verify_texts(handle: Int, name: String) raises -> List[String]:",
            '    """A TEXT field of the report, split at its NULs."""',
-           "    var kept = result_at(handle)",
-           "    ref field = kept[].arrays[result_field(kept, name)]",
-           "    return text_values(field.data)", "", "",
+           "    return text_values(result_text_bytes(handle, name))", "", "",
            "def _verify_ints(handle: Int, name: String) raises -> List[Int64]:",
-           '    """An int64 field of the report."""',
-           "    var kept = result_at(handle)",
-           "    ref field = kept[].arrays[result_field(kept, name)]",
-           "    var n = field.count()",
-           "    var out = List[Int64](capacity=n)",
-           "    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))",
-           "    for i in range(n):  # small-loop(the report's rows: one a lane)",
-           "        out.append(words[i])",
-           "    return out^", "", "",
+           '    """An int64 field of the report (one copy by the core)."""',
+           "    return result_i64(handle, name)", "", "",
            "def _verify_word(words: List[String], code: Int64) -> String:",
            "    if code >= 0 and Int(code) < len(words):",
            "        return words[Int(code)].copy()",
@@ -2117,11 +2131,16 @@ def verify_text(verify):
         out += ["", ""]
         if coverage:
             out += ["def %s() raises -> List[%s]:" % (func, struct), '    """%s"""' % doc,
-                    "    var handle = verify_coverage_report()"]
+                    "    var made = Array[Int64, 1](fill=Int64(0))",
+                    "    capi_check(mojolearn_verify_coverage(Int(made.unsafe_ptr())))",
+                    "    var handle = Int(made[0])"]
         else:
             out += ["def %s(tamper: Bool = False) raises -> List[%s]:" % (func, struct), '    """%s"""' % doc,
-                    "    process_setup()  # the core's once-per-process setup (no C handshake in the Mojo adapter)",
-                    "    var handle = verify_run_report(-1, VERIFY_TAMPER if tamper else 0)"]
+                    "    _ = mojolearn_core_abi_version()  # the C handshake: the core's once-per-process setup",
+                    "    var made = Array[Int64, 1](fill=Int64(0))",
+                    "    capi_check(mojolearn_verify_run(VERIFY_ALL, VERIFY_TAMPER if tamper else 0, "
+                    "Int(made.unsafe_ptr())))",
+                    "    var handle = Int(made[0])"]
         out += ["    var outcomes: List[String] = %s" % words(verify["outcomes"]),
                 "    var kinds: List[String] = %s" % words(verify["kinds"]),
                 "    var rows = List[%s]()" % struct,
@@ -2148,9 +2167,9 @@ def verify_text(verify):
             out.append("            row.%s = %s" % (mojo_field(name), value))
         out += ["            rows.append(row^)",
                 "    except error:",
-                "        result_release(handle)",
+                "        result_free(handle)",
                 "        raise error^",
-                "    result_release(handle)",
+                "    result_free(handle)",
                 "    return rows^", ""]
     return "\n".join(out) + "\n"
 
