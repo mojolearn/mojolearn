@@ -947,7 +947,8 @@ def construction_lines(e, struct, fn, entry, ret, what, fn_doc=None):
     elif (fn == "new" and struct == "Params" and entry == ret and fn_doc is None and named_p is None and held_p is None
           and not delivered):
         # lane thin4-g3 (docs-once): the plain construction (Runtime.construct of the class's own name) is ONE macro
-        # line (Mojolearn/Runtime.lean `mojolearn_new`): the same name, signature and doc ("this class")
+        # line (Mojolearn/Runtime.lean `mojolearn_new`): the same name, signature and doc (the macro splices the class
+        # name into it, lane thin5-g3: "A new `<Name>` from its parameters ...", as this template wrote it)
         out.append("mojolearn_new %s %s" % (ret, lean_string(entry)))
         out.append("")
         return out

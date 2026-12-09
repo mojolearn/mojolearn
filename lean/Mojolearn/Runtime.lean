@@ -877,11 +877,15 @@ macro doc:docComment "mojolearn_model " E:ident : command =>
 
 open Lean in
 /-- `mojolearn_new E "Name"` (lane thin4-g3, docs-once; inside `namespace E`, a class made from its parameters alone):
-`new`, ONE construction by name of "Name" from `Params` and `kwargs`. -/
+`new`, ONE construction by name of "Name" from `Params` and `kwargs`. Its doc names the class (lane thin5-g3): a plain
+doc comment node is the `/--` atom and the atom of the body with its closing `-/` (Init/Meta/Defs.lean
+`TSyntax.getDocString`, Lean/Parser/Term.lean `docComment`), built here from "Name". -/
 macro "mojolearn_new " E:ident name:str : command => do
   let params := mkIdent `Params
+  let doc : TSyntax `Lean.Parser.Command.docComment := ⟨(mkNode `Lean.Parser.Command.docComment
+    #[mkAtom "/--", mkAtom s!" A new `{name.getString}` from its parameters (and `kwargs`, by Python name). -/"]).raw⟩
   `(
-  /-- A new model of this class from its parameters (and `kwargs`, by Python name). -/
+  $doc:docComment
   def $(mkIdent `new) (p : $params := {}) (kwargs : Kwargs := #[]) : IO $E := do
     return ⟨← Runtime.construct $name (Runtime.given p.toArgs kwargs) Option.none⟩)
 
