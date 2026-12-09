@@ -23,7 +23,8 @@ Cost: two eight-row fits. Serial: each test makes and frees states in the one pr
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_FIT
-from core.member_result import member_result_shaped_by, member_result_negative
+from core.member_result import member_result_shaped_by, member_result_negative, member_result_list_by
+from core.result_store import ResultNesting
 from core.result_store import ResultArray
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_types import SCHEMA_VALUE_ARRAY
@@ -231,6 +232,46 @@ def test_columns_are_stacked_by_the_core() raises:
     except:
         unequal = True
     require(unequal, "columns of 3 and 2 values were stacked")
+
+
+def test_list_of_arrays_form() raises:
+    # audit runtime-decisions (THE LIST-OF-ARRAYS RESULT FORM; was the adapters' `_split_cols` / `_split_by`): a 2 x 5
+    # float32 answer cut by columns into (2, 2) and (2, 3) parts "proba.0" / "proba.1" with "@nesting" a LIST of 2; the
+    # same values cut by rows (1 + 1); sizes that do not cover the answer refused
+    var words = List[UInt8](length=40, fill=UInt8(0))
+    var f = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(10):  # small-loop(the fixture's ten values)
+        f[i] = Float32(i)
+    var result = List[ResultArray]()
+    result.append(ResultArray(String("proba"), MEMBER_F32, 2, 2, 5, words.copy()))
+    var nesting = ResultNesting()
+    var sizes: List[Int] = [2, 3]
+    member_result_list_by(result, 0, sizes, True, nesting)
+    require(len(result) == 2 and result[0].name == "proba.0" and result[1].name == "proba.1",
+            "the parts are not proba.0, proba.1")
+    require(result[0].rows == 2 and result[0].cols == 2 and result[1].cols == 3, "the parts' shapes are wrong")
+    var p1 = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(result[1].data.unsafe_ptr()))
+    require(p1[0] == Float32(2.0) and p1[3] == Float32(7.0), "part 1 does not hold columns 2 .. 4 of each row")
+    var declared = nesting.fields()
+    require(len(declared) == 3, "the list was not declared in @nesting")
+    var by_rows = List[ResultArray]()
+    by_rows.append(ResultArray(String("groups"), MEMBER_F32, 2, 2, 5, words.copy()))
+    var row_nesting = ResultNesting()
+    var halves: List[Int] = [1, 1]
+    member_result_list_by(by_rows, 0, halves, False, row_nesting)
+    var r1 = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(by_rows[1].data.unsafe_ptr()))
+    require(by_rows[1].rows == 1 and by_rows[1].cols == 5 and r1[0] == Float32(5.0), "the second row part is wrong")
+    var short = List[ResultArray]()
+    short.append(ResultArray(String("proba"), MEMBER_F32, 2, 2, 5, words.copy()))
+    var short_nesting = ResultNesting()
+    var four: List[Int] = [2, 2]
+    var refused = False
+    try:
+        member_result_list_by(short, 0, four, True, short_nesting)
+    except error:
+        refused = String(error).find("cover 4 of the answer's 5 columns") >= 0
+    require(refused, "sizes covering 4 of 5 columns were not refused in the SPLIT rule's words")
+    _ = len(words)
 
 
 def test_absent_answer_is_none() raises:

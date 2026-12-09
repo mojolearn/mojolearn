@@ -20,6 +20,7 @@ call. Serial by nature (a handful of rows-copies per result).
 from std.memory import unsafe_memcpy
 from core.member_abi import MemberMatrix, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_I32, MEMBER_I64
 from core.result_store import ResultArray
+from core.result_store import ResultNesting  # audit runtime-decisions: the list-of-arrays result form
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from core.member_labels import MemberLabels, member_labels_text_values, member_labels_decode_rows
 from core.sparse_admit import SparseDesc, SparseCsr32
@@ -369,3 +370,94 @@ def member_result_shaped_by(mut field: ResultArray, extents: MemberMatrix) raise
         field.rows = dims[0]
         field.cols = rest
         field.shape = dims^
+
+
+# ---- THE LIST-OF-ARRAYS RESULT FORM (audit runtime-decisions, 2026-12-09; was the nine adapters' hand-made cutting:
+# python_capi `_split_cols` / `_split_by` / `_SplitFields` / `_split_outputs`, plan.py's SPLIT rule in every template)
+#
+# An output whose answer is a LIST OF ARRAYS (a multi-output classifier's predict_proba, one (n, k_j) array per output;
+# a flat answer cut by per-item lengths) is answered by the core in the RESULT's existing nested form
+# (core/result_store.mojo THE NESTING OF A DOTTED RESULT): its items are the fields "<output>.0" .. "<output>.<t-1>",
+# each with its own rank, extents and dtype, and "@nesting" lists "<output>" as a LIST of t items. A keyed answer (one
+# array per key) is the fields "<output>.<key>" with no nesting entry (the grammar's default: a mapping). So the RESULT
+# itself carries the item count, each item's shape and each key: every adapter reads it with mojolearn_result_count /
+# _name / _shape / _get as it reads any nested RESULT, and cuts nothing. The cut is checked here: sizes that do not
+# cover the answer are refused in the SPLIT rule's words (plan.py SPLIT_COVER_TEXT). Once per such RESULT call; the
+# copy is one memcpy per item row (by columns) or per item (by rows).
+
+
+def member_result_list_sizes(view: MemberMatrix) raises -> List[Int]:
+    """The per-item sizes an integer export block holds (int64 or int32, any shape: its elements in order). Once per
+    list output."""
+    var out = List[Int]()
+    if view.home != MEMBER_HOME_HOST:
+        raise Error("RuntimeError: mojolearn core: a list's item sizes were exported as device words")
+    var n = view.rows * (view.cols if view.cols > 0 else 1)
+    if n <= 0 or view.data == 0:
+        return out^
+    var code = view.dtype & 255
+    if code != MEMBER_I64 and code != MEMBER_I32:
+        raise Error("RuntimeError: mojolearn core: a list's item sizes are not an integer block")
+    var at = view.data + view.offset * view.stride * view.element_bytes()
+    for i in range(n):  # small-loop(the list's items: one per output or group)
+        var e = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)[i]) if code == MEMBER_I64 else Int(
+            MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=at)[i])
+        if e < 0:
+            raise Error("RuntimeError: mojolearn core: a list item has a negative size " + String(e))
+        out.append(e)
+    return out^
+
+
+def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[Int], by_cols: Bool,
+                          mut nesting: ResultNesting) raises:
+    """Field `at` of `result` (rank 1 or 2) replaced by the list of its parts "<name>.<j>": by columns (`by_cols`: part j
+    the rows x sizes[j] columns after the earlier parts', a matrix even of one column) or by rows (part j the
+    sizes[j] rows after the earlier parts', in the field's rank), and "<name>" listed in `nesting` as a LIST of
+    len(sizes) items. Sizes that do not cover the field are refused in the SPLIT rule's words. The parts take the
+    field's dtype; the field's bytes are copied once (one memcpy per row of a part, or per part)."""
+    var whole = result[at].copy()
+    var name = whole.name.copy()
+    var rows = whole.rows
+    var cols = whole.cols if whole.cols > 0 else 1
+    if whole.dtype == SCHEMA_DTYPE_TEXT:
+        raise Error("RuntimeError: mojolearn core: the list output " + name + " is TEXT (a list of numbers only)")
+    if whole.rank > 2:
+        raise Error("RuntimeError: mojolearn core: the list output " + name + " has rank " + String(whole.rank))
+    var total = 0
+    for j in range(len(sizes)):  # small-loop(the list's items)
+        total += sizes[j]
+    var extent = cols if by_cols else rows
+    if total != extent:
+        raise Error("RuntimeError: mojolearn: the per-output counts of " + name + " cover " + String(total)
+            + " of the answer's " + String(extent) + (String(" columns") if by_cols else String(" rows")))
+    var item = whole.byte_count() // max(whole.count(), 1)
+    var src = Int(whole.data.unsafe_ptr())
+    var parts = List[ResultArray]()
+    var start = 0
+    for j in range(len(sizes)):  # small-loop(the list's items)
+        var k = sizes[j]
+        var data: List[UInt8]
+        if by_cols:
+            data = List[UInt8](length=max(rows * k * item, 8), fill=UInt8(0))
+            for r in range(rows):  # native data loop (one part's rows: one memcpy each)
+                if k > 0:
+                    unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(
+                                      data.unsafe_ptr()) + r * k * item),
+                                  src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src
+                                      + (r * cols + start) * item), count=k * item)
+            parts.append(ResultArray(name + "." + String(j), whole.dtype, 2, rows, k, data^))
+        else:
+            var width = cols * item
+            data = List[UInt8](length=max(k * width, 8), fill=UInt8(0))
+            if k > 0:
+                unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr())),
+                              src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src + start * width),
+                              count=k * width)
+            parts.append(ResultArray(name + "." + String(j), whole.dtype, whole.rank, k,
+                                     whole.cols if whole.rank == 2 else 0, data^))
+        start += k
+    _ = len(whole.data)  # read through `src` above
+    _ = result.pop(at)
+    for j in range(len(parts)):  # small-loop(the list's items)
+        result.insert(at + j, parts[j].copy())
+    nesting.as_list(name, len(sizes))

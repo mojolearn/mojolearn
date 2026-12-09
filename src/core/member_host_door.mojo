@@ -115,6 +115,8 @@ from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
+from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
+from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray
@@ -2330,6 +2332,21 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             _ = member_call(plan.member, MEMBER_OP_EXPORT, extents)
             if extents.block >= 0:
                 member_result_shaped_by(result[len(result) - 1], extents.dst)
+        if k == method.list_output and method.list_sizes_block >= 0:
+            # audit runtime-decisions (an output's "list_by"; was the nine adapters' hand-made cutting, python_capi
+            # `_split_cols` / `_split_by`): the field just copied answered as the LIST of its parts, sized by the
+            # integers the member's block holds (core/member_result.mojo THE LIST-OF-ARRAYS RESULT FORM). One compare
+            # per field for every other RESULT; nothing is declared by a schema yet (the WIDE part declares each)
+            var sizes_call = MemberCall(plan.route, state)
+            sizes_call.block = method.list_sizes_block
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, sizes_call)
+            if sizes_call.block >= 0:
+                var nesting = ResultNesting()
+                member_result_list_by(result, len(result) - 1, member_result_list_sizes(sizes_call.dst),
+                                      not method.list_by_rows, nesting)
+                var declared = nesting.fields()
+                for d in range(len(declared)):  # small-loop(the three nesting fields)
+                    result.append(declared[d].copy())
 
 
 def _unsized(estimator: String, method: String) -> String:

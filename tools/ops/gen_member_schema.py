@@ -265,6 +265,11 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       # integer data field the core answers as Python's None when its one element is negative
                       # (SchemaMethod.out_none_negative)
                       "none_negative",
+                      # audit runtime-decisions (THE LIST-OF-ARRAYS RESULT FORM, core/member_result.mojo): a data field
+                      # the core answers as a list of its parts "<name>.<j>" with "@nesting", sized by an export block
+                      # of integers: {"sizes_block": "FAMILY+2", "axis": "cols" | "rows"} (SchemaMethod.list_output /
+                      # list_sizes_block / list_by_rows)
+                      "list_by",
                       # lane wire-gen2 (nn-cnn W3, nn2a2 one spelling): an admit data output whose RESULT fields the
                       # member NAMES (a state_dict: one field per tensor, '<layer>.weight'); the adapters read every
                       # field the RESULT gives
@@ -3241,6 +3246,11 @@ def check_method_outputs(e, m, w, params):
                                      or o.get("dtype") not in ("I64", "I32")):
             problem(wo, "none_negative takes true, on an I64 / I32 data output read from its export block (lane "
                         "runtime-decisions)")
+        if "list_by" in o and (not isinstance(o["list_by"], dict) or set(o["list_by"]) != {"sizes_block", "axis"}
+                               or not isinstance(o["list_by"]["sizes_block"], str)
+                               or o["list_by"]["axis"] not in ("cols", "rows") or kind != "data" or "block" not in o):
+            problem(wo, "list_by is {\"sizes_block\": <an export block of integers>, \"axis\": \"cols\" | \"rows\"}, on "
+                        "a data output read from its export block (audit runtime-decisions)")
         if "shape_block" in o and (not isinstance(o["shape_block"], str) or kind != "data" or "block" not in o):
             problem(wo, "shape_block names an export block (\"FAMILY+1\"), on a data output read from its export "
                         "block (lane runtime-decisions)")
@@ -5194,6 +5204,15 @@ def method_pass3_lines(e, m, k, texts):
     for j, o in shaped:
         out.append("    m%d.shape_output = %d" % (k, j))
         out.append("    m%d.shape_block = %d" % (k, _block_number(o["shape_block"], _ABI)))
+    # audit runtime-decisions (an output's "list_by"): the one output the core answers as a list of its parts
+    listed = [(j, o) for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict) and o.get("list_by")]
+    if len(listed) > 1:
+        raise SchemaError("%s.%s: one output per method takes list_by" % (e["name"], m["name"]))
+    for j, o in listed:
+        out.append("    m%d.list_output = %d" % (k, j))
+        out.append("    m%d.list_sizes_block = %d" % (k, _block_number(o["list_by"]["sizes_block"], _ABI)))
+        if o["list_by"]["axis"] == "rows":
+            out.append("    m%d.list_by_rows = True" % k)
     # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
     none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
                    and o.get("none_negative"))

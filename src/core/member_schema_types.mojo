@@ -1289,6 +1289,12 @@ struct SchemaMethod(Copyable, Movable):
     # columns when the method takes X column by column (NonlinearMixedEffects.fit(ID, TIME, DV)), in order; empty
     # otherwise. Read only by core/member_call_forms.mojo `member_call_columns` for its refusal words
     var x_columns: List[String]
+    # audit runtime-decisions (an output's "list_by": THE LIST-OF-ARRAYS RESULT FORM, core/member_result.mojo): RESULT
+    # output `list_output` is answered as the list of its parts "<name>.<j>" (with "@nesting"), sized by the integers
+    # export block `list_sizes_block` holds, by columns (or by rows: `list_by_rows`); -1 none: one compare per field
+    var list_output: Int
+    var list_sizes_block: Int
+    var list_by_rows: Bool
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1376,6 +1382,9 @@ struct SchemaMethod(Copyable, Movable):
         self.shape_block = -1
         self.out_none_negative = 0
         self.x_columns = List[String]()
+        self.list_output = -1
+        self.list_sizes_block = -1
+        self.list_by_rows = False
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")
