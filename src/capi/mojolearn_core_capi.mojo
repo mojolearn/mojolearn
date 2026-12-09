@@ -1259,6 +1259,8 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
         call.x = _x_view(x, rows, cols, x_dtype)
         call.x.steps = steps  # a rank-3 X's T (the members read cols = T * F); 0: a matrix
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
+        if call.y.supplied() and _y_unread(entry[].record, MEMBER_OP_FIT, fit_output):
+            call.y = MemberMatrix()  # lane capi-root2 (J1): a y the fit does not read is ignored, as Python's is
         # float32 or float64 weights as the caller holds them (ABI 6: the core casts float64 once)
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
@@ -1514,6 +1516,24 @@ def _method_order(record: MemberSchemaRecord, operation: Int, query: Int) raises
 # `_block_through`, `_device_method`, `_what`, `_DTYPE_BOOL`, `_DEVICE_RUN_QUERY`) moved, statement for statement, to
 # core/member_array_block.mojo (`MemberArrayBlock`, `member_array_block`, `member_array_block_into`,
 # `member_array_device_method`): building the block is a decision, so a native check calls the same body.
+
+
+#: every SCHEMA_INPUT_* bit that says a method reads y (Y, Y_CODES, Y_LABELS, Y_OPTIONAL, Y_RAW, Y_VECTOR)
+comptime _Y_READ_BITS = 2 | 4 | 16 | 2048 | 8192 | 32768
+
+
+def _y_unread(record: MemberSchemaRecord, operation: Int, query: Int) -> Bool:
+    """Lane capi-root2 (thin6-g2b J1): whether the state's method of `operation` / `query` reads NO y (scikit-learn's
+    `fit(X, y=None)` of an unsupervised estimator, `transform(X)`): a y given to it is ignored, as Python ignores it, so
+    no adapter decides whether to send y. False for a state not made by name or a method not found (the call's own
+    refusal stands). One method scan, only for a call given y."""
+    if not record.named():
+        return False
+    try:
+        var m = _method_index(record, operation, query)
+        return (schema_estimator_ref(record.index)[].methods[m].inputs & _Y_READ_BITS) == 0
+    except:
+        return False
 
 
 def _method_index(record: MemberSchemaRecord, operation: Int, query: Int) raises -> Int:
@@ -1943,6 +1963,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         call.x = _x_view(x, rows, cols, x_dtype & ~CAPI_ARRAY_INOUT)  # cast by the core's door when not f32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
+        if call.y.supplied() and _y_unread(entry[].record, op, method_query):
+            call.y = MemberMatrix()  # lane capi-root2 (J1): a y the method does not read is ignored, as Python's is
         call.weights = _w_view(weights, weights_len, weights_dtype)
         var strided = _StridedHeld()
         # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
