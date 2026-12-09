@@ -31,6 +31,11 @@
  *                case 1's resume, through the C library). (The brief's checkpoint_every=2 would write its last period
  *                at the fit's end, so a resume would train nothing: 3 puts it inside an epoch.)
  *
+ * Lane csmoke2-a (2026-12-09): the period digest, the three fit refusals, (a)'s planned fit = train_steps and (b)
+ * moved to member_cases_csmoke_a.json (dist_train_*; C recoverable at 830ccb6d3b). Here stay what the member case form
+ * cannot hold: the device list from MOJOLEARN_SMOKE_DEVICES, the checkpoint file the library writes, and (c)'s Session
+ * tensor steps (capture, optimizer, load_training: device-tensor ids).
+ *
  * Reuses smoke_p3nn2a.h's nn2a_mlp / nn2a_digest / NN2A_Q_TRAIN_STEP and smoke_p3nn1.h's nn1_session / nn1_tensor /
  * nn1_linear / nn1_call / NN1_Q_* (include this part after both). sequence/sequential_member.mojo `_fit_plan_words`.
  */
@@ -91,20 +96,6 @@ static int64_t dtrain_devices(double *out) {
 enum { DTRAIN_Q_EVALUATE = 112, DTRAIN_Q_TRAIN_STEPS = 123, DTRAIN_PARAMS = 41 /* 3*8 + 8 + 8*1 + 1 */,
        DTRAIN_Q_PROGRAM_FIT = 2009, DTRAIN_Q_LOAD_TRAINING = 1270 };
 
-/* fit(X, y, epochs=2, batch_size=12, shuffle=False, seed=0, devices=<list>, logical_shards=<l>) */
-static int64_t dtrain_fit_two(int64_t family, int64_t state, const double *devices, int64_t n_dev, int64_t shards) {
-    const char *k[6] = {"epochs", "batch_size", "shuffle", "seed", "devices", "logical_shards"};
-    int64_t kk[6] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT,
-                     MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_INT};
-    double nn[6] = {2, NN2A_N, 0, 0, 0, (double)shards};
-    int64_t ii[6] = {2, NN2A_N, 0, 0, n_dev, shards};
-    const char *tx[6] = {NULL, NULL, NULL, NULL, NULL, NULL};
-    const double *tu[6] = {NULL, NULL, NULL, NULL, devices, NULL};
-    return mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, NN2A_N, NN2A_D, MOJOLEARN_DTYPE_F32,
-                                MOJOLEARN_CONFORMANCE_Y, NN2A_N, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0,
-                                0, 0, NULL, 0, 0, 0, 6, k, kk, nn, ii, tx, tu);
-}
-
 /* a step method (train_step / train_steps / evaluate: an admit TRANSFORM with an array block X, y) with seed=0 and,
  * when n_dev > 0, devices=<list>, logical_shards=<shards>; `steps` 0: X (12, 3), y (12,) (one batch), else X
  * (steps, 12, 3), y (steps, 12, 1) from `x` / `y`; *value its scalar (a loss), *result its RESULT (0 none) */
@@ -139,7 +130,9 @@ static int64_t dtrain_params(int64_t state, float *dst) {
                                          MOJOLEARN_DTYPE_F32, &r, &c, &t);
 }
 
-/* (a): train_steps with a plan equals the planned fit of the same batches; the listed devices give the same */
+/* (a): train_steps on the listed devices (MOJOLEARN_SMOKE_DEVICES) give the params_ of devices (0,) (FORM D: the
+ * device list from the environment; the planned fit = train_steps check is the member case
+ * dist_train_dtrain_steps_plan) */
 static void dtrain_steps_plan(const double *listed, int64_t n_listed) {
     double zero[1] = {0.0};
     static float xs[2 * NN2A_N * NN2A_D];
@@ -148,19 +141,13 @@ static void dtrain_steps_plan(const double *listed, int64_t n_listed) {
         memcpy(xs + s * NN2A_N * NN2A_D, MOJOLEARN_CONFORMANCE_X, sizeof(float) * NN2A_N * NN2A_D);
         memcpy(ys + s * NN2A_N, MOJOLEARN_CONFORMANCE_Y, sizeof(float) * NN2A_N);
     }
-    float p_fit[DTRAIN_PARAMS], p_steps[DTRAIN_PARAMS], p_listed[DTRAIN_PARAMS];
-    int64_t ff = -1, fs = -1, fl = -1, result = 0;
+    float p_steps[DTRAIN_PARAMS], p_listed[DTRAIN_PARAMS];
+    int64_t fs = -1, fl = -1, result = 0;
     double loss = NAN;
-    int64_t a = nn2a_mlp(1, "mse", &ff);
-    OK(dtrain_fit_two(ff, a, zero, 1, 2));
-    OK(dtrain_params(a, p_fit));
     int64_t b = nn2a_mlp(1, "mse", &fs);
     OK(dtrain_step(fs, b, DTRAIN_Q_TRAIN_STEPS, zero, 1, 2, 2, xs, ys, &loss, &result));
     if (result) mojolearn_result_free(result);
     OK(dtrain_params(b, p_steps));
-    CHECK(memcmp(p_fit, p_steps, sizeof p_fit) == 0,
-          "Sequential.train_steps(devices=(0,), logical_shards=2): params_ differ from the planned fit of the same "
-          "two batches");
     int64_t c = nn2a_mlp(1, "mse", &fl);
     int64_t rc = dtrain_step(fl, c, DTRAIN_Q_TRAIN_STEPS, listed, n_listed, n_listed > 2 ? n_listed : 2, 2, xs, ys,
                              &loss, &result);
@@ -176,33 +163,8 @@ static void dtrain_steps_plan(const double *listed, int64_t n_listed) {
         CHECK(memcmp(p_steps, p_listed, sizeof p_steps) == 0,
               "Sequential.train_steps(logical_shards=2): devices (0,) and the listed devices give other params_");
     }
-    OK(mojolearn_member_free(ff, a));
     OK(mojolearn_member_free(fs, b));
     OK(mojolearn_member_free(fl, c));
-}
-
-/* (b): a planned train_step, then evaluate: the session is settled first, the loss is a host evaluate's */
-static void dtrain_step_settle(void) {
-    double zero[1] = {0.0};
-    float held[DTRAIN_PARAMS];
-    int64_t fa = -1, fb = -1, result = 0;
-    double la = NAN, lb = NAN, ea = NAN, eb = NAN;
-    const float *x = MOJOLEARN_CONFORMANCE_X, *y = MOJOLEARN_CONFORMANCE_Y;
-    int64_t a = nn2a_mlp(1, "mse", &fa);
-    int64_t b = nn2a_mlp(1, "mse", &fb);
-    OK(dtrain_step(fa, a, NN2A_Q_TRAIN_STEP, zero, 1, 2, 0, x, y, &la, &result));
-    if (result) mojolearn_result_free(result);
-    OK(dtrain_step(fb, b, NN2A_Q_TRAIN_STEP, zero, 1, 2, 0, x, y, &lb, &result));
-    if (result) mojolearn_result_free(result);
-    CHECK(isfinite(la) && la == lb, "train_step(devices=(0,), logical_shards=2): losses %g and %g of one model", la, lb);
-    OK(dtrain_step(fa, a, DTRAIN_Q_EVALUATE, NULL, 0, 0, 0, x, y, &ea, &result));
-    if (result) mojolearn_result_free(result);
-    OK(dtrain_params(b, held)); /* the twin's state read back (settled) before its evaluate */
-    OK(dtrain_step(fb, b, DTRAIN_Q_EVALUATE, NULL, 0, 0, 0, x, y, &eb, &result));
-    if (result) mojolearn_result_free(result);
-    CHECK(isfinite(ea) && ea == eb, "evaluate after a planned train_step gives %g, after a settled one %g", ea, eb);
-    OK(mojolearn_member_free(fa, a));
-    OK(mojolearn_member_free(fb, b));
 }
 
 /* Program.fit(x, y, optimizer=opt, loss='mse', epochs, batch_size=1, shuffle=False, seed=0, targets=True
@@ -355,7 +317,7 @@ static void smoke_dist_train(void) {
     double zero[1] = {0.0};
     double listed[8];
     int64_t n_listed = dtrain_devices(listed);
-    char da[128], db[128], dc[128];
+    char da[128], db[128];
     /* devices=(0,), logical_shards=2 */
     int64_t fa = -1;
     int64_t a = nn2a_mlp(1, "mse", &fa);
@@ -373,35 +335,25 @@ static void smoke_dist_train(void) {
     nn2a_digest(fb, b, db, sizeof db);
     CHECK(da[0] != '\0' && strcmp(da, db) == 0,
           "Sequential.fit(logical_shards=2): devices (0,) and the listed devices give digests %s and %s", da, db);
-    /* a checkpoint after every batch changes nothing the fit computes */
+    /* a checkpoint after every batch writes its file (FORM D: a file the library writes; the same digest with the
+       period and the three fit refusals are the member case dist_train_smoke_dist_train_period_and_refusals) */
     char path[512];
     const char *tmp = getenv("TMPDIR");
     snprintf(path, sizeof path, "%s/mojolearn-smoke-dist-train.ckpt", (tmp != NULL && tmp[0] != '\0') ? tmp : "/tmp");
     int64_t fc = -1;
     int64_t c = nn2a_mlp(1, "mse", &fc);
     OK(dtrain_fit(fc, c, zero, 1, 2, 1, path));
-    nn2a_digest(fc, c, dc, sizeof dc);
-    CHECK(strcmp(da, dc) == 0, "Sequential.fit(checkpoint_every=1): digest %s, without the period %s", dc, da);
     FILE *f = fopen(path, "rb");
     CHECK(f != NULL, "Sequential.fit(checkpoint_every=1) wrote no checkpoint at %s", path);
     if (f != NULL) {
         fclose(f);
         remove(path);
     }
-    /* refusals in the member's words */
-    REFUSED(dtrain_fit(fc, c, NULL, 0, 2, 0, NULL), "logical_shards without devices");
-    EXPECT_TEXT("ValueError: Sequential.fit: logical_shards applies with devices");
-    REFUSED(dtrain_fit(fc, c, zero, 1, 0, 2, NULL), "checkpoint_every without checkpoint_path");
-    EXPECT_TEXT("ValueError: Sequential.fit: checkpoint_every needs checkpoint_path, the file each period replaces");
-    double twice[2] = {0.0, 0.0};
-    REFUSED(dtrain_fit(fc, c, twice, 2, 2, 0, NULL), "devices=(0, 0)");
-    EXPECT_TEXT("ValueError: distributed program: duplicate physical device ID");
     OK(mojolearn_member_free(fa, a));
     OK(mojolearn_member_free(fb, b));
     OK(mojolearn_member_free(fc, c));
-    /* genfix6 (lane driver-gaps W-DG8) */
+    /* genfix6 (lane driver-gaps W-DG8; (b) step settle is the member case dist_train_dtrain_step_settle) */
     dtrain_steps_plan(listed, n_listed);
-    dtrain_step_settle();
     dtrain_program_period();
 }
 
