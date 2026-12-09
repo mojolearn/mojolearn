@@ -33,7 +33,7 @@ from core.member_schema_types import (
     SchemaValue, SchemaNested, SchemaParam, SchemaMethod, SCHEMA_FITTED_KEEP, SCHEMA_VALUE_ESTIMATOR, SCHEMA_OUT_STATE,
     SCHEMA_HOLDS_SELF,
 )
-from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64
+from core.member_abi import MEMBER_OP_EXPORT, MEMBER_I64, MEMBER_CAN_CLASSIFIER
 # lane old-python-core r2 F9: a construction's warnings (`member_state_construction_notices`)
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_F64
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL
@@ -454,6 +454,14 @@ def member_state_route_y(record: MemberSchemaRecord, family: Int, operation: Int
     elif op == MEMBER_OP_FIT and fit_output >= 0 and fit_output < len(record.fit_inputs):
         known = record.fit_inputs[fit_output]
     var classes = _y_role_known(known, record.y_raw, y_supplied)
+    if (classes == 0 and op == MEMBER_OP_FIT and y_supplied and not record.y_raw and family == MEMBER_FAMILY_ENSEMBLE
+            and (record.mask & MEMBER_CAN_CLASSIFIER) != 0):
+        # lane smoke-rest (smoke 17b5d89640 identity.x-prep-score-edges-rfe-fit-transform: "a RFE member reads y as
+        # one dense host column of int32 class codes"): a META over a classifier (RFE, a search, ...) has a generic
+        # schema y (targets), but its state is a classifier (the record's classifier bit, from its base at
+        # construction): its y is labels, encoded by the core as every classifier's (classes_ the labels), as the
+        # core verify's fixture fit already gives it (core/verify_run.mojo `_fixture_y_codes`). Bit tests only
+        return MEMBER_CLASSES_LABELS
     if classes != MEMBER_CLASSES_GIVEN:
         return classes
     if record.index >= 0:
