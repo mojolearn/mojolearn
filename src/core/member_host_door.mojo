@@ -2952,8 +2952,8 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
         # deleted-doors-audit). One parallel scan of the rows x targets predictions per score call, after the predict
         if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(
                 predicted.unsafe_ptr())), rows * targets):
-            raise Error("ValueError: mojolearn metrics: y_pred contains NaN or infinity; refused here rather than "
-                + "scored to a NaN R^2")
+            # the deleted door's words (audit deleted-doors-audit; scikit-learn's r2_score refuses too, ValueError)
+            raise Error("ValueError: mojolearn score: y_pred contains NaN or infinity")
         weights = _score_weights(call, rows, "r2_score", w_held)
         # the door's own program for the class (core/member_score.mojo module note): bits equal on the column; with
         # sample_weight the R^2 table's weighted body (scikit-learn's r2_score(sample_weight=...))
