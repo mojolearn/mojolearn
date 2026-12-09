@@ -140,7 +140,7 @@ def refuse_case(fix, name, x, y, kind, words, fn, cut=None):
     cs.refuse(text)
 
 
-TEXTS = pathlib.Path(__file__).resolve().parents[2] / "checks" / "oracle_fixtures" / "signal_csp_refusal_texts.json"
+TEXTS = pathlib.Path(__file__).resolve().parents[2] / "src" / "checks" / "oracle_fixtures" / "signal_csp_refusal_texts.json"
 
 
 def construct_texts():

@@ -55,7 +55,9 @@ import sys
 import numpy as np
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / "checks" / "oracle_fixtures"
+# src/ is the Mojo import root (2026-12-09): the fixtures sit under it; printed paths are import-root-relative.
+SRC = ROOT / "src"
+FIXTURES = SRC / "checks" / "oracle_fixtures"
 VERSION = 1
 MODES = ("plain", "quat", "angle_rad", "angle_deg")
 
@@ -190,14 +192,14 @@ def write_family(family, fixtures, write):
         old = path.read_text() if path.exists() else None
         if old != text:
             differ += 1
-            print(f"{'WROTE' if write else 'DIFFERS'} {path.relative_to(ROOT)}")
+            print(f"{'WROTE' if write else 'DIFFERS'} {path.relative_to(SRC)}")
             if write:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
     if root.exists():
         for stale in sorted(set(root.iterdir()) - set(texts)):
             differ += 1
-            print(f"{'REMOVED' if write else 'STALE'} {stale.relative_to(ROOT)}")
+            print(f"{'REMOVED' if write else 'STALE'} {stale.relative_to(SRC)}")
             if write:
                 stale.unlink()
     total = sum(len(f.cases) for f in fixtures)

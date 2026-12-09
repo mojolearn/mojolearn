@@ -27,6 +27,7 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"  # the Mojo import root (2026-12-09): the paths below are relative to it
 TABLES = {
     "STATISTICS": ("resample/resample_statistics.mojo", "STAT_", "STAT_COUNT"),
     "METHODS": ("resample/resample_intervals.mojo", "METHOD_", None),
@@ -43,7 +44,7 @@ CONSTANTS_JSON = "core/schema/constants/constants.json"
 def python_tables():
     """{table: {name: code}} of `resample` in CONSTANTS_JSON (the public spelling every adapter writes)."""
     out = {}
-    for row in json.loads((ROOT / CONSTANTS_JSON).read_text())["constants"]:
+    for row in json.loads((SRC / CONSTANTS_JSON).read_text())["constants"]:
         if row.get("module") == "resample" and row.get("name") in TABLES:
             out[row["name"]] = row["value"]
     return out
@@ -52,7 +53,7 @@ def python_tables():
 def mojo_constants(path, prefix):
     pat = re.compile(r"^comptime (" + re.escape(prefix) + r"[A-Z0-9_]+) = (\d+)\s*(#.*)?$")
     out = {}
-    for line in (ROOT / path).read_text().splitlines():
+    for line in (SRC / path).read_text().splitlines():
         m = pat.match(line.strip())
         if m:
             out[m.group(1)] = int(m.group(2))

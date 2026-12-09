@@ -54,6 +54,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+SRC = ROOT / "src"  # the Mojo import root (2026-12-09): the paths below are relative to it
 
 #: the public constants' one definition (old-python-tools, 2026-12-08: read from the core's schema, which every
 #: adapter's constants are generated from; the old package's astro.py / ensemble.py copies are no longer read)
@@ -75,7 +76,7 @@ def module_constants(module):
     """{name: value} of the public module `module`'s constants in CONSTANTS_JSON (a JSON list is a tuple, as the
     adapters write it)."""
     out = {}
-    for row in json.loads((ROOT / CONSTANTS_JSON).read_text())["constants"]:
+    for row in json.loads((SRC / CONSTANTS_JSON).read_text())["constants"]:
         if row.get("module") == module:
             v = row.get("value")
             out[row["name"]] = tuple(v) if isinstance(v, list) else v
@@ -104,7 +105,7 @@ DOCUMENTED = {
 
 def mojo_constants(path):
     out = {}
-    for line in (ROOT / path).read_text().splitlines():
+    for line in (SRC / path).read_text().splitlines():
         parts = line.split()
         if len(parts) == 4 and parts[0] == "comptime" and parts[2] == "=" and parts[3].lstrip("-").isdigit():
             out[parts[1]] = int(parts[3])
@@ -116,7 +117,7 @@ def native_strings():
     # the core's option readers only (old-python-tools, 2026-12-08: the old package's doors bindings/*gbdt*.mojo and
     # bindings/trees_*.mojo are no longer read; a name only a door spelled is a name the core does not read)
     for pattern in ("gbdt/**/*.mojo", "core/**/*.mojo"):
-        for path in ROOT.glob(pattern):
+        for path in SRC.glob(pattern):
             text.append(path.read_text())
     return "\n".join(text)
 

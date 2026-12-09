@@ -28,7 +28,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 #: the public constants' one definition (old-python-tools, 2026-12-08: the core's schema, which every adapter's
 #: `linalg` constants are generated from; the old package's _linalg_impl.py copy is no longer read)
-CONSTANTS_JSON = ROOT / "core" / "schema" / "constants" / "constants.json"
+CONSTANTS_JSON = ROOT / "src" / "core" / "schema" / "constants" / "constants.json"
 
 
 def _py_constants(module):
@@ -51,7 +51,7 @@ def _mojo_comptime(text, name):
 
 def check_profiles(errors):
     py = _py_constants("linalg")
-    mojo = (ROOT / "gemm" / "contract.mojo").read_text()
+    mojo = (ROOT / "src" / "gemm" / "contract.mojo").read_text()
     profile = _mojo_comptime(mojo, "GEMM_NUMERICAL_PROFILE")
     version = _mojo_comptime(mojo, "GEMM_NUMERICAL_PROFILE_VERSION")
     lowbit = _mojo_comptime(mojo, "LOWBIT_PROFILE_VERSION")
