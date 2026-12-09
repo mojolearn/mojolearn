@@ -130,7 +130,11 @@
          ],
          "note": "bindings/randstreams_door.mojo `rs_load_state` :397-417, read by the hook in the door's order. A C dict's values are doubles (exact to 2**53; an entry past it is refused in words naming the exact form); the exact form is a MOJOLEARN_VALUE_INTEGERS value of state_dict's three int64 words (the seed as its 64 bits), lane AUDIT-P3-N-RAND. A plain tuple of doubles (NUMBERS without exact words) is refused with the dict words."}
       ],
-      "attributes": []
+      "attributes": [
+        {"name": "seed_", "block": "FAMILY+3", "shape": "scalar", "dtype": "I64", "note": "rt4r2-walk (2026-12-08): randstreams/stream_member.mojo RS_BLOCK_SEED (refreshed at its export): the seed every draw reads (the construction's or load_state_dict's); with stream_ and counter_, hashed by digest_ (before: no attribute)", "doc": "The seed in use, as its 64 bits."},
+        {"name": "stream_", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "note": "rt4r2-walk: RS_BLOCK_STREAM (refreshed at its export)", "doc": "The stream index in use."},
+        {"name": "counter_", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "note": "rt4r2-walk: RS_BLOCK_COUNTER (refreshed at its export), the position the next draw starts at", "doc": "The draws made so far (the next draw's position)."}
+      ]
     },
     {
       "name": "Sobol",
