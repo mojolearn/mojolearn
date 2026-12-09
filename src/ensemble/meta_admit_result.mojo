@@ -69,11 +69,13 @@ from what it imports) is passed over, and the final block's MEMBER_IMPORT_DONE c
 state in the member's words (RESULT p3-e0b SHARED NEEDS: the member owners make IMPORT pass over their own derived
 blocks, as the ABI's RESTORE contract says; then this tolerance goes).
 
-C_PENDING (refused in words): a nested META member as a clone (a whole META state's copy: core/member_host_door.mojo
-makes no ENSEMBLE state by name; the clone needs the plan store copy and every nested state's walk); THE BATCHED ROUTE
+SERVED SINCE nested-meta AUDIT I (2026-12-09): a nested META member as a clone (`meta_fitted_clone` hands it to
+core/member_meta_archive.mojo `meta_fitted_meta_clone`, the body a search's META best_estimator_ takes: made by name,
+the fitted walk saved and loaded into a new state with its own plan store entry; its nested estimators' handles must
+still be live, as for that best_estimator_) and initial_imputer_ (the schema's state attribute through
+core/member_host_door.mojo `member_host_attribute_state`). C_PENDING (refused in words): THE BATCHED ROUTE
 of a Bagging (its one forest holds every member tree: estimators_ as tree states needs the forest member's per-tree
-export); IterativeImputer's initial_imputer_ (a SimpleImputer state made from the kept statistics needs the Prep
-member's import of them) and its built-in estimator's steps (BayesianRidge states made from the ridge's run words).
+export); IterativeImputer's built-in estimator's steps (BayesianRidge states made from the ridge's run words).
 
 SECOND BINARY: compiled into the C library only (it reads the C state table); no state of its own. Cost: once per
 attribute read: one construction, one walk of the nested state's blocks (one copy each) and one mint per handle;
@@ -88,6 +90,9 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import member_host_new_named
+from core.member_host_door import member_host_attribute_state  # nested-meta AUDIT I: initial_imputer_
+from core.member_schema_run import schema_attribute_find  # nested-meta AUDIT I
+from core.member_meta_archive import meta_fitted_meta_clone  # nested-meta AUDIT I: a fitted nested META as a state
 from core.member_labels import MemberLabels
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_state import MemberSchemaRecord
@@ -143,8 +148,13 @@ def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue],
         raise Error("RuntimeError: mojolearn core C API: a fitted nested estimator was not made by name (no schema "
             + "estimator to clone it from)")
     if schema_estimator_ref(index)[].family == MEMBER_FAMILY_ENSEMBLE:
-        raise Error(_PENDING + "a fitted nested meta-estimator is not handed out as a state yet (owed: a META state's "
-            + "whole copy, its plan store entry and every nested state's walk; core/meta_admit_result.mojo)")
+        # nested-meta AUDIT I (was refused here): a fitted nested META as a NEW state, by the one body a search's META
+        # best_estimator_ takes (core/member_meta_archive.mojo `meta_fitted_meta_clone`: the class made by name with
+        # its nested settings, THE MODEL FILE'S ONE WALK of the fitted state saved and loaded into a new state with
+        # its OWN plan store entry, nested states and lent words, minted; the caller owns it, and freeing or refitting
+        # this meta-estimator never reaches it). Its fitted shape comes with the walk (an empty record shape: "none,
+        # or an import replaced it"). Once per read
+        return meta_fitted_meta_clone(index, keys, values, src, src_state, labels, List[Int]())
     var made = member_host_new_named(index, keys, values)
     var handle = 0
     try:
@@ -411,9 +421,32 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
     the built-in estimator's steps and `initial_imputer_` refused in words (module note C_PENDING)."""
     ref record = entry[].record
     if name == "initial_imputer_":
-        raise Error(_PENDING + "IterativeImputer.initial_imputer_ is not handed out as a state yet (owed: a "
-            + "SimpleImputer state made from the kept statistics_, the Prep member's IMPORT of its statistics block; "
-            + "core/meta_iterimp_owner.mojo keeps them)")
+        # nested-meta AUDIT I (was refused here): the schema's state attribute (core/schema/ensemble_select.json
+        # "initial_imputer_": state_fitted 5) made by its one reader, core/member_host_door.mojo
+        # `member_host_attribute_state`: a NEW fitted SimpleImputer state from the owner's spec words, its five blocks
+        # IMPORTED (copied: it owns its statistics, so the IterativeImputer may be refitted or freed while it lives),
+        # minted here as every other handle of this file; the caller owns it
+        ref e = schema_estimator_ref(record.index)[]
+        var which = schema_attribute_find(e, name)
+        if which < 0:
+            raise Error("AttributeError: 'IterativeImputer' object has no attribute '" + name + "'")
+        var made = member_host_attribute_state(entry[].plan, record, entry[].state, e, which, -1)
+        var family = made.plan.family
+        var kept = MemberSchemaRecord()
+        swap(kept, made.record)
+        var handle = 0
+        try:
+            handle = member_state_mint(made.plan.copy(), made.state, kept^)
+        except error:
+            var free = MemberCall(made.plan.route, made.state)
+            try:
+                _ = member_call(made.plan.member, MEMBER_OP_FREE, free)
+            except:
+                pass  # best effort: the first refusal is raised
+            raise error^
+        var one: List[Int] = [handle]
+        var fam: List[Int] = [family]
+        return _handles_result(String("initial_imputer_"), one, fam)
     if name != "imputation_sequence_":
         raise Error("AttributeError: 'IterativeImputer' object has no attribute '" + name + "'")
     var steps = meta_iterimp_steps(entry[].state)
