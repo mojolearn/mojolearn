@@ -1,0 +1,12 @@
+{"source": "lane fault-arms (2026-12-09), fork C: the lanes the recut fault arms of the deleted Python doors need (docs/plans/FAULT_ARMS_OWED_2026-12-08.md, second table): an output each arm's fault moves that no core lane digested before",
+ "lanes": [
+  {"lane": "cross_vendor.trainer_state_hash.replica", "old_case": "tools/identity_lanes/parallel_single.py:psd-byte-lm (part trainer_hash)", "profile": "identity",
+   "note": "cross_vendor.trainer_state_hash of a ParallelByteLanguageModelTrainer (make 2, its lane's light state) after one train_step: the SHA-256 of replica 0's parameters, m, v and flags in that order (training/cross_vendor_fn_entry.mojo `_trainer_state_hash` -> `cross_vendor_state_digest`). GPU columns only (the cooperative session is GPU code). The make is the lane's: a function lane's make cannot take refs, a calls-form function call can.",
+   "estimator": "ByteLanguageModelConfig", "construct_of": "ByteLanguageModelConfig",
+   "make": [{"estimator": "ByteLanguageModelConfig", "construct_of": "ByteLanguageModelConfig"},
+            {"estimator": "SmallByteLanguageModelTrainer", "construct_of": "SmallByteLanguageModelTrainer", "refs": {"shape": 0}},
+            {"estimator": "ParallelByteLanguageModelTrainer", "construct_of": "ParallelByteLanguageModelTrainer", "refs": {"state": 1}}],
+   "fit": false, "gpu_only": true,
+   "calls": [{"on": 2, "method": "train_step", "tamper": true, "arrays": [{"key": "shards", "dtype": "I32", "shape": [1, 1, 5], "data": [1, 2, 3, 4, 5]}]},
+             {"function": "cross_vendor.trainer_state_hash", "values": [{"key": "trainer", "ref": "make:2"}], "digest": true}]}
+ ]}

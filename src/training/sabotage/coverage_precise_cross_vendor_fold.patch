@@ -1,0 +1,15 @@
+diff --git a/training/cross_vendor_fn_entry.mojo b/training/cross_vendor_fn_entry.mojo
+--- a/training/cross_vendor_fn_entry.mojo
++++ b/training/cross_vendor_fn_entry.mojo
+@@ -149,9 +149,9 @@ def cross_vendor_fold_run(total: Int, table: Int, shards: Int, n: Int) raises:
+     if shards <= 0 or n <= 0:
+         return
+     comptime if MEMBER_ROUTE_COLUMN_HOST:
+-        _ = ordered_fold_f32(total, table, shards, n)
++        _ = ordered_fold_f32(total, table, shards, n - 1)  # SABOTAGE (coverage-precise-bindings-cross_vendor_fold): every added shard's last element is left out of the fold
+     else:
+-        _ = ordered_fold_f32_device_run(total, table, shards, n)
++        _ = ordered_fold_f32_device_run(total, table, shards, n - 1)  # SABOTAGE (coverage-precise-bindings-cross_vendor_fold): every added shard's last element is left out of the fold
+ 
+ 
+ def _fold(a: _IntP, q: _IntP, pair: Bool) raises -> Int:
