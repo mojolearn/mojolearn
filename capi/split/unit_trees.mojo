@@ -37,8 +37,14 @@ from gbdt.trees_dart_new_words import dart_schema_finish_words
 from xtrees.front_seam_answer import front_seam_trees_answer  # lane untangle-front: DecisionTree's schema finish
 # lane untangle2-meta: the trees glue handed to the META rows / model-selection store entries (xtrees/seam_trees_glue.mojo)
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.seam_ids_meta import SEAM_TREES_GLUE
+from core.seam_ids_meta import SEAM_TREES_GLUE, SEAM_RSF_HOST_TABLE, SEAM_RSF_DEVICE_TABLE, SEAM_RSF_RELEASE
 from xtrees.glue_runs import x_trees_glue_v1
+# lane untangle2-meta (O1): the random survival forest's tables, now trees code, handed to the Survx route row
+# (ensemble/seam_rsf.mojo)
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from ensemble.rsf_host_native import rsf_native_v1 as rsf_host_native_v1
+from ensemble.rsf_native import rsf_native_v1 as rsf_device_native_v1
+from ensemble.rsf_release_entry import survx_rsf_release_v1
 
 
 def _code_of(entry: NativeDescriptorCall) -> Int:
@@ -57,6 +63,21 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         # lane untangle2-meta (xtrees/seam_trees_glue.mojo, id 540): the glue's code address, asked once per process
         # and section by the META rows / model-selection store entries (SplitTreesGlue keeps it)
         split_put_result(result, _code_of(x_trees_glue_v1))
+        return
+    if seam == SEAM_RSF_HOST_TABLE or seam == SEAM_RSF_DEVICE_TABLE or seam == SEAM_RSF_RELEASE:
+        # lane untangle2-meta (ensemble/seam_rsf.mojo, ids 541-543): the RSF tables the Survx route row names, each on
+        # the column where the single library's row names it (host table: CPU column; device table and release: GPU)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            if seam != SEAM_RSF_HOST_TABLE:
+                raise split_not_here("trees", "the RSF device entries on the CPU column")
+            split_put_result(result, _code_of(rsf_host_native_v1))
+        else:
+            if seam == SEAM_RSF_HOST_TABLE:
+                raise split_not_here("trees", "the RSF host table on a GPU column")
+            if seam == SEAM_RSF_DEVICE_TABLE:
+                split_put_result(result, _code_of(rsf_device_native_v1))
+            else:
+                split_put_result(result, _code_of(survx_rsf_release_v1))
         return
     if seam == SEAM_SCHEMA_HOOK:
         split_hooks_answer(aa, na, pp, np)

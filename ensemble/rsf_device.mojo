@@ -28,8 +28,8 @@ from core.hostptr import f32_ptr
 from ensemble.device_layout import device_has_nan_f32, upload_forest_x
 from ensemble.decisiontree.decisiontree import DecisionTreeParams
 from ensemble.randomforest import RF_params, fit_forest
-from survx.rsf_objective import RsfObjective
-from survx.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row
+from ensemble.rsf_objective import RsfObjective
+from ensemble.rsf_body import RF32, RI32, rsf_leaf_curves, rsf_predict_row
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
     FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,

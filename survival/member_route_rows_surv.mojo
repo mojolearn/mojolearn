@@ -15,11 +15,12 @@ THE SLOTS, named at compile time from the tables the Python doors run (bindings/
 bindings/survx_run_door.mojo `survx_image_run`, bindings/survx_rsf_door.mojo `_table`):
   family     CPU column                                         GPU column (one vendor, one mode)
   SURVIVAL   none: the member runs survival/run.mojo `run_host`  entry  survival_native_v1 (survival/native_entry.mojo)
-  SURVX      third  the forest's host table (survx/              entry  survx_native_v1 (survx/native_entry.mojo)
+  SURVX      third  the forest's host table (ensemble/           entry  survx_native_v1 (survx/native_entry.mojo)
                     rsf_host_native.mojo `rsf_native_v1`); the   second survival_native_v1 (the Cox steps)
-                    member runs the survx host bodies itself     third  the forest's device table (survx/rsf_native.mojo)
-                                                                 fourth survx/rsf_release_entry.mojo (the resident
+                    member runs the survx host bodies itself     third  the forest's device table (ensemble/rsf_native.mojo)
+                                                                 fourth ensemble/rsf_release_entry.mojo (the resident
                                                                         forest's release)
+  (the three RSF tables through ensemble/seam_rsf.mojo: lane untangle2-meta, 2026-12-09)
 Every family directory runs `identical` and `fast` from the same entries (the one mode rule of
 core/member_route_rule.mojo: an identical library answers `fast` with its identical entries; a fast library compiles
 the families' fast tiers, survival/native_entry.mojo and survx/native_entry.mojo name their GLOBAL_NUMERIC_MODE slot).
@@ -43,9 +44,10 @@ from survival.native_entry import survival_native_v1
 from survx.native_abi import SURVX_NATIVE_COUNT
 from survx.native_entry import survx_native_v1
 from survx.rsf_words import RSF_OPERATIONS
-from survx.rsf_host_native import rsf_native_v1 as rsf_host_native_v1
-from survx.rsf_native import rsf_native_v1 as rsf_device_native_v1
-from survx.rsf_release_entry import survx_rsf_release_v1
+# lane untangle2-meta (2026-12-09, O1): the RSF tables are the trees family's (ensemble/rsf_*.mojo, moved from survx/
+# unchanged), named through ensemble/seam_rsf.mojo: the tables themselves in the single library, the trees unit's in a
+# split build (asked once per process), once per Survx route
+from ensemble.seam_rsf import seam_rsf_host_table, seam_rsf_device_table, seam_rsf_release
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
 comptime SURV_ROUTE_FAMILIES = "Survival (44), Survx (45)"
@@ -86,19 +88,19 @@ def survival_route_row(mode: Int, vendor: Int) -> DeviceRoute:
     return route^
 
 
-def survx_route_row(mode: Int, vendor: Int) -> DeviceRoute:
-    """SURVX (module note's slots)."""
+def survx_route_row(mode: Int, vendor: Int) raises -> DeviceRoute:
+    """SURVX (module note's slots; the RSF tables through ensemble/seam_rsf.mojo, lane untangle2-meta)."""
     var route = DeviceRoute(member_route_row_device(vendor))
     route.mode = mode
     route.vendor = vendor
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        route.third = EntryRef(rsf_host_native_v1, entry_ref_word(mode, vendor, RSF_OPERATIONS))
+        route.third = EntryRef(seam_rsf_host_table(), entry_ref_word(mode, vendor, RSF_OPERATIONS))
         route.has_third = True
     else:
         route.entry = EntryRef(survx_native_v1, entry_ref_word(mode, vendor, SURVX_NATIVE_COUNT))
         route.second = EntryRef(survival_native_v1, entry_ref_word(mode, vendor, SURVIVAL_NATIVE_COUNT))
-        route.third = EntryRef(rsf_device_native_v1, entry_ref_word(mode, vendor, RSF_OPERATIONS))
-        route.fourth = EntryRef(survx_rsf_release_v1, entry_ref_word(mode, vendor, 1))
+        route.third = EntryRef(seam_rsf_device_table(), entry_ref_word(mode, vendor, RSF_OPERATIONS))
+        route.fourth = EntryRef(seam_rsf_release(), entry_ref_word(mode, vendor, 1))
         route.has_second = True
         route.has_third = True
         route.has_fourth = True
