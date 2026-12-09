@@ -132,7 +132,7 @@ from core.member_families import (
     MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL,
     MEMBER_FAMILY_EXPLAIN,
 )
-from core.conformal_held_result import conformal_held_result, conformal_held_names
+from conformal.conformal_held_result import conformal_held_result, conformal_held_names
 from core.member_schema import schema_find
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,

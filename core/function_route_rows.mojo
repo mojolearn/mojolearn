@@ -41,7 +41,7 @@ from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route, FN_F4_ROUTE
 # lane F5: astro, pde, portfolio, pharmadev, mcrisk, optimize, pharmacometrics
 from core.function_rows_f5 import fn_f5_route_serves, fn_f5_route, FN_F5_ROUTE_TABLES
 # lane F6a: conformal, causal, resample
-from core.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
+from conformal.function_rows_f6a import fn_f6a_route_serves, fn_f6a_route, FN_F6A_ROUTE_TABLES
 # lane F6b: bayes, chem, geostat functions
 from bayes.function_rows_f6b import fn_f6b_route_serves, fn_f6b_route, FN_F6B_ROUTE_TABLES
 # lane F7: graph, manifold functions

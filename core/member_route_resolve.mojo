@@ -154,7 +154,7 @@ from causal.member_route_rows_causal import causal_route_serves, causal_route, c
 # lane misc-a: Explain (56; ImportedTreeModel)
 from xtrees.member_route_rows_explain import explain_route_serves, explain_route_kind
 # the second wave (lane integ2; misc-a2 W-ROUTE-2): Conformal (55)
-from core.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
+from conformal.member_route_rows_conformal import conformal_route_serves, conformal_route, conformal_route_refusal
 # lane P1b: Parallel (76)
 from parallel.member_route_rows_parallel import parallel_route_serves, parallel_route, parallel_route_refusal
 # lane P1c: CrossVendor (77)
