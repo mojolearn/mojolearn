@@ -2199,20 +2199,22 @@ private:
 };
 
 class Outputs;
+struct Split;
 
 /// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
 /// split_window): Python's generator, as C++ walks it: next() asks the core for the next window of at most `chunk`
-/// splits (one window call) and answers its outputs (the "train" / "test" lists, nested); false past the last split.
-/// The total is the core's (one count call, made when the Windows is made). Nothing is computed here. A generated
-/// method's Windows views its X and its model (as any Input does): both must outlive the walk.
+/// splits (one window call) and answers its splits, each one (train, test) pair of index arrays as the core answers
+/// them (lane thin3-g1: the window RESULT's pairs, "<j>.0" / "<j>.1", in scikit-learn's order); false past the last
+/// split. The total is the core's (one count call, made when the Windows is made). Nothing is computed here. A
+/// generated method's Windows views its X and its model (as any Input does): both must outlive the walk.
 class Windows {
 public:
     Windows(std::function<Outputs(std::int64_t start, std::int64_t count)> window, std::int64_t total,
             std::int64_t chunk)
         : window_(std::move(window)), total_(total), chunk_(chunk > 0 ? chunk : 1) {}
 
-    /// The next window's outputs into `out`; false (and `out` untouched) past the last split.
-    bool next(Outputs &out);
+    /// The next window's splits into `out` (its items replaced); false (and `out` untouched) past the last split.
+    bool next(std::vector<Split> &out);
     /// The number of splits in all (the core's count).
     std::int64_t total() const noexcept { return total_; }
 
@@ -2610,10 +2612,27 @@ inline NestedValue Outputs::take_nested(std::string_view name) {
     throw Error("KeyError: mojolearn: no output '" + std::string(name) + "'");
 }
 
-inline bool Windows::next(Outputs &out) {
+/// One (train, test) split of a lazy split (Windows): the core's pair, two int64 index arrays, shared with the window's
+/// answer (no copy).
+struct Split {
+    NestedValue pair;  // a TUPLE of two leaves (the RESULT's "<j>.0" and "<j>.1")
+    const AnyArray &train() const { return pair[0].array(); }
+    const AnyArray &test() const { return pair[1].array(); }
+};
+
+inline bool Windows::next(std::vector<Split> &out) {
     if (start_ >= total_) return false;
-    out = window_(start_, chunk_);
+    const Outputs window = window_(start_, chunk_);
     start_ += chunk_;
+    out.clear();
+    out.reserve(window.size());
+    for (std::size_t k = 0; k < window.size(); ++k) {  // driver-loop: over the window's splits
+        const Outputs::Entry &e = window[k];
+        if (!e.tree || e.tree->size() != 2) {
+            throw Error("RuntimeError: mojolearn: the window's split '" + e.name + "' is not a (train, test) pair");
+        }
+        out.push_back(Split{*e.tree});
+    }
     return true;
 }
 

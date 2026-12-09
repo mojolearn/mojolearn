@@ -1467,8 +1467,9 @@ def lazy_lines(cls, m, lazy, names):
     name = method_name(m)
     claim("class %s" % cls, names, name, "method %s (lazy)" % m["name"])
     count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
-    return ["    /// %s(X): Python's %s, lazily: one window of at most %d splits read from the core at a time (%s); "
-            "walk it with next(Outputs &). It views X and this model: keep both alive while you walk it."
+    return ["    /// %s(X): Python's %s, lazily: one window of at most %d splits read from the core at a time (%s), "
+            "each item one (train, test) split; walk it with next(std::vector<Split> &). It views X and this model: "
+            "keep both alive while you walk it."
             % (m["public"], m["public"], chunk, window["name"]),
             "    Windows %s(const Input &X, const Keywords &keywords = Keywords()) {" % name,
             "        const std::int64_t total_ = detail::count_of(%s(X), %s);" % (method_name(total), cstr(count)),
