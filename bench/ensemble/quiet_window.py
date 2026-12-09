@@ -3,8 +3,11 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Refuse to report a timing that was taken on a busy box.
 
-    ensemble/bench/quiet_window.py scan
-    ensemble/bench/quiet_window.py run -- <command...>
+    bench/ensemble/quiet_window.py scan
+    bench/ensemble/quiet_window.py run -- <command...>
+
+(Moved from src/ensemble/bench/ by lane src-no-python, 2026-12-09: no Python under src/. REPO below is the
+repository root again: from src/ensemble/bench/ three dirnames had landed in src/.)
 
 WHY THIS EXISTS, PRECISELY.
 

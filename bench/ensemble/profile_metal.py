@@ -3,9 +3,12 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Per-kernel GPU time for the random forest, from Apple Instruments.
 
-    ensemble/bench/profile_metal.py record          # trace one fit
-    ensemble/bench/profile_metal.py report          # summarize the trace
-    ensemble/bench/profile_metal.py record report   # both
+    bench/ensemble/profile_metal.py record          # trace one fit
+    bench/ensemble/profile_metal.py report          # summarize the trace
+    bench/ensemble/profile_metal.py record report   # both
+
+(Moved from src/ensemble/bench/ by lane src-no-python, 2026-12-09: no Python under src/. REPO below is the
+repository root again: from src/ensemble/bench/ three dirnames had landed in src/.)
 
 WHY INSTRUMENTS AND NOT OUR OWN TIMERS.
 

@@ -3,9 +3,12 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn.
 """Build isolated RF candidate binaries, then compare time AND full-model bits.
 
-    python ensemble/bench/rf_candidate_sweep.py build --out build/rf_candidates
-    python ensemble/bench/quiet_window.py run -- \
-        python ensemble/bench/rf_candidate_sweep.py run --out build/rf_candidates
+    python bench/ensemble/rf_candidate_sweep.py build --out build/rf_candidates
+    python bench/ensemble/quiet_window.py run -- \
+        python bench/ensemble/rf_candidate_sweep.py run --out build/rf_candidates
+
+(Moved from src/ensemble/bench/ by lane src-no-python, 2026-12-09: no Python under src/; it builds
+src/ensemble/bench/rf_bench.mojo with -I src.)
 
 Builds hold the repository build lock. Timings must run alone, after all builds;
 quiet_window supplies the process/lock gate and checks the emitted canaries.
@@ -85,10 +88,10 @@ def main() -> None:
             defines = list(VARIANTS[variant])
             if mode == "identical":
                 defines.append("MOJOLEARN_NUMERIC_IDENTICAL")
-            cmd = ["tools/with_build_lock.sh", "pixi", "run", "mojo", "build", "-j", threads, "-I", "."]
+            cmd = ["tools/with_build_lock.sh", "pixi", "run", "mojo", "build", "-j", threads, "-I", "src"]
             for define in defines:
                 cmd += ["-D", define + "=1"]
-            cmd += ["ensemble/bench/rf_bench.mojo", "-o", str(out / key)]
+            cmd += ["src/ensemble/bench/rf_bench.mojo", "-o", str(out / key)]
             with (out / f"{key}.build.log").open("w") as log:
                 subprocess.run(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, check=True)
             print("BUILT", key, flush=True)

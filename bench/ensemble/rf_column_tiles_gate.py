@@ -10,7 +10,8 @@ if os.environ.get("MOJOLEARN_BUILD_LOCK_HELD") != "1":
     raise SystemExit("Use tools/check_rf_column_tiles.sh to hold the shared build lock")
 out = Path(sys.argv[1] if len(sys.argv) > 1 else "bench/results/rf_column_tiles_gate").resolve()
 out.mkdir(parents=True, exist_ok=True)
-source = "ensemble/checks/rf_column_tiles_fingerprint.mojo"
+# Moved from src/ensemble/checks/ by lane src-no-python, 2026-12-09 (no Python under src/); root is the repository.
+source = "src/ensemble/checks/rf_column_tiles_fingerprint.mojo"
 subprocess.run(["pixi", "run", "mojo", "--version"], stdout=(out / "toolchain.txt").open("w"), check=True)
 cases = {"c2_boot", "c5_no_boot", "c5_weighted", "c2_weighted_boot", "c17_capacity", "c5_search", "c2_bins256", "c2_leaf_cap", "reg_boot", "reg_weighted", "reg_weighted_boot"}
 summary = []
@@ -19,7 +20,7 @@ for mode in ("fast", "identical"):
     for arm in ("reference", "columns2", "columns4"):
         name = f"{mode}-{arm}"
         binary = out / name
-        command = ["pixi", "run", "mojo", "build", "-j", os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1", "-I", "."]
+        command = ["pixi", "run", "mojo", "build", "-j", os.environ.get("MOJOLEARN_COMPILE_JOBS") or "1", "-I", "src"]
         if mode != "fast":
             command += ["-D", f"MOJOLEARN_NUMERIC_{mode.upper()}=1"]
         if arm != "reference":

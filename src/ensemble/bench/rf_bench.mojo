@@ -2,9 +2,9 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Time our GPU random forest. One `ARM <name> <ms>` line per repeat.
 
-    pixi run mojo build -I . ensemble/bench/rf_bench.mojo -o build/rf_bench
+    pixi run mojo build -I src src/ensemble/bench/rf_bench.mojo -o build/rf_bench
     python bench/run_bench.py --mojo-bin build/rf_bench \
-        --sklearn-script ensemble/bench/rf_bench_sklearn.py --rounds 3
+        --sklearn-script bench/ensemble/rf_bench_sklearn.py --rounds 3
 
 WHAT IS TIMED. The fit only -- `fit_forest` plus the `synchronize` that
 proves it finished. Data generation and the host-to-device upload happen
