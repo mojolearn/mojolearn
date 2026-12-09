@@ -6,9 +6,11 @@ writes (bindings/archive_schema_native_door.mojo `_typed_save_gbdt`, the writer 
 `host_archive_public_gbdt`, the reader core/native_archive_reader.mojo `native_archive_public_gbdt_plan` / `_meta` /
 `_ctr` / `_tail`). One format, one reader, one writer: a file either side writes, the other reads.
 
-Classes: GradientBoosting and the two that inherit its save and load (OrderedRMSE, ExperimentalTwoLevelFeatureFreq).
-GradientBoostingClassifier / GradientBoostingRegressor (the scikit-learn adapters) write no file: their save and load
-refuse in the Python package's words (bindings/trees_gbdt_adapter_lifecycle_door.mojo), and so do they here.
+Classes: GradientBoosting and the two that inherit its save and load (OrderedRMSE, ExperimentalTwoLevelFeatureFreq),
+and (lane fix-trees-meta, 2026-12-09) the scikit-learn-style GradientBoostingClassifier / GradientBoostingRegressor:
+the same file of the same member (their learner's loss Logloss / RMSE; the classifier's class table as `classes`).
+They refused in the old Python package's words ("GBDT adapter archives are not implemented; pickle retains adapter
+state"), an adapter-era refusal with no place in the core: the core verify's round trip was refused for them.
 
 The member (gbdt/gbdt_member.mojo): blocks FAMILY the model text (MEMBER_EXPORT_BYTES: its UTF-8 bytes in place; the
 import takes int32 words, four bytes each, zero padded), FAMILY + 2 the category map int64 (0 rows: none), SCALARS
@@ -48,30 +50,34 @@ from core.member_schema_types import SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT
 from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_is_fast,
     archive_f64_at, archive_fitted, archive_enum_table, archive_c_refusal, archive_saved_text, archive_block_of,
-    archive_block_f64, archive_mode_of_plan, archive_value_text, archive_schema_has,
+    archive_block_f64, archive_mode_of_plan, archive_value_text, archive_schema_has, archive_classes_member,
+    archive_load_classes,
 )
 
 comptime _GB_CATEGORY_MAP = MEMBER_BLOCK_FAMILY + 2
 comptime _GB_LEARN = MEMBER_BLOCK_FAMILY + 1
 comptime _GB_TEST = MEMBER_BLOCK_FAMILY + 3
-#: the adapters' refusals, verbatim (bindings/trees_gbdt_adapter_lifecycle_door.mojo `gbdt_adapter_public_operation`)
-comptime GBDT_ADAPTER_SAVE_REFUSAL: StaticString = "NotImplementedError: GBDT adapter archives are not implemented; pickle retains adapter state"
-comptime GBDT_ADAPTER_LOAD_REFUSAL: StaticString = "NotImplementedError: Legacy raw GBDT archives have no adapter vocabulary/parameters"
 
 
 def archive_gbdt_class(name: String) -> Bool:
-    """`name` saves `mojolearn-gbdt-1` (GradientBoosting.save, inherited by its two subclasses)."""
-    return name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq"
+    """`name` saves `mojolearn-gbdt-1` (GradientBoosting.save, inherited by its two subclasses, and the two
+    scikit-learn-style adapters)."""
+    return (name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq"
+            or archive_gbdt_adapter(name))
 
 
 def archive_gbdt_adapter(name: String) -> Bool:
-    """`name` is a scikit-learn GBDT adapter, whose save and load always refuse."""
+    """`name` is a scikit-learn-style GBDT adapter (its learner's loss fixed by the class; the classifier's file
+    holds its class table)."""
     return name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"
 
 
 def _loss_text(record: MemberSchemaRecord) raises -> String:
     """The `loss` the save writes: GradientBoosting's parameter as given (an int code by its schema spelling); the
-    two subclasses fit RMSE (their constructors give GradientBoosting no other loss)."""
+    two subclasses fit RMSE (their constructors give GradientBoosting no other loss); the classifier adapter's learner
+    fits Logloss, the regressor adapter's RMSE (core/schema/gbdt.json, their notes)."""
+    if record.name == "GradientBoostingClassifier":
+        return String("Logloss")
     if record.name != "GradientBoosting":
         return String("RMSE")
     var value = archive_named_value(record, String("loss"))
@@ -100,10 +106,9 @@ def _text_view(plan: MemberPlan, state: Int) raises -> MemberMatrix:
 
 
 def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:
-    """GradientBoosting.save's members (the writer's order and words) from a fitted C state; the adapters refuse."""
+    """GradientBoosting.save's members (the writer's order and words) from a fitted C state; an adapter's the same
+    (the classifier's class table as `classes`)."""
     var est = record.name.copy()
-    if archive_gbdt_adapter(est):
-        raise Error(String(GBDT_ADAPTER_SAVE_REFUSAL))
     archive_fitted(plan, state, String("RuntimeError: mojolearn: save() before fit()"))
     var loss = _loss_text(record)
     var scalars = archive_block(plan, state, MEMBER_BLOCK_SCALARS, est)
@@ -147,6 +152,8 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     archive_add_named(file, archive_string(String("params"), archive_params_text(record, False)))
     var fitted: List[Float64] = [archive_f64_at(scalars, 6, est), archive_f64_at(scalars, 8, est)]
     archive_add_named(file, archive_f64_words(String("fitted"), fitted))
+    if est == "GradientBoostingClassifier":
+        archive_add_named(file, archive_classes_member(plan, record, state, String("classes")))
     return file^
 
 
@@ -228,5 +235,13 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
     if not held_rate:
         load.not_held(String("learning_rate_"))
     load.not_held(String("fit_loop_"))
+    if saved == "GradientBoostingClassifier":
+        # lane fix-trees-meta: the classifier adapter's class table (`archive_save_gbdt`), restored as its labels
+        var at_classes = _member_at(members, String("classes"))
+        if at_classes < 0:
+            raise Error("mojolearn: the model bytes hold a GradientBoostingClassifier with no classes member")
+        load.classes = members[at_classes].layout.count
+        archive_load_classes(load, members[at_classes])
+        classes = load.classes
     load.fitted_shape(features, dim, classes if classes > 0 else 0)
     return load^

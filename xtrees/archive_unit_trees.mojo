@@ -27,7 +27,7 @@ def archive_save_unit_trees(plan: MemberPlan, record: MemberSchemaRecord, state:
         return archive_save_iforest(plan, record, state)
     if (name == "GradientBoosting" or name == "OrderedRMSE" or name == "ExperimentalTwoLevelFeatureFreq"
             or name == "GradientBoostingClassifier" or name == "GradientBoostingRegressor"):
-        return archive_save_gbdt(plan, record, state)  # lane lack-a2 (the two adapters refuse in Python's words)
+        return archive_save_gbdt(plan, record, state)  # lane lack-a2; the two adapters' file: lane fix-trees-meta
     raise Error("AttributeError: '" + name + "' object has no attribute 'save'")
 
 
