@@ -47,7 +47,7 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
-struct Kw(Movable):
+struct Kw(Copyable, Movable):
     """Named values in the order given (a constructor's, set_params', a fit's or a call's keywords)."""
     var keys: List[String]
     var values: List[SchemaValue]
