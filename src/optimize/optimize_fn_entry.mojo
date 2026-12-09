@@ -894,19 +894,20 @@ def _sqp_block(a: F5IntPtr, q: F5IntPtr, n: Int, where: String, mut meq: Int, mu
     return block^
 
 
-def _objective_plan(handle: Int, where: String) raises -> List[Float32]:
+def _objective_plan(handle: Int, where: String, wrong: String) raises -> List[Float32]:
     """The plan of a UserObjective SPECIFICATION state (lane misc-a, 2026-12-07; core/schema/optimize_objective.json):
     its construction ran the program hook (bayes/bayes_schema.mojo `bayes_program_hook`: usermodel/lower.mojo
     `um_lower_file` of the saved program's path, the plan packed after the BAYES_USER_HEAD head words, its float32 word
     count at word 1), so the plan is read back from the state's NEW words, never lowered twice. A program the hook
     could not lower (its stage is fit, as Python's UserObjective holds its argument and minimize lowers it) packs no
     plan: it is lowered here, so the loader's own words are raised, as the door raises them at minimize. Another
-    state is refused in the parameter's words. Once per call (a copy of the plan's words)."""
+    state is refused in the parameter's words. Once per call (a copy of the plan's words). `wrong`: those words (the
+    parameter that gave the state: user_objective, or fun as Python's minimize(UserObjective(...), x0); parity-api
+    audit, 2026-12-09: a state given as fun was refused in user_objective's words)."""
     var entry = member_state_find(handle)
     ref record = entry[].record
     if record.name != "UserObjective":
-        raise Error("TypeError: " + where + ": user_objective must be a mojolearn.optimize.UserObjective (got "
-                    + record.name + ")")
+        raise Error("TypeError: " + where + ": " + wrong + " (got " + record.name + ")")
     ref w = record.words
     var count = Int(w[1]) if len(w) > 1 else 0
     if count < 1 or len(w) < BAYES_USER_HEAD + member_words_f32_slots(count):
@@ -921,11 +922,11 @@ def _objective_plan(handle: Int, where: String) raises -> List[Float32]:
     return member_words_take_f32(Int(w.unsafe_ptr()), BAYES_USER_HEAD, count)
 
 
-def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String) raises -> List[Float32]:
+def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String, wrong: String) raises -> List[Float32]:
     """A UserObjective's plan (the door's `optimize_usermodel_buf` -> `usermodel_plan`): a UserObjective state's
     (`_objective_plan`), or its record (int_words, float_words, parameters) from the three arrays."""
     if program != 0:
-        return _objective_plan(program, where)
+        return _objective_plan(program, where, wrong)
     var ni = f5_count(_shape(q, 5))
     var nf = f5_count(_shape(q, 6))
     var np = f5_count(_shape(q, 7))
@@ -950,6 +951,11 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     # the objective (the door's `_min_objective`): a built-in name, a UserObjective state, or a program record
     var named = Int(f[_F_FUN])
     var program = q[_I_OBJECTIVE] if q[_I_OBJECTIVE] != 0 else q[_I_FUN_OBJECTIVE]  # user_objective, else fun
+    # parity-api audit: the words that refuse a state of another class, in the parameter that gave it (fun's are its
+    # kind texts' head, core/schema/functions/optimize.json)
+    var wrong = String("user_objective must be a mojolearn.optimize.UserObjective") if q[_I_OBJECTIVE] != 0 else String(
+        "fun must name a built-in objective ('rosenbrock', 'quadratic', 'least_squares', 'logistic') or be a "
+        + "mojolearn.optimize.UserObjective")
     var states = (1 if q[_I_OBJECTIVE] != 0 else 0) + (1 if q[_I_FUN_OBJECTIVE] != 0 else 0)
     var records = (1 if a[5] != 0 else 0) + (1 if a[6] != 0 else 0) + (1 if a[7] != 0 else 0)
     if records != 0 and records != 3:
@@ -1015,7 +1021,7 @@ def _minimize(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorCa
     var plan = List[Float32]()
     if kind == OBJ_USER:
         # A is the program's plan (shared by every start), m its scratch words (the door's optimize_usermodel_buf)
-        plan = _user_plan(a, q, program, where)
+        plan = _user_plan(a, q, program, where, wrong)
         A_addr = Int(plan.unsafe_ptr())
         var d = user_variables(A_addr)
         if d != n:
