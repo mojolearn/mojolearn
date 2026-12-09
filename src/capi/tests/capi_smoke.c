@@ -2031,6 +2031,9 @@ static void restore_case(void) {
 #include "smoke_index_base.h" /* lane coverage (round 4): the index base of positions outputs (wired by verify-forms) */
 #include "smoke_device_array.h" /* lane forms-c (F3): a caller's device array refused where this library cannot read it */
 #include "smoke_adapters_thin.h" /* lane adapters-thin: the list form and the RESULT form the core answers */
+/* lane cases-m: THE MEMBER CASES of the one case file (its M records, capi/tests/member_cases_<lane>.json), replayed by
+   the fixed interpreter every language's runner carries (docs/plans/CONFORMANCE_MEMBER_CASES.md) */
+#include "member_cases_run.h"
 
 /* ---- lane SFIX-RESTORE: get_feature_names_out OF EVERY CLASS THAT SERVES IT, against the old Python package's rule
  *
@@ -2145,6 +2148,7 @@ static void names_case(void) {
    capi_smoke abi11           ABI 11's entries (lane W2-CAPI: class, model format, result notices, the new words)
    capi_smoke verify          ABI 12: the verify inside the core (lane CORE-VERIFY: every lane, none differs, the
                               tamper run differs, an unknown lane refused, the coverage counts)
+   capi_smoke member          the member cases (M records of the case file; lane cases-m)
    (the parts exist so that tools/ops/capi_smoke_each.sh can run each in its own process) */
 int main(int argc, char **argv) {
     /* line-buffered stdout: a FAIL on stderr (2>&1 into one log) lands between whole lines, never inside one
@@ -2181,7 +2185,10 @@ int main(int argc, char **argv) {
         /* lane verify-forms: lane coverage's index base part */
         "index_base",
         /* lane forms-c (sub-lane F3): the device array refusals */
-        "device_array"};
+        "device_array",
+        /* lane cases-m: "adapters_thin" was run below but missing here (`capi_smoke adapters_thin` was refused); the
+           member cases of the case file */
+        "adapters_thin", "member"};
     if (part) {
         int known = 0;
         for (size_t p = 0; p < sizeof PARTS / sizeof PARTS[0]; p++)
@@ -2340,6 +2347,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "index_base")) smoke_index_base();
     if (!part || !strcmp(part, "device_array")) smoke_device_array();
     if (!part || !strcmp(part, "adapters_thin")) smoke_adapters_thin();
+    if (!part || !strcmp(part, "member")) member_cases_case(); /* lane cases-m: the M records */
     if (failures) {
         fprintf(stderr, "capi_smoke: %d failures\n", failures);
         return 1;
