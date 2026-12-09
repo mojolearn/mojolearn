@@ -641,7 +641,8 @@ def main (args : List String) : IO UInt32 := do
   let mut replayed : Array (Char × Nat) := #[]
   let mut skippedN := 0
   let mut k := 0
-  for (kind, rec) in file.records do
+  -- (thin-g3 audit: `entry`, not `rec`, which `let rec` claims as a token)
+  for (kind, entry) in file.records do
     read := match read.findIdx? (·.1 == kind) with
       | some i => read.modify i fun (c, n) => (c, n + 1)
       | none => read.push (kind, 1)
@@ -649,17 +650,17 @@ def main (args : List String) : IO UInt32 := do
     if let some (_, why) := skippedKinds.find? (·.1 == kind) then
       skippedN := skippedN + 1
       if shard == 1 then
-        let name := match rec.get "function" with
+        let name := match entry.get "function" with
           | .str s => s
-          | _ => (rec.get "lane").text
+          | _ => (entry.get "lane").text
         IO.println s!"SKIP {kind} {name}: {why}"
       continue
     k := k + 1
     if k % nshard != shard - 1 then continue
-    if kind == 'E' then replayCase t rec fixtures column
+    if kind == 'E' then replayCase t entry fixtures column
     else if kind == 'S' then
-      runOne t s!"{(rec.get "estimator").text}.{(rec.get "method").text}: one array per output (the list form)"
-        (testSplit rec)
+      runOne t s!"{(entry.get "estimator").text}.{(entry.get "method").text}: one array per output (the list form)"
+        (testSplit entry)
     replayed := match replayed.findIdx? (·.1 == kind) with
       | some i => replayed.modify i fun (c, n) => (c, n + 1)
       | none => replayed.push (kind, 1)

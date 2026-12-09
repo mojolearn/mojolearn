@@ -370,10 +370,11 @@ struct CaseCall(Movable):
         self.arrays = List[FunctionArray]()
 
 
-def _call_of(r: CaseRecord, case: Int, skip_key: String, root: String) raises -> CaseCall:
-    """A case's values (but `skip_key`) and arrays as a call; raises for one Mojo cannot pass (the case is LEFT)."""
+def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -> CaseCall:
+    """A case's values (but `skip_key`) and arrays as a call; raises for one Mojo cannot pass (the case is LEFT).
+    (thin-g3 audit: `which`, not `case`: a reserved word, AGENTS.md part 6.)"""
     var call = CaseCall()
-    var values = r.get(case, "values")
+    var values = r.get(which, "values")
     for i in range(r.size(values)):  # small-loop(the case's values)
         var v = r.at(values, i)
         var key = r.text(r.get(v, "key"))
@@ -381,7 +382,7 @@ def _call_of(r: CaseRecord, case: Int, skip_key: String, root: String) raises ->
             continue
         call.keys.append(key)
         call.values.append(_value(r, v, root))
-    var arrays = r.get(case, "arrays")
+    var arrays = r.get(which, "arrays")
     for j in range(r.size(arrays)):  # small-loop(the case's arrays)
         var a = r.at(arrays, j)
         var shape = r.get(a, "shape")
@@ -681,7 +682,7 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
         raise Error("conformance cases: the case file is of function schema " + String(f.function_schema_hash)
             + ", the core of " + String(schema_hash))
     var kinds = List[Int]()
-    var read = List[Int]()
+    var tally = List[Int]()  # (thin-g3 audit: not `read`, a reserved word: AGENTS.md part 6)
     var replayed_x = 0
     var replayed_s = 0
     var skipped = 0
@@ -693,9 +694,9 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
                 seen = k
         if seen < 0:
             kinds.append(rec.kind)
-            read.append(1)
+            tally.append(1)
         else:
-            read[seen] += 1
+            tally[seen] += 1
         if rec.kind == ord("X"):
             replayed_x += replay_function(rec, f.root)
         elif rec.kind == ord("S"):
@@ -711,7 +712,7 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
         var got = 0
         for k in range(len(kinds)):  # small-loop(the record kinds)
             if kinds[k] == f.count_kinds[c]:
-                got = read[k]
+                got = tally[k]
         if got != f.count_values[c]:
             raise Error("conformance cases: read " + String(got) + " records of kind " + chr(f.count_kinds[c])
                 + ", the header counts " + String(f.count_values[c]))
