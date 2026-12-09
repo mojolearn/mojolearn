@@ -1,0 +1,110 @@
+{
+  "module": "adapters.single_cell",
+  "source": "lane extras-into-core (2026-12-09; Andrew: \"The [torch] and [anndata] extras: these need to be put into core ... aren't there other extras that we may have had: put these in core\"): every decision the AnnData and MuData front-ends made in Python (the old mojolearn.adapters.anndata driver `_run`, its `_SOURCES`, `_KEYWORD_SOURCES`, rules and packers, mudata's `_joint_input`, `intersect_obs`, the gene / category name lookups and the long frames of `_ripley_frames`) moved into the core, so every language's front-end of an AnnData-like container only reads and writes its slots. Entries formats/single_cell_entry.mojo over formats/anndata_plan.mojo (the planner, from the embedded tables formats/framework_tables_data.mojo, written by tools/ops/embed_framework_tables.py from core/schema/adapters/*.json) and formats/single_cell_names.mojo; route rows formats/function_rows_single_cell.mojo.",
+  "note": "THE C FORM. A TEXT is lent by address and byte length; a TEXTS value (index, names) is its items' UTF-8 bytes joined by chr(31), with its item count. anndata_plan's arguments and container are JSON texts (an adapter writes its language's dict as JSON: translation, no computation); its answer is the plan's JSON text. The other three answer a RESULT minted by the entry.",
+  "functions": [
+    {
+      "name": "anndata_plan", "python": "bindings/mojolearn/adapters/anndata.py _run (and mudata.py _joint_input)",
+      "doc": "The plan of one call of an AnnData or MuData front-end function, such as 'pp.pca' or 'tl.leiden', as JSON text: the public Mojolearn class or function to run and its method, its keywords, its positional inputs and the method's keywords (each a JSON value, an object the caller passed, or a read of the container: a matrix, an embedding, a graph, the codes of a categorical column, column positions found by name), and the slot and key where each result is written. The arguments use Scanpy's and Squidpy's names and defaults; every default, inherited neighbors parameter, input choice, refusal and output key is decided here.",
+      "signature": ["function", "arguments", "container", "*", "joint"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.single_cell.plan.v1", "operation": 0, "host": "formats/single_cell_entry.mojo single_cell_plan_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_plan_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 5, "floats": 0},
+      "dims": {"m": null},
+      "arrays": [],
+      "params": [
+        {"name": "function", "type": "ignored", "required": true, "default": null,
+         "kind_texts": ["TypeError: anndata_plan: function must be a str, got {repr}", "TypeError: anndata_plan: function must be a str, got {repr}", "TypeError: anndata_plan: function must be a str, got {repr}", "", "TypeError: anndata_plan: function must be a str, got None"],
+         "stage": "construct", "value": "str", "doc": "The front-end function, by its namespace and name: 'pp.normalize_total', 'tl.umap', 'gr.spatial_neighbors'."},
+        {"name": "arguments", "type": "ignored", "required": true, "default": null, "json_text": true,
+         "kind_texts": ["TypeError: anndata_plan: arguments must be a dict or its JSON text, got {repr}", "TypeError: anndata_plan: arguments must be a dict or its JSON text, got {repr}", "TypeError: anndata_plan: arguments must be a dict or its JSON text, got {repr}", "", "TypeError: anndata_plan: arguments must be a dict or its JSON text, got None"],
+         "stage": "construct", "value": "str",
+         "doc": "The call's arguments by their Scanpy names (an argument left out takes the function's default). A value that is not a JSON value is given as {\"@object\": i, \"sparse\": whether it is a sparse matrix} and comes back in the plan as given.",
+         "note": "Python's front-end writes the dict as JSON text (json.dumps; Infinity / NaN as Python writes them, which the core reader accepts)."},
+        {"name": "container", "type": "ignored", "required": true, "default": null, "json_text": true,
+         "kind_texts": ["TypeError: anndata_plan: container must be a dict or its JSON text, got {repr}", "TypeError: anndata_plan: container must be a dict or its JSON text, got {repr}", "TypeError: anndata_plan: container must be a dict or its JSON text, got {repr}", "", "TypeError: anndata_plan: container must be a dict or its JSON text, got None"],
+         "stage": "construct", "value": "str",
+         "doc": "What the container holds: obsm (its keys), obsp ({key: whether the graph is sparse}), obs ({column: whether it is categorical}), var (its column names), layers (its keys), uns ({key: the entry's scalar members and those of its dict members, or true}), and modalities (a MuData object's modality names)."},
+        {"name": "joint", "type": "truthy", "default": false, "pack": {"int": 4},
+         "kind_texts": ["", "", "", "TypeError: anndata_plan: joint must be True or False, got {type}", "TypeError: anndata_plan: joint must be True or False, got {type}"],
+         "stage": "construct", "value": "bool", "doc": "Plan the call on a MuData object's own slots (its joint representation or graph) rather than on an AnnData object."}
+      ],
+      "texts": [{"param": "function", "address": 1, "length": {"int": 1}}, {"param": "arguments", "address": 2, "length": {"int": 2}}, {"param": "container", "address": 3, "length": {"int": 3}}],
+      "outputs": [{"name": "value", "kind": "data", "dtype": "U8", "text": "json", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 0}, "bound": "1048576", "count": "result", "doc": "The plan as JSON text: api, method, keywords, inputs, extra (the method's keywords), outputs ([{slot, key, path, reset, pack}]) and the call's arguments after the plan's choices."}],
+      "conformance": {"refusal": {"param": "function", "kind": "int", "value": 3, "text": "TypeError: anndata_plan: function must be a str, got 3"},
+                      "note": "Its plans are the function lanes identity.extras-anndata-plan.* of core/schema/verify_lanes.d/G16.json."}
+    },
+    {
+      "name": "name_positions", "python": "bindings/mojolearn/adapters/anndata.py _reference_code, _groups_codes, _autocorr_inputs",
+      "doc": "The positions of names in an index, as pandas' Index.get_indexer of a unique index: of each name given, else of the set entries of a 0 / 1 mask over the index, else every position. A name that is not in the index is refused with the words given.",
+      "signature": ["index", "*", "names", "mask", "missing_text"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 0, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 27, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "texts": [{"param": "index", "address": 0, "length": {"int": 0}, "count": {"int": 1}}, {"param": "names", "address": 1, "length": {"int": 2}, "count": {"int": 3}}, {"param": "missing_text", "address": 2, "length": {"int": 5}}],
+      "arrays": [
+        {"name": "mask", "role": "data", "dtypes": ["U8"], "shape": "[...]", "optional": true, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},
+         "dtype_text": "TypeError: name_positions: mask must be a uint8 array of 0 / 1 entries; got {dtype_name}", "doc": "One 0 / 1 entry per index entry (a boolean array viewed as uint8); used when names is None."}
+      ],
+      "params": [
+        {"name": "index", "type": "ignored", "required": true, "default": null,
+         "kind_texts": ["TypeError: name_positions: index must be a list of str, got {repr}", "TypeError: name_positions: index must be a list of str, got {repr}", "TypeError: name_positions: index must be a list of str, got {repr}", "", "TypeError: name_positions: index must be a list of str, got None"],
+         "stage": "construct", "value": "list", "doc": "The index's names, in order (var_names, or a categorical column's categories)."},
+        {"name": "names", "type": "ignored", "default": null, "none_flag_word": 4,
+         "kind_texts": ["TypeError: name_positions: names must be a list of str or None, got {repr}", "TypeError: name_positions: names must be a list of str or None, got {repr}", "TypeError: name_positions: names must be a list of str or None, got {repr}", "", ""],
+         "stage": "construct", "value": "list|None", "doc": "The names to find (None: the mask's set entries, or every position)."},
+        {"name": "missing_text", "type": "ignored", "default": null, "none_flag_word": 6,
+         "kind_texts": ["TypeError: name_positions: missing_text must be a str or None, got {repr}", "TypeError: name_positions: missing_text must be a str or None, got {repr}", "TypeError: name_positions: missing_text must be a str or None, got {repr}", "", ""],
+         "stage": "construct", "value": "str|None", "doc": "The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for the first five (None: 'ValueError: names not in the index: {unknown}')."}
+      ],
+      "outputs": [{"name": "positions", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The positions, int64, in the order of the names (or of the index)."}],
+      "conformance": {"refusal": {"param": "index", "kind": "int", "value": 3, "text": "TypeError: name_positions: index must be a list of str, got 3"},
+                      "note": "Its lanes are extras.name-positions.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds the lookups, the mask and the refusal."}
+    },
+    {
+      "name": "intersect_names", "python": "bindings/mojolearn/adapters/mudata.py intersect_obs",
+      "doc": "The names common to every list, as muon's pp.intersect_obs finds the cells present in every modality: the first list's names intersected with each next one's (pandas Index.intersection). Returns, for every name of every list in order, whether it is common; each list's first position; and whether each list's length differs from the number of common names.",
+      "signature": ["names", "counts"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 1, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 27, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "texts": [{"param": "names", "address": 0, "length": {"int": 0}, "count": {"int": 1}}],
+      "arrays": [
+        {"name": "counts", "role": "data", "dtypes": ["I64"], "shape": "[...]", "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},
+         "dtype_text": "TypeError: intersect_names: counts must be an int64 array; got {dtype_name}", "doc": "Each list's length, in order; they add up to the number of names."}
+      ],
+      "params": [
+        {"name": "names", "type": "ignored", "required": true, "default": null,
+         "kind_texts": ["TypeError: intersect_names: names must be a list of str, got {repr}", "TypeError: intersect_names: names must be a list of str, got {repr}", "TypeError: intersect_names: names must be a list of str, got {repr}", "", "TypeError: intersect_names: names must be a list of str, got None"],
+         "stage": "construct", "value": "list", "doc": "Every list's names, one list after another (each modality's obs_names)."}
+      ],
+      "outputs": [
+        {"name": "keep", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "One flag per name, in the order given: the name is in every list."},
+        {"name": "starts", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "Each list's first position in names, then the number of names."},
+        {"name": "subset", "kind": "data", "dtype": "U8", "text": "bool", "shape": "[...]", "entry": true, "doc": "One flag per list: its length differs from the number of common names (the list loses names)."}
+      ],
+      "conformance": {"refusal": {"param": "names", "kind": "int", "value": 3, "text": "TypeError: intersect_names: names must be a list of str, got 3"},
+                      "note": "Its lanes are extras.intersect-names.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds duplicates, an empty list and the subset flags."}
+    },
+    {
+      "name": "long_frame", "python": "bindings/mojolearn/adapters/anndata.py _ripley_frames",
+      "doc": "A (rows, bins) table as the three columns of a long data frame, as Squidpy stores Ripley's statistics: the bins repeated for every row, the row index repeated for every bin, and the values in row order.",
+      "signature": ["values", "bins"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.single_cell.functions.v1", "operation": 2, "host": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "device": "formats/single_cell_entry.mojo single_cell_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 27, "floats": 0},
+      "dims": {}, "entry_result": true,
+      "arrays": [
+        {"name": "values", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "dtype_pack": {"int": 16}, "pack": {"address": 3},
+         "dtype_text": "TypeError: long_frame: values must be float32 or float64; got {dtype_name}", "doc": "The table, shape (rows, bins)."},
+        {"name": "bins", "role": "data", "dtypes": ["F32", "F64"], "shape": "[...]", "rank_pack": {"int": 17}, "extents_pack": {"int": 18}, "dtype_pack": {"int": 26}, "pack": {"address": 4},
+         "dtype_text": "TypeError: long_frame: bins must be float32 or float64; got {dtype_name}", "doc": "One value per column of values."}
+      ],
+      "params": [],
+      "outputs": [
+        {"name": "bins", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The bins, repeated for every row (rows * bins values)."},
+        {"name": "rows", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The row of each value: each row index repeated for every bin."},
+        {"name": "values", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The values in row order (C order)."}
+      ],
+      "conformance": {"note": "Its lanes are extras.long-frame.* of core/schema/verify_lanes.d/G16.json; checks/native_tests/single_cell_names_check.mojo holds every cell of a light table."}
+    }
+  ]
+}
