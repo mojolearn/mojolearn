@@ -6985,7 +6985,7 @@ def check_conformance_construct(e, where):
             continue
         if _construct_kind(p, value) is None:
             problem(w, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))
-        elif _construct_kind(p, value) in ("texts", "dict", "integers"):
+        elif _construct_kind(p, value) in ("texts", "dict", "integers", "numeric_dict"):  # numeric_dict: nested-meta AUDIT C
             # (genfix round 3: the C smoke's case arrays (construct_c_lines) carry no TEXTS / DICT value: give it in
             # conformance_verify's "construct", which the verify table builds)
             problem(w, "%s: a %s value has no C smoke case form; give it in conformance_verify" % (
@@ -7042,7 +7042,7 @@ def check_conformance_fit(e, where):
             continue
         if _construct_kind(q, value) is None:
             problem(w, "%s = %r is not one of its value types %r" % (name, value, q.get("value")))
-        elif _construct_kind(q, value) in ("texts", "dict", "integers"):
+        elif _construct_kind(q, value) in ("texts", "dict", "integers", "numeric_dict"):  # numeric_dict: nested-meta AUDIT C
             # audit fix-neural (2026-12-09): the C smoke's fit keyword arrays (construct_c_lines, CONSTRUCT_KIND_CODES)
             # carry no TEXTS / DICT / INTEGERS value either: refused here as conformance_construct refuses them, not a
             # KeyError in the C writer
