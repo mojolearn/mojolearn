@@ -244,31 +244,47 @@ def _settled(scope: Int, view: MemberMatrix, floor: Int) raises -> Bool:
     return True
 
 
-def resident_offer(mut call: MemberCall) raises:
+def resident_withdraw(mut call: MemberCall):
+    """The offer taken back after the member's call (`resident_offer` answered True): the call carries no scope or
+    token any more, so a caller that reuses the call for other words offers them afresh (stamped again)."""
+    call.scope = MEMBER_SCOPE_NONE
+    call.pin = 0
+    call.pin_kept = 0
+    call.y_pin = 0
+    call.y_pin_kept = 0
+    call.weights_pin = 0
+    call.weights_pin_kept = 0
+
+
+def resident_offer(mut call: MemberCall, inputs_yw: Bool) raises -> Bool:
     """THE OFFER (module note): with an open scope on the calling thread, the call's X, y and weights that a member
-    may keep resident get the scope and the lent token. A call that already carries a scope (a search's own, a META's
+    may keep resident get the scope and the lent token (y and weights only when `inputs_yw`: they are the caller's
+    inputs, not a second output the member writes); True when something was offered (the caller then calls
+    `resident_withdraw` after the member's call). A call that already carries a scope (a search's own, a META's
     unit) is left as it is. Outside every scope: one atomic load. The CPU column keeps nothing resident (its members
     read the host words in place, as the old block's host bindings did): compile-time nothing there."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        return
+        return False
     if call.scope != MEMBER_SCOPE_NONE:
-        return
+        return False
     var scope = resident_active()
     if scope == MEMBER_SCOPE_NONE:
-        return
+        return False
     var floor = arena_scope_floor(scope)
     var offered = False
     if call.x.dense_host(MEMBER_F32) and _settled(scope, call.x, floor):
         call.pin = RESIDENT_LENT_PIN
         offered = True
-    if (call.y.dense_host(MEMBER_F32) or call.y.dense_host(MEMBER_I32)) and _settled(scope, call.y, floor):
+    if inputs_yw and (call.y.dense_host(MEMBER_F32) or call.y.dense_host(MEMBER_I32)) and _settled(
+            scope, call.y, floor):
         call.y_pin = RESIDENT_LENT_PIN
         offered = True
-    if call.weights.dense_host(MEMBER_F32) and _settled(scope, call.weights, floor):
+    if inputs_yw and call.weights.dense_host(MEMBER_F32) and _settled(scope, call.weights, floor):
         call.weights_pin = RESIDENT_LENT_PIN
         offered = True
     if offered:
         call.scope = scope
+    return offered
 
 
 def resident_scope_block(address: Int, words: Int, mut block: List[Int]) raises -> Int:

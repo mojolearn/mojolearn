@@ -235,7 +235,7 @@ from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 from core.seam_nn_optim import seam_optim_device_set
 # lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside
 # every scope); IsolationForest's multi-device plan through C (D9)
-from core.resident_scope import resident_offer
+from core.resident_scope import resident_offer, resident_withdraw
 from core.member_host_surface import member_host_iforest_devices
 from core.member_families import MEMBER_FAMILY_ISOLATION_FOREST
 
@@ -1553,15 +1553,19 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             call.device_count = len(if_devices)
     # lane doors-device (P1): the caller-held resident scope's offer of X / y / weights, after every cast (the member
     # sees these very views); one atomic load outside every scope
-    resident_offer(call)
+    var offered = resident_offer(call, (call.flags & MEMBER_PAIRED) == 0)  # PLS' paired fit writes call.weights
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
             _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
+        if offered:
+            resident_withdraw(call)
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         raise error^
+    if offered:
+        resident_withdraw(call)  # the call names no scope past this fit (a reused call is offered afresh)
     _ = len(if_devices)  # read by the member through `call.devices` during FIT (D9): alive past it
     if len(if_devices) > 1:
         call.devices = 0  # the list ends here: the call no longer names it (the member copied the ids at FIT)
@@ -1951,13 +1955,15 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     if label_transform and operation == MEMBER_OP_TRANSFORM and not call.x.given() and given_labels.given():
         call.x = given_labels  # lent (a view, no copy) for LabelEncoder's unseen-label words; refusal path only
     # lane doors-device (P1): the caller-held resident scope's offer, after every cast (one atomic load outside every
-    # scope)
-    resident_offer(call)
+    # scope); y and weights only when they are inputs (a second OUTPUT rides in call.y or call.weights otherwise)
+    var offered = resident_offer(call, not second.given())
     try:
         _ = member_call(plan.member, operation, call)
         if member_host_sparse_retry(call, sp_held, plan.family):
             _ = member_call(plan.member, operation, call)  # naive Bayes' NB_CSR_DENSIFY: the dense X (lane sparse)
     except error:
+        if offered:
+            resident_withdraw(call)
         if deferred:
             member_host_entry_refuse(error, est, plan.family)  # the deferred test's refusal in the door's words
         var words = String(error)
@@ -1966,6 +1972,8 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
             # the forecasters' NotFittedError; audit-p3-m-fcst SN A); the raise edge only
             raise Error(words.replace("{estimator}", est))
         raise error^
+    if offered:
+        resident_withdraw(call)  # the call names no scope past this call (a reused call is offered afresh)
     # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the caller passes its X as the
     # transform's dst (an explicit output; an elementwise transform may alias X), so the core never writes the
     # caller's const X (lane AUDIT-READER: the write into x is gone; capi/mojolearn_core.h mojolearn_member_call)
