@@ -663,9 +663,11 @@ def replay_split(r: CaseRecord) raises -> Int:
         var one = Member(est, List[String](), List[SchemaValue]())
         one.fit(f32_matrix(x, rows, cols, "X"), labels_matrix(first, rows, "y"), MemberMatrix(), MEMBER_CLASSES_GIVEN)
         var whole_answer = one.list_outputs(MEMBER_OP_PREDICT_PROBA, f32_matrix(x, rows, cols, "X"))
+        _ = len(first)  # (thin-g3 audit: read through labels_matrix's view during the fit: named again, AGENTS.md part 6)
         var whole = whole_answer.list_f64(_list_name(whole_answer, method))
         if len(whole) != 1 or len(whole[0]) != rows * Int(r.number(r.at(counts, 0))):
             raise Error(what + ": one output gives " + String(len(whole)) + " parts")
+    _ = len(x)  # (thin-g3 audit: read through the f32_matrix views during the calls above: named again)
     _ = base.state  # the nested base lives as long as the META that names it
     return 1
 
