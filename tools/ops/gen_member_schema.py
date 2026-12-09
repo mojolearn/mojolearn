@@ -780,8 +780,8 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane wiring-core (G14 W9; manifest only): a structured y (event, time) as n x 2 rows, event first
                "y_structured",
                # lane adapter-split-key (was wiring-core G16 W5's Python-only "python_split_by"): the (n, sum k_j)
-               # answer cut by columns into one (n, k_j) array per output, k_j answered by the core from a fitted
-               # attribute ({"attribute": <name>, "counts": "item_sizes" | "values"}); every adapter renders it
+               # answer cut by columns into one (n, k_j) array per output, k_j the values of the fitted integer vector
+               # attribute it names (None: one output, the answer whole); every adapter renders it (audit: ONE path)
                "split_by_attribute",
                # lane wiring-core (G08 W7; manifest only): X (..., d) as (prod(leading), d), the answer in X's shape
                "x_lead_rows"}
@@ -3079,25 +3079,23 @@ def check_wave1_method(e, m, w):
                 or (_is_int(r3["middle"]) and r3["middle"] >= 1))):
             problem(w, "python_rank3 is {\"middle\": <a param of the estimator, or a count >= 1>}")
     if "split_by_attribute" in m:
-        # lane adapter-split-key: the method's (n, sum k_j) rows answer is cut by columns into one (n, k_j) array per
-        # output, k_j answered by the core from fitted attribute `attribute`: "item_sizes" the element count of each
-        # item of a LIST attribute (mojolearn_estimator_attribute_form PRESENT_LIST, then _attribute_item with no dst:
-        # a k-NN classifier's classes_ of a multi-output fit; any other form, a one-output fit, leaves the answer whole),
-        # "values" the values of an integer vector attribute (MultiOutputClassifier's n_classes_per_output_). Every
-        # adapter applies it mechanically: offsets from those counts, views where the language has them
+        # lane adapter-split-key (ONE path, audit adapter-split-key): the method's (n, sum k_j) rows answer is cut by
+        # columns into one (n, k_j) array per output, k_j the values of the fitted integer vector attribute the key
+        # names (a block attribute the core answers as int64 1 x t: MultiOutputClassifier's and the k-NN classifiers'
+        # n_classes_per_output_). The attribute read as Python's None (MOJOLEARN_DTYPE_NONE: a k-NN classifier fitted on
+        # one output) leaves the answer whole. Every adapter applies it mechanically, with one sizing read of the
+        # attribute per call (the one read a one-output fit pays) and one copy of its t values: offsets from those
+        # counts, views where the language has them, and a refusal in words when the counts do not sum to the answer's
+        # columns
         sb = m["split_by_attribute"]
         by_name = {a.get("name"): a for a in e.get("attributes", []) if isinstance(a, dict)}
-        a = by_name.get(sb.get("attribute")) if isinstance(sb, dict) else None
+        a = by_name.get(sb) if isinstance(sb, str) else None
         out_shape = OUTPUT_RE.match(m["output"]) if isinstance(m.get("output"), str) else None
-        if (not isinstance(sb, dict) or set(sb) != {"attribute", "counts"} or a is None
-                or sb["counts"] not in ("item_sizes", "values")
-                or (sb["counts"] == "item_sizes" and not a.get("labels"))
-                or (sb["counts"] == "values" and (a.get("result") or a.get("dtype") not in ("I64", "I32")
-                                                  or not re.match(r"^\[[a-z0-9_]+\]$", a.get("shape") or "")))
+        if (a is None or a.get("result") or a.get("labels") or a.get("dtype") not in ("I64", "I32")
+                or not re.match(r"^\[[a-z0-9_]+\]$", a.get("shape") or "")
                 or out_shape is None or not out_shape.group(2) or len(out_shape.group(2).split(",")) != 2):
-            problem(w, "split_by_attribute is {\"attribute\": <a labels attribute> with \"counts\": \"item_sizes\", "
-                       "or <an I64 / I32 vector attribute> with \"counts\": \"values\"}, on a method answering a "
-                       "[n,k] matrix")
+            problem(w, "split_by_attribute names an I64 / I32 vector attribute of the estimator (not a RESULT) whose "
+                       "values are the per-output column counts, on a method answering a [n,k] matrix")
     if "python_returns" in m and not isinstance(m["python_returns"], list) and m["python_returns"] != "tuple":
         # (lane wire-gen2, nn2a2: "tuple" = every output in the outputs' order, as a tuple)
         problem(w, "python_returns lists Python's tuple order of the outputs (nested lists for nested tuples), or is "
@@ -8197,7 +8195,7 @@ def conformance_text(estimators, digest, verify_lanes=None):
            # genfix3 (W-VC2): core/schema/verify_lanes.json's lanes (`check_verify_lanes`), read by gen_verify_table only
            "verify_lanes": list(LOADED["verify_lanes"] if verify_lanes is None else verify_lanes),
            # lane adapter-split-key: the per-output cut (a method's "split_by_attribute"), one case per estimator that
-           # fits several label outputs together and cuts by its classes_' item sizes; every language's generated
+           # fits several label outputs together (counts: the key's attribute's values); every language's generated
            # conformance test replays it through its generated method and checks the parts' count and shapes
            "split_outputs": split_cases(estimators, fx["shared"])}
     return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
@@ -8210,10 +8208,12 @@ SPLIT_SECOND_OUTPUT = (0, 0, 1, 1, 2, 2, 0, 0, 1, 1, 2, 2)
 
 def split_cases(estimators, shared):
     """The split cases (lane adapter-split-key): for each estimator fitting a rows x outputs label y together
-    ("y_outputs") with a method cut by "split_by_attribute" counts "item_sizes": {"estimator", "method", "rows", "cols",
-    "x" (the shared fixture's, row-major), "outputs" 2, "y" (rows x 2 row-major float64 labels: y_codes, then
-    SPLIT_SECOND_OUTPUT), "counts" [2, 3]}. A meta-estimator ("values": MultiOutputClassifier, made from a nested
-    handle) has no generic case; its cut is the same helper over its own counts."""
+    ("y_outputs") with a method cut by "split_by_attribute": {"estimator", "method", "attribute" (the key's attribute),
+    "rows", "cols", "x" (the shared fixture's, row-major), "outputs" 2, "y" (rows x 2 row-major float64 labels: y_codes,
+    then SPLIT_SECOND_OUTPUT), "counts" [2, 3]}; each language also fits the first column alone and expects the whole
+    (rows, 2) answer. MultiOutputClassifier (made from a nested estimator handle) has no case here: no language's
+    generated conformance replay makes nested handles (its generic case is a whole skip, "nested", in all nine). Its
+    split goes through the same helper and the attribute of the same name, so these cases run its adapter path."""
     out = []
     codes = list(shared["y_codes"])
     second = list(SPLIT_SECOND_OUTPUT)
@@ -8228,8 +8228,8 @@ def split_cases(estimators, shared):
             continue
         for m in e["methods"]:
             sb = m.get("split_by_attribute")
-            if isinstance(sb, dict) and sb.get("counts") == "item_sizes" and "c_pending" not in m:
-                out.append({"estimator": e["name"], "method": m["name"], "rows": shared["rows"],
+            if isinstance(sb, str) and "c_pending" not in m:
+                out.append({"estimator": e["name"], "method": m["name"], "attribute": sb, "rows": shared["rows"],
                             "cols": shared["cols"], "x": list(shared["x"]), "outputs": 2, "y": y,
                             "counts": [len(set(codes)), len(set(second))]})
     return out

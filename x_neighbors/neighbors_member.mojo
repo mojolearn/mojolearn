@@ -136,6 +136,7 @@ from neighbors.neighbors_entry_table import NB_FOLD_TEST_NONE, NB_FOLD_TEST_COSI
 from core.member_abi import (
     MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE, MEMBER_I64, MEMBER_HOME_DEVICE,
 )
+from core.member_abi import MEMBER_NONE  # audit adapter-split-key: a one-output fit's n_classes_per_output_
 from core.host_parallel import host_widen_index_i64
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from cluster.kmeans_fold_transport import kmeans_fold_store_ref
@@ -394,6 +395,10 @@ comptime NEIGHBORS_BLOCK_OUTPUTS_2D = MEMBER_BLOCK_FAMILY + 22
 #: leftovers2: a RadiusNeighborsClassifier's GIVEN outlier_label as the walk carries it (index 2 of a member-form
 #: radius classifier fitted with one): int32 2 x outputs, each output's (class column, code) (`outlier_given`)
 comptime NEIGHBORS_BLOCK_OUTLIER_GIVEN = MEMBER_BLOCK_FAMILY + 23
+#: audit adapter-split-key: `n_classes_per_output_` (FAMILY + 24) of a classifier, by name: int64 1 x outputs, each
+#: output's class count (predict_proba's column count per output, MultiOutputClassifier's attribute of the same name);
+#: MEMBER_NONE (Python's None) for a one-output fit, whose predict_proba is one (n, c) array
+comptime NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT = MEMBER_BLOCK_FAMILY + 24
 #: THE RADIUS ESTIMATORS' METRIC SPELLINGS (lane AUDIT-P3-M-NBR): RadiusNeighborsClassifier / Regressor pack NEW word
 #: [2] as the ball cover's code (low four bits: 3 L1, 5 L2, 7 Linf, 9 Lp) plus 16 x the spelling's variant
 #: (euclidean 5, l2 21; cityblock 3, l1 19, manhattan 35, taxicab 51; chebyshev 7, linf 23; minkowski 9, lp 25), so the
@@ -518,6 +523,10 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     # fit's y had more than one column (Python's `len(y.shape) == 2 and y.shape[1] != 1`,
     # bindings/neighbors_knn_native_door.mojo:1232: a C y of one column is Python's (n,) or (n, 1), both False)
     var outputs_2d: List[Float64]
+    # `n_classes_per_output_` (audit adapter-split-key; a classifier, by name): each output's class count as int64
+    # (the differences of `class_off`), written at its export of a multi-output fit; its capacity reused export after
+    # export. The per-output cut every adapter applies to predict_proba (the method's "split_by_attribute")
+    var per_output: List[Int64]
     # THE MEMBER FORM's RESULT (a radius query's CSR, kept for the export that follows the call: the one state
     # one thread rule of the C library's THREADS paragraph): row starts int32 (n + 1), ids (int64, or int32 for
     # the graph form) and float32 data, replaced by the next radius query and dropped at fit, import and free.
@@ -599,6 +608,7 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.notices = List[Float64]()
         self.metric_params = List[Float64]()
         self.outputs_2d = List[Float64](length=1, fill=0.0)
+        self.per_output = List[Int64]()
         self.csr_starts = List[Int32]()
         self.csr_ids = List[Int64]()
         self.csr_ids32 = List[Int32]()
@@ -3051,6 +3061,24 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'outputs_2d_'")
         slot[].outputs_2d[0] = 1.0 if slot[].outputs > 1 else 0.0
         call[].dst = MemberMatrix(Int(slot[].outputs_2d.unsafe_ptr()), 1, 1, MEMBER_F64)
+    elif block == NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT:
+        # audit adapter-split-key: `n_classes_per_output_` of a classifier, the per-output cut of predict_proba (the
+        # schema method key "split_by_attribute"): each output's class count, the differences of `class_off` (the
+        # running offsets predict_proba's columns follow, made at fit / import), int64 1 x outputs; Python's None
+        # (MEMBER_NONE, rows 0) for a one-output fit, whose predict_proba every adapter answers whole. Once per read
+        if slot[].unsupervised or slot[].regressor:
+            raise Error("AttributeError: '" + _name(slot) + "' object has no attribute 'n_classes_per_output_'")
+        var outs = slot[].outputs
+        if outs <= 1:
+            call[].dst = MemberMatrix(0, 0, 0, MEMBER_NONE)
+        else:
+            if len(slot[].class_off) != outs + 1:
+                raise Error("RuntimeError: mojolearn core: a " + _name(slot) + " member holds no class count per "
+                    + "output for its " + String(outs) + " outputs")
+            slot[].per_output.clear()
+            for j in range(outs):  # small-loop(the fit's outputs, once per read)
+                slot[].per_output.append(Int64(slot[].class_off[j + 1] - slot[].class_off[j]))
+            call[].dst = MemberMatrix(Int(slot[].per_output.unsafe_ptr()), 1, outs, MEMBER_I64)
     elif block == NEIGHBORS_BLOCK_CSR_STARTS or block == NEIGHBORS_BLOCK_CSR_IDS or block == NEIGHBORS_BLOCK_CSR_DATA:
         # THE MEMBER FORM's radius RESULT (lane M-NBR), each array 1 x its count
         if slot[].csr_rows < 0:
