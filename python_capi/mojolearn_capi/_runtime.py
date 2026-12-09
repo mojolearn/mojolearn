@@ -3036,11 +3036,16 @@ def _torch_admitted():
     module-level __getattr__), the allocator's native function container, and the native dtypes with their own
     float32 / int32. A replaced one is refused by TypeError before any tensor is read or any output allocated. Once per
     run_torch call (a few dictionary reads), outside every loop; a caller of any other method pays nothing."""
-    torch = sys.modules.get("torch")
+    modules = sys.modules
+    # the ordinary loaded-module dictionary, as the old door required (`_torch_artifact_base`): a dict subclass's
+    # get would be a hook
+    if type(modules) is not dict:
+        raise TypeError("run_torch requires the ordinary loaded-module dictionary: sys.modules was replaced")
+    torch = modules.get("torch")
     if torch is None:
         import torch  # noqa: F401  (a caller of run_torch has PyTorch: its inputs are tensors)
-        torch = sys.modules["torch"]
-    native = sys.modules.get("torch._C")
+        torch = modules["torch"]
+    native = modules.get("torch._C")
     if type(torch) is not types.ModuleType or type(native) is not types.ModuleType:
         raise TypeError("run_torch requires PyTorch's own modules: sys.modules['torch'] or sys.modules['torch._C'] "
                         "was replaced")
