@@ -42,6 +42,7 @@ from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules
 from cluster.member_admit_stats import member_admit_stats_answer
 from nlme.state_ops_nlme import state_ops_nlme_answer
+from pkpd.seam_pkpd_answer import pkpd_seam_answer  # lane untangle2-map: the pkpd table for the linalg row (501)
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_stats import verify_stats_answer
 
@@ -129,6 +130,8 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
     if member_admit_stats_answer(seam, aa, na, pp, np):
         return
     if state_ops_nlme_answer(seam, aa, na, pp, np):
+        return
+    if pkpd_seam_answer(seam, aa, na, pp, np):  # lane untangle2-map: pkpd/seam_pkpd.mojo (501), once per function plan
         return
     raise Error("RuntimeError: mojolearn core: the stats unit has no seam " + String(seam))
 

@@ -45,7 +45,8 @@
    "decomposition/seam_pca_ops.mojo": "capi/split/front/decomposition/seam_pca_ops.mojo",
    "core/seam_schema_finish.mojo": "capi/split/front/core/seam_schema_finish.mojo",
    "core/seam_door_family.mojo": "capi/split/front/core/seam_door_family.mojo",
-   "core/seam_capi_results.mojo": "capi/split/front/core/seam_capi_results.mojo"
+   "core/seam_capi_results.mojo": "capi/split/front/core/seam_capi_results.mojo",
+   "pkpd/seam_pkpd.mojo": "capi/split/front/pkpd/seam_pkpd.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },
@@ -86,7 +87,7 @@
    "member_rows": ["decomposition/member_route_rows_fam2e.mojo"],
    "function_rows": ["decomposition/function_rows_f3a.mojo", "decomposition/function_rows_f3b.mojo", "decomposition/function_rows_f7.mojo"],
    "families": [22, 31, 32, 33, 38, 42], "kind_families": [31, 32], "words_families": [22, 31, 32, 33, 38, 42],
-   "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; linalg, fft, decomposition, graph and manifold function tables (measured 6.6 GiB)"},
+   "note": "Pls, Decomposition, XDecomp, Manifold, Cholesky, Tsne; linalg, decomposition, graph and manifold function tables (measured 6.6 GiB; the FFT table's row moved to unit series, lane untangle2-map)"},
   {"unit": "nnmodels", "root": "capi/split/unit_nnmodels.mojo",
    "member_rows": ["sequence/member_route_rows_fam2g.mojo"], "function_rows": [],
    "families": [19, 20, 21, 37, 43], "kind_families": [], "words_families": [],
@@ -122,7 +123,7 @@
    "note": "LmCausal; the HF models' functions; the verify-generation / verify-causal-lm seams (round 3: from language)"},
   {"unit": "series", "root": "capi/split/unit_series.mojo",
    "member_rows": ["tsa/forecast_x_rows.mojo", "seqmc/member_route_rows_p3seqss.mojo", "signal/member_route_rows_sigspec.mojo", "signal/member_route_rows_new_csp.mojo"],
-   "function_rows": ["tsa/function_rows_f9.mojo", "signal/function_rows_new_signal.mojo", "signal/function_rows_new_csp.mojo", "signal/function_rows_f4.mojo"],
+   "function_rows": ["tsa/function_rows_f9.mojo", "signal/function_rows_new_signal.mojo", "signal/function_rows_new_csp.mojo", "signal/function_rows_f4.mojo", "x_fft/function_rows_fft.mojo"],
    "families": [58, 46, 47, 60, 61, 74], "kind_families": [], "words_families": [], "hook_modules": ["seqmc.seqmc_schema", "signal.signal_schema"],
    "note": "ForecastX, SeqMC, StateSpace, Signal, Fft, SignalSpatial; runtime/stationarity, spectral, cross-spectral and image/medimg/signal/neuralops function tables (measured 2.6 GiB)"},
   {"unit": "stats", "root": "capi/split/unit_stats.mojo",

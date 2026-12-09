@@ -24,6 +24,7 @@ from tsa.function_rows_f9 import fn_f9_route_serves, fn_f9_route
 from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route
 from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_route
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
+from x_fft.function_rows_fft import fn_fft_route_serves, fn_fft_route  # lane untangle2-map: the FFT table, from f3b
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from tsa.archive_unit_series import archive_unit_series_answer
@@ -65,6 +66,8 @@ def _function_route(table_at: Int, route_at: Int) raises:
         split_put_function_route(route_at, fn_new_signal_route(table[]))
     elif fn_new_csp_route_serves(table[]):
         split_put_function_route(route_at, fn_new_csp_route(table[]))
+    elif fn_fft_route_serves(table[]):
+        split_put_function_route(route_at, fn_fft_route(table[]))
     else:
         raise split_not_here("series", "the function entry table '" + table[] + "'")
 
