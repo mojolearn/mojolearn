@@ -56,6 +56,32 @@ def run(case, inputs, out):
         put(out, case["id"], o["name"], value, o["dtype"])
 
 
+def value_of(node):
+    """A digests case's tagged node (cases.json "digests_about") as the Python value: int, float, bool, str (a NUL kept),
+    None, list, tuple, dict with str keys in the given order. Layout only."""
+    tag, x = next(iter(node.items()))
+    if tag in ("int", "bool", "text", "none"):
+        return x
+    if tag == "float":
+        return float(x)
+    if tag == "list":
+        return [value_of(v) for v in x]
+    if tag == "tuple":
+        return tuple(value_of(v) for v in x)
+    return {key: value_of(v) for key, v in x}
+
+
+def run_digest(case, out):
+    """lane thin2-core: digest(value) through the generated Python adapter (one TREE sent; the core writes the
+    structure text and hashes it); its 64 lower-case hex digits written as their ASCII bytes."""
+    from mojolearn_capi import _generated_functions as fns
+    text = fns.digest(value_of(case["value"]))
+    if not isinstance(text, str) or len(text) != 64:
+        raise TypeError("xlang_python: %s: digest answered %r, not 64 hex digits" % (case["id"], text))
+    with open(os.path.join(out, "%s.digest.bin" % case["id"]), "wb") as f:
+        f.write(text.encode("ascii"))
+
+
 def main(argv):
     if len(argv) != 3:
         print("usage: run_cases.py <cases_dir> <out_dir>", file=sys.stderr)
@@ -69,6 +95,16 @@ def main(argv):
         status = "ok"
         try:
             run(case, inputs, out)
+        except Exception as e:  # noqa: BLE001 - the case's text is its record
+            status = "%s: %s" % (type(e).__name__, e)
+            failures += 1
+        with open(os.path.join(out, case["id"] + ".status"), "w") as f:
+            f.write(status)
+        print("xlang_python: %s %s" % (case["id"], "ok" if status == "ok" else "FAILED"))
+    for case in spec.get("digests", []):  # lane thin2-core: the digest(value) cases
+        status = "ok"
+        try:
+            run_digest(case, out)
         except Exception as e:  # noqa: BLE001 - the case's text is its record
             status = "%s: %s" % (type(e).__name__, e)
             failures += 1

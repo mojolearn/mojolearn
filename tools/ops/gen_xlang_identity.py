@@ -522,10 +522,63 @@ WRITERS = {"c": c_text, "cpp": cpp_text, "go": go_text, "rust": rust_text, "mojo
            "r": r_text}
 
 
+#: lane thin2-core: the tagged literal of a digests case's value (cases.json "digests_about")
+DIGEST_TAGS = ("int", "float", "bool", "text", "none", "list", "tuple", "dict")
+
+
+def check_digest_value(v, where):
+    """One tagged node of a digests case's value: exactly one tag of DIGEST_TAGS; an int a JSON integer, a float a
+    JSON number, a bool, a text, none null, a list / tuple a list of nodes, a dict a list of [text key, node] pairs
+    (TEXT KEYS, unique). Returns the node count."""
+    if not isinstance(v, dict) or len(v) != 1 or next(iter(v)) not in DIGEST_TAGS:
+        raise CaseError("%s: a digest value node is one of {%s: ...}, got %r" % (where, ", ".join(DIGEST_TAGS), v))
+    tag, x = next(iter(v.items()))
+    if tag == "int" and not (isinstance(x, int) and not isinstance(x, bool)):
+        raise CaseError("%s: an int node holds an integer, got %r" % (where, x))
+    if tag == "float" and not (isinstance(x, (int, float)) and not isinstance(x, bool)):
+        raise CaseError("%s: a float node holds a number, got %r" % (where, x))
+    if tag == "bool" and not isinstance(x, bool):
+        raise CaseError("%s: a bool node holds true or false, got %r" % (where, x))
+    if tag == "text" and not isinstance(x, str):
+        raise CaseError("%s: a text node holds a string, got %r" % (where, x))
+    if tag == "none" and x is not None:
+        raise CaseError("%s: a none node holds null" % where)
+    count = 1
+    if tag in ("list", "tuple"):
+        if not isinstance(x, list):
+            raise CaseError("%s: a %s node holds a list of nodes" % (where, tag))
+        for i, item in enumerate(x):
+            count += check_digest_value(item, "%s.%d" % (where, i))
+    if tag == "dict":
+        keys = set()
+        if not isinstance(x, list):
+            raise CaseError("%s: a dict node holds [key, node] pairs" % where)
+        for pair in x:
+            if not (isinstance(pair, list) and len(pair) == 2 and isinstance(pair[0], str)) or pair[0] in keys:
+                raise CaseError("%s: a dict entry is [a unique text key, node], got %r" % (where, pair))
+            keys.add(pair[0])
+            count += check_digest_value(pair[1], "%s.%s" % (where, pair[0]))
+    return count
+
+
+def check_digests(spec, ids):
+    """lane thin2-core: the "digests" cases (cases.json "digests_about"): unique ids beside the estimator cases', a
+    tagged value, the one output `digest` of dtype I64 shape [8] (its 64 ASCII hex bytes)."""
+    for d in spec.get("digests", []):
+        did = d.get("id", "")
+        if did in ids or not did.replace("_", "").isalnum() or not did[:1].isalpha():
+            raise CaseError("digest case id %r: unique, letters, digits and _" % did)
+        ids.add(did)
+        check_digest_value(d.get("value"), did)
+        if d.get("output") != {"name": "digest", "dtype": "I64", "shape": [8]}:
+            raise CaseError("%s: the output is {\"name\": \"digest\", \"dtype\": \"I64\", \"shape\": [8]}" % did)
+
+
 def render():
     spec = json.loads(CASES.read_text())
     manifest = json.loads(MANIFEST.read_text())
     estimators = check(spec, manifest)
+    check_digests(spec, {c["id"] for c in spec["cases"]})  # lane thin2-core: the digests cases (no table written)
     return {lang: WRITERS[lang](spec, estimators) for lang in OUTS}
 
 
