@@ -322,7 +322,7 @@
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "self"},
         {"name": "fit_predict", "op": "FIT", "fit_output": "PREDICT", "inputs": ["X:F32[n,d]", "sample_weight:F32[n]?"], "output": "I32[n]", "role": "cluster_labels"},
-        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels"}
+        {"name": "predict", "op": "PREDICT", "inputs": ["X:F32[n,d]"], "output": "I32[n]", "role": "cluster_labels", "available_when": {"param": "prediction_data", "truthy": true}, "available_text": "AttributeError: This 'DBSCAN' has no attribute 'predict'", "note": "available_when (lane doors-meta D7): the old class's @available_if(lambda self: bool(self.prediction_data)) (e8b04101e1^ bindings/mojolearn/density.py:246, its words bindings/mojolearn/_mode.py:345-347): predict exists only while prediction_data is truthy, decided from the parameter on each access (no available_kept: the old check read the parameter only), so hasattr(DBSCAN(), 'predict') is False as before; a fitted model whose rows were not stored is still refused by the member (dbscan/density_member.mojo)."}
       ],
       "attributes": [
         {"name": "labels_", "block": "FAMILY", "shape": "[n]", "dtype": "I32", "doc": "Cluster of each training row; -1 for noise."},

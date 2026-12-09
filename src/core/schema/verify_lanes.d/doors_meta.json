@@ -1,0 +1,9 @@
+{"source": "lane doors-meta (2026-12-09): the deleted doors' behaviours of the doors audit's plans P2-P5 and D4-D9 (deleted-doors-audit-RESULT.md sections C and D), each with a core verify lane that can fail: a refusal lane expects the door's words, an answer lane digests the call (references OWED until the CPU column's record).",
+ "lanes": [
+  {"lane": "identity.doors.dbscan-predict-unavailable", "old_case": "e8b04101e1^ bindings/mojolearn/density.py:246 @available_if(prediction_data)", "profile": "identity",
+   "note": "DBSCAN() (prediction_data False) fitted on the shared fixture: predict does not exist (the schema's available_when), refused in the old available_if words before X is read.",
+   "estimator": "DBSCAN",
+   "call": {"method": "predict", "input": "x"}, "batch": false,
+   "expect_refusal": "AttributeError: This 'DBSCAN' has no attribute 'predict'"}
+ ]
+}

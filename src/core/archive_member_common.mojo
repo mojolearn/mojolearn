@@ -93,6 +93,33 @@ comptime ARCHIVE_DEVICE_DEFAULT = 2
 
 # ---- the file's members ----
 
+def archive_codec_classed(text: String) -> String:
+    """A codec refusal with its exception class (lane doors-meta D7; ABI 11: every refusal begins with one). The
+    ZIP / npy readers (core/native_archive_zip.mojo, native_archive_read.mojo) raise bare texts ("file is not a ZIP
+    archive", "bad ZIP local file header"); the deleted door classed them as `_npz_error` did (e8b04101e1^
+    bindings/archive_npz_door.mojo:86-91: "ValueError: mojolearn: " before any text that did not already begin
+    "mojolearn: " or "MemoryError:"). A text that already names its class (the readers' NotImplementedError /
+    RuntimeError ones, "MemoryError: ...") is kept; one beginning "mojolearn: " gains the class word only. Once per
+    refused load, never on a load that succeeds."""
+    var colon = text.find(": ")
+    if colon > 0:
+        var head = String(text[byte=0:colon])
+        if head.find(" ") < 0 and (head.endswith("Error") or head.endswith("Exception") or head.endswith("Warning")):
+            return text.copy()
+    if text.startswith("mojolearn: "):
+        return "ValueError: " + text
+    return "ValueError: mojolearn: " + text
+
+
+def _codec_read(bytes: Int, length: Int) raises -> List[NativeArchiveDecoded]:
+    """`native_archive_read` over the model bytes, its refusals classed (`archive_codec_classed`). One try around
+    the one read; nothing added on a load that succeeds."""
+    try:
+        return native_archive_read(ArchiveSpan(bytes, length), ARCHIVE_C_PYTHON_MINOR, ARCHIVE_C_PYTHON_MICRO)
+    except error:
+        raise Error(archive_codec_classed(String(error)))
+
+
 def archive_members_of(bytes: Int, length: Int) raises -> List[NativeArchiveDecoded]:
     """The decoded members of the model file `bytes[0 .. length)` (borrowed for the call; a stored member's payload
     is a view of these bytes, an inflated one owns its bytes), each refused in its own words. A numeric member of a
@@ -101,7 +128,7 @@ def archive_members_of(bytes: Int, length: Int) raises -> List[NativeArchiveDeco
     writer made holds one)."""
     if length < 0 or (length > 0 and bytes == 0):
         raise Error("ValueError: mojolearn: the model bytes are NULL with length " + String(length))
-    var members = native_archive_read(ArchiveSpan(bytes, length), ARCHIVE_C_PYTHON_MINOR, ARCHIVE_C_PYTHON_MICRO)
+    var members = _codec_read(bytes, length)
     for i in range(len(members)):  # small-loop(members): the file's members, once per load
         if members[i].layout.kind == 0 and not archive_array_dtype(members[i].layout.dtype):
             raise Error("TypeError: mojolearn: model field '" + members[i].name + "' has dtype "
