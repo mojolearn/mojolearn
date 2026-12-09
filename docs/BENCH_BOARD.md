@@ -524,7 +524,7 @@ an optimizer's gradients are seeded tensors. **Not in R2:** an image set
 (CIFAR/ImageNet) and an implicit-feedback set (MovieLens/Last.fm); the CNN
 layers run on seeded tensors and ALS on the taxi and text counts until one
 is staged. The corpora are looked up under `$MOJOLEARN_CORPUS_ROOT`,
-`~/r2-stage` and `<repo>/training`; a missing one is refused with the staging
+`~/r2-stage` and `<repo>/src/training`; a missing one is refused with the staging
 command.
 
 Every lane's settings, rows, quality metric and each unavoidable mismatch
