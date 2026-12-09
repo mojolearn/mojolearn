@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(351952500175789402LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(992435162037107693LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -11574,9 +11574,9 @@ struct cross_validate_params {
 };
 
 /// Evaluate one or more scores by cross-validation, with fit and score times.
-/// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), estimator_family (data), indices_train (data, nested: Outputs::nested), indices_test (data, nested: Outputs::nested).
+/// Python: cross_validate(estimator, X, y=None, *, groups=None, scoring=None, cv=None, n_jobs=None, return_train_score=False, return_estimator=False, return_indices=False, error_score=None, device=None). Returns the outputs by name: fit_time (data), score_time (data), test_score (data), train_score (data), estimator (data), indices_train (data, nested: Outputs::nested), indices_test (data, nested: Outputs::nested).
 inline Outputs cross_validate(const Input &X, const Input &y = Input(), const Input &groups = Input(), const cross_validate_params &params = cross_validate_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("model_selection.cross_validate", {}, {}, {{"estimator", "", false, 0, false, "estimator_family", false, 0, "", false, false}, {"indices_train", "", false, 0, false, "", false, 0, "", true, false}, {"indices_train_ends", "", false, 0, false, "", false, 0, "", false, true}, {"indices_test", "", false, 0, false, "", false, 0, "", true, false}, {"indices_test_ends", "", false, 0, false, "", false, 0, "", false, true}});  // found once per process
+    static const detail::FunctionTable table("model_selection.cross_validate", {}, {}, {{"estimator", "", false, 0, false, "estimator_family", false, 0, "", false, false}, {"estimator_family", "", false, 0, false, "", false, 0, "", false, true}, {"indices_train", "", false, 0, false, "", false, 0, "", true, false}, {"indices_train_ends", "", false, 0, false, "", false, 0, "", false, true}, {"indices_test", "", false, 0, false, "", false, 0, "", true, false}, {"indices_test_ends", "", false, 0, false, "", false, 0, "", false, true}});  // found once per process
     static const char *const names[] = {"X", "y", "groups"};
     const Input arrays[] = {X, y, groups};
     detail::Pack values = params.pack();
@@ -16977,12 +16977,12 @@ inline AnyArray numeric_profile_measured(const numeric_profile_measured_params &
 
 
 
+inline AnyArray digest(const Value &, const Keywords &);
 /// The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 /// Python: digest(value=None). Returns the array value (U8 [m]).
 inline AnyArray digest(const Input &value, const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("digest");  // found once per process
     if (value.dtype() != MOJOLEARN_DTYPE_F32 && value.dtype() != MOJOLEARN_DTYPE_F64 && value.dtype() != MOJOLEARN_DTYPE_I32 && value.dtype() != MOJOLEARN_DTYPE_I64) {
-        AnyArray digest(const Value &, const Keywords &);
         return digest(Value::array_item(value), keywords);
     }
     static const char *const names[] = {"value"};

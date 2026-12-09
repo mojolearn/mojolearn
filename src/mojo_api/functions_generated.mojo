@@ -705,6 +705,7 @@ comptime FN_MODEL_SELECTION_SCORER_CALL = "model_selection.scorer_call"
 comptime FN_MODEL_SELECTION_CROSS_VALIDATE = "model_selection.cross_validate"
 #: model_selection.cross_validate's indices_train is Python's list of arrays: FunctionOutputs.list("indices_train").
 #: model_selection.cross_validate's indices_test is Python's list of arrays: FunctionOutputs.list("indices_test").
+#: model_selection.cross_validate's estimator_family is the core's sizes of a cut output: not offered (the core leaves it out).
 #: model_selection.cross_validate's indices_test_ends is the core's sizes of a cut output: not offered (the core leaves it out).
 #: model_selection.cross_validate's indices_train_ends is the core's sizes of a cut output: not offered (the core leaves it out).
 #: model_selection.cross_validate's estimator holds new states (Python's fitted estimators): FunctionOutputs.take_state("estimator", FN_MODEL_SELECTION_CROSS_VALIDATE_ESTIMATOR_STATE_FAMILY, item).

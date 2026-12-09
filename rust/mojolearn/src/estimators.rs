@@ -209,7 +209,7 @@ use crate::runtime::{count_of, dict_of, output_reals, output_wholes, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 351952500175789402;
+pub const SCHEMA_HASH: i64 = 992435162037107693;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -97937,4 +97937,86 @@ impl HostForest {
         Ok(HostForest { inner: Estimator::make_static(c"HostForest.from_file", params)? })
     }
 
+}
+
+
+/// THE CONFORMANCE RUNNER'S REGISTRY (test support, not part of the documented API): what the generated types
+/// are, which the one case file (src/capi/tests/conformance.cases) does not hold. Data and generic dispatch only.
+#[doc(hidden)]
+pub mod registry {
+    use crate::runtime::{MatrixView, Result, Value};
+
+    /// The estimators offered as types with a fit, by Python name.
+    pub static FITS: &[&str] = &["IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "MCMC", "CoxTimeVaryingFitter", "ComBat", "LogisticRegressionPropensityModel", "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "ElasticNet", "Lasso", "Cholesky", "CNNClassifier", "EmpiricalCovariance", "ShrunkCovariance", "LedoitWolf", "OAS", "BatchFeed", "CSP", "SPoC", "Xdawn", "DARTRegressor", "DARTClassifier", "PCA", "TruncatedSVD", "KernelDensity", "DBSCAN", "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis", "BaggingClassifier", "BaggingRegressor", "AdaBoostClassifier", "AdaBoostRegressor", "GridSearchCV", "RandomizedSearchCV", "RFE", "IterativeImputer", "VotingClassifier", "VotingRegressor", "StackingClassifier", "StackingRegressor", "OneVsRestClassifier", "CalibratedClassifierCV", "MultiOutputRegressor", "MultiOutputClassifier", "ExtraTreesClassifier", "ExtraTreesRegressor", "ARIMA", "AutoTheta", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta", "ETS", "DampedETS", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "GARCH", "VAR", "STL", "ExponentialSmoothing", "AutoARIMA", "RandomForestClassifier", "RandomForestRegressor", "GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE", "ExperimentalTwoLevelFeatureFreq", "VariogramModel", "SimpleKriging", "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D", "GaussianProcessRegressor", "GaussianProcessClassifier", "PageRank", "Louvain", "Leiden", "PAGA", "PhenoGraph", "HDBSCAN", "AgglomerativeClustering", "IsolationForest", "Nystroem", "RBFSampler", "KernelRidge", "SVC", "SVR", "KMeans", "LinearRegression", "Ridge", "LinearSVC", "LinearSVR", "LogisticRegression", "QNRegressor", "UMAP", "GEE", "MixedLM", "MixedGLM", "GaussianMixture", "MLPRegressor", "MLPClassifier", "GaussianNB", "MultinomialNB", "BernoulliNB", "ComplementNB", "CategoricalNB", "NearestNeighbors", "KNeighborsClassifier", "KNeighborsRegressor", "RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor", "IVFIndex", "NonlinearMixedEffects", "SCVI", "Sequential", "PLSRegression", "PLSCanonical", "CCA", "RobustScaler", "MaxAbsScaler", "Binarizer", "Normalizer", "PolynomialFeatures", "QuantileTransformer", "PowerTransformer", "SimpleImputer", "KBinsDiscretizer", "SplineTransformer", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "Log1pTransformer", "ArcsinhTransformer", "TotalCountNormalizer", "ClippedStandardScaler", "RegressOut", "HighlyVariableGenes", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "Scrublet", "StandardScaler", "MinMaxScaler", "VarianceThreshold", "SelectKBest", "CategoricalHMM", "GaussianHMM", "ParticleFilter", "LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "RNNRegressor", "RNNClassifier", "SGDClassifier", "SGDRegressor", "Perceptron", "PassiveAggressiveClassifier", "PassiveAggressiveRegressor", "SGDOneClassSVM", "Pelt", "WaveletPacket", "SpectralClustering", "SpectralEmbedding", "DiffusionMap", "UnobservedComponents", "KaplanMeierFitter", "CoxPHFitter", "AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter", "RandomSurvivalForest", "DecisionTreeClassifier", "DecisionTreeRegressor", "RandomTreesEmbedding", "TSNE", "MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony", "SelfOrganizingMap", "FlowSOM", "IncrementalPCA", "NMF", "GaussianRandomProjection", "SparseRandomProjection", "FastICA", "FactorAnalysis", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparseCoder", "SparsePCA", "MiniBatchSparsePCA", "MinCovDet", "EllipticEnvelope", "LatentDirichletAllocation", "Isomap", "LocallyLinearEmbedding", "MDS", "ClassicalMDS", "AlternatingLeastSquares", "PoissonRegressor", "GammaRegressor", "TweedieRegressor", "HuberRegressor", "BayesianRidge", "ARDRegression", "Lars", "LassoLars", "QuantileRegressor", "RidgeClassifier", "RidgeCV", "LassoCV", "ElasticNetCV", "LogisticRegressionCV", "IsotonicRegression", "NearestCentroid", "LocalOutlierFactor", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "SVGP"];
+
+    /// (estimator, its one X-less PARTIAL_FIT method): what a case's "before_fit" runs first, by name.
+    pub static BEFORE_FIT: &[(&str, &str)] = &[("AutoARIMA", "search")];
+
+    /// A list-form method's per-output call (the generated `<method>_outputs`): the type built from `params`
+    /// (each set by name), fitted on (x, y); each part's (rows, cols), and whether the one-array form refused.
+    pub struct SplitCall {
+        /// The estimator's Python name.
+        pub estimator: &'static str,
+        /// The method's Python name.
+        pub method: &'static str,
+        /// The call.
+        #[allow(clippy::type_complexity)]
+        pub call: fn(&[(&str, Value)], MatrixView<'_, f64>, MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)>,
+    }
+
+    /// Every list-form method the types offer, by (estimator, method).
+    pub static SPLITS: &[SplitCall] = &[
+        SplitCall { estimator: "MultiOutputClassifier", method: "predict_proba", call: split_0 },
+        SplitCall { estimator: "RandomForestClassifier", method: "predict_proba", call: split_12 },
+        SplitCall { estimator: "KNeighborsClassifier", method: "predict_proba", call: split_24 },
+        SplitCall { estimator: "DecisionTreeClassifier", method: "predict_proba", call: split_36 },
+    ];
+
+    fn split_0(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
+        let mut builder = super::MultiOutputClassifier::builder();
+        for (key, value) in params {
+            builder = builder.set(key, value.clone());
+        }
+        let mut m = builder.build()?;
+        m.fit(x, y)?;
+        let parts = m.predict_proba_outputs(x)?;
+        let refused = m.predict_proba(x).is_err();
+        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))
+    }
+
+    fn split_12(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
+        let mut builder = super::RandomForestClassifier::builder();
+        for (key, value) in params {
+            builder = builder.set(key, value.clone());
+        }
+        let mut m = builder.build()?;
+        m.fit(x, y)?;
+        let parts = m.predict_proba_outputs(x)?;
+        let refused = m.predict_proba(x).is_err();
+        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))
+    }
+
+    fn split_24(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
+        let mut builder = super::KNeighborsClassifier::builder();
+        for (key, value) in params {
+            builder = builder.set(key, value.clone());
+        }
+        let mut m = builder.build()?;
+        m.fit(x, y)?;
+        let parts = m.predict_proba_outputs(x)?;
+        let refused = m.predict_proba(x).is_err();
+        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))
+    }
+
+    fn split_36(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
+        let mut builder = super::DecisionTreeClassifier::builder();
+        for (key, value) in params {
+            builder = builder.set(key, value.clone());
+        }
+        let mut m = builder.build()?;
+        m.fit(x, y)?;
+        let parts = m.predict_proba_outputs(x)?;
+        let refused = m.predict_proba(x).is_err();
+        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))
+    }
 }

@@ -8615,7 +8615,7 @@ def scorer_call(scoring, estimator, X, y, sample_weight=None, *, device=_FD_F_mo
     """
     return _function_call(_F_model_selection_scorer_call, (('X', X), ('y', y), ('sample_weight', sample_weight)), (('scoring', scoring, _REQUIRED), ('estimator', estimator, _REQUIRED), ('device', device, _FD_F_model_selection_scorer_call[0])))
 
-_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('indices_test_ends', 'indices_train_ends'), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
+_F_model_selection_cross_validate = _Function('model_selection.cross_validate', {}, result_object=True, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, list_outputs={'indices_train': 'indices_train.', 'indices_test': 'indices_test.'}, sizes_outputs=('estimator_family', 'indices_test_ends', 'indices_train_ends'), python_result='dict', forms={'estimator': {'state_family': 'estimator_family'}, 'indices_train': {'split_ends': True, 'python_in': ['indices', 'train']}, 'indices_test': {'split_ends': True, 'python_in': ['indices', 'test']}})
 _FD_F_model_selection_cross_validate = (None, None, None, False, False, False, (float('nan')), None)
 
 

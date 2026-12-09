@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 351952500175789402,
+  "schema_hash": 992435162037107693,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -146749,7 +146749,11 @@
           "positional": [
             "X"
           ],
-          "doc": "The splits from position start, at most count of them, in split's order (each test the next combination of p rows, lexicographic; its train every other row). split iterates these windows.",
+          "doc": "The splits from position start, at most count of them, in split's order (each test the next combination of p rows, lexicographic; its train every other row), as a list of (train, test) pairs. split iterates these windows.",
+          "pairs": [
+            "train",
+            "test"
+          ],
           "query": 1,
           "params": [
             {

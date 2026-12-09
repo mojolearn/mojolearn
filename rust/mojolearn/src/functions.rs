@@ -24012,7 +24012,7 @@ pub mod model_selection {
         }
     }
 
-    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[], &[OutputForm { name: "estimator", family: "estimator_family", ..OutputForm::BASE }, OutputForm { name: "indices_train", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_test", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_test_ends", sizes: true, ..OutputForm::BASE }]);
+    static F_CROSS_VALIDATE: FunctionCell = FunctionCell::formed(c"model_selection.cross_validate", &[], &[], &[OutputForm { name: "estimator", family: "estimator_family", ..OutputForm::BASE }, OutputForm { name: "estimator_family", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_train", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_train_ends", sizes: true, ..OutputForm::BASE }, OutputForm { name: "indices_test", nested: true, ..OutputForm::BASE }, OutputForm { name: "indices_test_ends", sizes: true, ..OutputForm::BASE }]);
 
     /// Return each row's prediction from the fold that held it out.
     ///

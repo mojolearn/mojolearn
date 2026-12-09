@@ -12224,7 +12224,7 @@ func ModelSelectionScorerCallDeviceNone() Option {
 	return With("device", None())
 }
 
-var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", family: "estimator_family"}, {name: "indices_train", nested: true}, {name: "indices_train_ends", sizes: true}, {name: "indices_test", nested: true}, {name: "indices_test_ends", sizes: true}}}
+var fnModelSelectionCrossValidate = &function{path: "model_selection.cross_validate", forms: []outputForm{{name: "estimator", family: "estimator_family"}, {name: "estimator_family", sizes: true}, {name: "indices_train", nested: true}, {name: "indices_train_ends", sizes: true}, {name: "indices_test", nested: true}, {name: "indices_test_ends", sizes: true}}}
 
 // ModelSelectionCrossValidate is model_selection.cross_validate: Evaluate one or more scores by cross-validation, with fit and score times.
 // Its arrays: x (F32); y (labels, nil: not given); groups (F32/F64/I32/I64, nil: not given).

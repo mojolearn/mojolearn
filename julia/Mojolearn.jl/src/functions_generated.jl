@@ -365,7 +365,7 @@ const _F_model_selection_train_test_split = _Function("model_selection.train_tes
 const _F_model_selection_get_scorer_names = _Function("model_selection.get_scorer_names", _NO_TYPES)
 const _F_model_selection_get_scorer = _Function("model_selection.get_scorer", _NO_TYPES; handles = Dict{String,Tuple{Int64,String}}("scorer" => (57, "scoring")))
 const _F_model_selection_scorer_call = _Function("model_selection.scorer_call", _NO_TYPES)
-const _F_model_selection_cross_validate = _Function("model_selection.cross_validate", _NO_TYPES; nested = String["indices_train", "indices_test"], sizes = String["indices_test_ends", "indices_train_ends"], families = Dict{String,String}("estimator" => "estimator_family"))
+const _F_model_selection_cross_validate = _Function("model_selection.cross_validate", _NO_TYPES; nested = String["indices_train", "indices_test"], sizes = String["estimator_family", "indices_test_ends", "indices_train_ends"], families = Dict{String,String}("estimator" => "estimator_family"))
 const _F_model_selection_cross_val_predict = _Function("model_selection.cross_val_predict", _NO_TYPES)
 const _F_model_selection_validation_curve = _Function("model_selection.validation_curve", Dict{String,String}("param_range" => "list|tuple|array"))
 const _F_model_selection_learning_curve = _Function("model_selection.learning_curve", Dict{String,String}("train_sizes" => "list|tuple|array"))
@@ -7387,7 +7387,7 @@ Evaluate one or more scores by cross-validation, with fit and score times.
 - `error_score` (default `nothing`): 'raise', or a number recorded as a failed fold's score; not given: nan (scikit-learn's default).
 - `device` (default `nothing`): Where the computation runs: None uses this library's column.
 
-Returns its output, or a NamedTuple of its outputs by name (fit_time, score_time, test_score, train_score, estimator, estimator_family, indices_train, indices_test).
+Returns its output, or a NamedTuple of its outputs by name (fit_time, score_time, test_score, train_score, estimator, indices_train, indices_test).
 """
 cross_validate(X; estimator, y = nothing, groups = nothing, scoring = Mojolearn._UNSET, cv = Mojolearn._UNSET, n_jobs = Mojolearn._UNSET, return_train_score = Mojolearn._UNSET, return_estimator = Mojolearn._UNSET, return_indices = Mojolearn._UNSET, error_score = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_model_selection_cross_validate, (X = X, y = y, groups = groups), (estimator = estimator, scoring = scoring, cv = cv, n_jobs = n_jobs, return_train_score = return_train_score, return_estimator = return_estimator, return_indices = return_indices, error_score = error_score, device = device), kwargs)
 

@@ -924,11 +924,17 @@ pub const MOJOLEARN_CALL_FORM_RESULT: i64 = 1;
 /// MOJOLEARN_CALL_FORM_LIST (rows, cols: the whole answer's, for information only). Call mojolearn_member_call_named with
 /// n_dst 0 and result != NULL: the RESULT holds the fields "<output>.0" .. "<output>.<t-1>" (output j's rows x k_j, k_j
 /// the j-th count) and "@nesting" lists "<output>" as a LIST of t (mojolearn_result_form: FIELDS, nested). A dst call
-/// (mojolearn_member_call, or _call_named with a dst) of such a fit is refused in the core's words ("ValueError:
-/// <class>.<method>: this fit has several outputs, so the answer is one array per output: ..."). A fit of one output
-/// answers MOJOLEARN_CALL_FORM_DST (or _RESULT) as before, and a RESULT call of it the one field "<output>"
+/// (mojolearn_member_call, or _call_named with a dst count other than t) of such a fit is refused in the core's words
+/// ("ValueError: <class>.<method>: this fit has t outputs, so the answer is one array per output: ..."). A fit of one
+/// output answers MOJOLEARN_CALL_FORM_DST (or _RESULT) as before, and a RESULT call of it the one field "<output>"
 /// (MOJOLEARN_RESULT_FORM_VALUE). Counts that do not cover the answer are refused in words. No adapter reads the
 /// counts attribute or cuts an answer.
+/// THE LIST FORM IN PLACE (lane thin2-core, the two-call protocol of a plain call): mojolearn_member_list_counts asks
+/// the fit's output count *t (0: one output, or no list-form method: the plain call) and each output's columns
+/// counts[j] (j < min(*t, cap); counts NULL with cap 0 asks *t only); then mojolearn_member_call_named with n_dst == t
+/// (up to 64) and dst j a host array of rows x counts[j] (rank 2, or rank 1 for one column) in the method's output dtype
+/// (mojolearn_member_output_form's form[2]): the core writes output j into dst j, one copy of the answer, no RESULT. A
+/// dst of another shape, dtype or home is refused in words before anything is written.
 pub const MOJOLEARN_CALL_FORM_LIST: i64 = 2;
 /// ABI 14 (lane core-labels-out, rows 8, 9): THE PRESENTED FORM of a fitted attribute: form[6] = kind
 /// (MOJOLEARN_PRESENT_*), rank, extent0, extent1, extent2, dtype (classes_ of a fit on numeric labels: the fit's y
@@ -1049,7 +1055,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 351952500175789402;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 992435162037107693;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -6670,6 +6676,8 @@ extern "C" {
     pub fn mojolearn_member_outputs(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, out_rows: *mut i64, out_cols: *mut i64, out_dtype: *mut i64) -> i64;
     /// `mojolearn_member_output_form` of the header.
     pub fn mojolearn_member_output_form(family: i64, state: i64, op: i64, flags: i64, rows: i64, features: i64, targets: i64, y_dtype: i64, form: *mut i64) -> i64;
+    /// `mojolearn_member_list_counts` of the header.
+    pub fn mojolearn_member_list_counts(family: i64, state: i64, op: i64, flags: i64, counts: *mut i64, cap: i64, t: *mut i64) -> i64;
     /// A fitted block (MOJOLEARN_BLOCK_*, e.g. KMeans centers MOJOLEARN_BLOCK_FAMILY, linear coefficients
     /// MOJOLEARN_BLOCK_COEF): *rows, *cols, *dtype receive its shape; with dst != NULL the block is COPIED
     /// into dst, which must hold dst_bytes >= rows * cols * element size (else refused, nothing written).
@@ -7064,6 +7072,12 @@ extern "C" {
     /// unused ones 0). A data-sized output answers a first extent of -1 (read it from the RESULT after the call); an output
     /// that does not exist for these values answers rank 0 and dtype -1. No data is read.
     pub fn mojolearn_function_outputs(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, ranks: *const i64, shapes: *const *const i64, dst_ranks: *mut i64, dst_shapes: *mut i64, dst_dtypes: *mut i64) -> i64;
+    /// THE DTYPE AN OUTPUT FOLLOWS (lane thin2-core): mojolearn_function_outputs sizes from the shapes alone; then this
+    /// call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of
+    /// each visible output k < n_dst whose dtype follows an input array (linalg.matmul's product of a float64 `a`) to
+    /// MOJOLEARN_DTYPE_F64 when that array is float64, and leaves every other entry as it is. A function with no such
+    /// output returns at once.
+    pub fn mojolearn_function_output_dtypes(function: i64, n_arrays: i64, array_keys: *const *const c_char, array_dtypes: *const i64, n_dst: i64, dst_dtypes: *mut i64) -> i64;
     /// ONE CALL. dsts[k] is visible output k's buffer (dst_ranks[k], dst_shapes[k], dst_dtypes[k] as an array's; the
     /// function's own dtype or any other, converted once), NULL to keep that output in the RESULT. `values` receives the
     /// visible SCALAR outputs in order (n_values places; an output absent for these values keeps its place as NaN); a
@@ -7075,7 +7089,9 @@ extern "C" {
     pub fn mojolearn_function_call(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, arrays: *const *const c_void, ranks: *const i64, shapes: *const *const i64, dtypes: *const i64, n_dst: i64, dsts: *const *mut c_void, dst_ranks: *const i64, dst_shapes: *const *const i64, dst_dtypes: *const i64, values: *mut f64, n_values: i64, result: *mut i64) -> i64;
     /// Field `name` of a result: *rows, *cols (0: a vector), *dtype; copied into dst (dst_bytes long; dst_dtype -1 as
     /// stored, else the dtype wanted, or-ed with MOJOLEARN_LAYOUT_COLUMN_MAJOR) when dst != NULL; a buffer too short is
-    /// refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent). ABI 10
+    /// refused, nothing written. A field of rank above 2 answers its row-major flat view (rows = its first extent); read
+    /// with MOJOLEARN_LAYOUT_COLUMN_MAJOR in dst_dtype it is written in COLUMN-MAJOR (Fortran) order, the first axis
+    /// fastest (lane thin2-core: MATLAB's and Julia's N-d order; was refused). ABI 10
     /// (decision (a)): a TEXT field (*dtype MOJOLEARN_DTYPE_TEXT; get_feature_names_out's names) is *rows NUL-ended UTF-8
     /// values back to back and *cols its BYTE count: dst_bytes >= *cols, copied as stored (dst_dtype -1 or TEXT).
     /// ABI 15 (lane parity-api): a ZERO-WIDTH field (rows x 0: MOJOLEARN_COLS_ZERO_WIDTH above) answers *rows its rows,

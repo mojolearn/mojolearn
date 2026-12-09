@@ -1567,7 +1567,8 @@ def parameterNames (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.mo
 def offsets (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "offsets" 0
 
 /-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). (Python's `parameter_shapes`, shape [s].) -/
-def parameterShapes (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "parameter_shapes" 0
+def parameterShapes (m : ByteLanguageModelConfig) : IO Value := do
+  return Runtime.contain "ragged" #["int"] false (← Runtime.attr m.model "parameter_shapes" 0)
 
 /-- Where each tensor's dimensions end in parameter_shapes. (Python's `_parameter_shape_ends`, shape [p].) -/
 def _parameterShapeEnds (m : ByteLanguageModelConfig) : IO Value := Runtime.attr m.model "_parameter_shape_ends" 0
@@ -1645,7 +1646,8 @@ def parameterNames (m : LanguageModelConfig) : IO Value := Runtime.attr m.model 
 def offsets (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "offsets" 0
 
 /-- The shape of every parameter tensor, end to end (split by parameter_registry's shape_ends; Python: a tuple of int tuples, one per tensor). (Python's `parameter_shapes`, shape [s].) -/
-def parameterShapes (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "parameter_shapes" 0
+def parameterShapes (m : LanguageModelConfig) : IO Value := do
+  return Runtime.contain "ragged" #["int"] false (← Runtime.attr m.model "parameter_shapes" 0)
 
 /-- Where each tensor's dimensions end in parameter_shapes. (Python's `_parameter_shape_ends`, shape [p].) -/
 def _parameterShapeEnds (m : LanguageModelConfig) : IO Value := Runtime.attr m.model "_parameter_shape_ends" 0

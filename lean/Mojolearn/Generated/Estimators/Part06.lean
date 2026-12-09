@@ -2125,7 +2125,8 @@ def query (m : ParallelQueries) (X : Option NDArray := Option.none) (method : Ar
   Runtime.call m.model 1381 "query" X Option.none Option.none (Runtime.given #[("method", method), ("n_neighbors", nNeighbors), ("return_distance", returnDistance), ("radius", radius), ("sort_results", sortResults)] kwargs)
 
 /-- One row per block of the last query: its first row, its end row and its device (Python: a list of dicts). (Python's `last_shards_`, shape [m,3].) -/
-def lastShards_ (m : ParallelQueries) : IO Value := Runtime.attr m.model "last_shards_" 0
+def lastShards_ (m : ParallelQueries) : IO Value := do
+  return Runtime.contain "records" #[] false (← Runtime.attr m.model "last_shards_" 0)
 
 mojolearn_common ParallelQueries "ParallelQueries"
 
@@ -2174,7 +2175,8 @@ def predictProba (m : ReferenceShardedNeighbors) (X : NDArray) (kwargs : Kwargs 
   Runtime.call m.model 1384 "predict_proba" (Option.some X) Option.none Option.none kwargs
 
 /-- One row per (query block, reference block) of the last call: query start, query end, reference start, reference end, reference bytes, device. (Python's `last_shards_`, shape [m,6].) -/
-def lastShards_ (m : ReferenceShardedNeighbors) : IO Value := Runtime.attr m.model "last_shards_" 0
+def lastShards_ (m : ReferenceShardedNeighbors) : IO Value := do
+  return Runtime.contain "records" #[] false (← Runtime.attr m.model "last_shards_" 0)
 
 mojolearn_common ReferenceShardedNeighbors "ReferenceShardedNeighbors"
 

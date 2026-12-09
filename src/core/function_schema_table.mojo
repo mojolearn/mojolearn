@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 561
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 351952500175789402
+comptime FUNCTION_SCHEMA_HASH = 992435162037107693
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -26631,8 +26631,10 @@ def _layout_66() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 2
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.takes_estimator = True
@@ -26822,8 +26824,10 @@ def _layout_67() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 6
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.takes_estimator = True
@@ -26932,8 +26936,10 @@ def _layout_68() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("path"), 1, 1))
@@ -38988,8 +38994,10 @@ def _layout_172() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4194304
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.takes_estimator = True
@@ -39033,8 +39041,10 @@ def _layout_173() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4194304
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.takes_estimator = True
@@ -39383,8 +39393,10 @@ def _layout_177() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 1048576
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("config"), 1, 1))
@@ -39410,8 +39422,10 @@ def _layout_178() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 262144
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -39510,8 +39524,10 @@ def _layout_179() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16384
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.takes_estimator = True
@@ -39547,8 +39563,10 @@ def _layout_180() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("regex"), 1, 1))
@@ -55878,6 +55896,7 @@ def _layout_320() -> FunctionLayout:
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("estimator"), 2, 3, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.families_of = 5
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("estimator_family"), 2, 3, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
@@ -56976,8 +56995,10 @@ def _layout_326() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("path"), 1, 1))
@@ -58790,8 +58811,10 @@ def _layout_346() -> FunctionLayout:
     var o1 = FunctionOutputSpec(String("report"), 2, 4, 1, 1)
     o1.capacity_slot = 6
     o1.bound_add = 1048576
+    o1.text_form = 1
     o1.count_output = -1
     lay.outputs.append(o1^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.takes_estimator = True
@@ -59348,7 +59371,9 @@ def _layout_354() -> FunctionLayout:
     var lay = FunctionLayout(String("accumulation_is_aligned"), String("training.accumulation_is_aligned"), String("mojolearn.training.functions.v1"), 7, 0, 10, 52, 5)
     var o0 = FunctionOutputSpec(String("aligned"), 2, 4, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.text_form = 2
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
@@ -60911,6 +60936,7 @@ def _layout_367() -> FunctionLayout:
     lay.outputs.append(o2^)
     var o3 = FunctionOutputSpec(String("success"), 2, 4, FUNCTION_RANK_ANY, -1)
     o3.by_entry = True
+    o3.text_form = 2
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("message"), 2, 5, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
@@ -60930,6 +60956,7 @@ def _layout_367() -> FunctionLayout:
     var o9 = FunctionOutputSpec(String("eqlin_marginals"), 2, 1, FUNCTION_RANK_ANY, -1)
     o9.by_entry = True
     lay.outputs.append(o9^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.aux_count_index.append(8)
@@ -61221,6 +61248,7 @@ def _layout_368() -> FunctionLayout:
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("success"), 2, 4, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.text_form = 2
     lay.outputs.append(o4^)
     var o5 = FunctionOutputSpec(String("message"), 2, 5, FUNCTION_RANK_ANY, -1)
     o5.by_entry = True
@@ -61231,6 +61259,7 @@ def _layout_368() -> FunctionLayout:
     var o7 = FunctionOutputSpec(String("nfev"), 2, 2, FUNCTION_RANK_ANY, -1)
     o7.by_entry = True
     lay.outputs.append(o7^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.takes_estimator = True
@@ -67393,8 +67422,10 @@ def _layout_422() -> FunctionLayout:
     var o0 = FunctionOutputSpec(String("value"), 2, 4, 1, 1)
     o0.capacity_slot = 1
     o0.bound_add = 262144
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("control_stream"), 0, 0))
@@ -70985,8 +71016,10 @@ def _layout_443() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("recipe"), 1, 1))
@@ -71953,8 +71986,10 @@ def _layout_449() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -71979,8 +72014,10 @@ def _layout_450() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72005,8 +72042,10 @@ def _layout_451() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72031,8 +72070,10 @@ def _layout_452() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72057,8 +72098,10 @@ def _layout_453() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16384
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72104,8 +72147,10 @@ def _layout_454() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72166,8 +72211,10 @@ def _layout_455() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("name"), 1, 1))
@@ -72194,8 +72241,10 @@ def _layout_456() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16384
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72248,8 +72297,10 @@ def _layout_457() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 8192
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("profile"), 1, 1))
@@ -72307,8 +72358,10 @@ def _layout_458() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 2
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("structure"), 1, 1))
@@ -72348,8 +72401,10 @@ def _layout_459() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("mode"), 1, 1))
@@ -72375,8 +72430,10 @@ def _layout_460() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.process_state = True
@@ -72402,8 +72459,10 @@ def _layout_461() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 32768
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.process_state = True
@@ -72443,8 +72502,10 @@ def _layout_462() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72469,8 +72530,10 @@ def _layout_463() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72495,8 +72558,10 @@ def _layout_464() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 8192
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -72537,8 +72602,10 @@ def _layout_465() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.process_state = True
@@ -72581,8 +72648,10 @@ def _layout_466() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.process_state = True
@@ -72624,8 +72693,10 @@ def _layout_467() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 8192
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.process_state = True
@@ -72688,8 +72759,10 @@ def _layout_468() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 1
     o0.bound_add = 4096
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     return lay^
@@ -80727,8 +80800,10 @@ def _layout_518() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 1048576
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("function"), 1, 1))
@@ -80850,13 +80925,16 @@ def _layout_520() -> FunctionLayout:
     lay.arrays.append(a0^)
     var o0 = FunctionOutputSpec(String("keep"), 2, 4, FUNCTION_RANK_ANY, -1)
     o0.by_entry = True
+    o0.text_form = 2
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("starts"), 2, 3, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
     lay.outputs.append(o1^)
     var o2 = FunctionOutputSpec(String("subset"), 2, 4, FUNCTION_RANK_ANY, -1)
     o2.by_entry = True
+    o2.text_form = 2
     lay.outputs.append(o2^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     var t0 = FunctionTextSpec(String("names"), 0, 0)
@@ -83691,8 +83769,10 @@ def _layout_541() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("lanes"), 1, 1))
@@ -83746,8 +83826,10 @@ def _layout_542() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("lanes"), 1, 1))
@@ -83824,8 +83906,10 @@ def _layout_543() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("scope"), 1, 1))
@@ -83946,8 +84030,10 @@ def _layout_544() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("a"), 1, 1))
@@ -83995,8 +84081,10 @@ def _layout_545() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("doc"), 1, 1))
@@ -84069,8 +84157,10 @@ def _layout_546() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("doc"), 1, 1))
@@ -84111,8 +84201,10 @@ def _layout_547() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.process_state = True
@@ -84150,8 +84242,10 @@ def _layout_548() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.process_state = True
@@ -84202,8 +84296,10 @@ def _layout_549() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("expect"), 1, 1))
@@ -84278,8 +84374,10 @@ def _layout_550() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("produced"), 1, 1))
@@ -84372,8 +84470,10 @@ def _layout_551() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("lanes"), 1, 1))
@@ -84441,8 +84541,10 @@ def _layout_552() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("device"), 1, 1))
@@ -84534,8 +84636,10 @@ def _layout_553() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("device"), 1, 1))
@@ -84616,8 +84720,10 @@ def _layout_554() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("vendor"), 1, 1))
@@ -84672,8 +84778,10 @@ def _layout_555() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("compare"), 1, 1))
@@ -84727,8 +84835,10 @@ def _layout_556() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("compare"), 1, 1))
@@ -84797,8 +84907,10 @@ def _layout_557() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 65536
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("out"), 1, 1))
@@ -84855,8 +84967,10 @@ def _layout_558() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 1048576
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("bundle"), 1, 1))
@@ -84937,8 +85051,10 @@ def _layout_559() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 1048576
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("bundle"), 1, 1))
@@ -85017,8 +85133,10 @@ def _layout_560() -> FunctionLayout:
     o0.capacity_slot = 0
     o0.dim0 = 0
     o0.bound_add = 16777216
+    o0.text_form = 1
     o0.count_output = -1
     lay.outputs.append(o0^)
+    lay.nested_outputs = True
     lay.devices = 3
     lay.modes = 3
     lay.texts.append(FunctionTextSpec(String("lanes"), 1, 1))

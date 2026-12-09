@@ -55300,7 +55300,7 @@ class LeaveOneOut(_Estimator):
 _M_LeavePOut_split = _Method('LeavePOut', 'split', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), x_optional=True)
 _D_M_LeavePOut_split = (None,)
 _K_M_LeavePOut_split = ((b'groups', 'array|list|str|None'),)
-_M_LeavePOut_split_window = _Method('LeavePOut', 'split_window', 0, outputs=('train', 'train_ends', 'test', 'test_ends'))
+_M_LeavePOut_split_window = _Method('LeavePOut', 'split_window', 0, outputs=('train', 'train_ends', 'test', 'test_ends'), flat=True)
 _D_M_LeavePOut_split_window = (_REQUIRED, _REQUIRED)
 _K_M_LeavePOut_split_window = ((b'start', ''), (b'count', ''))
 _M_LeavePOut_get_n_splits = _Method('LeavePOut', 'get_n_splits', 0, outputs=('n_splits',), x_optional=True)

@@ -385,7 +385,8 @@ def summary (m : MCMC) (varNames : Arg := .unset) (kwargs : Kwargs := #[]) : IO 
   Runtime.call m.model 11 "summary" Option.none Option.none Option.none (Runtime.given #[("var_names", varNames)] kwargs)
 
 /-- After run: the chains' last unconstrained positions (num_chains, n_params), the tuned step sizes (num_chains,) and the tuned mass diagonals (num_chains, n_params). (Python's `last_state`, shape [c,d].) -/
-def lastState (m : MCMC) : IO Value := Runtime.attr m.model "last_state" 0
+def lastState (m : MCMC) : IO Value := do
+  return Runtime.contain "named" #[] false (← Runtime.attr m.model "last_state" 0)
 
 /-- The kept draws of site 'x', chain-major, flat. (Python's `draws_x_`, shape [q].) -/
 def drawsX_ (m : MCMC) : IO Value := Runtime.attr m.model "draws_x_" 0
