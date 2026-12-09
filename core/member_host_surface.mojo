@@ -635,7 +635,19 @@ def member_host_shape(plan: MemberPlan, state: Int, kind_mask: Int, kind: Int, k
         var c = _export_view(plan, state, MEMBER_BLOCK_COEF)
         shape[0] = c.cols
         shape[1] = c.rows
-    elif family == MEMBER_FAMILY_FOREST:
+    elif family == MEMBER_FAMILY_LOGISTIC:
+        # audit fix-trees-meta I (smoke 193a89cbe1 identity.public-scorer-factories.accuracy_count: "no fitted-shape
+        # reading for the Logistic member family"): a META's own nested LogisticRegression (made from its plan, no
+        # record) answers from its SCALARS [n_iter, objective, retcode, features, classes] (glm/logistic_member.mojo)
+        var s = _export_view(plan, state, MEMBER_BLOCK_SCALARS)
+        var words = _F64P(unsafe_from_address=s.data)
+        shape[0] = Int(words[3])
+        shape[1] = 1
+        shape[2] = Int(words[4]) if (kind_mask & MEMBER_CAN_CLASSIFIER) != 0 else 0
+    elif family == MEMBER_FAMILY_FOREST or family == MEMBER_FAMILY_TREE or family == MEMBER_FAMILY_EXTRA_TREES:
+        # (audit fix-trees-meta I, smoke 193a89cbe1 identity.trees-oob-cv-link.bagging_oob: "no fitted-shape reading for
+        # the Tree member family") the three tree families share one member body and its SCALARS layout
+        # (ensemble/forest_member_run.mojo `fm_member`): a META's nested tree, made from its plan, answers from them
         var s = _export_view(plan, state, MEMBER_BLOCK_SCALARS)
         var words = _F64P(unsafe_from_address=s.data)
         shape[0] = Int(words[0])
