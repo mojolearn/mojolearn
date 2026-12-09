@@ -102,10 +102,11 @@ LEAN_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: the operations a call passes a y to (capi/mojolearn_core.h: SCORE's y; TRANSFORM's y, a label transformer's)
 Y_CALL_OPS = ("SCORE", "TRANSFORM")
 #: a rich output's kind word (lean/c/mojolearn_lean.c RK_*, Runtime.callRich): + 16 when the output may be absent,
-#: + TEXT_FORMS of a text output
+#: + TEXT_FORMS of a text output (utf8 / json: a TEXT output of several values joined into one String, until the core
+#: answers it as one value; a U8 text and a "bool" output are the core's forms: thin2-core row 32, lane thin3-g3)
 RICH_KIND_CODES = {"data": 0, "array": 0, "tensor": 1, "tensors": 2, "state": 3, "int": 4, "scalar": 5, "self": 6,
                    "none": 7}
-TEXT_FORMS = {"utf8": 32, "json": 32, "bool": 64}
+TEXT_FORMS = {"utf8": 32, "json": 32}
 #: X's form in a rich call (Runtime.callRich xForm): as any method's, bytes as given, token ids as given; ragged: + 2
 X_FORMS = {None: 0, "core": 0, "U8": 1, "I64": 2}
 #: Python's protocol methods in Lean (the manifest's "protocol"): the method's Lean name
@@ -1224,16 +1225,8 @@ def lean_functions(plans, namespaces, estimators):
     return out, left
 
 
-def text_forms_literal(f):
-    """The function's text outputs as (name, form word) (Runtime.textForms: 32 utf8 / json, 64 bool), or None."""
-    # (lane forms-b round 2: the plan's `text_outputs`, which leave out a scalar I64 flag's "bool" (`bool_outputs`,
-    # Runtime.boolsOf) and read json_tuple as json; a test's raw function without the key reads its outputs)
-    pairs = f["text_outputs"] if "text_outputs" in f else [
-        (o["name"], o["text"]) for o in f.get("outputs") or [] if o.get("text")]
-    forms = [(n, TEXT_FORMS[t]) for n, t in pairs if t in TEXT_FORMS]
-    if not forms:
-        return None
-    return "#[%s]" % ", ".join("(%s, %d)" % (lean_string(n), w) for n, w in forms)
+# (Deleted, lane thin3-g3: text_forms_literal, a function's text outputs as Runtime.textForms words; the core answers
+# them in their form.)
 
 
 def function_text(f, slot):
@@ -1315,11 +1308,8 @@ def function_text(f, slot):
         # lane adapters-thin (K3): the core cuts an output by its sizes output and answers it nested (the C file's one
         # reader); the sizes outputs are not offered
         call = "(Runtime.withoutOutputs %s <$> %s)" % (lean_strings(f["sizes_outputs"]), call)
-    forms = text_forms_literal(f)
-    if forms:
-        return [doc(text),
-                "def %s %s : IO Value := do" % (f["lean_name"], " ".join(args)),
-                "  return Runtime.textForms %s (← %s)" % (forms, call), ""]
+    # (Deleted, lane thin3-g3: the Runtime.textForms wrap of a utf8 / json / bool U8 output; the core answers it as ONE
+    # TEXT value or BOOL, thin2-core row 32)
     return [doc(text),
             "def %s %s : IO Value :=" % (f["lean_name"], " ".join(args)),
             "  %s" % call, ""]
@@ -1334,13 +1324,16 @@ def outputs_states(f, kw):
     """Lane forms-b round 2 (wiring-core's "state_family" and "handle_family" + "given_param"): `Runtime.functionStates
     states handles <kw>` (an IO function of the call's answer; `kw` the call's named values, where a given param is
     found), or None when no output answers a state."""
-    states = ["(%s, %s)" % (lean_string(o["name"]), lean_string(o["state_family"]))
-              for o in f.get("outputs") or [] if o.get("state_family")]
+    # (lane thin3-g3, thin2-core rows 16-17: the core answers a state output as (family, handle) rows, plan
+    # `state_rows_outputs`; no families output is named)
+    rows = f["state_rows_outputs"] if "state_rows_outputs" in f else [
+        o["name"] for o in f.get("outputs") or [] if isinstance(o.get("state_family"), str)]
+    states = [lean_string(n) for n in rows]
     handles = ["(%s, %d, %s)" % (lean_string(o["name"]), int(o["handle_family"]), lean_string(o.get("given_param") or ""))
                for o in f.get("outputs") or [] if "handle_family" in o]
     if not states and not handles:
         return None
-    return "Runtime.functionStates (#[%s] : Array (String × String)) (#[%s] : Array (String × Int64 × String)) %s" % (
+    return "Runtime.functionStates (#[%s] : Array String) (#[%s] : Array (String × Int64 × String)) %s" % (
         ", ".join(states), ", ".join(handles), kw)
 
 

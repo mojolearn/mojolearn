@@ -2599,27 +2599,16 @@ done:
 /* ---- THE RICH CALL (lane lean4b; the neural surface's typed admissions, C54 / C55 / C59) ------------------------ */
 
 /* the output kinds of a rich call, as the generated wrappers number them (lean_template.py RICH_KIND_CODES): the word
- * of an output is kind | (conditional << 4) | (text form << 5), text form 1 utf8 / json, 2 bool */
+ * of an output is kind | (conditional << 4) | (text form << 5), text form 1 utf8 / json */
 enum { RK_DATA = 0, RK_TENSOR, RK_TENSORS, RK_STATE, RK_INT, RK_SCALAR, RK_SELF, RK_NONE };
 
-/* a RESULT field the core answers as bytes, in its text form: utf8 / json a Lean String (its trailing NULs left out),
- * bool the same bytes as a bool NDArray. Takes ownership of v. */
+/* a utf8 / json output the core answers as TEXT of several values (a rank-1 TEXT field: cross_vendor's train_step
+ * "state") as one Lean String, its values joined. Takes ownership of v. (Lane thin3-g3: the U8 decoding (trailing NULs
+ * cut, the bytes a String) and the "bool" bytes as a bool NDArray are deleted: the core answers a U8 text output as ONE
+ * TEXT value and a bool one as MOJOLEARN_DTYPE_BOOL, thin2-core row 32. This join goes once the core answers a
+ * TEXT-dtype text output as one rank-0 value too: thin3-g3-RESULT.md NEEDS FROM CORE.) */
 static lean_object *ml_text_form(lean_object *v, int form) {
     if (form == 0 || v == NULL || lean_is_scalar(v)) return v;
-    if (lean_obj_tag(v) == V_ARRAY) {
-        lean_object *nd = lean_ctor_get(v, 0);
-        ml_nd a;
-        if (ml_nd_read(nd, &a, "output") != NULL || a.sparse || a.esize != 1) return v;
-        if (form == 2) {
-            if (lean_is_exclusive(v) && lean_is_exclusive(nd)) lean_ctor_set_uint8(nd, 2 * sizeof(void *), 12);
-            return v;
-        }
-        size_t n = (size_t)a.nbytes;
-        while (n > 0 && ((const char *)a.data)[n - 1] == '\0') n--;
-        lean_object *s = lean_mk_string_from_bytes((const char *)a.data, n);
-        lean_dec(v);
-        return ml_v_obj(V_TEXT, s);
-    }
     if (lean_obj_tag(v) == V_TEXTS && form == 1) {
         lean_object *a = lean_ctor_get(v, 0);
         lean_object *s = lean_mk_string("");

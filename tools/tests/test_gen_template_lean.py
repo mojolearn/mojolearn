@@ -204,9 +204,10 @@ def test_named_lists_and_filled_functions():
     assert "def stack (tensors : Array (String × NDArray)) (kwargs : Kwargs := #[]) : IO Value :=" in text
     assert 'Runtime.function 0 "nn.stack" (#[] ++ Runtime.listNamed "tensors" tensors) kwargs' in text
     text = "\n".join(ln.function_text(functions[1], 1))
-    assert "def digestValue (value : Value) (kwargs : Kwargs := #[]) : IO Value := do" in text
-    assert ('  return Runtime.textForms #[("value", 32)] (← Runtime.functionFilled 1 "digest_value" "value" "items" '
-            '"structure" value kwargs)') in text
+    # (lane thin3-g3: the core answers a json output as ONE TEXT value; no Runtime.textForms wrap)
+    assert "def digestValue (value : Value) (kwargs : Kwargs := #[]) : IO Value :=" in text
+    assert '  Runtime.functionFilled 1 "digest_value" "value" "items" "structure" value kwargs' in text
+    assert "Runtime.textForms" not in text
 
 
 def test_keywords_and_keyword_inputs():
@@ -328,7 +329,8 @@ def test_round2_function_output_keys():
     functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
     assert not left
     text = "\n".join(ln.function_text(functions[0], 0))
-    assert ('(Runtime.functionStates (#[("estimator", "estimator_family")] : Array (String × String)) '
+    # (lane thin3-g3: the core answers the states as (family, handle) rows; no families output is named)
+    assert ('(Runtime.functionStates (#["estimator"] : Array String) '
             '(#[("splitter", 37, "cv")] : Array (String × Int64 × String)) (Runtime.given #[("cv", cv)] kwargs) =<< '
             'Runtime.function 0 "model_selection.cross_validate"') in text
     assert '(Runtime.boolsOf #["packed"] <$> (Runtime.functionStates' in text
