@@ -160,8 +160,10 @@ EXPECT_KEYS = {"of", "column", "values", "tolerance", "rtol", "abs", "text", "co
                "shape", "same_as", "differs_from", "finite", "range", "rows_sum", "monotone", "in_set", "note"}
 EXPECT_CHECKS = ("values", "text", "contains", "not_contains", "dtype", "shape", "same_as", "differs_from", "finite",
                  "range", "rows_sum", "monotone", "in_set")
-REFUSAL_KEYS = {"text", "prefix", "contains", "any", "column"}
-REFUSAL_MATCHES = ("text", "prefix", "contains", "any")
+#: a refusal's match: the exact text, its prefix, a substring, any refusal at all, or a refusal whose text LACKS a
+#: substring (csmoke-b M2's five)
+REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column"}
+REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref"}
 ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref"}
 CONSTRUCT_KEYS = {"param", "kind", "value", "cols"}
@@ -511,7 +513,7 @@ def _refusal(case, given, call=None):
         _check_keys(case, r, REFUSAL_KEYS, "a refusal", call)
         matches = [m for m in REFUSAL_MATCHES if m in r]
         if len(matches) != 1:
-            case.fail("a refusal states one of text (exact) / prefix / contains / any", call)
+            case.fail("a refusal states one of text (exact) / prefix / contains / not_contains / any", call)
         match = matches[0]
         if match == "any":
             if r["any"] is not True:

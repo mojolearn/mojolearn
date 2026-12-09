@@ -9,8 +9,8 @@
  * Each M record of capi/tests/conformance.cases is ONE CASE: make the case's estimator by name (its construct values),
  * then each call in order, each a fixed form (op): method, attribute, save, load, make, clone, set_params, digest.
  * A call's inputs are literal (the record's values and arrays) or named earlier results ("$k": a state; "$k.field":
- * an output). After the call, the refusal that applies on this library's column (exact text, prefix, substring or
- * any) or else every expectation that applies (values within tolerance + rtol * |want|, 0 the same bits; abs; text;
+ * an output). After the call, the refusal that applies on this library's column (exact text, prefix, substring, a
+ * text lacking a substring, or any) or else every expectation that applies (values within tolerance + rtol * |want|, 0 the same bits; abs; text;
  * contains / not_contains; dtype; shape; same_as / differs_from another output; finite; range; rows_sum; monotone;
  * in_set). There is NO per-case code: the language runners (C++, Rust, Go, Julia, R, MATLAB, Lean, Mojo, Python) each
  * carry this same interpreter, the functions below being the reference (lane cases-m RESULT "FOR THE LANGUAGE
@@ -692,6 +692,7 @@ static void mc_check_refusal(mc_case *c, int64_t rc, int64_t e) {
     if (match && !strcmp(match, "text")) good = want && !strcmp(got, want);
     else if (match && !strcmp(match, "prefix")) good = want && !strncmp(got, want, strlen(want));
     else if (match && !strcmp(match, "contains")) good = want && strstr(got, want) != NULL;
+    else if (match && !strcmp(match, "not_contains")) good = got[0] != 0 && want && strstr(got, want) == NULL;
     else if (match && !strcmp(match, "any")) good = got[0] != 0;
     if (!good) mc_fail(c, "refused with\n  got:  %s\n  want (%s): %s", got, match ? match : "?", want ? want : "");
 }
