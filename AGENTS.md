@@ -101,11 +101,7 @@ retired with a reason within two weeks. Applies to hardware, firmware and softwa
 - **`fast` needs no identical anything (Andrew, 2026-10-04).** Not the same bits across vendors, runs or arms. `fast`
   is judged on speed and on quality that does not go down: no material drop against `fast` main, and at least as
   good as the best opponent. A `fast` candidate is never held for different bits or a noise-level metric change.
-- **Focus on `identical`; Apple `fast` investment is stopped (Andrew, 2026-10-22).** `deterministic` is retired. No
-  dedicated `fast` features, fixes, tuning, builds, validation or benchmark campaigns unless Andrew reopens it.
-  Existing `fast` code may stay opt-in, Apple only; keep historical records and the rejection tests for retired
-  mode values. Apple `identical` stays in the three-vendor contract. The
-  current `fast` implementation is not a baseline for the cost of identity. The paper covers `identical` only.
+- **`fast` is active again (Andrew, 2026-11-22).** Mojolearn offers `fast` as well as `identical`; the previous stop on dedicated `fast` work is lifted. Describe current supported modes accurately. `deterministic` remains retired. The paper covers `identical` only.
 
 ### The GPU path
 
@@ -273,7 +269,7 @@ finds in the same round; a wave without that audit does not merge.
    cell (vendor split) but does not block the average. Apple never votes and `identical` is never tuned for Apple;
    Apple `identical` hashes must still match (2026-10-13).
 3. Measure `identical` on NVIDIA, AMD and Apple and update every board (main board included) as results land,
-   through the board tools only. A full-board run is `identical` on the three; `fast` is not rerun.
+   through the board tools only. A full-board identity-mode run is `identical` on the three; `fast` measurement follows the current campaign scope.
 4. Standing order: when a problem is found, fix it. Do not just comment on it or defer it.
 5. Read logs with grep and short tails (see "Logs and context").
 6. OPPONENT CLOCKS (Andrew, 2026-10-07/08; `tools/board_clock_audit.py`): every stored opponent cell carries a
@@ -452,17 +448,24 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   source and push guards, not a verification campaign (2026-10-27).
 - **The integration compile is the GitHub measurement build (Andrew, 2026-11-13).** An integration branch is
   compiled once by `tools/release.py candidate` on the free GitHub runners (Linux CPU, sm_80, sm_89, gfx942: the
-  targets that are measured), which is also the measurement build of that sha. No Mac compile round per
-  integration: the laptop builds Apple identical and CPU only, builds no GPU target, and costs an hour of the
-  laptop per round. The Mac compiles once, at the release, for the Apple wheel and the Apple column of the one
-  verification. Per integration the checks are: the GitHub build, the box's start-up smoke, the measurement.
-  No identity verify before the release's one verification.
+  targets that are measured), which is also the measurement build of that sha. The Mac's optimized compile
+  happens once, at the release, for the Apple wheel and the Apple column of the one verification. Per
+  integration the checks are: the local `-O0` compile check, the GitHub build, the box's start-up smoke, the
+  measurement. No identity verify before the release's one verification.
+- **Local `-O0` compile check before the GitHub build (Andrew, 2026-11-28).** Before starting the GitHub build,
+  the orchestrator compiles the integration branch on the laptop at `-O0` (through `tools/compile_slot.sh`) to
+  find compile errors fast, with no box and no runner, and fixes them first. This is the only use of `-O0`: the
+  image is a compile check only and is never imported, run, smoked, tested, timed or verified (an `-O0` image
+  returned an incorrect zero on 2026-10-29), and it never counts as the integration compile. It covers Apple and
+  CPU code only; GPU-target-only code is still first compiled by the GitHub build, which stays optimized and
+  covers every measured target. Laptop and orchestrator only; no lane does it.
 - Mac compiles (the release's Apple build) go through the slot semaphore: `bash tools/compile_slot.sh <command>`.
   The slot count and the laptop's one-compiler-worker rule live in that script and only there.
 - For a development repair, build the smallest affected groups (`tools/development_build.py`,
   `bindings/development_groups.json`) and reuse unchanged compiled groups whose source closure, compiler, flags,
   target and dependencies match (Andrew, 2026-10-29). Separately compiled groups are valid evidence for the paths
-  they actually execute. Keep standard optimized settings. Do not interrupt an active valid build. Do not start a new loader
+  they actually execute. Keep standard optimized settings (the local `-O0` compile check above is the only
+  exception). Do not interrupt an active valid build. Do not start a new loader
   or build scheme to make one repair's compile smaller. Test changed loading and linking boundaries at assembly.
 
 ### Boxes
@@ -523,10 +526,10 @@ with the old rule as the B arm, timed on neighboring shapes and one non-board da
   at its sha). The default path stays byte-identical. An arm recorded as promoted but still opt-in in the code becomes the
   default (bits change on every column together) and its switch goes. The 1,300 undecided defines of
   `docs/plans/EXPERIMENT_DELETIONS_2026-11-15.md` go under this rule.
-- **A paused programme's arms are not unmeasured (Andrew, 2026-11-15).** The four-week clock does not run for a
-  programme Andrew has paused: while Apple `fast` investment is stopped, its opt-in arms and its never-run experiment
-  cards stay in the code, opt-in and default off, to be run when he reopens it. Deleting on a calendar rule is for
-  arms that could have been run and were not; nothing is classed as waste because its programme is paused.
+- **A paused programme's arms are not unmeasured (Andrew, 2026-11-15; updated 2026-11-22).** The four-week clock does not run for a
+  programme Andrew has paused: its opt-in arms and never-run experiment cards stay in the code, opt-in and default
+  off, until reopened. Deleting on a calendar rule is for arms that could have been run and were not; nothing is
+  classed as waste because its programme is paused. `fast` is now active again.
 
 #### Deleting an experiment
 
@@ -618,8 +621,9 @@ them for you.
   short example. No status notes, internal file paths, dates, lane or run names, or all-caps asides. Engineering
   notes belong in `#` comments next to the code.
 - Public docs state the contract in one sentence, verbatim: "In `identical` mode, Mojolearn returns the same bits on Apple,
-  NVIDIA and AMD GPUs." Every `numeric_mode` doc that lists `'fast'` says Apple only. Docs never offer `fast` on
-  NVIDIA, AMD or the CPU.
+  NVIDIA and AMD GPUs." Describe `fast` availability from current supported implementations; do not carry forward
+  stale mode restrictions. Outreach does not need an added "within a release" qualifier (Andrew, 2026-11-22).
+  This wording preference does not change the engineering identity contract or promise cross-version bit compatibility.
 - Omit, never caveat. Something broken, unverified or unfinished is not documented: leave it out of docs-site and
   list it in `docs-site/api_exclude.txt` (name and reason). No "Known defect", "NOT IMPLEMENTED" or status notes;
   write `identical` and `fast` in lower case. Excluded names never appear in public docs, the README or the site.
