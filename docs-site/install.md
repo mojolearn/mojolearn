@@ -87,13 +87,16 @@ installed package against the reference bits recorded for this release; see
 (from-source)=
 ## From source
 
-A source build targets the GPU in the build machine unless `MOJOLEARN_GPU_ARCHS` says otherwise.
-Building needs the Mojo toolchain, which the repository's `pixi` environment provides:
+A source build compiles Mojolearn's core library for one column: the CPU, or one GPU target (`metal`, `sm_80`,
+`sm_89` or `gfx942`) in one numeric mode. Building needs the Mojo toolchain, which the repository's `pixi`
+environment provides:
 
 ```sh
 git clone https://github.com/mojolearn/mojolearn
 cd mojolearn
-pixi run probe        # reports the toolchain and the device it finds
+pixi run probe                                        # reports the toolchain and the device it finds
+pixi run capi-build                                   # the CPU library
+pixi run capi-build --target sm_89 --mode identical   # one GPU target and mode
 ```
 
 The repository's [CONTRIBUTING](https://github.com/mojolearn/mojolearn/blob/main/CONTRIBUTING.md) guide
