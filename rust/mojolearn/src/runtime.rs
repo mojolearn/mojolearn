@@ -2117,8 +2117,8 @@ macro_rules! estimator_type {
             /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
             /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
             /// estimator.
-            pub fn build(self) -> Result<$name> {
-                Ok($name { inner: Estimator::make_static($c, self.params)? })
+            pub fn build(self) -> $crate::runtime::Result<$name> {
+                Ok($name { inner: $crate::runtime::Estimator::make_static($c, self.params)? })
             }
         }
     };
@@ -2129,20 +2129,20 @@ macro_rules! estimator_type {
         /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
         #[derive(Debug)]
         pub struct $name {
-            inner: Estimator,
+            inner: $crate::runtime::Estimator,
         }
 
         $(#[$bdoc])*
         #[derive(Clone, Debug, Default)]
         #[must_use]
         pub struct $builder {
-            params: Params,
+            params: $crate::runtime::Params,
         }
 
         impl $builder {
             /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
             /// words).
-            pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+            pub fn set(mut self, name: &str, value: impl Into<$crate::runtime::Value>) -> Self {
                 self.params.set(name, value);
                 self
             }
@@ -2155,15 +2155,15 @@ macro_rules! estimator_type {
             }
 
             #[allow(dead_code)] // the target of estimator_members' clone_unfitted / restore_state and the loads
-            fn from_inner(inner: Estimator) -> Self {
+            fn from_inner(inner: $crate::runtime::Estimator) -> Self {
                 $name { inner }
             }
         }
 
-        impl From<&$name> for Value {
+        impl From<&$name> for $crate::runtime::Value {
             /// The estimator as a nested estimator value (its handle; the core clones its settings).
-            fn from(e: &$name) -> Value {
-                Value::from(&e.inner)
+            fn from(e: &$name) -> $crate::runtime::Value {
+                $crate::runtime::Value::from(&e.inner)
             }
         }
     };
@@ -2179,13 +2179,13 @@ pub(crate) use estimator_type;
 macro_rules! members {
     (@one ro $(#[$attr:meta])* $name:ident $([$($gen:tt)*])? ($($arg:ident: $aty:ty),*) -> $ret:ty = $call:ident($($e:expr),*)) => {
         $(#[$attr])*
-        pub fn $name $(<$($gen)*>)? (&self $(, $arg: $aty)*) -> Result<$ret> {
+        pub fn $name $(<$($gen)*>)? (&self $(, $arg: $aty)*) -> $crate::runtime::Result<$ret> {
             self.inner.$call($($e),*)
         }
     };
     (@one rw $(#[$attr:meta])* $name:ident $([$($gen:tt)*])? ($($arg:ident: $aty:ty),*) -> $ret:ty = $call:ident($($e:expr),*)) => {
         $(#[$attr])*
-        pub fn $name $(<$($gen)*>)? (&mut self $(, $arg: $aty)*) -> Result<$ret> {
+        pub fn $name $(<$($gen)*>)? (&mut self $(, $arg: $aty)*) -> $crate::runtime::Result<$ret> {
             self.inner.$call($($e),*)
         }
     };

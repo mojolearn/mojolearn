@@ -97,9 +97,9 @@ func (t ParamTable) kindOf(name string) (ParamKind, bool) {
 // constructor, ParamVector for a method keyword).
 func goKind(v any, numbers ParamKind) (ParamKind, bool) {
 	switch v.(type) {
-	case int, int64:
+	case int, int64, int32:
 		return ParamInt, true
-	case float64:
+	case float64, float32:
 		return ParamFloat, true
 	case bool:
 		return ParamBool, true
@@ -148,12 +148,18 @@ func (t ParamTable) valueOf(name string, v any, numbers ParamKind) (Value, error
 			return Int(int64(x)), nil
 		case int64:
 			return Int(x), nil
+		case int32:
+			return Int(int64(x)), nil
 		}
 	case ParamFloat:
 		switch x := v.(type) {
 		case float64:
 			return Float(x), nil
+		case float32:
+			return Float(float64(x)), nil
 		case int:
+			return Float(float64(x)), nil
+		case int64:
 			return Float(float64(x)), nil
 		}
 	case ParamBool:
@@ -292,11 +298,19 @@ func (m *Model) setParamTable(table ParamTable, params []Option) error {
 }
 
 // answerAs is a generated method's answer as its typed result R (the type the method's output form states), or the
-// error.
+// error. An answer of another type is refused in words (lane g1-size2 audit: it was an unchecked assertion, a panic);
+// no answer (nil) is R's zero value.
 func answerAs[R any](out Array, err error) (R, error) {
+	var zero R
 	if err != nil {
-		var zero R
 		return zero, err
 	}
-	return out.(R), nil
+	if out == nil {
+		return zero, nil
+	}
+	r, ok := out.(R)
+	if !ok {
+		return zero, newError("TypeError", fmt.Sprintf("mojolearn: the core answered a %T where %T was expected", out, zero))
+	}
+	return r, nil
 }
