@@ -205,7 +205,7 @@ def test_g12_w5_bgm_ranks_follow_the_types():
     assert attrs["weight_concentration_"]["container"] == "rows_tuple"
     assert "rows_tuple" in gen.CONTAINERS
     from adapter_templates import plan
-    assert "rows_tuple" in plan.CONTAINERS and "rows_tuple" not in plan.LANGUAGE_CONTAINERS
+    assert "rows_tuple" in plan.PYTHON_CONTAINERS and "rows_tuple" not in plan.CORE_CONTAINERS
     for name in ("covariances_", "precisions_cholesky_", "degrees_of_freedom_", "covariance_prior_",
                  "weight_concentration_"):
         del gen._PROBLEMS[:]

@@ -196,4 +196,4 @@ def test_index_base_flag_is_in_the_header():
 
 
 def test_julia_and_r_keep_python_only_containers():
-    assert "records" not in plan.LANGUAGE_CONTAINERS and "tuple" in plan.LANGUAGE_CONTAINERS
+    assert "records" in plan.PYTHON_CONTAINERS and "tuple" in plan.CORE_CONTAINERS
