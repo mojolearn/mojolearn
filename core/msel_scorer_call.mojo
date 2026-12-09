@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: Apache-2.0
+"""A SCORER CALLED ON A FITTED ESTIMATOR (lane verify-in-core U3, 2026-12-08): `scorer(estimator, X, y,
+sample_weight=None)` as the old package's `_Scorer.__call__` answered it (git 838ad63a2e,
+bindings/msel_scorer_native_door.mojo `msel_scorer_call` / `msel_scorer_object` / `_scorer_metric`), in the core,
+Python-free. The C library reaches it as the model-selection function `model_selection.scorer_call`
+(core/schema/functions/model_selection.json; core/msel_fn_entry.mojo operation MSEL_FN_SCORER_CALL).
+
+THE ORDER (the old door's):
+  1. the scorer: a make_scorer specification handle (core/msel_scorer_spec.mojo `msel_scorer_spec_of_handle`, its
+     refusal of a state that is no scorer) or a scorer name (`msel_named_scorer`, get_scorer's table and words),
+     resolved to its row and options ONCE (`msel_scorer_spec_resolve`: the ONE resolution the search's admission
+     reads; a keyword the core does not read is refused there in words naming the owed work, never different);
+  2. the response: the row's response method (predict, predict_proba or decision_function; a DUAL row the first of
+     ('decision_function', 'predict_proba') the estimator's class has, as `_scorer_response` read the plan's methods),
+     the class without it refused in scikit-learn's AttributeError words; then THE ESTIMATOR'S OWN PUBLIC CALL of that
+     method on X (core/member_host_door.mojo `member_host_call_result`: the call the C library's
+     mojolearn_member_call_named makes, its outputs sized and kept by the core), its first output the response;
+  3. the metric: core/msel_scorer_run.mojo `msel_scorer_value`, THE BODY every search scores with, over y (float32
+     words, as a search's target words) and the response as the estimator answered it, read the way the search reads a
+     non-classifier's side (classes 0: the labels coded by their sorted union per call, `_float_label_value`; a
+     probability or decision row over the estimator's own columns, `_float_proba_value`, which hands a binary side's
+     positive column), its sign applied by the row (`sign * score_func(y, response, **kwargs)`), the public metric's
+     float32 regression kernel on the default call (`MselScorer.kernel`, the image a search's candidate on this
+     column uses).
+
+NOT SERVED (refused in words, never different): an estimator whose response is TEXT labels (the label rows code
+numbers only); average=None (resolution refuses it: a per-label array is no scorer value of the search's form).
+The metric's warnings (the notices a search raises at PACK) have no channel on a function's answer: they are not
+reported here.
+
+CARE: once per call: one resolution (a table of 55 rows), the estimator's one call (its own kernels), the float32
+words of y, the weights and the response written across the host's workers, the metric's program. No state. A search
+pays nothing new: this file is called by the scorer function only. Bits: the metric is the search's body, so the
+same scorer on the same response answers the same bits as a search's side."""
+from core.member_abi import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION,
+    MEMBER_FAMILY_QUERY, MemberCall, MemberMatrix,
+)
+from core.member_state_table import member_state_find
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_run import schema_method_find
+from core.member_schema_types import SchemaValue
+from core.member_host_door import member_host_call_result
+from core.result_store import ResultArray
+from core.member_route_rows_meta import meta_route_entries
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.device_route import DEVICE_CPU
+from core.entry_table import EntryRef
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
+from metrics.host.r2_entry_host import metrics_r2_host_v1
+from metrics.r2_entry_device import metrics_r2_device_v1
+from core.msel_scorer_spec import (
+    MselScorerSpec, msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_resolve,
+    MSEL_SCORER_PARAM_UNSHOWN,
+)
+from core.msel_scorer_run import (
+    MselScorer, msel_scorer_code, msel_scorer_row, msel_scorer_value, msel_scorer_weighted, msel_scorer_cluster,
+    msel_scorer_positive, msel_scorer_ap, msel_scorer_float_proba, SCORER_POSITIVE_ABSENT,
+)
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
+comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
+
+#: The scorer function's words for a scoring it does not take (None: sklearn's scorer is an object; check_scoring's
+#: None, the estimator's own score, is the estimator's `score` method, not a scorer call).
+comptime _NO_SCORER = ("TypeError: scorer_call(): scoring is a scorer name (one of get_scorer_names()) or a make_scorer "
+    + "specification (a state handle of this library), got None")
+
+
+@always_inline
+def _word(src: Int, dtype: Int, i: Int) -> Float64:
+    """Element i of a vector of MEMBER dtype `dtype` as a float64 (exact for float32, int32, |int64| <= 2**53)."""
+    if dtype == MEMBER_F64:
+        return _F64P(unsafe_from_address=src)[i]
+    if dtype == MEMBER_I32:
+        return Float64(_I32P(unsafe_from_address=src)[i])
+    if dtype == MEMBER_I64:
+        return Float64(_I64P(unsafe_from_address=src)[i])
+    return Float64(_F32P(unsafe_from_address=src)[i])
+
+
+def _f32_words(src: Int, dtype: Int, count: Int) -> List[Float32]:
+    """`count` words of MEMBER dtype `dtype` at `src` as float32 (a float64 rounded as the metric doors' admission
+    rounds it), written across the host's workers (independent words)."""
+    var dst = List[Float32](length=max(count, 1), fill=Float32(0.0))
+    if count <= 0:
+        return dst^
+    var dst_at = Int(dst.unsafe_ptr())
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, max(tasks, 1))
+
+    def put(t: Int) {imm src, imm dtype, imm count, imm chunk, imm dst_at}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        var d = _F32P(unsafe_from_address=dst_at)
+        for i in range(lo, hi):
+            d[i] = Float32(_word(src, dtype, i))
+
+    host_parallelize(put, max(tasks, 1))
+    return dst^
+
+
+def _i32_words(src: Int, dtype: Int, count: Int) -> List[Int32]:
+    """`count` integer words (int32 or int64 ids) at `src` as int32, across the host's workers (as the search's
+    `_respond` narrows an int64 predict)."""
+    var dst = List[Int32](length=max(count, 1), fill=Int32(0))
+    if count <= 0:
+        return dst^
+    var dst_at = Int(dst.unsafe_ptr())
+    var tasks = host_predict_task_count_work(count, count)
+    var chunk = host_predict_chunk(count, max(tasks, 1))
+
+    def put(t: Int) {imm src, imm dtype, imm count, imm chunk, imm dst_at}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, count)
+        var d = _I32P(unsafe_from_address=dst_at)
+        if dtype == MEMBER_I64:
+            var s64 = _I64P(unsafe_from_address=src)
+            for i in range(lo, hi):
+                d[i] = Int32(s64[i])
+        else:
+            var s32 = _I32P(unsafe_from_address=src)
+            for i in range(lo, hi):
+                d[i] = s32[i]
+
+    host_parallelize(put, max(tasks, 1))
+    return dst^
+
+
+def _scorer_spec(scorer: Int, name: String) raises -> MselScorerSpec:
+    """The scorer given: a make_scorer specification handle, else a scorer name (get_scorer's table); None refused."""
+    if scorer != 0:
+        return msel_scorer_spec_of_handle(scorer)
+    if name.byte_length() > 0:
+        return msel_named_scorer(name)
+    raise Error(String(_NO_SCORER))
+
+
+def _method_name(op: Int) -> String:
+    """The public method of a scorer row's response."""
+    if op == MEMBER_OP_PREDICT_PROBA:
+        return String("predict_proba")
+    if op == MEMBER_OP_DECISION:
+        return String("decision_function")
+    return String("predict")
+
+
+def msel_scorer_call_run(scorer: Int, name: String, estimator: Int, x: Int, n: Int, d: Int, y: Int, y_cols: Int,
+                         weights: Int) raises -> Float64:
+    """`scorer(estimator, X, y, sample_weight)` (module note): the signed score. `scorer` a make_scorer handle (0: the
+    scorer `name`), `estimator` a fitted estimator's handle, X `n` x `d` float32 words at `x`, y `n` x `y_cols`
+    float32 words at `y` (y_cols 1: a 1-D y), `weights` n float32 sample weights (0: none). Every address is the
+    caller's, borrowed until return. Once per call."""
+    var spec = _scorer_spec(scorer, name)
+    var resolved = msel_scorer_spec_resolve(spec)
+    var entry = member_state_find(estimator)
+    if entry[].record.index < 0:
+        raise Error("TypeError: scorer_call(): estimator is a Mojolearn estimator made by name (a state handle of this "
+            + "library)")
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    # the row: a DUAL row's response the first of ('decision_function', 'predict_proba') the class has, unless the
+    # make_scorer named one (`MselScorerResolved.decision`), as the search's admission picks it
+    var has_decision = schema_method_find(e, String("decision_function")) >= 0
+    var wants = has_decision if resolved.decision < 0 else resolved.decision == 1
+    var code = msel_scorer_code(resolved.name, wants)
+    if code < 0:
+        code = msel_scorer_code(resolved.name, not wants)
+    if code < 0:
+        raise Error("NotImplementedError: mojolearn: make_scorer(" + spec.metric + ") has no native scorer row")
+    var probe = msel_scorer_row(code)
+    # the words a refusal prints: a given alpha / power (`param_text`), pos_label 1 of a label row read over numbers
+    var label_words = List[String]()
+    var opts = resolved.opts
+    if opts.param_word == MSEL_SCORER_PARAM_UNSHOWN:
+        opts.param_word = len(label_words)
+        label_words.append(resolved.param_text.copy())
+    var positive = -1
+    var float_proba = msel_scorer_float_proba(probe)
+    if (float_proba and msel_scorer_ap(probe)) or (not float_proba and msel_scorer_positive(probe)):
+        # the search's `_float_one` (core/meta_admit_search.mojo): pos_label 1 as `param`, its word '1', the side
+        # finding its code among the labels (SCORER_POSITIVE_ABSENT)
+        opts.param = 1.0
+        opts.param_word = len(label_words)
+        label_words.append(String("1"))
+        positive = SCORER_POSITIVE_ABSENT
+    var row = msel_scorer_row(code, opts, 0)
+    # the response method, refused in scikit-learn's words when the class has none
+    var method_name = _method_name(row.op)
+    var m = schema_method_find(e, method_name)
+    if m < 0:
+        raise Error("AttributeError: " + e.name + " has none of the following attributes: " + method_name + ".")
+    if weights != 0:
+        if not msel_scorer_weighted(row):
+            raise Error("TypeError: " + spec.metric + "() got an unexpected keyword argument 'sample_weight'")
+        row.w_n = n
+        row.w_at = weights
+    if y_cols > 1:
+        row.outs = y_cols  # a 2-D y: a regression row's outputs, a label row's refusal (`_multi_output_refusal`)
+    # the public float32 kernel of the default regression call: the image a search's candidate of this estimator's
+    # route reads (core/meta_admit_search.mojo `_renew_with`: the CPU image for a host route, else the column's device)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        row.kernel = EntryRef(metrics_r2_host_v1, 0)
+    else:
+        if entry[].plan.route.device == DEVICE_CPU:
+            row.kernel = EntryRef(metrics_r2_host_v1, 0)
+        else:
+            row.kernel = EntryRef(metrics_r2_device_v1, 0)
+    row.kernel_ok = True
+    # THE ESTIMATOR'S OWN CALL (member_host_call_result: the C library's named call, outputs kept by the core)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(x, n, d, MEMBER_F32)
+    call.flags = 0
+    if e.methods[m].query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = e.methods[m].query
+    var kept = List[ResultArray]()
+    var no_keys = List[String]()
+    var no_values = List[SchemaValue]()
+    member_host_call_result(entry[].plan, entry[].record, e.methods[m].op, call, no_keys, no_values, kept)
+    if len(kept) == 0:
+        raise Error("RuntimeError: mojolearn core: " + e.name + "." + method_name + " answered no output to score")
+    ref answer = kept[0]
+    if answer.rows != n:
+        raise Error("ValueError: Found input variables with inconsistent numbers of samples: [" + String(n) + ", "
+            + String(answer.rows) + "]")
+    var cols = max(answer.cols, 1)
+    var count = n * cols
+    var src = Int(answer.data.unsafe_ptr())
+    var floats = List[Float32]()
+    var ids = List[Int32]()
+    var response = 0
+    if answer.dtype == MEMBER_I32 or answer.dtype == MEMBER_I64:
+        # integer labels or cluster ids: read as numbers by every row (`MselScorer.ids`), as a search reads them
+        ids = _i32_words(src, answer.dtype, count)
+        row.ids = True
+        response = Int(ids.unsafe_ptr())
+    elif answer.dtype == MEMBER_F32 or answer.dtype == MEMBER_F64:
+        if msel_scorer_cluster(row):
+            row.fpred = 1 if answer.dtype == MEMBER_F32 else 2  # the cluster metrics' refusal of float labels
+        floats = _f32_words(src, answer.dtype, count)
+        response = Int(floats.unsafe_ptr())
+    else:
+        raise Error("NotImplementedError: mojolearn core C API: scorer_call scores numeric responses; " + e.name + "."
+            + method_name + " answered labels that are no numbers (score them with the metric on the decoded labels)")
+    var entries = meta_route_entries()
+    var notices = List[Float64]()
+    var value = msel_scorer_value(entries.metric, entries.cluster, label_words, row, y, response, n, 0, cols, positive,
+                                  notices)
+    _ = len(floats)  # read by the metric's program through its address
+    _ = len(ids)
+    _ = len(kept)  # the response's bytes were read through their address
+    return value

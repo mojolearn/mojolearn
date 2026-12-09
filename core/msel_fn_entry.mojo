@@ -29,6 +29,9 @@ called here, never copied).
                                the canonical JSON of bindings/msel_json_unpack.mojo `_text` and its sha256), the folds
                                of `msel_fold_source`: the default folds (op 0's body) for cv None / int, a splitter
                                handle's split (core/split_member.mojo `split_spec_of_handle` + `msel_spec_sides`).
+  MSEL_FN_SCORER_CALL (6)      scorer_call (lane verify-in-core U3): `scorer(estimator, X, y, sample_weight=None)` of
+                               the old `_Scorer.__call__` (git 838ad63a2e bindings/msel_scorer_native_door.mojo
+                               `msel_scorer_call`): core/msel_scorer_call.mojo `msel_scorer_call_run`.
 
 THE REQUEST (all words borrowed until return; the generic call keeps the buffers). addresses (MSEL_FN_ADDRESSES),
 ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per operation:
@@ -57,6 +60,10 @@ ints (MSEL_FN_INTS: Int64 words), floats (MSEL_FN_FLOATS: binary64 words), per o
                        then fold_sizes' element count)
                        q: 0 n, 1 X's columns, 2 X's dtype, 3 y's dtype, 4 groups' dtype, 5 the estimator handle (0:
                        None), 6 cv (as check_cv's), 7 fold_sizes' capacity
+  6 scorer_call        a: 0 X (float32, cast by the call), 1 y (float32), 2 sample_weight (float32; 0: none), 3 score
+                       (one float64 out), 4 the scoring name's UTF-8 bytes (0: not a name)
+                       q: 0 n, 1 X's columns, 5 the scoring handle (0: not a handle), 6 the estimator handle, 7 y's
+                       columns (0 or 1: a 1-D y), 8 the name's byte count, 9 y's rank
 THE RESULT WORD: check_cv / get_scorer the state handle; split_descriptor n_folds; 0 otherwise.
 
 CARE: once per call: the door's label encode (parallel), one plan and its fill (the split route's), the gathers and
@@ -107,6 +114,7 @@ from core.split_member import (
 from core.msel_scorer_spec import (
     msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_values, msel_scorer_names,
 )
+from core.msel_scorer_call import msel_scorer_call_run  # lane verify-in-core U3: operation 6
 
 comptime MSEL_FN_ABI = "mojolearn.msel.functions.v1"
 comptime MSEL_FN_DEFAULT_FOLDS = 0
@@ -115,12 +123,13 @@ comptime MSEL_FN_CHECK_CV = 2
 comptime MSEL_FN_GET_SCORER = 3
 comptime MSEL_FN_SCORER_NAMES = 4
 comptime MSEL_FN_SPLIT_DESCRIPTOR = 5
-comptime MSEL_FN_OPERATION_COUNT = 6
+comptime MSEL_FN_SCORER_CALL = 6  # lane verify-in-core U3: a scorer called on a fitted estimator
+comptime MSEL_FN_OPERATION_COUNT = 7
 comptime MSEL_FN_ADDRESSES = 13
 comptime MSEL_FN_INTS = 12
 comptime MSEL_FN_FLOATS = 6
 #: The operation list a later tool reads (code, public name, the float words' parameter).
-comptime MSEL_FN_OPERATIONS = "0 default_folds -;1 train_test_split -;2 check_cv -;3 get_scorer -;4 get_scorer_names -;5 split_descriptor -"
+comptime MSEL_FN_OPERATIONS = "0 default_folds -;1 train_test_split -;2 check_cv -;3 get_scorer -;4 get_scorer_names -;5 split_descriptor -;6 scorer_call -"
 #: A cv word at or above this is a state handle ((generation << 32) | (slot + 1), core/member_state_table.mojo:11);
 #: an int cv is below 2**31 (core/schema/functions/model_selection.json refuses a larger one in words).
 comptime MSEL_FN_HANDLE_FLOOR = 4294967296
@@ -768,6 +777,17 @@ def _split_descriptor_op(a: _IntP, q: _IntP) raises -> Int:
     return len(folds.test)
 
 
+# ---------------------------------------------------------------- 6 scorer_call
+
+
+def _scorer_call_op(a: _IntP, q: _IntP) raises:
+    """`scorer_call(scoring, estimator, X, y, sample_weight=None)` (module note): the signed score into a[3]."""
+    var name = _lent_text(a[4], q[8]) if q[5] == 0 else String("")
+    var y_cols = q[7] if q[9] >= 2 else 1
+    _F64P(unsafe_from_address=a[3])[0] = msel_scorer_call_run(q[5], name, q[6], a[0], q[0], q[1], a[1], max(y_cols, 1),
+                                                              a[2])
+
+
 # ---------------------------------------------------------------- the entry
 
 
@@ -793,6 +813,8 @@ def msel_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             word = _get_scorer_op(a, q)
         elif operation == MSEL_FN_SCORER_NAMES:
             _scorer_names_run(a, q)
+        elif operation == MSEL_FN_SCORER_CALL:
+            _scorer_call_op(a, q)
         else:
             word = _split_descriptor_op(a, q)
         _IntP(unsafe_from_address=result)[] = word

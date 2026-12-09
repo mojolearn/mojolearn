@@ -35,6 +35,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
 )
 from core.member_schema_text import schema_repr_text
+from core.member_schema_text import schema_float_repr  # lane verify-in-core U3: an alpha / power's printed words
 from core.msel_scorer_run import MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_metric_name
 
 #: The SPLIT family kind of the make_scorer SPEC estimator (core/schema/scorer.json "fixed" word 0; the SPLIT member
@@ -71,6 +72,14 @@ struct MselScorerSpec(Copyable, Movable):
         self.unknown = False
 
 
+#: Lane verify-in-core U3 (2026-12-08): `MselScorerOptions.param_word` of a make_scorer's alpha / power as resolved
+#: here. The value is the scorer's own; the WORDS a refusal of it prints (`MselScorerResolved.param_text`) are the
+#: caller's to place among its label words (core/msel_scorer_call.mojo places them; a search that does not leaves
+#: this index, past every label word, so its refusal prints no value: core/msel_scorer_run.mojo reads a param word
+#: only below the label words' count).
+comptime MSEL_SCORER_PARAM_UNSHOWN = 1 << 30
+
+
 struct MselScorerResolved(Movable):
     """A spec resolved for a search: the row name `msel_scorer_code` finds and the options its word group carries.
     `decision` (audit p3-f8): for a DUAL row ('roc_auc', 'average_precision', 'top_k_accuracy' and roc_auc's
@@ -78,15 +87,19 @@ struct MselScorerResolved(Movable):
     first), 0 predict_proba, 1 decision_function. The Python admission reads a single response within the row's tuple
     over that response (`_response_within`, bindings/member_ensemble_boundary_door.mojo:3245-3256, :3773); the lane's
     resolution let the class pick, so make_scorer(roc_auc_score, response_method='predict_proba') on a class with
-    decision_function scored decision values (a silent difference)."""
+    decision_function scored decision values (a silent difference).
+    `param_text` (lane verify-in-core U3): the repr of a given alpha / power ("" none), the words a refusal of that
+    value prints (`opts.param_word` is MSEL_SCORER_PARAM_UNSHOWN until a caller places them)."""
     var name: String
     var opts: MselScorerOptions
     var decision: Int
+    var param_text: String
 
     def __init__(out self):
         self.name = String("")
         self.opts = MselScorerOptions()
         self.decision = -1
+        self.param_text = String("")
 
 
 # ---------------------------------------------------------------- the named table
@@ -356,6 +369,8 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
     var multi = String("")
     var normalize = -1
     var beta = -1.0
+    var has_alpha = False  # lane verify-in-core U3: alpha / power given (checked against the metric below)
+    var has_power = False
     for i in range(len(spec.keys)):  # small-loop(the spec's keywords, once per admission)
         ref key = spec.keys[i]
         ref v = spec.values[i]
@@ -390,6 +405,23 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
         elif key == "numeric_mode":
             if v.kind != SCHEMA_VALUE_NONE:
                 raise _owed(spec, "numeric_mode=<a mode>")
+        elif key == "alpha" or key == "power":
+            # lane verify-in-core U3 (2026-12-08): the regression metrics' alpha (mean_pinball_loss, d2_pinball_score)
+            # and power (mean_tweedie_deviance, d2_tweedie_score), the rows' `param` (core/msel_scorer_run.mojo
+            # `msel_scorer_row`: REG_PINBALL / REG_D2_PINBALL / REG_TWEEDIE / REG_D2_TWEEDIE take it; the metric's own
+            # program checks its range in the metric's words). Was refused here as owed, so make_scorer(
+            # mean_pinball_loss, alpha=0.3) reached neither a search nor a scorer call.
+            if v.kind == SCHEMA_VALUE_NONE:
+                continue  # None: the metric's default
+            if v.kind != SCHEMA_VALUE_FLOAT and v.kind != SCHEMA_VALUE_INT:
+                raise _owed(spec, key + "=<a value that is no number>")
+            if key == "alpha":
+                has_alpha = True
+            else:
+                has_power = True
+            out.opts.param = v.number
+            out.opts.param_word = MSEL_SCORER_PARAM_UNSHOWN
+            out.param_text = schema_float_repr(v.number) if v.kind == SCHEMA_VALUE_FLOAT else String(v.integer)
         else:
             raise _owed(spec, key + "=...")
     var m = spec.metric.copy()
@@ -482,6 +514,11 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
     if out.opts.zd >= 0 and not (m == "precision_score" or m == "recall_score" or m == "f1_score"
                                  or m == "jaccard_score" or m == "fbeta_score"):
         raise _owed(spec, "zero_division=...")
+    # lane verify-in-core U3: alpha and power belong to the metrics that take them (one of each at most)
+    if has_alpha and (has_power or (m != "mean_pinball_loss" and m != "d2_pinball_score")):
+        raise _owed(spec, "alpha=...")
+    if has_power and m != "mean_tweedie_deviance" and m != "d2_tweedie_score":
+        raise _owed(spec, "power=...")
     var code = msel_scorer_code(name, True)
     if code < 0:
         code = msel_scorer_code(name, False)
