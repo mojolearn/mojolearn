@@ -353,6 +353,18 @@ def _derived(mut keys: List[String], mut values: List[SchemaValue], name: String
 comptime _RAGGED_CHUNK = 256  # items per task of the join (a few KB to MB of text each block)
 
 
+def member_call_ragged_empty(item_dtype: Int, mut call: MemberCall, mut held_x: List[UInt8], mut held_y: List[Int64]):
+    """THE EMPTY RAGGED X (lane thin5-core, D4; thin4-core's open doubt): a ragged method called with NO X and no array
+    list (the language's empty item list: no entry to send) is the X of ZERO items, as it was before thin3-core (the
+    old adapter's join of no items): call.x the 1 x 0 X in the item dtype, call.y the 0 x 1 int64 lengths. The member
+    decides whether zero items are acceptable, in its own words. `held_x` / `held_y` back the two views (one word each,
+    so the views are given); the caller names them again after the member call. Once per such call."""
+    held_x = List[UInt8](length=8, fill=UInt8(0))
+    held_y = List[Int64](length=1, fill=Int64(0))
+    call.x = MemberMatrix(Int(held_x.unsafe_ptr()), 1, 0, item_dtype)
+    call.y = MemberMatrix(Int(held_y.unsafe_ptr()), 0, 1, MEMBER_I64)
+
+
 def member_call_ragged(estimator: String, item_dtype: Int, n: Int, keys: Int, arrays: Int, ranks: Int, shapes: Int,
                        dtypes: Int, mut call: MemberCall, mut held_x: List[UInt8], mut held_y: List[Int64]) raises -> Bool:
     """THE RAGGED X (above): when `item_dtype` is a ragged method's (MEMBER_U8 / MEMBER_I64) and the call gives an

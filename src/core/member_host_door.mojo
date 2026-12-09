@@ -115,6 +115,7 @@ from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
 from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
 from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
+from core.member_container_result import member_result_container  # lane thin5-core (D3): a method output's container
 from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
 from core.member_result import member_result_pairs  # lane thin2-core: THE PAIRS FORM (a window method's "pairs")
 from core.member_result import member_result_list_into  # lane thin2-core: the list form into the caller's dsts
@@ -307,7 +308,8 @@ def member_host_record(plan: MemberPlan, state: Int) raises -> MemberSchemaRecor
     return record^
 
 
-def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) raises -> MemberMatrix:
+def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32],
+                     targets: Bool = False) raises -> MemberMatrix:
     """A caller's view as the members take it (dense row-major float32). A float32 row-major view (and a
     column-major one of one row or one column: the same layout) is returned as it is: no copy, as before. A float64
     view (and, with `ints`, an int32 / int64 one), or a column-major one, is cast ONCE into `held` (sized here,
@@ -343,13 +345,16 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
     elif ints and dtype == MEMBER_I64:
         item = 8
         kind = CAST_KIND_SIGNED
-    elif ints and dtype == MEMBER_BOOL:
+    elif ints and targets and dtype == MEMBER_BOOL:
         # lane thin4-core (thin4-g2 check 1: MATLAB sends a logical y as MOJOLEARN_DTYPE_BOOL to every estimator): a
         # regressor's BOOL targets cast once to float32 0.0 / 1.0, as MATLAB's double y was (a classifier's BOOL labels
-        # are widened by the label encoder before, `_widen_labels`). One compare more, only for a dtype passed through
+        # are widened by the label encoder before, `_widen_labels`). One compare more, only for a dtype passed through.
+        # lane thin5-core (D2 g): TARGETS only (`targets`, the fit's y cast): a BOOL X still passes through as given,
+        # as before thin4-core (k-NN / GP Tanimoto and Jaccard read boolean fingerprint rows as their bytes,
+        # cluster/neighbors_member.mojo `_fp_word_bytes`, gaussian_process/gp_member.mojo `_fp_word_item`)
         item = 1
         kind = CAST_KIND_BOOL
-    elif ints and dtype == MEMBER_BOOL32:
+    elif ints and targets and dtype == MEMBER_BOOL32:
         # lane thin4-core (D2): R's 4-byte logical targets (0 / 1 int32 words) cast to float32 as int32 is
         item = 4
         kind = CAST_KIND_SIGNED
@@ -1451,7 +1456,7 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             # lane core-labels-out (NOT_IN_CORE row 4): a y with classes 0 is TARGETS (class codes always come with
             # their count), so an integer y is cast here once with the float ones; every adapter copied it to float64
             # itself (python_capi `_target_in`). Codes with their count (classes > 0) pass as they are
-            call.y = member_host_cast(call.y, call.classes == 0, y_held)
+            call.y = member_host_cast(call.y, call.classes == 0, y_held, True)  # (thin5-core D2 g: targets)
         else:
             call.y = member_host_as_given(call.y, yg_held)
     # the kind-exact mask and the public class (the schema estimator a state was made from, spec C30, else the
@@ -2575,6 +2580,18 @@ def member_host_admit_call(plan: MemberPlan, record: MemberSchemaRecord, operati
         # out (Python's state_dict omits the absent tensors). One compare for every other admit method
         _drop_absent(e.methods[m], result)
     _method_text_forms(e.methods[m], result)  # lane thin2-core (row 32): one compare for a method without one
+    _method_container(e.methods[m], result)  # lane thin5-core (D3): one compare for a method without one
+
+
+def _method_container(method: SchemaMethod, mut result: List[ResultArray]) raises:
+    """A method output's container (lane thin5-core, D3; was python_capi `_contain` over Session.shape /
+    learning_rates): output `container_output` answered as its tuple / list of typed items by the core
+    (core/member_container_result.mojo `member_result_container`), for every adapter. One compare for a method
+    without one."""
+    if method.container_output < 0 or method.container_output >= len(method.out_names):
+        return
+    member_result_container(result, method.out_names[method.container_output], method.container_form,
+                            method.container_types, method.container_rows)
 
 
 def _method_text_forms(method: SchemaMethod, mut result: List[ResultArray]) raises:
@@ -2773,6 +2790,7 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
         # lane thin4-core (D1 f; was python_capi `_shaped`'s key): the answer as the pair (first, {name: value}), the
         # core's nesting (Generator.dropout's (y, key)). One length test for every other RESULT
         member_result_pair_dict(result, method.pair_first, method.pair_dict)
+    _method_container(method, result)  # lane thin5-core (D3): one compare for a method without one
 
 
 def member_host_list_attribute(record: MemberSchemaRecord, operation: Int, query: Int) -> Int:
@@ -4359,6 +4377,12 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # for every other state
             record.forms_ops.append(method.op)
             record.forms_queries.append(q)
+        if method.ragged_x != 0 and method.op != MEMBER_OP_FIT:
+            # lane thin5-core (D4): a ragged method, so a call of it given no X and no array list is the EMPTY item
+            # list (capi `_call_named_body`), with no method scan per call
+            record.ragged_ops.append(method.op)
+            record.ragged_queries.append(q)
+            record.ragged_dtypes.append(method.ragged_x)
         if (method.role == SCHEMA_ROLE_CLASS_CODES or method.shape_form != 0 or method.list_attribute >= 0) and (
                 record.present_word(method.op, q) < 0):
             # lane audit-move-a (audit-move-c item 5): the presented form of this method's output (role class codes,

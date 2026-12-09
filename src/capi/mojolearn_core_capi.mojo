@@ -204,7 +204,7 @@ from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
     CAPI_VALUE_TENSORS, CAPI_FUNCTION_SIZE_WORDS, CAPI_MEMBER_RANK_MAX, CAPI_VALUE_INTEGERS, CAPI_VALUE_TEXTS,
     CAPI_SIZE_FIT_OUTPUT, CAPI_VALUE_DATETIMES, CAPI_VALUE_CALLABLE, CAPI_VALUE_LENT, CAPI_DTYPE_NONE,
-    CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0,
+    CAPI_VALUE_BYTES, CAPI_ADMIT_RANK_MAX, CAPI_MEMBER_RANK_OUT0, CAPI_X_FORM_WORDS,
 )
 # interface version 13 (lane wire-core; docs/plans/WIRE_WAVE1_CONTRACT.md A3): the array block, admit methods, state
 # outputs, the fit's keyword arrays
@@ -293,6 +293,7 @@ from core.member_call_forms import member_call_flag_choice, member_call_alias, m
 from core.member_call_forms import member_call_exog  # lane runtime-decisions (was python_capi `_exog_rows`)
 from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
 from core.member_call_forms import member_call_ragged  # lane thin3-core (row 31; was every adapter's ragged join)
+from core.member_call_forms import member_call_ragged_empty  # lane thin5-core (D4): the empty item list
 
 #: the reserved keyword of the caller's column names (lane core-admission W-ADM8, NOT_IN_CORE row 32; no schema param)
 comptime _FEATURE_NAMES_KEYWORD = "feature_names_in"
@@ -1912,6 +1913,13 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 return _arguments("mojolearn_member_call_named: n_arrays is " + String(n_arrays) + ": "
                     + entry[].record.name + "'s method of operation " + String(op) + " takes no array block (a fit "
                     + "takes its keyword arrays with operation FIT); pass X, y and the weights")
+        elif n_arrays == 0 and len(entry[].record.ragged_ops) > 0 and not call.x.given() and not call.y.given():
+            # lane thin5-core (D4): a ragged method given no X and no array list is the EMPTY item list (the X of zero
+            # items, as before thin3-core); the member decides about zero items in its words. One length test for
+            # every state without a ragged method
+            var empty_form = entry[].record.ragged_dtype(op, method_query)
+            if empty_form != 0:
+                member_call_ragged_empty(empty_form, call, ragged_x_held, ragged_y_held)
         if admit:
             # an admit method's outputs: the caller's dst block as given (rank 0 .. 8); the member writes them
             call.dsts = dsts
@@ -2202,8 +2210,8 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
 
 #: lane thin3-core: capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR, the `features` word of a sizing call for a RANK-1 X
 comptime _CAPI_FEATURES_VECTOR = -1
-#: lane thin4-core: capi/mojolearn_core.h MOJOLEARN_X_FORM_WORDS, the form of `mojolearn_member_output_form_x`
-comptime _CAPI_OUTPUT_FORM_X_WORDS = 17
+# (lane thin5-core: `_CAPI_OUTPUT_FORM_X_WORDS` moved to capi/capi_abi.mojo as CAPI_X_FORM_WORDS, the header's
+# MOJOLEARN_X_FORM_WORDS mirror, so the header check ties the two)
 
 
 @export
@@ -2218,6 +2226,7 @@ def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int,
     vector X, X's own shape for an elementwise x_lead_rows / x_any_rank answer, else word 3), words 9 .. 16 its extents.
     The caller allocates its dst at words 8 .. 16 (the same C-order bytes as rows x cols): no adapter reshapes an answer
     or an X. Once per sizing call (a few descriptor words read)."""
+    comptime assert CAPI_X_FORM_WORDS == 9 + 8, "form_x: words 0 .. 7, the rank at 8, eight extents at 9 .. 16"
     if form == 0 or x == 0:
         return _arguments("mojolearn_member_output_form_x: form and x must not be NULL")
     if (x_dtype & ADMIT_LAYOUT_STRIDED) == 0:

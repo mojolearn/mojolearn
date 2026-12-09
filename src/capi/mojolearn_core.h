@@ -1733,7 +1733,11 @@ int64_t mojolearn_estimator_method_for(int64_t state, int64_t method, int64_t n,
  * distinct, a later call's X matched BY NAME and reordered, R's words; lane wire6) is kept by a fit with its
  * convention, saved in the state blob; a FIT's given y is routed as
  * MOJOLEARN_CLASSES_GIVEN; a fit output of class codes on TEXT labels (fit_predict) with n_dst 0 and result answers the
- * labels themselves; x / y / weights may be strided descriptors (MOJOLEARN_LAYOUT_STRIDED). */
+ * labels themselves; x / y / weights may be strided descriptors (MOJOLEARN_LAYOUT_STRIDED).
+ * A RAGGED method (its X a list of items: texts / byte strings, id sequences) takes its items as the array block, one
+ * entry named "X" per item (the core joins them; y their lengths is the core's). An EMPTY item list is sent as no X
+ * and n_arrays 0: the core takes it as the X of zero items (lane thin5-core) and the method answers or refuses zero
+ * items in its own words. */
 int64_t mojolearn_member_call_named(int64_t family, int64_t state, int64_t op,
                                     const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
                                     const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,
@@ -1981,6 +1985,14 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  *   - THE ARRAY LIST: an array the function takes as a list of arrays (train_test_split's *arrays, bootstrap's, the
  *     low-bit tensors) is given by repeating its key once per item, in order; each item is admitted as any array (its
  *     own rank, shape and dtype). Its per-item outputs are RESULT fields "<list>_<output>_<i>".
+ *   - A DICT OF ARRAYS (lane thin5-core; bayes.rhat / ess / mcse / summary's data): an array the function's schema
+ *     marks "python_dict_data" may be given as named items "<array>.<key>" (one per key, in the dict's order): ONE CALL
+ *     PER KEY made by the core, the keys selected by the names param (var_names: a name or a list of names, in its order;
+ *     none every key), a name not given refused in words. The answer is the RESULT only (no dst; every output rank -1):
+ *     field "<key>" for a function of one output, "<key>.<output>" otherwise.
+ *   - FOLDED TAIL: a "[a,b] or [a,b,c]" array marked fold_tail (the bayes draws) takes any rank 2 .. 8, its axes past
+ *     the second folded into c; its "tail_of" outputs are answered in those axes' shape (rank 0, one value, for a rank-2
+ *     array): mojolearn_function_outputs gives that rank and extents.
  *   - ENTRY-MADE RESULTS: a function whose outputs only its entry can shape (linalg's, astro's, the survival tables)
  *     answers every output in the RESULT (*result; mojolearn_function_outputs answers rank -1 for it: read the rank
  *     and extents from the RESULT with mojolearn_result_shape).

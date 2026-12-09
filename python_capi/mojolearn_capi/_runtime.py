@@ -3215,38 +3215,10 @@ def _torch_answer(value, tensors, torch=None):
     return one(value)
 
 
-def _per_key(fn, data, var_names, path, others):
-    """Lane wiring-core (parity-main G05 W2): a dict of arrays is one call of `fn` per key, var_names choosing the keys
-    in their order (None: every key), answered as a dict; a name not in the dict refused in origin/main's words.
-    Selection only."""
-    names = list(data) if var_names is None else ([var_names] if isinstance(var_names, str) else list(var_names))
-    for k in names:
-        if k not in data:
-            raise ValueError("%s: var_names names %s, which is not in the data" % (path, k))
-    return {k: fn(data[k], **others) for k in names}
-
-
-def _chains(data):
-    """Lane wiring-core (G05 W2): a (chain, draw) array as (chain, draw, 1) and a (chain, draw, *shape) one as (chain,
-    draw, prod(shape)) (views), with the shape the answer takes back; any other value as given (shape None)."""
-    if _np is None or data is None or isinstance(data, dict):
-        return data, None
-    a = _np.asarray(data)
-    if a.ndim == 2:
-        return a.reshape(a.shape[0], a.shape[1], 1), ()
-    if a.ndim > 3:
-        return a.reshape(a.shape[0], a.shape[1], -1), tuple(a.shape[2:])
-    return data, None
-
-
-def _unchain(value, shape):
-    """The answer of `_chains`' data back in Python's shape: a float for a (chain, draw) array, `shape` for a
-    (chain, draw, *shape) one; as read otherwise. Layout only."""
-    if shape is None or value is None or not hasattr(value, "reshape"):
-        return value
-    if shape == ():
-        return value.reshape(-1)[0].item()
-    return value.reshape(shape)
+# (Deleted, lane thin5-core D3: `_per_key`, `_chains`, `_unchain`, the bayes diagnostics' dict of arrays and (chain,
+# draw, *shape) layout. The core loops the dict's keys (core/function_call.mojo `_per_key_call`, var_names its
+# selection, origin/main's refusal words), folds the parameter axes ("fold_tail") and answers in their shape
+# ("tail_of": a number for a (chain, draw) array). `_function_call` sends a dict as named items ("per_key").)
 
 
 def _number_or(v, dflt):
@@ -5644,6 +5616,7 @@ class _Estimator:
                     notes = _result_warnings(result.value)
                     present = set(_result_names(result.value))
                     declared = {s[0] for s in specs}
+                    tree = None
                     for k, s in enumerate(specs):
                         name, kind = s[0], s[1]
                         if s[4]:
@@ -5656,6 +5629,15 @@ class _Estimator:
                                             if n not in declared or n == name}
                         elif kind in ("data", "tensors", "state") and name in present:
                             fields[name] = _result_field(result.value, name)
+                        elif kind == "data":
+                            # glue (lane thin5-core, D3; was the template's `_contain` wrap): an output the core answers
+                            # nested (a container: Session.shape's tuple, learning_rates' list), read by the one nested
+                            # reader, once, only when a declared field is not a plain one (no cost for any other call)
+                            if tree is None:
+                                read = _result_form(result.value)
+                                tree = _nest_flat(_result_fields(result.value, read)) if read[2] else {}
+                            if isinstance(tree, dict) and name in tree:
+                                fields[name] = tree[name]
             finally:
                 if result.value:
                     _result_free(result.value)
@@ -6709,6 +6691,7 @@ def _function_call(f, arrays, values, outs=()):
             _pack_value(named, key.encode("utf-8"), v, f.types.get(key, ""),
                         "json_text" if key in f.json_text else None)
     akeys, ins, ranks, shapes = [], [], [], []
+    per_key = False
     from_result = f.fn_forms.get("from_result") or {}
     for key, a in arrays:
         if a is None:
@@ -6720,7 +6703,15 @@ def _function_call(f, arrays, values, outs=()):
             a = a[fr] if isinstance(a, dict) else getattr(a, fr)
         accept = f.accept.get(key, _CORE_REALS)
         form = f.lists.get(key)
-        if form is None:
+        if form == "per_key":
+            # glue (lane thin5-core, D3; was `_per_key`): a dict of arrays goes as its named items "<array>.<key>"; the
+            # core makes one call per key (var_names its selection) and answers {key: answer} in one RESULT
+            if isinstance(a, dict):
+                per_key = True
+                items = tuple(("%s.%s" % (key, name), item) for name, item in a.items())
+            else:
+                items = ((key, a),)
+        elif form is None:
             items = ((key, a),)
         elif form == "named":
             # an ARRAY LIST of named items: {name: array}, each keyed "<list>.<name>" (ABI 11, audit-p3-f6a N6')
@@ -6790,7 +6781,8 @@ def _function_call(f, arrays, values, outs=()):
                 d_dtypes[k] = code
                 d_shapes[k] = ctypes.addressof(shape_arr)
             elif f.out_kinds[k] == OUTPUT_KIND_ARRAY and f.plain[k] and s_dtypes[k] in _DST_CODES \
-                    and all(e >= 0 for e in ext):
+                    and rank >= 0 and all(e >= 0 for e in ext):
+                # (lane thin5-core: rank -1, known after the call, e.g. a dict of arrays' per-key answers, has no dst)
                 # ABI 11: a complex / U8 / U32 / I8 / BF16 output too, in its own dtype (BF16 as its raw words)
                 code = s_dtypes[k]  # (lane thin2-core: a followed dtype is the core's, mojolearn_function_output_dtypes)
                 out, addr = _empty(code, ext if rank else (1,))
@@ -6812,8 +6804,22 @@ def _function_call(f, arrays, values, outs=()):
             if result.value:
                 # ABI 11: the function's warnings ride on its RESULT (mojolearn_result_notice); read before the free
                 notes = _result_warnings(result.value)
+            if per_key:
+                # glue (lane thin5-core, D3): the core's one field per key ("<key>", or "<key>.<output>" for several
+                # outputs), in the core's key order, read as {key: answer}
+                fields = {name: _result_field(result.value, name) for name in _result_names(result.value)} \
+                    if result.value else {}
+                if len(f.out_names) == 1 and not f.result_object:
+                    keyed = fields
+                else:
+                    keyed = {}
+                    for name, v in fields.items():  # driver-loop: over the RESULT's fields (once per call)
+                        head, _, out = name.rpartition(".")
+                        keyed.setdefault(head, {})[out] = v
+                    if f.result_type is not None:
+                        keyed = {k: f.result_type(*[part.get(n) for n in f.out_names]) for k, part in keyed.items()}
             scalar = 0
-            for k in range(no):
+            for k in range(no if not per_key else 0):
                 if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
                     if s_dtypes[k] >= 0:
                         # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
@@ -6848,6 +6854,8 @@ def _function_call(f, arrays, values, outs=()):
     del keep, ins, held
     for message, category in notes:
         warnings.warn(message, category, stacklevel=3)
+    if per_key:
+        return keyed
     if f.states or f.texts:
         # lane wire-gen: a new state output (nn2b D3, lm1 G3: wire-core contract A5) as an object of its class; a "text"
         # output decoded (lack-b W4: bool / uint8; utf8)

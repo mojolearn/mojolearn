@@ -5399,6 +5399,27 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.pair_first = String(%s)" % (k, mojo_str(m["answer_pair"]["first"])))
         for name in m["answer_pair"]["dict"]:
             out.append("    m%d.pair_dict.append(String(%s))" % (k, mojo_str(name)))
+    # lane thin5-core (D3; was python_capi `_contain` / `.one` over a METHOD output: Session.shape a tuple of ints,
+    # Session.learning_rates a list of floats): the one output the core answers as its tuple / list of typed items
+    # (core/member_container_result.mojo `member_result_container`; SchemaMethod.container_output / _form / _types / _rows)
+    contained = [(j, o) for j, o in enumerate(m.get("outputs") or [])
+                 if isinstance(o, dict) and o.get("container") in ("tuple", "list")]
+    if len(contained) > 1:
+        raise SchemaError("%s.%s: one output per method takes a container" % (e["name"], m["name"]))
+    if contained and (m.get("answer_pair") or m.get("python_ragged_output") or m.get("pairs") or listed or shaped
+                      or m.get("nested_result")):
+        raise SchemaError("%s.%s: a container output goes with no other answer form (one nesting per RESULT)"
+                          % (e["name"], m["name"]))
+    for j, o in contained:
+        out.append("    m%d.container_output = %d" % (k, j))
+        out.append("    m%d.container_form = %d" % (k, CONTAINER_CODES[o["container"]]))
+        for t in o.get("item_types") or []:
+            if t not in ITEM_TYPE_CODES:
+                raise SchemaError("%s.%s: item_types names %r (one of %s)" % (e["name"], m["name"], t,
+                                                                              ", ".join(sorted(ITEM_TYPE_CODES))))
+            out.append("    m%d.container_types.append(%d)" % (k, ITEM_TYPE_CODES[t]))
+        if o.get("container_rows"):
+            out.append("    m%d.container_rows = True" % k)
     # lane thin2-core (row 32): the U8 outputs the core answers in their "text" form (SchemaMethod.out_text_string /
     # out_text_bool: one TEXT value for "utf8" / "json", BOOL for "bool"; "uint8" and a TEXT output as stored)
     # (lane thin3-core, thin3-g3 NEEDS 2: a TEXT output marked "utf8" / "json" too: its several values joined by the core

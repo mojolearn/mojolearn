@@ -96,7 +96,10 @@ def test_g05_w2_dict_data_and_g08_w3_bunch_and_g02_w11():
                  outputs=[{"name": "r", "kind": "array"}],
                  python_dict_data={"array": "data", "names": "var_names"})
     text = functions_text(f)
-    assert "_per_key(" in text and "_chains(data)" in text and "_unchain(" in text
+    # lane thin5-core (D3): the core loops the dict's keys and folds / unfolds the parameter axes; the wrapper only marks
+    # the array "per_key" so a dict goes as its named items
+    assert "_per_key(" not in text and "_chains(" not in text and "_unchain(" not in text
+    assert "'data': 'per_key'" in text
     g = function(name="ks", outputs=[{"name": "statistic", "kind": "data"}, {"name": "pvalue", "kind": "data"}],
                  python_bunch={"name": "KstestResult", "tuple": ["statistic", "pvalue"]}, python_kwargs_ignored=True)
     text = functions_text(g)
@@ -199,5 +202,15 @@ def test_index_base_flag_is_in_the_header():
     assert "int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);" in header
 
 
-def test_julia_and_r_keep_python_only_containers():
-    assert "records" in plan.PYTHON_CONTAINERS and "tuple" in plan.CORE_CONTAINERS
+def test_every_language_reads_the_core_s_containers():
+    """lane thin4-core (D1 e): the core writes the records / named / ragged / rows_tuple containers nested
+    (core/member_container_result.mojo), so the plan gives EVERY language (Julia and R included) the core's container
+    for them, read by its one nested RESULT reader. labels_dict alone stays Python's: a map over another read's label
+    VALUES (floats, negative ints, texts), which the RESULT's dotted field names cannot carry."""
+    assert plan.PYTHON_CONTAINERS == ("labels_dict",)
+    for form in ("tuple", "list", "records", "named", "ragged", "rows_tuple"):
+        assert form in plan.CORE_CONTAINERS and form not in plan.PYTHON_CONTAINERS, form
+        assert plan.core_nested({"container": form}) and plan.python_container({"container": form}) is None, form
+    assert "labels_dict" not in plan.CORE_CONTAINERS
+    assert not plan.core_nested({"container": "labels_dict"})
+    assert plan.python_container({"container": "labels_dict"})["container"] == "labels_dict"

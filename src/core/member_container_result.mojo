@@ -256,6 +256,9 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
                     or attr.dtype == _DTYPE_BOOL)
     var types = a.item_types.copy()
     var int_dtype = container_int_dtype(attr.dtype)
+    if attr.text:
+        # lane thin5-core (D2 d): these forms are over numbers; a TEXT read is refused in words, never misread as words
+        raise Error("TypeError: mojolearn core: " + e.name + "." + a.name + " is a text read, not a container of numbers")
     if a.container == SCHEMA_CONTAINER_ROWS_TUPLE:
         var rank = schema_attribute_rank(record, a)
         var item = member_dtype_bytes(attr.dtype)
@@ -284,13 +287,19 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
             raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " names " + String(len(a.item_keys))
                 + " keys for rows of " + String(width))
         var n = attr.rows * max(attr.cols, 1)
+        if n % width != 0:
+            # lane thin5-core (D2 d): a read that is not whole rows is refused, never cut short (as the plain rows form)
+            raise Error("ValueError: mojolearn core: " + e.name + "." + a.name + " holds " + String(n)
+                + " values, not rows of " + String(width))
         var m = n // width
         for r in range(m):  # small-loop(the rows of one setting-sized read)
             for j in range(width):  # small-loop(one row's keys)
                 var t = types[j % len(types)] if len(types) > 0 else SCHEMA_ITEM_INT
                 var w = words[r * width + j]
+                # (lane thin5-core, D2 d: an int item in the read's class, `container_int_dtype`, as every other
+                # container's: the "@read_dtype" rule R / MATLAB read; was int64 always)
                 out.append(_item(String(r) + "." + a.item_keys[j], bitcast[DType.float64](w), bitcast[DType.int64](w),
-                                 integral, t, MEMBER_I64))
+                                 integral, t, int_dtype))
         nesting.as_list(String(""), m)
     else:  # SCHEMA_CONTAINER_RAGGED
         var words = _read_words(attr, integral)
@@ -318,7 +327,97 @@ def _python_forms(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: S
     var declared = nesting.fields()
     for d in range(len(declared)):  # small-loop(the three nesting fields)
         out.append(declared[d].copy())
+    # lane thin5-core (D2 d): the read's class stated as every other container states it (`member_container_result`
+    # "@read_dtype"), now that every language reads these forms: R's integer / logical items, MATLAB's double items
+    out.append(_scalar(String(CONTAINER_READ_DTYPE_FIELD), MEMBER_I64, UInt64(attr.dtype)))
     return out^
+
+
+def _field_word(src: Int, dtype: Int, i: Int) -> UInt64:
+    """Element `i` of a numeric field's row-major bytes at `src` as one 64-bit word: int64 for an integer (or BOOL)
+    dtype, else float64's bits (the words `_item` takes). The caller checked the dtype is one of these six."""
+    if dtype == MEMBER_I64:
+        return bitcast[DType.uint64](MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=src)[i])
+    if dtype == MEMBER_I32:
+        return bitcast[DType.uint64](Int64(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=src)[i]))
+    if dtype == MEMBER_U8 or dtype == _DTYPE_BOOL:
+        return UInt64(MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src)[i])
+    if dtype == MEMBER_F32:
+        return bitcast[DType.uint64](Float64(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=src)[i]))
+    return bitcast[DType.uint64](MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=src)[i])
+
+
+def member_result_container(mut result: List[ResultArray], name: String, form: Int, types: List[Int],
+                            rows: Bool) raises:
+    """A METHOD OUTPUT'S CONTAINER (lane thin5-core, D3; was python_capi `_contain` and its `.one`, the Python template's
+    wrap of a method answer: Session.shape a tuple of ints, Session.learning_rates a list of floats). RESULT field
+    `name` is replaced by its items in the module note's grammar under the output's own path: fields "<name>.<i>"
+    (rank-0, each in its item type: `types` cycled, empty as read, an int in the read's class), "<name>" a TUPLE / LIST
+    (`form` SCHEMA_CONTAINER_TUPLE / _LIST) of n; with `rows` one container per row, "<name>.<r>.<j>", "<name>" a LIST of
+    the rows (width: a rank-2 field's columns, else pairs, `container_row_width`). The root stays the mapping of the
+    method's outputs, so every adapter's one nested reader answers {name: (items)} (a one-output method its value).
+    The field's own dtype is stated as "@read_dtype" (R's integer / logical, MATLAB's double items). An absent field
+    or Python's None (MEMBER_NONE) is left as it is; a TEXT or other non-numeric field is refused in words. No ref into
+    `result` is held across its change: the field's words are read into locals and its bytes swapped out before it is
+    popped. Once per call of such a method; a handful of values (a shape, a learning rate per group): one pass."""
+    var at = -1
+    for f in range(len(result)):  # small-loop(the fields of one result)
+        if result[f].name == name:
+            at = f
+    if at < 0:
+        return
+    var dtype = result[at].dtype
+    if dtype == MEMBER_NONE:
+        return
+    if (dtype != MEMBER_I64 and dtype != MEMBER_I32 and dtype != MEMBER_U8 and dtype != _DTYPE_BOOL
+            and dtype != MEMBER_F32 and dtype != MEMBER_F64):
+        raise Error("TypeError: mojolearn core: output " + name + " (dtype " + String(dtype)
+            + ") is answered as a container of numbers only")
+    var n = result[at].count()
+    var rank = result[at].rank
+    var cols = result[at].cols
+    var bytes = List[UInt8]()
+    swap(bytes, result[at].data)
+    _ = result.pop(at)
+    var integral = dtype == MEMBER_I64 or dtype == MEMBER_I32 or dtype == MEMBER_U8 or dtype == _DTYPE_BOOL
+    var as_read = SCHEMA_ITEM_BOOL if dtype == _DTYPE_BOOL else -1
+    var int_dtype = container_int_dtype(dtype)
+    var tuple_form = form == SCHEMA_CONTAINER_TUPLE
+    var src = Int(bytes.unsafe_ptr())
+    var nesting = ResultNesting()
+    if not rows:
+        for i in range(n):  # small-loop(the items of one method output's container)
+            var t = types[i % len(types)] if len(types) > 0 else as_read
+            var w = _field_word(src, dtype, i)
+            result.append(_item(name + "." + String(i), bitcast[DType.float64](w), bitcast[DType.int64](w), integral,
+                                t, int_dtype))
+        if tuple_form:
+            nesting.as_tuple(name, n)
+        else:
+            nesting.as_list(name, n)
+    else:
+        var width = container_row_width(0, rank, cols)
+        if n % width != 0:
+            raise Error("ValueError: mojolearn core: output " + name + " holds " + String(n) + " values, not rows of "
+                + String(width))
+        var m = n // width
+        nesting.as_list(name, m)
+        for r in range(m):  # small-loop(the rows of one method output's container)
+            var row = name + "." + String(r)
+            for j in range(width):  # small-loop(one row's items)
+                var t = types[j % len(types)] if len(types) > 0 else as_read
+                var w = _field_word(src, dtype, r * width + j)
+                result.append(_item(row + "." + String(j), bitcast[DType.float64](w), bitcast[DType.int64](w),
+                                    integral, t, int_dtype))
+            if tuple_form:
+                nesting.as_tuple(row, width)
+            else:
+                nesting.as_list(row, width)
+    _ = len(bytes)  # read through `src` above
+    var declared = nesting.fields()
+    for d in range(len(declared)):  # small-loop(the three nesting fields)
+        result.append(declared[d].copy())
+    result.append(_scalar(String(CONTAINER_READ_DTYPE_FIELD), MEMBER_I64, UInt64(dtype)))
 
 
 def _list_item_bytes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator, which: Int,

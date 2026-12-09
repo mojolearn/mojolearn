@@ -1373,7 +1373,7 @@ def member_host_class(record: MemberSchemaRecord) raises -> String:
 
 
 def member_host_estimator_value(handle: Int) raises -> SchemaValue:
-    """An ESTIMATOR value (SCHEMA_VALUE_ESTIMATOR, one handle) of a registered state, resolved as the C library
+    """An ESTIMATOR value (SCHEMA_VALUE_ESTIMATOR, one handle) of a state-table state, resolved as the C library
     resolves a caller's handle (`member_host_nested`: its family, kind, class, role, mask and whether it is fitted), so
     the reader's ESTIMATOR checks and the member's `member_state_find` see it exactly as a C handle. Once per call that
     passes it (the C library resolves its handles once per call too)."""

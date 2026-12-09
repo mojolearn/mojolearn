@@ -240,10 +240,21 @@ def test_list_form_is_the_core_s():
     assert plan.core_nested({"container": "tuple", "item_types": ["int"]})
     assert not plan.core_nested({"container": "dict", "state": True, "keys_from": "causes_"})
     assert plan.keyed_states({"container": "dict", "state": True, "keys_from": "causes_"}) == "causes_"
-    assert plan.python_container({"container": "records", "item_keys": ["a"]})["item_keys"] == ["a"]
-    assert plan.python_container({"container": "tuple"}) is None
+    # (lane thin4-core D1 e: the core writes records / named / ragged / rows_tuple nested for every language; only
+    # labels_dict, keyed by label VALUES the RESULT's dotted names cannot carry, stays Python's presentation)
+    assert plan.python_container({"container": "labels_dict", "keys_from": "classes_"})["keys_from"] == "classes_"
+    for core_form in ("records", "named", "ragged", "rows_tuple", "tuple"):
+        assert plan.python_container({"container": core_form, "item_keys": ["a"]}) is None, core_form
+        assert plan.core_nested({"container": core_form, "item_keys": ["a"]}), core_form
     out = plan.output_plan({"name": "train", "kind": "data", "split_by": "train_ends"})
     assert out["nested"] and out["split_by"] == "train_ends"
+    # (lane thin5-core D3: a METHOD output's tuple / list is the core's nested answer, never an adapter's wrap; a
+    # function output's container stays the adapter's this wave: open decision 5)
+    m = plan.method_plan({"name": "shape", "outputs": [{"name": "shape", "kind": "data", "container": "tuple",
+                                                        "item_types": ["int"]}]})
+    assert m["outputs"][0]["container_form"] is None and m["outputs"][0]["nested"]
+    band = plan.output_plan({"name": "band", "kind": "array", "container": "tuple", "item_types": ["float"]})
+    assert band["container_form"] == {"container": "tuple", "item_types": ["float"], "rows": False}
     f = {"name": "digest", "params": [{"name": "structure", "tree_structure": True, "adapter_filled": "value"}],
          "arrays": [{"name": "items", "list": True, "adapter_filled": "value"}],
          "outputs": [{"name": "train", "kind": "data", "split_by": "train_ends"}]}

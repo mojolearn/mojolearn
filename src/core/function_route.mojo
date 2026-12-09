@@ -80,6 +80,8 @@ from core.function_call import (
     # `function_aux_counts`, audit-p3-f3a S-SHAPE-OF `function_output_shape_of`; FunctionOutputSpec `by_entry` /
     # `count_axis` / `shape_of` read below)
     function_size_call, function_aux_counts, function_output_shape_of, function_dims_to_words,
+    # lane thin5-core (D3): a tail_of output's shape; a dict of arrays' per-key call (its keys' test)
+    function_output_tail, function_per_key_given,
     # the call's lists and TEXT labels for the sizes too (lane AUDIT-W2-CAPI; W2-CORE's names)
     function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS,
     # interface version 14 (lane wire5-core): a strided descriptor's shape for the sizing question
@@ -295,6 +297,14 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
                        array_keys: List[String], arrays: List[FunctionView]) raises -> List[Int]:
     """`function_sizes`' body over the values and arrays as the call admits them."""
     ref lay = plan[].layout
+    if lay.per_key >= 0 and function_per_key_given(plan[], array_keys):
+        # lane thin5-core (D3): a DICT of arrays is one call per key looped by the core; every answer goes to the RESULT
+        # (one field per key: `_per_key_call`), so each visible output is sized after the call (rank -1), no dst
+        var per_key_sizes = List[Int](length=FUNCTION_SIZE_WORDS * len(plan[].visible), fill=0)
+        for k in range(len(plan[].visible)):  # small-loop(the function's visible outputs)
+            per_key_sizes[FUNCTION_SIZE_WORDS * k] = -1
+            per_key_sizes[FUNCTION_SIZE_WORDS * k + 1] = lay.outputs[plan[].visible[k]].dtype
+        return per_key_sizes^
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
@@ -334,6 +344,16 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
             for axis in range(len(shaped) - 1):  # small-loop(the array's axes: at most FUNCTION_RANK_MAX)
                 sizes[at + 2 + axis] = shaped[1 + axis]
             continue
+        if o.tail_of >= 0:
+            # lane thin5-core (D3; was python_capi `_unchain`): a tail_of output in its fold_tail array's axes past the
+            # second (rank 0 for a rank-2 array); the plain "[c]" form when that array is not given
+            var tail = function_output_tail(plan[], i, view_of, arrays)
+            if len(tail) > 0:
+                sizes[at] = tail[0]
+                sizes[at + 1] = o.dtype
+                for axis in range(tail[0]):  # small-loop(the tail's axes: at most 6)
+                    sizes[at + 2 + axis] = tail[1 + axis]
+                continue
         if o.rank > FUNCTION_RANK_MAX:
             # an ANY-rank output (FUNCTION_RANK_ANY) that is not `shape_of` an input: its rank and extents are the
             # entry's to decide, known after the call (read from the RESULT), as an entry-minted field. The loop below

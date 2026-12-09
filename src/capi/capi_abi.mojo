@@ -33,6 +33,10 @@ comptime CAPI_VALUE_BOOLS = 128
 #: double of a language whose numbers are untyped (R, MATLAB); the core decides int or float by the parameter's value
 #: type (core/member_untyped.mojo `untyped_resolve`)
 comptime CAPI_VALUE_UNTYPED = 1024
+#: (capi/mojolearn_core.h MOJOLEARN_X_FORM_WORDS; lane thin4-core D1 a, named at its merge, moved here by lane thin5-core
+#: so tools/ops/check_capi_header.py ties the two) the words of mojolearn_member_output_form_x's form: 8 as
+#: mojolearn_member_output_form's, the answer's rank in X's terms, its 8 extents
+comptime CAPI_X_FORM_WORDS = 17
 #: 13 (2026-12-07, lane wire-core: wave 1 of "everything behind the C interface", ONE bump for every addition of the
 #:   sixteen wave-1 lanes; docs/plans/WIRE_WAVE1_CONTRACT.md): the families NN_SESSION 62 .. LM_CAUSAL 72 (63, 64, 66,
 #:   69 reserved), PARALLEL 76, CROSS_VENDOR 77 (COUNT 78); mojolearn_member_call_named takes the ARRAY BLOCK (C54

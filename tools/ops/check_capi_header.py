@@ -251,6 +251,8 @@ def mojo_name(define):
              # lane adapters-thin (2026-12-09, ABI 15 additions): R's / MATLAB's untyped double; the list answer form
              "MOJOLEARN_VALUE_UNTYPED": ("capi", "CAPI_VALUE_UNTYPED"),
              "MOJOLEARN_CALL_FORM_LIST": ("present_entry", "PRESENT_CALL_LIST"),
+             # lane thin5-core (D2 a): mojolearn_member_output_form_x's form words (lane thin4-core, ABI 15 addition)
+             "MOJOLEARN_X_FORM_WORDS": ("capi", "CAPI_X_FORM_WORDS"),
              "MOJOLEARN_NESTING_LIST": ("nesting", "RESULT_FORM_LIST"),
              "MOJOLEARN_NESTING_TUPLE": ("nesting", "RESULT_FORM_TUPLE")}
     if define in named:

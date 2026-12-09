@@ -1362,6 +1362,15 @@ struct SchemaMethod(Copyable, Movable):
     # "" none: one length test per RESULT call
     var cut_values: String
     var cut_counts: String
+    # lane thin5-core (D3; was python_capi `_contain` / `.one` over a METHOD output): RESULT output `container_output`
+    # answered as its tuple / list (`container_form` SCHEMA_CONTAINER_TUPLE / _LIST) of rank-0 items in
+    # `container_types` (SCHEMA_ITEM_*, cycled; empty: as read), one container per row with `container_rows`
+    # (core/member_container_result.mojo `member_result_container`; Session.shape, Session.learning_rates). -1 none:
+    # one compare per RESULT call
+    var container_output: Int
+    var container_form: Int
+    var container_types: List[Int]
+    var container_rows: Bool
     # ---- lane core-params W1 (applied by lane wire5-core, interface version 14; WIRE_MOVE_CONTRACT.md A4): the call
     # forms the core decides (core/member_call_forms.mojo). Every list empty for a method without the schema key: a call
     # of it pays one length test.
@@ -1466,6 +1475,10 @@ struct SchemaMethod(Copyable, Movable):
         self.pair_dict = List[String]()
         self.cut_values = String("")
         self.cut_counts = String("")
+        self.container_output = -1
+        self.container_form = 0
+        self.container_types = List[Int]()
+        self.container_rows = False
         self.flag_names = List[String]()
         self.flag_methods = List[Int]()
         self.flag_exclusive = String("")
