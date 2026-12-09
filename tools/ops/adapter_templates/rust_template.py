@@ -1610,6 +1610,11 @@ def estimator_rs(e):
             "`%s`" % n for n in none_only)]
     out += ["#[derive(Clone, Debug, Default)]", "#[must_use]", "pub struct %s {" % builder, "    params: Params,", "}", "",
             "impl %s {" % builder]
+    # LAYER 2 (lane thin-g1, adapters-dedup-PLAN.md: Rust macros from one table): the setters are ONE
+    # `crate::runtime::setters!` table, a row per parameter (its doc, `ident(Type) c"name" => |value| <its Value>;`),
+    # which the macro expands to the same `pub fn ident(mut self, value: Type) -> Self` the template wrote whole before
+    # (same public API and rustdoc; 6 lines per setter -> its doc and one row)
+    out += ["    crate::runtime::setters! {"]
     for p in e["params"]:
         typed = value_type(p)
         if typed is None:
@@ -1630,15 +1635,12 @@ def estimator_rs(e):
             text += " Kernels exist for: %s; the linked library runs one column (`column()`)." % ", ".join(e["devices"])
         if p["name"] == "numeric_mode":
             text += " Kernels exist for: %s; the linked library runs one mode (`column()`)." % ", ".join(e["modes"])
-        out += doc(text, "    ")
-        out += renamed_doc(p["name"], ident, "    ")  # lane adapter-names: a renamed setter gives its core name
+        out += doc(text, "        ")
+        out += renamed_doc(p["name"], ident, "        ")  # lane adapter-names: a renamed setter gives its core name
         # (lane adapters-thin, row 9: every ARRAY of a construction is lent, the core decides view or copy: no
         # "lent" param list here)
-        out += ["    pub fn %s(mut self, value: %s) -> Self {" % (ident, ty),
-                "        self.params.put_static(%s, %s);" % (c_lit(p["name"]), expr % {"v": "value"}),
-                "        self",
-                "    }",
-                ""]
+        out += ["        %s(%s) %s => |value| %s;" % (ident, ty, c_lit(p["name"]), expr % {"v": "value"})]
+    out += ["    }", ""]
     out += ["    /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's",
             "    /// words%s)." % ("; its **kwargs alias names pass through to the core" if e.get("kwargs") else ""),
             "    pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {",

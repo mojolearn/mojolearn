@@ -2092,6 +2092,23 @@ impl<T: Into<Value>> From<Option<T>> for Value {
 /// A key: a generated parameter name (static) or one a caller gave.
 pub(crate) type Key = Cow<'static, CStr>;
 
+/// THE BUILDER SETTERS (adapters-dedup-PLAN.md Layer 2, lane thin-g1): the generated builders' setters as ONE table, a
+/// row per parameter (its doc comments, `ident(Type) c"name" => |value| <its Value>;`), each expanded to
+/// `pub fn ident(mut self, value: Type) -> Self` putting the value under the parameter's name: the same public API
+/// and rustdoc the template wrote out whole before. Used inside a builder's `impl` (whose struct holds `params`).
+macro_rules! setters {
+    ($($(#[$attr:meta])* $ident:ident($ty:ty) $key:literal => |$v:ident| $conv:expr;)*) => {
+        $(
+            $(#[$attr])*
+            pub fn $ident(mut self, $v: $ty) -> Self {
+                self.params.put_static($key, $conv);
+                self
+            }
+        )*
+    };
+}
+pub(crate) use setters;
+
 /// Named values: what a builder sets (only the parameters given are sent; the core applies the rest's defaults).
 ///
 /// Each value is SHARED (an `Arc`), never copied by a clone: ABI 11 (decision (q)) lends a constructor's and
@@ -5862,6 +5879,9 @@ fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Re
             items = vec![(String::new(), value)];
         }
     }
+    // a None field is absent at the top level, as before the nested reader (iter / len never show it); it keeps its
+    // place only as an item inside a nested list (thin-g1 audit)
+    items.retain(|(_, o)| !matches!(o, FunctionOutput::None));
     let warnings = if notices { read_notices(result)? } else { Vec::new() };
     Ok(Outputs { items, warnings })
 }
@@ -5996,6 +6016,10 @@ fn nest(items: Vec<(String, FunctionOutput)>, nesting: &Nesting, prefix: &str) -
 fn read_nested(result: i64) -> Result<FunctionOutput> {
     // (one item: the VALUE form's one field, the listed root, or the sparse matrix; else the mapping)
     let mut fields = read_fields_except(result, &[], false)?;
+    if fields.items.is_empty() {
+        // (the VALUE form's one None field: absent at the top level of the read, Python's None here)
+        return Ok(FunctionOutput::None);
+    }
     if fields.items.len() == 1 {
         return Ok(fields.items.remove(0).1);
     }

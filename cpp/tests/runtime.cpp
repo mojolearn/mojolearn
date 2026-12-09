@@ -753,6 +753,9 @@ void second_wave_forms() {
     CHECK(v.handles()[10] == MOJOLEARN_TREE_BYTES);
     CHECK(v.handles()[18] == MOJOLEARN_TREE_ARRAY && v.handles()[19] == 0);
     CHECK(v.tree_items().size() == 1 && v.tree_items()[0].data() == static_cast<const void *>(raw.data()));
+    // thin-g1 audit: the node texts PRE-ORDER, one per node (the header's TREE layout; Go's packer writes the same
+    // texts for the same value since its order fix: go/mojolearn/runtime_test.go pins them too)
+    CHECK(v.text() == std::string("\0\0\0\0ab\0", 7) + std::string("0001\0", 5) + std::string("\0\0k\0\0", 5));
     const Value two = Value::list({Value::array_item(Input(raw.data(), {2})), Value::array_item(Input(raw.data(), {1}))});
     CHECK(two.handles()[3] == 0 && two.handles()[5] == 1 && two.tree_items().size() == 2);
     CHECK(Value::tree_of(Value(3)).kind() == MOJOLEARN_VALUE_TREE && Value::tree_of(Value(3)).integer() == 1);

@@ -2285,6 +2285,10 @@ func xStrided(xv arrayView, pin *runtime.Pinner) arrayView {
 	d.stride2 = es
 	d.stride1 = es * xv.extents[2]
 	d.stride0 = es * xv.extents[1] * xv.extents[2]
+	// cgo: d (Go memory handed to C) holds X's data pointer, so that buffer is pinned too (a Go pointer stored in Go
+	// memory passed to C must be pinned; a dense X passed directly as an argument needs no pin, this one does: thin-g1
+	// audit). Pin is a no-op for C memory.
+	pin.Pin(xv.ptr)
 	pin.Pin(d)
 	out := xv
 	out.ptr = unsafe.Pointer(d)
@@ -3077,7 +3081,13 @@ func nestOutputs(fields Outputs, nest resultNesting, prefix string) Outputs {
 		if !isContainer {
 			leaf := leaves[key]
 			leaf.Name = key
-			if form != 0 && leaf.Array != nil && len(leaf.Array.Shape()) <= 2 {
+			// (a rank-1 field reads as an n x 1 Matrix here; a matrix of several columns or a Tensor is no listed leaf:
+			// thin-g1 audit, as C++ / Rust test rank 1)
+			var s []int
+			if leaf.Array != nil {
+				s = leaf.Array.Shape()
+			}
+			if form != 0 && (len(s) == 1 || (len(s) == 2 && s[1] == 1)) {
 				// the grammar's leaf rule: a listed rank-1 field is its elements as a list / tuple of numbers
 				vals := elementsOf[float64](leaf.Array)
 				items := make(Outputs, len(vals))
@@ -4384,9 +4394,8 @@ type function struct {
 	kinds   []C.int64_t
 	scalars int
 
-	// lists: the function has an ARRAY LIST or per-item output (generated from the manifest): its RESULT's other
-	// fields are read too
-	lists bool
+	// (thin-g1 audit: the `lists` flag is deleted: a list or per-item output is ONE nested Output of its name, read
+	// with the other RESULT fields; nothing reads the RESULT's other fields after the outputs any more)
 	// byKey: the outputs that are one RESULT field per key (adapters4, genfix4 G4-1; generated from the manifest's
 	// "fields_by_key"): every RESULT field no output names goes into that output's Fields
 	byKey []string
@@ -4483,6 +4492,36 @@ func (f *function) resolve() error {
 		}
 	})
 	return f.err
+}
+
+// requiredArrays is how many of the function's arrays the core describes as required (mojolearn_function_array's
+// optional word 0), read from the core when asked: the conformance runner's generic refusal call passes a case's
+// arrays to a function that requires some (lane thin-g1, Layer 3: the count is the core's, not generated).
+func (f *function) requiredArrays() (int, error) {
+	if err := f.resolve(); err != nil {
+		return 0, err
+	}
+	var nParams, nArrays, nOut, devices, modes, flags C.int64_t
+	if err := ccall("function_describe", func() C.int64_t {
+		return C.mojolearn_function_describe(f.id, &nParams, &nArrays, &nOut, &devices, &modes, &flags)
+	}); err != nil {
+		return 0, err
+	}
+	name := (*C.char)(C.malloc(1024))
+	defer C.free(unsafe.Pointer(name))
+	n := 0
+	for k := C.int64_t(0); k < nArrays; k++ { // driver-loop: over the function's few arrays (once per test)
+		var dtypes, rank, optional C.int64_t
+		if err := ccall("function_array", func() C.int64_t {
+			return C.mojolearn_function_array(f.id, k, name, 1024, &dtypes, &rank, &optional)
+		}); err != nil {
+			return 0, err
+		}
+		if optional == 0 {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // call is ONE CALL of the function: the arrays as the caller holds them (none copied; the core converts a dtype

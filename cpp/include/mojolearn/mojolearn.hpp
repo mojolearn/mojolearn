@@ -2195,7 +2195,8 @@ class Outputs;
 /// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
 /// split_window): Python's generator, as C++ walks it: next() asks the core for the next window of at most `chunk`
 /// splits (one window call) and answers its outputs (the "train" / "test" lists, nested); false past the last split.
-/// The total is the core's (one count call, made when the Windows is made). Nothing is computed here.
+/// The total is the core's (one count call, made when the Windows is made). Nothing is computed here. A generated
+/// method's Windows views its X and its model (as any Input does): both must outlive the walk.
 class Windows {
 public:
     Windows(std::function<Outputs(std::int64_t start, std::int64_t count)> window, std::int64_t total,
@@ -4796,6 +4797,14 @@ public:
             name.resize(static_cast<std::size_t>(length));
             names_[static_cast<std::size_t>(k)] = std::move(name);
         }
+        // lane adapters-thin (contract K3): a nested output and the sizes output it is cut by are RESULT fields;
+        // resolved ONCE here (thin-g1 audit: the call no longer scans the forms per output)
+        in_result_.assign(names_.size(), false);
+        for (std::size_t k = 0; k < names_.size(); ++k) {  // driver-loop: over the function's outputs (once)
+            for (const OutputForm &f : forms_) {  // driver-loop: over its few output forms
+                if ((f.nested || f.sizes) && names_[k] == f.name) in_result_[k] = true;
+            }
+        }
     }
 
     /// ONE CALL: the present arrays by name (an absent optional one is left out), the named values; the outputs sized
@@ -4970,9 +4979,8 @@ private:
             bool after_call = out_ranks[k] < 0 || out_ranks[k] > MOJOLEARN_FUNCTION_RANK_MAX;
             for (std::int64_t a = 0; !after_call && a < out_ranks[k]; ++a) after_call = s[a] < 0;
             // lane adapters-thin (contract K3): a nested output and the sizes output it is cut by are RESULT fields
-            for (const OutputForm &f : forms_) {  // driver-loop: over the function's few output forms
-                after_call = after_call || ((f.nested || f.sizes) && e.name == f.name);
-            }
+            // (in_result_, resolved once at construction)
+            after_call = after_call || in_result_[k];
             if (e.kind != MOJOLEARN_OUTPUT_KIND_ARRAY || !e.present || after_call) continue;
             const Output *mine = nullptr;
             for (const auto &g : given) {
@@ -5065,6 +5073,7 @@ private:
     std::vector<std::pair<std::string, std::string>> follows_;  // (output, input) (adapters4, wire6 W6-6)
     std::vector<OutputForm> forms_;                // the outputs' forms the adapter still applies (see OutputForm)
     std::vector<std::vector<std::string>> words_;  // each form's item types, split once
+    std::vector<bool> in_result_;                  // per output: nested or a sizes output (a RESULT field), once
 };
 
 } // namespace detail

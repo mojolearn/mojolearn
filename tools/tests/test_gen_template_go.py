@@ -180,7 +180,8 @@ def test_array_lists_and_any_rank():
     assert "func MF(xs []Array, named []NamedArray, opts ...Option) (Outputs, error)" in text
     assert 'arrays_ = appendList(arrays_, "xs", xs, rankAsGiven)' in text
     assert 'arrays_ = appendNamed(arrays_, "named", named, rankAsGiven)' in text
-    assert 'lists: true' in text
+    # (thin-g1 audit: the runtime's `lists` flag is deleted; a list output is one nested Output)
+    assert 'lists: true' not in text
 
 
 def test_part_of_is_the_record_sent_as_its_parts():
@@ -296,38 +297,14 @@ def test_named_value_is_a_value_kept_as_given():
     assert "MatrixValue(v)" not in text.split("func TClasses(")[1].split("\n}")[0]
 
 
-def test_conformance_new_keys_are_left_per_case():
-    conf = dict(CONFORMANCE_DOC, estimators=[
-        {"name": "T", "unknown_keyword": "TypeError: x", "fit_keywords": [{"param": "k", "kind": "int", "value": 1}]},
-        {"name": "U", "unknown_keyword": "TypeError: x", "fit_form": 3},
-        {"name": "V", "unknown_keyword": "TypeError: x", "skip": 5}])
-    text = render(manifest([estimator("T"), estimator("U"), estimator("V")]), conf)[CONFORMANCE]
-    # audit-w2-gen (8cb3d72816): conformance_test.go caseFit replays fit_keywords and the y_column / y_pairs fit forms,
-    # so T and U are cases now; an unknown fit form is still LEFT per case
-    assert '{estimator: "T",' in text and 'fitKeywords: []CallOption{Keyword("k", Int(1))}' in text
-    assert '{estimator: "U",' in text and 'fitForm: "y_column"' in text
-    assert '{"V", "nested"}' in text
-    odd = dict(CONFORMANCE_DOC, estimators=[{"name": "W", "unknown_keyword": "TypeError: x", "fit_form": 9}])
-    text = render(manifest([estimator("W")]), odd)[CONFORMANCE]
-    assert '{"W", "LEFT: fit_form 9: conformance_test.go caseXY has no Go replay of it"}' in text
-    assert "var conformanceCases = []conformanceCase{}" in text
-
-
-def test_function_cases_new_kinds():
-    f = function(arrays=[{"name": "a", "rank": 1, "dtypes": ["C64", "TEXT"]}])
-    fc = {"functions": [{"function": "m.f", "unknown_keyword": "", "cases": [
-        {"source": "c", "values": [{"key": "t", "kind": "texts", "texts": ["a", "b"]},
-                                   {"key": "i", "kind": "integers", "integers": [1, 2]}],
-         "arrays": [{"key": "a", "dtype": "C64", "rows": 2, "cols": 0, "data": [1.0, 2.0, 3.0, 4.0]}],
-         "expect": [{"name": "out", "values": [1.0], "tolerance": 0}]},
-        {"source": "t", "arrays": [{"key": "a", "dtype": "TEXT", "rows": 2, "cols": 4, "data": ["ab", "c"]}],
-         "expect": [{"name": "out", "text": "ab\x00c\x00"}]}]}]}
-    text = render(manifest(functions=[f]), function_conformance=fc)[CONFORMANCE]
-    assert 'With("t", Texts("a", "b")), With("i", Integers(1, 2))' in text
-    assert "[]complex64{complex(1.0, 2.0), complex(3.0, 4.0)}" in text
-    # audit-w2-gen (8cb3d72816, go_template inline_case_go expect_go): an exact TEXT expectation is replayed (text / hasText), no longer LEFT
-    assert 'text: "ab\\u0000c\\u0000", hasText: true' in text
-    assert "// LEFT: m.f: case 1" not in text
+def test_layer3_no_case_file_is_generated_and_functions_are_found_by_path():
+    # lane thin-g1 (Layer 3): the Go runner (conformance_cases_test.go) reads src/capi/tests/conformance.cases; the
+    # template writes no case data, only the path index the runner finds a case's function by. (The per-case rules
+    # the deleted emitters applied, fit_keywords, fit forms, skips, texts / integers values, complex and TEXT arrays,
+    # exact TEXT expectations, are the runner's now: TestCaseFileLayout in conformance_cases_test.go.)
+    files = render(manifest(functions=[function()]))
+    assert CONFORMANCE not in files
+    assert 'var functionsByPath = map[string]*function{\n\t"m.f": ' in files[FUNCTIONS]
 
 
 def test_a_broken_manifest_entry_never_raises():

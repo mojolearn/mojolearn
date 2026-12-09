@@ -55,8 +55,9 @@ macOS) and set `MOJOLEARN_LIB_NAME=mojolearn_core_sm_89_identical` before sourci
 then runs every model on that GPU in that numeric mode (`mojolearn.Column()` says which).
 
 The estimator types, options, methods, accessors, functions and constants are generated
-(`estimators_generated.go`, `functions_generated.go`, `constants_generated.go`, `conformance_generated_test.go`)
-from the core's description of itself by `python3 tools/ops/gen_adapters.py --lang go`; never edit them. The
+(`estimators_generated.go`, `functions_generated.go`, `constants_generated.go`) from the core's description of
+itself by `python3 tools/ops/gen_adapters.py --lang go`; never edit them. The conformance tests read the one shared
+case file, `src/capi/tests/conformance.cases` (`conformance_cases_test.go`). The
 hand-written part is `runtime.go`. When the core library and the generated files come from different schemas, the
 first call returns an `ImportError` naming both.
 
