@@ -188,8 +188,10 @@ def run(config, root, retry_failed=False):
         if not sha256_value(job['dataset_sha256']):
             raise ValueError('Dataset SHA256 required')
         if job.get('neural_selection'):
-            from neural_identical_integration import resolve_job
-            job = resolve_job(job, config, repo)
+            # its resolver, tools/neural_identical_integration.py, built the old binding shards and was deleted with
+            # the old Python package (old-python-core r4 C1, 2026-12-08); a neural arm is a C library define now
+            raise ValueError(key + ': neural_selection jobs went with the old binding shards; queue the arm as a '
+                             'C library define (tools/ops/capi_build.sh --define)')
         check_freeze(repo, source)
         artifacts = artifact_evidence(job)
         attempts = root / key / 'attempts'
