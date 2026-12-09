@@ -132,8 +132,8 @@ def fowlkes_unit[K: FowlkesCall](unit: Int) raises:
             _ = K.score(empty, empty, 0, 0, 0)
         except error:
             refusal = String(error)
-        require(refusal == "metrics: n must be positive, got 0",
-            "no samples: want the refusal 'metrics: n must be positive, got 0', got '" + refusal + "'")
+        require(refusal == "ValueError: metrics: n must be positive, got 0",
+            "no samples: want the refusal 'ValueError: metrics: n must be positive, got 0', got '" + refusal + "'")
     elif unit <= 7:
         var pair = small_pair(unit - 1)
         var want = fixture_f64(METRICS_FM_DIR + "fm-small-want.f64", 7)

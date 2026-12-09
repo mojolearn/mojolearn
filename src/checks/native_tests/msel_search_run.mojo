@@ -603,7 +603,7 @@ def check_given_folds() raises:
     try:
         _ = label_binary_run(route, LBL_F1, Int(three.unsafe_ptr()), pa, 4, 3, 1, warn)
     except error:
-        refused = String(error) == "average='binary' requires at most two observed classes"
+        refused = String(error) == "ValueError: average='binary' requires at most two observed classes"
     require(refused, "three observed classes refuse in the door's words")
     _ = len(truth)
     _ = len(pred)
@@ -1503,7 +1503,7 @@ def check_lacking_ap_brier() raises:
     plan2.positives = [0]
     plan2.label_words = ["0", "1", "2"]
     var words2 = _refusal(plan2^)
-    require(words2.startswith("The type of the target inferred from y_true is multiclass but should be binary"),
+    require(words2.startswith("ValueError: The type of the target inferred from y_true is multiclass but should be binary"),
             "brier over a binary fold estimator against three labels, got: " + words2)
     _ = len(train0)
     _ = len(test0)

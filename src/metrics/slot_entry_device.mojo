@@ -241,7 +241,7 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
             # regression_error_host's refusal, on the device
             inputs.scan_f32(da, n, False, 0)
             inputs.scan_f32(db, n, False, 0)
-            _refuse(inputs.flags(), 0, "regression_error: inputs must be finite Float32")
+            _refuse(inputs.flags(), 0, "ValueError: regression_error: inputs must be finite Float32")
             if op == MS_MSE:
                 values.append(Float64(regression_error[False, False](ctx, da, db, n)))
             elif op == MS_MAE:

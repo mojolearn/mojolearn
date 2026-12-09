@@ -137,11 +137,11 @@ def check_tweedie() raises:
           1e-5)
     var w05: List[String] = ["0.5"]
     var got = _raised("mean_tweedie_deviance", _given(0.5, 0), w05, y, p)
-    require(got == "mojolearn mean_tweedie_deviance: power in (0, 1) is not a Tweedie distribution",
+    require(got == "ValueError: mojolearn mean_tweedie_deviance: power in (0, 1) is not a Tweedie distribution",
             "power refusal: " + got)
     var yn: List[Float32] = [-1.0, 2.0, 3.0, 4.0]
     got = _raised("mean_tweedie_deviance", _given(1.5, 0), w15, yn, p)
-    require(got == ("Mean Tweedie deviance error with power=1.5 can only be used on non-negative y and strictly "
+    require(got == ("ValueError: Mean Tweedie deviance error with power=1.5 can only be used on non-negative y and strictly "
                     + "positive y_pred."), "domain words: " + got)
 
 
@@ -253,7 +253,7 @@ def check_kappa() raises:
                    3, 2, notes)
     except e:
         got = String(e)
-    require(got.startswith("At least one label in `labels` must be present in `y1`"), "labels refusal: " + got)
+    require(got.startswith("ValueError: At least one label in `labels` must be present in `y1`"), "labels refusal: " + got)
     var tz: List[Int32] = [0, 0, 0]
     var pz: List[Int32] = [0, 0, 0]
     var undefined = MselScorerOptions()
@@ -443,7 +443,7 @@ def check_likelihood_ratios() raises:
     _near(_value(neg, words, Int(t.unsafe_ptr()), Int(p.unsafe_ptr()), 5, 2, notes), -2.0 / 3.0, "-LR-")
     var t3: List[Int32] = [0, 1, 2]
     var got = _raise_words(pos, words, Int(t3.unsafe_ptr()), Int(t3.unsafe_ptr()), 3, 3, 1)
-    require(got.startswith("class_likelihood_ratios only supports binary classification problems"), "words: " + got)
+    require(got.startswith("ValueError: class_likelihood_ratios only supports binary classification problems"), "words: " + got)
     _ = len(none)
     _ = len(t)
     _ = len(p)
@@ -506,14 +506,14 @@ def check_roc_options() raises:
     var t3: List[Int32] = [0, 1, 2]
     var p3: List[Float32] = [0.6, 0.2, 0.2, 0.1, 0.8, 0.1, 0.2, 0.2, 0.6]
     var got = _raise_words(ovr, hw, Int(t3.unsafe_ptr()), Int(p3.unsafe_ptr()), 3, 3, 3)
-    require(got.startswith("Partial AUC computation not available in multiclass setting"), "partial words: " + got)
+    require(got.startswith("ValueError: Partial AUC computation not available in multiclass setting"), "partial words: " + got)
     var sel: List[Int32] = [0, 1]
     var listed = MselScorerOptions()
     listed.sel_from = 0
     listed.sel_n = 2
     var topk = msel_scorer_row(msel_scorer_code("top_k_accuracy", False), listed, Int(sel.unsafe_ptr()))
     got = _raise_words(topk, words, Int(t3.unsafe_ptr()), Int(p3.unsafe_ptr()), 3, 3, 3)
-    require(got == "'y_true' contains labels not in parameter 'labels'.", "top_k labels words: " + got)
+    require(got == "ValueError: 'y_true' contains labels not in parameter 'labels'.", "top_k labels words: " + got)
     _ = len(none)
     _ = len(t)
     _ = len(s)

@@ -492,7 +492,7 @@ def check_average_precision() raises:
         _ = average_precision_run(route, Int(t.unsafe_ptr()), Int(four.unsafe_ptr()), 4, 4, 4, -1)
     except error:
         raised = String(error)
-    require(raised == "Number of classes in y_true not equal to the number of columns in 'y_score'",
+    require(raised == "ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'",
             "a column count that is not the classes y_true holds: " + raised)
     _ = len(tb)  # the runs read the words through their addresses
     _ = len(sb)
