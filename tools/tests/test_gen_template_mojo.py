@@ -456,16 +456,19 @@ def test_delivered_arrays_are_one_construction_call_when_given():
     assert "construct_block" not in text
 
 
-def test_several_state_outputs_pass_their_count():
-    # lane mojo-over-c: the entry appends each state output last to the call's RESULT as (family, handle); the
-    # generated call names how many (Member._admit reads them from there)
+def test_several_state_outputs_pass_their_names():
+    # lane mojo-over-c: the entry keeps each state output in the call's RESULT as (family, handle) under the output's
+    # name; lane mojo-audit: the generated call names them (Member._admit reads each by name: an output not made this
+    # call has no field)
     states = [{"name": "body", "kind": "state", "kind_name": "Program"},
               {"name": "otherwise", "kind": "state", "kind_name": "Program"}]
     load = method("load_control", "PREDICT", "result", inputs=[], call="admit", query=7, positional=[],
                   output={"form": "result", "dtype": None, "shape": None, "role": "values"}, outputs=states)
     text = render(manifest([estimator(methods=[method(), load])]))[OUT]
-    assert ("        return self.member.call_admit_states(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, 2, "
-            "words_, states_)") in text
+    assert '        state_names_.append(String("body"))' in text
+    assert '        state_names_.append(String("otherwise"))' in text
+    assert ("        return self.member.call_admit_states(MEMBER_OP_PREDICT, 7, keys, values, arrays_, flags_, "
+            "state_names_, words_, states_)") in text
     assert "states_[2j + 1] (their member families)" in text
 
 

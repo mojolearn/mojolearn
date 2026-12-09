@@ -1927,7 +1927,8 @@ struct Member(Movable):
                    arrays: List[MemberMatrix], word_outputs: List[Bool], mut words: List[Int64]) raises -> NamedOutputs:
         """The admit call (`_admit`) whose outputs are words and RESULT fields (no "state" output, no named block)."""
         var made = List[Int]()
-        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, 0, words, made)
+        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, List[String](),
+                           False, words, made)
 
     def call_admit_named(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                          arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
@@ -1935,7 +1936,8 @@ struct Member(Movable):
         """The admit call with the caller's NAMES for its array block (`array_keys[k]` names `arrays[k]`: a
         state_dict's names)."""
         var made = List[Int]()
-        return self._admit(operation, query, keys, values, arrays, array_keys, word_outputs, 0, words, made)
+        return self._admit(operation, query, keys, values, arrays, array_keys, word_outputs, List[String](), False,
+                           words, made)
 
     def call_admit_state(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
                          arrays: List[MemberMatrix], class_name: String) raises -> Member:
@@ -1945,25 +1947,29 @@ struct Member(Movable):
         var words = List[Int64]()
         var made = List[Int]()
         var flags = List[Bool]()
-        var answer = self._admit(operation, query, keys, values, arrays, List[String](), flags, 1, words, made)
+        var answer = self._admit(operation, query, keys, values, arrays, List[String](), flags, List[String](), True,
+                                 words, made)
         _ = answer.value
         if len(made) < 2 or made[0] == 0:
             raise mojo_api_error("the core answered no new state for " + class_name)
         return Member(family=made[1], minted=made[0], class_bytes=c_text(class_name))
 
     def call_admit_states(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
-                          arrays: List[MemberMatrix], word_outputs: List[Bool], state_outputs: Int,
+                          arrays: List[MemberMatrix], word_outputs: List[Bool], state_names: List[String],
                           mut words: List[Int64], mut made: List[Int]) raises -> NamedOutputs:
-        """The admit call whose outputs include `state_outputs` NEW states (several states of one call; a state beside
-        other outputs; a state of another family): `made[2 * k]` the k-th state's table handle (0: not made this
-        call), `made[2 * k + 1]` its member family; adopt each with `adopt_made(made[2 * k], class_name)` (the class the
-        manifest names) or `adopt_made_kind(made[2 * k], made[2 * k + 1], -1)`."""
-        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, state_outputs, words,
-                           made)
+        """The admit call whose outputs include NEW states (several states of one call; a state beside other outputs;
+        a state of another family), named by their outputs' names `state_names` (the manifest's): `made[2 * k]` the
+        k-th state's table handle (0: not made this call), `made[2 * k + 1]` its member family; adopt each with
+        `adopt_made(made[2 * k], class_name)` (the class the manifest names) or `adopt_made_kind(made[2 * k],
+        made[2 * k + 1], -1)`. (Lane mojo-audit: was a count of trailing RESULT fields, which misread a member field as
+        a state when an output was not made: the core keeps no field for it.)"""
+        return self._admit(operation, query, keys, values, arrays, List[String](), word_outputs, state_names, False,
+                           words, made)
 
     def _admit(mut self, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
-               arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool], state_outputs: Int,
-               mut words: List[Int64], mut made: List[Int]) raises -> NamedOutputs:
+               arrays: List[MemberMatrix], array_keys: List[String], word_outputs: List[Bool],
+               state_names: List[String], lone_state: Bool, mut words: List[Int64],
+               mut made: List[Int]) raises -> NamedOutputs:
         """AN ADMIT METHOD (mojolearn_member_call_named: ops.Session, a block, a tokenizer). No X; the KEYWORDS by name
         (the core checks them in Python's order and words); the ARRAY BLOCK `arrays` in the declared order (a variadic
         list last; `MemberMatrix()` an absent optional one), each a rows x cols view (rank 2, or rank 1 when cols is
@@ -2003,11 +2009,21 @@ struct Member(Movable):
         _ = len(scratch) + len(words)
         var answer = NamedOutputs(value[0], Int(result[0]))
         made = List[Int]()
-        if state_outputs > 0 and answer.result != 0:
+        # the new states: (family, handle) int64 pairs the entry keeps under each state output's name
+        # (core/member_state_ops.mojo `member_state_outputs`); an output not made this call has no field: (0, 0)
+        for k in range(len(state_names)):  # driver-loop: over the method's state outputs (a few)
+            if answer.result != 0 and result_has(answer.result, state_names[k]):
+                var pair = result_i64(answer.result, state_names[k])
+                made.append(Int(pair[1]) if len(pair) > 1 else 0)
+                made.append(Int(pair[0]) if len(pair) > 0 else 0)
+            else:
+                made.append(0)
+                made.append(0)
+        if lone_state and answer.result != 0:
+            # a method whose ONE output is the state (`call_admit_state`): its only field, when made
             var names = result_names(answer.result)
-            var first = len(names) - state_outputs
-            for k in range(max(first, 0), len(names)):  # driver-loop: over the call's new states (a few)
-                var pair = result_i64(answer.result, names[k])
+            if len(names) > 0:
+                var pair = result_i64(answer.result, names[len(names) - 1])
                 made.append(Int(pair[1]) if len(pair) > 1 else 0)
                 made.append(Int(pair[0]) if len(pair) > 0 else 0)
         return answer^

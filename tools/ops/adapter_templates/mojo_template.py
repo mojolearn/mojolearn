@@ -1355,7 +1355,7 @@ def admit_method_text(m):
     name = method_ident(m)
     if m["hidden"]:
         name = "_" + name  # lane adapt2 (nn2b2 W2): the core's construction step (Member.with_block), private by name
-    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_"}
+    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_", "state_names_"}
     args, body = [], ["        var keys = List[String]()", "        var values = List[SchemaValue]()",
                       "        var arrays_ = List[MemberMatrix]()"]
     # adapters5 (core-asks CA-3; genfix4 G4-2 "held_by"): an estimator param whose held arrays the block passes
@@ -1437,10 +1437,15 @@ def admit_method_text(m):
         body.append("        var flags_ = List[Bool]()")
         for k in kinds:
             body.append("        flags_.append(%s)" % ("True" if k in ("tensor", "int") else "False"))
-        # (lane mojo-over-c: the count of state outputs, which the entry appends last to the call's RESULT as (family,
-        # handle) pairs: Member._admit reads them from there)
-        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, flags_, %d, words_, "
-                    "states_)" % (op_word(m), query, kinds.count("state")))
+        # (lane mojo-over-c: the state outputs, which the entry keeps in the call's RESULT as (family, handle) pairs
+        # under each output's name (core/member_state_ops.mojo `member_state_outputs`); lane mojo-audit: read BY NAME,
+        # since an output the member did not make this call has no field, so "the last n fields" misread one)
+        body.append("        var state_names_ = List[String]()")
+        for o in m.get("outputs") or []:
+            if o.get("kind") == "state":
+                body.append("        state_names_.append(String(%s))" % json.dumps(o.get("name") or "state"))
+        body.append("        return self.member.call_admit_states(%s, %d, keys, values, arrays_, flags_, state_names_, "
+                    "words_, states_)" % (op_word(m), query))
         doc = ('        """`%s` (the Python method %s): a typed core admission. Outputs: %s; output k\'s word (a tensor '
                'id, an int) is words_[k]; the new states (%s) are states_[2j] (their handles, 0 when not made) and '
                'states_[2j + 1] (their member families), each adopted with self.member.adopt_made(states_[2j], '
