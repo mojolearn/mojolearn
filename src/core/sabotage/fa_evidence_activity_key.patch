@@ -1,0 +1,10 @@
+--- a/core/verify_documents.mojo
++++ b/core/verify_documents.mojo
+@@ -377,6 +377,6 @@ def evidence_document(r: VerifyRun) raises -> String:
+         # tasks: core/launch_log.mojo, as JSON text) when the run asked for it (`verify_show_paths`); a plain run's
+         # cells have none and stay as they were. Never in the commitment (`commitment_of` names its fields)
+         if r.outcomes[i].activity.byte_length() > 0:
+-            json_put(doc, cell, String("activity"), json_add_string(doc, r.outcomes[i].activity))
++            json_put(doc, cell, String("activities"), json_add_string(doc, r.outcomes[i].activity))
+         json_push(doc, cells, cell)
+     json_put(doc, root, String("cells"), cells)

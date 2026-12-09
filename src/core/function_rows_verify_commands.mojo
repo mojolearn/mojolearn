@@ -28,7 +28,7 @@ from core.member_late_entry import member_late_entry
 #: VERIFY_COMMANDS_ABI and VERIFY_COMMANDS_OPERATION_COUNT restated (the entry module is not imported: module note)
 comptime FN_VERIFY_COMMANDS_ROUTE_TABLES = "mojolearn.verify_commands.v1"
 comptime _VERIFY_COMMANDS_ABI = "mojolearn.verify_commands.v1"
-comptime _VERIFY_COMMANDS_OPERATION_COUNT = 19
+comptime _VERIFY_COMMANDS_OPERATION_COUNT = 20
 #: the key the entry is published under in core/member_late_entry.mojo (no member family is negative)
 comptime VERIFY_COMMANDS_LATE_KEY = -1001
 

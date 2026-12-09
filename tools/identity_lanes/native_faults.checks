@@ -1442,3 +1442,8 @@ checks/native_tests/verify_lane_faults.mojo	training/sabotage/c_dropout_tensor_o
 # ImportedProgram.run and run_torch on device arrays (C: query 2000 of NN_SESSION with MOJOLEARN_LAYOUT_DEVICE)
 # C smoke: capi/tests/smoke_device_array.h checks the refusals only (no device memory from C), so it does not catch it
 checks/native_tests/program_device_input_check.mojo	autograd/sabotage/device_input_count.patch	# column: gpu
+# ---- lane fault-arms (2026-12-09), fork F: property rows 37, 39, 40 (the per-lane activity record of verify_show_paths)
+# fa-evidence-activity-key: core/verify_documents.mojo `evidence_document` writes a lane's activity record under
+# "activities": a recorded run's document (verify_show_paths out) and its --from read lose every record; names:
+# verify_show_paths. Caught by verify_commands_check test_show_paths_record. C smoke: none
+checks/native_tests/verify_commands_check.mojo	core/sabotage/fa_evidence_activity_key.patch

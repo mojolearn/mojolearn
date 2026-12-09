@@ -14,7 +14,8 @@ passes and one value outside it is refused naming it.
 Light fixtures (a few values); the tests run in order, each a few single calls: nothing to split.
 The fault arms (tools/identity_lanes/native_faults.checks): core/sabotage/verify_lm_lcg_step.patch (the LCG's increment
 dropped: test_lcg_rule fails), core/sabotage/verify_challenge_bump.patch (the bump off by one: test_challenge_bump fails)
-and core/sabotage/verify_oracle_atol.patch (the oracle's comparison made inclusive: test_oracle fails).
+and core/sabotage/verify_oracle_atol.patch (the oracle's comparison made inclusive: test_oracle fails); lane fault-arms:
+core/sabotage/fa_evidence_activity_key.patch (the activity record written under another key: test_show_paths_record).
 """
 from std.testing import TestSuite
 from core.member_abi import MEMBER_F32
@@ -23,8 +24,13 @@ from core.verify_types import VerifyLane, VERIFY_KIND_ESTIMATOR
 from core.verify_run import _expect_check  # sub-lane split-verify: the lane run moved out of core/core_verify.mojo
 from transformer.verify_lm_capture import _lcg
 from core.verify_documents import challenge_of, verify_challenge_bump, commitment_of
+# lane fault-arms: test_show_paths_record
+from core.verify_documents import VerifyRun, evidence_document, _text_list
+from core.split_verify import VerifyOutcome
+from core.verify_types import VERIFY_OUTCOME_MATCHED
 from core.native_json_value import (
     JsonDoc, json_add_object, json_add_array, json_add_string, json_add_int, json_put, json_push,
+    json_parse, json_member, json_count, json_item, json_string,
 )
 from checks.native_tests.testsuite_cases import require
 
@@ -125,6 +131,28 @@ def test_oracle() raises:
     except problem:
         got = String(problem)
     require(got.find("'output0'[1] is 0.0, the oracle says 0.5") >= 0, "an answer off the oracle gave '" + got + "'")
+
+
+def test_show_paths_record() raises:
+    # lane fault-arms (2026-12-09; property rows 37, 39, 40): a recorded run's evidence document keeps each lane's
+    # activity record in its cell ("activity", the record's text as given), and a lane whose run kept none has no such
+    # field (a plain run's document is unchanged). Stated by rule: the text read back is the text put in. Arm
+    # core/sabotage/fa_evidence_activity_key.patch (the record written under another key) fails it.
+    var r = VerifyRun()
+    r.lanes = List[Int](length=2, fill=0)
+    var kept = VerifyOutcome(VERIFY_OUTCOME_MATCHED, String("aa"), String("aa"), String(""))
+    kept.activity = String('{"launches": 3, "uploads": 1}')
+    r.outcomes.append(kept^)
+    r.outcomes.append(VerifyOutcome(VERIFY_OUTCOME_MATCHED, String("aa"), String("aa"), String("")))
+    var doc = JsonDoc()
+    var text = evidence_document(r)
+    var root = json_parse(doc, _text_list(text))
+    var cells = json_member(doc, root, String("cells"))
+    require(json_count(doc, cells) == 2, "the document holds " + String(json_count(doc, cells)) + " cells, not 2")
+    var first = json_string(doc, json_member(doc, json_item(doc, cells, 0), String("activity")))
+    require(first == String('{"launches": 3, "uploads": 1}'), "the first cell's record reads '" + first + "'")
+    require(json_member(doc, json_item(doc, cells, 1), String("activity")) < 0,
+            "a lane with no record got an activity field")
 
 
 def main() raises:
