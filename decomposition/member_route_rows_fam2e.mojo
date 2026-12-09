@@ -134,7 +134,7 @@ from x_decomp.linalg_ops_lowbit_run import LIN_OPERATION_COUNT, LIN_OP_CHOL_JITT
 from gemm.host.linalg_dispatch import linalg_native_v1, LINALG_NATIVE_ABI_NAME
 # TSNE
 from x_ann.tsne_member import tsne_member_v2
-from core.neighbors_entry_table_ann import ANN_OPERATION_COUNT
+from x_ann.neighbors_entry_table_ann import ANN_OPERATION_COUNT
 from x_decomp.decomp_entry_table_pca import PCA_OPERATION_COUNT
 from x_ann.ops_entry_host import ann_ops_host_v1
 from x_ann.ops_entry_device import ann_ops_device_v1

@@ -33,7 +33,7 @@ from x_neighbors.descriptor_schema import XN_OPERATION_COUNT
 from ivf.ivf_entry_table import IVF_OPERATION_COUNT
 from ivf.ops_entry_host_build import ivf_ops_host_v1
 from ivf.ops_entry_device import ivf_ops_device_v1
-from core.neighbors_entry_table_ann import ANN_OPERATION_COUNT
+from x_ann.neighbors_entry_table_ann import ANN_OPERATION_COUNT
 from x_ann.ops_entry_host import ann_ops_host_v1
 from x_ann.ops_entry_device import ann_ops_device_v1
 

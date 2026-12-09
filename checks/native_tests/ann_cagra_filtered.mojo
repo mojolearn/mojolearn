@@ -35,7 +35,7 @@ fixtures run in order on the one device context the x_ann entries share; the
 kernels keep their own parallelism.
 """
 from std.memory import bitcast
-from core.neighbors_entry_table_ann import ANN_OP_CAGRA_SEARCH, ANN_OP_FILTER_TOPK, ann_search_call
+from x_ann.neighbors_entry_table_ann import ANN_OP_CAGRA_SEARCH, ANN_OP_FILTER_TOPK, ann_search_call
 from core.native_descriptor_abi import NativeDescriptorCall
 from x_ann.neighbors_ann_run import cagra_degrees
 from x_ann.neighbors_ann_query_run import (

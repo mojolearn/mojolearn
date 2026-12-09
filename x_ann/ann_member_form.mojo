@@ -34,7 +34,7 @@ from ivf.ivf_entry_table import (
     IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_index_prepare_call,
     ivf_index_search_call, ivf_index_release_call, ivf_index_export_call, ivf_extend_call,
 )
-from core.neighbors_entry_table_ann import (
+from x_ann.neighbors_entry_table_ann import (
     ANN_OP_IVF_PQ_SEARCH, ANN_OP_IVF_SQ_SEARCH, ANN_OP_IVF_RABITQ_SEARCH, ANN_OP_CAGRA_SEARCH, ANN_OP_FILTER_TOPK,
     ann_index_prepare_call, ann_index_search_call, ann_index_release_call, ann_index_export_codes_call,
     ann_search_call,
