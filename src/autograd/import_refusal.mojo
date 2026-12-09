@@ -9,6 +9,35 @@ Python raises importers.UnsupportedModel, a ValueError, for the problems: the te
 the class word) and an adapter raises its own UnsupportedModel class for a "cannot be imported" text. Once per import.
 """
 from autograd.import_lower import OnnxImport, IMPORT_OK, IMPORT_BAD_VALUE, IMPORT_PROBLEMS, IMPORT_READ_FAILED
+from autograd.import_reader import onnx_info
+
+
+def import_problems_text(names: List[String], ops: List[String], has_op: List[Bool], whys: List[String],
+                         source: String) -> String:
+    """The words of a refusal that lists problems, ONE body for the import (`import_refusal`) and the reader
+    (`onnx_reader_refusal`): the old importers.UnsupportedModel's ("ValueError: <n> node(s)|item(s) of <basename>
+    cannot be imported:", then per problem "  <name> (<op>): <why>", or "  <name>: <why>" for a value). The noun is
+    "node" when every problem names an operation, else "item". Once per refusal."""
+    var all_nodes = True
+    for i in range(len(names)):  # small-loop(the refusal records)
+        all_nodes = all_nodes and has_op[i]
+    var noun = String("node") if all_nodes else String("item")
+    if len(names) != 1:
+        noun += "s"
+    var base = source
+    var b = source.as_bytes()
+    for i in range(len(b)):  # small-loop(the bytes of one path)
+        if b[i] == 47:
+            base = String(source[byte = i + 1 :])
+    if base.byte_length() == 0:
+        base = source
+    var message = "ValueError: " + String(len(names)) + " " + noun + " of " + base + " cannot be imported:"
+    for i in range(len(names)):  # small-loop(the refusal records)
+        message += "\n  " + names[i]
+        if has_op[i]:
+            message += " (" + ops[i] + ")"
+        message += ": " + whys[i]
+    return message^
 
 
 def import_refusal(r: OnnxImport, source: String) raises:
@@ -16,26 +45,16 @@ def import_refusal(r: OnnxImport, source: String) raises:
     if r.status == IMPORT_OK:
         return
     if r.status == IMPORT_PROBLEMS:
-        var all_nodes = True
+        var names = List[String]()
+        var ops = List[String]()
+        var has_op = List[Bool]()
+        var whys = List[String]()
         for i in range(len(r.problems)):  # small-loop(the lowerer's refusal records)
-            all_nodes = all_nodes and r.problems[i].has_op
-        var noun = String("node") if all_nodes else String("item")
-        if len(r.problems) != 1:
-            noun += "s"
-        var base = source
-        var b = source.as_bytes()
-        for i in range(len(b)):  # small-loop(the bytes of one path)
-            if b[i] == 47:
-                base = String(source[byte = i + 1 :])
-        if base.byte_length() == 0:
-            base = source
-        var message = "ValueError: " + String(len(r.problems)) + " " + noun + " of " + base + " cannot be imported:"
-        for i in range(len(r.problems)):  # small-loop(the lowerer's refusal records)
-            message += "\n  " + r.problems[i].name
-            if r.problems[i].has_op:
-                message += " (" + r.problems[i].op + ")"
-            message += ": " + r.problems[i].why
-        raise Error(message)
+            names.append(r.problems[i].name.copy())
+            ops.append(r.problems[i].op.copy())
+            has_op.append(r.problems[i].has_op)
+            whys.append(r.problems[i].why.copy())
+        raise Error(import_problems_text(names, ops, has_op, whys, source))
     if r.status == IMPORT_BAD_VALUE:
         raise Error("ValueError: the model graph: " + r.message)
     if r.status == IMPORT_READ_FAILED:
@@ -47,3 +66,39 @@ def import_refusal(r: OnnxImport, source: String) raises:
             raise Error("OSError: " + source + ": " + r.message)
         raise Error("ValueError: " + source + ": " + r.message)
     raise Error("RuntimeError: the model import has another result layout")
+
+
+def onnx_reader_refusal(h: Int, path: String) raises:
+    """Nothing when the reader read the model of handle `h` (from `path`); else its refusal in the old door's words
+    (`importers.onnx.read`, `session_member_graph_new`): statuses 1-4 as the import's read failures
+    (`import_refusal`), status 5 the reader's problems as importers.UnsupportedModel (`import_problems_text`: the
+    adapter raises its UnsupportedModel, a ValueError, with `.problems`, for a "cannot be imported" text). Lane
+    parity-tests (2026-12-09): status 5 said "<n> problems in <path>:", which no adapter recognised, so the read
+    refusal lost the old UnsupportedModel and its `.problems` (test_import_onnx.py at e8b04101e1^); the reader's own
+    native check (checks/native_tests/onnx_reader.mojo) compares this text with the old reader's. Once per read."""
+    var info = onnx_info(h)
+    var status = info.words[2] if len(info.words) > 2 else -1
+    if status == 0:
+        return
+    if status >= 1 and status <= 4:
+        var r = OnnxImport()
+        r.status = IMPORT_READ_FAILED
+        r.read_status = status
+        r.message = info.strs[info.words[3]] if len(info.words) > 3 else String("")
+        r.missing = len(info.words) > 4 and info.words[4] == 1
+        import_refusal(r, path)
+    if status == 5:
+        var names = List[String]()
+        var ops = List[String]()
+        var has_op = List[Bool]()
+        var whys = List[String]()
+        var at = 4
+        for _ in range(info.words[3]):  # small-loop(the reader's refusal records)
+            names.append(info.strs[info.words[at]].copy())
+            var op = info.words[at + 1]
+            has_op.append(op >= 0)
+            ops.append(info.strs[op].copy() if op >= 0 else String(""))
+            whys.append(info.strs[info.words[at + 2]].copy())
+            at += 3
+        raise Error(import_problems_text(names, ops, has_op, whys, path))
+    raise Error("RuntimeError: the ONNX reader has another word layout")
