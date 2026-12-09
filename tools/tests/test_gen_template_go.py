@@ -306,9 +306,10 @@ def test_round2_x_rank4():
 def test_x_table_reads_the_plan_key():
     # lane forms-c: a method whose plan says x_table documents the *Table X; an X of a stated element type does not
     text = render(manifest([estimator(methods=[method()])]))[ESTIMATORS]
-    assert "X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE)" in text
+    # (g1-size2, fixed at the merge: said once on the type, naming the methods; mixin methods carry no doc)
+    assert "may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE)" in text
     typed = render(manifest([estimator(methods=[method(x_dtype="I64")])]))[ESTIMATORS]
-    assert "X may be a *Table" not in typed
+    assert "may be a *Table" not in typed
 
 
 def test_round2_fit_keywords_of():
