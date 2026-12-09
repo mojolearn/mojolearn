@@ -60,6 +60,11 @@ jobs:
           /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py
       # (lane verify-in-core round 3, sub-lane T3, 2026-12-08: the old release gate's measurement smoke test and the
       # light-route release check's test are deleted with those tools)
+      - name: Every place that states the package version says capi/VERSION
+        # lane leftovers-tools audit (2026-12-09): the generated constants of every adapter and the hand-written
+        # package manifests (Rust, Julia, R, C++) against the one version source; tools/release_capi.py freeze-version
+        # writes the hand places with --write
+        run: python3 tools/ops/check_versions.py
       - name: Shared code never imports family code (the layering of the core)
         # lane split-build round 3 (sub-lane split-layering, 2026-12-08): tools/ops/check_layering.py over the C
         # library's import graph, placed by tools/ops/layering.json and tools/ops/capi_units.json; the report first

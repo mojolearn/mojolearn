@@ -31,6 +31,9 @@ MD_BEGIN = "<!-- generated citation (%s; do not edit) -->" % GENERATOR
 MD_END = "<!-- end generated citation -->"
 CFF_BEGIN = "# generated citation (%s; do not edit)" % GENERATOR
 CFF_END = "# end generated citation"
+#: the README's DOI badge line: its own marked block (the paper's concept DOI, from capi/citation.json like every copy)
+BADGE_BEGIN = "<!-- generated DOI badge (%s; do not edit) -->" % GENERATOR
+BADGE_END = "<!-- end generated DOI badge -->"
 MARKED_MD = ("README.md", "docs-site/community/citing.md", "matlab/README.md", "capi/README.md", "lean/README.md")
 
 
@@ -140,6 +143,11 @@ def md_blocks(c):
     }
 
 
+def doi_badge(c):
+    """The README's DOI badge: the paper's concept DOI (it resolves to the newest version of the paper)."""
+    return ["[![DOI](https://zenodo.org/badge/DOI/%s.svg)](%s)" % (c["doi"], doi_url(c["doi"]))]
+
+
 def replace_block(rel, text, begin, end, inner):
     """`text` with the lines between the `begin` and `end` marker lines replaced by `inner`; refused without them."""
     lines = text.split("\n")
@@ -162,7 +170,7 @@ def paper_bibtex(c):
 
 def software_bibtex(c):
     """A software entry for the INSTALLED version: the version field is the library's own (VERSION_MARK, filled by
-    the core); the doi field is left for the release's Version DOI, which the concept DOI's page lists."""
+    the core); the doi field is the software concept DOI, which covers every release."""
     authors = " and ".join("%s, %s" % (a["family"], a["given"]) for a in c["authors"])
     return "\n".join([
         "@software{mojolearn_software,",
@@ -171,21 +179,20 @@ def software_bibtex(c):
         "  version   = {%s}," % VERSION_MARK,
         "  year      = {%s}," % c["year"],
         "  publisher = {%s}," % c["publisher"],
-        "  doi       = {PUT-THE-VERSION-DOI-HERE},",
-        "  url       = {%s}" % c["repository"],
+        "  doi       = {%s}," % c["software_doi"],
+        "  url       = {%s}" % doi_url(c["software_doi"]),
         "}"])
 
 
 def cite_text(c):
-    """What `cite` prints: the paper's entry, then the software entry with where to find its Version DOI."""
+    """What `cite` prints: the paper's entry, then the software entry with the software concept DOI."""
     return "\n".join([
         "To cite Mojolearn, cite the paper:",
         "",
         paper_bibtex(c),
         "",
-        "To cite the software release you ran (version %s), use this entry. Each release has its own" % VERSION_MARK,
-        "Version DOI: open %s, choose version %s in the list of" % (doi_url(c["software_doi"]), VERSION_MARK),
-        "versions, and put its DOI in the doi field.",
+        "To cite the software release you ran (version %s), use this entry. Its DOI covers every release;" % VERSION_MARK,
+        "the version field says which one you ran.",
         "",
         software_bibtex(c),
         ""])
@@ -220,4 +227,5 @@ def render(manifest=None, conformance=None, repo=REPO):
     for rel, inner in md_blocks(c).items():
         text = (repo / rel).read_text()
         files[rel] = replace_block(rel, text, MD_BEGIN, MD_END, inner)
+    files["README.md"] = replace_block("README.md", files["README.md"], BADGE_BEGIN, BADGE_END, doi_badge(c))
     return files

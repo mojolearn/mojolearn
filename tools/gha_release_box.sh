@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # tools/gha_release_box.sh swap GIB RECORD -- ON A GITHUB RUNNER, before docker: add swap for a large compile
-# (.github/workflows/parse-each.yml, release-autograd-build.yml, release-linux-build.yml call it).
+# (.github/workflows/parse-each.yml calls it).
 #
 # GONE (old-python-core r3, 2026-12-08): the shard / assemble / host / ptx-stage modes built the old Python package's
-# bindings (tools/release_linux_cpu_box.sh through tools/bincache.py, the merged binding groups) inside the pinned
-# image on a GitHub runner; they went with those bindings and are recoverable at 59f6732427. Only `swap` stays.
+# bindings inside the pinned image on a GitHub runner; they went with those bindings and are recoverable at
+# 59f6732427. Their refusal stubs and the workflows that called them (release-linux-build, release-ptx-assembly,
+# release-autograd-build) went with the old release graph (lane leftovers-tools, 2026-12-09). Only `swap` stays.
 set -u
 
 # swap GIB RECORD: on the runner, with sudo. The reserve keeps the build's own
@@ -33,8 +34,5 @@ swap_up() {
 MODE=${1:?swap GIB RECORD}
 case "$MODE" in
     swap) swap_up "${2:?GiB}" "${3:?record file}"; exit $? ;;
-    shard|assemble|host|ptx-stage)
-        echo "gha_release_box: $MODE built the old Python package's bindings, deleted with them (old-python-core r3)" >&2
-        exit 2 ;;
     *) echo "usage: gha_release_box.sh swap GIB RECORD" >&2; exit 2 ;;
 esac

@@ -42,6 +42,9 @@ def test_tree_shap_values_add_up_to_the_prediction() raises:
         fit.x = MemberMatrix(Int(x.unsafe_ptr()), 8, 2, MEMBER_F32)
         fit.y = MemberMatrix(Int(y.unsafe_ptr()), 8, 1, MEMBER_F32)
         member_state_fit(entry, fit, 0, 8, 2, List[String](), List[SchemaValue]())
+        # lane fix-trees-meta (native checks 193a89cbe1: "Input y contains NaN or infinity (RandomForestRegressor)"):
+        # y's last named use was its address above, so Mojo freed it before the fit read it (AGENTS.md part 6)
+        _ = len(y)
         var model = SchemaValue(SCHEMA_VALUE_ESTIMATOR, Float64(rf), Int64(rf), String(""))
         model.handles.append(Int64(rf))
         model.nested.append(member_state_nested_of(Int64(rf)))

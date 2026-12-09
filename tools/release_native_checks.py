@@ -1,30 +1,28 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn
-"""THE FULL NATIVE CHECKS WITH EVERY INTEGRATION BUILD (Andrew, 2026-12-04; lane ci-native-checks).
+"""THE FULL NATIVE CHECKS WITH EVERY INTEGRATION BUILD AND THE RELEASE (Andrew, 2026-12-04; lane ci-native-checks;
+AGENTS.md "Correctness nets": a release does not publish with a failing native check).
 
 The native Mojo checks (.github/workflows/native-checks.yml, suite=checks, the CPU column) run on GitHub's free
-runners for the exact commit of every integration build (each `tools/release.py candidate` of an A set) and of the
-release's freeze build, never per lane. From 2026-11-26 only host-parse ran in CI, and 97 failing checks (more than
+runners for the exact commit of every measurement build (`tools/release.py candidate --commit SHA`) and of the
+release's frozen commit, never per lane. From 2026-11-26 only host-parse ran in CI, and 97 failing checks (more than
 ten of them product bugs) went unseen until someone ran the suite by hand.
 
-The release step `native-checks` (tools/release.py) calls run(): it needs only freeze-commit, so it is dispatched at
-the start of the build, beside the Linux legs, and waits for its run while they compile. It downloads the run's
-SUMMARY.md (artifact native-checks-summary, written by tools/ops/native_checks_report.py summarize) and says
-"native checks P/N" with the failing names. A release REFUSES to publish on any failing or missing check (every
-publish and the TestPyPI rehearsal need the step); a measurement build reports and does not refuse.
+The step `native-checks` of tools/release_capi.py calls poll(): it needs only the frozen commit, so it is dispatched
+at the start, beside the Linux build, and each rerun of the release looks once (a controller never waits on a long
+job). A completed run's SUMMARY.md (artifact native-checks-summary, tools/ops/native_checks_report.py summarize) gives
+"native checks P/N" with the failing names. A release REFUSES to publish on any failing or missing check; a
+measurement build reports it.
 
-THE RUN ID is recorded in the build's state.json (`native_checks`) the moment the run is found, so a resumed build
-waits for the same run. A build with no recorded run first looks on GitHub for a run of the same commit (title
-`native-checks <sha40> checks cpu *`, the workflow's run-name) that finished with a SUMMARY (conclusion success or
-failure) or is still running, and reuses it; only then does it dispatch. `--redo native-checks` dispatches anew.
+THE RUN ID is recorded in the step's state the moment the run is known, so a rerun reads the same run. With no
+recorded run, a run of the same commit on GitHub (title `native-checks <sha40> checks cpu *`, the workflow's
+run-name) that finished with a SUMMARY (conclusion success or failure) or is still running is taken; only then is one
+dispatched. `--redo native-checks` dispatches anew.
 
-The GPU column (tools/ops/native_checks_gpu_job.sh, NVIDIA only: the script reads nvidia-smi and the device column's
-programs are built for the pod's GPU) is the release step `native-checks-gpu`: one persisted job submitted to the
-NVIDIA pod gate-boxes holds, in the gate lane's tree synced to the frozen source. It is OWED evidence: the step
-submits and returns (a controller never waits on a long box job), the result is read with
-`tools/box_persist.py fetch --tag <tag>` and `tools/ops/native_checks_report.py report <dir>`. There is no AMD
-column: the GPU job has no ROCm path.
+(Restored by the audit of lane leftovers-tools, 2026-12-09: the lane deleted this module with the old release graph,
+which left no live code enforcing the rule above. Its blocking wait and the old graph's GPU-column submit, used only
+by that graph, are not restored; the GPU checks run by hand on the L40S, tools/ops/native_checks_gpu_job.sh.)
 """
 from __future__ import annotations
 
@@ -43,9 +41,6 @@ SUITE = "checks"
 COLUMN = "cpu"
 FILTER = "*"
 ARTIFACT = "native-checks-summary"
-#: a run that went this long is given up on (the plan, build and up to 20 shards: about an hour on a free runner)
-TIMEOUT_MIN = 300
-POLL_SECONDS = 60
 #: a completed run with these conclusions carries a SUMMARY (failure: some check failed); any other conclusion
 #: (cancelled, timed_out, startup_failure) is not reused
 REUSABLE_CONCLUSIONS = ("success", "failure")
@@ -127,15 +122,25 @@ def default_gh(args):
     return p.returncode, p.stdout, p.stderr
 
 
+#: a gh failure worth another read (the old release graph's tools/release_github_build.py RETRYABLE_GH, kept here when
+#: that module was deleted)
+RETRYABLE_GH = re.compile(r"http (403|429|5\d\d)\b|rate limit|scraping|abuse detection|error connecting|"
+                          r"connection reset|connection refused|timed out|timeout|unexpected eof|"
+                          r"temporarily unavailable|tls handshake", re.I)
+
+
+def gh_retryable(text):
+    return bool(RETRYABLE_GH.search(str(text)))
+
+
 def _read(gh, args, sleep, say, tries=6):
     """A read-only gh call, retried with back-off while it fails for a retryable reason."""
-    import release_github_build as rgb
     pause = 30
     for attempt in range(tries):
         rc, out, err = gh(args)
         if rc == 0:
             return out
-        if attempt == tries - 1 or not rgb.gh_retryable(err or out):
+        if attempt == tries - 1 or not gh_retryable(err or out):
             raise RuntimeError(f"gh {' '.join(args[:2])} exited {rc}: {(err or out).strip()[-300:]}")
         say(f"  native checks: gh {' '.join(args[:2])} retryable failure, again in {pause} s")
         sleep(pause)
@@ -151,23 +156,6 @@ def find_after_dispatch(gh, commit, after, sleep, say):
     raise RuntimeError(f"the dispatched {WORKFLOW} run ({title(commit)}) never appeared in gh run list")
 
 
-def wait(gh, run_id, sleep, say, timeout_min=TIMEOUT_MIN, poll=POLL_SECONDS, clock=time.time):
-    deadline = clock() + timeout_min * 60
-    last = None
-    while True:
-        view = json.loads(_read(gh, ["run", "view", str(run_id), "--json", "status,conclusion,url"], sleep, say)
-                          or "{}")
-        state = (view.get("status"), view.get("conclusion"))
-        if state != last:
-            say(f"  native checks run {run_id}: {view.get('status')} {view.get('conclusion') or ''}".rstrip())
-            last = state
-        if view.get("status") == "completed":
-            return view
-        if clock() > deadline:
-            raise RuntimeError(f"native checks run {run_id} did not finish in {timeout_min} min ({view.get('url')})")
-        sleep(poll)
-
-
 def download_summary(gh, run_id, out, sleep, say):
     """The run's SUMMARY.md text, downloaded into OUT (kept as evidence)."""
     out = Path(out)
@@ -181,14 +169,12 @@ def download_summary(gh, run_id, out, sleep, say):
     return target.read_text(errors="replace")
 
 
-def run(commit, out, gh=default_gh, say=print, sleep=time.sleep, recorded=None, reuse=True, on_run=None,
-        now=None, timeout_min=TIMEOUT_MIN, poll=POLL_SECONDS):
-    """Dispatch (or reuse) this commit's CPU native checks, wait, download SUMMARY.md and parse it.
-
-    RECORDED: the build state's `native_checks` record; its run is reused when it is this commit's. REUSE False
-    (--redo native-checks) dispatches a new run. ON_RUN(record) is called once the run is known, so the caller
-    records the run id before waiting. Returns {commit, run_id, url, conclusion, reused, summary, total, passed,
-    failed, missing, failing}; raises RuntimeError when no SUMMARY could be had."""
+def poll(commit, out, gh=default_gh, say=print, sleep=time.sleep, recorded=None, reuse=True, now=None):
+    """ONE LOOK at this commit's CPU native checks, never a wait (a controller does not wait on a long job): the
+    recorded run (RECORDED, the step's record, when it is this commit's), else a run of this commit found on GitHub,
+    else a new dispatch (REUSE False, `--redo native-checks`: always a new one). Returns the record {commit, run_id,
+    url, how, status, conclusion} and, once the run has completed, its parsed SUMMARY.md {total, passed, failed,
+    missing, failing, summary}; raises RuntimeError when a completed run has no SUMMARY."""
     if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
         raise ValueError("native checks: the commit must be the full 40-hex sha")
     now = now or (lambda shift=0: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() + shift)))
@@ -210,34 +196,12 @@ def run(commit, out, gh=default_gh, say=print, sleep=time.sleep, recorded=None, 
         found = find_after_dispatch(gh, commit, started, sleep, say)
         rec = dict(run_id=str(found["databaseId"]), url=found.get("url", ""))
     rec.update(commit=commit, how=how)
-    say(f"  native checks: run {rec['run_id']} ({how}) {rec['url']}")
-    if on_run:
-        on_run(dict(rec))
-    view = wait(gh, rec["run_id"], sleep, say, timeout_min=timeout_min, poll=poll)
-    rec.update(conclusion=view.get("conclusion"), url=view.get("url") or rec["url"])
+    view = json.loads(_read(gh, ["run", "view", rec["run_id"], "--json", "status,conclusion,url"], sleep, say)
+                      or "{}")
+    rec.update(status=view.get("status"), conclusion=view.get("conclusion"), url=view.get("url") or rec["url"])
+    say(f"  native checks: run {rec['run_id']} ({how}) {rec['status']} {rec['conclusion'] or ''} {rec['url']}")
+    if rec["status"] != "completed":
+        return rec
     text = download_summary(gh, rec["run_id"], out, sleep, say)
     rec.update(parse_summary(text), summary=str(Path(out) / "SUMMARY.md"))
     return rec
-
-
-# ---------------------------------------------------------------- the GPU column (owed, on the release's NVIDIA pod)
-GPU_JOB = "tools/ops/native_checks_gpu_job.sh"
-#: nvidia_central.sh submit --cap (minutes; the wrapper's maximum): the device column's group compiles and checks
-GPU_CAP_MIN = 240
-
-
-def gpu_submit_argv(nvc, lane, commit):
-    """`nvidia_central.sh submit` of the GPU column in LANE's tree (/root/mojolearn-<lane>, synced to COMMIT)."""
-    return ["bash", nvc, "submit", lane, "--cap", str(GPU_CAP_MIN), "--note", f"native-checks-gpu-{commit[:12]}",
-            "--env", f"NC_TREE=/root/mojolearn-{lane}", "--env", f"NC_EXPECT_COMMIT={commit}", GPU_JOB]
-
-
-_JOB_ID = re.compile(r"^(nvc\d+-\d+)\s*$", re.M)
-_TAG = re.compile(r"fetch --tag ([A-Za-z0-9._-]+)")
-
-
-def parse_gpu_submit(text):
-    """{job, tag} from the submit's output (the job id on stdout, the persistence tag on stderr); missing parts None."""
-    job = _JOB_ID.findall(text or "")
-    tag = _TAG.search(text or "")
-    return dict(job=job[-1] if job else None, tag=tag.group(1) if tag else None)

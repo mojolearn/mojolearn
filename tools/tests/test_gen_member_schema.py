@@ -1675,9 +1675,28 @@ def test_w2_model_formats_and_core_first(tmp_path, monkeypatch):
                        '        if saved != "LinearRegression" and saved != "Ridge":\n'
                        '            raise _not_held(saved, tag)\n')
     monkeypatch.setattr(gen, "ARCHIVE_ENTRY", archive)
+    # the save / load bodies of the family units (<family>/archive_unit_<unit>.mojo under REPO, lane split-seams-b)
+    # and the meta archive are read too: the fixture's own tree, never the repository's (lane leftovers-tools,
+    # 2026-12-09: the test read the real units' classes once the bodies moved there)
+    monkeypatch.setattr(gen, "REPO", tmp_path)
+    monkeypatch.setattr(gen, "META_ARCHIVE", tmp_path / "absent_meta_archive.mojo")
     formats = gen.model_formats()
     assert formats["KMeans"] == (True, "mojolearn-kmeans-1") and formats["Ridge"] == (True, "mojolearn-linear-2")
     assert "GaussianProcessRegressor" not in formats
+    assert "PCA" not in formats
+    # a family unit's save and load bodies serve their classes with their tags, like the entry's own
+    (tmp_path / "decomposition").mkdir()
+    (tmp_path / "decomposition" / "archive_unit_linalg.mojo").write_text(
+        'def archive_save_unit_linalg(plan, record, state, name: String) raises -> List[Int]:\n'
+        '    if name == "PCA":\n'
+        '        return archive_save_pca(plan, record, state)\n'
+        '\n\ndef archive_load_unit_linalg(members, tag, saved) raises -> Int:\n'
+        '    if tag == "mojolearn-pca-1":\n'
+        '        if saved != "PCA":\n'
+        '            raise _not_held(saved, tag)\n')
+    formats = gen.model_formats()
+    assert formats["PCA"] == (True, "mojolearn-pca-1")
+    assert formats["KMeans"] == (True, "mojolearn-kmeans-1") and "GaussianProcessRegressor" not in formats
     # lane GENFIX3 (META-SAVE's FOR GENFIX): the meta-estimators' format is core/member_meta_archive.mojo's
     meta = tmp_path / "member_meta_archive.mojo"
     meta.write_text('def meta_class_format(name: String) -> String:\n'
@@ -1876,3 +1895,23 @@ def test_repository_schema_loads():
     estimators, digest = gen.load()
     assert estimators and isinstance(digest, int)
     assert not gen.made_by_problems(estimators)
+
+
+def test_the_committed_manifest_carries_the_repository_model_formats():
+    """(audit of lane leftovers-tools, 2026-12-09) test_w2_model_formats_and_core_first reads its own fixture tree;
+    this one reads the repository's: every class the save / load bodies serve (core/archive_member_entry.mojo, the
+    family units' */archive_unit_*.mojo, the meta archive) has model_file true and that tag in the committed
+    capi/mojolearn_api.json, and no class the bodies do not serve claims one unless its schema names its file. A body
+    moved or a tag changed without regenerating the manifest fails here, as gen_member_schema.py --check does."""
+    formats = gen.model_formats()
+    assert formats, "no save body found in the repository"
+    manifest = json.loads((ROOT / "capi" / "mojolearn_api.json").read_text())
+    entries = {e["name"]: e for e in manifest["estimators"]}
+    for name, (served, tag) in sorted(formats.items()):
+        if name in entries and served:
+            assert entries[name]["model_file"] is True and entries[name]["model_format"] == tag, name
+    estimators, _ = gen.load()
+    named = {e["name"] for e in estimators if isinstance(e.get("model_file"), str)}
+    for name, e in entries.items():
+        if e.get("model_file") and not formats.get(name, (False,))[0]:
+            assert name in named, name

@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(272278898641771213LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(54742755440034983LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -16978,7 +16978,7 @@ inline AnyArray mode_policy_mask(const Keywords &keywords = Keywords()) {
 
 
 
-/// How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+/// How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 /// Python: cite(). Returns the array value (U8 [m]).
 inline AnyArray cite(const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("cite");  // found once per process

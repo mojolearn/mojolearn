@@ -1490,7 +1490,7 @@ var fnBayesRhat = &function{path: "bayes.rhat"}
 // Its options: BayesRhatVarNames, BayesRhatMethod, BayesRhatDevice.
 // It returns the function's outputs by name: rhat (array).
 func BayesRhat(data Array, opts ...Option) (Outputs, error) {
-	return fnBayesRhat.call([]fnArray{{"data", data, 3}}, opts)
+	return fnBayesRhat.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
 // BayesRhatVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): The keys of a dict of arrays; C takes one array a call, so only None. Default: None.
@@ -1520,7 +1520,7 @@ var fnBayesEss = &function{path: "bayes.ess"}
 // Its options: BayesEssVarNames, BayesEssMethod, BayesEssRelative, BayesEssProb, BayesEssDevice.
 // It returns the function's outputs by name: ess (array).
 func BayesEss(data Array, opts ...Option) (Outputs, error) {
-	return fnBayesEss.call([]fnArray{{"data", data, 3}}, opts)
+	return fnBayesEss.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
 // BayesEssVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): The keys of a dict of arrays; C takes one array a call, so only None. Default: None.
@@ -1560,7 +1560,7 @@ var fnBayesMcse = &function{path: "bayes.mcse"}
 // Its options: BayesMcseVarNames, BayesMcseMethod, BayesMcseDevice.
 // It returns the function's outputs by name: mcse (array).
 func BayesMcse(data Array, opts ...Option) (Outputs, error) {
-	return fnBayesMcse.call([]fnArray{{"data", data, 3}}, opts)
+	return fnBayesMcse.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
 // BayesMcseVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): The keys of a dict of arrays; C takes one array a call, so only None. Default: None.
@@ -1590,7 +1590,7 @@ var fnBayesSummary = &function{path: "bayes.summary"}
 // Its options: BayesSummaryVarNames, BayesSummaryDevice.
 // It returns the function's outputs by name: mean (array), sd (array), mcse_mean (array), mcse_sd (array), ess_bulk (array), ess_tail (array), r_hat (array).
 func BayesSummary(data Array, opts ...Option) (Outputs, error) {
-	return fnBayesSummary.call([]fnArray{{"data", data, 3}}, opts)
+	return fnBayesSummary.call([]fnArray{{"data", data, rankAsGiven}}, opts)
 }
 
 // BayesSummaryVarNames sets var_names (list|tuple|str|None: give a Value, such as Int, Float, Str, Dict or None): The keys of a dict of arrays; C takes one array a call, so only None. Default: None.
@@ -17454,7 +17454,7 @@ func ModePolicyMask(opts ...Option) (Outputs, error) {
 
 var fnCite = &function{path: "cite"}
 
-// Cite is cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+// Cite is cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 // It returns the function's outputs by name: value (data).
 func Cite(opts ...Option) (Outputs, error) {
 	return fnCite.call(nil, opts)

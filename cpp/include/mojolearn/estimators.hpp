@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 272278898641771213LL;
+inline constexpr std::int64_t schema_hash = 54742755440034983LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -10953,7 +10953,7 @@ public:
     static constexpr const char *python_class = "GradientBoostingClassifier";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
     static constexpr bool has_model_file = true;
-    static constexpr const char *file_format = nullptr;
+    static constexpr const char *file_format = "mojolearn-gbdt-1";
     /// A model of a state the core made for the caller (clone<GradientBoostingClassifier>(), mojolearn::load<GradientBoostingClassifier>), of this class.
     explicit GradientBoostingClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 
@@ -11200,7 +11200,7 @@ public:
     static constexpr const char *python_class = "GradientBoostingRegressor";
     /// Does the core serve this class's MODEL FILE (mojolearn_model_save / _load)? Its format tag, or nullptr.
     static constexpr bool has_model_file = true;
-    static constexpr const char *file_format = nullptr;
+    static constexpr const char *file_format = "mojolearn-gbdt-1";
     /// A model of a state the core made for the caller (clone<GradientBoostingRegressor>(), mojolearn::load<GradientBoostingRegressor>), of this class.
     explicit GradientBoostingRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
 

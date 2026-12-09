@@ -1,8 +1,9 @@
 """Tooling tests for the verify smoke's GPU mode (lane gpu-smoke, 2026-11-25): tools/ops/wheel_verify_smoke.py (the
 per-unit GPU memory plan, sampler and out-of-memory rerun of lane smoke-gpu-mem-1, the plan header; the old `lanes`
 pool and its per-side record checks were deleted with the old harness on 2026-12-08),
-tools/ops/wheel_verify_smoke.sh (SMOKE_SIDE=gpu install refusals) and the GPU smoke lines tools/release.py candidate
-prints. Pure Python and bash on temp dirs: nothing is installed, compiled or dispatched; no mojolearn import."""
+tools/ops/wheel_verify_smoke.sh (SMOKE_SIDE=gpu install refusals), the GPU smoke job's submit line and the fast
+smoke's case table (tools/ops/fast_smoke.py). Pure Python and bash on temp dirs: nothing is installed, compiled or
+dispatched; no mojolearn import."""
 import argparse
 import json
 import os
@@ -232,27 +233,42 @@ class FastSmoke(unittest.TestCase):
             self.assertIn("quality 0.4 below", check("bad"))
             self.assertIn("no readable record", check("missing"))
 
-    # (lane verify-in-core round 3: test_case_table read tools/ops/fast_smoke.py, the old package's fast cases, deleted
-    # with the old package; the fast step refuses in words until its C-library cases exist: test below)
+    # (lane verify-in-core round 3: test_case_table read the old package's tools/ops/fast_smoke.py, deleted with it;
+    # lane leftovers-tools, 2026-12-09: the tool is written over the C library and its case table is read again here)
 
-    def test_the_fast_step_refuses_without_its_tool(self):
-        if smoke.FAST_TOOL.exists():
-            self.skipTest("the fast smoke's tool exists")
-        self.assertIn("fast_smoke.py", str(smoke.FAST_TOOL))
+    def test_case_table(self):
+        import importlib.util
+        self.assertTrue(smoke.FAST_TOOL.is_file())
+        spec = importlib.util.spec_from_file_location("fast_smoke_cases", smoke.FAST_TOOL)
+        fs = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(fs)   # the module imports the stdlib only; NumPy and mojolearn inside the cases
+        fits = {n for n, c in fs.CASES.items() if c["kind"] == "fit"}
+        refusals = {n for n, c in fs.CASES.items() if c["kind"] == "refusal"}
+        self.assertEqual(refusals, {"refuse-cpu-device", "refuse-host-fast-model", "refuse-digest",
+                                    "refuse-byte-lm-chunked-head-apple"})
+        self.assertEqual(fs.CASES["refuse-byte-lm-chunked-head-apple"]["vendors"], ("metal",))
+        self.assertTrue(all(not fs.CASES[n].get("vendors") for n in refusals - {"refuse-byte-lm-chunked-head-apple"}))
+        self.assertTrue(all(fs.CASES[n]["metric"] in ("abs", "rel", "agree") for n in fits))
+        # every fit case the committed plan measured is still a case (the pool admits a case by its row)
+        plan = (ROOT / "tools" / "ops" / "wheel_verify_smoke_plan" / "fast.tsv").read_text().splitlines()[1:]
+        self.assertEqual({line.split("\t")[0] for line in plan if line.strip()}, fits)
+        # the bands of fast's promise (quality not down), never bits
+        self.assertEqual((fs.QUALITY_ABS, fs.QUALITY_REL, fs.AGREE_REL), (0.05, 0.05, 0.01))
+        # the smoke calls `list` and `run CASE --json PATH`: both subcommands exist
+        text = smoke.FAST_TOOL.read_text()
+        self.assertIn('sub.add_parser("list")', text)
+        self.assertIn('p = sub.add_parser("run")', text)
 
 
 class CandidateLines(unittest.TestCase):
-    def test_stage_and_submit(self):
-        import release_candidate as rc
-        lines = rc.gpu_smoke_lines("0.8.67.dev0", "a" * 40)
-        self.assertTrue(lines[0].startswith("GPU-SMOKE-STAGE python3 tools/ops/measure_candidate.py stage nvidia "))
-        self.assertIn("--source-commit " + "a" * 40, lines[0])
-        self.assertIn("--lane gpu-smoke", lines[0])
-        self.assertEqual(lines[1], "GPU-SMOKE tools/nvidia_central.sh submit gpu-smoke --cap 45 --results "
-                         "box-out/gsmoke-aaaaaaaaaaaa --env GS_WHEEL_DIR=/root/pc-in/aaaaaaaaaaaa/nvidia "
-                         "tools/ops/gpu_smoke_job.sh")
-        self.assertIn("gpu_smoke_lines(version, a.commit)", (ROOT / "tools/release_candidate.py").read_text())
-        self.assertIn("\n# job-preflight:", JOB.read_text())
+    # (lane leftovers-tools, 2026-12-09: the stage / submit lines the old measurement-build driver printed,
+    # tools/release_candidate.py gpu_smoke_lines, went with the old release graph; the measurement build is
+    # tools/release_capi.py candidate, and the job's own submit line is in its header, checked here)
+    def test_the_job_says_how_it_is_submitted_and_preflights(self):
+        text = JOB.read_text()
+        self.assertIn("tools/nvidia_central.sh submit <lane> --cap 45 --results box-out/gsmoke-<sha12>", text)
+        self.assertIn("--env GS_WHEEL_DIR=/root/pc-in/<sha12>/nvidia tools/ops/gpu_smoke_job.sh", text)
+        self.assertIn("\n# job-preflight:", text)
 
 
 class AdaptersStep(unittest.TestCase):

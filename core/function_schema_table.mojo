@@ -51,7 +51,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 551
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 272278898641771213
+comptime FUNCTION_SCHEMA_HASH = 54742755440034983
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -22631,7 +22631,7 @@ def _layout_31() -> FunctionLayout:
     lay.dim_slots.append(1)
     lay.dims.append(String("k"))
     lay.dim_slots.append(2)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, 3, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_2_OR_3, 0)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dim1 = 1
@@ -22768,7 +22768,7 @@ def _layout_32() -> FunctionLayout:
     lay.dim_slots.append(1)
     lay.dims.append(String("k"))
     lay.dim_slots.append(2)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, 3, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_2_OR_3, 0)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dim1 = 1
@@ -22850,7 +22850,7 @@ def _layout_33() -> FunctionLayout:
     lay.dim_slots.append(1)
     lay.dims.append(String("k"))
     lay.dim_slots.append(2)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, 3, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_2_OR_3, 0)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dim1 = 1
@@ -22910,7 +22910,7 @@ def _layout_34() -> FunctionLayout:
     lay.dim_slots.append(1)
     lay.dims.append(String("k"))
     lay.dim_slots.append(2)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, 3, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_F64, 1, FUNCTION_RANK_2_OR_3, 0)
     a0.role = String("data")
     a0.dim0 = 0
     a0.dim1 = 1
@@ -62743,7 +62743,7 @@ def _params_391() -> SchemaEstimator:
     """parallel_ensemble.fit_boosting: its params (core/schema/functions/parallel_ensemble.json)."""
     var e = SchemaEstimator("fit_boosting", -1, 0, 25)
     e.function = String("")
-    e.devices = 3
+    e.devices = 1
     e.modes = 3
     e.tree_params = False
     # estimator
@@ -62834,7 +62834,7 @@ def _layout_391() -> FunctionLayout:
     var o0 = FunctionOutputSpec(String("estimator"), 0, 3, 0, -1)
     o0.from_result = True
     lay.outputs.append(o0^)
-    lay.devices = 3
+    lay.devices = 1
     lay.modes = 3
     lay.takes_estimator = True
     lay.aux_count_index.append(3)

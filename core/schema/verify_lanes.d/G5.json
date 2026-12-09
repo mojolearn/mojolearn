@@ -465,7 +465,7 @@
      "arrays": [{"key": "labels_true", "dtype": "I64", "rows": 16, "cols": 0, "data": [0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3, 0, 1, 2, 3]},
                 {"key": "labels_pred", "dtype": "I64", "rows": 16, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 5, 4, 7, 6]}]},
 
-    {"lane": "identity.x-metrics-splitters", "old_case": "metrics.py:x-metrics-splitters", "profile": "identity",
+    {"lane": "identity.x-metrics-splitters", "batch": false,"old_case": "metrics.py:x-metrics-splitters", "profile": "identity",
      "note": "KFold(n_splits=4, shuffle=True, random_state=11).split: the seeded device permutation of the rows (the old lane's shuffled splitters; every splitter's unshuffled or seeded form has its own existing lane).",
      "estimator": "KFold", "construct": {"n_splits": 4, "shuffle": true, "random_state": 11}, "fixture": "shared",
      "call": {"method": "split"}},

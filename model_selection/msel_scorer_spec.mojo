@@ -371,6 +371,9 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
     var beta = -1.0
     var has_alpha = False  # lane verify-in-core U3: alpha / power given (checked against the metric below)
     var has_power = False
+    var ff = -1  # force_finite: -1 the row's, 0, 1
+    var adjusted = -1  # balanced_accuracy_score's adjusted: -1 the row's, 0, 1
+    var kappa_weights = 0  # cohen_kappa_score's weights: 0 None, 1 linear, 2 quadratic
     for i in range(len(spec.keys)):  # small-loop(the spec's keywords, once per admission)
         ref key = spec.keys[i]
         ref v = spec.values[i]
@@ -422,8 +425,43 @@ def msel_scorer_spec_resolve(spec: MselScorerSpec) raises -> MselScorerResolved:
             out.opts.param = v.number
             out.opts.param_word = MSEL_SCORER_PARAM_UNSHOWN
             out.param_text = schema_float_repr(v.number) if v.kind == SCHEMA_VALUE_FLOAT else String(v.integer)
+        elif key == "force_finite" or key == "adjusted":
+            # audit fix-trees-meta F (smoke 2afcec3334 identity.public-scorer-factories.r2_raw / balanced_adjusted):
+            # r2_score / explained_variance_score's force_finite and balanced_accuracy_score's adjusted, which the
+            # search's scorer row already runs (model_selection/msel_scorer_run.mojo `msel_scorer_row`: `ff`, `flag`;
+            # lane mf-score8) and only this admission refused as owed
+            if v.kind != SCHEMA_VALUE_BOOL:
+                raise Error("TypeError: " + key + " must be a bool, got " + schema_repr_text(v.text))
+            if key == "force_finite":
+                ff = 1 if v.integer != 0 else 0
+            else:
+                adjusted = 1 if v.integer != 0 else 0
+        elif key == "weights":
+            # audit fix-trees-meta F (identity.public-scorer-factories.kappa): cohen_kappa_score's weights, the row's
+            # `wmode` (0 None, 1 'linear', 2 'quadratic': metrics/metrics_cls_entry.mojo word 6)
+            if v.kind == SCHEMA_VALUE_NONE:
+                continue
+            if v.kind == SCHEMA_VALUE_TEXT and v.text == "linear":
+                kappa_weights = 1
+            elif v.kind == SCHEMA_VALUE_TEXT and v.text == "quadratic":
+                kappa_weights = 2
+            else:
+                raise Error("ValueError: Unknown kappa weighting type.")
         else:
             raise _owed(spec, key + "=...")
+    # each option only on the metric that reads it (the row refuses any other in RuntimeError words)
+    if ff >= 0:
+        if spec.metric != "r2_score" and spec.metric != "explained_variance_score":
+            raise Error("TypeError: " + spec.metric + "() got an unexpected keyword argument 'force_finite'")
+        out.opts.ff = ff
+    if adjusted >= 0:
+        if spec.metric != "balanced_accuracy_score":
+            raise Error("TypeError: " + spec.metric + "() got an unexpected keyword argument 'adjusted'")
+        out.opts.flag = adjusted
+    if kappa_weights != 0:
+        if spec.metric != "cohen_kappa_score":
+            raise Error("TypeError: " + spec.metric + "() got an unexpected keyword argument 'weights'")
+        out.opts.wmode = kappa_weights
     var m = spec.metric.copy()
     var name = String("")
     if m == "precision_score" or m == "recall_score" or m == "f1_score" or m == "jaccard_score" or m == "fbeta_score":

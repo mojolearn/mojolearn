@@ -390,7 +390,6 @@ def _lane_25() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.5]), 1, List[String]()))
     lane.call_method = String("smooth")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -401,7 +400,6 @@ def _lane_26() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -412,7 +410,6 @@ def _lane_27() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -814,7 +811,6 @@ def _lane_53() raises -> VerifyLane:
     lane.fit_values.append(SchemaValue(_f64([5.0, 4.0, 3.0])))
     lane.call_method = String("score_samples")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("lengths"))
     lane.call_values.append(SchemaValue(_f64([5.0, 4.0, 3.0])))
     lane.roundtrip = True
@@ -838,7 +834,6 @@ def _lane_54() raises -> VerifyLane:
     lane.fit_values.append(SchemaValue(_f64([5.0, 4.0, 3.0])))
     lane.call_method = String("decode")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("lengths"))
     lane.call_values.append(SchemaValue(_f64([5.0, 4.0, 3.0])))
     lane.call_keys.append(String("algorithm"))
@@ -864,7 +859,6 @@ def _lane_55() raises -> VerifyLane:
     lane.fit_values.append(SchemaValue(_f64([5.0, 4.0, 3.0])))
     lane.call_method = String("decode")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("lengths"))
     lane.call_values.append(SchemaValue(_f64([5.0, 4.0, 3.0])))
     lane.call_keys.append(String("algorithm"))
@@ -890,7 +884,6 @@ def _lane_56() raises -> VerifyLane:
     lane.fit_values.append(SchemaValue(_f64([5.0, 4.0, 3.0])))
     lane.call_method = String("predict_proba")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("lengths"))
     lane.call_values.append(SchemaValue(_f64([5.0, 4.0, 3.0])))
     lane.roundtrip = True
@@ -956,7 +949,6 @@ def _lane_59() raises -> VerifyLane:
     lane.fit_values.append(SchemaValue(_f64([7.0, 5.0])))
     lane.call_method = String("decode")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("lengths"))
     lane.call_values.append(SchemaValue(_f64([7.0, 5.0])))
     lane.call_keys.append(String("algorithm"))
@@ -980,7 +972,6 @@ def _lane_60() raises -> VerifyLane:
     lane.fit_values.append(SchemaValue(_f64([7.0, 5.0])))
     lane.call_method = String("score_samples")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("lengths"))
     lane.call_values.append(SchemaValue(_f64([7.0, 5.0])))
     lane.roundtrip = True
@@ -1023,7 +1014,6 @@ def _lane_62() raises -> VerifyLane:
     lane.fit_values.append(SchemaValue(_f64([7.0, 5.0])))
     lane.call_method = String("decode")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("lengths"))
     lane.call_values.append(SchemaValue(_f64([7.0, 5.0])))
     lane.call_keys.append(String("algorithm"))
@@ -1080,7 +1070,6 @@ def _lane_64() raises -> VerifyLane:
     lane.fit_values.append(SchemaValue(_f64([7.0, 5.0])))
     lane.call_method = String("predict_proba")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("lengths"))
     lane.call_values.append(SchemaValue(_f64([7.0, 5.0])))
     lane.roundtrip = True
@@ -1304,7 +1293,6 @@ def _lane_75() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([4.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 4.0]), 4, List[String]()))
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1326,7 +1314,6 @@ def _lane_76() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([4.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 4.0]), 4, List[String]()))
     lane.call_method = String("smooth")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1348,7 +1335,6 @@ def _lane_77() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([4.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 4.0]), 4, List[String]()))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1370,7 +1356,6 @@ def _lane_78() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([4.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 4.0]), 4, List[String]()))
     lane.call_method = String("filter_information")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("initial_information_vector"))
     lane.call_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([0.0, 0.0, 0.0, 0.0]), 0, List[String]()))
     lane.call_keys.append(String("initial_information_matrix"))
@@ -1396,7 +1381,6 @@ def _lane_79() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0]), 6, List[String]()))
     lane.call_method = String("smooth")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1418,7 +1402,6 @@ def _lane_80() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0]), 6, List[String]()))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1440,7 +1423,6 @@ def _lane_81() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0]), 9, List[String]()))
     lane.call_method = String("smooth")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1462,7 +1444,6 @@ def _lane_82() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_ARRAY, _f64([4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 4.0]), 9, List[String]()))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1492,7 +1473,6 @@ def _lane_83() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1522,7 +1502,6 @@ def _lane_84() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1552,7 +1531,6 @@ def _lane_85() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1582,7 +1560,6 @@ def _lane_86() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1612,7 +1589,6 @@ def _lane_87() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1642,7 +1618,6 @@ def _lane_88() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1672,7 +1647,6 @@ def _lane_89() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1702,7 +1676,6 @@ def _lane_90() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1716,7 +1689,6 @@ def _lane_91() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1730,7 +1702,6 @@ def _lane_92() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.5, String("")))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1746,7 +1717,6 @@ def _lane_93() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.call_method = String("filter")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1762,7 +1732,6 @@ def _lane_94() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     lane.call_method = String("loglikelihood")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 

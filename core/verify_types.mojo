@@ -170,6 +170,10 @@ comptime VERIFY_CSR_HEAD = 24
 #: downloads and host tasks) and its outcome keeps that record as JSON (VerifyOutcome.activity), so each side's work per
 #: lane is on the report. Never set by a plain run: no lane pays for it. Not a header word (no adapter names it yet).
 comptime VERIFY_FLAG_ACTIVITY = 2
+#: audit verify-parts (2026-12-09): EVERY flag a verify run knows, the one set its admission tests (core/core_verify.mojo
+#: `verify_outcomes`): any other bit, or a negative word, is refused in words. A new flag is added here and nowhere else.
+#: The first unused bit (the C smoke's unknown flag, capi/tests/smoke_verify.h) is the next power of two above it.
+comptime VERIFY_FLAGS_KNOWN = VERIFY_FLAG_TAMPER | VERIFY_FLAG_ACTIVITY
 
 
 struct VerifyCall(Copyable, Movable):

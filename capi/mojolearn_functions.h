@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 551
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 272278898641771213LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 54742755440034983LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -500,7 +500,7 @@
 #define MOJOLEARN_FN_BAYES_RHAT "bayes.rhat"
 /* bayes.rhat: The potential scale reduction factor R-hat of each parameter (ArviZ's definitions).
  *   devices cpu, gpu, modes identical, fast
- *   array  data                 data       F64 [m,n,k]
+ *   array  data                 data       F64 [m,n] or [m,n,k]
  *   value  method               enum                   construct default "rank"
  *   value  var_names            ignored                fit       default null
  *   value  device               device                 construct default null
@@ -510,7 +510,7 @@
 #define MOJOLEARN_FN_BAYES_ESS "bayes.ess"
 /* bayes.ess: The effective sample size of each parameter (ArviZ's definitions, Geyer's initial monotone sequence).
  *   devices cpu, gpu, modes identical, fast
- *   array  data                 data       F64 [m,n,k]
+ *   array  data                 data       F64 [m,n] or [m,n,k]
  *   value  method               enum                   construct default "bulk"
  *   value  relative             truthy                 construct default false
  *   value  prob                 union                  construct default null
@@ -522,7 +522,7 @@
 #define MOJOLEARN_FN_BAYES_MCSE "bayes.mcse"
 /* bayes.mcse: The Monte Carlo standard error of the mean or of the standard deviation of each parameter.
  *   devices cpu, gpu, modes identical, fast
- *   array  data                 data       F64 [m,n,k]
+ *   array  data                 data       F64 [m,n] or [m,n,k]
  *   value  method               enum                   construct default "mean"
  *   value  var_names            ignored                fit       default null
  *   value  device               device                 construct default null
@@ -532,7 +532,7 @@
 #define MOJOLEARN_FN_BAYES_SUMMARY "bayes.summary"
 /* bayes.summary: ArviZ's summary columns of each parameter: mean, sd, mcse_mean, mcse_sd, ess_bulk, ess_tail and r_hat.
  *   devices cpu, gpu, modes identical, fast; every output in the RESULT
- *   array  data                 data       F64 [m,n,k]
+ *   array  data                 data       F64 [m,n] or [m,n,k]
  *   value  var_names            ignored                fit       default null
  *   value  device               device                 construct default null
  *   output mean                 array  F64 [k]
@@ -5151,7 +5151,7 @@
 
 #define MOJOLEARN_FN_PARALLEL_ENSEMBLE_FIT_BOOSTING "parallel_ensemble.fit_boosting"
 /* parallel_ensemble.fit_boosting: Fit a gradient-boosting model with its feature histograms spread across the GPUs in devices; the fitted model equals a one-GPU fit.
- *   devices cpu, gpu, modes identical, fast; takes estimator handles
+ *   devices gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
  *   array  y                    y          F32/F64/I32/I64 [n]
  *   array  sample_weight        weights    F32 [n] (optional)
@@ -6228,7 +6228,7 @@
  */
 
 #define MOJOLEARN_FN_CITE "cite"
-/* cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+/* cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
  *   devices cpu, gpu, modes identical, fast
  *   output value                data   U8 [m]
  */

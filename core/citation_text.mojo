@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """The citation this library answers: the paper's BibTeX entry, then a software entry carrying THIS library's version
-and where to find that release's Version DOI (Andrew, 2026-12-08). One text, built in the core, so every language
-prints the same words: the C entry `mojolearn_core_citation` (capi/mojolearn_core_capi.mojo) and the runtime function
-`cite` (core/runtime_fn_entry.mojo) both return it; an adapter prints it and computes nothing.
+and the software concept DOI, which covers every release (Andrew, 2026-12-08). One text, built in the core, so
+every language prints the same words: the C entry `mojolearn_core_citation` (capi/mojolearn_core_capi.mojo) and the
+runtime function `cite` (core/runtime_fn_entry.mojo) both return it; an adapter prints it and computes nothing.
 
 The words come from capi/citation.json through the generated core/citation_words.mojo; the version is the one the
 library was generated with (core/member_schema_hash.mojo SCHEMA_PACKAGE_VERSION, what mojolearn_core_version answers).

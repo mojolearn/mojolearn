@@ -735,7 +735,6 @@ def _lane_28() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -756,7 +755,6 @@ def _lane_30() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("groups"))
     lane.call_values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0])))
     return lane^
@@ -785,7 +783,6 @@ def _lane_32() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -796,7 +793,6 @@ def _lane_33() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -809,7 +805,6 @@ def _lane_34() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -820,7 +815,6 @@ def _lane_35() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("groups"))
     lane.call_values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     return lane^
@@ -835,7 +829,6 @@ def _lane_36() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("groups"))
     lane.call_values.append(SchemaValue(_f64([0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 2.0, 2.0, 2.0, 3.0, 3.0, 3.0])))
     return lane^
@@ -850,7 +843,6 @@ def _lane_37() raises -> VerifyLane:
     lane.values.append(SchemaValue(_f64([0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 0.0, 1.0, -1.0])))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -863,7 +855,6 @@ def _lane_38() raises -> VerifyLane:
     lane.values.append(SchemaValue(_f64([2.0, 3.0, 3.0, 3.0, 3.0, 3.0, 4.0, 5.0, 0.0, 1.0, 2.0, 0.0, 1.0, 2.0, 3.0, 4.0, 5.0])))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -878,7 +869,6 @@ def _lane_39() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -893,7 +883,6 @@ def _lane_40() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     lane.call_keys.append(String("groups"))
     lane.call_values.append(SchemaValue(_f64([0.0, 0.0, 1.0, 1.0, 2.0, 2.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0])))
     return lane^
@@ -926,7 +915,6 @@ def _lane_42() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(0), String("")))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -1369,7 +1357,6 @@ def _lane_54() raises -> VerifyLane:
     lane.fit_method = String("")
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     lane.set_keys.append(String("n_splits"))
     lane.set_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     lane.same_as = String("identity.generic-params-msel.constructed")
@@ -1386,7 +1373,6 @@ def _lane_55() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -2357,7 +2343,6 @@ def _lane_98() raises -> VerifyLane:
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(11), String("")))
     lane.call_method = String("split")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -3637,7 +3622,7 @@ def _lane_166() raises -> VerifyLane:
 
 
 def _lane_167() raises -> VerifyLane:
-    var lane = VerifyLane(String("identity.psd-boosting-reg"), VERIFY_KIND_FUNCTION, String(""), False)
+    var lane = VerifyLane(String("identity.psd-boosting-reg"), VERIFY_KIND_FUNCTION, String(""), True)
     lane.function_path = String("parallel_ensemble.fit_boosting")
     var make_0 = VerifyMake(String("GradientBoostingRegressor"))
     make_0.keys.append(String("n_estimators"))

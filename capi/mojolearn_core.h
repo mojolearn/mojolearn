@@ -1198,8 +1198,8 @@ int64_t mojolearn_core_schema_hash(void);
 int64_t mojolearn_core_version(char *buf, int64_t cap, int64_t *length);
 
 /* The citation text of this library (2026-12-08; added under ABI 15, which is not yet released; no signature changes):
- * the paper's BibTeX entry, then a software entry carrying this library's version and where that release's Version
- * DOI is found. UTF-8 into buf with a NUL (a short buffer refused, nothing written), *length its bytes (written
+ * the paper's BibTeX entry, then a software entry carrying this library's version and the software
+ * concept DOI, which covers every release. UTF-8 into buf with a NUL (a short buffer refused, nothing written), *length its bytes (written
  * first: buf NULL asks the length). Every adapter's `cite` prints this text and adds nothing. */
 int64_t mojolearn_core_citation(char *buf, int64_t cap, int64_t *length);
 

@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""THE PACKAGE VERSION IN EVERY PLACE THAT STATES IT (lane leftovers-tools audit, 2026-12-09). The one source is
+capi/VERSION (one line; tools/ops/gen_member_schema.py and tools/release_capi.py read it). Every other place that
+states the package version must say the same:
+
+  GENERATED (written by the generators from capi/VERSION; never edited by hand, fixed by running them):
+    capi/mojolearn_api.json "package_version", core/member_schema_hash.mojo SCHEMA_PACKAGE_VERSION
+    (tools/ops/gen_member_schema.py); the adapters' constants (tools/ops/gen_adapters.py --lang all): Python
+    __version__ (python_capi/pyproject.toml reads it), Mojo, Rust, Go, Julia, C++, R, Lean, MATLAB
+  HAND (each language's own package manifest, which no generator writes; `--write` sets them):
+    rust/Cargo.toml [workspace.package] version, rust/mojolearn/Cargo.toml's mojolearn-sys dependency version,
+    julia/Mojolearn.jl/Project.toml version, r/mojolearn/DESCRIPTION Version, cpp/CMakeLists.txt project VERSION
+
+    check_versions.py            every place against capi/VERSION; one `VERSION <path> says X, capi/VERSION Y` line
+                                 per difference (or a missing place); exit 1 on any
+    check_versions.py --write    set the HAND places to capi/VERSION (tools/release_capi.py freeze-version runs it
+                                 before the generators), then check everything
+
+Runs in the light checks (.github/workflows/light-checks.yml, tools/ops/merge_checks.sh `versions`). Pure Python, a
+dozen small files: serial by nature (no unit worth a core).
+"""
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = "capi/VERSION"
+V = r"([0-9][0-9A-Za-z.+-]*)"
+#: (path, regex whose group 1 is the version, kind): the first match in the file is the place
+PLACES = (
+    ("capi/mojolearn_api.json", r'"package_version":\s*"' + V + '"', "generated"),
+    ("core/member_schema_hash.mojo", r'SCHEMA_PACKAGE_VERSION:\s*StaticString\s*=\s*"' + V + '"', "generated"),
+    ("python_capi/mojolearn_capi/_generated_constants.py", r"^__version__\s*=\s*['\"]" + V + "['\"]", "generated"),
+    ("mojo_api/estimators_generated.mojo", r'MOJO_API_PACKAGE_VERSION\s*=\s*"' + V + '"', "generated"),
+    ("rust/mojolearn/src/estimators.rs", r'PACKAGE_VERSION:\s*&str\s*=\s*"' + V + '"', "generated"),
+    ("go/mojolearn/estimators_generated.go", r'const PackageVersion\s*=\s*"' + V + '"', "generated"),
+    ("julia/Mojolearn.jl/src/constants_generated.jl", r'const _PACKAGE_VERSION\s*=\s*"' + V + '"', "generated"),
+    ("cpp/include/mojolearn/estimators.hpp", r'package_version\s*=\s*"' + V + '"', "generated"),
+    ("r/mojolearn/R/estimators_generated.R", r'\.ml_package_version\s*<-\s*"' + V + '"', "generated"),
+    ("lean/Mojolearn/Generated/Constants.lean", r'def packageVersion\s*:\s*String\s*:=\s*"' + V + '"', "generated"),
+    ("matlab/mojolearn/+mojolearn/+internal/ml_generated.m", r"c\.package_version\s*=\s*'" + V + "'", "generated"),
+    ("rust/Cargo.toml", r'^\[workspace\.package\][^\[]*?^version\s*=\s*"' + V + '"', "hand"),
+    ("rust/mojolearn/Cargo.toml", r'^mojolearn-sys\s*=\s*\{[^}\n]*version\s*=\s*"' + V + '"', "hand"),
+    ("julia/Mojolearn.jl/Project.toml", r'^version\s*=\s*"' + V + '"', "hand"),
+    ("r/mojolearn/DESCRIPTION", r"^Version:\s*" + V + r"\s*$", "hand"),
+    ("cpp/CMakeLists.txt", r"^project\([^)]*?\bVERSION\s+" + V + r"\b", "hand"),
+)
+
+
+def source(root):
+    return (Path(root) / SOURCE).read_text().strip()
+
+
+def find(root, path, pattern):
+    """(match or None, text) of PATTERN in ROOT/PATH (None text when the file is absent)."""
+    f = Path(root) / path
+    if not f.is_file():
+        return None, None
+    text = f.read_text()
+    return re.search(pattern, text, re.M | re.S), text
+
+
+def problems(root):
+    want = source(root)
+    out = []
+    for path, pattern, kind in PLACES:
+        m, text = find(root, path, pattern)
+        if text is None:
+            out.append("VERSION %s is missing (%s place)" % (path, kind))
+        elif m is None:
+            out.append("VERSION %s states no package version this check can read (%s place)" % (path, kind))
+        elif m.group(1) != want:
+            out.append("VERSION %s says %s, %s %s (%s place%s)" % (
+                path, m.group(1), SOURCE, want, kind,
+                ": run tools/ops/gen_member_schema.py, then tools/ops/gen_adapters.py --lang all" if kind == "generated"
+                else ": tools/ops/check_versions.py --write"))
+    return out
+
+
+def write(root):
+    """Set every HAND place to capi/VERSION; the paths changed."""
+    want = source(root)
+    changed = []
+    for path, pattern, kind in PLACES:
+        if kind != "hand":
+            continue
+        m, text = find(root, path, pattern)
+        if m is None or m.group(1) == want:
+            continue
+        (Path(root) / path).write_text(text[:m.start(1)] + want + text[m.end(1):])
+        changed.append(path)
+    return changed
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--write", action="store_true", help="set the hand-written places to capi/VERSION first")
+    ap.add_argument("--root", default=str(ROOT))
+    args = ap.parse_args(argv)
+    if args.write:
+        for path in write(args.root):
+            print("check_versions: wrote %s" % path)
+    bad = problems(args.root)
+    for line in bad:
+        print(line)
+    print("check_versions: %d place(s) differ from %s (%s)" % (len(bad), SOURCE, source(args.root)))
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

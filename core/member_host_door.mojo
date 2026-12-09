@@ -397,16 +397,21 @@ def _out_wide(dst: MemberMatrix, labels: Bool) -> Bool:
     return labels or wanted == MEMBER_F64 or wanted == MEMBER_I64
 
 
-def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, targets: Int) -> Int:
+def _member_said(plan: MemberPlan, state: Int, operation: Int, features: Int, targets: Int, classes: Int = 0) -> Int:
     """The member's own dtype of `operation`'s output for its live `state` (MEMBER_OP_OUTPUTS `out_dtype`), or
     MEMBER_DTYPE_UNSAID when it does not answer (no word, or an operation its OUTPUTS does not size: the operation
     itself then refuses in its own words). Asked only for a wide request (`_out_wide`), once per call (lanes cfix-a,
     cfix-b, reconciled by cfix-shared: X's and y's columns as `member_host_outputs` gives them)."""
+    # audit verify-parts K4 (2026-12-09; identity.trees-stacking-clf-fit-transform, identity.m-voting-clf-calls: "a
+    # StackingClassifier member writes transform as dense host float64 rows of 5 columns"): a FIT OUTPUT asks before the
+    # fit, and an unfitted soft vote / stack sizes its transform from the class count; asked with none it refused, the
+    # dtype went unsaid and the float64 dst was staged as float32. The fit passes its encoded class count (`classes`)
     try:
         var ask = MemberCall(plan.route, state)
         ask.flags = operation
         ask.x.cols = features
         ask.y.cols = targets
+        ask.classes = classes
         _ = member_call(plan.member, MEMBER_OP_OUTPUTS, ask)
         return ask.out_dtype
     except error:
@@ -1466,7 +1471,8 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
     if call.fit_output != 0 and _out_wide(call.dst, False):
         # a float64 / int64 fit output (LocalOutlierFactor / OneClassSVM fit_predict: int64 labels): the member's
         # own dtype of the operation it writes, once per such fit (lane cfix-shared, the fit side of cfix-a's fix)
-        said = _member_said(plan, call.state, call.fit_output, call.x.cols, call.y.cols if call.y.given() else 0)
+        said = _member_said(plan, call.state, call.fit_output, call.x.cols, call.y.cols if call.y.given() else 0,
+                            max(call.classes, 0))
     var sink = _out_open(call.dst, False, said)
     call.dst = sink.member
     # the array parameters lent as the member's auxiliary words (spec 2.5, lane R1 READER-3): the record's own copy,
@@ -2346,6 +2352,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # keyword-sized members' answer); a member that refuses the query or answers no rows (one sizing only its plain
     # operation's width) leaves it refused in the words below, never mis-sized
     var asks_query = query >= 0 and method.size_rule != SCHEMA_SIZE_BASE and method.size_rule != SCHEMA_SIZE_SQUARE
+    var second_width = 0  # a query's second output width, when its member answers one (below)
     # (lane care-spine: the refusal's words are built on its raise only, `_unsized`; they were built on every call)
     if query >= 0 and method.size_op >= 0:
         sized_as = method.size_op
@@ -2375,6 +2382,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
             raise Error(_unsized(e.name, method.name))
+        # lane fix-trees-meta (smoke 2afcec3334: the trees' predict_with_leaves): a query whose SECOND output is a
+        # matrix of another width than the first (prediction rows x outputs, leaves rows x trees) has that width
+        # answered by the member's OUTPUTS as `dst.cols`; 0 (every other member): the first output's width, as before
+        second_width = ask.dst.cols
     else:
         # lane GENFIX3: the plain operation asked first exactly as every other sizing caller asks it (no option words:
         # a member's OUTPUTS compares the operation word whole, and one that met MEMBER_FIT_OPTIONS there refused or
@@ -2441,7 +2452,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var has_second = len(method.out_dtypes) > 1 and (not method.second_in_weights or call.y.given())
     if has_second:
         second_dtype = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F32
-        second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else cols
+        second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else (
+            second_width if second_width > 0 else cols)
         second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8), fill=UInt8(0))
         second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
     var unused = List[ResultArray]()

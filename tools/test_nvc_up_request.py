@@ -1,20 +1,14 @@
-"""The NVIDIA measurement pod request: L40S only, one GPU per pod (no network, no rent)."""
+"""The NVIDIA measurement pod request: L40S only, one GPU per pod (no network, no rent).
+
+(The old release graph's own copy of this request, tools/release.py Release.nvc_up_env, went with that graph: lane
+leftovers-tools, 2026-12-09. The rule lives once, in tools/nvidia_central.sh `up`, tested here.)"""
 import os
 import subprocess
-import sys
 import tempfile
-import types
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
-import release  # noqa: E402
-
-
-def up_env(environ):
-    fake = types.SimpleNamespace(NVC_MEASURE_GPU=release.Release.NVC_MEASURE_GPU)
-    return release.Release.nvc_up_env(fake, environ)
 
 
 def central(env_extra):
@@ -28,27 +22,13 @@ def central(env_extra):
                               capture_output=True, text=True, timeout=60)
 
 
-class ReleaseGateEnv(unittest.TestCase):
-    def test_default_is_one_l40s(self):
-        env = up_env({})
-        self.assertEqual(env["MOJOLEARN_NVC_GPUS"], "NVIDIA L40S")
-        self.assertEqual(env["MOJOLEARN_DEVPOD_GPUS"], "NVIDIA L40S")
-        self.assertEqual(env["NVC_GPU_COUNTS"], "1")
-        self.assertEqual(env["MOJOLEARN_ORCHESTRATOR"], "1")
-        self.assertNotIn("PC_ALLOW_HW_DIFF", env)
-
-    def test_other_gpu_refused(self):
-        with self.assertRaises(release.StepFailed):
-            up_env({"MOJOLEARN_DEVPOD_GPUS": "NVIDIA RTX 6000 Ada Generation"})
-
-    def test_other_gpu_with_hw_diff_passes_through(self):
-        env = up_env({"MOJOLEARN_NVC_GPUS": "NVIDIA GeForce RTX 4090", "PC_ALLOW_HW_DIFF": "1"})
-        self.assertEqual(env["MOJOLEARN_NVC_GPUS"], "NVIDIA GeForce RTX 4090")
-        self.assertEqual(env["PC_ALLOW_HW_DIFF"], "1")
-        self.assertEqual(env["NVC_GPU_COUNTS"], "1")
-
-
 class CentralUpRequest(unittest.TestCase):
+    def test_a_devpod_gpu_list_is_held_to_the_l40s_too(self):
+        p = central({"MOJOLEARN_DEVPOD_GPUS": "NVIDIA RTX 6000 Ada Generation"})
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("refused", p.stdout + p.stderr)
+
+
     def test_default_request(self):
         p = central({})
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)

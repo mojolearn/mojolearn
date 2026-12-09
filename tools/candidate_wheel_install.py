@@ -26,6 +26,42 @@ def canonical(name):
     return re.sub(r'[-_.]+', '-', name).lower()
 
 
+#: the C library's Linux wheels (tools/ops/capi_wheel.py): every core library in mojolearn/lib/ (its LIB_RE, Linux),
+#: the columns file in the core wheel (its COLUMNS_FILE and columns_text schema)
+CAPI_LIB_RE = re.compile(r'^mojolearn/lib/libmojolearn_core(?:_(sm_[0-9]+|gfx[0-9]+)_(identical|fast))?\.so$')
+CAPI_COLUMNS = 'mojolearn/lib/columns.json'
+CAPI_COLUMNS_SCHEMA = 'mojolearn.capi-columns.v1'
+
+
+def capi_layout(wheel, names, name, version, label):
+    """(modes, sha256 of the core wheel's columns.json or None) of a C-library wheel, or ValueError. The core wheel
+    (mojolearn-core) ships the CPU column libmojolearn_core.so and columns.json (schema, this version, platform linux,
+    the sha256 of every listed library it ships equal to its bytes); its modes are the numeric modes columns.json
+    lists (the CPU column is identical). A vendor wheel ships its GPU libraries; its modes are theirs."""
+    libs = [m for m in (CAPI_LIB_RE.match(n) for n in names) if m]
+    if name == published.CORE:
+        if CAPI_COLUMNS not in names:
+            raise ValueError('C-library core wheel without %s: %s' % (CAPI_COLUMNS, label))
+        raw = wheel.read(CAPI_COLUMNS)
+        doc = json.loads(raw)
+        if (doc.get('schema') != CAPI_COLUMNS_SCHEMA or doc.get('version') != version
+                or doc.get('platform') != 'linux'):
+            raise ValueError('C-library columns.json is not of %s for linux: %s' % (version, label))
+        if not any(m.group(1) is None for m in libs):
+            raise ValueError('C-library core wheel lacks the CPU column libmojolearn_core.so: '+label)
+        shipped = {Path(n).name: n for n in names if n.startswith('mojolearn/lib/')}
+        rows = doc.get('columns') or []
+        for row in rows:
+            if row.get('file') in shipped and \
+                    hashlib.sha256(wheel.read(shipped[row['file']])).hexdigest() != row.get('sha256'):
+                raise ValueError('C-library columns.json sha256 of %s is not its bytes: %s' % (row['file'], label))
+        return sorted({row.get('numeric_mode') for row in rows}), hashlib.sha256(raw).hexdigest()
+    gpu = [m for m in libs if m.group(1)]
+    if not gpu:
+        raise ValueError('C-library vendor wheel ships no core library: '+label)
+    return sorted({m.group(2) for m in gpu}), None
+
+
 def wheel_record(path, version, source_commit):
     path = Path(path).resolve()
     if not path.is_file() or path.suffix != '.whl':
@@ -53,19 +89,31 @@ def wheel_record(path, version, source_commit):
         filename_tags = {f'{p}-{a}-{s}' for p in py.split('.') for a in abi.split('.') for s in platform.split('.')}
         if not tags or set(tags) != filename_tags:
             raise ValueError('wheel filename/ABI/platform tags differ: '+path.name)
-        payload = json.loads(wheel.read(prefix+'/LINUX_PAYLOAD.json'))
-        if (payload.get('schema') != 'mojolearn.linux-payload.v1' or payload.get('version') != version
-                or payload.get('source_commit') != source_commit
-                or canonical((payload.get('split') or {}).get('distribution', '')) != name):
-            raise ValueError('candidate payload/source provenance differs: '+path.name)
-        modes = payload.get('release_modes', ['fast', 'identical'])
+        if prefix+'/LINUX_PAYLOAD.json' in names:
+            # the old package's wheels (0.9.1 and older, and their measurement builds): the frozen payload names
+            # its source commit
+            payload = json.loads(wheel.read(prefix+'/LINUX_PAYLOAD.json'))
+            if (payload.get('schema') != 'mojolearn.linux-payload.v1' or payload.get('version') != version
+                    or payload.get('source_commit') != source_commit
+                    or canonical((payload.get('split') or {}).get('distribution', '')) != name):
+                raise ValueError('candidate payload/source provenance differs: '+path.name)
+            modes = payload.get('release_modes', ['fast', 'identical'])
+            if name == published.CORE:
+                if wheel.read('mojolearn/identity_columns/COMMIT').decode().strip() != source_commit:
+                    raise ValueError('core identity table belongs to another source freeze')
+            candidate = payload.get('candidate')
+            layout, layout_sha256 = 'old-package', hashlib.sha256(wheel.read(prefix+'/LINUX_PAYLOAD.json')).hexdigest()
+        else:
+            # THE C LIBRARY'S WHEELS (tools/ops/capi_wheel.py pack --platform linux; lane leftovers-tools audit,
+            # 2026-12-09): no payload file; the core wheel's mojolearn/lib/columns.json names every core library of
+            # the platform with its sha256. They carry no source commit: their provenance is the build's SHA256SUMS
+            # and state file, checked where they are staged (tools/ops/measure_candidate.py capi_provenance).
+            modes, layout_sha256 = capi_layout(wheel, names, name, version, path.name)
+            candidate, layout = None, 'capi'
         if (not isinstance(modes, list) or len(modes) != len(set(modes))
                 or not set(modes) <= {'fast', 'identical'} or 'identical' not in modes):
             raise ValueError('candidate release mode metadata is invalid or lacks identical')
         modes = [mode for mode in ('fast', 'identical') if mode in modes]
-        if name == published.CORE:
-            if wheel.read('mojolearn/identity_columns/COMMIT').decode().strip() != source_commit:
-                raise ValueError('core identity table belongs to another source freeze')
         record_name = prefix+'/RECORD'
         rows = list(csv.reader(io.StringIO(wheel.read(record_name).decode())))
         indexed = set()
@@ -87,10 +135,11 @@ def wheel_record(path, version, source_commit):
         return dict(distribution=name, version=version, file=path.name, path=str(path),
                     sha256=published.sha256_file(path), bytes=path.stat().st_size, tags=sorted(tags),
                     source_commit=source_commit, requires_dist=meta.get_all('Requires-Dist', []),
-                    release_modes=modes,
-                    # a measurement build (tools/release.py candidate): local version, committed version, defines
-                    candidate=payload.get('candidate'),
-                    payload_sha256=hashlib.sha256(wheel.read(prefix+'/LINUX_PAYLOAD.json')).hexdigest())
+                    release_modes=modes, layout=layout,
+                    # an old-package measurement build: local version, committed version, defines (the C library's
+                    # wheels record none)
+                    candidate=candidate,
+                    payload_sha256=layout_sha256)
 
 
 def build_manifest(version, vendor, wheels, source_commit):
@@ -100,6 +149,8 @@ def build_manifest(version, vendor, wheels, source_commit):
     expected = set(published.distributions(vendor))
     if len(files) != len(expected) or {row['distribution'] for row in files} != expected:
         raise ValueError('supply exactly the core and all vendor artifacts: '+', '.join(sorted(expected)))
+    if len({row['layout'] for row in files}) != 1:
+        raise ValueError('candidate core/vendor wheels mix the old package and the C library')
     if len({tuple(row['release_modes']) for row in files}) != 1:
         raise ValueError('candidate core/vendor release modes differ; missing metadata means historical dual mode')
     for row in files:
@@ -120,7 +171,10 @@ def build_manifest(version, vendor, wheels, source_commit):
                 release_modes=files[0]['release_modes'],
                 defines=(files[0].get('candidate') or {}).get('defines', ''),
                 requested=[name+'=='+version for name in sorted(expected)],
-                validation='wheel RECORD, metadata, tags and frozen payload provenance')
+                layout=files[0]['layout'],
+                validation=('wheel RECORD, metadata, tags and frozen payload provenance' if files[0]['layout'] ==
+                            'old-package' else 'wheel RECORD, metadata, tags and columns.json; source commit from the '
+                            'build\'s SHA256SUMS and state at staging'))
 
 
 def identity(manifest):

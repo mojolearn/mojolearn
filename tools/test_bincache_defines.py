@@ -46,7 +46,7 @@ class ScopeDefines(unittest.TestCase):
         self.assertEqual(env["PATH"], "/bin")
 
     def test_comment_and_tombstone_mentions_are_not_reads(self):
-        # the planner's rule (release_reuse.define_readers): a comment-only unit keeps the define-free key
+        # a comment-only unit keeps the define-free key
         (self.repo / "em" / "guard.mojo").write_text(
             "    # MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS: refusal removed (restored; owed B arm)\n"
             "# TOMBSTONE: MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS deleted; `-D MOJOLEARN_IDN_GEMM_TILE_MIN_BLOCKS`\n"
@@ -82,33 +82,21 @@ class ScopeDefines(unittest.TestCase):
 # it went with the merged groups, lane old-python-core r4 B 2026-12-08, recoverable at 216b2387dc.)
 
 
-class PlannerAndKeyAgree(unittest.TestCase):
-    """release_reuse.define_readers (the plan) and scope_build_defines (the key) name the same readers
-    (lane fx-build-tools, 2026-11-18: 175 units planned REUSE were keyed with the define and compiled again)."""
+class KeyReaders(unittest.TestCase):
+    """bincache.reads_define (the key's rule) names exactly the files that read a define: a read in code, a name on
+    its own line inside is_defined[...] and a script's whole word; never a comment, a tombstone or a longer name.
+    (The second copy of this rule, the old reuse planner's release_reuse.define_readers, went with the old release
+    graph, lane leftovers-tools 2026-12-09; the rule lives once, here.)"""
 
-    def test_same_readers_at_a_commit(self):
-        import subprocess
-        import release_reuse
+    def test_the_readers_of_a_define(self):
         name = "MOJOLEARN_ZZ_AGREE"
         files = {"a.mojo": 'comptime A = is_defined["%s"]()\n' % name,
                  "b.mojo": "# %s: refusal removed\n# TOMBSTONE: %s\n" % (name, name),
                  "c.mojo": 'comptime C = is_defined[\n    "%s"\n]()\n' % name,
                  "d.mojo": "fn f(): pass  # %sX\n" % name,
                  "e.sh": "echo %s\n" % name}
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            for rel, text in files.items():
-                (root / rel).write_text(text)
-            git = ["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@t"]
-            subprocess.run(git[:3] + ["init", "-q"], check=True)
-            subprocess.run(git + ["add", "."], check=True)
-            subprocess.run(git + ["commit", "-q", "-m", "t"], check=True)
-            commit = subprocess.run(git[:3] + ["rev-parse", "HEAD"], check=True, capture_output=True,
-                                    text=True).stdout.strip()
-            plan = release_reuse.define_readers(commit, [name], root)
-            key = {rel for rel, text in files.items() if bincache.reads_define(rel, text, name)}
-        self.assertEqual(plan, {"a.mojo", "c.mojo", "e.sh"})
-        self.assertEqual(plan, key)
+        key = {rel for rel, text in files.items() if bincache.reads_define(rel, text, name)}
+        self.assertEqual(key, {"a.mojo", "c.mojo", "e.sh"})
 
 
 # (LinuxCpuFeaturesArePinned read the --target-cpu pins of the real bindings/*.sh build scripts, deleted with the old

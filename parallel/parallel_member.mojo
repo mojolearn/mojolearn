@@ -1005,7 +1005,14 @@ def _vote(entry: MemberStatePtr, operation: Int, call: _CallPtr, merged_d: List[
     elif len(entry[].plan.class_counts) > 0:
         counts = entry[].plan.class_counts.copy()
     else:
-        counts.append(entry[].plan.classes)
+        # audit fix-trees-meta I (smoke 193a89cbe1 psd-reference-proba, ReferenceShardedNeighbors: "precomputed
+        # neighbors: class counts must be positive"): a classifier fitted on class codes keeps no labels and its plan
+        # no class count (the plan is the construction's); the count its last fit saw is the record's fitted shape
+        # [features, outputs, classes]. Once per call
+        var kept = entry[].plan.classes
+        if kept < 1 and len(entry[].record.fitted_shape) >= 3:
+            kept = entry[].record.fitted_shape[2]
+        counts.append(kept)
     var total = 0
     for o in range(len(counts)):  # small-loop(the outputs)
         total += counts[o]

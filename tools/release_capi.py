@@ -6,8 +6,8 @@
     pixi run release 0.9.2 --plan                 the steps, what each runs and what is done; runs nothing
     pixi run release 0.9.2                        every step up to publication (resumable: a rerun does what is left)
     pixi run release 0.9.2 --publish testpypi|pypi   ... and the publication, the published check, the record
-    pixi run release candidate --commit <sha>     a measurement build: build-linux only (wheels of a commit; never a
-                                                  release candidate: no tag, no main, no PyPI)
+    pixi run release candidate --commit <sha>     a measurement build: native-checks and build-linux only (wheels of a
+                                                  commit; never a release candidate: no tag, no main, no PyPI)
 
 What ships: `pip install mojolearn` / `import mojolearn` is the generated Python adapter (python_capi/, installed as
 `mojolearn`) over the core's C library (tools/ops/capi_build.sh: the CPU column, sm_80 / sm_89 / gfx942 on Linux,
@@ -18,13 +18,19 @@ bindings/merged_build.sh, the per-binding legs, the identity tables) is built, p
 tools/ops/capi_wheel.py audit refuses a wheel that carries any of it.
 
 THE STEPS (state in ~/mojolearn-evidence/release/<version>/capi-state.json; a step is done when its output checks out)
-  freeze-version    the version source (capi/VERSION once it exists, until then bindings/mojolearn/_version.py: the
-                    file tools/ops/gen_member_schema.py reads), capi/mojolearn_api.json "package_version" and the
+  freeze-version    the version source (capi/VERSION: the file tools/ops/gen_member_schema.py reads),
+                    capi/mojolearn_api.json "package_version" and the
                     adapter's __version__ (python_capi/mojolearn_capi/_generated_constants.py) all say <version>;
                     otherwise the source is edited and the two generators are run (gen_member_schema.py, then
-                    gen_adapters.py for every language: every adapter carries the version)
+                    gen_adapters.py for every language: every adapter carries the version), then
+                    tools/ops/check_versions.py --write sets the Rust / Julia / R / C++ package manifests; every place
+                    that states the version is checked against capi/VERSION (check_versions.py)
   freeze-changelog  CHANGELOG.md has `## <version>` (the prose is the releaser's: a missing entry stops here)
   freeze-commit     the files above committed if they changed, pushed; HEAD frozen as the source commit (clean tree)
+  native-checks     .github/workflows/native-checks.yml (suite=checks, the CPU column) on the free GitHub runners for the
+                    frozen commit (tools/release_native_checks.py): dispatched once, each rerun looks once; nothing is
+                    published with a failing or missing check (AGENTS.md "Correctness nets"); a measurement build runs
+                    it too and reports it
   build-linux       tools/cpu_central.sh build <commit> --version <version> on the CPU box (the orchestrator brings it up:
                     tools/cpu_central.sh up): every Linux column x mode built, the Linux wheels packed, audited and
                     smoked there (tools/ops/capi_release_build_job.sh); a rerun reads the job (summary) and, green,
@@ -113,8 +119,10 @@ GATE_COLUMNS = {
                "mojolearn_core_sm_89_fast", "mojolearn_core_sm_80_fast"),
     "amd": ("mojolearn_core_gfx942_identical", "mojolearn_core_gfx942_fast"),
 }
-STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "build-linux", "build-macos", "audit", "smoke-macos",
-         "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "record")
+STEPS = ("freeze-version", "freeze-changelog", "freeze-commit", "native-checks", "build-linux", "build-macos", "audit",
+         "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit", "publish", "published", "record")
+#: what a step's record keeps across reruns (go: the box job, its R2 tag, the native checks' GitHub run)
+KEPT = ("job", "tag", "native_checks")
 
 
 class Owed(Exception):
@@ -172,16 +180,14 @@ def newest_tag(prefix):
 
 
 def version_file():
-    """The file the version is written in: capi/VERSION once lane verify-in-core / the generator owner moves it there
-    (WIRING), until then the one tools/ops/gen_member_schema.py reads."""
-    new = ROOT / "capi" / "VERSION"
-    return new if new.is_file() else ROOT / "bindings" / "mojolearn" / "_version.py"
+    """The file the version is written in: capi/VERSION, one line, the one tools/ops/gen_member_schema.py reads. (The
+    fallback to the old package's bindings/mojolearn/_version.py went with bindings/: lane leftovers-tools,
+    2026-12-09.)"""
+    return ROOT / "capi" / "VERSION"
 
 
 def read_versions():
-    vf = version_file()
-    text = vf.read_text()
-    src = text.strip() if vf.name == "VERSION" else (re.search(r'^__version__\s*=\s*"([^"]+)"', text, re.M) or [None, None])[1]
+    src = version_file().read_text().strip()
     manifest = json.loads((ROOT / "capi" / "mojolearn_api.json").read_text()).get("package_version")
     consts = (ROOT / "python_capi" / "mojolearn_capi" / "_generated_constants.py").read_text()
     found = re.search(r"^__version__\s*=\s*['\"]([^'\"]+)['\"]", consts, re.M)
@@ -228,23 +234,25 @@ class Release:
     # ---- freeze
     def step_freeze_version(self):
         v = read_versions()
-        if v == {"source": self.version, "manifest": self.version, "adapter": self.version}:
+        logs = self.dir / "logs"
+        # every other place that states the version (each adapter's generated constants, the Rust / Julia / R / C++
+        # package manifests): tools/ops/check_versions.py (lane leftovers-tools audit, 2026-12-09)
+        if v == {"source": self.version, "manifest": self.version, "adapter": self.version} and \
+                run([PY, "tools/ops/check_versions.py"], logs / "check_versions.log", check=False) == 0:
             return "every version source says %s" % self.version
         if self.commit:
-            raise Failed("frozen at %s but the versions say %s (--refreeze after fixing)" % (self.commit[:12], v))
+            raise Failed("frozen at %s but the versions say %s (%s; --refreeze after fixing)" % (
+                self.commit[:12], v, logs / "check_versions.log"))
         vf = version_file()
-        if vf.name == "VERSION":
-            vf.write_text(self.version + "\n")
-        else:
-            vf.write_text(re.sub(r'^__version__\s*=\s*"[^"]+"', '__version__ = "%s"' % self.version, vf.read_text(),
-                                 count=1, flags=re.M))
-        logs = self.dir / "logs"
+        vf.write_text(self.version + "\n")
         run([PY, "tools/ops/gen_member_schema.py"], logs / "gen_member_schema.log")
         run([PY, "tools/ops/gen_adapters.py", "--lang", "all"], logs / "gen_adapters.log")
+        run([PY, "tools/ops/check_versions.py", "--write"], logs / "check_versions.log")
         v = read_versions()
         if set(v.values()) != {self.version}:
             raise Failed("after the generators the versions say %s" % v)
-        return "version %s written (%s) and every adapter regenerated" % (self.version, vf.relative_to(ROOT))
+        return "version %s written (%s), every adapter regenerated, the package manifests set" % (
+            self.version, vf.relative_to(ROOT))
 
     def step_freeze_changelog(self):
         text = (ROOT / "CHANGELOG.md").read_text() if (ROOT / "CHANGELOG.md").is_file() else ""
@@ -272,6 +280,32 @@ class Release:
         self.state["commit"] = head
         self.save()
         return "frozen at %s" % head
+
+    # ---- the native checks (AGENTS.md "Correctness nets": with every integration build and the release's freeze
+    # build; a release does not publish with a failing native check)
+    def step_native_checks(self):
+        """.github/workflows/native-checks.yml (suite=checks, the CPU column) on GitHub's free runners for the frozen
+        commit (tools/release_native_checks.py poll): dispatched once, its run recorded, each rerun looks once; owed
+        while it runs; green when every check passed, FAILED with the failing names otherwise. (Restored by the audit
+        of lane leftovers-tools, 2026-12-09: the old graph's step went with it and nothing enforced the rule.)"""
+        import release_native_checks as NC
+        st = self.state["steps"].get("native-checks") or {}
+        redo = "native-checks" in (self.args.redo or "").split(",")
+        try:
+            rec = NC.poll(self.commit, self.rel / "native-checks", recorded=st.get("native_checks"),
+                          reuse=not redo, say=lambda line: None)
+        except (RuntimeError, ValueError) as e:
+            raise Failed("native checks of %s: %s" % (self.commit[:12], e))
+        st["native_checks"] = {k: rec.get(k) for k in ("commit", "run_id", "url")}
+        self.state["steps"]["native-checks"] = st
+        self.save()
+        if rec.get("status") != "completed":
+            raise Owed("native-checks.yml run %s is %s (%s); rerun the release to read it" % (
+                rec["run_id"], rec.get("status"), rec.get("url")))
+        line = NC.verdict_line(rec)
+        if not NC.ok(rec):
+            raise Failed("%s (run %s, %s)" % (line, rec["run_id"], rec.get("summary")))
+        return "%s (run %s)" % (line, rec["run_id"])
 
     # ---- builds
     def step_build_linux(self):
@@ -594,9 +628,10 @@ class Release:
         target = self.args.publish
         if not target:
             return "skipped (no --publish)"
-        for s in ("audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
+        for s in ("native-checks", "audit", "smoke-macos", "candidate", "gate-nvidia", "gate-amd", "admit"):
             if not self.done(s):
-                raise Owed("%s has not passed: nothing is published before every gate and the verification" % s)
+                raise Owed("%s has not passed: nothing is published before the native checks, every gate and the "
+                           "verification" % s)
         # the ledger read again from the records themselves (a step's "done" is not the evidence)
         ok, reasons = self.ledger()
         if not ok:
@@ -679,15 +714,15 @@ class Release:
             try:
                 line = getattr(self, "step_" + s.replace("-", "_"))()
                 prev = self.state["steps"].get(s) or {}
-                self.mark(s, "done", line, **{k: v for k, v in prev.items() if k in ("job", "tag")})
+                self.mark(s, "done", line, **{k: v for k, v in prev.items() if k in KEPT})
                 print("== %s: done (%s)" % (s, line))
             except Owed as e:
                 prev = self.state["steps"].get(s) or {}
-                self.mark(s, "owed", str(e), **{k: v for k, v in prev.items() if k in ("job", "tag")})
+                self.mark(s, "owed", str(e), **{k: v for k, v in prev.items() if k in KEPT})
                 print("== %s: owed (%s)" % (s, e))
             except Failed as e:
                 prev = self.state["steps"].get(s) or {}
-                self.mark(s, "failed", str(e), **{k: v for k, v in prev.items() if k in ("job", "tag")})
+                self.mark(s, "failed", str(e), **{k: v for k, v in prev.items() if k in KEPT})
                 print("== %s: FAILED (%s)" % (s, e))
                 bad = 1
                 if s.startswith("freeze") or s in ("publish", "published"):
@@ -697,7 +732,7 @@ class Release:
 
 class Candidate(Release):
     """`release candidate --commit <sha>`: a measurement build (wheels of a commit), never a release candidate: it
-    runs build-linux only, in its own state directory, and touches no tag, no main and no index."""
+    runs native-checks and build-linux only, in its own state directory, and touches no tag, no main and no index."""
 
     def __init__(self, args):
         super().__init__(args)
@@ -737,7 +772,8 @@ def main(argv=None):
         ap.add_argument("--redo", default="")
         args = ap.parse_args(argv[1:])
         args.commit = git("rev-parse", "--verify", args.commit + "^{commit}")
-        args.version, args.only, args.plan, args.publish, args.macos_libs, args.refreeze = "", "build-linux", False, None, "", False
+        args.version, args.only, args.plan, args.publish, args.macos_libs, args.refreeze = (
+            "", "native-checks,build-linux", False, None, "", False)
         return Candidate(args).go()
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                  formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)

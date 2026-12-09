@@ -17,8 +17,8 @@ core/member_route_resolve.mojo `member_route` (the wiring lane adds them to its 
                (gbdt/gbdt_gpu_native_entry.mojo:391)              (its resident models released under the image's lock)
 
 Both rows are `gbdt_route_row` (entry, mode, vendor: gbdt/gbdt_member.mojo "Route slots"), word for word the Python
-door's (bindings/member_gbdt_boundary_door.mojo:284-291). No `third` (the R^2 entry: only GradientBoostingRegressor's
-own SCORE reads it, and the C path composes score through predict, spec C25); no `fourth` (the forest host entry of
+door's (bindings/member_gbdt_boundary_door.mojo:284-291), plus `third`, the column's metrics R^2 entry, which
+GradientBoostingRegressor's own SCORE reads (lane fix-trees-meta: the C path reaches that score); no `fourth` (the forest host entry of
 the CPU CTR apply: a CTR model's raw predict without it runs the entry's own XG_PREDICT, which expands CTR itself).
 
 THE GPU ROW RESTORES WHAT THE GBDT GPU GUARD HELD BACK (core/member_route_rows_fam2c.mojo module note, lane afam2-c):
@@ -48,6 +48,10 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 from gbdt.fit_request import XG_OP_COUNT
+from metrics.metrics_entry_table import MR_OP_COUNT
+# the prep stack's metrics entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split
+# build), as glm/member_route_rows_fam2a.mojo takes them
+from x_prep.seam_prep import seam_metrics_r2_host, seam_metrics_r2_device
 from gbdt.gbdt_member import gbdt_member_v2
 from gbdt.gbdt_host_native_entry import gbdt_host_entry_native, GbdtMemberHostNativeImage
 from gbdt.gbdt_gpu_native_entry import gbdt_gpu_entry_native, _GbdtMemberGpuImage
@@ -115,7 +119,15 @@ def p3gbdt_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         plan.route = p3gbdt_route_row(m, v, EntryRef(gbdt_host_entry_native, entry_ref_word(m, v, XG_OP_COUNT)))
         plan.member = MemberRef(EntryRef(gbdt_member_v2[GbdtMemberHostNativeImage], 0), 0)
+        plan.route.third = EntryRef(seam_metrics_r2_host(), entry_ref_word(m, v, MR_OP_COUNT))
     else:
         plan.route = p3gbdt_route_row(m, v, EntryRef(gbdt_gpu_entry_native, entry_ref_word(m, v, XG_OP_COUNT)))
         plan.member = MemberRef(EntryRef(gbdt_member_v2[_GbdtMemberGpuImage], 0), 0)
+        plan.route.third = EntryRef(seam_metrics_r2_device(), entry_ref_word(m, v, MR_OP_COUNT))
+    # lane fix-trees-meta (smoke 2afcec3334 identity.cross-val, relayed by fix-classical: "the GradientBoostingRegressor
+    # member's score needs the R^2 entry on its route"): GradientBoostingRegressor's own SCORE (gbdt/gbdt_member.mojo
+    # `route.third`, MR_R2) is reached through the C path too (cross_val_score's scoring=None, a search's score), so
+    # the route carries the metrics R^2 entry of this column, as the XLinear rows do (glm/member_route_rows_fam2a.mojo
+    # `xlinear_route_row`, through the prep stack's seam). Once per plan; nothing per call
+    plan.route.has_third = True
     return plan^

@@ -36,7 +36,7 @@
 #             mirror the Mojo constants; its functions are the library root's @export functions; lane CAPI)
 #   pypi      tools/ops/check_pypi_in_adapter.py                count = offending lines (PyPI is the Python
 #             adapter's, lane RELSPLIT: no file outside python_capi/, docs/, docs-site/ names the package-index
-#             publication unless it is on the check's explicit reasoned list; tools/release.py capped)
+#             publication unless it is on the check's explicit reasoned list)
 #   schema    tools/ops/gen_member_schema.py --check            count = generated files that differ from
 #             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
 #             capi/mojolearn_api.json, capi/tests/conformance.json / .h), an invalid JSON, or a Python signature
@@ -47,6 +47,7 @@
 #             the docs-site and R pages), with any rule-zero problem, DRIFT
 #             between the data and the code that decides support, or excluded name on the page (lane FORMATS)
 #   layering  tools/ops/check_layering.py   count = violations (shared code never imports family code; lane split-layering)
+#   versions  tools/ops/check_versions.py   count = places whose package version differs from capi/VERSION
 set -u
 
 if [ $# -ne 1 ]; then
@@ -58,7 +59,7 @@ logdir=$(cd "$1" && pwd)
 root=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$root" || exit 2
 
-names=(pyfree imports names hand adapter core capi pypi schema formats layering)
+names=(pyfree imports names hand adapter core capi pypi schema formats layering versions)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -73,6 +74,7 @@ script_of() {
         schema) echo tools/ops/gen_member_schema.py ;;
         formats) echo tools/ops/gen_import_formats.py ;;
         layering) echo tools/ops/check_layering.py ;;
+        versions) echo tools/ops/check_versions.py ;;
     esac
 }
 imports_base=tools/ops/check_imports_defined.base.txt
@@ -93,6 +95,7 @@ run_one() {
         schema) python3 tools/ops/gen_member_schema.py --check && python3 tools/ops/gen_adapters.py --check ;;
         formats) python3 tools/ops/gen_import_formats.py --check ;;
         layering) python3 tools/ops/check_layering.py ;;
+        versions) python3 tools/ops/check_versions.py ;;
     esac > "$log" 2>&1
     rc=$?
     echo "$rc" > "$logdir/$name.rc"
@@ -132,6 +135,7 @@ for name in "${names[@]}"; do
         schema) count=$(sed -n 's/^gen_member_schema: .*, \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
         formats) count=$(sed -n 's/^gen_import_formats: \([0-9][0-9]*\) files differ.*/\1/p' "$log" | tail -n 1) ;;
         layering) count=$(grep -c '^LAYERING ' "$log") ;;
+        versions) count=$(grep -c '^VERSION ' "$log") ;;
         capi) count=$(sed -n 's/^check_capi_header: .*, \([0-9][0-9]*\) problems.*/\1/p' "$log" | tail -n 1) ;;
         pypi) count=$(grep -c '^  ' "$log") ;;
     esac

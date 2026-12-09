@@ -842,6 +842,17 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
+        if (call[].flags & MEMBER_FAMILY_QUERY) != 0 and call[].block == NLME_QUERY_SIMULATE:
+            # lane fix-trees-meta (smoke 2afcec3334: "NonlinearMixedEffects.simulate's output is not sized by the
+            # core"): the query asked as itself (core/member_host_door.mojo `member_host_call_result`) with its option
+            # words is sized here as `_run_simulate` writes it: float32 r x n, r = n_replicates (option word 1; None
+            # or 0: one), n the records (X's rows). Once per sizing
+            var reps = Int(_option(call, 1, 0.0))
+            call[].dst.rows = reps if reps >= 1 else 1
+            call[].out_cols = call[].x.rows
+            call[].classes = 0
+            call[].out_dtype = MEMBER_F32
+            return 0
         if call[].flags != MEMBER_OP_PREDICT:
             member_unsupported("NonlinearMixedEffects", call[].flags)
         call[].out_cols = 1

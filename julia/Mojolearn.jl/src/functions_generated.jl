@@ -1861,7 +1861,7 @@ export mode_policy_mask
 """
     cite(; kwargs...)
 
-How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 
 
 Returns its output, or a NamedTuple of its outputs by name (value).

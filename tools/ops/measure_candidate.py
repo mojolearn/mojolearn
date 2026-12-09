@@ -8,11 +8,13 @@ line of tools/ops/paper_compare_job.sh (lane measure-prep, 2026-11-09; plan PRE_
         [--lane LANE] [--tree DIR] [--b-arm NAME=DIR@SHA ...] [--tag TAG] [--parts PARTS] [--dry-run]
         [--rows FILE [--prior-wheel NAME=DIR@SHA ...]]
 
-The wheels are the ones tools/release.py packs (its linux-pack step, Release.split_final): for a candidate build
-(`tools/release.py candidate`, a local version X.Y.Z.devN+<sha12>[.label]) ~/mojolearn-evidence/release-candidates/
-<version>/<commit12>/linux/final/, for a frozen release ~/mojolearn-evidence/release/<version>/<commit12>/linux/final/:
-the core and the vendor wheel. They are validated here first with tools/candidate_wheel_install.py build_manifest (wheel RECORD, metadata,
-tags, the frozen payload's source commit), then copied through the vendor wrapper's own channel and sha256-checked
+The wheels are the C library's (tools/release_capi.py, packed by tools/ops/capi_wheel.py): for a measurement build
+(`tools/release.py candidate --commit SHA`) ~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/,
+for a release ~/mojolearn-evidence/release/<version>/<commit12>/dist/linux/: the core and the vendor wheel, at the
+committed version. They are validated here first with tools/candidate_wheel_install.py build_manifest (wheel RECORD,
+metadata, tags, the core wheel's columns.json) and, since they name no source commit, by capi_provenance (each wheel's
+line of the dir's SHA256SUMS, the build state's commit). An old-package build (0.9.1 and older: <...>/linux/final/,
+local version X.Y.Z.devN+<sha12>) still validates by its frozen payload's source commit. Then they are copied through the vendor wrapper's own channel and sha256-checked
 on the box by tools/ops/box_stage.py Runner.stage (the staging half of the old release gate job, carried over when
 that job was deleted; no second downloader; nothing is fetched from GitHub or R2 here). A B set (--b-arm, an A/B arm of
 bench/results/paper_compare/owed-pre0867.json built from another commit the same way) goes beside them and into
@@ -107,18 +109,62 @@ DEFAULT_PRIOR_VERSIONS = PC.PAPER_VERSION
 CANDIDATE_ROOT = Path.home() / "mojolearn-evidence" / "release-candidates"
 
 
+#: THE C LIBRARY'S BUILDS (tools/release_capi.py; lane leftovers-tools audit, 2026-12-09): a measurement build
+#: (`tools/release.py candidate --commit SHA`) leaves its Linux wheels and SHA256SUMS in
+#: ~/mojolearn-evidence/measurement-builds/<commit12>/<commit12>/dist/linux/ with its state file
+#: (capi-state.json, "commit") two levels up; a release in ~/mojolearn-evidence/release/<version>/<commit12>/dist/linux/
+#: the same way. Their wheels carry the committed version (no local +sha version) and no source commit.
+MEASUREMENT_ROOT = Path.home() / "mojolearn-evidence" / "measurement-builds"
+
+
 def default_wheel_dir(version, commit):
+    """The C library's build of COMMIT (a measurement build first, then a release of VERSION); else the old package's
+    layout (.../linux/final) of the same version and commit."""
+    c12 = commit[:12]
+    for d in (MEASUREMENT_ROOT / c12 / c12 / "dist" / "linux", RELEASE_ROOT / version / c12 / "dist" / "linux"):
+        if d.is_dir():
+            return d
     root = CANDIDATE_ROOT if "+" in version else RELEASE_ROOT
-    return root / version / commit[:12] / "linux" / "final"
+    return root / version / c12 / "linux" / "final"
 
 
 def dir_version(wheel_dir, fallback):
-    """The version of a wheel dir tools/release.py candidate wrote (its candidate.json), else FALLBACK."""
+    """The version of a wheel dir: the old package's candidate.json, else the one mojolearn_core wheel's version (a
+    C-library build's wheels carry no candidate.json), else FALLBACK."""
     try:
         import json
         return json.loads((Path(wheel_dir) / "candidate.json").read_text())["version"]
     except (OSError, ValueError, KeyError):
-        return fallback
+        cores = sorted(Path(wheel_dir).glob("mojolearn_core-*.whl"))
+        return cores[0].name.split("-")[1] if len(cores) == 1 else fallback
+
+
+def capi_provenance(wheel_dir, commit, wheels):
+    """The source commit of a C-library build's wheels, which carry none (candidate_wheel_install.capi_layout): each
+    wheel's sha256 is its line of the dir's SHA256SUMS (tools/ops/capi_wheel.py pack writes it; release_capi checks it
+    against the box job's), and the build's state file (tools/release_capi.py capi-state.json, two levels above
+    dist/linux) names COMMIT. Refuses a dir with neither, or a mismatch. A no-op for the old package's wheels (their
+    payload names the commit)."""
+    wdir = Path(wheel_dir)
+    sums = wdir / "SHA256SUMS"
+    if not sums.is_file():
+        raise SystemExit(f"measure-candidate: {wdir} has no SHA256SUMS (a C-library build's wheels name no source "
+                         "commit; stage the dist/linux directory tools/release_capi.py wrote)")
+    listed = {}
+    for line in sums.read_text().splitlines():
+        if line.strip():
+            h, n = line.split(None, 1)
+            listed[n.strip()] = h
+    for w in wheels:
+        if listed.get(Path(w).name) != C.published.sha256_file(w):
+            raise SystemExit(f"measure-candidate: {Path(w).name} is not the bytes {sums} lists")
+    state = wdir.resolve().parents[2] / "capi-state.json"
+    try:
+        built = json.loads(state.read_text()).get("commit")
+    except (OSError, ValueError):
+        raise SystemExit(f"measure-candidate: {state} (the build's state, its source commit) is missing or unreadable")
+    if built != commit:
+        raise SystemExit(f"measure-candidate: {wdir} is the build of {str(built)[:12]}, not {commit[:12]}")
 IN_BASE = "/root/pc-in"
 #: the STORED baseline of the targeted job (Andrew, 2026-11-17, AGENTS.md part 8 "0.8.55 is not timed again"): the
 #: 0.8.55 board of the 2026-11-17 L40S full board (host 26ee0a3b0f86, driver 595.112.07, kernel 6.8.0-149). 44 MB, too
@@ -237,7 +283,8 @@ def check_arm_wheel(name, owed_file, manifest):
             raise SystemExit(f"measure-candidate: --b-arm {name}: {f.get('file')} was built with defines "
                              f"{','.join(sorted(have)) or 'none'}, which lack {','.join(missing)} (the arm's define); "
                              f"stage the B set built for this arm (tools/release.py candidate --owed-arm {name}, or "
-                             f"the combined set whose owed entry lists it)")
+                             f"the combined set whose owed entry lists it; a C-library build records no defines in its wheels: its arms are "
+                             f"built on the box by tools/ops/capi_arms.sh)")
     extra = sorted(define_entries(manifest.get("defines")) - want)
     if extra:
         print(f"B arm {name}: combined B set, also built with {','.join(extra)} (only {name}'s rows are timed as {name})")
@@ -681,6 +728,8 @@ def cmd_stage(a):
     check_built(wdir, vendor)
     wheels = pick_wheels(wdir, vendor, version)
     manifest = C.build_manifest(version, vendor, wheels, commit)     # refuses a wheel of another freeze
+    if manifest.get("layout") == "capi":
+        capi_provenance(wdir, commit, wheels)                        # the C library's wheels name no commit
     print(f"candidate {version} {commit[:12]} {vendor}: " + ", ".join(
         f"{f['file']} {f['sha256'][:16]}" for f in manifest["files"]))
     tree = Path(a.tree).resolve() if a.tree else ROOT
@@ -793,7 +842,10 @@ def cmd_stage(a):
         bver = dir_version(bdir, a.b_version or version)     # a B candidate has its own local version
         check_built(bdir, vendor)
         bw = pick_wheels(bdir, vendor, bver)
-        check_arm_wheel(name, owed_file, C.build_manifest(bver, vendor, bw, bsha))
+        bm = C.build_manifest(bver, vendor, bw, bsha)
+        if bm.get("layout") == "capi":
+            capi_provenance(bdir, bsha, bw)
+        check_arm_wheel(name, owed_file, bm)
         uploads += [(w, f"{indir}/b-{name}/{vendor}/{w.name}", False) for w in bw]
         # the owed entry's run_env rides on this arm's line only (the job's 4th field; its board units and driver rows
         # run with it, the base and the other arms without it)
@@ -808,6 +860,8 @@ def cmd_stage(a):
         check_built(pdir, vendor)
         pw = pick_wheels(pdir, vendor, pver)
         pm = C.build_manifest(pver, vendor, pw, psha)
+        if pm.get("layout") == "capi":
+            capi_provenance(pdir, psha, pw)
         print(f"prior wheel {name}: {pver} {psha[:12]} " + ", ".join(
             f"{f['file']} {f['sha256'][:16]}" for f in pm["files"]))
         uploads += [(w, f"{indir}/p-{name}/{vendor}/{w.name}", False) for w in pw]

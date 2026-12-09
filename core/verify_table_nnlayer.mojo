@@ -1770,6 +1770,8 @@ def _lane_55() raises -> VerifyLane:
     lane.fixture = 0
     lane.fit_form = 0
     lane.estimator = String("Sequential")
+    lane.keys.append(String("input_shape"))
+    lane.values.append(_integers_value(_i64([Int64(1), Int64(3)])))
     lane.fit_keys.append(String("epochs"))
     lane.fit_values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
     lane.fit_keys.append(String("seed"))

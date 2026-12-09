@@ -107,6 +107,7 @@ from core.verify_lanes import verify_lanes_answer
 # lane verify-parts (2026-12-09): the lane RUN, in the front (the unit builds the lane only)
 from core.verify_run import verify_run_lane, verify_run_refused
 from core.verify_types import VERIFY_FLAG_ACTIVITY  # lane verify-in-core round 3: the activity record run
+from core.verify_types import VERIFY_FLAGS_KNOWN  # audit verify-parts: the one set of known flags
 from core.launch_log import activity_begin, activity_end
 from core.runtime_fn_entry import runtime_activity_json
 from core.split_verify import (
@@ -286,11 +287,14 @@ def verify_outcomes(which: Int, flags: Int) raises -> List[VerifyOutcome]:
     lane run. Refused whole (in words) for a table of another schema, a fast library, an unknown lane or flag."""
     verify_ready()
     # lane verify-in-core round 3 (sub-lane P3): VERIFY_FLAG_ACTIVITY beside the tamper bit (the old --show-paths)
-    var recorded = (flags & VERIFY_FLAG_ACTIVITY) != 0
-    var plain = flags - (flags & VERIFY_FLAG_ACTIVITY)
-    if plain != 0 and plain != VERIFY_FLAG_TAMPER:
+    # audit verify-parts (2026-12-09): the admission tests the ONE set of known flags (core/verify_types.mojo
+    # VERIFY_FLAGS_KNOWN); an unknown bit or a negative word is refused in words
+    if flags < 0 or (flags & ~VERIFY_FLAGS_KNOWN) != 0:
         raise Error("ValueError: " + _WORDS + "flags is 0 or MOJOLEARN_VERIFY_FLAG_TAMPER (with "
-            + String(VERIFY_FLAG_ACTIVITY) + " for the activity record), got " + String(flags))
+            + String(VERIFY_FLAG_ACTIVITY) + " for the activity record; the known bits are "
+            + String(VERIFY_FLAGS_KNOWN) + "), got " + String(flags))
+    var recorded = (flags & VERIFY_FLAG_ACTIVITY) != 0
+    var plain = flags - (flags & VERIFY_FLAG_ACTIVITY)  # 0 or VERIFY_FLAG_TAMPER (admitted above)
     var tamper = plain == VERIFY_FLAG_TAMPER
     if recorded:
         var lanes = List[Int]()
