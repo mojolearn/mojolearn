@@ -13,8 +13,8 @@ for a reason. `bench/results/` holds boards and measurements only.
 | The dated release records up to 0.8.65 that documents still cite | `verification/records/release_verification/` | `tools/release_evidence_set.py provenance_history` (MOVED_DIR; older ones through git at LEGACY_DIR) |
 | The latest evidence of each column (cpu, nvidia, amd, apple): the `verify --all` report, the record's tables and summary, the proving and GPU smoke summaries, capped logs (`*.log.txt`) and a MANIFEST; always overwritten, git history is the history | `verification/latest/<column>/` | written only by `tools/verification_evidence.py install` (`tools/box_persist.py fetch --extract --evidence`, the release's identity-admit step); staged on the box by the record, verify, proving and GPU smoke jobs |
 | The evidence tests' records (internal, run by hand; not public verify): cross-language identity, custom models, multi-GPU composed models; the index is `verification/EVIDENCE.md` | `verification/records/{cross_language_identity,custom_models,multi_gpu_composed}/latest/` | written by `tools/ops/evidence.py run` (the three tools) and their `compare`; stamp and one-copy rule in `tools/ops/evidence_record.py` |
-| Native test fixtures | `checks/native_tests/fixtures/` (stays) | the native tests beside them own them |
-| The Mamba reference cases (PyTorch references; not a training corpus) with their generator | `checks/native_tests/fixtures/mamba/` (Mamba-1 cases at the top, `mamba2/`, `mamba3/`, `gen_corpus.py`, README) | `mamba/checks/mamba2_check.mojo` / `mamba3_check.mojo` byte gates (every case of their tables), `tools/mamba_corpus_check.py` (pixi `check-mamba*-corpus`), the installed-surface release gates, `neural_fast_quality.py`, the Mamba package tests; export-ignored except `gen_corpus.py`, as before; not in a wheel |
+| Native test fixtures | `src/checks/native_tests/fixtures/` (stays; under src/ since 2026-12-09) | the native tests beside them own them |
+| The Mamba reference cases (PyTorch references; not a training corpus) with their generator | `src/checks/native_tests/fixtures/mamba/` (Mamba-1 cases at the top, `mamba2/`, `mamba3/`, `gen_corpus.py`, README) | `mamba/checks/mamba2_check.mojo` / `mamba3_check.mojo` byte gates (every case of their tables), `tools/mamba_corpus_check.py` (pixi `check-mamba*-corpus`), the installed-surface release gates, `neural_fast_quality.py`, the Mamba package tests; export-ignored except `gen_corpus.py`, as before; not in a wheel |
 
 Rules: a record is never edited or moved by hand except with `git mv` of a whole group, together with every reader,
 in one commit; the indexes move with their data and `python3 tools/record_index.py check` stays `listed_ok`, 0
@@ -29,7 +29,7 @@ and keeps the old spelling. Read it through this map:
 | Old path | New path | Moved |
 |---|---|---|
 | `bench/results/identity_break/` | `verification/records/identity/` (the shipped table cites records by `dir/file` under this root, so it is unchanged) | 2026-11-25, lane verify-home |
-| `mamba/corpus/` | `checks/native_tests/fixtures/mamba/` (all 46 cases, moved) | 2026-11-25, lane verify-home |
+| `mamba/corpus/` | `checks/native_tests/fixtures/mamba/` (all 46 cases, moved; `src/checks/native_tests/fixtures/mamba/` since 2026-12-09) | 2026-11-25, lane verify-home |
 | `bench/results/forest_host/` | `verification/records/forest_host/` | 2026-11-25, lane verify-home |
 | `bench/results/classical_host/` | `verification/records/classical_host/` | 2026-11-25, lane verify-home |
 | `bench/results/verification_faults/` | `verification/records/cells/verification_faults/` | 2026-11-25, lane verify-home |
@@ -37,6 +37,7 @@ and keeps the old spelling. Read it through this map:
 | `bench/results/verify_external/` | `verification/records/cells/verify_external/` | 2026-11-25, lane verify-home |
 | `bench/results/release_verification/` | `verification/records/release_verification/` | 2026-11-25, lane verify-home |
 | `bench/results/CELLS_INDEX.tsv` | `verification/records/CELLS_INDEX.tsv` (every row is under verification/records) | 2026-11-25, lane verify-home |
+| the 85 Mojo package directories (`core/`, `checks/`, `capi/`, every family) | `src/<name>/` (the Mojo import root; module names unchanged) | 2026-12-09, lane src-move |
 
 Record sidecars that cite an old path (for example the run scripts `identity_break/2026-09-15_arima-exog/cpu_cmd.sh`
 and `2026-09-15_ties-sabotage/leg_*.sh`, which name `bench/results/classical_host/...`) are the record of how that run
