@@ -3131,14 +3131,26 @@ def _named_refusal(named: _Named) -> Int:
     return _arguments(named.refusal)
 
 
-def _nested_of(handle: Int64) -> SchemaNested:
+def _nested_of(handle: Int64, foreign_ok: Bool = False) -> SchemaNested:
     """What nested estimator handle `handle` is (ABI 9; spec 3.3, 9.1 D2), resolved ONCE per construction or call
     that names it, before the reader checks the value: a live state of THIS library (core/member_state_table.mojo
     `member_state_find`, no lock; its library word) through core/member_host_door.mojo `member_host_nested` (one shape
     read: fitted or not). 'drop' / 'passthrough', 0, a freed or made-up handle and a state of another loaded library
     answer `SchemaNested()` (family -1), which the reader refuses in its words ("names state <h>, which is not a live
     estimator state of this library"). Lane VERIFY-COVER: the body moved, unchanged, to core/member_state_ops.mojo
-    `member_state_nested_of` (the core verify resolves its lanes' nested handles by it)."""
+    `member_state_nested_of` (the core verify resolves its lanes' nested handles by it).
+    Lane capi-root2 (item 3, dev-cpu-audit A5 remainder): `foreign_ok` (a META construction of device None whose nested
+    estimators are of BOTH libraries: `_new_named`) also answers a live state of ANOTHER library in this process (the
+    CPU column's, or this column's identical one: its own member entry, `member_host_nested` through that state's plan,
+    so that library's code reads that library's state); the META then runs each such leaf through its own library
+    (ensemble/meta_admit.mojo `meta_nested_of_state`). One lookup per nested handle of such a construction only."""
+    if foreign_ok and handle > 0:
+        try:
+            var entry = member_state_find(Int(handle))
+            if entry[].library != MEMBER_STATE_LIBRARY and entry[].family != MEMBER_FAMILY_ENSEMBLE:
+                return member_host_nested(entry[].plan, entry[].state, entry[].record, Int(handle))
+        except:
+            pass
     return member_state_nested_of(handle)
 
 
@@ -3217,7 +3229,7 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
              takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
-             f32_lends: Bool = False, folds_raw: Bool = False, function: Int = -1) -> _Named:
+             f32_lends: Bool = False, folds_raw: Bool = False, function: Int = -1, foreign_ok: Bool = False) -> _Named:
     """`_c_named_into`, with the `_IterableCV` states its FOLD_PAIRS values made: on a refusal (any value after the
     folds, not only the folds' own) they are freed here, once; otherwise they ride in `made` to the call's owner, which
     gives them to what keeps them (lane wiring-core, parity-wiring's W6 defect: a refusal after the folds leaked them).
@@ -3225,7 +3237,7 @@ def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: 
     "tree_structure" param is kept a TREE (never read as explicit folds)."""
     var made_states = List[Int]()
     var decoded = _c_named_into(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles, order, what,
-                                lends, f32_lends, folds_raw, function, made_states)
+                                lends, f32_lends, folds_raw, function, made_states, foreign_ok)
     if decoded.refusal.byte_length() > 0:
         for k in range(len(made_states)):  # small-loop(the states this decoding made: none or one)
             _free_made(made_states[k])
@@ -3296,7 +3308,7 @@ def _base1_word(x: Float64) -> Bool:
 
 def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
                   takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
-                  folds_raw: Bool, function: Int, mut made_states: List[Int]) -> _Named:
+                  folds_raw: Bool, function: Int, mut made_states: List[Int], foreign_ok: Bool = False) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -3578,7 +3590,7 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                 if held[k] == Int64(SCHEMA_HANDLE_DROP) or held[k] == Int64(SCHEMA_HANDLE_PASSTHROUGH):
                     nested.append(SchemaNested())  # the reader reads the handle word itself
                 else:
-                    nested.append(_nested_of(held[k]))
+                    nested.append(_nested_of(held[k], foreign_ok))  # (lane capi-root2: another library's leaf too)
             var value = SchemaValue(kind, held^, names^)
             value.nested = nested^
             values.append(value^)
@@ -4006,10 +4018,21 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
             # (`_new_named_forward` refuses in these words otherwise, as before)
             return _new_named_forward(forward, what, name, n, keys, kinds, numbers, integers, texts, tuples, handles,
                                       family, state, first^)
+        # lane capi-root2 (item 3; dev-cpu-audit A5 remainder): a meta-estimator of device None holding estimators of
+        # BOTH libraries (some made with device='cpu', some here) is served as the old package served it (each estimator
+        # on its own device): the meta-estimator is made HERE and each other library's leaf runs through its own
+        # library's member (`_nested_of`'s foreign_ok; ensemble/meta_admit.mojo `meta_nested_of_state`). A meta whose
+        # nested estimators are all the CPU column's is still forwarded whole (below), as before. One family compare for
+        # every other construction; the scan of the nested handles only for a META construction in a GPU library
+        var foreign_ok = False
+        if not MEMBER_ROUTE_COLUMN_HOST and takes_handles and e.family == MEMBER_FAMILY_ENSEMBLE:
+            if not column_forward_named_cpu(n, keys, kinds, texts):
+                foreign_ok = _nested_column(n, kinds, integers, handles) == _NESTED_BOTH
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles,
                              List[String](), what, lends=True,  # a construction: MOJOLEARN_VALUE_LENT arrays are views
                              f32_lends=e.family == MEMBER_FAMILY_NN_BLOCK,
-                             folds_raw=e.name == "_IterableCV")  # (W6) its own cv takes the folds words
+                             folds_raw=e.name == "_IterableCV",  # (W6) its own cv takes the folds words
+                             foreign_ok=foreign_ok)
         if given.refusal.byte_length() > 0:
             if not MEMBER_ROUTE_COLUMN_HOST and _nested_column(n, kinds, integers, handles) != 0:
                 # lane dev-cpu: nested estimators made with device='cpu' (CPU states): the CPU library makes it, or
