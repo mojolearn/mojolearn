@@ -41,6 +41,7 @@ from core.member_state_table import member_state_find
 from core.member_host_door import member_host_call_result, member_host_nested, member_host_attribute_state
 from core.member_host_door import member_host_grid
 from core.seam_meta import seam_meta_admit_result
+from core.member_container_result import member_container_result
 from core.member_host_params import member_host_estimator_value
 from core.archive_member_entry import archive_model_save, archive_model_load
 from core.device_route import DEVICE_INSTALL
@@ -861,6 +862,16 @@ def pb_result(handle: Int, name: String) raises -> List[ResultArray]:
     mojolearn_estimator_result on a META state, core/seam_meta.mojo `seam_meta_admit_result`). A field holding state
     handles holds NEW states this caller owns (free each with `pb_free`)."""
     return seam_meta_admit_result(member_state_find(handle), name)
+
+
+def pb_container(handle: Int, name: String) raises -> List[ResultArray]:
+    """A CONTAINER fitted attribute (graph_: a csr container read as fields indptr / data / indices / shape; the C
+    API's mojolearn_estimator_result on a container: core/member_container_result.mojo)."""
+    var entry = member_state_find(handle)
+    ref e = schema_estimator_ref(entry[].record.index)[]
+    var which = schema_attribute_find(e, name)
+    require(which >= 0, e.name + " has no attribute " + name + " in the core schema")
+    return member_container_result(entry[].plan, entry[].record, entry[].state, e, which)
 
 
 def pb_grid(handle: Int, grid: Int, key: String, values: List[SchemaValue]) raises:
