@@ -50,6 +50,7 @@ from core.member_state_ops import member_state_fit
 from core.member_state_table import member_state_find
 from core.member_host_door import member_host_call_result
 from core.result_store import ResultArray
+from core.member_digest import member_digest_hex
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -701,6 +702,55 @@ def load_state(handle: Int, fields: List[ResultArray]) raises:
 def params_of(handle: Int) raises -> List[Float64]:
     """params_ (the flat parameter vector) through the generic attribute read."""
     return pb_attr(handle, String("params_"))
+
+
+def digest_of(handle: Int) raises -> String:
+    """The state's digest (the `digest_` of the old door; core/member_digest.mojo `member_digest_hex`)."""
+    var entry = member_state_find(handle)
+    return member_digest_hex(entry[].plan, entry[].record, entry[].state)
+
+
+def attr_or_empty(handle: Int, name: String) raises -> List[Float64]:
+    """A fitted attribute, or empty when the core refuses it (not fitted / not held)."""
+    try:
+        return pb_attr(handle, name)
+    except:
+        return List[Float64]()
+
+
+def step_block(x: List[Float32], x_shape: List[Int], y: List[Float32], y_codes: List[Int],
+               y_shape: List[Int]) -> Block:
+    """train_step / train_steps / loss_and_grads / evaluate's array block: X, y (float32, or int64 class indices
+    when `y_codes` is given), lengths and target_lengths absent."""
+    var block = Block()
+    block.f32(x, x_shape)
+    if len(y_codes) > 0:
+        block.i64(y_codes, y_shape)
+    else:
+        block.f32(y, y_shape)
+    block.absent()
+    block.absent()
+    return block^
+
+
+def step_call(handle: Int, method: String, x: List[Float32], x_shape: List[Int], y: List[Float32],
+              y_codes: List[Int], y_shape: List[Int], seed: Int) raises -> List[ResultArray]:
+    """train_step / train_steps / loss_and_grads / evaluate(X, y, seed=seed) (seed < 0: not given)."""
+    var block = step_block(x, x_shape, y, y_codes, y_shape)
+    var kw = Kw()
+    if method != "evaluate":
+        kw.put_int("seed", seed)
+    var none = List[Float32]()
+    return pc_call(handle, method, none, 0, 0, 0, kw, block)
+
+
+def step_refusal(handle: Int, method: String, x: List[Float32], x_shape: List[Int], y: List[Float32],
+                 y_codes: List[Int], y_shape: List[Int], seed: Int) raises -> String:
+    try:
+        _ = step_call(handle, method, x, x_shape, y, y_codes, y_shape, seed)
+    except error:
+        return String(error)
+    return String("")
 
 
 def scratch_path(name: String) -> String:
