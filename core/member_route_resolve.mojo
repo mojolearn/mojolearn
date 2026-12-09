@@ -138,7 +138,7 @@ from core.member_route_rows_new_finance import finance_route_serves, finance_rou
 # ---- wave 1 of "everything behind the C interface" (lane wire-core, 2026-12-07; docs/plans/WIRE_WAVE1_CONTRACT.md A1):
 # each lane's rows file, one import and its dispatch lines (the lanes' RESULT "WIRING")
 # lane NN1: NnSession (62)
-from core.member_route_rows_nn1 import nn1_route_serves, nn1_route
+from autograd.member_route_rows_nn1 import nn1_route_serves, nn1_route
 # lane NN3: NnBlock (65)
 from core.member_route_rows_nn3 import nn3_route_serves, nn3_route
 # lane NN2b: NnSchedule (67), NnGenerator (68)
@@ -164,7 +164,7 @@ from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_rout
 from core.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
 from core.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
 from core.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
-from core.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
+from autograd.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal
 
 #: The families this resolver routes (on either column), for the refusal's words. tools/ops/gen_member_schema.py
 #: reads this ONE literal (its regex: one line, "Name (n), ...") to mark every schema family routed (spec C31).

@@ -49,7 +49,7 @@ from gemm.fast_matrix_units import (
 )
 from core.shared_slot import SharedSlot
 
-from core.neural_fast_nvamd import NF_MAMBA_GEMM_WS  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
+from autograd.neural_fast_nvamd import NF_MAMBA_GEMM_WS  # lane fast-2-neural: the NVIDIA/AMD `fast` set takes this route too
 comptime IDN_MAMBA_GEMM_WS = (
     (GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL or NF_MAMBA_GEMM_WS)
     and not is_defined["MOJOLEARN_COLUMN_CPU"]()

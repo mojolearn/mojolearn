@@ -62,13 +62,13 @@ from core.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route, F
 # lane NN1 (ops.gradcheck, BatchSource.seal), NN2b (the training functions), LM1 (lm_corpus), LM3 (the HF models'
 # functions), misc-b (check, recipe, runtime), misc-a (model selection CV tools, host models), P1a (parallel classical),
 # P1b (parallel ensemble / forecasting / GP / graph / preprocessing / model selection), P1c (cross_vendor)
-from core.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route, FN_NN1_ROUTE_TABLES
+from autograd.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route, FN_NN1_ROUTE_TABLES
 from training.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route, FN_NN2B_ROUTE_TABLES
 from core.function_rows_lm1 import fn_lm1_route_serves, fn_lm1_route, FN_LM1_ROUTE_TABLES
 from transformer.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route, FN_LM3_ROUTE_TABLES
 # the second wave (lane integ2): lm2b's SmallByteLanguageModelTrainer.parameter_registry function table
 from training.function_rows_lm2b import fn_lm2b_route_serves, fn_lm2b_route, FN_LM2B_ROUTE_TABLES
-from core.function_rows_custom_evidence import (
+from autograd.function_rows_custom_evidence import (
     fn_custom_evidence_route_serves, fn_custom_evidence_route, FN_CUSTOM_EVIDENCE_ROUTE_TABLES,
 )
 from core.function_rows_misc_b import fn_misc_b_route_serves, fn_misc_b_route, FN_MISC_B_ROUTE_TABLES
