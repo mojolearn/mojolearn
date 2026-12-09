@@ -532,7 +532,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 183968276859083984
+const schemaHash int64 = 814354938537831618
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -72366,6 +72366,23 @@ func LeavePOutSplitGroups(v Value) CallOption {
 	return Keyword("groups", v)
 }
 
+var leavePOutSplitWindowMethod = &methodInfo{name: "split_window", op: opTransform, fitOutput: 0, query: 1, takesY: false, noX: false, result: true}
+
+// SplitWindow returns the Python method split_window on X: its outputs by name (train, train_ends, test, test_ends), each read once from the core's RESULT. Its keyword options: LeavePOutSplitWindowStart, LeavePOutSplitWindowCount. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *LeavePOut) SplitWindow(x Array, opts ...CallOption) (Outputs, error) {
+	return e.base().callResult(leavePOutSplitWindowMethod, x, nil, opts)
+}
+
+// LeavePOutSplitWindowStart sets start: The position of the window's first split in split's order. Required.
+func LeavePOutSplitWindowStart(v int64) CallOption {
+	return Keyword("start", Int(v))
+}
+
+// LeavePOutSplitWindowCount sets count: The most splits the window holds (cut at the last split). Required.
+func LeavePOutSplitWindowCount(v int64) CallOption {
+	return Keyword("count", Int(v))
+}
+
 var leavePOutGetNSplitsMethod = &methodInfo{name: "get_n_splits", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: true}
 
 // GetNSplits returns the Python method get_n_splits on X and y: its outputs by name (n_splits), each read once from the core's RESULT. y holds the targets (one column per target where the estimator takes several). Its keyword options: LeavePOutGetNSplitsGroups. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -72378,7 +72395,7 @@ func LeavePOutGetNSplitsGroups(v Value) CallOption {
 	return Keyword("groups", v)
 }
 
-var leavePOutInfo = &estimatorInfo{name: "LeavePOut", fit: nil, methods: []*methodInfo{leavePOutSplitMethod, leavePOutGetNSplitsMethod}, attributes: []string{}}
+var leavePOutInfo = &estimatorInfo{name: "LeavePOut", fit: nil, methods: []*methodInfo{leavePOutSplitMethod, leavePOutSplitWindowMethod, leavePOutGetNSplitsMethod}, attributes: []string{}}
 
 // LeaveOneGroupOut is Leave-one-group-out cross-validator.
 //
@@ -86061,14 +86078,9 @@ func RidgeCVScoringNone() Option {
 	return With("scoring", None())
 }
 
-// RidgeCVCv sets cv: None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-func RidgeCVCv(v int64) Option {
-	return With("cv", Int(v))
-}
-
-// RidgeCVCvNone sets cv to None.
-func RidgeCVCvNone() Option {
-	return With("cv", None())
+// RidgeCVCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
+func RidgeCVCv(v Value) Option {
+	return With("cv", v)
 }
 
 // RidgeCVGcvMode sets gcv_mode: Accepted for scikit-learn compatibility; ignored. Default: None.
@@ -86250,14 +86262,9 @@ func LassoCVCopyX(v bool) Option {
 	return With("copy_X", Bool(v))
 }
 
-// LassoCVCv sets cv: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-func LassoCVCv(v int64) Option {
-	return With("cv", Int(v))
-}
-
-// LassoCVCvNone sets cv to None.
-func LassoCVCvNone() Option {
-	return With("cv", None())
+// LassoCVCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
+func LassoCVCv(v Value) Option {
+	return With("cv", v)
 }
 
 // LassoCVVerbose sets verbose (bool|int: give a Value, such as Int, Float, Str, Dict or None): Accepted for scikit-learn compatibility; ignored. Default: False.
@@ -86459,14 +86466,9 @@ func ElasticNetCVTol(v float64) Option {
 	return With("tol", Float(v))
 }
 
-// ElasticNetCVCv sets cv: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-func ElasticNetCVCv(v int64) Option {
-	return With("cv", Int(v))
-}
-
-// ElasticNetCVCvNone sets cv to None.
-func ElasticNetCVCvNone() Option {
-	return With("cv", None())
+// ElasticNetCVCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
+func ElasticNetCVCv(v Value) Option {
+	return With("cv", v)
 }
 
 // ElasticNetCVCopyX sets copy_X: Accepted for scikit-learn compatibility; X is never modified. Default: True.
@@ -86648,14 +86650,9 @@ func LogisticRegressionCVFitIntercept(v bool) Option {
 	return With("fit_intercept", Bool(v))
 }
 
-// LogisticRegressionCVCv sets cv: None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
-func LogisticRegressionCVCv(v int64) Option {
-	return With("cv", Int(v))
-}
-
-// LogisticRegressionCVCvNone sets cv to None.
-func LogisticRegressionCVCvNone() Option {
-	return With("cv", None())
+// LogisticRegressionCVCv sets cv (int|estimator|None: give a Value, such as Int, Float, Str, Dict or None): None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. Default: None.
+func LogisticRegressionCVCv(v Value) Option {
+	return With("cv", v)
 }
 
 // LogisticRegressionCVDual sets dual: Only False (the primal problem) is supported. Default: False.

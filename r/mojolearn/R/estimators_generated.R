@@ -739,7 +739,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "183968276859083984"
+.ml_schema_hash <- "814354938537831618"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, fold_pairs = 17L)
@@ -2689,7 +2689,7 @@
     model_file = FALSE),
   LeavePOut = list(r_class = "mojolearn_leave_p_out", role = "splitter", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SPLIT",
     values = c(p = "int", device = "str|None"),
-    methods = list(split = list(output = "result", shape = NULL, params = c(groups = "array|list|str|None"), call = "result", outputs = c("train", "train_ends", "test", "test_ends")), get_n_splits = list(output = "result", shape = NULL, params = c(groups = "array|list|str|None"), call = "result")),
+    methods = list(split = list(output = "result", shape = NULL, params = c(groups = "array|list|str|None"), call = "result", outputs = c("train", "train_ends", "test", "test_ends")), split_window = list(output = "result", shape = NULL, params = c(start = "int", count = "int"), query = 1L, call = "result", outputs = c("train", "train_ends", "test", "test_ends")), get_n_splits = list(output = "result", shape = NULL, params = c(groups = "array|list|str|None"), call = "result")),
     attributes = c(),
     positions = c("train", "test"),
     model_file = FALSE),
@@ -3084,24 +3084,28 @@
     attributes = c("coef_", "intercept_", "classes_", "n_features_in_"),
     model_file = FALSE),
   RidgeCV = list(r_class = "mojolearn_ridge_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
-    values = c(alphas = "list|float|int", fit_intercept = "bool", scoring = "str|None", cv = "int|None", gcv_mode = "str|None", store_cv_results = "bool", alpha_per_target = "bool", numeric_mode = "str|None", device = "str|None"),
+    values = c(alphas = "list|float|int", fit_intercept = "bool", scoring = "str|None", cv = "int|estimator|None", gcv_mode = "str|None", store_cv_results = "bool", alpha_per_target = "bool", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "alpha_", "best_score_", "n_features_in_", "cv_results_"),
+    readings = c(cv = "cv"),
     model_file = FALSE),
   LassoCV = list(r_class = "mojolearn_lasso_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
-    values = c(eps = "float", n_alphas = "int|str", alphas = "int|array|None", fit_intercept = "bool", precompute = "bool|str", max_iter = "int", tol = "float", copy_X = "bool", cv = "int|None", verbose = "bool|int", n_jobs = "int|None", positive = "bool", random_state = "int|None", selection = "str", numeric_mode = "str|None", device = "str|None"),
+    values = c(eps = "float", n_alphas = "int|str", alphas = "int|array|None", fit_intercept = "bool", precompute = "bool|str", max_iter = "int", tol = "float", copy_X = "bool", cv = "int|estimator|None", verbose = "bool|int", n_jobs = "int|None", positive = "bool", random_state = "int|None", selection = "str", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "alpha_", "n_iter_", "n_features_in_", "alphas_", "mse_path_"),
+    readings = c(cv = "cv"),
     model_file = FALSE),
   ElasticNetCV = list(r_class = "mojolearn_elastic_net_cv", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
-    values = c(l1_ratio = "float|array", eps = "float", n_alphas = "int|str", alphas = "int|array|None", fit_intercept = "bool", precompute = "bool|str", max_iter = "int", tol = "float", cv = "int|None", copy_X = "bool", verbose = "bool|int", n_jobs = "int|None", positive = "bool", random_state = "int|None", selection = "str", numeric_mode = "str|None", device = "str|None"),
+    values = c(l1_ratio = "float|array", eps = "float", n_alphas = "int|str", alphas = "int|array|None", fit_intercept = "bool", precompute = "bool|str", max_iter = "int", tol = "float", cv = "int|estimator|None", copy_X = "bool", verbose = "bool|int", n_jobs = "int|None", positive = "bool", random_state = "int|None", selection = "str", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), predict = list(output = "rows", shape = "[n]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "alpha_", "l1_ratio_", "n_iter_", "n_features_in_", "alphas_", "mse_path_"),
+    readings = c(cv = "cv"),
     model_file = FALSE),
   LogisticRegressionCV = list(r_class = "mojolearn_logistic_regression_cv", role = "classifier", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
-    values = c(Cs = "int|array", fit_intercept = "bool", cv = "int|None", dual = "bool", penalty = "str", scoring = "str|None", solver = "str", tol = "float", max_iter = "int", class_weight = "dict|str|None", n_jobs = "int|None", verbose = "int", refit = "bool", intercept_scaling = "float", random_state = "int|None", l1_ratios = "array|None", numeric_mode = "str|None", device = "str|None"),
+    values = c(Cs = "int|array", fit_intercept = "bool", cv = "int|estimator|None", dual = "bool", penalty = "str", scoring = "str|None", solver = "str", tol = "float", max_iter = "int", class_weight = "dict|str|None", n_jobs = "int|None", verbose = "int", refit = "bool", intercept_scaling = "float", random_state = "int|None", l1_ratios = "array|None", numeric_mode = "str|None", device = "str|None"),
     methods = list(fit = list(output = "self", shape = NULL), decision_function = list(output = "rows", shape = "[n,t]"), predict = list(output = "rows", shape = "[n]"), predict_proba = list(output = "rows", shape = "[n,c]"), score = list(output = "scalar", shape = NULL)),
     attributes = c("coef_", "intercept_", "C_", "n_iter_", "classes_", "n_features_in_", "scores_", "Cs_"),
+    readings = c(cv = "cv"),
     model_file = FALSE,
     answers = list("Cs_" = list(form = "container", container = "list", item_types = list("float"), rows = FALSE))),
   IsotonicRegression = list(r_class = "mojolearn_isotonic_regression", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "XLINEAR",
@@ -12638,6 +12642,11 @@ pseudotime.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pseudot
 get_n_splits <- function(model, ...) UseMethod("get_n_splits")
 
 get_n_splits.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_n_splits", ...)
+
+#' split_window of a model (the Python method `split_window`)
+split_window <- function(model, ...) UseMethod("split_window")
+
+split_window.mojolearn_model <- function(model, ...) .ml_apply_any(model, "split_window", ...)
 
 #' smooth_model of a model (the Python method `smooth`) Its core name is `smooth`.
 smooth_model <- function(model, ...) UseMethod("smooth_model")

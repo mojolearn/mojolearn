@@ -2797,12 +2797,12 @@ def fit (m : RadiusNeighborsClassifier) (X : NDArray) (y : NDArray) (kwargs : Kw
   let _ ← Runtime.call m.model 687 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
-def predict (m : RadiusNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 688 "predict" (Option.some X) Option.none Option.none kwargs
+def predict (m : RadiusNeighborsClassifier) (X : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 688 "predict" X Option.none Option.none kwargs
 
 /-- The probability of each class (columns in the order of `classes_`) for each row of `X`. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) the answer is a list of one array per output, output j's having `n_classes_per_output_[j]` columns; otherwise one array. -/
-def predictProba (m : RadiusNeighborsClassifier) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.split m.model (← Runtime.call m.model 689 "predict_proba" (Option.some X) Option.none Option.none kwargs) "n_classes_per_output_"
+def predictProba (m : RadiusNeighborsClassifier) (X : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.split m.model (← Runtime.call m.model 689 "predict_proba" X Option.none Option.none kwargs) "n_classes_per_output_"
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RadiusNeighborsClassifier) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
@@ -2924,8 +2924,8 @@ def fit (m : RadiusNeighborsRegressor) (X : NDArray) (y : NDArray) (kwargs : Kwa
   let _ ← Runtime.call m.model 693 "fit" (Option.some X) (Option.some y) Option.none kwargs
 
 /-- The predictions of the fitted model for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0. -/
-def predict (m : RadiusNeighborsRegressor) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 694 "predict" (Option.some X) Option.none Option.none kwargs
+def predict (m : RadiusNeighborsRegressor) (X : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 694 "predict" X Option.none Option.none kwargs
 
 /-- The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere. -/
 def score (m : RadiusNeighborsRegressor) (X : NDArray) (y : NDArray) (sampleWeight : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=

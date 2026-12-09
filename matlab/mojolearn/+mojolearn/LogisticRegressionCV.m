@@ -8,7 +8,7 @@ classdef LogisticRegressionCV < mojolearn.Model
 %   Parameters (name-value; [] is Python's None):
 %     Cs: An int m: m values of C log-spaced in [1e-4, 1e4]; or the values themselves (int|array, default 10).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
-%     cv: None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs (int|None, default null).
+%     cv: None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs (int|estimator|None, default null).
 %     dual: Only False (the primal problem) is supported (bool, default false).
 %     penalty: Only 'l2' is supported (str, default "l2").
 %     scoring: Only None (accuracy) is supported (str|None, default null).

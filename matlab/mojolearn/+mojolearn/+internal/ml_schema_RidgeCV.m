@@ -10,8 +10,8 @@ s.construct_input = '';
 s.model_file = false;
 s.param_names = {'alphas', 'fit_intercept', 'scoring', 'cv', 'gcv_mode', 'store_cv_results', 'alpha_per_target', 'numeric_mode', ...
     'device'};
-s.param_types = {'list|float|int', 'bool', 'str|None', 'int|None', 'str|None', 'bool', 'bool', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', ''};
+s.param_types = {'list|float|int', 'bool', 'str|None', 'int|estimator|None', 'str|None', 'bool', 'bool', 'str|None', 'str|None'};
+s.readings = {'', '', '', 'cv', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'alpha_', 'best_score_', 'n_features_in_', 'cv_results_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);

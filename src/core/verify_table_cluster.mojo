@@ -23,7 +23,7 @@ from core.split_verify import verify_ask_at
 from core.split_verify import verify_serve, verify_serve_refused
 
 #: the lanes of this table (the front's index numbers them 0 .. count - 1 here)
-comptime VERIFY_CLUSTER_LANE_COUNT = 247
+comptime VERIFY_CLUSTER_LANE_COUNT = 251
 
 
 def _f64(values: List[Float64]) -> List[Float64]:
@@ -3945,6 +3945,56 @@ def _lane_246() raises -> VerifyLane:
     return lane^
 
 
+def _lane_247() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.doors.dbscan-predict-unavailable"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("DBSCAN")
+    lane.call_method = String("predict")
+    lane.call_input = 1
+    lane.expect_refusal = String("AttributeError: This 'DBSCAN' has no attribute 'predict'")
+    return lane^
+
+
+def _lane_248() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.doors.radius-classifier-predict-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RadiusNeighborsClassifier")
+    lane.keys.append(String("radius"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1000000.0, String("")))
+    lane.call_method = String("predict")
+    lane.call_input = 0
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_249() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.doors.radius-classifier-proba-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RadiusNeighborsClassifier")
+    lane.keys.append(String("radius"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1000000.0, String("")))
+    lane.call_method = String("predict_proba")
+    lane.call_input = 0
+    lane.roundtrip = True
+    return lane^
+
+
+def _lane_250() raises -> VerifyLane:
+    var lane = VerifyLane(String("identity.doors.radius-regressor-predict-self"), VERIFY_KIND_ESTIMATOR, String(""), False)
+    lane.fixture = 0
+    lane.fit_form = 0
+    lane.estimator = String("RadiusNeighborsRegressor")
+    lane.keys.append(String("radius"))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1000000.0, String("")))
+    lane.call_method = String("predict")
+    lane.call_input = 0
+    lane.roundtrip = True
+    return lane^
+
+
 def _lanes_0(at: Int) raises -> VerifyLane:
     if at == 0:
         return _lane_0()
@@ -4452,6 +4502,14 @@ def _lanes_3(at: Int) raises -> VerifyLane:
         return _lane_245()
     if at == 246:
         return _lane_246()
+    if at == 247:
+        return _lane_247()
+    if at == 248:
+        return _lane_248()
+    if at == 249:
+        return _lane_249()
+    if at == 250:
+        return _lane_250()
     raise Error("RuntimeError: mojolearn core verify: no lane " + String(at) + " in the cluster table")
 
 
@@ -4463,9 +4521,9 @@ def verify_cluster_lane(at: Int) raises -> VerifyLane:
         return _lanes_1(at)
     if at >= 0 and at < 192:
         return _lanes_2(at)
-    if at >= 0 and at < 247:
+    if at >= 0 and at < 251:
         return _lanes_3(at)
-    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 247 lanes of the cluster table")
+    raise Error("ValueError: mojolearn core verify: lane " + String(at) + " is not one of the 251 lanes of the cluster table")
 
 
 def verify_cluster_answer(aa: Int, na: Int) raises:

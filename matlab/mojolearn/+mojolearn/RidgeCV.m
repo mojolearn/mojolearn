@@ -9,7 +9,7 @@ classdef RidgeCV < mojolearn.Model
 %     alphas: The candidate penalty strengths, each > 0 (list|float|int, default [0.1, 1.0, 10.0]).
 %     fit_intercept: Whether to fit an intercept (bool, default true).
 %     scoring: Only None (the R^2 of the held-out rows) is supported (str|None, default null).
-%     cv: None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs (int|None, default null).
+%     cv: None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs (int|estimator|None, default null).
 %     gcv_mode: Accepted for scikit-learn compatibility; ignored (str|None, default null).
 %     store_cv_results: Keep the leave-one-out errors of each alpha (cv=None only) (bool, default false).
 %     alpha_per_target: Only False is supported (bool, default false).

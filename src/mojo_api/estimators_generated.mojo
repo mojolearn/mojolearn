@@ -924,7 +924,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 183968276859083984
+comptime MOJO_API_SCHEMA_HASH = 814354938537831618
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -49870,6 +49870,18 @@ struct LeavePOut(Movable):
     def __init__(out self, *, var wrapped: Member):
         """This estimator over a state the core made and named LeavePOut (`load`, `clone`)."""
         self.member = wrapped^
+
+    def split_window(mut self, x: List[Float32], rows: Int, cols: Int, *, start: Optional[Int] = None, count: Optional[Int] = None) raises -> NamedOutputs:
+        """`split_window` (the Python method split_window) through the core's call_named: its RESULT's fields by name."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        if start:
+            keys.append(String("start"))
+            values.append(named_int(start.value()))
+        if count:
+            keys.append(String("count"))
+            values.append(named_int(count.value()))
+        return self.member.call_named(MEMBER_OP_TRANSFORM, 1, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), keys, values, MemberMatrix(), MemberMatrix())
 
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted LeavePOut of the same parameters."""

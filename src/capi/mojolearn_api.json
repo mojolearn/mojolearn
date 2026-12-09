@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 183968276859083984,
+  "schema_hash": 814354938537831618,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -15986,7 +15986,8 @@
           },
           "positional": [
             "X"
-          ]
+          ],
+          "conditional": true
         }
       ],
       "attributes": [
@@ -61229,7 +61230,7 @@
               "name": "X",
               "dtype": "F32",
               "shape": "[n,d]",
-              "optional": false,
+              "optional": true,
               "class_codes": false,
               "labels": false
             }
@@ -61253,7 +61254,7 @@
               "name": "X",
               "dtype": "F32",
               "shape": "[n,d]",
-              "optional": false,
+              "optional": true,
               "class_codes": false,
               "labels": false
             }
@@ -61731,7 +61732,7 @@
               "name": "X",
               "dtype": "F32",
               "shape": "[n,d]",
-              "optional": false,
+              "optional": true,
               "class_codes": false,
               "labels": false
             }
@@ -146619,6 +146620,11 @@
             "y",
             "groups"
           ],
+          "iterated": {
+            "window": "split_window",
+            "total": "get_n_splits",
+            "chunk": 4096
+          },
           "python_positional": [
             "groups"
           ],
@@ -146630,6 +146636,84 @@
               "keyword_only": false,
               "stage": "call",
               "doc": "Ignored; accepted for scikit-learn compatibility."
+            }
+          ],
+          "outputs": [
+            {
+              "name": "train",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "positions": true
+            },
+            {
+              "name": "train_ends",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            },
+            {
+              "name": "test",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values",
+              "positions": true
+            },
+            {
+              "name": "test_ends",
+              "kind": "data",
+              "dtype": "I64",
+              "shape": null,
+              "role": "values"
+            }
+          ]
+        },
+        {
+          "name": "split_window",
+          "op": "TRANSFORM",
+          "fit_output": null,
+          "inputs": [
+            {
+              "name": "X",
+              "dtype": "F32",
+              "shape": "[n,d]",
+              "optional": false,
+              "class_codes": false,
+              "labels": false
+            }
+          ],
+          "output": {
+            "form": "result",
+            "dtype": "I64",
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "X"
+          ],
+          "doc": "The splits from position start, at most count of them, in split's order (each test the next combination of p rows, lexicographic; its train every other row). split iterates these windows.",
+          "query": 1,
+          "params": [
+            {
+              "name": "start",
+              "value": "int",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The position of the window's first split in split's order.",
+              "required": true
+            },
+            {
+              "name": "count",
+              "value": "int",
+              "default": null,
+              "keyword_only": true,
+              "stage": "call",
+              "doc": "The most splits the window holds (cut at the last split).",
+              "required": true
             }
           ],
           "outputs": [
@@ -169290,11 +169374,12 @@
         },
         {
           "name": "cv",
-          "value": "int|None",
+          "value": "int|estimator|None",
           "default": null,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs."
+          "doc": "None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs.",
+          "reading": "cv"
         },
         {
           "name": "gcv_mode",
@@ -169583,11 +169668,12 @@
         },
         {
           "name": "cv",
-          "value": "int|None",
+          "value": "int|estimator|None",
           "default": null,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs."
+          "doc": "None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs.",
+          "reading": "cv"
         },
         {
           "name": "verbose",
@@ -169903,11 +169989,12 @@
         },
         {
           "name": "cv",
-          "value": "int|None",
+          "value": "int|estimator|None",
           "default": null,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs."
+          "doc": "None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs.",
+          "reading": "cv"
         },
         {
           "name": "copy_X",
@@ -170196,11 +170283,12 @@
         },
         {
           "name": "cv",
-          "value": "int|None",
+          "value": "int|estimator|None",
           "default": null,
           "keyword_only": true,
           "stage": "fit_xy",
-          "doc": "None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs."
+          "doc": "None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs.",
+          "reading": "cv"
         },
         {
           "name": "dual",

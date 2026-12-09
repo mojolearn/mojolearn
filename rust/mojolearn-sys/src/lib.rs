@@ -994,7 +994,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 183968276859083984;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 814354938537831618;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -1047,6 +1047,8 @@ pub const MOJOLEARN_NOTICE_SAMPLER_SPACE: i64 = 22;
 pub const MOJOLEARN_NOTICE_RADIUS_NAN: i64 = 23;
 /// `#define MOJOLEARN_NOTICE_NUMERIC_SPEED` of the header.
 pub const MOJOLEARN_NOTICE_NUMERIC_SPEED: i64 = 24;
+/// `#define MOJOLEARN_NOTICE_RADIUS_OUTLIER` of the header.
+pub const MOJOLEARN_NOTICE_RADIUS_OUTLIER: i64 = 25;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_USER` of the header.
 pub const MOJOLEARN_NOTICE_CATEGORY_USER: i64 = 1;
 /// `#define MOJOLEARN_NOTICE_CATEGORY_RUNTIME` of the header.
@@ -6568,7 +6570,7 @@ extern "C" {
     pub fn mojolearn_member_used(family: i64, state: i64, device: *mut i64, vendor: *mut i64, mode: *mut i64) -> i64;
     /// FIT: x is rows x cols of x_dtype; y is y_rows x y_cols of y_dtype (NULL / 0 rows: none, for a
     /// transformer or a clusterer); weights is weights_len sample weights of weights_dtype (MOJOLEARN_DTYPE_F32 or
-    /// _F64, cast once by the core; NULL / 0: none); classes is a classifier's class count (y holds int32 codes
+    /// _F64, cast once by the core; NULL: none; non-NULL with 0: given empty, refused); classes is a classifier's class count (y holds int32 codes
     /// 0 .. classes-1), MOJOLEARN_CLASSES_LABELS (y holds the caller's numeric labels: the core encodes them, ABI 6), 0
     /// otherwise; flags (ABI 8: the caller's fields only; the core sets a fit's own flags; any other bit is refused in
     /// words): 0 for FIT, or MOJOLEARN_OP_PARTIAL_FIT (partial_fit: one more batch over the state, after the same
@@ -6592,8 +6594,8 @@ extern "C" {
     /// IMPORT have their own functions and are refused here; PARTIAL_FIT is mojolearn_member_fit's flags
     /// MOJOLEARN_OP_PARTIAL_FIT). x as for fit; y only for SCORE (else NULL /
     /// 0; the labels themselves for a classifier fitted on numeric labels: a label the fit did not see is a miss);
-    /// weights (ABI 8) SCORE's sample_weight, weights_len of weights_dtype (MOJOLEARN_DTYPE_F32 or _F64, cast once; NULL /
-    /// 0: none; refused for every other op);
+    /// weights (ABI 8) SCORE's sample_weight, weights_len of weights_dtype (MOJOLEARN_DTYPE_F32 or _F64, cast once; NULL:
+    /// none; non-NULL with 0: given empty, refused; refused for every other op);
     /// dst is dst_rows x dst_cols of dst_dtype (its dtype and layout as the caller wants them: "DTYPES"; a classifier
     /// fitted on numeric labels predicts the labels), written by the call (NULL / 0 for SCORE); *value receives SCORE's
     /// value (value may be NULL for every other op). flags (ABI 8): bits 0-15 the method's QUERY field: its *query from

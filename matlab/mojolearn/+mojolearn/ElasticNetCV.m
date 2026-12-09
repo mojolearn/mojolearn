@@ -14,7 +14,7 @@ classdef ElasticNetCV < mojolearn.Model
 %     precompute: Accepted for scikit-learn compatibility; ignored (bool|str, default "auto").
 %     max_iter: Maximum number of coordinate-descent epochs per alpha (int, default 1000).
 %     tol: The stopping tolerance (float, default 0.0001).
-%     cv: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs (int|None, default null).
+%     cv: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs (int|estimator|None, default null).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool|int, default 0).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).

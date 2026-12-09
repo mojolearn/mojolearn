@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 183968276859083984,
+  "schema_hash": 814354938537831618,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -242505,6 +242505,784 @@
           }
         ],
         "expect_refusal": "uploaded array shape does not match the device tensor"
+      }
+    },
+    {
+      "name": "identity.doors.dbscan-predict-unavailable",
+      "verify": {
+        "estimator": "DBSCAN",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "x",
+          "keywords": []
+        },
+        "batch": false,
+        "expect_refusal": "AttributeError: This 'DBSCAN' has no attribute 'predict'"
+      }
+    },
+    {
+      "name": "identity.doors.pls-one-feature-refused",
+      "verify": {
+        "estimator": "PLSRegression",
+        "fixture": "one_feature",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "expect_refusal": "ValueError: PLSRegression cannot be fit on n_features=1: n_components == 2"
+      }
+    },
+    {
+      "name": "identity.doors.radius-classifier-predict-self",
+      "verify": {
+        "estimator": "RadiusNeighborsClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "radius",
+            "kind": "float",
+            "value": 1000000.0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "none",
+          "keywords": []
+        },
+        "batch": false
+      }
+    },
+    {
+      "name": "identity.doors.radius-classifier-proba-self",
+      "verify": {
+        "estimator": "RadiusNeighborsClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "radius",
+            "kind": "float",
+            "value": 1000000.0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "none",
+          "keywords": []
+        },
+        "batch": false
+      }
+    },
+    {
+      "name": "identity.doors.ridgecv-splitter",
+      "verify": {
+        "estimator": "RidgeCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "cv",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "ShuffleSplit",
+            "construct": [
+              {
+                "param": "n_splits",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "test_size",
+                "kind": "float",
+                "value": 0.25
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 0
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.doors.lassocv-splitter",
+      "verify": {
+        "estimator": "LassoCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "alphas",
+            "kind": "int",
+            "value": 8
+          },
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "cv",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "KFold",
+            "construct": [
+              {
+                "param": "n_splits",
+                "kind": "int",
+                "value": 3
+              },
+              {
+                "param": "shuffle",
+                "kind": "bool",
+                "value": true
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 1
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.doors.logisticcv-splitter",
+      "verify": {
+        "estimator": "LogisticRegressionCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "Cs",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "cv",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "StratifiedKFold",
+            "construct": [
+              {
+                "param": "n_splits",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.doors.ridgecv-int-weighted",
+      "verify": {
+        "estimator": "RidgeCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null,
+        "sample_weight": [
+          1.0,
+          2.0,
+          1.0,
+          2.0,
+          1.0,
+          2.0,
+          1.0,
+          2.0,
+          1.0,
+          2.0,
+          1.0,
+          2.0
+        ]
+      }
+    },
+    {
+      "name": "identity.doors.scorer-pos-label",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "class_y",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "scoring",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "LogisticRegression",
+            "construct": [],
+            "refs": []
+          },
+          {
+            "estimator": "make_scorer",
+            "construct": [
+              {
+                "param": "score_func",
+                "kind": "str",
+                "value": "f1_score"
+              },
+              {
+                "param": "pos_label",
+                "kind": "int",
+                "value": 0
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "C",
+            "values": [
+              {
+                "param": "C",
+                "kind": "float",
+                "value": 0.5
+              },
+              {
+                "param": "C",
+                "kind": "float",
+                "value": 2.0
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.doors.scorer-refused-per-score",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "positive_y",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "cv",
+            "kind": "int",
+            "value": 3
+          },
+          {
+            "param": "error_score",
+            "kind": "float",
+            "value": 0.0
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "scoring",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "Ridge",
+            "construct": [],
+            "refs": []
+          },
+          {
+            "estimator": "make_scorer",
+            "construct": [
+              {
+                "param": "score_func",
+                "kind": "str",
+                "value": "r2_score"
+              },
+              {
+                "param": "multioutput",
+                "kind": "str",
+                "value": "bogus"
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "alpha",
+            "values": [
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 0.5
+              },
+              {
+                "param": "alpha",
+                "kind": "float",
+                "value": 2.0
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.doors.radius-regressor-predict-self",
+      "verify": {
+        "estimator": "RadiusNeighborsRegressor",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "radius",
+            "kind": "float",
+            "value": 1000000.0
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict",
+          "input": "none",
+          "keywords": []
+        },
+        "batch": false
+      }
+    },
+    {
+      "name": "identity.doors.meta-nested-search-fit-option",
+      "verify": {
+        "estimator": "GridSearchCV",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          },
+          {
+            "param": "cv",
+            "list": false,
+            "makes": [
+              1
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "str",
+                "value": "balanced"
+              },
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 0
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "KFold",
+            "construct": [
+              {
+                "param": "n_splits",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [
+          {
+            "dict": 0,
+            "key": "max_depth",
+            "values": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 1
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ]
+          }
+        ],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.doors.meta-nested-stacking-fit-option",
+      "verify": {
+        "estimator": "StackingClassifier",
+        "fixture": "shared",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [],
+        "refs": [
+          {
+            "param": "estimators",
+            "list": true,
+            "makes": [
+              0,
+              1
+            ],
+            "names": [
+              "rf",
+              "dt"
+            ]
+          },
+          {
+            "param": "final_estimator",
+            "list": false,
+            "makes": [
+              2
+            ],
+            "names": []
+          },
+          {
+            "param": "cv",
+            "list": false,
+            "makes": [
+              3
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "str",
+                "value": "balanced"
+              },
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 0
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "DecisionTreeClassifier",
+            "construct": [
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              }
+            ],
+            "refs": []
+          },
+          {
+            "estimator": "KFold",
+            "construct": [
+              {
+                "param": "n_splits",
+                "kind": "int",
+                "value": 3
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "predict_proba",
+          "input": "x",
+          "keywords": []
+        }
+      }
+    },
+    {
+      "name": "identity.doors.meta-nested-rfe-fit-option",
+      "verify": {
+        "estimator": "RFE",
+        "fixture": "square",
+        "fit_method": "fit",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "n_features_to_select",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [
+          {
+            "param": "estimator",
+            "list": false,
+            "makes": [
+              0
+            ],
+            "names": []
+          }
+        ],
+        "makes": [
+          {
+            "estimator": "RandomForestClassifier",
+            "construct": [
+              {
+                "param": "class_weight",
+                "kind": "str",
+                "value": "balanced"
+              },
+              {
+                "param": "n_estimators",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "max_depth",
+                "kind": "int",
+                "value": 2
+              },
+              {
+                "param": "random_state",
+                "kind": "int",
+                "value": 0
+              }
+            ],
+            "refs": []
+          }
+        ],
+        "grid": [],
+        "fit_keywords": [],
+        "call": null
+      }
+    },
+    {
+      "name": "identity.doors.leavepout-split-window",
+      "verify": {
+        "estimator": "LeavePOut",
+        "fixture": "shared",
+        "fit_method": "",
+        "fit_form": "xy",
+        "before_fit": false,
+        "gpu_only": false,
+        "construct": [
+          {
+            "param": "p",
+            "kind": "int",
+            "value": 2
+          }
+        ],
+        "refs": [],
+        "makes": [],
+        "grid": [],
+        "fit_keywords": [],
+        "call": {
+          "method": "split_window",
+          "input": "x",
+          "keywords": [
+            {
+              "param": "start",
+              "kind": "int",
+              "value": 60
+            },
+            {
+              "param": "count",
+              "kind": "int",
+              "value": 10
+            }
+          ]
+        },
+        "batch": false
       }
     },
     {

@@ -10,9 +10,9 @@ s.construct_input = '';
 s.model_file = false;
 s.param_names = {'eps', 'n_alphas', 'alphas', 'fit_intercept', 'precompute', 'max_iter', 'tol', 'copy_X', 'cv', 'verbose', ...
     'n_jobs', 'positive', 'random_state', 'selection', 'numeric_mode', 'device'};
-s.param_types = {'float', 'int|str', 'int|array|None', 'bool', 'bool|str', 'int', 'float', 'bool', 'int|None', 'bool|int', ...
-    'int|None', 'bool', 'int|None', 'str', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+s.param_types = {'float', 'int|str', 'int|array|None', 'bool', 'bool|str', 'int', 'float', 'bool', 'int|estimator|None', ...
+    'bool|int', 'int|None', 'bool', 'int|None', 'str', 'str|None', 'str|None'};
+s.readings = {'', '', '', '', '', '', '', '', 'cv', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'alpha_', 'n_iter_', 'n_features_in_', 'alphas_', 'mse_path_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);

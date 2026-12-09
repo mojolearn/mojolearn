@@ -215,7 +215,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 183968276859083984LL;
+inline constexpr std::int64_t schema_hash = 814354938537831618LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -20438,14 +20438,14 @@ public:
     /// predict(X): I32 [n] rows, role class_codes (a model fitted on text labels answers the class index into classes_text(): predict_text gives the texts), sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = double>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, out, keywords);
     }
     /// predict_text(X): the labels of a model fitted on TEXT labels, as those texts (the class index the core answers, mapped through classes_text()); a model fitted on numeric labels is refused (its predict answers the labels themselves).
     std::vector<std::string> predict_text(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
+        return call_labels(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLASS_CODES, 2}, X, keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -20453,19 +20453,19 @@ public:
     /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs()`, which answers one array per output.
     template <class T = float>
     Matrix<T> predict_proba(const Input &X, const Keywords &keywords = Keywords()) {
-        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        Matrix<T> answer = call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
         split_refuse("n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
         return answer;
     }
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
         split_refuse("n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs");
     }
     /// predict_proba_outputs(X): One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
     /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
     template <class T = float>
     PerOutput<T> predict_proba_outputs(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
+        return call_split<T>(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, "n_classes_per_output_");
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -20595,10 +20595,10 @@ public:
     /// predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     template <class T = float>
     Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) {
-        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
+        return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords);
     }
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) {
-        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
+        call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords);
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
@@ -38723,6 +38723,13 @@ public:
     }
 
     /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+    /// split_window(X): answers, every output by name, in the outputs' order (Outputs: train I64, train_ends I64, test I64, test_ends I64).
+    /// Keywords (by name): start (int, required): The position of the window's first split in split's order.; count (int, required): The most splits the window holds (cut at the last split)..
+    Outputs split_window(const Input &X, const Keywords &keywords = Keywords()) {
+        return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), Input(), keywords);
+    }
+
+    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
     /// get_n_splits(X, y, groups, groups): answers, every output by name, in the outputs' order (Outputs: n_splits I64).
     /// Keywords (by name): groups (array or list of numbers or str or None, default None): Ignored; accepted for scikit-learn compatibility..
     Outputs get_n_splits(const Input &X = Input(), const Input &y = Input(), const Value &groups = Value(), const Keywords &keywords = Keywords()) {
@@ -46888,7 +46895,7 @@ public:
         std::optional<Value> fit_intercept;
         /// str or None, default None: Only None (the R^2 of the held-out rows) is supported.
         std::optional<Value> scoring;
-        /// int or None, default None: None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs.
+        /// int or estimator or None, default None: None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs.
         std::optional<Value> cv;
         /// str or None, default None: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> gcv_mode;
@@ -47001,7 +47008,7 @@ public:
         std::optional<Value> tol;
         /// bool, default True: Accepted for scikit-learn compatibility; X is never modified.
         std::optional<Value> copy_X;
-        /// int or None, default None: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs.
+        /// int or estimator or None, default None: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs.
         std::optional<Value> cv;
         /// bool or int, default False: Accepted for scikit-learn compatibility; ignored.
         std::optional<Value> verbose;
@@ -47129,7 +47136,7 @@ public:
         std::optional<Value> max_iter;
         /// float, default 0.0001: The stopping tolerance.
         std::optional<Value> tol;
-        /// int or None, default None: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs.
+        /// int or estimator or None, default None: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs.
         std::optional<Value> cv;
         /// bool, default True: Accepted for scikit-learn compatibility; X is never modified.
         std::optional<Value> copy_X;
@@ -47251,7 +47258,7 @@ public:
         std::optional<Value> Cs;
         /// bool, default True: Whether to fit an intercept.
         std::optional<Value> fit_intercept;
-        /// int or None, default None: None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs.
+        /// int or estimator or None, default None: None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs.
         std::optional<Value> cv;
         /// bool, default False: Only False (the primal problem) is supported.
         std::optional<Value> dual;

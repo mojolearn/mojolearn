@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 183968276859083984LL
+#define MOJOLEARN_SCHEMA_HASH 814354938537831618LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -40,6 +40,7 @@
 #define MOJOLEARN_NOTICE_SAMPLER_SPACE 22
 #define MOJOLEARN_NOTICE_RADIUS_NAN 23
 #define MOJOLEARN_NOTICE_NUMERIC_SPEED 24
+#define MOJOLEARN_NOTICE_RADIUS_OUTLIER 25
 #define MOJOLEARN_NOTICE_CATEGORY_USER 1
 #define MOJOLEARN_NOTICE_CATEGORY_RUNTIME 2
 #define MOJOLEARN_NOTICE_CATEGORY_UNDEFINED_METRIC 3
@@ -5836,8 +5837,8 @@
  *   device                     device                 construct default null
  * RadiusNeighborsClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n]) -> self
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
- *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]?) -> I32[n]
+ *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]?) -> F32[n,c]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> F64
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
  *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
@@ -5872,7 +5873,7 @@
  *   device                     device                 construct default null
  * RadiusNeighborsRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n,t]) -> self
- *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n,t]
+ *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]?) -> F32[n,t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n,t], sample_weight:F32[n]?) -> F64
  *   radius_neighbors   MOJOLEARN_OP_PREDICT query 8 (X:F32[n,d]?, *, radius=null, *, return_distance=true, *, sort_results=false) -> (indptr I32, indices I64, distances F32)
  *   radius_neighbors_graph MOJOLEARN_OP_PREDICT query 9 (X:F32[n,d]?, *, radius=null, *, mode="connectivity", *, sort_results=false) -> (indptr I32, indices I32, data F32)
@@ -10706,6 +10707,7 @@
  *   p                          union                  construct default null
  * LeavePOut methods:
  *   split              MOJOLEARN_OP_TRANSFORM (X:F32[n,d]?, y:F32[n,o]?, *, groups=null) -> (train I64, train_ends I64, test I64, test_ends I64)
+ *   split_window       MOJOLEARN_OP_TRANSFORM query 1 (X:F32[n,d], *, start=null, *, count=null) -> (train I64, train_ends I64, test I64, test_ends I64)
  *   get_n_splits       MOJOLEARN_OP_SCORE (X:F32[n,d]?, y:F32[n,o]?, *, groups=null) -> (n_splits I64)
  * LeavePOut attributes:
  */
@@ -12960,7 +12962,7 @@
  *   scoring                    refuse_unless_default  fit       default null
  *   alpha_per_target           refuse_unless_default  fit       default false
  *   alphas                     number_list            fit       default [0.1, 1.0, 10.0]
- *   cv                         number                 fit_xy    default null
+ *   cv                         cv                     fit_xy    default null
  *   store_cv_results           truthy                 fit_xy    default false
  *   fit_intercept              truthy                 fit_xy    default true
  *   gcv_mode                   ignored                fit       default null
@@ -12987,7 +12989,7 @@
 /* LassoCV parameters:
  *   numeric_mode               mode                   fit       default null
  *   selection                  enum                   fit       default "cyclic"
- *   cv                         number                 fit_xy    default null
+ *   cv                         cv                     fit_xy    default null
  *   alphas                     union                  fit_xy    default 100
  *   n_alphas                   union                  fit_xy    default "deprecated"
  *   fit_intercept              truthy                 fit_data  default true
@@ -13025,7 +13027,7 @@
  *   numeric_mode               mode                   fit       default null
  *   selection                  enum                   fit       default "cyclic"
  *   l1_ratio                   union                  fit       default 0.5
- *   cv                         number                 fit_xy    default null
+ *   cv                         cv                     fit_xy    default null
  *   alphas                     union                  fit_xy    default 100
  *   n_alphas                   union                  fit_xy    default "deprecated"
  *   fit_intercept              truthy                 fit_data  default true
@@ -13069,7 +13071,7 @@
  *   refit                      refuse_unless_default  fit       default true
  *   solver                     enum                   fit       default "lbfgs"
  *   Cs                         union                  fit_xy    default 10
- *   cv                         number                 fit_xy    default null
+ *   cv                         cv                     fit_xy    default null
  *   class_weight               union                  fit_data  default null
  *   fit_intercept              truthy                 fit_data  default true
  *   max_iter                   number                 fit_data  default 100

@@ -210,7 +210,7 @@ use crate::runtime::{dict_of, output_reals, output_wholes, rows_of, tuple_of, tu
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 183968276859083984;
+pub const SCHEMA_HASH: i64 = 814354938537831618;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -49192,38 +49192,12 @@ impl RadiusNeighborsClassifier {
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    /// `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]).
-    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Labels> {
-        self.inner.call_labels(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT.get()?, x.into(), None)
+    /// `predict` of the Python class: `X` (optional) -> the class labels, in the form the fit took them ([`Labels`]).
+    pub fn predict<'a>(&self, x: Option<View<'a>>) -> Result<Labels> {
+        self.inner.call_labels(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT.get()?, x.unwrap_or_else(View::none), None)
     }
 
-    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
-    ///
-    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
-    pub fn predict_proba<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        let answer: Matrix<f32> = self.inner.call_rows(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")?;
-        Ok(answer)
-    }
-
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
-    ///
-    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
-    /// allocation.
-    /// When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output.
-    pub fn predict_proba_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None)?;
-        self.inner.split_refuse(c"n_classes_per_output_", "ValueError: RadiusNeighborsClassifier.predict_proba: this fit has several outputs, so the answer is one array per output: call predict_proba_outputs")
-    }
-
-    /// `predict_proba` of the Python class: `X` -> `F32[n,c]`.
-    ///
-    /// One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
-    /// Each part is a (rows, k_j) column-major view into the one buffer the result owns.
-    pub fn predict_proba_outputs<'a>(&self, x: impl Into<View<'a>>) -> Result<PerOutput<f32>> {
-        self.inner.call_split(M_RADIUSNEIGHBORSCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None, c"n_classes_per_output_")
-    }
+    // LEFT: RadiusNeighborsClassifier.predict_proba: RadiusNeighborsClassifier.predict_proba is cut per output (split_by_attribute) but has no Rust per-output form
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     /// `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number.
@@ -49520,17 +49494,9 @@ impl RadiusNeighborsRegressor {
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
-    pub fn predict<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {
-        self.inner.call_rows(M_RADIUSNEIGHBORSREGRESSOR__PREDICT.get()?, x.into(), None)
-    }
-
-    /// `predict` of the Python class: `X` -> `F32[n,t]`.
-    ///
-    /// Written into `dst` (rows of X x the output's columns), in its element type and layout: no
-    /// allocation.
-    pub fn predict_into<'a, T: Element>(&self, x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> Result<()> {
-        self.inner.call_into(M_RADIUSNEIGHBORSREGRESSOR__PREDICT.get()?, x.into(), dst, None)
+    /// `predict` of the Python class: `X` (optional) -> `F32[n,t]`.
+    pub fn predict<'a>(&self, x: Option<View<'a>>) -> Result<Matrix<f32>> {
+        self.inner.call_rows(M_RADIUSNEIGHBORSREGRESSOR__PREDICT.get()?, x.unwrap_or_else(View::none), None)
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -87226,6 +87192,7 @@ impl LeavePOutBuilder {
 }
 
 static M_LEAVEPOUT__SPLIT: MethodCell = MethodCell::new(c"LeavePOut", c"split");
+static M_LEAVEPOUT__SPLIT_WINDOW: MethodCell = MethodCell::new(c"LeavePOut", c"split_window");
 static M_LEAVEPOUT__GET_N_SPLITS: MethodCell = MethodCell::new(c"LeavePOut", c"get_n_splits");
 
 impl LeavePOut {
@@ -87248,6 +87215,23 @@ impl LeavePOut {
     /// - `groups` (array|list|str|None, default `None`): Ignored; accepted for scikit-learn compatibility.
     pub fn split_with<'a>(&self, x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Result<Outputs> {
         self.inner.call_result(M_LEAVEPOUT__SPLIT.get()?, x.unwrap_or_else(View::none), y, Some(options))
+    }
+
+    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// `split_window` of the Python class: `X` -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`).
+    pub fn split_window<'a>(&self, x: impl Into<View<'a>>) -> Result<Outputs> {
+        self.inner.call_result(M_LEAVEPOUT__SPLIT_WINDOW.get()?, x.into(), None, None)
+    }
+
+    /// `split_window` of the Python class: `X` -> its named outputs ([`Outputs`]: `train`, `train_ends`, `test`, `test_ends`).
+    ///
+    /// With [`Options`]: the method's keywords.
+    ///
+    /// Its keywords (through [`Options::keyword`]; the core checks them):
+    /// - `start` (int, default `None`): The position of the window's first split in split's order.
+    /// - `count` (int, default `None`): The most splits the window holds (cut at the last split).
+    pub fn split_window_with<'a>(&self, x: impl Into<View<'a>>, options: &Options<'a>) -> Result<Outputs> {
+        self.inner.call_result(M_LEAVEPOUT__SPLIT_WINDOW.get()?, x.into(), None, Some(options))
     }
 
     /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
@@ -106160,8 +106144,8 @@ impl RidgeCVBuilder {
     }
 
     /// None: efficient leave-one-out; an int: that many folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`.
-    pub fn cv(mut self, value: Option<i64>) -> Self {
-        self.params.put_static(c"cv", match value { Some(v) => Value::Int(v), None => Value::None });
+    pub fn cv(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"cv", value.into());
         self
     }
 
@@ -106438,8 +106422,8 @@ impl LassoCVBuilder {
     }
 
     /// None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`.
-    pub fn cv(mut self, value: Option<i64>) -> Self {
-        self.params.put_static(c"cv", match value { Some(v) => Value::Int(v), None => Value::None });
+    pub fn cv(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"cv", value.into());
         self
     }
 
@@ -106733,8 +106717,8 @@ impl ElasticNetCVBuilder {
     }
 
     /// None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`.
-    pub fn cv(mut self, value: Option<i64>) -> Self {
-        self.params.put_static(c"cv", match value { Some(v) => Value::Int(v), None => Value::None });
+    pub fn cv(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"cv", value.into());
         self
     }
 
@@ -107003,8 +106987,8 @@ impl LogisticRegressionCVBuilder {
     }
 
     /// None: 5 stratified folds; an int: that many; also one of mojolearn's splitters or a list of (train, test) index pairs. Python default: `None`.
-    pub fn cv(mut self, value: Option<i64>) -> Self {
-        self.params.put_static(c"cv", match value { Some(v) => Value::Int(v), None => Value::None });
+    pub fn cv(mut self, value: impl Into<Value>) -> Self {
+        self.params.put_static(c"cv", value.into());
         self
     }
 

@@ -14,7 +14,7 @@ classdef LassoCV < mojolearn.Model
 %     max_iter: Maximum number of coordinate-descent epochs per alpha (int, default 1000).
 %     tol: The stopping tolerance (float, default 0.0001).
 %     copy_X: Accepted for scikit-learn compatibility; X is never modified (bool, default true).
-%     cv: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs (int|None, default null).
+%     cv: None: 5 folds; an int: that many contiguous folds; also one of mojolearn's splitters or a list of (train, test) index pairs (int|estimator|None, default null).
 %     verbose: Accepted for scikit-learn compatibility; ignored (bool|int, default false).
 %     n_jobs: Accepted for scikit-learn compatibility; ignored (int|None, default null).
 %     positive: Restrict the coefficients to be non-negative (bool, default false).

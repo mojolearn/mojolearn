@@ -10,9 +10,9 @@ s.construct_input = '';
 s.model_file = false;
 s.param_names = {'Cs', 'fit_intercept', 'cv', 'dual', 'penalty', 'scoring', 'solver', 'tol', 'max_iter', 'class_weight', ...
     'n_jobs', 'verbose', 'refit', 'intercept_scaling', 'random_state', 'l1_ratios', 'numeric_mode', 'device'};
-s.param_types = {'int|array', 'bool', 'int|None', 'bool', 'str', 'str|None', 'str', 'float', 'int', 'dict|str|None', 'int|None', ...
-    'int', 'bool', 'float', 'int|None', 'array|None', 'str|None', 'str|None'};
-s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
+s.param_types = {'int|array', 'bool', 'int|estimator|None', 'bool', 'str', 'str|None', 'str', 'float', 'int', 'dict|str|None', ...
+    'int|None', 'int', 'bool', 'float', 'int|None', 'array|None', 'str|None', 'str|None'};
+s.readings = {'', '', 'cv', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'coef_', 'intercept_', 'C_', 'n_iter_', 'classes_', 'n_features_in_', 'scores_', 'Cs_'};
 s.lists = cell(1, 0);
 s.states = cell(1, 0);

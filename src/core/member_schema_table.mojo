@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 183968276859083984
+comptime SCHEMA_HASH = 814354938537831618
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -3346,6 +3346,7 @@ comptime SCHEMA_TEXT_DBSCAN_DEVICE_KIND5: StaticString = "TypeError: {estimator}
 comptime SCHEMA_TEXT_DBSCAN_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_DBSCAN_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_DBSCAN_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_DBSCAN_METHOD_PREDICT_UNAVAILABLE: StaticString = "AttributeError: This 'DBSCAN' has no attribute 'predict'"
 comptime SCHEMA_TEXT_LINEARDISCRIMINANTANALYSIS_DEVICE_KIND0: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_LINEARDISCRIMINANTANALYSIS_DEVICE_KIND1: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
 comptime SCHEMA_TEXT_LINEARDISCRIMINANTANALYSIS_DEVICE_KIND2: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
@@ -25840,6 +25841,18 @@ comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_GROUPS_KIND0: StaticString = "TypeError: mo
 comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_GROUPS_KIND1: StaticString = "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}"
 comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_GROUPS_KIND2: StaticString = "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}"
 comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_GROUPS_KIND7: StaticString = "TypeError: {estimator}: groups takes array or list or str or None, not a dict"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND1: StaticString = "TypeError: start must be an integer"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND3: StaticString = "TypeError: start must be an integer"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND4: StaticString = "TypeError: start must be an integer"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND5: StaticString = "TypeError: start must be an integer"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND6: StaticString = "TypeError: {estimator}: start takes int, not an array"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND7: StaticString = "TypeError: {estimator}: start takes int, not a dict"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND1: StaticString = "TypeError: count must be an integer"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND3: StaticString = "TypeError: count must be an integer"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND4: StaticString = "TypeError: count must be an integer"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND5: StaticString = "TypeError: count must be an integer"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND6: StaticString = "TypeError: {estimator}: count takes int, not an array"
+comptime SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND7: StaticString = "TypeError: {estimator}: count takes int, not a dict"
 comptime SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND0: StaticString = "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}"
 comptime SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND1: StaticString = "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}"
 comptime SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND2: StaticString = "TypeError: mojolearn core C API: groups is a list or array of group labels, got {repr}"
@@ -30200,8 +30213,8 @@ comptime SCHEMA_TEXT_RIDGECV_CV_KIND1: StaticString = "TypeError: native linear 
 comptime SCHEMA_TEXT_RIDGECV_CV_KIND2: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
 comptime SCHEMA_TEXT_RIDGECV_CV_KIND3: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
 comptime SCHEMA_TEXT_RIDGECV_CV_KIND5: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
-comptime SCHEMA_TEXT_RIDGECV_CV_KIND6: StaticString = "TypeError: {estimator}: cv takes int or None, not an array"
-comptime SCHEMA_TEXT_RIDGECV_CV_KIND7: StaticString = "TypeError: {estimator}: cv takes int or None, not a dict"
+comptime SCHEMA_TEXT_RIDGECV_CV_KIND6: StaticString = "TypeError: {estimator}: cv takes int or estimator or None, not an array"
+comptime SCHEMA_TEXT_RIDGECV_CV_KIND7: StaticString = "TypeError: {estimator}: cv takes int or estimator or None, not a dict"
 comptime SCHEMA_TEXT_RIDGECV_CV_LOW: StaticString = "mojolearn RidgeCV: cv must be in [2, n_samples]"
 comptime SCHEMA_TEXT_RIDGECV_CV_ROWS: StaticString = "mojolearn RidgeCV: cv must be in [2, n_samples]"
 comptime SCHEMA_TEXT_RIDGECV_STORE_CV_RESULTS_KIND5: StaticString = "TypeError: {estimator}: store_cv_results takes bool, not a tuple of numbers; got {repr}"
@@ -30240,8 +30253,8 @@ comptime SCHEMA_TEXT_LASSOCV_CV_KIND1: StaticString = "TypeError: native linear 
 comptime SCHEMA_TEXT_LASSOCV_CV_KIND2: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
 comptime SCHEMA_TEXT_LASSOCV_CV_KIND3: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
 comptime SCHEMA_TEXT_LASSOCV_CV_KIND5: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
-comptime SCHEMA_TEXT_LASSOCV_CV_KIND6: StaticString = "TypeError: {estimator}: cv takes int or None, not an array"
-comptime SCHEMA_TEXT_LASSOCV_CV_KIND7: StaticString = "TypeError: {estimator}: cv takes int or None, not a dict"
+comptime SCHEMA_TEXT_LASSOCV_CV_KIND6: StaticString = "TypeError: {estimator}: cv takes int or estimator or None, not an array"
+comptime SCHEMA_TEXT_LASSOCV_CV_KIND7: StaticString = "TypeError: {estimator}: cv takes int or estimator or None, not a dict"
 comptime SCHEMA_TEXT_LASSOCV_CV_LOW: StaticString = "mojolearn: cv must be None or an int in [2, n_samples]"
 comptime SCHEMA_TEXT_LASSOCV_CV_ROWS: StaticString = "Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}."
 comptime SCHEMA_TEXT_LASSOCV_ALPHAS_KIND1: StaticString = "TypeError: 'float' object is not iterable"
@@ -30319,8 +30332,8 @@ comptime SCHEMA_TEXT_ELASTICNETCV_CV_KIND1: StaticString = "TypeError: native li
 comptime SCHEMA_TEXT_ELASTICNETCV_CV_KIND2: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
 comptime SCHEMA_TEXT_ELASTICNETCV_CV_KIND3: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
 comptime SCHEMA_TEXT_ELASTICNETCV_CV_KIND5: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
-comptime SCHEMA_TEXT_ELASTICNETCV_CV_KIND6: StaticString = "TypeError: {estimator}: cv takes int or None, not an array"
-comptime SCHEMA_TEXT_ELASTICNETCV_CV_KIND7: StaticString = "TypeError: {estimator}: cv takes int or None, not a dict"
+comptime SCHEMA_TEXT_ELASTICNETCV_CV_KIND6: StaticString = "TypeError: {estimator}: cv takes int or estimator or None, not an array"
+comptime SCHEMA_TEXT_ELASTICNETCV_CV_KIND7: StaticString = "TypeError: {estimator}: cv takes int or estimator or None, not a dict"
 comptime SCHEMA_TEXT_ELASTICNETCV_CV_LOW: StaticString = "mojolearn: cv must be None or an int in [2, n_samples]"
 comptime SCHEMA_TEXT_ELASTICNETCV_CV_ROWS: StaticString = "Cannot have number of splits n_splits={str} greater than the number of samples: n_samples={n_samples}."
 comptime SCHEMA_TEXT_ELASTICNETCV_ALPHAS_KIND1: StaticString = "TypeError: 'float' object is not iterable"
@@ -30421,8 +30434,8 @@ comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND1: StaticString = "TypeError: n
 comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND2: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
 comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND3: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
 comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND5: StaticString = "TypeError: native linear CV requires a native splitter or list of index pairs; Python callbacks cannot execute"
-comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND6: StaticString = "TypeError: {estimator}: cv takes int or None, not an array"
-comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND7: StaticString = "TypeError: {estimator}: cv takes int or None, not a dict"
+comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND6: StaticString = "TypeError: {estimator}: cv takes int or estimator or None, not an array"
+comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND7: StaticString = "TypeError: {estimator}: cv takes int or estimator or None, not a dict"
 comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_LOW: StaticString = "mojolearn: cv must be None or an int in [2, the largest class size]"
 comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CLASS_WEIGHT_KIND0: StaticString = "mojolearn: class_weight must be None, 'balanced' or a dict"
 comptime SCHEMA_TEXT_LOGISTICREGRESSIONCV_CLASS_WEIGHT_KIND1: StaticString = "mojolearn: class_weight must be None, 'balanced' or a dict"
@@ -44733,6 +44746,8 @@ def _estimator_53() -> SchemaEstimator:
     c5.children.append(3)
     c5.children.append(4)
     e.conds.append(c5^)
+    var c6 = SchemaCond(SCHEMA_COND_TRUTHY, 0)
+    e.conds.append(c6^)
     # prediction_data
     var p0 = SchemaParam("prediction_data", SCHEMA_TRUTHY)
     p0.default_value = SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String(""))
@@ -44917,6 +44932,8 @@ def _estimator_53() -> SchemaEstimator:
     m1.sparse_rule = 0
     e.methods.append(m1^)
     var m2 = SchemaMethod("predict", 4, 0, 1, 1, 2, 2)
+    m2.available_when = 6
+    m2.available_text = String(SCHEMA_TEXT_DBSCAN_METHOD_PREDICT_UNAVAILABLE)
     m2.shape_form = 1
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -79990,11 +80007,11 @@ def _estimator_198() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 32791, 0, -1, 0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
-    var m1 = SchemaMethod("predict", 4, 0, 1, 1, 2, 1)
+    var m1 = SchemaMethod("predict", 4, 0, 257, 1, 2, 1)
     m1.shape_form = 1
     m1.sparse_rule = 0
     e.methods.append(m1^)
-    var m2 = SchemaMethod("predict_proba", 5, 0, 1, 1, 0, 0)
+    var m2 = SchemaMethod("predict_proba", 5, 0, 257, 1, 0, 0)
     m2.shape_form = 2
     m2.sparse_rule = 0
     e.methods.append(m2^)
@@ -80394,7 +80411,7 @@ def _estimator_199() -> SchemaEstimator:
     var m0 = SchemaMethod("fit", 3, 0, 3, 0, -1, 0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
-    var m1 = SchemaMethod("predict", 4, 0, 1, 1, 0, 0)
+    var m1 = SchemaMethod("predict", 4, 0, 257, 1, 0, 0)
     m1.shape_form = 3
     m1.sparse_rule = 0
     e.methods.append(m1^)
@@ -140863,29 +140880,86 @@ def _estimator_347() -> SchemaEstimator:
     m0.out_roles.append(0)
     m0.sparse_rule = 0
     e.methods.append(m0^)
-    var m1 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
+    var m1 = SchemaMethod("split_window", 9, 0, 1, 3, 3, 0)
+    m1.query = 1
     m1.options = 2
-    # get_n_splits.groups
-    var m1_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST)
+    # split_window.start
+    var m1_p0 = SchemaParam("start", SCHEMA_NUMBER)
     m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m1_p0.kind_texts[0] = String(SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND0)
-    m1_p0.kind_texts[1] = String(SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND1)
-    m1_p0.kind_texts[2] = String(SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND2)
-    m1_p0.kind_texts[7] = String(SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND7)
-    m1_p0.pack = SCHEMA_PACK_COUNT_TAIL
-    m1_p0.index = 1
-    m1_p0.none_flag_word = 0
-    m1_p0.length = -1
+    m1_p0.kind_texts[1] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND1)
+    m1_p0.kind_texts[3] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND3)
+    m1_p0.kind_texts[4] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND4)
+    m1_p0.kind_texts[5] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND5)
+    m1_p0.kind_texts[6] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND6)
+    m1_p0.kind_texts[7] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_START_KIND7)
+    m1_p0.pack = SCHEMA_PACK_WORD
+    m1_p0.index = 0
+    m1_p0.required = True
     m1_p0.stage = SCHEMA_STAGE_CALL
     m1_p0.value_stage = SCHEMA_STAGE_CALL
     m1.params.append(m1_p0^)
-    m1.out_names.append("n_splits")
+    # split_window.count
+    var m1_p1 = SchemaParam("count", SCHEMA_NUMBER)
+    m1_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m1_p1.kind_texts[1] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND1)
+    m1_p1.kind_texts[3] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND3)
+    m1_p1.kind_texts[4] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND4)
+    m1_p1.kind_texts[5] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND5)
+    m1_p1.kind_texts[6] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND6)
+    m1_p1.kind_texts[7] = String(SCHEMA_TEXT_LEAVEPOUT_SPLIT_WINDOW_COUNT_KIND7)
+    m1_p1.pack = SCHEMA_PACK_WORD
+    m1_p1.index = 1
+    m1_p1.required = True
+    m1_p1.stage = SCHEMA_STAGE_CALL
+    m1_p1.value_stage = SCHEMA_STAGE_CALL
+    m1.params.append(m1_p1^)
+    m1.out_names.append("train")
     m1.out_dtypes.append(3)
     m1.out_ranks.append(1)
-    m1.out_blocks.append(70)
+    m1.out_blocks.append(64)
+    m1.out_names.append("train_ends")
+    m1.out_dtypes.append(3)
+    m1.out_ranks.append(1)
+    m1.out_blocks.append(65)
+    m1.out_names.append("test")
+    m1.out_dtypes.append(3)
+    m1.out_ranks.append(1)
+    m1.out_blocks.append(66)
+    m1.out_names.append("test_ends")
+    m1.out_dtypes.append(3)
+    m1.out_ranks.append(1)
+    m1.out_blocks.append(67)
+    m1.out_positions = 5
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
+    m1.out_roles.append(0)
     m1.out_roles.append(0)
     m1.sparse_rule = 0
+    m1.size_rule = -1
     e.methods.append(m1^)
+    var m2 = SchemaMethod("get_n_splits", 7, 0, 2307, 3, 3, 0)
+    m2.options = 2
+    # get_n_splits.groups
+    var m2_p0 = SchemaParam("groups", SCHEMA_NUMBER_LIST)
+    m2_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m2_p0.kind_texts[0] = String(SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND0)
+    m2_p0.kind_texts[1] = String(SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND1)
+    m2_p0.kind_texts[2] = String(SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND2)
+    m2_p0.kind_texts[7] = String(SCHEMA_TEXT_LEAVEPOUT_GET_N_SPLITS_GROUPS_KIND7)
+    m2_p0.pack = SCHEMA_PACK_COUNT_TAIL
+    m2_p0.index = 1
+    m2_p0.none_flag_word = 0
+    m2_p0.length = -1
+    m2_p0.stage = SCHEMA_STAGE_CALL
+    m2_p0.value_stage = SCHEMA_STAGE_CALL
+    m2.params.append(m2_p0^)
+    m2.out_names.append("n_splits")
+    m2.out_dtypes.append(3)
+    m2.out_ranks.append(1)
+    m2.out_blocks.append(70)
+    m2.out_roles.append(0)
+    m2.sparse_rule = 0
+    e.methods.append(m2^)
     return e^
 
 
@@ -159661,7 +159735,7 @@ def _estimator_419() -> SchemaEstimator:
     p3.scalar_as_list = 1
     e.params.append(p3^)
     # cv
-    var p4 = SchemaParam("cv", SCHEMA_NUMBER)
+    var p4 = SchemaParam("cv", SCHEMA_CV)
     p4.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p4.kind_texts[1] = String(SCHEMA_TEXT_RIDGECV_CV_KIND1)
     p4.kind_texts[2] = String(SCHEMA_TEXT_RIDGECV_CV_KIND2)
@@ -159804,7 +159878,7 @@ def _estimator_420() -> SchemaEstimator:
     p1.value_stage = SCHEMA_STAGE_FIT
     e.params.append(p1^)
     # cv
-    var p2 = SchemaParam("cv", SCHEMA_NUMBER)
+    var p2 = SchemaParam("cv", SCHEMA_CV)
     p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p2.kind_texts[1] = String(SCHEMA_TEXT_LASSOCV_CV_KIND1)
     p2.kind_texts[2] = String(SCHEMA_TEXT_LASSOCV_CV_KIND2)
@@ -160136,7 +160210,7 @@ def _estimator_421() -> SchemaEstimator:
     p2.forms.append(p2_f2^)
     e.params.append(p2^)
     # cv
-    var p3 = SchemaParam("cv", SCHEMA_NUMBER)
+    var p3 = SchemaParam("cv", SCHEMA_CV)
     p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p3.kind_texts[1] = String(SCHEMA_TEXT_ELASTICNETCV_CV_KIND1)
     p3.kind_texts[2] = String(SCHEMA_TEXT_ELASTICNETCV_CV_KIND2)
@@ -160520,7 +160594,7 @@ def _estimator_422() -> SchemaEstimator:
     p7.forms.append(p7_f1^)
     e.params.append(p7^)
     # cv
-    var p8 = SchemaParam("cv", SCHEMA_NUMBER)
+    var p8 = SchemaParam("cv", SCHEMA_CV)
     p8.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
     p8.kind_texts[1] = String(SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND1)
     p8.kind_texts[2] = String(SCHEMA_TEXT_LOGISTICREGRESSIONCV_CV_KIND2)
