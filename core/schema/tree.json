@@ -8,6 +8,7 @@
       "name": "DecisionTreeClassifier",
       "kind": 0,
       "role": "classifier",
+      "y_outputs": true,
       "python": "bindings/mojolearn/_trees_decision_tree.py",
       "doc": "A single classification tree (CART).",
       "signature": [
@@ -464,7 +465,9 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,c]"
+          "output": "F32[n,c]",
+          "split_by_attribute": "n_classes_per_output_",
+          "note": "lane trees-multioutput: a fit on rows x outputs labels (splitter='best') answers every output's classes in turn (ensemble/forest_member_run.mojo `_multi_predict`), cut by every adapter into one (n, k_j) array per output, k_j the values of n_classes_per_output_; one output (n_classes_per_output_ is None): the (n, c) array"
         },
         {
           "name": "score",
@@ -511,6 +514,7 @@
           "dtype": "labels",
           "doc": "Class labels seen in `fit`."
         },
+        {"name": "n_classes_per_output_", "block": "FAMILY+23", "shape": "[o]", "dtype": "I64", "note": "lane trees-multioutput: ensemble/forest_member_run.mojo FM_BLOCK_CLASSES_PER_OUTPUT, each output's class count, int64 1 x outputs; Python's None (MEMBER_NONE) for a one-output fit. The count predict_proba's split_by_attribute cuts by, as KNeighborsClassifier's and MultiOutputClassifier's attribute of the same name", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."},
         {"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "block": "FAMILY+10", "shape": "[2]", "dtype": "F64", "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_FIT_LOOP_MS (every C fit records its loop: the schema's fit flag), the Python door's tuple (bindings/forest_fit_loop_pack.mojo)", "doc": "The number of trees the last fit's loop built and the time in milliseconds the loop took."},
         {"name": "inference_engine_", "block": "FAMILY+11", "shape": "scalar", "dtype": "text", "text_codes": ["sequential", "parallel_groves"], "note": "lane M-TREES: ensemble/forest_member_run.mojo FM_BLOCK_ENGINE (NEW word 9); a splitter='random' tree's is its inner ExtraTrees estimator's 'auto' engine (see xtrees/tree_schema.mojo)", "doc": "The engine predict runs: 'sequential' or 'parallel_groves'."},
         {"name": "feature_importances_", "block": "FEATURE_IMPORTANCES", "shape": "[d]", "dtype": "F32", "note": "lane M-TREES: a DecisionTree fit computes none (its fit takes no feature_importances request): read, it is refused as an attribute the state does not have, as Python's", "doc": "Impurity importances (a DecisionTree's fit does not compute them)."},

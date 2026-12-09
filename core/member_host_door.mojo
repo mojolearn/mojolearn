@@ -1327,13 +1327,15 @@ def _fit_steps(plan: MemberPlan, record: MemberSchemaRecord, mut call: MemberCal
             member_labels_encode_columns(call.y, est, codes, classes, class_counts)
         elif call.y.cols > 1 and call.y.rows != 1 and (plan.family == MEMBER_FAMILY_TREE or plan.family ==
                 MEMBER_FAMILY_FOREST or plan.family == MEMBER_FAMILY_EXTRA_TREES):
-            # audit labels-2d E: scikit-learn's tree and forest classifiers take a rows x outputs y; this core's tree
-            # builder grows one target column (its impurity is one output's), so such a y is refused naming what fits
-            # it, never read as one column. Only a 2-D y pays the family compares
+            # audit labels-2d E: scikit-learn's tree and forest classifiers take a rows x outputs y. Lane
+            # trees-multioutput: the RF-layout classifiers (RandomForestClassifier, DecisionTreeClassifier: the
+            # schema's "y_outputs") take the branch above; a tree classifier without the flag (the ExtraTrees
+            # builder scores one output's class accumulators) is refused naming what fits them, never read as one
+            # column. Only a 2-D y pays the family compares
             raise Error("NotImplementedError: mojolearn: " + est + " fits one label column (y of shape (n_samples,)), "
                 + "not a y of shape (" + String(call.y.rows) + ", " + String(call.y.cols) + "); for several outputs "
-                + "use MultiOutputClassifier(" + est + "(...)), one model per output, or KNeighborsClassifier / "
-                + "RadiusNeighborsClassifier, which fit them together")
+                + "use MultiOutputClassifier(" + est + "(...)), one model per output, or RandomForestClassifier / "
+                + "DecisionTreeClassifier / KNeighborsClassifier, which fit them together")
         elif named >= 0 and e.unlabeled:
             # C43 (spec 2.1, lane R1 READER-3): a label -1 is an unlabeled row, no class (LabelPropagation /
             # LabelSpreading); only such an estimator pays the one extra pass over the codes. UMAP's categorical

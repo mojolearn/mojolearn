@@ -9,6 +9,7 @@
       "conformance_construct": {"n_estimators": 4},
       "kind": 0,
       "role": "classifier",
+      "y_outputs": true,
       "python": "bindings/mojolearn/randomforest.py",
       "added_at_import": ["numeric_mode"],
       "doc": "Random forest classifier with cuML's defaults.",
@@ -659,7 +660,9 @@
           "inputs": [
             "X:F32[n,d]"
           ],
-          "output": "F32[n,c]"
+          "output": "F32[n,c]",
+          "split_by_attribute": "n_classes_per_output_",
+          "note": "lane trees-multioutput: a fit on rows x outputs labels answers every output's classes in turn (ensemble/forest_member_run.mojo `_multi_predict`), cut by every adapter into one (n, k_j) array per output, k_j the values of n_classes_per_output_; one output (n_classes_per_output_ is None): the (n, c) array"
         },
         {
           "name": "score",
@@ -713,6 +716,7 @@
           "dtype": "labels",
           "doc": "Class labels in sorted order (numbers by value, strings by code point)."
         },
+        {"name": "n_classes_per_output_", "block": "FAMILY+23", "shape": "[o]", "dtype": "I64", "note": "lane trees-multioutput: ensemble/forest_member_run.mojo FM_BLOCK_CLASSES_PER_OUTPUT, each output's class count, int64 1 x outputs; Python's None (MEMBER_NONE) for a one-output fit. The count predict_proba's split_by_attribute cuts by, as KNeighborsClassifier's and MultiOutputClassifier's attribute of the same name", "doc": "The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`)."},
         {
           "name": "oob_score_",
           "block": "FAMILY+6",
