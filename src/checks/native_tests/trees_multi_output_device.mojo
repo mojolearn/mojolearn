@@ -14,7 +14,8 @@ the two-output fit of one column twice equals the device's single-output fit of 
 Lane trees-multi2: the multi-output REGRESSOR (ensemble/mojolearn_rf_multi_run.mojo `rf_multi_regressor_fit_forest`)
 equals the host column's (`trees_multi_fits.rf_fit_multi_reg`) on the designed two-target stump and on a weighted tree
 of two targets of different scales; and the device's per-output argmax (XF_RESIDENT_LABELS with the output groups)
-equals each output's first maximum of the host vote.
+equals each output's first maximum of the host vote; and the multi-output ExtraTrees classifier (the ExtraTrees
+builder's MULTI kernels) equals its host column on the binary stump and on a weighted two-output forest.
 
 The cases share the one device and its queue, so they run in order (`check_cases_serial`).
 
@@ -37,10 +38,16 @@ from ensemble.instruments import StageTimes
 from ensemble.mojolearn_rf_run import _rf_classifier_fit_forest
 from ensemble.mojolearn_rf_multi_run import rf_multi_classifier_fit_forest
 from ensemble.mojolearn_rf_impl import rf_flatten_trees
+from checks.native_tests.trees_multi_et_fits import (
+    et_stump_x, et_stump_y, et_config, same_et_forest, ET_STUMP_N, ET_STUMP_D,
+)
+from extratrees.estimator import fit_extra_trees_classifier_device
+from extratrees.host_estimator import fit_extra_trees_classifier_host_multi
+from extratrees.mojolearn_trees_run import et_store_ctx
 
 comptime N = 64
 comptime D = 4
-comptime DEVICE_CASES = 7
+comptime DEVICE_CASES = 9
 
 
 struct _Flat(Movable):
@@ -279,6 +286,48 @@ def _argmax_groups_case() raises:
     _ = codes^
 
 
+def _et_case(weighted: Bool) raises:
+    """Lane trees-multi2: the multi-output ExtraTrees classifier on the device column (`fit_extra_trees_classifier_
+    device` with the rows x outputs codes: the builder's MULTI score, finalize, candidate and leaf kernels) equals
+    the host column's (`fit_extra_trees_classifier_host_multi`), word for word: the binary stump (one tree, depth 1)
+    unweighted; a two-output Gini forest of three and two classes, bootstrapped, weighted (each output's weight
+    units, the totals from output 0)."""
+    var ctx = et_store_ctx()
+    if weighted:
+        var xr = _x()
+        var x = column_major(xr, N, D)
+        var y = _two_outputs(xr)
+        var weights = List[Float32](length=N, fill=Float32(1))
+        for i in range(N):  # small-loop(fixture weights, not all one, none zero)
+            weights[i] = Float32(1 + (i * 7) % 3)
+        var config = et_config(4, 6, False, True)
+        var dev = fit_extra_trees_classifier_device(ctx, List[Float32](), List[Float32](), Int32(N), Int32(D),
+                                                    Int32(6), config, x_addr=Int(x.unsafe_ptr()),
+                                                    weights_addr=Int(weights.unsafe_ptr()),
+                                                    codes_addr=Int(y.unsafe_ptr()), n_outputs=Int32(2),
+                                                    stride=Int32(3))
+        var host = fit_extra_trees_classifier_host_multi(x, y, Int32(N), Int32(D), Int32(2), Int32(3), config, 0,
+                                                         weights.copy())
+        same_et_forest(String("two-output ET forest (weighted)"), dev.forest, host.forest)
+        _ = xr^
+        _ = x^
+        _ = y^
+        _ = weights^
+    else:
+        var x = et_stump_x()
+        var y = et_stump_y()
+        var config = et_config(1, 1, False, False)
+        var dev = fit_extra_trees_classifier_device(ctx, List[Float32](), List[Float32](), Int32(ET_STUMP_N),
+                                                    Int32(ET_STUMP_D), Int32(4), config, x_addr=Int(x.unsafe_ptr()),
+                                                    codes_addr=Int(y.unsafe_ptr()), n_outputs=Int32(2),
+                                                    stride=Int32(2))
+        var host = fit_extra_trees_classifier_host_multi(x, y, Int32(ET_STUMP_N), Int32(ET_STUMP_D), Int32(2),
+                                                         Int32(2), config)
+        same_et_forest(String("two-output ET stump"), dev.forest, host.forest)
+        _ = x^
+        _ = y^
+
+
 def device_case(unit: Int) raises:
     if unit == 0:
         _stump_case()
@@ -292,8 +341,12 @@ def device_case(unit: Int) raises:
         _reg_case(True)
     elif unit == 5:
         _reg_case(False)
-    else:
+    elif unit == 6:
         _argmax_groups_case()
+    elif unit == 7:
+        _et_case(False)
+    else:
+        _et_case(True)
 
 
 def test_trees_multi_output_device() raises:

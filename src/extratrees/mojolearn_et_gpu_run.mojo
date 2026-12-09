@@ -122,10 +122,11 @@ struct EtGpuForest(ForestImage):
 
     @staticmethod
     def fit(classifier: Bool, row_major: Bool, args: ForestFitArgs) raises -> Int:
-        if args.outputs > 1:
-            # XF_W_OUTPUTS (lane trees-multioutput): the ExtraTrees builder fits one label output; the member refuses a
-            # 2-D y first, this guards the image's own ABI. One compare per fit
-            raise Error("NotImplementedError: mojolearn: the ExtraTrees fit takes one label output")
+        if args.outputs > 1 and not classifier:
+            # XF_W_OUTPUTS: the ExtraTrees classifier fits several label outputs (lane trees-multi2: the builder's
+            # MULTI passes); the regressor's builder fits one target, the member refuses a 2-D y first, this guards the
+            # image's own ABI. One compare per fit
+            raise Error("NotImplementedError: mojolearn: the ExtraTrees regressor fit takes one target")
         if classifier:
             if row_major:
                 return _et_fit_native[True, True](args)

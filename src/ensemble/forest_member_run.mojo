@@ -1245,23 +1245,29 @@ def _take_rows_i32_wide(src: Int, index: Int, n: Int, width: Int, dst: Int):
     host_parallelize(task, tasks)
 
 
+comptime ET_MULTI_ACC_MAX = 32
+"""lane trees-multi2: the ExtraTrees builder's class accumulators a cell (extratrees/impl/decisiontree/
+batched_levelalgo/builder.mojo DEVICE_MAX_ACC, the score kernel's 32): a multi-output ExtraTrees classifier's
+outputs x class stride."""
+
+
 def _multi_output_fit_shape(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estimator: String,
                             class_weighted: Bool) raises -> MultiOutputShape:
     """THE MULTI-OUTPUT CLASSIFIER's admission (lane trees-multioutput), once per fit of a y of several columns: the
-    kinds and settings that fit it (the RF layout's classifier: RandomForestClassifier, DecisionTreeClassifier with
-    splitter='best'), the rest refused in words naming what fits them; then the shape and its capacity refusals
+    kinds that fit it (every forest and tree classifier: the RF layout's, and lane trees-multi2's ExtraTreesClassifier / DecisionTreeClassifier
+    splitter='random' through the ExtraTrees builder's multi-output passes, within its 32 counters); then the shape and its capacity refusals
     (ensemble/forest_multi_output.mojo `multi_output_admit`)."""
     var name = _public_name(slot, estimator)
-    if slot[].et:
-        # the ExtraTrees builder (extratrees/impl) scores a split by one output's class accumulators
-        raise Error("NotImplementedError: mojolearn: " + name + " fits one label column (y of shape (n_samples,)), "
-            + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
-            + "outputs use MultiOutputClassifier(" + name + "(...)), one model per output, or RandomForestClassifier "
-            + "/ DecisionTreeClassifier(splitter='best'), which fit them together")
     if (call[].flags & FM_FLAG_FIT_DST) != 0:
         raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
             + "caller's destinations")
     var shape = multi_output_admit(call[].y.cols, call[].class_counts, name)
+    if slot[].et and shape.planes() > ET_MULTI_ACC_MAX:
+        # lane trees-multi2: the ExtraTrees builder (extratrees/impl) holds every output's class accumulators in one
+        # cell of at most 32 (its score kernel's DEVICE_MAX_ACC); one compare per multi-output fit
+        raise Error("ValueError: mojolearn: a multi-output " + name + " holds " + String(shape.n_outputs) + " x "
+            + String(shape.stride) + " class counters a split; the ExtraTrees builder holds at most "
+            + String(ET_MULTI_ACC_MAX) + ". Use MultiOutputClassifier(" + name + "(...)), one model per output")
     if slot[].oob and shape.stride > 2:
         # scikit-learn's BaseForest.fit (lane trees-multi2): the OOB estimates take a multilabel-indicator y (every
         # output of at most two classes) and refuse a multiclass-multioutput one, in its words
@@ -1276,9 +1282,16 @@ def _multi_output_reg_targets(slot: _SlotPtr, call: MutPointer[MemberCall, MutUn
     """THE MULTI-OUTPUT REGRESSOR's admission (lane trees-multi2), once per fit of a y of several columns: the
     target count, within the builder's leaf planes (ensemble/forest_multi_output.mojo MULTI_OUTPUT_PLANES_MAX, the
     classifier's cap); the kinds that fit it are the RF layout's (RandomForestRegressor, DecisionTreeRegressor with
-    splitter='best') and, through the ExtraTrees builder, ExtraTreesRegressor / splitter='random'. A fit writing
+    splitter='best'); ExtraTreesRegressor / splitter='random' are refused in words naming what fits them. A fit writing
     to the caller's destinations is refused as the classifier's."""
     var name = _public_name(slot, estimator)
+    if slot[].et:
+        # lane trees-multi2: the ExtraTrees builder scores a regression split by one target's fixed-point sums (its
+        # per-target scales and key are not built); the classifier fits several outputs
+        raise Error("NotImplementedError: mojolearn: " + name + " fits one target column (y of shape (n_samples,)), "
+            + "not a y of shape (" + String(call[].y.rows) + ", " + String(call[].y.cols) + "); for several "
+            + "targets use MultiOutputRegressor(" + name + "(...)), one model per target, or RandomForestRegressor "
+            + "/ DecisionTreeRegressor(splitter='best'), which fit them together")
     if (call[].flags & FM_FLAG_FIT_DST) != 0:
         raise Error("NotImplementedError: mojolearn: a multi-output " + name + " writes no fit outputs to the "
             + "caller's destinations")
@@ -1641,7 +1654,9 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
     var x_fold = List[Float32]()
     # The ET classifier on an image answering XF_CAP_ET_CODES (the ET GPU
     # images; lane vdf-scope-trees3) hands its int32 codes as they are.
-    var y_codes = slot[].classifier and slot[].et and (_slot_caps(slot, key) & XF_CAP_ET_CODES) != 0
+    # lane trees-multi2: a multi-output ExtraTrees classifier hands every image its int32 codes rows x outputs (the host
+    # image reads them as the GPU image does: `_et_host_multi_fit`); the one-output fit as before
+    var y_codes = slot[].classifier and slot[].et and ((_slot_caps(slot, key) & XF_CAP_ET_CODES) != 0 or mo.multi())
     # The labels on the device (lane vdf2-tail2): on the XF_FIT_ROWS route
     # inside a scope with the labels' own pin, the image takes the fold's
     # labels out of its store (no host gather); the ET classifier only when
@@ -2488,7 +2503,7 @@ def _import(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], es
         raise Error("forest model array shapes do not match metadata")
     if slot[].mo.multi():
         # lane trees-multioutput: the leaf holds n_outputs x stride values, the class word is the stride
-        if not slot[].classifier or slot[].et or slot[].mo.stride != slot[].classes or (
+        if not slot[].classifier or slot[].mo.stride != slot[].classes or (
                 slot[].mo.planes() != slot[].outputs):
             raise Error("member ABI: a multi-output forest classifier's leaf width is its outputs times its class "
                 + "stride (" + String(slot[].mo.n_outputs) + " x " + String(slot[].mo.stride) + " != "

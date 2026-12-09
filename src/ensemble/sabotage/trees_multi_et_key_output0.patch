@@ -1,0 +1,21 @@
+diff --git a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+--- a/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
++++ b/extratrees/impl/decisiontree/batched_levelalgo/kernels/builder_kernels_impl.mojo
+@@ -1568,7 +1568,7 @@
+         if status == SCORE_STATUS_SCORED:
+             var sq_left = Int64(0)
+             var sq_right = Int64(0)
+-            for k in range(n_acc):  # small-loop(every output's classes)
++            for k in range(stride):  # SABOTAGE (trees-multi-et-key-output0)
+                 var lv = Int64(Int(acc_left[k]))
+                 var rv = Int64(Int(acc_total[k] - acc_left[k]))
+                 sq_left += lv * lv
+@@ -2672,7 +2672,7 @@
+             out_status[unsafe_offset=slot] = SCORE_STATUS_SCORED
+             var msq_left = Int64(0)
+             var msq_right = Int64(0)
+-            for k in range(n_acc):  # small-loop(every output's classes)
++            for k in range(st):  # SABOTAGE (trees-multi-et-key-output0)
+                 var mlv = Int64(Int(out_acc_left[unsafe_offset = slot * n_acc + k]))
+                 var mrv = Int64(Int(out_acc_total[unsafe_offset = slot * n_acc + k]
+                                     - out_acc_left[unsafe_offset = slot * n_acc + k]))

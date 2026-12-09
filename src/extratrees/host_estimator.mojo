@@ -188,6 +188,64 @@ def fit_extra_trees_classifier_host_exact(
     return FitResult(forest^, plan, bound)
 
 
+def fit_extra_trees_classifier_host_multi(
+    x_col_major: List[Float32],
+    codes: List[Int32],
+    n_rows: Int32,
+    n_features: Int32,
+    n_outputs: Int32,
+    stride: Int32,
+    config: ExtraTreesConfig,
+    tree_start: Int = 0,
+    weights: List[Float32] = List[Float32](),
+) raises -> FitResult:
+    """lane trees-multi2: the CPU column of a MULTI-OUTPUT ExtraTreesClassifier, `fit_extra_trees_classifier_host_exact`
+    with the label plane the `n_rows` x `n_outputs` int32 codes (row-major, each in [0, `stride`), checked here as
+    `upload_dataset_codes_multi` checks them) and the leaf width `n_outputs * stride`; `fit_forest_exact` with
+    `n_out` / `stride` grows each tree through the builder's MULTI host arms (the device's MULTI passes restated)."""
+    var n_acc = Int(n_outputs) * Int(stride)
+    if n_outputs < 2 or stride < 1 or len(codes) != Int(n_rows) * Int(n_outputs):
+        raise Error("a multi-output ExtraTrees fit needs two or more outputs, a class stride and rows x outputs codes")
+    for i in range(len(codes)):  # small-loop(the codes' range check, as the device check kernel)
+        if codes[i] < 0 or codes[i] >= stride:
+            raise Error(
+                "class code " + String(codes[i]) + " at row " + String(i // Int(n_outputs)) + ", output "
+                + String(i % Int(n_outputs)) + " is outside [0, " + String(stride) + "). The device score kernel "
+                + "would index its shared accumulator out of bounds; refused by name."
+            )
+    var rw = HostRowWeights(False, List[Int32](), Int64(0), Float64(1.0))
+    if len(weights) > 0:
+        rw = host_quantize_row_weights(
+            weights, Int(n_rows), config.min_weight_fraction_leaf
+        )
+    var plan = classifier_plan(
+        config, n_rows, n_features, fold_min_weight=not rw.weighted
+    )
+    var labels = List[Float32](length=Int(n_rows), fill=Float32(0.0))
+    var forest = fit_forest_exact(
+        x_col_major,
+        labels,
+        codes,
+        n_rows,
+        n_features,
+        Int32(n_acc),
+        plan.params,
+        plan.n_trees,
+        config.random_state,
+        True,
+        Float32(1.0),
+        plan.bootstrap,
+        plan.n_sampled_rows,
+        tree_start,
+        rw.q.copy(),
+        rw.min_weight_units,
+        Int(n_outputs),
+        Int(stride),
+    )
+    var bound = depth_cap_bound(forest, plan)
+    return FitResult(forest^, plan, bound)
+
+
 def fit_extra_trees_regressor_host_exact(
     x_col_major: List[Float32],
     y: List[Float32],

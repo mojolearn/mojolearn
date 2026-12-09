@@ -95,6 +95,7 @@ from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     upload_dataset,
     upload_dataset_labels_f32,
     upload_dataset_codes_i32,
+    upload_dataset_codes_multi,
     upload_dataset_labels_quantized,
     upload_dataset_labels_quantized_weighted,
 )
@@ -308,6 +309,8 @@ def fit_classification_device(
     x_dev_rows: Int = 0,
     codes_addr: Int = 0,
     codes_dev: Int = 0,
+    n_outputs: Int32 = 1,
+    stride: Int32 = 0,
 ) raises -> Forest:
     """`randomforest.cuh:155-195` again, with the split search on the GPU.
 
@@ -369,7 +372,18 @@ def fit_classification_device(
     # `train_classification_device_resident`, with the old name kept as a
     # wrapper for single-tree callers.
     var device_dataset: DeviceDataset
-    if codes_addr != 0 or codes_dev != 0:
+    if n_outputs > Int32(1):
+        # lane trees-multi2: a multi-output classifier's codes (rows x n_outputs host int32 words; `n_classes` is
+        # `n_outputs * stride`); one compare per fit for every other fit
+        if codes_addr == 0 or codes_dev != 0 or x_dev_rows != 0:
+            raise Error("a multi-output ExtraTrees fit takes its rows x outputs class codes from the host")
+        if n_classes != n_outputs * stride:
+            raise Error("a multi-output ExtraTrees fit's class count is its outputs times its class stride")
+        device_dataset = upload_dataset_codes_multi(
+            ctx, x_col_major, codes_addr, n_rows, n_cols, n_outputs, stride, x_addr=x_addr,
+            x_row_major=x_row_major,
+        )
+    elif codes_addr != 0 or codes_dev != 0:
         # `codes_dev` (lane vdf2-tail2): the codes already on the device
         device_dataset = upload_dataset_codes_i32(
             ctx, x_col_major, codes_addr, n_rows, n_cols, n_classes, x_addr=x_addr,

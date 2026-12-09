@@ -625,8 +625,13 @@ def fit_extra_trees_classifier_device(
     x_dev_rows: Int = 0,
     codes_addr: Int = 0,
     codes_dev: Int = 0,
+    n_outputs: Int32 = 1,
+    stride: Int32 = 0,
 ) raises -> FitResult:
     """`ExtraTreesClassifier.fit` with the split search on the GPU.
+
+    lane trees-multi2: `n_outputs` > 1 is a multi-output classifier: `codes_addr` the rows x `n_outputs` host int32
+    codes, `n_classes` = `n_outputs * stride` (`fit_classification_device`'s multi-output upload).
 
     `codes_addr` (lane vdf-scope-trees3; 0: none): the labels are `n_rows`
     int32 class codes at that address, borrowed through this call, in place
@@ -691,6 +696,8 @@ def fit_extra_trees_classifier_device(
         x_dev_rows=x_dev_rows,
         codes_addr=codes_addr,
         codes_dev=codes_dev,  # lane vdf2-tail2: the codes on the device (XF_FIT_ROWS)
+        n_outputs=n_outputs,
+        stride=stride,
     )
     var bound = depth_cap_bound(forest, plan)
     return FitResult(forest^, plan, bound)

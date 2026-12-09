@@ -9,6 +9,7 @@
       "conformance_construct": {"n_estimators": 4},
       "kind": 0,
       "role": "classifier",
+      "y_outputs": true,
       "python": "bindings/mojolearn/extratrees.py",
       "doc": "Extra-trees classifier with scikit-learn's defaults.",
       "added_at_import": ["numeric_mode"],
