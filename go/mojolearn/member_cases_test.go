@@ -1001,6 +1001,7 @@ func TestMemberCases(t *testing.T) {
 		t.Fatalf("the library's column: %v", err)
 	}
 	for _, r := range memberCaseRecords {
+		r := r // (go 1.21: one variable per iteration for the parallel subtest)
 		if r.kind != 'o' {
 			t.Errorf("member cases: an M record is not an object")
 			continue
