@@ -2867,28 +2867,28 @@ static mxArray *ml_attribute_value(const char *est, int64_t state, const char *a
 
 /* A container attribute's items (ml_formed's "values") in the class the read gave them before the core wrote the
  * container (thin-g2 audit; Model.m `typed_item` at ff270fa293: an "int" item of an integer read kept the read's
- * integer class, of any other read it was a double; an untyped item was as read): the core writes every int item as an
- * int64 field, so an int64 cell becomes a double for an attribute stored as a float (or bool) and an int32 for one
- * stored as int32. Once per container read, over its few items. */
+ * integer class, of any other read it was a double; an untyped item was as read). thin2-core: the core writes an int
+ * item of an int32 / uint8 read in that class and of an int64 read as int64 (the int32 branch here is deleted, thin3-g2),
+ * but an int item of a FLOAT (or bool) read as int64, where MATLAB gave a double: that int64 cell becomes a double here
+ * until the core states the item's class (AFTER thin3-core: then this function goes). Once per container read, over its
+ * few items. */
 static void ml_items_as_read(mxArray *formed, int64_t attr_dtype) {
     int64_t d = attr_dtype & 255;
-    if (d == MOJOLEARN_DTYPE_I64 || formed == NULL || !mxIsStruct(formed)) return;
+    if (d == MOJOLEARN_DTYPE_I64 || d == MOJOLEARN_DTYPE_I32 || d == MOJOLEARN_DTYPE_U8 || formed == NULL ||
+        !mxIsStruct(formed)) {
+        return;
+    }
     mxArray *values = mxGetField(formed, 0, "values");
     if (values == NULL || !mxIsCell(values)) return;
-    mxClassID to = d == MOJOLEARN_DTYPE_I32 ? mxINT32_CLASS : mxDOUBLE_CLASS;
     size_t n = mxGetNumberOfElements(values);
     for (size_t k = 0; k < n; k++) {  /* the container's items (a handful) */
         mxArray *v = mxGetCell(values, (mwIndex)k);
         if (v == NULL || mxGetClassID(v) != mxINT64_CLASS || mxIsComplex(v)) continue;
         size_t m = mxGetNumberOfElements(v);
-        mxArray *w = mxCreateNumericArray(mxGetNumberOfDimensions(v), mxGetDimensions(v), to, mxREAL);
+        mxArray *w = mxCreateNumericArray(mxGetNumberOfDimensions(v), mxGetDimensions(v), mxDOUBLE_CLASS, mxREAL);
         const int64_t *src = (const int64_t *)mxGetData(v);
         for (size_t i = 0; i < m; i++) {
-            if (to == mxINT32_CLASS) {
-                ((int32_t *)mxGetData(w))[i] = (int32_t)src[i];
-            } else {
-                mxGetPr(w)[i] = (double)src[i];
-            }
+            mxGetPr(w)[i] = (double)src[i];
         }
         mxDestroyArray(v);
         mxSetCell(values, (mwIndex)k, w);
