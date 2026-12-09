@@ -18,11 +18,11 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef
-from core.decomposition_member import decomposition_member_v2
+from x_decomp.decomposition_member import decomposition_member_v2
 from extratrees.extra_trees_member import extra_trees_member_v2
 from ensemble.forest_member import forest_member_v2
 from svm.kernel_svm_member import kernel_svm_member_v2
-from core.kmeans_member import kmeans_member_v2
+from cluster.kmeans_member import kmeans_member_v2
 from glm.linear_member import linear_member_v2
 from glm.logistic_member import logistic_member_v2
 from neighbors.neighbors_member import neighbors_member_v2

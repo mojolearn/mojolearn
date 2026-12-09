@@ -45,7 +45,7 @@ from x_neighbors.xneighbors_member import (
     OC_BLOCK_SCALARS, OC_GAMMA_VALUE, KP_BLOCK_ROWS, KP_BLOCK_VALUES, KP_BLOCK_VECTORS, KP_BLOCK_COLUMNS,
     KP_BLOCK_TOTAL, KP_BLOCK_GAMMA, SV_BLOCK_Z, SV_BLOCK_ALPHA, SV_BLOCK_C, SV_BLOCK_SCALARS,
 )
-from core.kpca_native_plan import KPCA_PRECOMPUTED
+from x_decomp.kpca_native_plan import KPCA_PRECOMPUTED
 from neighbors.neighbors_native_driver import XnDriver
 from svm.ocsvm_resident_api import OcResidentDriver
 from svm.svc_ocsvm_native_run import (

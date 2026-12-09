@@ -11,8 +11,8 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from core.archive_member_trees import archive_save_forest, archive_load_forest, archive_save_iforest, archive_load_iforest
-from core.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class
+from xtrees.archive_member_trees import archive_save_forest, archive_load_forest, archive_save_iforest, archive_load_iforest
+from gbdt.archive_member_gbdt import archive_save_gbdt, archive_load_gbdt, archive_gbdt_class
 
 
 def archive_save_unit_trees(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:

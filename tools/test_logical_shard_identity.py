@@ -113,7 +113,7 @@ def test_a_broken_rank_record_names_the_binding_in_the_fail_reason():
 def test_the_gram_lane_is_a_route_that_reaches_the_gram_plan():
     rows = {r[0]: r for r in LS.LANES}
     name, family, recipe, _fixture, n_rows, features, _seed = rows["tsvd-gram"]
-    assert family == "core/gram_multi_gpu.mojo" and recipe == "tsvd" and LS.RECIPES[recipe] is LS._tsvd
+    assert family == "gemm/gram_multi_gpu.mojo" and recipe == "tsvd" and LS.RECIPES[recipe] is LS._tsvd
     # the split-K arm needs features <= 128; three live row chunks need rows >= 3 * 128
     assert features <= 128 and n_rows >= 3 * 128
 

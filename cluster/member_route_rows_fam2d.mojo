@@ -124,7 +124,7 @@ from x_neighbors.ocsvm_resident_native_device import OcDeviceResident
 from x_neighbors.ocsvm_dev import OCSVM_CLS2_RES
 # XCluster (25)
 from x_cluster.xcluster_member import xcluster_member_v2
-from core.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_CAPABILITIES, KMEANS_VARIANTS_COUNT
+from cluster.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_CAPABILITIES, KMEANS_VARIANTS_COUNT
 from x_cluster.variants_host import kmeans_variants_host_v1
 from x_cluster.variants_device import kmeans_variants_device_v1
 from x_cluster.cluster_centroid_fit_api import CENTROID_FIT_COUNT

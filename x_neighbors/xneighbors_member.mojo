@@ -321,7 +321,7 @@ from neighbors.chi2_run import (
 )
 from neighbors.neighbors_semi_run import xn_achi2_width, xn_schi2_missing_fit, xn_semi_knn_k, xn_lp_static_weight
 from neighbors.label_propagation_run import LpFitRequest, LpQueryRequest, lp_fit_run, lp_query_run
-from core.kpca_native_plan import (
+from x_decomp.kpca_native_plan import (
     KPCA_PRECOMPUTED, KPCAKernelOptions, KPCAFitRoute, KPCAEigenRoom, KPCADenseFit, KPCAFitPrepareRequest, KPCAAlphaRequest,
     KPCAQueryRequest, KPCACenteredQuery, KPCANeighborDriver,
 )

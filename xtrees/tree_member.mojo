@@ -19,7 +19,7 @@ fits its own inner ExtraTrees estimator on the ExtraTrees member (its routes
 carry no second), so its words never take that form.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.forest_member_run import fm_member, fm_store_address
+from ensemble.forest_member_run import fm_member, fm_store_address
 from gbdt.gbdt_entry_table import gbdt_vendor_word
 from core.member_abi import member_publish, member_call_from_spans
 from core.member_families import MEMBER_FAMILY_TREE

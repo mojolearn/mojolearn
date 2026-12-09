@@ -32,7 +32,7 @@ Three duties, in the order the refactor could have broken them:
 from std.testing import TestSuite
 
 from gbdt.methods.greedy_subsets_searcher.kernel.sub_byte_layout_gate import check_sub_byte_layout
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     GRAM_OVERSUBSCRIBE,
     GRAM_STAGE_FLOATS,
     GRAM_TPB,

@@ -23,8 +23,8 @@ from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
-from core.archive_unit_decomposition import archive_unit_decomposition_answer
-from core.member_admit_decomposition import member_admit_decomposition_answer
+from decomposition.archive_unit_decomposition import archive_unit_decomposition_answer
+from decomposition.member_admit_decomposition import member_admit_decomposition_answer
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_decomposition import verify_decomposition_answer
 

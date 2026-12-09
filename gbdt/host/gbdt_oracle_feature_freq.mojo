@@ -140,7 +140,7 @@ from gbdt.host.gbdt_oracle import (
     _one_byte_block,
     gbdt_f32_token,
 )
-from gbdt.digest.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
+from core.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
 from gbdt.models.ctr_value_table import dense_category_code
 
 

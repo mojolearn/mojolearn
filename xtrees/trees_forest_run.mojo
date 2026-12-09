@@ -13,7 +13,7 @@ work to split across cores.
 """
 from std.os import getenv
 from core.entry_table import EntryRef
-from core.forest_calls import ForestExport, xf_fit
+from ensemble.forest_calls import ForestExport, xf_fit
 from ensemble.forest_fit_request import ForestFitArgs
 from ensemble.nan_refusal import RF_NONFINITE_REFUSAL
 from ensemble.rf_notices import (

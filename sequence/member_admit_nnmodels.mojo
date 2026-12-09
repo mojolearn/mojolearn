@@ -5,7 +5,7 @@ the fitted shape of fam2g's five families, moved here unchanged (core/member_adm
 nnmodels unit's). Once per public call or shape read."""
 from core.member_abi import MemberMatrix, MemberPlan
 from core.member_families import MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_CNN
-from core.member_host_shape_fam2g import fam2g_host_shape
+from sequence.member_host_shape_fam2g import fam2g_host_shape
 from sequence.xseq_steps import xseq_run_as_f32_check  # lane split-build round 2: moved there unchanged (model-free)
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ADMIT_SHAPE, SEAM_HOST_SHAPE

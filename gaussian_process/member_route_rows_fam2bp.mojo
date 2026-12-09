@@ -19,8 +19,8 @@ from core.member_route_rule import (
 )
 from core.member_route_rows import member_route_row_device
 # NaiveBayes, Discriminant
-from core.naive_bayes_member import naive_bayes_member_v2, naive_bayes_route_image_flags
-from core.discriminant_member import discriminant_member_v2
+from naive_bayes.naive_bayes_member import naive_bayes_member_v2, naive_bayes_route_image_flags
+from naive_bayes.discriminant_member import discriminant_member_v2
 # the prep stack's entries (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import (
     seam_xp_transport_host, seam_xp_transport_device, seam_scaler_native_host, seam_scaler_native_device,

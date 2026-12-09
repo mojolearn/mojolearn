@@ -7,7 +7,7 @@ another numerical implementation or execute a GPU provider.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from hdbscan.hdbscan_fit_api import (
     HdbscanFitOptions, HdbscanFitRequest, HdbscanFitPlan,
     HdbscanPredictionRequest, HdbscanPredictionPlan,

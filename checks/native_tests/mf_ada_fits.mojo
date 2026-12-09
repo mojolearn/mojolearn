@@ -36,7 +36,7 @@ from core.member_abi import (
     MemberPlan, MemberMatrix, member_resolve_family, member_call, member_call_of, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT,
     MEMBER_F32, MEMBER_I32,
 )
-from core.forest_member_run import FM_HEAD, FM_WORD_OOB, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
+from ensemble.forest_member_run import FM_HEAD, FM_WORD_OOB, FM_BLOCK_OOB, FM_BLOCK_OOB_SCORE
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 from xtrees.tree_member import tree_member_publish_image
 from ensemble.forest_member import forest_member_publish_image
@@ -44,7 +44,7 @@ from extratrees.extra_trees_member import extra_trees_member_publish_image
 from core.label_weights_native_api import LabelWeightsDriver
 from core.label_weights_native import label_weights_native_v1
 from ensemble.forest_config_run import ForestConfig, forest_target_need
-from core.forest_calls import (
+from ensemble.forest_calls import (
     xf_ref, xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_session_open, xf_session_close,
 )
 from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF, FOREST_TABLE_ET

@@ -22,7 +22,7 @@ from x_decomp.kpca_native_api import (
     KPCA_CAP_EIGEN,
     kpca_native_v1,
 )
-from core.kpca_native_plan import (
+from x_decomp.kpca_native_plan import (
     KPCAKernelOptions,
     KPCANeighborDriver,
     KPCAScratch,

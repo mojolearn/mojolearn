@@ -18,7 +18,7 @@ The C library's construction by name reaches `host_forest_new_named` through cor
 imports the archive load tail); no state of its own. Cost: once per construction, one copy of each array into its
 block (the import copies it once more, as a loaded file's blocks are); nothing per row."""
 from std.os.path import exists
-from core.forest_member_run import FM_FLAG_HOST_SAVED
+from ensemble.forest_member_run import FM_FLAG_HOST_SAVED
 from core.member_host_door import MemberNamed
 from core.member_families import MEMBER_FAMILY_EXTRA_TREES, MEMBER_FAMILY_GBDT
 from core.member_schema import schema_check_on
@@ -35,7 +35,7 @@ from core.archive_member_common import (
     archive_value_int, archive_value_float, archive_value_none, archive_members_of, archive_saved_text,
     archive_c_refusal, archive_block_of, ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT,
 )
-from core.archive_member_trees import archive_load_forest
+from xtrees.archive_member_trees import archive_load_forest
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, native_archive_forest_plan, native_archive_forest_device, native_archive_text_check,
@@ -43,7 +43,7 @@ from core.native_archive_reader import (
     ARCHIVE_GBDT_MODEL, ARCHIVE_GBDT_META, ARCHIVE_GBDT_BIAS, ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES,
     ARCHIVE_MODE_FAST, ARCHIVE_MODE_IDENTICAL,
 )
-from core.native_archive_gbdt_text import native_archive_gbdt_text_plan  # lane split-seams-b (moved unchanged)
+from gbdt.native_archive_gbdt_text import native_archive_gbdt_text_plan  # lane split-seams-b (moved unchanged)
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 

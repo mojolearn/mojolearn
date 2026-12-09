@@ -27,10 +27,10 @@ from x_prep.seam_prep import (
 )
 from x_prep.transport_abi import XP_OP_COUNT
 # KMeans
-from core.kmeans_member import kmeans_member_v2
-from core.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES, KMEANS_NATIVE_COUNT
-from core.kmeans_native_host import kmeans_host_native_v1
-from core.kmeans_native_device import kmeans_device_native_v1
+from cluster.kmeans_member import kmeans_member_v2
+from cluster.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES, KMEANS_NATIVE_COUNT
+from cluster.kmeans_native_host import kmeans_host_native_v1
+from cluster.kmeans_native_device import kmeans_device_native_v1
 # LinearRegression / Ridge
 from glm.linear_member import linear_member_v2
 from glm.host.linear_fit_native import linear_fit_host_v1

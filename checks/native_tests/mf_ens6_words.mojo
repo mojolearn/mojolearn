@@ -26,7 +26,7 @@ from core.member_abi import MemberCall, MemberPlan, MemberRef, member_new, membe
 from core.member_families import MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_SELECT
 from sequence.sequence_member import sequence_member_v2
 from sequence.forecast_seq_member import forecast_seq_member_v2
-from core.select_member import select_member_v2
+from x_prep.select_member import select_member_v2
 
 comptime CASES = 3
 

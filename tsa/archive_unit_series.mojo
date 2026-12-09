@@ -12,8 +12,8 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from core.archive_member_forecast import archive_save_arima, archive_load_arima
-from core.archive_member_forecast import archive_save_holtwinters, archive_load_holtwinters  # lane lack-a3
+from tsa.archive_member_forecast import archive_save_arima, archive_load_arima
+from tsa.archive_member_forecast import archive_save_holtwinters, archive_load_holtwinters  # lane lack-a3
 
 
 def archive_save_unit_arima(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:

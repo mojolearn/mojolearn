@@ -101,7 +101,7 @@ from model_selection.msel_split_spec_run import (
 # `_entropy_seed`, `_sabotage`, `_size_word`, the group encoder and the plan fill `_take` into this file)
 from model_selection.msel_split_spec_run import _take
 from core.seed_none import SEED_NONE_SPLITTER
-from core.split_member import (
+from model_selection.split_member import (
     split_spec_of_handle, split_is_splitter, SPLIT_W_KIND, _entropy_seed, _sabotage, _size_word, _value_codes,
 )
 from model_selection.msel_scorer_spec import (

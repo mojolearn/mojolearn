@@ -70,7 +70,7 @@ from linalg.bmm import batched_matmul
 from linalg.transpose import transpose
 from nn.cumsum import cumsum
 from gemm.gemm import gemm_nt, gemm_tn, gemm_tn_via_transpose
-from core.gram_splitk import gram_splitk_applies
+from gemm.gram_splitk import gram_splitk_applies
 from checks.native_tests.kit import download_host_into, upload_host_into
 
 

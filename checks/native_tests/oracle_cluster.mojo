@@ -38,14 +38,14 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered,
 )
-from core.kmeans_native_api import KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest
-from core.kmeans_native_host import kmeans_host_native_v1
+from cluster.kmeans_native_api import KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest
+from cluster.kmeans_native_host import kmeans_host_native_v1
 from dbscan.dbscan_native_api import DBSCANNativeDriver, DBSCANFitWorkspace, dbscan_native_v1
 from dbscan.dbscan_native_host import DBSCANHostKernels
 from cluster.dbscan_door_run import (
     dbscan_fit_request, dbscan_check_x, dbscan_check_eps, dbscan_check_min_samples, DBSCAN_EPS_NN_BRUTE_FORCE,
 )
-from core.kmeans_variants_api import (
+from cluster.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, MiniBatchFitRequest, BisectFitRequest,
 )
 from x_cluster.variants_host import kmeans_variants_host_v1

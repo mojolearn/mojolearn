@@ -6,7 +6,7 @@ owners. Only info, oversized tree and exemplar scratch are owned here. Capture
 methods are called at UNPACK before GIL release to retain the old snapshot stage.
 """
 from core.hostptr import read_f32, read_i32
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 

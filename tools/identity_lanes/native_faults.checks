@@ -1384,7 +1384,7 @@ checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_fp_fit_rows_short.pa
 # coverage-c-mlb-given-order-reversed: core/member_partial_classes.mojo:240 each given class answers the mirrored column
 # (every column); MultiLabelBinarizer classes= (lane MultiLabelBinarizer.classes_fit_transform)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_mlb_given_order_reversed.patch	# column: cpu
-# coverage-c-lb-indicator-neg-pos-swapped: core/prep_member.mojo:6358 an indicator-fitted LabelBinarizer keeps neg_label
+# coverage-c-lb-indicator-neg-pos-swapped: x_prep/prep_member.mojo:6358 an indicator-fitted LabelBinarizer keeps neg_label
 # and pos_label swapped (every column); LabelBinarizer 2-D y (lane LabelBinarizer.indicator_fit_transform)
 checks/native_tests/verify_lane_faults.mojo	core/sabotage/c_lb_indicator_neg_pos_swapped.patch	# column: cpu
 # coverage-core-label_encode (an existing arm, one more driver): core/label_encode.mojo class order permuted; the raw

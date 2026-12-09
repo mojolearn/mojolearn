@@ -178,7 +178,7 @@ from core.member_fold_x import (
     member_fold_take_into, member_fold_store_ready, member_fold_store, member_fold_take_view,
 )
 from core.member_families import MEMBER_FAMILY_KERNEL_SVM
-from core.kernel_family_admit import KERNEL_SVM_FP_ADMITTED
+from kernel_methods.kernel_family_admit import KERNEL_SVM_FP_ADMITTED
 from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_mode, member_cw_table_f64
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_abi import NativeDescriptorError

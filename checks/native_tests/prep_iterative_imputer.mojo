@@ -110,7 +110,7 @@ from glm.logistic_member import logistic_member_v2
 from glm.logistic_native_api import QnNativeDriver
 from glm.logistic_route import LogisticRoute, logistic_route_pack
 from glm.host.logistic_native_host import qn_host_native_v1
-from core.naive_bayes_member import naive_bayes_member_v2
+from naive_bayes.naive_bayes_member import naive_bayes_member_v2
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from glm.linear_member import linear_member_v2

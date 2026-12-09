@@ -98,7 +98,7 @@ MAX_LANES = 16
 #   tsvd-gram    TruncatedSVD(algorithm="covariance_eigh") through fit_gram_estimator: bindings/tsvd_native_door.mojo
 #                `_exact` -> `tsvd_fit_explained` (bindings/_mojolearn_estimators.mojo) -> decomposition/estimator.mojo
 #                plan-less `gemm_tn` -> gemm/gemm.mojo `gram_plan_current()` -> identical split-K arm while
-#                features <= GRAM_MAX_COLS = 128 (core/gram_splitk.mojo `gram_splitk_applies`) -> core/gram_multi_gpu.mojo
+#                features <= GRAM_MAX_COLS = 128 (gemm/gram_splitk.mojo `gram_splitk_applies`) -> gemm/gram_multi_gpu.mojo
 #                `gram_splitk_parallel`: kc = ceil(rows/128) over the 128 pinned chunks, live = min(128, ceil(rows/kc)),
 #                active = min(count, live). Rule: features <= 128 and rows >= 3*128 give >= 3 live chunks.
 #   kmeans       row tiles of mblk = 4*8 = 32 rows below 32 features (cluster/multi_gpu.mojo:84-85,
@@ -130,7 +130,7 @@ LANES = (
     ("svm-rbf", "svm/multi_gpu.mojo", "svm", "classify", 600, 16, 11),
     ("gp-regress", "gaussian_process/checks/kernels.mojo", "gp", "regress", 512, 8, 12),
     ("lasso-cd", "solver/multi_gpu.mojo", "lasso", "regress", 2000, 32, 13),
-    ("tsvd-gram", "core/gram_multi_gpu.mojo", "tsvd", "regress", 4000, 32, 14),
+    ("tsvd-gram", "gemm/gram_multi_gpu.mojo", "tsvd", "regress", 4000, 32, 14),
     ("kmeans", "cluster/multi_gpu.mojo", "kmeans", "blobs", 4000, 8, 15),
     ("dbscan", "dbscan/impl/multi_gpu.mojo", "dbscan", "blobs", 1500, 4, 16),
     ("gmm", "mixture/multi_gpu.mojo", "gmm", "blobs", 3000, 4, 17),

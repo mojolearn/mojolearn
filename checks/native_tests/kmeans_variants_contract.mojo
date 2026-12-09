@@ -10,7 +10,7 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from core.kmeans_variants_api import (
+from cluster.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot,
     MiniBatchFitRequest, MiniBatchPartialRequest, BisectFitRequest,
     BisectPredictRequest, VariantsQueryRequest,
@@ -19,7 +19,7 @@ from core.kmeans_variants_api import (
 from x_cluster.variants_dispatch import KMeansVariantsBackend, kmeans_variants_dispatch
 from x_cluster.entries import ENTRY_MINIBATCH, ENTRY_MINIBATCH_PARTIAL, ENTRY_BISECT, ENTRY_NEAREST, ENTRY_DISTANCES
 from x_cluster.out import ClusterOut
-from core.kmeans_variants_plan import VariantsAuxiliary
+from cluster.kmeans_variants_plan import VariantsAuxiliary
 
 comptime KMEANS_VARIANTS_CONTRACT_FIXTURES = 23
 

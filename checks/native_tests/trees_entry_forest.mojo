@@ -31,7 +31,7 @@ from ensemble.forest_fit_request import (
     XF_RESIDENT_RELEASE, XF_STRICT_RELEASE, forest_export_sizes_into, forest_export_verify_lists,
 )
 from ensemble.forest_entry import ForestImage, forest_entry_dispatch, forest_entry_publish
-from core.forest_calls import (
+from ensemble.forest_calls import (
     xf_ref, xf_caps, xf_numeric_mode, xf_dt_default_bins, xf_fit, xf_fit_dart, xf_export_sizes, xf_export_into,
     xf_export_verify, xf_export_release, xf_predict, xf_resident_prepare, xf_resident_predict, xf_resident_labels,
     xf_strict_prepare, xf_strict_predict, xf_snapshot_release, xf_stage_input, xf_unstage_input,

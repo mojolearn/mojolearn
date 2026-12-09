@@ -89,12 +89,12 @@ from x_prep.x_prep_native_owner_run import XprepRunInput
 from x_prep.prep_stateless_native_run import PrepLayout, OP_GATHER_COLS, _variance_program, _place_scratch
 from x_prep.preprocessing_program import prep_program_stage as _stage
 from x_prep.prep_x_record import _execute as prep_execute, _execute_at as prep_execute_at, PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH
-from core.prep_member import PrepDstArena
+from x_prep.prep_member import PrepDstArena
 from x_prep.prep_x_record import PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS
-from core.prep_member import _enc_run as prep_enc_run
+from x_prep.prep_member import _enc_run as prep_enc_run
 from x_prep.prep_x_record import _x_record as prep_x_record, PrepXHeld
 from x_prep.prep_x_record import _enc_arena_words as prep_enc_arena_words
-from core.prep_member import _whole as prep_whole, _rows as prep_rows
+from x_prep.prep_member import _whole as prep_whole, _rows as prep_rows
 from core.host_parallel import host_parallelize
 from core.admitted_refusals import admitted_rows_range_refusal
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

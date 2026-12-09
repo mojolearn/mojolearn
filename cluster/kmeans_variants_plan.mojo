@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Native auxiliary ownership and partial-update scalar state."""
 from core.host_parallel_copy import host_parallel_copy_bytes
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 
 
 # TOMBSTONE: MiniBatchStreamState (the partial_fit door's carried stream words) deleted by lane typed-core-L4 wave 4f:

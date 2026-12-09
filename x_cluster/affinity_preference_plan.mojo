@@ -3,7 +3,7 @@
 from core.sequential_input_plan import SequenceInputPlan, sequence_write, sequence_array_typestr, sequence_kind_code
 from core.admitted_input import admitted_cast_f32
 from core.host_finite_scan import host_all_finite_f32
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from core.native_array_layout import NativeArrayLayout
 
 

@@ -7,11 +7,11 @@ from std.sys.compile import is_defined
 from std.testing import TestSuite
 from checks.kernel_matrix import TARGET_COLUMN, COLUMN_CPU
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
-from core.kmeans_native_api import (
+from cluster.kmeans_native_api import (
     KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest, KMeansQueryRequest,
 )
-from core.kmeans_native_host import kmeans_host_native_v1
-from core.kmeans_native_device import kmeans_device_native_v1
+from cluster.kmeans_native_host import kmeans_host_native_v1
+from cluster.kmeans_native_device import kmeans_device_native_v1
 
 
 # The column this binary was built for (`-D MOJOLEARN_COLUMN_CPU=1` builds the host column).

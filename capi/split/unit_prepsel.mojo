@@ -14,7 +14,7 @@ from core.split_unit_map import SPLIT_UNIT_PREPSEL
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_prepsel import verify_prepsel_answer
 from core.split_unit import SPLIT_OP_SEAM
-from core.member_admit_prepsel import member_admit_prepsel_answer
+from x_prep.member_admit_prepsel import member_admit_prepsel_answer
 from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 
 

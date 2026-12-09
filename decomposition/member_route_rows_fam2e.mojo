@@ -90,7 +90,7 @@ from x_decomp.seam_linalg import (
 # PLS
 from x_decomp.pls_member import pls_member_v2
 # Decomposition: PCA, TruncatedSVD
-from core.decomposition_member import (
+from x_decomp.decomposition_member import (
     decomposition_member_v2, DECOMP_ROUTE_FUSED, DECOMP_ROUTE_TSQR, DECOMP_ROUTE_TSQR_MISSING, DECOMP_ROUTE_RANDOMIZED,
     DECOMP_ROUTE_RESIDENT, DECOMP_KIND_PCA,
 )

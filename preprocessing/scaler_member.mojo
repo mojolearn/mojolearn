@@ -85,7 +85,7 @@ from preprocessing.scaler_core import (
     scaler_transform_slot_restore, scaler_minmax_fill_slot, scaler_minmax_fill_colnan, scaler_nan_fill_slot,
     scaler_minmax_partial_fit_run,
 )
-from core.scaler_slot_runs import (
+from preprocessing.scaler_slot_runs import (
     scaler_slot_to_xprep, scaler_xprep_free, scaler_xprep_create, scaler_xprep_to_prep, scaler_prep_free,
 )
 from core.member_abi import (

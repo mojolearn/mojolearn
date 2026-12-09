@@ -26,7 +26,7 @@ from signal.function_rows_new_csp import fn_new_csp_route_serves, fn_new_csp_rou
 from signal.function_rows_f4 import fn_f4_route_serves, fn_f4_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
-from core.archive_unit_series import archive_unit_series_answer
+from tsa.archive_unit_series import archive_unit_series_answer
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_series import verify_series_answer
 

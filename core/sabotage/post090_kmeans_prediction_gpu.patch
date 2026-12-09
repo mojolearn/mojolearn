@@ -1,7 +1,7 @@
-diff --git a/core/kmeans_native_device.mojo b/core/kmeans_native_device.mojo
+diff --git a/cluster/kmeans_native_device.mojo b/cluster/kmeans_native_device.mojo
 index 44454e9cb9..0e59376cb1 100644
---- a/core/kmeans_native_device.mojo
-+++ b/core/kmeans_native_device.mojo
+--- a/cluster/kmeans_native_device.mojo
++++ b/cluster/kmeans_native_device.mojo
 @@ -141,6 +141,8 @@ struct KMeansDeviceKernels(KMeansNativeKernels):
                  kmeans_predict(ctx, source, r.rows, r.features, r.clusters,
                      center_words, destination, r.metric, finite_word=finite_word)

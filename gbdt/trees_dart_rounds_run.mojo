@@ -29,7 +29,7 @@ and residuals read round t-1's trees); the per-row work of each round runs
 on the device inside the image's step, fit and add.
 """
 from core.entry_table import EntryRef
-from core.forest_calls import xf_fit_dart, xf_export_sizes, xf_export_into, xf_export_release
+from ensemble.forest_calls import xf_fit_dart, xf_export_sizes, xf_export_into, xf_export_release
 from ensemble.forest_fit_request import ForestFitArgs
 from xtrees.dart_abi import XD_CAP_ROUND
 from xtrees.dart_calls import xd_caps, xd_open, xd_step, xd_add, xd_close

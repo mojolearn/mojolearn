@@ -95,7 +95,7 @@ from gbdt.trees_gbdt_fit_run import (
     gbdt_validate_search_options, _sabotaged,
 )
 from gbdt.gbdt_auto_rate_table import gbdt_auto_rate_row
-from core.host_archive_gbdt import host_archive_gbdt_text
+from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from core.seed_u64 import seed_word_of
 
 # ---- the member kinds, `_same` and S4 (the other libraries' parameter names): core/gbdt_names.mojo (lane

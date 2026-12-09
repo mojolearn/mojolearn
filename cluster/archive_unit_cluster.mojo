@@ -11,12 +11,12 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from core.archive_member_cluster import (
+from cluster.archive_member_cluster import (
     archive_save_dbscan, archive_load_dbscan, archive_save_kde, archive_load_kde, archive_save_gmm, archive_load_gmm,
     archive_save_agglomerative, archive_load_agglomerative, archive_save_spectral, archive_load_spectral,
 )
-from core.archive_member_cluster import archive_save_hdbscan, archive_load_hdbscan  # lane lack-a3
-from core.archive_member_neighbors import (
+from cluster.archive_member_cluster import archive_save_hdbscan, archive_load_hdbscan  # lane lack-a3
+from neighbors.archive_member_neighbors import (
     archive_save_knn, archive_load_knn, archive_save_radius, archive_load_radius, archive_save_ivf, archive_load_ivf,
     archive_save_ann, archive_load_ann, archive_ann_table,
 )

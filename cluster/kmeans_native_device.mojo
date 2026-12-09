@@ -2,7 +2,7 @@
 """Native KMeans plumbing over the existing tuned device operations."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorError
-from core.kmeans_native_api import (
+from cluster.kmeans_native_api import (
     KMeansNativeKernels, KMeansFitRequest, KMeansFitResult, KMeansQueryRequest,
     KMeansQueryResult, KMeansScoreRequest, KMeansScoreResult, kmeans_native_dispatch,
     KMEANS_CAP_JOINT, KMEANS_CAP_RESIDENT, KMEANS_CAP_FOLD,

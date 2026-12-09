@@ -75,7 +75,7 @@ from x_decomp.svd_full import (
 )
 from core.device_pool import pool_give, pool_take
 from core.xtdz_coalesced import column_mean_launch
-from core.gram_splitk import gram_splitk_applies
+from gemm.gram_splitk import gram_splitk_applies
 from std.sys.compile import is_defined
 
 #: FAST Apple default proposal, measured source 34b4f6c72 (2026-10-04).

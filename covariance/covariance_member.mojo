@@ -46,7 +46,7 @@ nature here: the store's bookkeeping; the programs are the family's and run on t
 """
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy
-from core.naive_bayes_member import (
+from naive_bayes.naive_bayes_member import (
     NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE, _Rows, _rows, _x_source, _copy_out, _run_plan, _route_gathers, nb_wide_index,
 )
 from core.member_abi import (

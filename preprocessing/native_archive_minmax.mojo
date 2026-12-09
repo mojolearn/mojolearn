@@ -2,7 +2,7 @@
 """Typed MinMaxScaler checkpoint schema, metadata and member ownership."""
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
-from core.native_archive_linear import native_archive_string, native_archive_exact
+from glm.native_archive_linear import native_archive_string, native_archive_exact
 from core.native_archive_scalar_text import archive_data_word
 from core.native_archive_write import NativeArchiveMember, archive_uint, archive_owned, archive_string
 

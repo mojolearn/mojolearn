@@ -83,7 +83,7 @@ from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_attribute_find, schema_attribute_read, schema_attribute_copy
 from core.result_store import ResultArray
 from core.fn_entry_kit import FnResult
-from core.forest_member_run import FM_FLAG_TREE_START
+from ensemble.forest_member_run import FM_FLAG_TREE_START
 from parallel.parallel_drive import (
     ParIntP, ParF64P, ParF32P, ParU8P, ParStrP, par_devices, par_route_admit, par_state,
     par_class_admit, par_fitted_admit, par_named_admit, par_width, par_coop_enter, par_coop_exit, par_twin_unfitted,

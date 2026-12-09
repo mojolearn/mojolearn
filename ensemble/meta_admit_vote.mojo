@@ -102,7 +102,7 @@ from core.member_state_table import MemberStatePtr, member_state_find
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 # the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo): a cv given as a SPLIT state handle, as the Python
 # door's strict reader writes its spec (the route set; a random_state=None seed drawn once per read)
-from core.split_member import split_spec_of_handle
+from model_selection.split_member import split_spec_of_handle
 from std.memory import bitcast
 from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
 # THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi.mojo), read at compile time

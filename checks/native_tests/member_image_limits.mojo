@@ -61,7 +61,7 @@ from gbdt.gbdt_member import (
     GbdtMemberSlot, _feature_tail, _feature_flags, _group_sizes, _category_fit, _category_apply,
     _pairs_words, _eval_scan,
 )
-from gbdt.data.category_map import (
+from core.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
     category_block_feature,
 )

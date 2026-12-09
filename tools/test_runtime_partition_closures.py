@@ -61,7 +61,7 @@ def test_shared_host_allocator_has_no_archive_or_tree_training_dependency():
     closure = shared_graph().closure(['host_array_native_pack'])
     assert closure['scope'] == 'closure', closure['unresolved']
     assert 'bindings/host_archive_native_door.mojo' not in closure['files']
-    assert 'core/host_archive_gbdt.mojo' not in closure['files']
+    assert 'gbdt/host_archive_gbdt.mojo' not in closure['files']
     assert not any(path.startswith('gbdt/') for path in closure['files'])
 
 

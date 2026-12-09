@@ -42,7 +42,7 @@ from core.member_abi import MemberCall, MemberMatrix  # lane forms-c: `table_cal
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from gbdt.data.category_map import (
+from core.category_map import (
     CategoryKeyPtr,
     CategoryF32Ptr,
     CATEGORY_KEY_MISSING,

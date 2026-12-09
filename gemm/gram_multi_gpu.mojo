@@ -25,7 +25,7 @@ launch (`_splitk_launch_one` / `_splitk_launch_centered_one`) when
 """
 from core.device_plan import DevicePlan, device_plan_current
 from core.device_zero import enqueue_fill
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     GRAM_MAX_CELLS_PER_THREAD,
     _enqueue_partial,
     _enqueue_partial_centered,

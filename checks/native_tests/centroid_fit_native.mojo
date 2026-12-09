@@ -12,7 +12,7 @@ from x_cluster.cluster_centroid_fit_api import (
     MeanShiftFitRequest,
     AffinityFitRequest,
 )
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from x_cluster.centroid_fit_host import cluster_centroid_fit_host_v1
 from x_cluster.centroid_fit_device import cluster_centroid_fit_device_v1
 from std.sys.compile import is_defined

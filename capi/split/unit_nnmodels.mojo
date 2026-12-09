@@ -22,9 +22,9 @@ from core.member_schema_types import SchemaValue
 from core.result_store import ResultArray
 from core.seam_ids_a import SEAM_SEQUENCE_STATE_DICT, SEAM_SEQUENCE_LOAD_STATE_DICT
 from sequence.sequence_state_dict import sequence_state_dict, sequence_load_state_dict
-from core.archive_unit_series import archive_unit_arima_answer
-from core.member_admit_nnmodels import member_admit_nnmodels_answer
-from core.sequence_steps_run import sequence_steps_run_answer
+from tsa.archive_unit_series import archive_unit_arima_answer
+from sequence.member_admit_nnmodels import member_admit_nnmodels_answer
+from sequence.sequence_steps_run import sequence_steps_run_answer
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:

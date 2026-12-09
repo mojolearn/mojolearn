@@ -13,7 +13,7 @@ from std.sys.compile import is_defined
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, require
 from core.host_parallel import host_parallelize
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from hdbscan.hdbscan_fit_api import (
     HdbscanFitDriver,

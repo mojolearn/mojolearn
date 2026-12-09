@@ -106,7 +106,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT,
 )
 from core.member_state_table import MemberStatePtr, member_state_find
-from core.member_route_rows_meta import meta_route_entries
+from ensemble.member_route_rows_meta import meta_route_entries
 from core.arena_prog_run import MetricArenaOwner
 from model_selection.msel_split_run import MselCounterRng
 from model_selection.split_grid import (

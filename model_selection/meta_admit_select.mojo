@@ -72,7 +72,7 @@ from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_release, meta_admit_plan, meta_admit_handle, meta_admit_release,
 )
 from x_prep.x_prep_native_owner_run import xprep_r3
-from core.prep_member import PREP_KIND_IMPUTER
+from x_prep.prep_member import PREP_KIND_IMPUTER
 from x_prep.prep_x_record import PREP_ROUTE_OUT
 from x_prep.prep_encode_imputer_run import IMP_MEAN, IMP_MEDIAN, IMP_MOST_FREQUENT, IMP_CONSTANT
 from x_prep.prep_select_run import (

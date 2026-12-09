@@ -9,8 +9,8 @@ from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_LOGISTIC, MEMBER_FAMILY_XLINEAR, MEMBER_FAMILY_SGD, MEMBER_FAMILY_CD,
     MEMBER_FAMILY_LINEAR_SVM,
 )
-from core.linear_models_admit import linear_models_host_admit, linear_models_host_admit_weights
-from core.prep_admit import prep_host_admit_x
+from glm.linear_models_admit import linear_models_host_admit, linear_models_host_admit_weights
+from x_prep.prep_admit import prep_host_admit_x
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_WEIGHTS
 

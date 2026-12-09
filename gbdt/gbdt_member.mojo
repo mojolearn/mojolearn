@@ -142,7 +142,7 @@ from gbdt.trees_gbdt_fit_run import (
     gbdt_bias_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
     gbdt_ordered_rows_check, gbdt_ordered_target_check, gbdt_ordered_order,
 )
-from gbdt.data.category_map import (
+from core.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
     category_block_feature, category_apply_column,
 )
@@ -150,7 +150,7 @@ from gbdt.data.category_map import (
 # non-numeric columns, admitted at the C boundary; the refusals of the role each column has here, in the old door's words
 from core.admission_table import table_refusal, table_keys_of_column, TABLE_INFO_WORDS
 from std.collections import Optional
-from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
+from gbdt.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from core.sha256 import Sha256
 from core.seed_u64 import seed_of_word
 from ensemble.host_entry_table_calls import fh_gbdt_expand_ctr, fh_gbdt_predict, fh_gbdt_sigmoid_pair

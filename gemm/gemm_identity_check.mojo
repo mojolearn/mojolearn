@@ -52,7 +52,7 @@ from gemm.gemm import (
     gemm_tn,
     gemv_n,
 )
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     GRAM_MAX_CELLS_PER_THREAD,
     GRAM_MAX_COLS,
     GRAM_SPLITK_RESOLVED_COLUMN,

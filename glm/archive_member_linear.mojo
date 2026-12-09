@@ -30,7 +30,7 @@ from preprocessing.native_archive_standard import (
 from preprocessing.native_archive_minmax import (
     NativeMinMaxArchiveClass, native_minmax_archive_plan, native_minmax_archive_members,
 )
-from core.native_archive_linear import native_linear_archive_plan
+from glm.native_archive_linear import native_linear_archive_plan
 from cholesky.native_archive_cholesky import (
     NativeCholeskyArchiveSaved, native_cholesky_archive_plan, native_cholesky_archive_error,
     native_cholesky_archive_members,

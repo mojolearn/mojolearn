@@ -2,7 +2,7 @@
 """Typed transport for the existing OPTICS graph/extraction algorithms."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 
 comptime OPTICS_FIT_ABI = "mojolearn.optics_fit.native.v1"
 comptime OPTICS_FIT_COUNT = 2

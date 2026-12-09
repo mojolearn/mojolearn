@@ -7,12 +7,12 @@ from core.member_abi import MemberMatrix
 from core.member_families import (
     MEMBER_FAMILY_KERNEL_SVM, MEMBER_FAMILY_KERNEL_RIDGE, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_DISCRIMINANT,
 )
-from core.kernel_family_admit import (
+from kernel_methods.kernel_family_admit import (
     kernel_family_host_admit_x, kernel_family_admit_weights, kernel_svm_fp_admit_shape, kernel_svm_fp_admit_fit,
 )
 from core.member_abi import MemberPlan
 from core.seam_ids_b import SEAM_KSVM_FP_SHAPE, SEAM_KSVM_FP_FIT
-from core.classify_xprep_admit import xprep_classify_admit_x, xprep_classify_host_admit, naive_bayes_admit_weights
+from x_prep.classify_xprep_admit import xprep_classify_admit_x, xprep_classify_host_admit, naive_bayes_admit_weights
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ADMIT_SHAPE, SEAM_ADMIT_VALUE, SEAM_ADMIT_WEIGHTS
 

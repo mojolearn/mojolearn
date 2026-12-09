@@ -5,7 +5,7 @@ gbdt model, CTR and oblivious-tree code), moved here unchanged so that the share
 callers are the trees family's (core/host_forest_admit.mojo, core/archive_member_gbdt.mojo). Once per load; nothing
 per call or per row."""
 from core.native_archive_read import NativeArchiveDecoded
-from core.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
+from gbdt.host_archive_gbdt import HostArchiveGBDT, host_archive_gbdt_text
 from core.native_archive_reader import (
     NativeArchivePlan, archive_escaped, archive_utf8_text, archive_i64, archive_f64, archive_has, archive_text,
     archive_layout, archive_exact, _gbdt_optional_tail, ARCHIVE_GBDT_MODEL, ARCHIVE_GBDT_META, ARCHIVE_GBDT_BIAS,

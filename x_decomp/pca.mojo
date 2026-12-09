@@ -79,7 +79,7 @@ from x_decomp.jacobi_par import (
 from x_decomp.cells import F32Ptr
 from x_decomp.eigh_scale import enqueue_es_scale, enqueue_es_unscale_diag
 from x_decomp.rr import RR_OFF_TPB, rr_block, rr_converged, rr_cs, rr_fro_kept, rr_gate_state, rr_vrow
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     gram_centered_splitk_into,
     gram_splitk_applies,
     gram_splitk_chunk_count,

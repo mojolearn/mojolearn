@@ -227,7 +227,7 @@ estimator) is not used by that route.
 """
 
 from gbdt.ctrs.ctr_bins_builder import TCtrBinBuilder
-from gbdt.digest.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
+from core.city import city_hash_64, int_hash_impl_u32, int_hash_impl_u64
 from gbdt.models.oblivious_model import TBinarySplit
 
 

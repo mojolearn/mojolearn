@@ -85,13 +85,13 @@ from x_prep.prep_x_record import (
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
     PREP_ROUTE_MAXABS_DIRECT,
 )
-from core.prep_member import (
+from x_prep.prep_member import (
     prep_member_v2, PREP_KIND_ROBUST, PREP_KIND_MAXABS, PREP_KIND_QUANTILE, PREP_KIND_POWER, PREP_KIND_IMPUTER,
     PREP_KIND_KBINS, PREP_KIND_SPLINE, PREP_KIND_ORDINAL, PREP_KIND_ONEHOT, PREP_KIND_TARGET,
     PREP_KIND_SC_POINTWISE, PREP_KIND_SC_ROWTOTAL, PREP_KIND_SC_SCALE, PREP_KIND_SC_REGRESS, PREP_KIND_SC_HVG,
     PREP_KIND_LABEL,
 )
-from core.select_member import select_member_v2, SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
+from x_prep.select_member import select_member_v2, SELECT_KIND_VARIANCE, SELECT_KIND_KBEST
 from x_prep.x_prep_native_owner_run import xprep_r3
 from x_prep.prep_encode_cats_run import CAT_FIT_UNIQUE, CAT_FIT_SCAN, CAT_FIT_PACK_SORT, CAT_FIT_PACK_PRESENT
 from x_prep.prep_encode_imputer_run import IMP_MEDIAN
@@ -107,7 +107,7 @@ from x_prep.image_words import (
     X_PREP_C08_ROUTES, X_PREP_CLS2_CAT,
 )
 # Scrublet (Prep kind 19, lane M-PREP): the three tables its RUN reads, published by this library once
-from core.prep_member import PREP_KIND_SCRUBLET
+from x_prep.prep_member import PREP_KIND_SCRUBLET
 from neighbors.neighbors_entry_table import NeighborsEntryKey, neighbors_ops_publish, neighbors_ops_entry
 from x_decomp.decomp_entry_table_pca import pca_ops_publish, pca_ops_entry
 from decomposition.pca_ops_entry_host import PCA_OPS_HOST_API, pca_ops_host_v1

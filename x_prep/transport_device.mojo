@@ -12,8 +12,8 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from x_prep.prep_entry_table import PrepEntryKey, prep_table_publish, PREP_TABLE_X_PREP
 from core.shared_slot import SharedSlot
-from core.naive_bayes_member import naive_bayes_member_publish
-from core.discriminant_member import discriminant_member_publish
+from naive_bayes.naive_bayes_member import naive_bayes_member_publish
+from naive_bayes.discriminant_member import discriminant_member_publish
 from x_prep.device import run_program_device, run_program_device_ranges
 from core.store_transport_device import store_transport_op
 from x_prep.transport_abi import (

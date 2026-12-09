@@ -47,7 +47,7 @@ from core.member_abi import (
     MEMBER_I32, MEMBER_I64, MEMBER_F32, MEMBER_F64, MEMBER_BLOCK_COEF,
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_ENSEMBLE
-from core.discriminant_member import discriminant_member_v2
+from naive_bayes.discriminant_member import discriminant_member_v2
 from x_prep.prep_classify_prog_run import ClsRunPlan
 from x_prep.prep_select_run import RfeFitPlan, rfe_fit_run, rfe_member_source, RFE_SELECT_COUNT
 from x_prep.transport_host import x_prep_transport_host_v1

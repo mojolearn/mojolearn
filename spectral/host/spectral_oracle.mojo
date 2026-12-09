@@ -56,7 +56,7 @@ from cluster.host.kmeans_oracle import (
     host_plan_sum_scale,
     host_row_norms,
 )
-from core.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
+from neighbors.knn_host_predict import KNN_HOST_METRIC_FROM_IS_SQRT, host_knn_search
 from gemm.host.identical_gemm import contract_leaf_size
 from spectral.checks.symmetric_eig_host import (
     hflush,

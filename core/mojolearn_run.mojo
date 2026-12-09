@@ -18,8 +18,8 @@ from x_decomp.tsvd_native_fold import tsvd_fold_native_v1
 from model_selection.msel_fold_transport import msel_fold_store_v1
 from parallel.parallel_base_entry_device import CORE_DEVCTX_SLOT
 from core.shared_slot import SharedSlot
-from core.kmeans_native_api import KMEANS_NATIVE_ABI
-from core.kmeans_native_device import kmeans_device_native_v1
+from cluster.kmeans_native_api import KMEANS_NATIVE_ABI
+from cluster.kmeans_native_device import kmeans_device_native_v1
 from core.neural_context import process_ctx
 from cluster.estimator import kmeans_fit, KMeansFitResult
 

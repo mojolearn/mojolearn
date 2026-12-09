@@ -146,7 +146,7 @@ the one caller, so OLS and tSVD are bit-for-bit untouched. DEVIATION 42.
 """
 
 from core.device_plan import DevicePlan
-from core.gram_multi_gpu import (
+from gemm.gram_multi_gpu import (
     gram_plan_current,
     gram_splitk_launch_centered_dispatch,
     gram_splitk_launch_dispatch,

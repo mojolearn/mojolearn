@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Typed HDBSCAN query configuration, spans and original snapshot policy."""
 from core.hostptr import f32_ptr, i32_ptr, read_f32, read_i32
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 

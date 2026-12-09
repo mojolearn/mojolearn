@@ -2,7 +2,7 @@
 """Typed StandardScaler checkpoint schema, count storage and final views."""
 from std.memory import bitcast
 from core.native_archive_read import NativeArchiveDecoded
-from core.native_archive_linear import (
+from glm.native_archive_linear import (
     native_archive_string, native_archive_exact, native_archive_field_index,
     native_archive_ancestry_matches,
 )

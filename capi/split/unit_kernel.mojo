@@ -15,8 +15,8 @@ from core.split_unit_map import SPLIT_UNIT_KERNEL
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_kernel import verify_kernel_answer
 from core.split_unit import SPLIT_OP_SEAM
-from core.archive_unit_kernel import archive_unit_kernel_answer
-from core.member_admit_kernel import member_admit_kernel_answer
+from kernel_methods.archive_unit_kernel import archive_unit_kernel_answer
+from kernel_methods.member_admit_kernel import member_admit_kernel_answer
 from kernel_methods.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 
 

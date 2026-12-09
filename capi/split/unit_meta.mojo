@@ -32,7 +32,7 @@ from conformal.conformal_member import conformal_member_v1
 # the front's calls into this unit (core/seam_meta.mojo: SPLIT_OP_SEAM, ids core/seam_ids_a.mojo), answered with the
 # direct calls that module makes in the single library (lane split-seams-a)
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
-from core.split_member import split_member_answer
+from model_selection.split_member import split_member_answer
 # this unit's schema hooks (generated into the split stage by tools/ops/capi_split.py from the map's hook_modules)
 from core.split_hooks_meta import split_hooks_answer
 from core.seam_ids_a import (

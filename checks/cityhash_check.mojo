@@ -44,7 +44,7 @@ is needed.
 
 from std.testing import TestSuite
 
-from gbdt.digest.city import city_hash_64
+from core.city import city_hash_64
 from gbdt.models.hash import calc_hash, cat_hash_chain_element
 
 

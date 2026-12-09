@@ -8,7 +8,7 @@ from core.member_abi import MemberMatrix, MemberPlan, MEMBER_OP_FIT
 from core.member_families import (
     MEMBER_FAMILY_PLS, MEMBER_FAMILY_DECOMPOSITION, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE,
 )
-from core.decomp_families_host_admit import (
+from x_decomp.decomp_families_host_admit import (
     pls_host_admit, decomposition_host_admit, xdecomp_host_admit, tsne_host_after_fit_xy, cholesky_host_admit,
     manifold_ignored_y,
     decomp_families_host_shape, XDECOMP_HOST_KIND_DL, XDECOMP_HOST_KIND_ENVELOPE, XDECOMP_HOST_KIND_ALS,

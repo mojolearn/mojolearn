@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """Resident-center identity and release state; storage pins live at PACK."""
-from core.kmeans_native_api import KMeansNativeDriver
+from cluster.kmeans_native_api import KMeansNativeDriver
 
 
 @fieldwise_init

@@ -777,7 +777,7 @@
    "7fe7b09782527b8368715be7b01de13e4cfc0d8dbdacc61950324957df2fd057"
   ],
   [
-   "core/host_archive_gbdt.mojo",
+   "gbdt/host_archive_gbdt.mojo",
    "f918f12e5b5aee90bbfef3cff497fe69d31835aa854be12cef675d665d2f3b60"
   ],
   [
@@ -977,7 +977,7 @@
    "270266ec67ffd6e9274e7a60d91e8eabb8484533e6ea283bd83c3afe48ce7da0"
   ],
   [
-   "gbdt/digest/city.mojo",
+   "core/city.mojo",
    "47c3260a582ca0f1c89a80365b26e430ccffe04a80c939558845eee8ed655bab"
   ],
   [

@@ -93,7 +93,7 @@ from core.entry_table import entry_ref_unresolved
 from core.member_abi import MEMBER_OP_SCORE
 from model_selection.msel_search_run import MselSearchPlan, msel_search_run
 from core.entry_table import entry_ref_gil_free
-from core.forest_calls import xf_ref, xf_caps
+from ensemble.forest_calls import xf_ref, xf_caps
 from ensemble.forest_entry_table import ForestEntryKey, FOREST_TABLE_RF
 from ensemble.forest_fit_request import XF_CAP_SESSION
 from core.member_abi import MEMBER_OP_IMPORT, MEMBER_IMPORT_DONE, MEMBER_BLOCK_BY_INDEX, MEMBER_OP_NEW

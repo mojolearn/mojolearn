@@ -80,7 +80,7 @@ then the tokenizer's trainer, fixture module and two binding names. Six named
 numerical paths in the unresolved owner closure are treated separately:
 `cluster/__init__.mojo`, `cluster/host/__init__.mojo`,
 `cluster/host/kmeans_oracle.mojo`, `tsa/ic_min_device.mojo`,
-`core/knn_host_predict.mojo`, and `core/rows_bytes_device.mojo`. Each requires
+`neighbors/knn_host_predict.mojo`, and `core/rows_bytes_device.mojo`. Each requires
 its reported OLS dependency while shared. Any other newly shared file fails
 normally; this is not permission to widen the reviewed file set.
 

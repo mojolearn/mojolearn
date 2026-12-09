@@ -4,7 +4,7 @@ the NLME family for a from_nmtran construction's merged values (core/state_ops_n
 direct call below; a split build stages capi/split/front/core/seam_state.mojo over this file (the same name, through the
 stats unit's entry, SEAM_NMTRAN_VALUES). Once per from_nmtran construction."""
 from core.member_schema_types import SchemaEstimator, SchemaValue
-from core.state_ops_nlme import nlme_nmtran_values
+from nlme.state_ops_nlme import nlme_nmtran_values
 
 
 @always_inline

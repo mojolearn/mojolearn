@@ -28,7 +28,7 @@ from core.member_route_rule import (
     member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from core.split_member import split_member_v2
+from model_selection.split_member import split_member_v2
 
 #: The families these rows route, for the resolver's MEMBER_ROUTE_FAMILIES words.
 comptime SPLIT_ROUTE_FAMILIES = "Split (57)"

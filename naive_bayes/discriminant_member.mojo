@@ -89,7 +89,7 @@ from x_prep.prep_classify_prog_run import (
     cls_lda_svd_program, cls_lda_cov_program, cls_lda_transform_program, cls_lda_pair_program, cls_qda_fit_program,
     cls_score_program, cls_borrowed_run,
 )
-from core.naive_bayes_member import (
+from naive_bayes.naive_bayes_member import (
     NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE, NB_ROUTE_PROBA64,
     _Rows, _rows, _x_source, _plain, _copy_out, _fit_views, _fit_shape, _run_plan, _route_gathers,
     nb_wide_index,

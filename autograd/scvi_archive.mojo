@@ -27,7 +27,7 @@ from std.memory import unsafe_memcpy, bitcast
 from core.native_archive_span import ArchiveSpan
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_uint
 from core.native_archive_read import NativeArchiveDecoded, native_archive_read
-from core.native_archive_linear import native_archive_field_index
+from glm.native_archive_linear import native_archive_field_index
 from core.archive_member_common import (
     archive_zip_bytes, ARCHIVE_C_PYTHON_MINOR, ARCHIVE_C_PYTHON_MICRO, ArchiveLoad, ArchiveBlock, archive_block_f64,
 )

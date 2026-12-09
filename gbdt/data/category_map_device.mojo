@@ -38,7 +38,7 @@ from core.fold_x_device import FOLD_X_STORE
 from core.fold_x_word import fold_x_slot
 from core.label_encode import LABEL_KIND_U64
 from core.label_encode_device import device_unique_inverse_resident
-from gbdt.data.category_map import CATEGORY_MAP_VERSION, CATEGORY_MAX_VALUES, category_key_f32
+from core.category_map import CATEGORY_MAP_VERSION, CATEGORY_MAX_VALUES, category_key_f32
 
 comptime _TPB = 256
 comptime _FP = MutPointer[Float32, MutAnyOrigin]

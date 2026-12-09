@@ -224,7 +224,7 @@ from ensemble.ensemble_meta_run import meta_f64_zero
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
-from core.forest_calls import (
+from ensemble.forest_calls import (
     xf_stage_input, xf_unstage_input, xf_dt_default_bins, xf_caps, xf_session_open, xf_session_close,
     xf_export_sizes, xf_export_into, xf_export_release,
 )
@@ -296,7 +296,7 @@ from xtrees.trees_ada_fit_run import (
     ada_target_extreme,
 )
 from xtrees.trees_forest_run import forest_export_counts
-from core.forest_member_run import FM_HEAD, FM_WORD_SLOTS
+from ensemble.forest_member_run import FM_HEAD, FM_WORD_SLOTS
 from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,

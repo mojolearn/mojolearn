@@ -20,7 +20,7 @@ from x_decomp.decomp_entry_table_pca import (
 from decomposition.impl.pca_owner import pca_fit_owned
 # lane sc-scrublet-2: the device-view fit (PCA_OP_FIT_DEVICE_X) reads the caller's buffers on the x_prep context
 from max.gpu.host import DeviceBuffer
-from core.gram_splitk import gram_splitk_applies
+from gemm.gram_splitk import gram_splitk_applies
 from decomposition.estimator import PCA_FAST_POOL, pca_fit_cov_device_x
 from x_prep.store_slot import x_prep_ctx
 

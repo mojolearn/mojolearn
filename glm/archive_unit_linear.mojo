@@ -12,8 +12,8 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from core.archive_member_cluster import archive_save_kmeans, archive_load_kmeans
-from core.archive_member_linear import (
+from cluster.archive_member_cluster import archive_save_kmeans, archive_load_kmeans
+from glm.archive_member_linear import (
     archive_save_standard, archive_load_standard, archive_save_minmax, archive_load_minmax, archive_save_linear,
     archive_load_linear, archive_save_cd, archive_load_cd, archive_save_logistic, archive_load_logistic,
 )

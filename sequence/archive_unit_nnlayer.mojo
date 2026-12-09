@@ -10,7 +10,7 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from core.archive_member_embedding import archive_save_embedding, archive_load_embedding  # lane nn-graph2
+from embedding.archive_member_embedding import archive_save_embedding, archive_load_embedding  # lane nn-graph2
 
 
 def _embedding_class(name: String) -> Bool:

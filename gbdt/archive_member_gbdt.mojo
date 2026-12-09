@@ -35,7 +35,7 @@ from core.native_archive_reader import (
     ARCHIVE_GBDT_CATEGORY_MAP, ARCHIVE_GBDT_IMPORTANCES, ARCHIVE_GBDT_FEATURES, ARCHIVE_GBDT_SAVED_DIM,
     ARCHIVE_GBDT_CLASSES, ARCHIVE_GBDT_BEST, ARCHIVE_GBDT_STOPPED,
 )
-from core.native_archive_gbdt_text import native_archive_gbdt_dim  # lane split-seams-b (moved unchanged)
+from gbdt.native_archive_gbdt_text import native_archive_gbdt_dim  # lane split-seams-b (moved unchanged)
 from core.native_archive_writer import native_archive_gbdt_members, archive_f64_words
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import (

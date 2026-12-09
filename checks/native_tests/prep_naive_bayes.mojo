@@ -53,7 +53,7 @@ from core.member_abi import (
     MEMBER_OP_IMPORT, MEMBER_OP_OUTPUTS, MEMBER_I32, MEMBER_F32, MEMBER_F64, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
 )
 from core.member_families import MEMBER_FAMILY_NAIVE_BAYES
-from core.naive_bayes_member import (
+from naive_bayes.naive_bayes_member import (
     naive_bayes_member_v2, NB_KIND_CATEGORICAL, NB_BLOCK_LOG_PROB, NB_BLOCK_LOG_PRIOR, NB_BLOCK_FEATURE_COUNT,
     NB_BLOCK_CLASS_COUNT, NB_BLOCK_CATEGORIES,
 )

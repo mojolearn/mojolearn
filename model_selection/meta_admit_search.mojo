@@ -155,7 +155,7 @@ from core.result_store import ResultArray
 # 90c5a5d3fb): a cv given as a SPLIT state handle as the Python door's strict reader writes its spec (the route set,
 # a random_state=None seed drawn once per admission), and ParameterSampler's draw: ONE body for both
 # (audit p3-e1c: this file imported a guessed `split_member_spec` and drew the sampler's permutation itself)
-from core.split_member import split_spec_of_handle, split_sampler_order
+from model_selection.split_member import split_spec_of_handle, split_sampler_order
 # the grid's expansion (audit-p3-n-split MERGE NOTE A: one body with the SPLIT family's ParameterGrid)
 from model_selection.split_grid import SplitGridLayout, split_grid_layout, split_grid_expand
 # best_estimator_ as a state of the C state table (audit p3-e1c): made by name as every C state is, its fitted blocks

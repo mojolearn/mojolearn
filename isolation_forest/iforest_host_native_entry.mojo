@@ -41,7 +41,7 @@ Cost: none on any existing path (nothing calls this file but a Python-free calle
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from ensemble.forest_fit_request import fit_loop_put
 from core.hostptr import f64_ptr
-from core.iforest_entry import (
+from isolation_forest.iforest_entry import (
     IFEntryOwner, IFExportRequest, IFForestRunRequest, IFForestSpans, IFImage, IFRunRequest, IF_CAP_RESIDENT,
     if_entry_dispatch, if_entry_publish,
 )

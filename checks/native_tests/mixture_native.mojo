@@ -12,7 +12,7 @@ answer for its labels: the first four rows share one label, the last four
 the other.
 """
 from std.math import isfinite
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
 from mixture.mixture_native_api import (
     GmmDriver,

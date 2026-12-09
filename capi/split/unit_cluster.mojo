@@ -17,8 +17,8 @@ from cluster.member_route_rows_fam2d import (
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered with the direct calls the
 # single library's seam modules make
 from core.split_unit import SPLIT_OP_SEAM
-from core.archive_unit_cluster import archive_unit_cluster_answer
-from core.member_admit_cluster import member_admit_cluster_answer
+from cluster.archive_unit_cluster import archive_unit_cluster_answer
+from cluster.member_admit_cluster import member_admit_cluster_answer
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_cluster import verify_cluster_answer
 from core.split_unit import SEAM_SCHEMA_HOOK

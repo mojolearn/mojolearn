@@ -89,7 +89,7 @@ from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from std.atomic import Atomic, Ordering
 from core.admitted_refusals import admitted_finite_refuse, door_rows_refuse
-from core.kmeans_native_api import (
+from cluster.kmeans_native_api import (
     KMeansNativeDriver, KMeansFitRequest, KMeansFitResult, KMeansQueryRequest, KMeansScoreRequest, KMeansFoldStore,
     KMEANS_CAP_JOINT, KMEANS_CAP_RESIDENT, KMEANS_CAP_FOLD,
 )
@@ -115,7 +115,7 @@ from core.member_abi import MEMBER_CAN_SCOPE, MEMBER_SCOPE_NONE
 from core.host_parallel import host_widen_index_i64
 # lane vdf-scope-cluster (2026-11-24): the scope's per-family store (lane vdf-scope-run,
 # core/arena_cache_run.mojo) on the fold image's store (core/kmeans_fold_transport.mojo).
-from core.kmeans_fold_transport import kmeans_fold_store_ref, KMEANS_FOLD_PREFIX
+from cluster.kmeans_fold_transport import kmeans_fold_store_ref, KMEANS_FOLD_PREFIX
 from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
 
 comptime _CHUNK = 256

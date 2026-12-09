@@ -15,8 +15,8 @@ from core.split_unit_map import SPLIT_UNIT_LINEAR
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_linear import verify_linear_answer
 from core.split_unit import SPLIT_OP_SEAM
-from core.archive_unit_linear import archive_unit_linear_answer
-from core.member_admit_linear import member_admit_linear_answer
+from glm.archive_unit_linear import archive_unit_linear_answer
+from glm.member_admit_linear import member_admit_linear_answer
 from glm.member_route_rows_own import own_route_serves, own_route_row
 from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 

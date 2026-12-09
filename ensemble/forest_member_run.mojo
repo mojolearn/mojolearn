@@ -152,7 +152,7 @@ store's bookkeeping.
 from std.sys.info import size_of
 from std.memory import unsafe_memcpy, unsafe_memset_zero, bitcast
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
-from core.forest_calls import (
+from ensemble.forest_calls import (
     xf_caps, xf_export_sizes, xf_export_into, xf_export_release, xf_predict, xf_resident_prepare,
     xf_resident_predict, xf_resident_labels, xf_strict_prepare, xf_strict_predict, xf_snapshot_release,
     xf_export_verify,
@@ -160,7 +160,7 @@ from core.forest_calls import (
 from ensemble.forest_fit_request import (
     XF_CAP_DEVICE_SCAN, XF_CAP_DEV_ROWS, XF_CAP_ET_CODES, XF_RESIDENT_RELEASE, XF_STRICT_RELEASE,
 )
-from core.forest_calls import xf_fit_rows, xf_resident_rows
+from ensemble.forest_calls import xf_fit_rows, xf_resident_rows
 from ensemble.forest_entry_table import FOREST_TABLE_RF, FOREST_TABLE_ET
 from ensemble.forest_store_transport import forest_store_transport_ref, FOREST_STORE_PREFIX_RF, FOREST_STORE_PREFIX_ET
 from core.arena_cache_run import arena_scope_store_put

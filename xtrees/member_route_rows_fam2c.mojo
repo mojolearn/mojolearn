@@ -98,7 +98,7 @@ from xtrees.dart_runs_device import x_trees_dart_device_v1
 from xtrees.glue_runs import x_trees_glue_v1
 from gbdt.dart_member import dart_member_v2
 # IsolationForest
-from core.iforest_entry import IF_OP_COUNT
+from isolation_forest.iforest_entry import IF_OP_COUNT
 from isolation_forest.isolation_forest_member import isolation_forest_member_v2
 from isolation_forest.iforest_host_native_entry import iforest_host_entry_native
 from isolation_forest.iforest_gpu_native_entry import svm_iforest_entry_v1

@@ -112,7 +112,7 @@ from checks.kernel_matrix import (
     vendor_fp32_matmul_precision_name,
 )
 from checks.hardware_matrix import gram_splitk_is_target_arm
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     GRAM_SPLITK_RESOLVED_COLUMN,
     gemm_tn_splitk,
     gram_centered_splitk,

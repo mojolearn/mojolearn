@@ -69,7 +69,7 @@ from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_FAST
-from core.gram_splitk import gram_splitk_applies
+from gemm.gram_splitk import gram_splitk_applies
 
 from core.xtdz_coalesced import xty_launch
 from core.column_stats import STATS_TPB, xty_kernel

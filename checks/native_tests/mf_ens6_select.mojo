@@ -37,7 +37,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_EXPORT, MEMBER_I32, MEMBER_F32,
 )
 from core.member_families import MEMBER_FAMILY_SELECT
-from core.select_member import (
+from x_prep.select_member import (
     select_member_v2, SELECT_KIND_KBEST, SELECT_KBEST_PARAM_COUNT, SELECT_BLOCK_SCORES, SELECT_BLOCK_SUPPORT,
     SELECT_SCORE_F_CLASSIF, SELECT_SCORE_MI_CLASSIF, SELECT_SCORE_MI_REGRESSION,
 )

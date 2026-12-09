@@ -11,7 +11,7 @@ same words as plain integers and floats and returns the entry's own
 same words, same order: the bits do not move."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from x_cluster.out import ClusterOut
 
 comptime BGMM_NATIVE_ABI = "mojolearn.bgmm.native.v1"

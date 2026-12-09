@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """One native resident handle; an Arc lease keeps active queries alive."""
-from core.kmeans_variants_api import KMeansVariantsDriver
+from cluster.kmeans_variants_api import KMeansVariantsDriver
 
 
 @fieldwise_init

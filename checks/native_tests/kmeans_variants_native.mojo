@@ -6,7 +6,7 @@ No Python, timing, seeded-output hashes or alternate numerical implementation.
 Independent cases run in parallel; the two partial updates within one case
 are necessarily ordered because the second consumes the first model state.
 """
-from core.kmeans_variants_api import (
+from cluster.kmeans_variants_api import (
     KMeansVariantsDriver,
     VariantsSpan,
     VariantsResultSlot,

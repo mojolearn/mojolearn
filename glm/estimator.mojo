@@ -63,7 +63,7 @@ from glm.impl.linear_model.qn import (
 )
 from checks.numerics import ftz
 from std.memory import bitcast, unsafe_memcpy
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     gram_splitk_applies,
     gram_splitk_chunk_count,
     gram_splitk_scratch_covers,

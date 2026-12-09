@@ -26,7 +26,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, r
 from std.math import isfinite
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 from hdbscan.hdbscan_fit_api import (
     HdbscanFitDriver,
     HdbscanFitOptions,

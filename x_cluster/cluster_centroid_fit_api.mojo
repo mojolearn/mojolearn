@@ -2,7 +2,7 @@
 """Typed MeanShift/AP fit requests; each dispatches its original algorithm."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from core.kmeans_variants_api import VariantsSpan
+from cluster.kmeans_variants_api import VariantsSpan
 
 comptime CENTROID_FIT_ABI = "mojolearn.cluster_centroid_fit.native.v1"
 comptime CENTROID_FIT_COUNT = 3

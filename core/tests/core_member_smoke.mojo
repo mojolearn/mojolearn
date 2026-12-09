@@ -38,10 +38,10 @@ from preprocessing.scaler_native_api import scaler_native_v1, SCALER_OP_COUNT
 from preprocessing.scaler_native_host import ScalerHostKernels
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
-from core.kmeans_member import kmeans_member_v2
-from core.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES, KMEANS_NATIVE_COUNT
+from cluster.kmeans_member import kmeans_member_v2
+from cluster.kmeans_native_api import KMeansNativeDriver, KMEANS_CAPABILITIES, KMEANS_NATIVE_COUNT
 from core.member_route_rows import scaler_route_row, kmeans_route_row
-from core.kmeans_native_host import kmeans_host_native_v1
+from cluster.kmeans_native_host import kmeans_host_native_v1
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.tests.schema_reader_suite import run_checks as schema_reader_checks
 from core.tests.schema_reader3_suite import run_checks as schema_reader3_checks

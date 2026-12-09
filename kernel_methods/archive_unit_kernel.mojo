@@ -11,11 +11,11 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from core.archive_member_decomp import (
+from x_decomp.archive_member_decomp import (
     archive_save_kernel_ridge, archive_load_kernel_ridge, archive_save_kernel_approx, archive_load_kernel_approx,
 )
-from core.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
-from core.archive_member_gp import archive_save_gpr, archive_load_gpr, archive_save_gpc, archive_load_gpc
+from svm.archive_member_svm import archive_save_svc, archive_save_svr, archive_load_svm
+from gaussian_process.archive_member_gp import archive_save_gpr, archive_load_gpr, archive_save_gpc, archive_load_gpc
 
 
 def archive_save_unit_kernel(plan: MemberPlan, record: MemberSchemaRecord, state: Int) raises -> List[NativeArchiveMember]:

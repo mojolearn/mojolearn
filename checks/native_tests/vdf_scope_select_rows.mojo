@@ -37,7 +37,7 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_SELECT
 from x_prep.prep_x_record import PREP_ROUTE_OUT, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS
-from core.select_member import (
+from x_prep.select_member import (
     select_member_v2, SELECT_KIND_VARIANCE, SELECT_VARIANCE_PARAM_COUNT, SELECT_KIND_KBEST, SELECT_KBEST_PARAM_COUNT,
     SELECT_SCORE_F_CLASSIF,
 )

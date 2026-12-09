@@ -40,8 +40,8 @@ from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route
 from portfolio.function_rows_new_finance import fn_new_finance_route_serves, fn_new_finance_route
 from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules
-from core.member_admit_stats import member_admit_stats_answer
-from core.state_ops_nlme import state_ops_nlme_answer
+from x_neighbors.member_admit_stats import member_admit_stats_answer
+from nlme.state_ops_nlme import state_ops_nlme_answer
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_stats import verify_stats_answer
 

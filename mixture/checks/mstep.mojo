@@ -119,7 +119,7 @@ from cholesky.checks.trsm import CHOL_SOLVE_TPB, trsm_lower
 from core.device_zero import enqueue_fill
 from core.identity_trace import IdentityTrace
 from mixture.step_keep import GMM_KEEP_NK_LEVELS, GMM_KEEP_PAIR_DIFF, GMM_KEEP_PAIR_SCALED, GMM_KEEP_RESP_T, gmm_keep_buffer
-from core.gram_splitk import gemm_tn_splitk_into, gram_splitk_applies
+from gemm.gram_splitk import gemm_tn_splitk_into, gram_splitk_applies
 from std.math import log, sqrt
 from std.sys.compile import is_defined
 from std.os import getenv

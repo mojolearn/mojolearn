@@ -34,7 +34,7 @@ from core.soft_f64 import (
 )
 from gbdt.gbdt_host_predict import GBDT_HOST_SABOTAGE, gbdt_host_predict
 from gbdt.gbdt_host_ctr import gbdt_host_expand_ctr
-from core.host_archive_gbdt import host_archive_gbdt_text
+from gbdt.host_archive_gbdt import host_archive_gbdt_text
 from core.host_parallel import host_nested_units, host_parallelize
 from core.host_predict_threads import (
     host_predict_chunk,

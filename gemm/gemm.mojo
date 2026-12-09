@@ -16,7 +16,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from core.gram_splitk import (
+from gemm.gram_splitk import (
     GRAM_MAX_CELLS_PER_THREAD,
     GRAM_MAX_COLS,
     GRAM_TPB,
@@ -48,7 +48,7 @@ from core.device_plan import DevicePlan
 from core.driver_device_ctx import driver_device_ctx
 from core.host_parallel import host_parallelize
 from core.multi_gpu import peer_clone
-from core.gram_multi_gpu import gram_plan_current, pinned_gemm_nt_gram_kernel, parallel_gram_outputs
+from gemm.gram_multi_gpu import gram_plan_current, pinned_gemm_nt_gram_kernel, parallel_gram_outputs
 from core.strided_walk import NV_AMD_IDENTICAL_STEPS
 
 from gemm.checks.gemm_identical import (

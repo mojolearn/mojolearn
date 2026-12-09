@@ -88,8 +88,8 @@ from core.member_abi import (
 )
 from core.member_families import MEMBER_FAMILY_DISCRIMINANT, MEMBER_FAMILY_NAIVE_BAYES, MEMBER_FAMILY_XNEIGHBORS
 from core.member_set_run import MemberFitExtras
-from core.discriminant_member import discriminant_member_v2
-from core.naive_bayes_member import naive_bayes_member_v2
+from naive_bayes.discriminant_member import discriminant_member_v2
+from naive_bayes.naive_bayes_member import naive_bayes_member_v2
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_abi import XP_OP_COUNT
 from checks.native_tests.py2mojo_fixture_words import fixture_f64

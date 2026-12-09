@@ -125,7 +125,7 @@ from model_selection.msel_split_spec_run import (
     MSEL_SPEC_LPGO, MSEL_SPEC_PREDEFINED, MSEL_SPEC_SHUFFLE, MSEL_SPEC_GROUP_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE,
     MSEL_SPEC_REPEATED_KFOLD, MSEL_SPEC_REPEATED_STRATIFIED_KFOLD,
 )
-from core.split_member import split_spec_of_handle
+from model_selection.split_member import split_spec_of_handle
 from model_selection.msel_group_order import MselGroupOrder, msel_group_order
 from model_selection.msel_cv_units import msel_requested_sizes, msel_size_major
 # ONE BODY (as msel_fn_entry.mojo takes the split member's): the default folds, the label and group encoders of the

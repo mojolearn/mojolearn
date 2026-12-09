@@ -26,7 +26,7 @@ from sequence.sequential_member import (
 from core.native_json_value import JsonDoc
 from autograd.model_verify_report import VerifyGiven
 from autograd.seam_nnrt_ids import SEAM_NN_SEQ_RECIPE_INTO, SEAM_NN_SEQ_RECIPE_LOAD, SEAM_NN_SEQ_FILE_REPORT
-from core.archive_unit_nnlayer import archive_unit_nnlayer_answer
+from sequence.archive_unit_nnlayer import archive_unit_nnlayer_answer
 
 comptime _KIND_NONE = -1
 

@@ -89,7 +89,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 
 from checks.numerics import ftz, identical_div, identical_log, portable_sqrtf
-from core.knn_host_predict import host_knn_search
+from neighbors.knn_host_predict import host_knn_search
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count
 from metrics.host.metrics_oracle import (
     METRICS_ORACLE_HOST_SABOTAGE,

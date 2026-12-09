@@ -5,12 +5,12 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
 from std.memory import bitcast
 from core.native_descriptor_abi import NativeDescriptorError
-from core.kmeans_native_api import (
+from cluster.kmeans_native_api import (
     KMeansNativeKernels, KMeansNativeDriver, KMeansFoldStore, KMeansFitRequest,
     KMeansFitResult, KMeansQueryRequest, KMeansQueryResult, KMeansScoreRequest, KMeansScoreResult,
     kmeans_native_dispatch,
 )
-from core.kmeans_owner_state import KMeansResidentState
+from cluster.kmeans_owner_state import KMeansResidentState
 from core.fit_loop_clock import FitLoop
 
 comptime KMEANS_CONTRACT_FIXTURES = 28

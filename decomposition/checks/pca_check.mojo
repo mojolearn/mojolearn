@@ -375,7 +375,7 @@ def check_covariance_fused_and_fallback_restore() raises:
     original" is evidence of a real center + restore pair rather than of
     two no-ops.
     """
-    from core.gram_splitk import gram_splitk_applies
+    from gemm.gram_splitk import gram_splitk_applies
 
     # THE FUSED ARM IS NOT EVERY COLUMN'S ARM UNDER FAST, and this guard used
     # to treat that as a broken fixture (DEVIATION 528). It is not broken: by

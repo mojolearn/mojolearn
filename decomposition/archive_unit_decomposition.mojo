@@ -11,9 +11,9 @@ from core.archive_member_common import ArchiveLoad
 from core.archive_words import archive_pending, _not_held
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ARCHIVE_SAVE, SEAM_ARCHIVE_LOAD
-from core.archive_member_linear import archive_save_cholesky, archive_load_cholesky
-from core.archive_member_decomp import archive_save_decomposition, archive_load_decomposition
-from core.archive_member_manifold import archive_save_umap, archive_load_umap
+from glm.archive_member_linear import archive_save_cholesky, archive_load_cholesky
+from x_decomp.archive_member_decomp import archive_save_decomposition, archive_load_decomposition
+from umap.archive_member_manifold import archive_save_umap, archive_load_umap
 
 
 def archive_save_unit_decomposition(plan: MemberPlan, record: MemberSchemaRecord,

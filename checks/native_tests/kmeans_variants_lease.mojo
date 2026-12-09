@@ -10,8 +10,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from std.memory import ArcPointer
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_RELEASE
-from core.kmeans_variants_resident_state import VariantsResidentState
+from cluster.kmeans_variants_api import KMeansVariantsDriver, VARIANTS_RELEASE
+from cluster.kmeans_variants_resident_state import VariantsResidentState
 
 comptime KMEANS_VARIANTS_LEASE_FIXTURES = 4
 

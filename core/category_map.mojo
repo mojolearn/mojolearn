@@ -62,7 +62,7 @@ from std.memory import bitcast
 from std.collections.string import atof
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from gbdt.digest.city import city_hash_64
+from core.city import city_hash_64
 
 comptime CATEGORY_MAP_VERSION = 1
 #: a dense code travels as a Float32 column value, exact up to 2^24

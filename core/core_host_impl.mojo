@@ -20,7 +20,7 @@ from cluster.host.kmeans_oracle import (
     host_kmeans_validate,
 )
 from neighbors.impl.distance.detail.distance_ops import DIST_INNER_PRODUCT
-from core.knn_host_predict import (
+from neighbors.knn_host_predict import (
     host_rbc_radius_counts,
     host_rbc_radius_fill_rows,
     host_rbc_knn_search,

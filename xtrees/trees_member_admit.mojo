@@ -50,7 +50,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from ensemble.forest_config_run import ForestConfig, forest_target_check
-from core.forest_member_run import FM_HEAD
+from ensemble.forest_member_run import FM_HEAD
 from core.member_abi import (
     MemberMatrix, MEMBER_OP_FIT, MEMBER_F32, MEMBER_I32, MEMBER_CAN_CLASSIFIER,
 )

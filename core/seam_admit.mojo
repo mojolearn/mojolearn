@@ -20,20 +20,20 @@ from core.member_families import (
     MEMBER_FAMILY_MANIFOLD, MEMBER_FAMILY_CHOLESKY, MEMBER_FAMILY_TSNE, MEMBER_FAMILY_MLP, MEMBER_FAMILY_SEQUENCE,
     MEMBER_FAMILY_CNN, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_GRAPH,
 )
-from core.member_admit_linear import linear_admit_shape, linear_admit_value, linear_admit_weights
-from core.member_admit_prepsel import prepsel_admit_shape, prepsel_admit_value, prepsel_admit_after_xy
-from core.member_admit_kernel import kernel_admit_shape, kernel_admit_value, kernel_admit_weights
-from core.kernel_family_admit import kernel_svm_fp_admit_shape, kernel_svm_fp_admit_fit
-from core.member_admit_trees import trees_x_deferred, trees_admit_value, trees_admit_after_xy, trees_admit_weights
-from core.member_admit_cluster import (
+from glm.member_admit_linear import linear_admit_shape, linear_admit_value, linear_admit_weights
+from x_prep.member_admit_prepsel import prepsel_admit_shape, prepsel_admit_value, prepsel_admit_after_xy
+from kernel_methods.member_admit_kernel import kernel_admit_shape, kernel_admit_value, kernel_admit_weights
+from kernel_methods.kernel_family_admit import kernel_svm_fp_admit_shape, kernel_svm_fp_admit_fit
+from xtrees.member_admit_trees import trees_x_deferred, trees_admit_value, trees_admit_after_xy, trees_admit_weights
+from cluster.member_admit_cluster import (
     cluster_admit_value, cluster_admit_settings, cluster_admit_after_xy, cluster_admit_weights,
 )
-from core.member_admit_decomposition import (
+from decomposition.member_admit_decomposition import (
     decomposition_admit_shape, decomposition_admit_value, decomposition_admit_settings, decomposition_admit_after_xy,
     decomposition_host_shape,
 )
-from core.member_admit_nnmodels import nnmodels_admit_shape, nnmodels_host_shape
-from core.member_admit_stats import stats_admit_shape
+from sequence.member_admit_nnmodels import nnmodels_admit_shape, nnmodels_host_shape
+from x_neighbors.member_admit_stats import stats_admit_shape
 
 comptime _NONE = 0
 comptime _LINEAR = 1

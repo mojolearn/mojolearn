@@ -20,7 +20,7 @@ public composition). Independent units run across the host cores.
 """
 from core.hostptr import f32_ptr, i32_ptr, u32_ptr
 from core.core_host_impl import knn_search_host, knn_classify_host
-from core.knn_host_predict import KNN_HOST_WEIGHTS_UNIFORM
+from neighbors.knn_host_predict import KNN_HOST_WEIGHTS_UNIFORM
 from neighbors.neighbors_knn_run import knn_metric_code
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require

@@ -28,7 +28,7 @@ REPOSITORY = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+\Z")
 MAX_FILES = 500
 MAX_SOURCE_BYTES = 2 * 1024 * 1024
 EXACT_OPTIMIZATIONS = {
-    "gemm/gemm.mojo": "matrix", "core/gram_splitk.mojo": "matrix",
+    "gemm/gemm.mojo": "matrix", "gemm/gram_splitk.mojo": "matrix",
     "neighbors/checks/pinned_distance_tile.mojo": "knn",
     "neighbors/impl/detail/knn_brute_force.mojo": "knn",
     "neighbors/impl/detail/fused_l2_knn.mojo": "knn",

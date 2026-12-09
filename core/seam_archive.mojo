@@ -21,15 +21,15 @@ from core.member_families import (
     MEMBER_FAMILY_MIXTURE, MEMBER_FAMILY_HIERARCHY, MEMBER_FAMILY_SPECTRAL, MEMBER_FAMILY_NEIGHBORS,
     MEMBER_FAMILY_HDBSCAN, MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_X, MEMBER_FAMILY_NN_LAYER,
 )
-from core.archive_unit_linear import archive_save_unit_linear, archive_load_unit_linear
-from core.archive_unit_decomposition import archive_save_unit_decomposition, archive_load_unit_decomposition
-from core.archive_unit_kernel import archive_save_unit_kernel, archive_load_unit_kernel
-from core.archive_unit_trees import archive_save_unit_trees, archive_load_unit_trees
-from core.archive_unit_cluster import archive_save_unit_cluster, archive_load_unit_cluster
-from core.archive_unit_series import (
+from glm.archive_unit_linear import archive_save_unit_linear, archive_load_unit_linear
+from decomposition.archive_unit_decomposition import archive_save_unit_decomposition, archive_load_unit_decomposition
+from kernel_methods.archive_unit_kernel import archive_save_unit_kernel, archive_load_unit_kernel
+from xtrees.archive_unit_trees import archive_save_unit_trees, archive_load_unit_trees
+from cluster.archive_unit_cluster import archive_save_unit_cluster, archive_load_unit_cluster
+from tsa.archive_unit_series import (
     archive_save_unit_arima, archive_load_unit_arima, archive_save_unit_series, archive_load_unit_series,
 )
-from core.archive_unit_nnlayer import archive_save_unit_nnlayer, archive_load_unit_nnlayer
+from sequence.archive_unit_nnlayer import archive_save_unit_nnlayer, archive_load_unit_nnlayer
 
 # the body of each family (the unit tools/ops/capi_units.json gives it: linear, decomposition, kernel, trees, cluster,
 # nnmodels, series, nnlayer)

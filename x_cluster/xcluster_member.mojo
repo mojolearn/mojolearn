@@ -256,7 +256,7 @@ its next fit, import or free. Serial by nature here: the store's bookkeeping.
 from std.memory import bitcast, unsafe_memcpy
 from std.sys.info import size_of
 from std.atomic import Atomic, Ordering
-from core.kmeans_variants_api import (
+from cluster.kmeans_variants_api import (
     KMeansVariantsDriver, VariantsSpan, VariantsResultSlot, VariantsQueryRequest, BisectFitRequest,
     BisectPredictRequest, MiniBatchFitRequest, MiniBatchPartialRequest, VARIANTS_CAP_RESIDENT, VARIANTS_CAP_DEVSCAN,
 )
@@ -281,7 +281,7 @@ from core.member_families import MEMBER_FAMILY_XCLUSTER
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_abi import MEMBER_OP_PARTIAL_FIT
 from core.device_route import DEVICE_GPU
-from core.kmeans_variants_api import VARIANTS_CAP_FOLD_X
+from cluster.kmeans_variants_api import VARIANTS_CAP_FOLD_X
 # lane vdf-scope-cluster3: THE FOLD X WORD (core/fold_x_device.mojo), the member side (lane vdf-scope-linear).
 from core.member_fold_x import (
     MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_take_f32, member_fold_store_ready,

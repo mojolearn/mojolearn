@@ -2,7 +2,7 @@
 """Compiled linear fit primitives; the selected solver kernels are unchanged."""
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
-from core.gram_multi_gpu import gram_plan_current
+from gemm.gram_multi_gpu import gram_plan_current
 from core.hostptr import f32_ptr, f64_ptr
 from glm.linear_fit_types import (
     LINEAR_FIT_ABI, LF_FLAGS, LF_MODE, LF_VENDOR, LF_GRAM, LF_RIDGE_RESIDENT, LF_PREP,

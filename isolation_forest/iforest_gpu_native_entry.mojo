@@ -58,7 +58,7 @@ from isolation_forest.iforest_binding_run import iforest_resident_info_run, ifor
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.native_descriptor_abi import NativeDescriptorError
 from ensemble.forest_fit_request import fit_loop_put
-from core.iforest_entry import (
+from isolation_forest.iforest_entry import (
     IFExportRequest, IFForestRunRequest, IFForestSpans, IFImage, IFRunRequest, IF_CAP_DEVICE_SCAN,
     IF_CAP_RESIDENT, IF_CAP_SCORES_F64, IF_CAP_SLOT_X, IF_CAP_FIT_SLOT_X, if_entry_dispatch,
 )
