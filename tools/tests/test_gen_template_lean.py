@@ -121,7 +121,7 @@ def test_rich_methods_served():
             '  Runtime.callRich m.model 0 "step" Option.none Option.none Option.none 0 #[] '
             '(Runtime.given #[("max_norm", maxNorm)] kwargs) (Runtime.blockMany "params" held_ ++ '
             'Runtime.blockMany "grads" grads ++ Runtime.blockOpt "mask" mask) '
-            '#[("total_norm", 48), ("out", 1), ("next", 3)]') in text
+            '#[("total_norm", 16), ("out", 1), ("next", 3)]') in text  # (thin4-g3: no text-form bits)
     assert ('Runtime.callRich m.model 1 "encode" Option.none Option.none Option.none 3 X kwargs (#[]) '
             '#[("ids", 2)]') in text
     assert "def encode (m : Toy) (X : Array NDArray)" in text

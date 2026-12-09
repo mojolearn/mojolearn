@@ -50,8 +50,8 @@
  * "lent" params, named constructors by their entry's name), sparse NDArrays (a mojolearn_sparse descriptor pointing into
  * the parts; MOJOLEARN_SPARSE_DENSIFY for a method of dense X), tensors as values (INT / TENSORS), get_param of a nested
  * estimator (the value given, kept by the object), and the structure encoder of the digest-of-any-value functions
- * (ml_lean_function_filled). Copies added, each once per call and never per element of the model's work: a ragged X's
- * items back to back with their lengths (the C form takes one buffer), the structure text of a digest value.
+ * (ml_lean_function_filled). (Lane thin4-g3: the copies this note listed are gone: a ragged X's items go as block
+ * entries the core joins, and the core writes a digest value's structure text.)
  *
  * LANE ADAPTERS-THIN (2026-12-09, ABI 15; capi/mojolearn_core.h "lane adapters-thin"): THE CORE DECIDES. One nested
  * RESULT reader (ml_result_read: mojolearn_result_form, the public names, "@nesting") answers every RESULT: a list form
@@ -1212,25 +1212,20 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             return NULL;
         }
         case V_BYTES: {
-            /* lane adapters-thin (K5): bytes as MOJOLEARN_TREE_BYTES, its text the lower-case hex; several a LIST */
+            /* lane adapters-thin (K5): bytes as MOJOLEARN_TREE_BYTES; several a LIST. Lane thin4-g3 (thin3-core NEEDS 1,
+             * capi/mojolearn_core.h): the RAW bytes with word 2 = their count + 1 (a NUL among them kept: copied by
+             * length); the core writes the hex. (Deleted: this file's hex writer and its buffer per value.) */
             if (!t->items) break;
             lean_object *a = lean_ctor_get(v, 0);
             size_t m = lean_array_size(a);
             if (m != 1 && !ml_tree_node(t, MOJOLEARN_TREE_LIST, (int64_t)m, 0, 0.0, NULL, 0)) return ml_fail("out of memory");
-            static const char hex[] = "0123456789abcdef";
-            for (size_t j = 0; j < m; j++) {
+            for (size_t j = 0; j < m; j++) {  /* small-loop(the value's byte strings) */
                 lean_object *b = lean_array_get_core(a, j);
                 size_t len = lean_sarray_size(b);
-                char *h = (char *)malloc(2 * len + 1);
-                if (h == NULL) return ml_fail("out of memory");
-                const uint8_t *p = lean_sarray_cptr(b);
-                for (size_t q = 0; q < len; q++) {  /* small-loop(the value's bytes, written once as their hex text) */
-                    h[2 * q] = hex[p[q] >> 4];
-                    h[2 * q + 1] = hex[p[q] & 15];
+                if (!ml_tree_node(t, MOJOLEARN_TREE_BYTES, 0, (int64_t)len + 1, 0.0, (const char *)lean_sarray_cptr(b),
+                                  len)) {
+                    return ml_fail("out of memory");
                 }
-                int ok = ml_tree_node(t, MOJOLEARN_TREE_BYTES, 0, 0, 0.0, h, 2 * len);
-                free(h);
-                if (!ok) return ml_fail("out of memory");
             }
             return NULL;
         }
@@ -2385,6 +2380,16 @@ static void ml_input_set(ml_input *in) {
     in->dtype = in->a.dtype | MOJOLEARN_LAYOUT_STRIDED;
 }
 
+/* lane thin4-g3 (thin3-core rows 23 / 29, capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR): the `features` word of a
+ * sizing call. A dense RANK-1 X (sent as its rank-1 strided descriptor) is sized as the core reads it, by the method's
+ * x_vector form (one row or one column; a method that states none refuses it in words); any other X by its columns
+ * (before: a rank-1 X was always sized as one column here). */
+static int64_t ml_x_features(const ml_input *in) {
+    return (in->given && in->a.rank == 1 && !in->a.sparse && !in->a.table && in->a.dtype != MOJOLEARN_DTYPE_TEXT)
+               ? MOJOLEARN_FEATURES_VECTOR
+               : in->cols;
+}
+
 /* lane forms-c: X given as a Table (`ml_opt_nd_x`): laid out once into the call's scratch (`ml_table_build`), passed
  * where x goes with MOJOLEARN_X_TABLE. One test for every other X. NULL, or the refusal text. */
 static const char *ml_input_table(ml_input *in, ml_scratch *sc) {
@@ -2475,7 +2480,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             } else {
                 rc = ml_member_output_form(e->family, e->state, s.fit_output,
                                            MOJOLEARN_SIZE_FIT_OUTPUT | MOJOLEARN_X_STEPS(steps), x.rows,
-                                           x.cols, targets, ydt, form);
+                                           ml_x_features(&x), targets, ydt, form);
                 if (rc != 0) {
                     why = ml_core_text("mojolearn_member_output_form", rc);
                     goto done;
@@ -2544,7 +2549,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     int64_t form[8] = {0};
     if (!scalar && !to_result) {
         rc = ml_member_output_form(e->family, e->state, s.op,
-                                   (flags & ~MOJOLEARN_CALL_NOTICES) | MOJOLEARN_X_STEPS(steps), x.rows, x.cols, targets,
+                                   (flags & ~MOJOLEARN_CALL_NOTICES) | MOJOLEARN_X_STEPS(steps), x.rows,
+                                   ml_x_features(&x), targets,
                                    ydt, form);
         if (rc != 0) {
             why = ml_core_text("mojolearn_member_output_form", rc);
@@ -2671,34 +2677,17 @@ done:
 /* ---- THE RICH CALL (lane lean4b; the neural surface's typed admissions, C54 / C55 / C59) ------------------------ */
 
 /* the output kinds of a rich call, as the generated wrappers number them (lean_template.py RICH_KIND_CODES): the word
- * of an output is kind | (conditional << 4) | (text form << 5), text form 1 utf8 / json */
+ * of an output is kind | (conditional << 4) */
 enum { RK_DATA = 0, RK_TENSOR, RK_TENSORS, RK_STATE, RK_INT, RK_SCALAR, RK_SELF, RK_NONE };
 
-/* a utf8 / json output the core answers as TEXT of several values (a rank-1 TEXT field: cross_vendor's train_step
- * "state") as one Lean String, its values joined. Takes ownership of v. (Lane thin3-g3: the U8 decoding (trailing NULs
- * cut, the bytes a String) and the "bool" bytes as a bool NDArray are deleted: the core answers a U8 text output as ONE
- * TEXT value and a bool one as MOJOLEARN_DTYPE_BOOL, thin2-core row 32. This join goes once the core answers a
- * TEXT-dtype text output as one rank-0 value too: thin3-g3-RESULT.md NEEDS FROM CORE.) */
-static lean_object *ml_text_form(lean_object *v, int form) {
-    if (form == 0 || v == NULL || lean_is_scalar(v)) return v;
-    if (lean_obj_tag(v) == V_TEXTS && form == 1) {
-        lean_object *a = lean_ctor_get(v, 0);
-        lean_object *s = lean_mk_string("");
-        for (size_t j = 0; j < lean_array_size(a); j++) {
-            lean_object *t = lean_array_get_core(a, j);
-            lean_inc(t);
-            s = lean_string_append(s, t);
-            lean_dec(t);
-        }
-        lean_dec(v);
-        return ml_v_obj(V_TEXT, s);
-    }
-    return v;
-}
+/* (Deleted, lane thin4-g3: ml_text_form, the join of a utf8 / json output the core answered as TEXT of several values
+ * into one Lean String, and the text-form bits of the kind word. The core answers such an output as ONE rank-0 TEXT
+ * value (thin3-core NEEDS 2: core/member_result.mojo `member_result_text_join`, member_host_door `_method_text_forms`),
+ * read as `Value.text` as any TEXT field.) */
 
 /* ONE RICH CALL of a generated slot: X (xform 0: as any method's; 1: bytes as given, a u8 NDArray; 2: int64 ids as
- * given; 3 / 4: RAGGED, the items `xitems` (u8 / int64) laid out back to back as X, their lengths as y: the one
- * packing copy), y, sample_weight, the keywords by name, the ARRAY BLOCK (key, NDArray) in the declared order (the
+ * given; 3: RAGGED, the items `xitems` as the array block's entries named "X", the core joins them), y,
+ * sample_weight, the keywords by name, the ARRAY BLOCK (key, NDArray) in the declared order (the
  * generated wrapper puts the model's kept arrays where a "held" array is declared), and the outputs `outs` (name, kind
  * word): a dst of one int64 for a tensor / int, of two (family, handle) for a state, a RESULT field for data /
  * tensors, `*value` for a scalar. One output answers itself; several a Value.fields; none the model ("self") or
@@ -2753,44 +2742,13 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
             x.cols = x.a.count;
             x.dtype = want;
         }
-    } else {
-        /* ragged: the items back to back (their one packing copy), their lengths (int64, n x 1) as y */
-        int64_t want = xform == 3 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64, esize = xform == 3 ? 1 : 8;
-        size_t n = lean_array_size(xitems);
-        int64_t total = 0;
-        for (size_t j = 0; j < n; j++) {
-            ml_nd a;
-            if ((why = ml_nd_read(lean_array_get_core(xitems, j), &a, "X")) != NULL) goto done;
-            if (a.sparse || a.dtype != want) {
-                why = ml_fail("%s: each item of X is %s", mname, xform == 3 ? "a u8 NDArray" : "an i64 NDArray");
-                goto done;
-            }
-            total += a.count;
-        }
-        char *buf = (char *)ml_salloc(&sc, (size_t)(total * esize));
-        int64_t *lens = (int64_t *)ml_salloc(&sc, (n ? n : 1) * sizeof(int64_t));
-        if (buf == NULL || lens == NULL) {
-            why = ml_fail("out of memory");
-            goto done;
-        }
-        int64_t off = 0;
-        for (size_t j = 0; j < n; j++) {
-            ml_nd a;
-            (void)ml_nd_read(lean_array_get_core(xitems, j), &a, "X");
-            memcpy(buf + off * esize, a.data, (size_t)(a.count * esize));
-            off += a.count;
-            lens[j] = a.count;
-        }
-        x.given = 1;
-        x.ptr = buf;
-        x.rows = 1;
-        x.cols = total;
-        x.dtype = want;
-        y.given = 1;
-        y.ptr = lens;
-        y.rows = (int64_t)n;
-        y.cols = 1;
-        y.dtype = MOJOLEARN_DTYPE_I64;
+    }
+    /* xform 3, RAGGED (lane thin4-g3; thin3-core row 31, capi/mojolearn_core.h THE RAGGED X): each item of `xitems`
+     * goes as it is, one entry of the array block named "X", no X and no y; the core checks each item's dtype and
+     * rank in its words and joins them once (core/member_call_forms.mojo `member_call_ragged`). (Deleted: this file's
+     * dtype check per item, its packing copy of the items back to back and the lengths it sent as y.) */
+    for (size_t j = 0; xform == 3 && j < lean_array_size(xitems); j++) {  /* driver-loop: over X's items (no copy) */
+        if ((why = ml_block_push(&blk, &sc, "X", lean_array_get_core(xitems, j))) != NULL) goto done;
     }
     if ((why = ml_pack_values(&pk, kw, 0, 0, NULL, NULL, &sc)) != NULL) goto done;
     if ((why = ml_block_pairs(&blk, &sc, block)) != NULL) goto done;
@@ -2848,7 +2806,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
         lean_object *p = lean_array_get_core(outs, k);
         const char *name = lean_string_cstr(lean_ctor_get(p, 0));
         size_t word = lean_unbox(lean_ctor_get(p, 1));
-        int kind = (int)(word & 15), when = (int)((word >> 4) & 1), text = (int)((word >> 5) & 3);
+        int kind = (int)(word & 15), when = (int)((word >> 4) & 1);
         lean_object *v = NULL;
         if (kind == RK_SELF) self = 1;
         if (kind == RK_SELF || kind == RK_NONE) continue;
@@ -2904,8 +2862,6 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
                     }
                     lean_dec(v);
                     v = ml_v_obj(V_LIST, list);
-                } else {
-                    v = ml_text_form(v, text);
                 }
                 break;
             default: v = ml_v_none();

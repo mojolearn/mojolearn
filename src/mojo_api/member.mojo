@@ -2066,7 +2066,7 @@ struct TreeValue(Movable):
     one tree packer). Mojo holds no dynamic value, so the caller writes the value's nodes in pre-order (a list's,
     tuple's, dict's or record's count, then its items; a dict's key before its value): the layout core/member_param_tree
     .mojo reads (per node: two words, kind | count << 8 and an INT's exact value or an ARRAY's item index; a number; a
-    text). The leaves of any value (TREE_BYTES its hex, TREE_BIGINT its digits, TREE_RECORD its class, TREE_OTHER its
+    text). The leaves of any value (TREE_BYTES its raw bytes, TREE_BIGINT its digits, TREE_RECORD its class, TREE_OTHER its
     type's name) let digest() take any value; the arrays inside it go as the call's "items" list (`items`). Nothing is
     computed here: the core writes the digest's structure text and reads explicit folds from it."""
 
@@ -2108,14 +2108,10 @@ struct TreeValue(Movable):
         self._node(SCHEMA_VALUE_TEXT, 0, Int64(value.byte_length() + 1), 0.0, value.copy())
 
     def bytes(mut self, value: List[UInt8]):
-        """A byte string, its text the lower-case hex of the bytes (MOJOLEARN_TREE_BYTES)."""
-        var hex = String("")
-        for k in range(len(value)):  # small-loop(one leaf's bytes, written once as hex)
-            var hi = Int(value[k] >> 4)
-            var lo = Int(value[k] & 15)
-            hex += chr(48 + hi if hi < 10 else 87 + hi)
-            hex += chr(48 + lo if lo < 10 else 87 + lo)
-        self._node(TREE_BYTES, 0, 0, 0.0, hex^)
+        """A byte string (MOJOLEARN_TREE_BYTES): its RAW bytes with word 2 = their count + 1, a NUL among them kept; the
+        core writes their hex (core/member_param_tree.mojo `tree_digest_structure`; thin3-core NEEDS 1). (Lane thin4-g3:
+        the hex writer that was here, two chr() Strings per byte, is deleted.) One copy of the bytes."""
+        self._node(TREE_BYTES, 0, Int64(len(value) + 1), 0.0, String(StringSlice(unsafe_from_utf8=Span(value))))
 
     def list(mut self, count: Int):
         """A list of `count` items: write the items next."""

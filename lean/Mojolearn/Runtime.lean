@@ -416,9 +416,9 @@ opaque call (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& 
     (kwargs : @& Kwargs) : IO Value
 
 /-- THE RICH CALL (the neural surface's typed admissions): X in its form (`xForm` 0 as any method's, 1 bytes, 2 token
-ids, 3 / 4 ragged bytes / ids given as `xItems`), y, sample weights, the keywords, the array `block` in the declared
-order, and the outputs `(name, word)`: word = kind (0 data, 1 tensor, 2 tensors, 3 state, 4 int, 5 scalar, 6 self,
-7 none) + 16 when it may be absent + 32 (utf8 / json text) or 64 (bool bytes). -/
+ids, 3 ragged: the items `xItems`, each as it is, the core joins them), y, sample weights, the keywords, the array
+`block` in the declared order, and the outputs `(name, word)`: word = kind (0 data, 1 tensor, 2 tensors, 3 state, 4 int,
+5 scalar, 6 self, 7 none) + 16 when it may be absent. -/
 @[extern "ml_lean_call_rich"]
 opaque callRich (e : @& Estimator) (slot : UInt32) (method : @& String) (X y w : @& Option NDArray) (xForm : UInt8)
     (xItems : @& Array NDArray) (kwargs : @& Kwargs) (block : @& Array (String × NDArray))

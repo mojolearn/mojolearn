@@ -101,14 +101,15 @@ METHOD_BINDERS = {"m", "X", "y", "kwargs", "sampleWeight", "p", "data", "bytes"}
 LEAN_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: the operations a call passes a y to (capi/mojolearn_core.h: SCORE's y; TRANSFORM's y, a label transformer's)
 Y_CALL_OPS = ("SCORE", "TRANSFORM")
-#: a rich output's kind word (lean/c/mojolearn_lean.c RK_*, Runtime.callRich): + 16 when the output may be absent,
-#: + TEXT_FORMS of a text output (utf8 / json: a TEXT output of several values joined into one String, until the core
-#: answers it as one value; a U8 text and a "bool" output are the core's forms: thin2-core row 32, lane thin3-g3)
+#: a rich output's kind word (lean/c/mojolearn_lean.c RK_*, Runtime.callRich): + 16 when the output may be absent.
+#: (Deleted, lane thin4-g3: TEXT_FORMS, + 32 for a utf8 / json output the C file joined; the core answers a text output
+#: as ONE TEXT value: thin3-core NEEDS 2, `member_result_text_join`.)
 RICH_KIND_CODES = {"data": 0, "array": 0, "tensor": 1, "tensors": 2, "state": 3, "int": 4, "scalar": 5, "self": 6,
                    "none": 7}
-TEXT_FORMS = {"utf8": 32, "json": 32}
-#: X's form in a rich call (Runtime.callRich xForm): as any method's, bytes as given, token ids as given; ragged: + 2
+#: X's form in a rich call (Runtime.callRich xForm): as any method's, bytes as given, token ids as given; ragged: 3 (the
+#: items as the array block's "X" entries, joined by the core: lane thin4-g3)
 X_FORMS = {None: 0, "core": 0, "U8": 1, "I64": 2}
+X_FORM_RAGGED = 3
 #: Python's protocol methods in Lean (the manifest's "protocol"): the method's Lean name
 PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "get", "contains": "contains", "call": "call",
                   # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): `setItem m key value`
@@ -791,7 +792,6 @@ def rich_outputs_literal(m):
         if kind not in RICH_KIND_CODES:
             raise Refused("an output of kind %s, which the rich call does not receive" % kind)
         word = RICH_KIND_CODES[kind] + (16 if o.get("when") or o.get("absent_is_none") else 0)
-        word += TEXT_FORMS.get(o.get("text") or "", 0)
         words.append("(%s, %d)" % (lean_string(o["name"]), word))
     return "#[%s]" % ", ".join(words)
 
@@ -825,9 +825,8 @@ def rich_method_text(e, m, slot):
     (the model's kept arrays where an array is declared "held") and the outputs' kind words."""
     names = {i["name"]: i for i in m["inputs"]}
     args = ["(m : %s)" % e["name"]]
-    x_form = X_FORMS.get(m["x_dtype"], 0) + (2 if m["ragged"] else 0)
-    if m["ragged"] and x_form == 2:
-        x_form = 4   # ragged without a byte form: int64 ids
+    # (lane thin4-g3: a ragged X is form 3 whatever its items' dtype; the core checks each item's in its words)
+    x_form = X_FORM_RAGGED if m["ragged"] else X_FORMS.get(m["x_dtype"], 0)
     x_arg, x_items, y_arg, w_arg = "Option.none", "#[]", "Option.none", "Option.none"
     if "X" in names or m["x_dtype"] or m["ragged"]:
         if m["ragged"]:
