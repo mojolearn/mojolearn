@@ -613,6 +613,7 @@
     {"module": "tokenizer/impl/vocab_build.mojo", "reason": "the vocabulary table's construction and merge checks (pure, no state); imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/lm_batch_run.mojo", "reason": "the token batch steps read per batch by the cross-vendor trainer; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/tokenizer_gpu_entry_table.mojo", "reason": "words: the GPU tokenizer table's op ids and ABI words; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
+    {"module": "tokenizer/tokenizer_json_repr.mojo", "reason": "Python's repr of a parsed JSON value (split out of tokenizer_member.mojo unchanged), once per refusal text of the HF tokenizer core; imports only the floor (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/tokenizer_text.mojo", "reason": "words: UTF-8 decode and its policy codes per decoded string; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/train/bpe_train.mojo", "reason": "the BPE vocabulary trainer's pair-count and merge body (pure host, no state) the host tokenizer shell runs; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/vocab.mojo", "reason": "the pretrained-vocabulary encoder (VocabTokenizer) per encoded string; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},

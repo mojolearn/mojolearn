@@ -746,24 +746,9 @@ def tok_tokenizer_from_trained(trained: TrainedVocabulary) raises -> TokSlot:
     return tok_tokenizer_from_tokens(arena, lengths)
 
 
-def _json_value_repr(doc: JsonDoc, node: Int) raises -> String:
-    """Python's repr of a json.loads value (the door's `_py_repr` of an encoder.json id in its refusal)."""
-    var kind = json_kind(doc, node)
-    if kind == JSON_NUMBER:
-        return doc.text[node].copy()
-    if kind == 4:  # JSON_STRING
-        return py_str_repr(json_string(doc, node))
-    if kind == 0:
-        return String("None")
-    if kind == 1:
-        return String("False")
-    if kind == 2:
-        return String("True")
-    var out = List[UInt8]()
-    json_write(doc, node, out)
-    var text = String(StringSlice(unsafe_from_utf8=Span(out)))
-    _ = len(out)
-    return text^
+# lane untangle-nn (2026-12-09): `_json_value_repr` moved UNCHANGED to tokenizer/tokenizer_json_repr.mojo (the HF
+# tokenizer core reads it without this member); imported back here
+from tokenizer.tokenizer_json_repr import _json_value_repr
 
 
 def _integral_token(token: String) -> Bool:
