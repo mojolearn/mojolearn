@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE LINALG STACK UNIT of the split C library (sub-lane split-stack-linalg, 2026-12-08; core/split_unit.mojo): no
 member family and no function table of its own; it answers the linalg stack's coarse entries
-(x_decomp/seam_linalg.mojo, seam ids 200-249 in x_decomp/seam_linalg_ids.mojo) for the units that use the stack
+(x_decomp/seam_linalg.mojo, seam ids 200-249 in core/seam_ids_linalg.mojo) for the units that use the stack
 (cluster: KernelPCA's eigensolver and the x_decomp table; decomposition: the x_decomp table and store, the TSVD, IPCA
 and NMF providers, the linalg table, the randomized PCA fits; linear: the TSQR table). Each answer is the direct
 reference or call the single library inlines, on THIS column (comptime MEMBER_ROUTE_COLUMN_HOST, as the rows choose).
@@ -18,7 +18,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_LINALG
-from x_decomp.seam_linalg_ids import (
+from core.seam_ids_linalg import (
     SEAM_LINALG_ENTRY, SEAM_LINALG_WORD, SEAM_LINALG_PCA_RANDOMIZED_HOST, SEAM_LINALG_PCA_RANDOMIZED_DEVICE,
     LINALG_ENTRY_XD_TABLE, LINALG_ENTRY_XD_STORE, LINALG_ENTRY_TSVD_DECOMP, LINALG_ENTRY_IPCA, LINALG_ENTRY_NMF,
     LINALG_ENTRY_KPCA_EIGEN, LINALG_ENTRY_LINALG_NATIVE, LINALG_ENTRY_LINEAR_TSQR,

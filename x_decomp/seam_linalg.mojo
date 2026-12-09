@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE LINALG STACK'S COARSE ENTRIES (sub-lane split-stack-linalg, 2026-12-08; seam ids 200-249 in
-x_decomp/seam_linalg_ids.mojo). The families that use the linalg stack (x_decomp, the gemm linalg table, the TSQR
+core/seam_ids_linalg.mojo). The families that use the linalg stack (x_decomp, the gemm linalg table, the TSQR
 tables) reach it through these names only where the call is COARSE: an entry table a route row hands a member (every
 later member call is one indirect call through the EntryRef it builds, as before), a capability word read once per
 route, a whole randomized PCA fit. In the single library they are the direct references and calls, inlined
@@ -19,12 +19,12 @@ x_decomp cells, eigh_scale, rr, jacobi_par, jacobi2, pca_mle kernels, the dense 
 rr_solve) a family runs on its own context inside its fit, the Cholesky kernels (cholesky/checks/potrf, trsm,
 cholesky/host/chol_oracle, cholesky/estimator, logdet_fold) a GP / mixture / geostat / CSP fit runs per iteration,
 and the word modules (descriptor_schema, descriptor_mani_schema, tsvd_run, resident_flags, pool_slot, nmf_words,
-seam_linalg_ids, gemm/linalg_native_abi)."""
+core/seam_ids_linalg, gemm/linalg_native_abi)."""
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 # the ids the split form and the linalg unit use (imported here too so tools/ops/capi_split.py's staging walk, which
 # starts at the route rows, stages the leaf both of them read)
-from x_decomp.seam_linalg_ids import SEAM_LINALG_ENTRY
+from core.seam_ids_linalg import SEAM_LINALG_ENTRY
 from x_decomp.kpca_native_api import kpca_native_v1
 from x_decomp.cells import F32Ptr
 from x_decomp.descriptor_host import x_decomp_host_v1
