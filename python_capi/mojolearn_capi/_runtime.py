@@ -5673,8 +5673,10 @@ class _Estimator:
             for message, category in found:
                 warnings.warn(message, category, stacklevel=3)
         if slot.flat:
-            # adapters3 (wire6 W6-3): the core's dotted fields and declared nesting (Sequential.layers: a list of tuples)
-            return _nest_flat(fields)
+            # adapters3 (wire6 W6-3): the core's dotted fields and declared nesting (Sequential.layers: a list of tuples);
+            # lane thin3-core: a splitter's (train, test) pairs as Python's generator (flat "iter")
+            made = _nest_flat(fields)
+            return iter(made) if slot.flat == "iter" else made
         if slot.states or slot.texts:
             # lane wire-gen (lm1 G2 / G3, wire-core contract A3.5): a state output's (family, handle) wrapped as an
             # object of its class; a "text" output decoded into the Python value it encodes
@@ -6059,8 +6061,6 @@ class _Estimator:
         if slot.protocol in ("iter", "getitem"):
             dicts = self._grid_candidates(fields)
             return dicts[0] if slot.protocol == "getitem" else iter(dicts)
-        if slot.outputs == _FOLD_FIELDS:
-            return _folds_of(fields)
         if slot.nested:
             # result[a][b] (the manifest's "nested_result"; audit-p3-n-mixbayes R2-J): lane adapters-thin (row 10), the
             # core answers the fields by DOTTED names ("a.b"), read by the one nested reader (`_nest_flat`); the split
@@ -7485,24 +7485,9 @@ def _sparse_fields(result, name):
                         _result_field(result, name + ".indptr"), shape)
 
 
-# a splitter's split (core/split_member.mojo TRANSFORM): every fold's rows back to back, with each fold's end
-_FOLD_FIELDS = ("train", "train_ends", "test", "test_ends")
-
-
-def _folds_of(fields):
-    """The (train, test) row-number arrays of each fold, from the four fields (views of the two arrays: no copy)."""
-    train, train_ends, test, test_ends = (fields[k] for k in _FOLD_FIELDS)
-    t_ends = train_ends.tolist() if hasattr(train_ends, "tolist") else list(train_ends)
-    s_ends = test_ends.tolist() if hasattr(test_ends, "tolist") else list(test_ends)
-    if _np is None:
-        train, test = train.tolist(), test.tolist()
-
-    def gen():
-        a = b = 0
-        for te, se in zip(t_ends, s_ends):
-            yield train[a:te], test[b:se]
-            a, b = te, se
-    return gen()
+# (Deleted, lane thin3-core: `_FOLD_FIELDS` and `_folds_of`, the cut of a splitter's four flat fields by their ends;
+# every split method states "pairs" (core/schema/split.json) and the core answers the (train, test) pairs,
+# core/member_result.mojo `member_result_pairs`; `_named` yields them, slot flat "iter".)
 
 
 def _resolve_all(methods, functions):

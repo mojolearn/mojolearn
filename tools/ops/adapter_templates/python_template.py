@@ -1950,8 +1950,12 @@ def slot_lines(e, m):
         extra.append("flat=True")
     elif m.get("pairs"):
         # lane thin2-core (THE PAIRS FORM): the core answers the window's splits as the list of (train, test) pairs
-        # ("<j>.0" / "<j>.1" with "@nesting"): read as the one nested value, nothing cut here
-        extra.append("flat=True")
+        # ("<j>.0" / "<j>.1" with "@nesting"): read as the one nested value, nothing cut here. Lane thin3-core: every
+        # splitter's split states "pairs" now (python_capi `_folds_of` deleted); a split that is no window method is
+        # Python's generator of those pairs (flat="iter"), a window method's answer the list it was
+        windows = {mm["iterated"]["window"] for mm in e.get("offered_methods", ())
+                   if isinstance(mm.get("iterated"), dict) and mm["iterated"].get("window")}
+        extra.append("flat=True" if m["name"] in windows else "flat='iter'")
     if m.get("protocol"):
         extra.append("protocol=%r" % m["protocol"])
     if m.get("output_key"):

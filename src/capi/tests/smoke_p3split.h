@@ -21,6 +21,7 @@
 #ifndef MOJOLEARN_SMOKE_P3SPLIT_H
 #define MOJOLEARN_SMOKE_P3SPLIT_H
 
+#include <stdio.h>
 #include <string.h>
 
 enum { P3S_CAP = 512 };
@@ -116,6 +117,30 @@ static int64_t p3s_field(int64_t result, const char *name, int64_t *buf) {
     return count;
 }
 
+/* lane thin3-core: every split method answers THE PAIRS FORM (core/schema/split.json "pairs"; core/member_result.mojo
+   `member_result_pairs`): fields "<j>.0" (train) and "<j>.1" (test), the public field count twice the splits. Side
+   `side` (0 train, 1 test) of every split read back to back into rows, each split's end into ends (the flat form
+   the fixtures state); the row count, -1 when refused. *splits the split count */
+static int64_t p3s_side(int64_t result, int side, int64_t *rows, int64_t *ends, int64_t *splits) {
+    int64_t fields = 0;
+    if (mojolearn_result_count(result, &fields) != 0) return -1;
+    *splits = fields / 2;
+    int64_t at = 0;
+    for (int64_t j = 0; j < *splits; j++) {
+        char name[48];
+        snprintf(name, sizeof name, "%lld.%d", (long long)j, side);
+        int64_t r = -1, c = -1, dtype = -1;
+        if (mojolearn_result_get(result, name, NULL, 0, -1, &r, &c, &dtype) != 0) return -1;
+        int64_t count = r * (c > 0 ? c : 1);
+        CHECK(dtype == MOJOLEARN_DTYPE_I64, "RESULT field %s has dtype %lld (expected int64)", name, (long long)dtype);
+        if (count < 0 || at + count > P3S_CAP || j >= P3S_CAP) return -1;
+        if (count > 0 && mojolearn_result_get(result, name, rows + at, count * 8, -1, &r, &c, &dtype) != 0) return -1;
+        at += count;
+        ends[j] = at;
+    }
+    return at;
+}
+
 static int p3s_same(const int64_t *got, int64_t n_got, const int64_t *want, int64_t n_want) {
     if (n_got != n_want) return 0;
     for (int64_t i = 0; i < n_want; i++)
@@ -129,15 +154,13 @@ static void p3s_expect(int64_t result, const char *what, const int64_t *train, i
                        const int64_t *test, int64_t n_test, const int64_t *test_ends, int64_t splits) {
     CHECK(result > 0, "%s: split refused: %s", what, last_error());
     if (result <= 0) return;
-    int64_t buf[P3S_CAP];
-    int64_t got = p3s_field(result, "train", buf);
+    int64_t buf[P3S_CAP], ends[P3S_CAP], got_splits = 0;
+    int64_t got = p3s_side(result, 0, buf, ends, &got_splits);
     CHECK(p3s_same(buf, got, train, n_train), "%s: train rows differ from the fixture's", what);
-    got = p3s_field(result, "train_ends", buf);
-    CHECK(p3s_same(buf, got, train_ends, splits), "%s: train_ends differ from the fixture's", what);
-    got = p3s_field(result, "test", buf);
+    CHECK(p3s_same(ends, got_splits, train_ends, splits), "%s: train ends differ from the fixture's", what);
+    got = p3s_side(result, 1, buf, ends, &got_splits);
     CHECK(p3s_same(buf, got, test, n_test), "%s: test rows differ from the fixture's", what);
-    got = p3s_field(result, "test_ends", buf);
-    CHECK(p3s_same(buf, got, test_ends, splits), "%s: test_ends differ from the fixture's", what);
+    CHECK(p3s_same(ends, got_splits, test_ends, splits), "%s: test ends differ from the fixture's", what);
     OK(mojolearn_result_free(result));
 }
 
@@ -148,8 +171,8 @@ static void p3s_sizes(int64_t result, const char *what, int64_t n, int64_t split
     CHECK(result > 0, "%s: split refused: %s", what, last_error());
     if (result <= 0) return;
     int64_t train[P3S_CAP], test[P3S_CAP], train_ends[P3S_CAP], test_ends[P3S_CAP];
-    int64_t nt = p3s_field(result, "train", train), ne = p3s_field(result, "test", test);
-    int64_t s1 = p3s_field(result, "train_ends", train_ends), s2 = p3s_field(result, "test_ends", test_ends);
+    int64_t s1 = 0, s2 = 0;
+    int64_t nt = p3s_side(result, 0, train, train_ends, &s1), ne = p3s_side(result, 1, test, test_ends, &s2);
     CHECK(s1 == splits && s2 == splits && nt == splits * train_size && ne == splits * test_size,
           "%s: %lld / %lld splits of %lld / %lld rows (expected %lld of %lld train, %lld test: the fixture's sizes)",
           what, (long long)s1, (long long)s2, (long long)nt, (long long)ne, (long long)splits, (long long)train_size,
@@ -266,9 +289,9 @@ static void p3s_stratified(void) {
     int64_t r2 = p3s_split(family, state, 0, yd2, 6, 1, MOJOLEARN_DTYPE_F64, NULL, 0);
     CHECK(r2 > 0, "StratifiedKFold over two float64 classes equal in float32: %s", last_error());
     if (r2 > 0) {
-        int64_t buf[P3S_CAP];
+        int64_t buf[P3S_CAP], ends[P3S_CAP], splits = 0;
         /* each test fold holds one row of each class: rows {0,1,2} and {3,4,5} meet in every fold */
-        int64_t got = p3s_field(r2, "test", buf);
+        int64_t got = p3s_side(r2, 1, buf, ends, &splits);
         CHECK(got == 6, "StratifiedKFold over two float64 classes: %lld test rows", (long long)got);
         if (got == 6)
             for (int s = 0; s < 3; s++)
@@ -659,8 +682,9 @@ static void p3s_stored_values(void) {
     int64_t r = p3s_split(family, state, 5, NULL, 0, 0, 0, NULL, 0);
     CHECK(r > 0, "LeavePOut(p=2.0).split of 5 rows: %s", last_error());
     if (r > 0) {
-        int64_t buf[P3S_CAP];
-        CHECK(p3s_field(r, "test_ends", buf) == 10, "LeavePOut(p=2.0) of 5 rows: not C(5, 2) = 10 splits");
+        int64_t buf[P3S_CAP], ends[P3S_CAP], splits = 0;
+        CHECK(p3s_side(r, 1, buf, ends, &splits) >= 0 && splits == 10,
+              "LeavePOut(p=2.0) of 5 rows: not C(5, 2) = 10 splits");
         OK(mojolearn_result_free(r));
     }
     CHECK(p3s_n_splits(family, state, 5, NULL, 0) < 0, "LeavePOut(p=2.0).get_n_splits was not refused");
