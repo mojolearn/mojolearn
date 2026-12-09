@@ -1325,6 +1325,14 @@ def _calls_digest(entry: MemberStatePtr, lane: VerifyLane, handle: Int, held: Li
                 if len(done.made) > 0:
                     var out = member_state_find(done.made[0])
                     part = member_digest_hex(out[].plan, out[].record, out[].state)
+                elif _has_json_pick(lane.calls[c].keep_picks):
+                    # wave3 audit: the tensor ids its json picks read are blanked (their buffers are digested by
+                    # value through the picks); the text's other members stay digested as values
+                    var blanked = _json_ids_blanked(lane, c, done.kept)
+                    if len(lane.skip_fields) > 0:
+                        part = result_digest_hex(done.name, _unskipped(blanked, lane.skip_fields))
+                    else:
+                        part = result_digest_hex(done.name, blanked)
                 elif len(lane.skip_fields) > 0:
                     # lane leftovers3: an estimator lane's RESULT fields that are no bits of the computation (a
                     # Coordinator's row vendors and timing) left out, as a function lane's (`_function_digest_with`)
@@ -1667,32 +1675,90 @@ def _keep_picks(lane: VerifyLane, c: Int, done: _CallDone, mut outs: List[Int]) 
             # member): Session.optimizer_state's "state" names its buffers by TENSOR ID, a session handle whose number
             # depends on every handle the session retired before (a run's replay temporaries), never on the buffer;
             # a later numpy(h=<pick>) digests the buffer itself
-            var spec = String(picks[p][byte=5:])
-            var colon = spec.find(":")
-            if colon <= 0:
+            # wave3 audit: a field or member the call did not answer is REFUSED in words (it was 0, a handle that
+            # names nothing: the lane's later numpy would have been refused in other words, or a digest made of
+            # nothing); verify must be able to fail
+            var field = String("")
+            var member = String("")
+            _json_pick_parts(lane, c, picks[p], field, member)
+            var doc = JsonDoc()
+            var root = _json_pick_root(lane, c, done.kept, field, doc)
+            var node = json_member(doc, root, member)
+            if node < 0 or json_kind(doc, node) != JSON_NUMBER:
                 raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps '" + picks[p]
-                    + "': a json pick is json:<field>:<key>")
-            var field = String(spec[byte=0:colon])
-            var member = String(spec[byte = colon + 1 :])
-            var word = 0
-            for f in range(len(done.kept)):  # small-loop(the call's RESULT fields: a handful)
-                if done.kept[f].name != field or done.kept[f].dtype != RESULT_DTYPE_TEXT:
-                    continue
-                var raw = List[UInt8](capacity=len(done.kept[f].data))
-                for b in range(len(done.kept[f].data)):  # small-loop(one small JSON text's bytes, once per pick)
-                    if done.kept[f].data[b] == 0:
-                        break  # a TEXT field's bytes end with one NUL
-                    raw.append(done.kept[f].data[b])
-                var doc = JsonDoc()
-                var root = json_parse(doc, raw)
-                var node = json_member(doc, root, member)
-                if node >= 0:
-                    word = json_number_int(doc, node)
-                break
-            outs.append(word)
+                    + "': its JSON object in field " + field + " has no number member " + member)
+            outs.append(json_number_int(doc, node))
         else:
             raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps '" + picks[p]
                 + "': a pick is made:<k>, field:<name> or json:<field>:<key>")
+
+
+def _json_pick_parts(lane: VerifyLane, c: Int, pick: String, mut field: String, mut member: String) raises:
+    """wave3 audit: "json:<field>:<key>" split at its first colon after the prefix; an empty field or key is refused
+    in words (tools/ops/gen_verify_table.py refuses it first). Once per pick."""
+    var spec = String(pick[byte=5:])
+    var colon = spec.find(":")
+    if colon <= 0 or colon + 1 >= spec.byte_length():
+        raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps '" + pick
+            + "': a json pick is json:<field>:<key>")
+    field = String(spec[byte=0:colon])
+    member = String(spec[byte = colon + 1 :])
+
+
+def _json_pick_root(lane: VerifyLane, c: Int, kept: List[ResultArray], field: String, mut doc: JsonDoc) raises -> Int:
+    """wave3 audit: the JSON object in TEXT field `field` of call `c`'s RESULT, parsed into `doc` (its root node). A
+    call that answered no such TEXT field, or a text that is no JSON object, is refused in words. Once per pick."""
+    for f in range(len(kept)):  # small-loop(the call's RESULT fields: a handful)
+        if kept[f].name != field or kept[f].dtype != RESULT_DTYPE_TEXT:
+            continue
+        var raw = List[UInt8](capacity=len(kept[f].data))
+        for b in range(len(kept[f].data)):  # small-loop(one small JSON text's bytes, once per pick)
+            if kept[f].data[b] == 0:
+                break  # a TEXT field's bytes end with one NUL
+            raw.append(kept[f].data[b])
+        var root = json_parse(doc, raw)
+        if json_kind(doc, root) != JSON_OBJECT:
+            raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps a json pick of field "
+                + field + ", whose text is no JSON object")
+        return root
+    raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " keeps a json pick of field " + field
+        + ", which its RESULT does not answer as a TEXT field")
+
+
+def _json_ids_blanked(lane: VerifyLane, c: Int, kept: List[ResultArray]) raises -> List[ResultArray]:
+    """wave3 audit: a DIGESTED call's RESULT with each member its json picks name set to null in its TEXT field, every
+    other field and member as answered. Session.optimizer_state answers its buffers as tensor ids (session handle
+    numbers a run before the call renumbers); the lane digests those buffers' values through the picks, and the
+    text's other members (step, beta1_power, beta2_power, mu_product) stay in the digest as values. Only a digested
+    call with a json pick pays it (six lanes), once per lane run."""
+    var out = kept.copy()
+    ref picks = lane.calls[c].keep_picks
+    for p in range(len(picks)):  # small-loop(the call's kept picks: a few)
+        if not picks[p].startswith("json:"):
+            continue
+        var field = String("")
+        var member = String("")
+        _json_pick_parts(lane, c, picks[p], field, member)
+        for f in range(len(out)):  # small-loop(the call's RESULT fields: a handful)
+            if out[f].name != field or out[f].dtype != RESULT_DTYPE_TEXT:
+                continue
+            var doc = JsonDoc()
+            var root = _json_pick_root(lane, c, out, field, doc)
+            json_put(doc, root, member, json_add_null(doc))
+            var text = List[UInt8]()
+            json_write(doc, root, text)
+            text.append(0)  # a TEXT field's bytes end with one NUL
+            out[f].data = text^
+            break
+    return out^
+
+
+def _has_json_pick(picks: List[String]) -> Bool:
+    """wave3 audit: whether a call keeps a json pick (one prefix test per pick; none for a call without picks)."""
+    for p in range(len(picks)):  # small-loop(the call's kept picks: a few)
+        if picks[p].startswith("json:"):
+            return True
+    return False
 
 
 def _lane_or_peer_call(lane: VerifyLane, c: Int, digested: Bool, handle: Int, held: List[Int], mut outs: List[Int],
