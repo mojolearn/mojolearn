@@ -4984,8 +4984,19 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
     this entry decodes the C values and reports."""
     if state == 0:
         return _arguments("mojolearn_estimator_set_params: state is 0 (a state made by name)")
+    # lane capi-root2 (item 3): this library's META state given estimators of both libraries takes them as its
+    # construction does (`_new_named`'s foreign_ok). In a GPU library: a scan of the values' kinds (handles looked up
+    # only for ESTIMATOR values), then, only for estimators of both libraries, the state's own word and family
+    var foreign_ok = False
+    if not MEMBER_ROUTE_COLUMN_HOST and _nested_column(n, kinds, integers, handles) == _NESTED_BOTH:
+        try:
+            var own = member_state_find(state)
+            foreign_ok = own[].library == MEMBER_STATE_LIBRARY and own[].family == MEMBER_FAMILY_ENSEMBLE
+        except:
+            pass  # a stale handle: refused below in the entry's words
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
-                         "mojolearn_estimator_set_params", lends=True)  # a construction: LENT arrays are views
+                         "mojolearn_estimator_set_params", lends=True,  # a construction: LENT arrays are views
+                         foreign_ok=foreign_ok)
     if given.refusal.byte_length() > 0:
         if not MEMBER_ROUTE_COLUMN_HOST and _nested_column(n, kinds, integers, handles) != 0:
             # lane dev-cpu: nested estimators made with device='cpu' (refusal path only): a CPU state takes them in
