@@ -319,20 +319,14 @@ def test_round2_function_output_keys():
 
 
 def test_round2_method_keys():
-    # lane forms-b round 2: x_rank4 / fit_keywords_of / exog_rows (doc), exog laid out before the call
-    fc = method("forecast", inputs=[{"name": "X"}, {"name": "exog", "optional": True}],
-                exog_rows={"series_from": "fitted_series_"})
+    # lane forms-b round 2: x_rank4 / fit_keywords_of (doc); lane runtime-decisions: exog goes as given (the core
+    # lays it out from any rank), no Runtime.exogFrom line
+    fc = method("forecast", inputs=[{"name": "X"}, {"name": "exog", "optional": True}])
     text, left = offered_text(estimator([fit(fit_keywords_of="estimator"), method("predict", x_rank4=True), fc]))
     assert not left
-    assert ('  let exog ← Runtime.exogFrom exog (Runtime.seriesOf <$> Runtime.attr m.model "fitted_series_" 0)'
-            in text)
+    assert "Runtime.exogFrom" not in text and "seriesOf" not in text
     assert "`X` may be images: an NDArray of shape #[n, c, h, w]." in text
     assert "Other `kwargs` are the fit keywords of the estimator given as `estimator`." in text
-    assert "`exog` as Python takes it" in text
-    ys = method("forecast", inputs=[{"name": "X"}, {"name": "y"}, {"name": "exog", "optional": True}], op="FIT",
-                form="self", exog_rows={"series_from": "y"})
-    assert ln.exog_lines(ln.plan.method_plan(ys), "(Option.some y)") == [
-        "  let exog ← Runtime.exogFrom exog (pure (Runtime.seriesOfNd (Option.some y)))"]
 
 
 def test_table_x_reads_the_plan():

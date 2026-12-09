@@ -262,6 +262,19 @@ METHOD_OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "role", "block", "doc",
                       # lane wire-gen2 (nn3b WIRING (2)): a data field left out of the RESULT when its export block is
                       # empty (state_dict's optional tensors; session_info's counters: Python's None)
                       "absent_when_empty",
+                      # lane runtime-decisions (was python_capi `_shaped`, python_answer "shaped"): the export block
+                      # whose integers are this data field's extents (empty: rank 0); the core lays the field out
+                      # (SchemaMethod.shape_output / shape_block), every adapter reads it at that rank
+                      "shape_block",
+                      # lane runtime-decisions (was python_answer "none_negative", python_capi `_ordered_answer`): an
+                      # integer data field the core answers as Python's None when its one element is negative
+                      # (SchemaMethod.out_none_negative)
+                      "none_negative",
+                      # audit runtime-decisions (THE LIST-OF-ARRAYS RESULT FORM, core/member_result.mojo): a data field
+                      # the core answers as a list of its parts "<name>.<j>" with "@nesting", sized by an export block
+                      # of integers: {"sizes_block": "FAMILY+2", "axis": "cols" | "rows"} (SchemaMethod.list_output /
+                      # list_sizes_block / list_by_rows)
+                      "list_by",
                       # lane wire-gen2 (nn-cnn W3, nn2a2 one spelling): an admit data output whose RESULT fields the
                       # member NAMES (a state_dict: one field per tensor, '<layer>.weight'); the adapters read every
                       # field the RESULT gives
@@ -779,8 +792,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # lane parity-wiring round 2: a series-major "[s,h]" output presented (h,) by the core when one series
                # of a 1-D y was fitted (SCHEMA_SHAPE_FORM_SERIES_BY_Y; parity-main G11 W5, G15 W5)
                "squeeze_series",
-               # lane wiring-core (manifest only): a rows x (t * o) answer presented as Python's (rows, t, o)
-               "python_rank3",
+               # lane runtime-decisions (was wiring-core's manifest-only "python_rank3"): a rows x (s * o) answer the
+               # CORE presents at rank 3 (rows, s, o) for every adapter (SCHEMA_SHAPE_FORM_STAGES): {"count": k} or
+               # {"param": <construction param counting the stages>}
+               "staged_by",
                # lane wiring-core (parity-main G17 W1): X "[n,d]" may be given as a rank-4 array (n, c, h, w), passed as
                # its n x (c * h * w) C-order matrix (MOJOLEARN_INPUT_X4 in the method's input mask)
                "x_rank4",
@@ -788,10 +803,8 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # estimator given as this param (RFE.fit(**fit_params): SchemaMethod.fit_keywords_of); Python's def
                # takes **fit_params, the core reads them by that estimator's fit view
                "fit_keywords_of",
-               # lane wiring-core (parity-main G02 W3; manifest only): the exog input laid out by origin/main's
-               # `_exog_array` rules into the C form's rows, the series count from "y" or a fitted attribute's rows
-               # ({"series_from": "y" | <attribute>})
-               "exog_rows",
+               # (lane runtime-decisions: "exog_rows" is gone; the core lays a forecaster's exog out from any rank,
+               # core/member_call_forms.mojo member_call_exog, tsa/forecast_member.mojo forecast_exog_rows)
                # lane wiring-core (manifest only, layout): a rank-1 X is ONE row (1, d) and the one answer a Python
                # scalar (G10 W3 copulas); a rank-1 X (or a number) is n x 1 and the answer comes back in X's rank (G11 W1
                # Cholesky.solve, KaplanMeierFitter)
@@ -3071,8 +3084,8 @@ def check_wave1_method(e, m, w):
                 or ("order" in pa and (pa.get("form") != "dict_of" or not isinstance(pa["order"], list) or not set(
                     pa["order"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)} | {
                     a.get("name") for a in e.get("attributes", []) + e.get("params", []) if isinstance(a, dict)}))
-                or ("none_negative" in pa and (not isinstance(pa["none_negative"], list) or not set(
-                    pa["none_negative"]) <= {o.get("name") for o in m.get("outputs", []) if isinstance(o, dict)}))
+                # (lane runtime-decisions: python_answer's "none_negative" is gone: the output's own "none_negative",
+                # answered as None by the core)
                 # lane leftovers-b (parity-main G15 W4): "key" on a shaped answer: Python's (y, key) pair, key the dict
                 # of these one-element outputs in this order (Generator.dropout's {'seed', 'stream', 'p', 'scale',
                 # 'offset'}, origin/main bindings/generator_draw_native_door.mojo `_dropout_new_key`)
@@ -3080,7 +3093,7 @@ def check_wave1_method(e, m, w):
                                      or not set(pa["key"]) <= {o.get("name") for o in m.get("outputs", [])
                                                                if isinstance(o, dict)}))
                 or not set(pa) <= {"form", "values", "shape", "lengths", "params_as", "when_param", "keyed", "order",
-                                   "none_negative", "key", "index", "start", "count", "depth"}):
+                                   "key", "index", "start", "count", "depth"}):
             problem(w, "python_answer is {\"form\": self | none | scalar_dict | dict_of | list | namespace | scalar}, "
                        "{\"form\": \"shaped\", \"values\": <output>, \"shape\": <output>}, {\"form\": "
                        "\"tuple_of_tuples\", \"values\": <output>, \"lengths\": <output>} or {\"form\": \"steps\", "
@@ -3091,29 +3104,21 @@ def check_wave1_method(e, m, w):
                                                          for s in m.get("inputs", []))
                          or ("x_vector_row" in m and "x_vector_column" in m)):
             problem(w, "%s takes true, on a method taking X (not both forms)" % key)
-    if "exog_rows" in m:
-        er = m["exog_rows"]
-        ins = [s.split(":")[0] for s in m.get("inputs", []) if isinstance(s, str)]
-        attrs = [a.get("name") for a in e.get("attributes", []) if isinstance(a, dict)]
-        if (not isinstance(er, dict) or set(er) != {"series_from"} or "exog" not in ins
-                or not (er["series_from"] == "y" and "y" in ins or er["series_from"] in attrs)):
-            problem(w, "exog_rows is {\"series_from\": \"y\" (a method taking y) | <an attribute>}, on a method "
-                       "taking exog")
     if "fit_keywords_of" in m:
         fk = m["fit_keywords_of"]
         est_params = {p.get("name"): p for p in e.get("params", []) if isinstance(p, dict)}
         if (m.get("op") != "FIT" or fk not in est_params or est_params[fk].get("type") != "estimator"
                 or "admit" in m):
             problem(w, "fit_keywords_of names an estimator param of the estimator, on a FIT method")
-    if "python_rank3" in m:
-        # lane wiring-core (parity-main G17 W4 / G19 W4; manifest only): the rows x (t * o) answer presented as
-        # (rows, t, o), t the named param's value or the stated count
-        r3 = m["python_rank3"]
-        if (not isinstance(r3, dict) or set(r3) != {"middle"} or not (
-                (isinstance(r3["middle"], str) and r3["middle"] in [p.get("name") for p in e.get("params", [])
-                                                                   if isinstance(p, dict)])
-                or (_is_int(r3["middle"]) and r3["middle"] >= 1))):
-            problem(w, "python_rank3 is {\"middle\": <a param of the estimator, or a count >= 1>}")
+    if "staged_by" in m:
+        # lane runtime-decisions (was wiring-core's "python_rank3", parity-main G17 W4 / G19 W4): the rows x (s * o)
+        # answer the core presents as (rows, s, o) (SCHEMA_SHAPE_FORM_STAGES), s the named param's value or the count
+        st = m["staged_by"]
+        names = [p.get("name") for p in e.get("params", []) if isinstance(p, dict)]
+        if (not isinstance(st, dict) or len(st) != 1 or not (
+                (isinstance(st.get("param"), str) and st["param"] in names)
+                or (_is_int(st.get("count")) and 1 <= st["count"] <= 0xFFFF))):
+            problem(w, "staged_by is {\"param\": <a param of the estimator>} or {\"count\": <1 .. 65535>}")
     if "split_by_attribute" in m:
         # lane adapter-split-key (ONE path, audit adapter-split-key): the method's (n, sum k_j) rows answer is cut by
         # columns into one (n, k_j) array per output, k_j the values of the fitted integer vector attribute the key
@@ -3270,6 +3275,18 @@ def check_method_outputs(e, m, w, params):
                 problem(wo, "%s is an admit method's output key (C55, C59) or a state output's" % key)
         if "absent_when_empty" in o and (o["absent_when_empty"] is not True or kind != "data" or "block" not in o):
             problem(wo, "absent_when_empty takes true, on a data output read from its export block (nn3b)")
+        if "none_negative" in o and (o["none_negative"] is not True or kind != "data" or "block" not in o
+                                     or o.get("dtype") not in ("I64", "I32")):
+            problem(wo, "none_negative takes true, on an I64 / I32 data output read from its export block (lane "
+                        "runtime-decisions)")
+        if "list_by" in o and (not isinstance(o["list_by"], dict) or set(o["list_by"]) != {"sizes_block", "axis"}
+                               or not isinstance(o["list_by"]["sizes_block"], str)
+                               or o["list_by"]["axis"] not in ("cols", "rows") or kind != "data" or "block" not in o):
+            problem(wo, "list_by is {\"sizes_block\": <an export block of integers>, \"axis\": \"cols\" | \"rows\"}, on "
+                        "a data output read from its export block (audit runtime-decisions)")
+        if "shape_block" in o and (not isinstance(o["shape_block"], str) or kind != "data" or "block" not in o):
+            problem(wo, "shape_block names an export block (\"FAMILY+1\"), on a data output read from its export "
+                        "block (lane runtime-decisions)")
         shape = o.get("shape")
         if kind == "scalar" and shape is not None:
             problem(wo, "a scalar output has no shape")
@@ -3281,9 +3298,13 @@ def check_method_outputs(e, m, w, params):
         if shape == "member" and kind != "data":
             # audit-p3-n-mixbayes R2-I: a RESULT field whose rank the member decides (MCMC group_by_chain, summary)
             problem(wo, "shape \"member\" is a data output's (the member's rank, out_ranks -2)")
-        if "rank" in o and (o["rank"] != "call" or kind != "data" or "block" not in o):
-            # audit-p3-n-geo S-B: one word with "shape": "member" (out_ranks -2: the member's export decides the rank)
-            problem(wo, "\"rank\": \"call\" is a RESULT data output's (the member's export says the rank)")
+        if "rank" in o and (o["rank"] not in ("call", 0) or isinstance(o["rank"], bool) or kind != "data"
+                            or "block" not in o):
+            # audit-p3-n-geo S-B: one word with "shape": "member" (out_ranks -2: the member's export decides the rank);
+            # lane runtime-decisions: "rank": 0, a one-element field answered as a scalar (was python_capi
+            # `_ordered_answer` / `_answer_form` "scalar" taking element 0 of a one-element array)
+            problem(wo, "\"rank\" is \"call\" (the member's export says the rank) or 0 (one element, a scalar), on a "
+                        "RESULT data output")
         if "positions" in o and o["positions"] is not True:
             problem(wo, "positions takes true (0-based positions: decision (m))")
         shape = None if shape == "member" else shape
@@ -3438,6 +3459,8 @@ def output_words(m, abi):
         if o.get("rank") == "call" or shape == "member":
             # W2-GEN (audit-p3-n-geo S-B, audit-p3-n-mixbayes R2-I; ONE word): -2, the member's export decides the rank
             rank = -2
+        elif o.get("rank") == 0 and not isinstance(o.get("rank"), bool):
+            rank = 0  # lane runtime-decisions: a one-element field answered as a scalar (member_result_array rank 0)
         else:
             rank = 0 if kind == "scalar" else (len(shape.strip("[]").split(",")) if shape else 1)
         block = _block_number(o["block"], abi) if "block" in o else -1
@@ -5218,6 +5241,34 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_dtypes.append(%d)" % (k, dtype))
         out.append("    m%d.out_ranks.append(%d)" % (k, rank))
         out.append("    m%d.out_blocks.append(%d)" % (k, block))
+    # lane runtime-decisions (an output's "shape_block"; was python_capi `_shaped`): the one output the core lays out
+    # at the extents of that export block (SchemaMethod.shape_output / shape_block)
+    shaped = [(j, o) for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict) and o.get("shape_block")]
+    if len(shaped) > 1:
+        raise SchemaError("%s.%s: one output per method takes shape_block" % (e["name"], m["name"]))
+    for j, o in shaped:
+        out.append("    m%d.shape_output = %d" % (k, j))
+        out.append("    m%d.shape_block = %d" % (k, _block_number(o["shape_block"], _ABI)))
+    # audit runtime-decisions (an output's "list_by"): the one output the core answers as a list of its parts
+    listed = [(j, o) for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict) and o.get("list_by")]
+    if len(listed) > 1:
+        raise SchemaError("%s.%s: one output per method takes list_by" % (e["name"], m["name"]))
+    for j, o in listed:
+        out.append("    m%d.list_output = %d" % (k, j))
+        out.append("    m%d.list_sizes_block = %d" % (k, _block_number(o["list_by"]["sizes_block"], _ABI)))
+        if o["list_by"]["axis"] == "rows":
+            out.append("    m%d.list_by_rows = True" % k)
+    # lane runtime-decisions (an output's "none_negative"): the integer fields the core answers as None when negative
+    none_neg = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
+                   and o.get("none_negative"))
+    if none_neg:
+        out.append("    m%d.out_none_negative = %d" % (k, none_neg))
+    # audit runtime-decisions (was python_capi `_columns`): X taken column by column ("input_names": {"X": [names]});
+    # the core stacks the keywords "X.0" .. "X.<k-1>" and names the columns in its refusal (SchemaMethod.x_columns)
+    x_names = (m.get("input_names") or {}).get("X")
+    if isinstance(x_names, list) and len(x_names) > 1:
+        for name in x_names:
+            out.append("    m%d.x_columns.append(String(%s))" % (k, mojo_str(name)))
     # lane wire-gen2 (nn3b WIRING (2)): the data fields the reader leaves out of the RESULT when their export block is
     # empty, as a bit mask over the outputs (SchemaMethod.out_absent_when_empty, 0 none: WIRE_WAVE1_CONTRACT.md B5)
     absent = sum(1 << j for j, o in enumerate(m.get("outputs") or []) if isinstance(o, dict)
@@ -5238,6 +5289,14 @@ def method_pass3_lines(e, m, k, texts):
     form = output_shape_form(m)
     if form:
         out.append("    m%d.shape_form = %d" % (k, form))
+    st = m.get("staged_by")
+    if isinstance(st, dict):
+        # lane runtime-decisions (SCHEMA_SHAPE_FORM_STAGES 6; SchemaMethod.stages_count / stages_param): the stage
+        # count of the rank-3 answer, fixed or the construction param's value
+        if "count" in st:
+            out.append("    m%d.stages_count = %d" % (k, int(st["count"])))
+        else:
+            out.append("    m%d.stages_param = %d" % (k, [p["name"] for p in e["params"]].index(st["param"])))
     for o in m.get("outputs") or []:
         if isinstance(o, dict):
             out.append("    m%d.out_roles.append(%d)" % (k, {"class_codes": 1, "cluster_labels": 2}.get(o.get("role"), 0)))
@@ -5299,7 +5358,11 @@ def output_shape_form(m):
     """lane wire5-gen (core-labels-out W7): the presented form code of a method's one rows output, from the schema's
     "output" ("F32[n,t]") and its X input ("X:F32[n,t,f]"): 4 when the output has X's rank-3 shape (the Python
     template's `rank3_output`), else 1 "[n]", 3 "[n,t]", 2 any other second axis (the template's `output_shape`); 0 no
-    shape, more axes, or no rows output (nothing written: the core's UNSET rule, "a matrix unless one column")."""
+    shape, more axes, or no rows output (nothing written: the core's UNSET rule, "a matrix unless one column"). 6 for
+    a method with "staged_by" (lane runtime-decisions: SCHEMA_SHAPE_FORM_STAGES, the rows x (s * o) answer at rank
+    3)."""
+    if isinstance(m.get("staged_by"), dict):
+        return 6
     found = OUTPUT_RE.match(str(m.get("output"))) if isinstance(m.get("output"), str) else None
     if found is None or not found.group(2):
         return 0
@@ -5981,8 +6044,9 @@ def manifest_method(m):
                 "python_tuple_property", "python_property",
                 # lane parity-wiring round 2: Python's answer form of the call
                 "python_answer",
-                # lane wiring-core: a rows answer presented as (rows, t, o); a fit's forwarded keywords (**fit_params)
-                "python_rank3", "fit_keywords_of", "exog_rows", "x_vector_row", "x_vector_column", "x_any_rank",
+                # lane wiring-core: a fit's forwarded keywords (**fit_params). (lane runtime-decisions: "python_rank3"
+                # left the manifest: the core presents a staged answer at rank 3, schema "staged_by")
+                "fit_keywords_of", "x_vector_row", "x_vector_column", "x_any_rank",
                 "y_structured", "split_by_attribute", "x_lead_rows"):
         if key in m:
             out[key] = copy.deepcopy(m[key])

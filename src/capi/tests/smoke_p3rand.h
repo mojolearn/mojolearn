@@ -82,6 +82,14 @@ static int64_t p3r_field(int64_t result, const char *name, void *buf, int64_t wi
     return count;
 }
 
+/* lane runtime-decisions: the rank of the RESULT's "values" field and its extents into ext[0 .. 7] (-1 when refused):
+ * the core lays a draw out in size's shape (the output's "shape_block"), so the old "shape" field is gone */
+static int64_t p3r_values_rank(int64_t result, int64_t *ext) {
+    int64_t rank = -1;
+    if (mojolearn_result_shape(result, "values", &rank, ext) != 0) return -1;
+    return rank;
+}
+
 /* the float32 RESULT field `name` equals the fixture's float64 bit patterns exactly (each a float32 widened) */
 static void p3r_expect_exact(int64_t result, const char *name, const int64_t *want, int64_t n, const char *what) {
     float got[P3R_CAP];
@@ -197,7 +205,7 @@ static void p3r_streams(void) {
     CHECK(result > 0, "RandomStream.random(37) refused: %s", last_error());
     if (result > 0) {
         p3r_expect_exact(result, "values", p3r_seed0, 37, "RandomStream(0).random(37) vs RandomStream.oracle seed0");
-        CHECK(p3r_field(result, "shape", ints, 8, MOJOLEARN_DTYPE_I64) == 1 && ints[0] == 37, "random(37) shape");
+        CHECK(p3r_values_rank(result, ints) == 1 && ints[0] == 37, "random(37) shape");
         OK(mojolearn_result_free(result));
     }
     /* state_dict after one call: seed 0, stream 0, counter 1 (bindings/randstreams_door.mojo:384-394) */
@@ -304,7 +312,7 @@ static void p3r_streams(void) {
         CHECK(na == 12 && nb == 12 && memcmp(a, b, 12 * sizeof(float)) == 0,
               "RandomStream(42).normal(size=(3, 4)) twice: %lld / %lld values, not the same bits", (long long)na,
               (long long)nb);
-        CHECK(r1 > 0 && p3r_field(r1, "shape", ints, 8, MOJOLEARN_DTYPE_I64) == 2 && ints[0] == 3 && ints[1] == 4,
+        CHECK(r1 > 0 && p3r_values_rank(r1, ints) == 2 && ints[0] == 3 && ints[1] == 4,
               "normal(size=(3, 4)) shape");
         if (r1 > 0) OK(mojolearn_result_free(r1));
         if (r2 > 0) OK(mojolearn_result_free(r2));

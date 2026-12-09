@@ -495,7 +495,7 @@ LANGUAGE_CONTAINERS = ("tuple", "list", "dict", "csr")
 #: type, a dict / namespace / tuple, Python's None or bool, `self`, **kwargs); the C form each other adapter answers
 #: is the same values, documented in its own README. A manifest key read by no template of a language and not listed
 #: here is a gap (tools/tests/test_gen_plan.py `test_python_only_keys_are_marked`). Keys whose meaning is not Python's
-#: are rendered by every adapter (x_rank4, exog_rows, fit_keywords_of, containers, split_by / split_ends,
+#: are rendered by every adapter (x_rank4, fit_keywords_of, containers, split_by / split_ends,
 #: state_family, handle_family / given_param, bool_outputs, named_value, bools_mask, positions) or read by the core
 #: itself (spelling_of: core/member_schema_run.mojo `_given_spelling`).
 PYTHON_ONLY_KEYS = {
@@ -506,7 +506,6 @@ PYTHON_ONLY_KEYS = {
     "python_answer": "Python's answer object of a call (self for chaining, None, a dict, a SimpleNamespace, a NumPy "
                      "array shaped by the shape field, a tuple of tuples, a node object, (y, key), a lazy iterator "
                      "of (step, item)); other languages read the RESULT's named fields",
-    "python_rank3": "NumPy's (rows, t, o) view of the C (rows, t * o) matrix the old package returned",
     "x_vector_row": "NumPy's rank-1 X of the old package (a vector as one row); other languages pass the [1, d] matrix",
     "x_vector_column": "NumPy's rank-1 X of the old package (a vector as one column); other languages pass [n, 1]",
     "x_any_rank": "NumPy's any-rank X of the old package (flattened as one column, answered in X's shape)",
@@ -569,8 +568,6 @@ PYTHON_ONLY_KEYS = {
 RUNTIME_CARRIED_KEYS = {
     "fit_keywords_of": ("julia, r", "every keyword of a Julia `kwargs...` / R `...` fit is sent by name; the core "
                                     "forwards the nested estimator's own and refuses the rest in its words"),
-    "exog_rows": ("julia, r", "exog is passed in the C form's rows ((series x steps) x n_exog) as given; the "
-                              "runtime does no reshape"),
     "named_value": ("julia, r", "the runtime sends an integer vector as INTEGERS, a text vector as TEXTS and numbers "
                                 "as ARRAY by the value's own type, which is what named_value keeps"),
     "bools_mask": ("go, rust, cpp, lean, mojo", "a boolean array is sent with MOJOLEARN_VALUE_BOOLS by the runtime's "

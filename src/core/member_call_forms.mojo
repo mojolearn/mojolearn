@@ -20,6 +20,9 @@ as the named BOOL keyword; a block keyword's arrays as NAMED entries of the call
   member_call_alias(names, targets, mut call, keys, values)
                                        an alias keyword given as the named ARRAY of its own name becomes the input it
                                        names (y) when the input itself is not given; a view of the value, no copy
+  member_call_exog(e, operation, query, fit, mut call, mut keys, mut values, mut held)
+                                       a method declaring the `exog` input takes the named ARRAY "exog" as X (its
+                                       float32 words, laid out by the member); lane runtime-decisions
   member_call_block_keywords(items, flags, counts, block_names, mut keys, mut values)
                                        each block keyword's flag (given) and count (its arrays) derived from the named
                                        block, appended as the method's named values
@@ -32,8 +35,16 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT,
     SCHEMA_VALUE_NONE, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
 )
-from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64
+from core.member_schema_types import SCHEMA_INPUT_EXOG  # lane runtime-decisions: member_call_exog
+from core.member_schema_types import SCHEMA_VALUE_NUMBERS, SchemaMethod  # audit runtime-decisions: member_call_columns
+from core.member_abi import MemberCall, MemberMatrix, MEMBER_F64, MEMBER_F32
 from core.member_lent import lent_len, lent_f64_ptr
+from core.member_present import MEMBER_Y_MATRIX  # audit runtime-decisions: a y given as columns is a matrix y
+from core.member_labels import MEMBER_CLASSES_GIVEN  # audit runtime-decisions: and routed as a whole y is
+from core.host_parallel import host_parallelize  # audit runtime-decisions: the columns stacked across the cores
+
+#: audit runtime-decisions: the rows one task of `member_call_columns`' stacking copies (a chunk of the host split)
+comptime _COLUMN_CHUNK = 4096
 
 
 def _truthy(v: SchemaValue) -> Bool:
@@ -107,6 +118,195 @@ def member_call_alias(names: List[String], targets: List[String], mut call: Memb
             var rows = count if cols == 0 else count // cols
             call.y = MemberMatrix(Int(lent_f64_ptr(values[j])), rows, 1 if cols == 0 else cols, MEMBER_F64)
             break
+
+
+def member_call_exog(e: SchemaEstimator, operation: Int, query: Int, fit: Bool, mut call: MemberCall,
+                     mut keys: List[String], mut values: List[SchemaValue], mut held: List[Float32]) raises:
+    """THE REGRESSORS GIVEN BY NAME (lane runtime-decisions; was python_capi `_exog_rows` / `_series_of` and the
+    template's `inputs=(('exog', ...),)`, which no core step read: the keyword was refused as unexpected): a method
+    whose schema inputs declare `exog` (SCHEMA_INPUT_EXOG: ARIMA's fit, forecast, predict) takes the named ARRAY
+    "exog" as its regressors, X of the C form, in whatever rank the caller holds it: its float32 words (one copy into
+    `held`, which the caller keeps alive past the member call) as one column, laid out (series x steps) x n_exog by the
+    member, which knows the series and steps (tsa/forecast_member.mojo `forecast_exog_rows`). An "exog" of None is
+    dropped; given together with X it is refused. The keyword leaves `keys` / `values` (it is no param). One compare
+    per keyword for every other call."""
+    var at = -1
+    for j in range(len(keys)):  # small-loop(the call's keywords)
+        if keys[j] == "exog":
+            at = j
+            break
+    if at < 0:
+        return
+    var takes = False
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per call given "exog")
+        ref m = e.methods[i]
+        if m.op == operation and (m.fit_output == query if fit else m.query == query) and (
+                m.inputs & SCHEMA_INPUT_EXOG) != 0:
+            takes = True
+            break
+    if not takes:
+        return  # an "exog" PARAM of another method (MixedLM.predict's): the schema reads it
+    var v = values[at].copy()
+    _ = keys.pop(at)
+    _ = values.pop(at)
+    if v.kind == SCHEMA_VALUE_NONE:
+        return
+    if v.kind != SCHEMA_VALUE_ARRAY:
+        raise Error("TypeError: " + e.name + ": exog must be an array of regressors")
+    if call.x.rows > 0:
+        raise Error("TypeError: " + e.name + ": the regressors are given twice (X and exog)")
+    var count = lent_len(v)
+    # audit runtime-decisions: the value's own rows x cols (a vector n x 1; a rank-3 or higher array in the X_STEPS
+    # form, rows its leading axis, cols the rest: capi `_strided_value`), so the member applies origin/main's
+    # `_exog_array` rules by shape (tsa/forecast_member.mojo `forecast_exog_rows`), not by element count alone
+    var cols = v.cols if v.cols > 0 else 1
+    if count % cols != 0:
+        raise Error("ValueError: " + e.name + ": exog holds " + String(count) + " values, not whole rows of "
+            + String(cols))
+    var src = lent_f64_ptr(v)
+    held = List[Float32](capacity=count)
+    for k in range(count):  # small-loop(the regressors' elements, once per call: the one float32 cast X takes)
+        held.append(Float32(src[k]))
+    call.x = MemberMatrix(Int(held.unsafe_ptr()), count // cols, cols, MEMBER_F32)
+    _ = v.kind  # the value (and its words) alive past the copy
+
+
+def _column_index(key: String, input: String) -> Int:
+    """k of a keyword "<input>.<k>" (k a decimal of one to four digits), else -1. A few byte compares per keyword."""
+    var kb = key.as_bytes()
+    var pb = input.as_bytes()
+    var p = len(pb)
+    if len(kb) < p + 2 or len(kb) > p + 5:
+        return -1
+    for i in range(p):  # small-loop(the input name's bytes)
+        if kb[i] != pb[i]:
+            return -1
+    if kb[p] != UInt8(46):  # "."
+        return -1
+    var k = 0
+    for i in range(p + 1, len(kb)):  # small-loop(at most four digits)
+        if kb[i] < UInt8(48) or kb[i] > UInt8(57):
+            return -1
+        k = k * 10 + Int(kb[i] - UInt8(48))
+    return k
+
+
+def _stack_columns(addresses: List[Int], rows: Int, mut held: List[Float64]):
+    """The float64 columns at `addresses` (each `rows` elements) as ONE row-major rows x k block in `held`, copied
+    once, split across the host's cores by chunks of rows (`host_parallelize`)."""
+    var k = len(addresses)
+    held = List[Float64](length=rows * k, fill=Float64(0.0))
+    var dst_address = Int(held.unsafe_ptr())
+    var src_address = Int(addresses.unsafe_ptr())
+    var units = (rows + _COLUMN_CHUNK - 1) // _COLUMN_CHUNK
+    def task(unit: Int) {imm dst_address, imm src_address, imm rows, imm k}:
+        var dst = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst_address)
+        var srcs = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=src_address)
+        var stop = min(rows, (unit + 1) * _COLUMN_CHUNK)
+        for r in range(unit * _COLUMN_CHUNK, stop):  # native data loop (one chunk of rows of the stacked input)
+            for j in range(k):  # small-loop(the input's columns)
+                dst[r * k + j] = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=srcs[j])[r]
+    host_parallelize(task, units, rows * k)
+    _ = len(addresses)  # read by every task above
+
+
+def _take_columns(estimator: String, input: String, names: List[String], mut keys: List[String],
+                  mut values: List[SchemaValue], mut held: List[Float64]) raises -> Int:
+    """The keywords "<input>.0" .. "<input>.<k-1>" taken out of `keys` / `values` and stacked into `held` (rows x k
+    float64, row-major); answers the rows, -1 when no such keyword was given. A missing column (a gap in 0 .. k-1)
+    is refused in origin/main's words ("ID, TIME are given together", the method's `names` when it declares them),
+    a column that is not one vector of numbers, or columns of unequal lengths, in words naming them."""
+    var found = List[Int]()
+    var at = List[Int]()
+    for j in range(len(keys)):  # small-loop(the call's keywords)
+        var k = _column_index(keys[j], input)
+        if k >= 0:
+            found.append(k)
+            at.append(j)
+    if len(found) == 0:
+        return -1
+    var count = 0
+    for i in range(len(found)):  # small-loop(the columns given)
+        count = max(count, found[i] + 1)
+    var expected = max(count, len(names))
+    var words = String("")
+    for c in range(expected):  # small-loop(the columns' names, for the refusal words)
+        if c > 0:
+            words += ", "
+        if c < len(names):
+            words += names[c]
+        else:
+            words += input + "." + String(c)
+    if len(found) != expected:
+        raise Error("TypeError: " + words + " are given together")
+    var addresses = List[Int](length=count, fill=0)
+    var rows = -1
+    for i in range(len(found)):  # small-loop(the columns given)
+        ref v = values[at[i]]
+        var name = input + "." + String(found[i])
+        if found[i] < len(names):
+            name = names[found[i]].copy()
+        if (v.kind != SCHEMA_VALUE_ARRAY and v.kind != SCHEMA_VALUE_NUMBERS) or v.cols > 1 or (
+                v.lent_data != 0 and v.lent_dtype != MEMBER_F64):
+            raise Error("TypeError: " + estimator + ": " + name + " must be one column of numbers")
+        var n = lent_len(v)
+        if rows >= 0 and n != rows:
+            raise Error("ValueError: " + estimator + ": " + words + " differ in length (" + String(rows) + " and "
+                + String(n) + ")")
+        rows = n
+        addresses[found[i]] = Int(lent_f64_ptr(v))
+    _stack_columns(addresses, rows, held)
+    # the keywords leave the call (they are no params): from the last index down, so the earlier indexes hold
+    var i = len(at) - 1
+    while i >= 0:  # small-loop(the columns given)
+        _ = keys.pop(at[i])
+        _ = values.pop(at[i])
+        i -= 1
+    return rows
+
+
+def member_call_columns(e: SchemaEstimator, operation: Int, query: Int, fit: Bool, mut call: MemberCall,
+                        mut keys: List[String], mut values: List[SchemaValue], mut held_x: List[Float64],
+                        mut held_y: List[Float64]) raises:
+    """AN INPUT GIVEN AS ITS COLUMNS (audit runtime-decisions; was python_capi `_columns` and `_structured_y`, NumPy's
+    column_stack in the adapter, and anndata.py's `obs[keys].to_numpy()`): the keywords "X.0" .. "X.<k-1>" are X's
+    columns one by one (NonlinearMixedEffects.fit(ID, TIME, DV): the method's `x_columns` names them, the schema's
+    "input_names"), "y.0" .. "y.<k-1>" y's (a structured y's fields, scikit-survival's (event, time); RegressOut's
+    covariates by obs key), each a vector the adapter LENDS as it holds it (any dtype: the C decode converts once). The
+    core stacks them ONCE into a rows x k float64 block, split across the cores (`_stack_columns`), as origin/main's
+    column_stack did (the same values, so the same bits after the fit's cast), and sets call.x / call.y (y a matrix,
+    MEMBER_Y_MATRIX). `held_x` / `held_y` keep the words; the caller names them again after the member call. X given
+    whole beside its columns is refused. A call with no such keyword pays one prefix test per keyword."""
+    var has_columns = False
+    for j in range(len(keys)):  # small-loop(the call's keywords)
+        if keys[j].startswith("X.") or keys[j].startswith("y."):
+            has_columns = True
+            break
+    if not has_columns:
+        return
+    var names = List[String]()
+    for i in range(len(e.methods)):  # small-loop(the estimator's methods, once per call given columns)
+        ref m = e.methods[i]
+        if m.op == operation and (m.fit_output == query if fit else m.query == query):
+            names = m.x_columns.copy()
+            break
+    var x_rows = _take_columns(e.name, String("X"), names, keys, values, held_x)
+    if x_rows >= 0:
+        if call.x.given():
+            raise Error("TypeError: " + e.name + ": X is given both whole and as its columns")
+        call.x = MemberMatrix(Int(held_x.unsafe_ptr()), x_rows, len(held_x) // max(x_rows, 1), MEMBER_F64)
+    var y_rows = _take_columns(e.name, String("y"), List[String](), keys, values, held_y)
+    if y_rows >= 0:
+        if call.y.given():
+            raise Error("TypeError: " + e.name + ": y is given both whole and as its columns")
+        # (a fit's y of columns is a matrix y, MEMBER_Y_MATRIX as python_capi `_fit` marked the stacked one; another
+        # call's y is the plain float64 view `_call_y` sent)
+        call.y = MemberMatrix(Int(held_y.unsafe_ptr()), y_rows, len(held_y) // max(y_rows, 1),
+                              (MEMBER_F64 | MEMBER_Y_MATRIX) if fit else MEMBER_F64)
+        # y as the caller holds it, routed by the method's schema inputs (a structured y's "y_pairs"), as the adapters'
+        # whole y is (capi ABI 14 MOJOLEARN_CLASSES_GIVEN; a fit's: another call reads y as its method declares it)
+        if fit:
+            call.classes = MEMBER_CLASSES_GIVEN
 
 
 def member_call_block_keywords(items: List[String], flags: List[String], counts: List[String],

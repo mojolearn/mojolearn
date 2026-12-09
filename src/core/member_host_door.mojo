@@ -109,9 +109,14 @@ Serial by nature: one member operation per call; the member's RUN, the admission
 from core.member_abi import MEMBER_SEEDS_LENT
 from core.member_abi import MEMBER_CW_GIVEN  # parity-main G19: an XLinear classifier's dict class_weight table
 from core.member_abi import MEMBER_U32  # lane wiring-core (G09 W2): a data output stated uint32
+from core.member_abi import MEMBER_NONE  # lane runtime-decisions: an output's "none_negative" field
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_schema_types import SCHEMA_UNION, SCHEMA_PACK_WORD
 from core.member_result import member_result_array, member_result_labels, member_result_text_labels
+from core.member_result import member_result_shaped_by  # lane runtime-decisions (an output's "shape_block")
+from core.member_result import member_result_negative  # lane runtime-decisions (an output's "none_negative")
+from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
+from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
 from core.member_present import member_present_text_coded  # lane core-labels-out (NOT_IN_CORE rows 5-6)
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_SPARSE_OUTPUT_SAME, SCHEMA_OUT_STATE
 from core.result_store import ResultArray, result_zero_width
@@ -2363,7 +2368,36 @@ def _result_exports(plan: MemberPlan, labels: List[MemberLabels], state: Int, me
             result.append(member_result_array(name^, view, rank))
             _ = len(narrow)  # the narrowed words live until the field copied them
             continue
+        if ((method.out_none_negative >> k) & 1) != 0 and member_result_negative(export.dst):
+            # lane runtime-decisions (an output's "none_negative"; was python_capi `_ordered_answer`): the member's
+            # negative word for "none" (a schedule's total_steps -1) answered as Python's None for every adapter
+            result.append(ResultArray(name^, MEMBER_NONE, 0, 0, 0, List[UInt8]()))
+            continue
         result.append(member_result_array(name^, export.dst, rank))
+        if k == method.shape_output and method.shape_block >= 0:
+            # lane runtime-decisions (an output's "shape_block"; was python_capi `_shaped`): the field just copied laid
+            # out at the extents the member's block holds (RandomStream's draws in NumPy's size shape, rank 0 for one
+            # value), for every adapter. One compare per field for every other RESULT
+            var extents = MemberCall(plan.route, state)
+            extents.block = method.shape_block
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, extents)
+            if extents.block >= 0:
+                member_result_shaped_by(result[len(result) - 1], extents.dst)
+        if k == method.list_output and method.list_sizes_block >= 0:
+            # audit runtime-decisions (an output's "list_by"; was the nine adapters' hand-made cutting, python_capi
+            # `_split_cols` / `_split_by`): the field just copied answered as the LIST of its parts, sized by the
+            # integers the member's block holds (core/member_result.mojo THE LIST-OF-ARRAYS RESULT FORM). One compare
+            # per field for every other RESULT; nothing is declared by a schema yet (the WIDE part declares each)
+            var sizes_call = MemberCall(plan.route, state)
+            sizes_call.block = method.list_sizes_block
+            _ = member_call(plan.member, MEMBER_OP_EXPORT, sizes_call)
+            if sizes_call.block >= 0:
+                var nesting = ResultNesting()
+                member_result_list_by(result, len(result) - 1, member_result_list_sizes(sizes_call.dst),
+                                      not method.list_by_rows, nesting)
+                var declared = nesting.fields()
+                for d in range(len(declared)):  # small-loop(the three nesting fields)
+                    result.append(declared[d].copy())
 
 
 def _unsized(estimator: String, method: String) -> String:
@@ -3801,7 +3835,10 @@ def _made_record(index: Int, e: SchemaEstimator, keys: List[String], values: Lis
             # here so core/member_present_entry.mojo reads one word per sizing call (SCHEMA_SHAPE_FORM_UNSET is 0)
             record.present_ops.append(method.op)
             record.present_queries.append(q)
-            record.present_words.append((method.role + 1) | (method.shape_form << 8))
+            # lane runtime-decisions: a STAGES form carries its stage source in the same word (bits 16 .. 31 the fixed
+            # count, bits 32 .. 47 the construction param's index + 1), so the sizing call reads no schema
+            record.present_words.append((method.role + 1) | (method.shape_form << 8) | (method.stages_count << 16)
+                                        | ((method.stages_param + 1) << 32))
     if len(record.admit_ops) > 0 and len(record.admit_ops) == len(e.methods):
         # every method is an admit method (the neural session's 270): one compare per call, not a list scan
         record.admit_all = True

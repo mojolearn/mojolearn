@@ -298,6 +298,28 @@ def _exog(slot: _SlotP) -> Int:
     return slot[].exog_at if slot[].exog_at != 0 else Int(slot[].exog.unsafe_ptr())
 
 
+def forecast_exog_rows(x: MemberMatrix, rows: Int, series: Int) -> MemberMatrix:
+    """THE REGRESSORS' LAYOUT (lane runtime-decisions; was python_capi `_exog_rows`, MATLAB Model.m and Lean
+    Runtime.lean's copies of origin/main's `_exog_array` rules): the regressors as `rows` (series x steps) rows of
+    n_exog columns. The caller's forms arrive as rows x cols (core/member_call_forms.mojo `member_call_exog`): (n,) as
+    n x 1 and (n, e) as given (both already `rows` rows: kept); (series, n) and (series, n, e) (the latter in the
+    X_STEPS form, series x (n * e)) have `series` leading rows and are re-read in place as `rows` rows of the element
+    count over `rows` (origin/main's reshape(-1, 1) / reshape(-1, e)), never copied. Audit runtime-decisions: the
+    leading-axis test keeps origin/main's refusals (a (2n, 1) regressor of n observations was laid out as n x 2 by the
+    element count alone). Anything else, or a strided view, is left as given: the member's rows check refuses it in
+    its words. Once per fit or predict given regressors; nothing otherwise."""
+    var out = x.copy()
+    if x.rows <= 0 or rows <= 0 or x.rows == rows or x.rows != series or x.stride != x.cols or x.offset != 0:
+        return out^
+    var total = x.rows * (x.cols if x.cols > 0 else 1)
+    if total % rows != 0:
+        return out^
+    out.rows = rows
+    out.cols = total // rows
+    out.stride = out.cols
+    return out^
+
+
 def _exog_len(slot: _SlotP) -> Int:
     return slot[].exog_count if slot[].exog_at != 0 else len(slot[].exog)
 
@@ -434,6 +456,7 @@ def _fit_major(slot: _SlotP, call: _CallP) raises:
     forecast_admit_series(batch, n_obs)  # the door's words (lane fam1-g); the Python door checked first
     var n_exog = 0
     if call[].x.rows > 0:
+        call[].x = forecast_exog_rows(call[].x, batch * n_obs, batch)  # lane runtime-decisions: any rank, laid out
         _dense(call[].x, MEMBER_F32, "the regressors x ((series * observations) x n_exog)")
         if call[].x.rows != batch * n_obs:
             raise Error("ValueError: " + String(_A) + "dimensions mismatch, the regressors and y differ in rows")
@@ -499,6 +522,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     forecast_admit_series(batch, n_obs)  # the door's words (lane fam1-g): the C / meta form had no empty check
     var n_exog = 0
     if call[].x.rows > 0:
+        call[].x = forecast_exog_rows(call[].x, n_obs, batch)  # lane runtime-decisions: any rank, laid out here
         _dense(call[].x, MEMBER_F32, "the regressors x (observations x n_exog)")
         if batch != 1:
             raise Error("NotImplementedError: an ARIMA member takes regressors for one series only")
@@ -584,8 +608,9 @@ def _predict(slot: _SlotP, call: _CallP) raises:
         if call[].x.rows == 0:
             raise Error("ValueError: " + String(_A) + "the model was fit with a regression component, so future "
                 + "values must be provided via `exog`")
-        _dense(call[].x, MEMBER_F32, "the future regressors x (horizon x n_exog)")
         var rows = batch * future_rows if major else future_rows
+        call[].x = forecast_exog_rows(call[].x, rows, batch if major else 1)  # lane runtime-decisions: any rank
+        _dense(call[].x, MEMBER_F32, "the future regressors x (horizon x n_exog)")
         if call[].x.rows != rows or call[].x.cols != n_exog:
             raise Error("ValueError: " + String(_A) + "dimensions mismatch, `exog` has " + String(call[].x.cols)
                 + " regressor column(s) and the model was fit with " + String(n_exog))
@@ -755,6 +780,7 @@ def _predict_named(slot: _SlotP, call: _CallP) raises:
             + "were requested")
     if exog:
         var future_rows = end - n_obs
+        call[].x = forecast_exog_rows(call[].x, batch * future_rows, batch)  # lane runtime-decisions: any rank
         if call[].x.rows != batch * future_rows:
             # the C form of the door's leading-shape refusal (`_exog_array`): the future regressors are
             # (series * future rows) x n_exog, as the fit's regressors are (series * observations) x n_exog

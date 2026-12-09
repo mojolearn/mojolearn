@@ -696,8 +696,6 @@ def method_forms_doc(m):
         extra += " `X` may be images: an NDArray of shape #[n, c, h, w]."
     if m.get("fit_keywords_of"):
         extra += " Other `kwargs` are the fit keywords of the estimator given as `%s`." % m["fit_keywords_of"]
-    if isinstance(m.get("exog_rows"), dict):
-        extra += " `exog` as Python takes it: #[n_obs], #[n_obs, n_exog], #[series, n_obs] or #[series, n_obs, n_exog]."
     return extra
 
 
@@ -759,7 +757,7 @@ def method_text(e, m, slot):
             slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, rich_outputs_literal(m))
         call = "(let blk_ := %s; if blk_.isEmpty then %s else %s)" % (blk, call, rich)
     form = m["output_form"]
-    pre = exog_lines(m, y_arg) if "exog" in names else []
+    pre = []
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + pre + [
@@ -790,17 +788,8 @@ def method_text(e, m, slot):
             "  %s" % call]
 
 
-def exog_lines(m, y_arg):
-    """Lane forms-b round 2 (wiring-core's "exog_rows"): the line that lays a given exog out as the C form's rows
-    (Runtime.exogFrom: Python's _exog_array rules, a change of shape only), the series count from y or from the named
-    fitted attribute (read only when exog is given); [] for a method without the key."""
-    er = m.get("exog_rows") if isinstance(m.get("exog_rows"), dict) else None
-    if not er:
-        return []
-    src = er.get("series_from") or "y"
-    series = ("(pure (Runtime.seriesOfNd %s))" % y_arg) if src == "y" else (
-        "(Runtime.seriesOf <$> Runtime.attr m.model %s 0)" % lean_string(src))
-    return ["  let exog ← Runtime.exogFrom exog %s" % series]
+# (Deleted, lane runtime-decisions: `exog_lines`, the Runtime.exogFrom line of wiring-core's "exog_rows"; the core takes
+# exog in any rank, so the template sends it as given.)
 
 
 def rich_outputs_literal(m):
@@ -917,8 +906,6 @@ def rich_method_text(e, m, slot):
         slot, lean_string(m["name"]), x_arg, y_arg, w_arg, x_form, x_items, kw, block, rich_outputs_literal(m))
     body = ["  let held_ ← Runtime.held m.model"] if held else []
     body += ["  let %s ← Runtime.heldOf %s" % (local, arg) for local, arg in held_by]
-    if "exog" in names:
-        body += exog_lines(m, y_arg)  # (lane forms-b round 2: "exog_rows")
     if m["protocol"] == "len":
         return [doc("Python's `len(%s)`: the number of items." % e["name"]),
                 "def size %s : IO Nat := do" % " ".join(args)] + body + [

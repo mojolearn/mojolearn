@@ -102,6 +102,9 @@ from core.member_present import MEMBER_Y_MATRIX
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_method_find
+from core.member_schema_types import SCHEMA_INPUT_EXOG  # audit runtime-decisions: the regressors by name
+from core.member_call_forms import member_call_exog  # audit runtime-decisions: as the C entries take them
+from core.member_call_forms import member_call_columns  # audit runtime-decisions: an input given as its columns
 from core.member_schema_types import (
     SchemaValue, SchemaNested, SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
     SCHEMA_INPUT_Y_LABELS, SchemaMethod,
@@ -2263,8 +2266,27 @@ def _run_fit_call(t_entry: MemberStatePtr, op: Int, keys: List[String], values: 
             fvalues.append(_fit_keyword_value(a, at))
     call.flags = 0
     call.fit_output = 0
+    # audit runtime-decisions: a forecaster's regressors given by NAME ("exog", a named ARRAY of any rank: 1-D, 2-D,
+    # a 3-D batch) are taken as X by the step mojolearn_member_fit runs (core/member_call_forms.mojo `member_call_exog`),
+    # so the verify lanes that give them by name reach it. One scan of the fit's keywords for every other lane
+    var exog_held = List[Float32]()
+    var x_cols_held = List[Float64]()
+    var y_cols_held = List[Float64]()
+    if op == MEMBER_OP_FIT and len(fkeys) > 0 and t_entry[].record.named():
+        member_call_exog(schema_estimator_ref(t_entry[].record.index)[], MEMBER_OP_FIT, 0, True, call, fkeys, fvalues,
+                         exog_held)
+        # audit runtime-decisions: X or y given as its columns ("X.<k>" / "y.<k>" arrays), stacked by the core as the
+        # C entries stack them (core/member_call_forms.mojo `member_call_columns`)
+        member_call_columns(schema_estimator_ref(t_entry[].record.index)[], MEMBER_OP_FIT, 0, True, call, fkeys,
+                            fvalues, x_cols_held, y_cols_held)
+        if len(exog_held) > 0 or len(x_cols_held) > 0:
+            x_rows = call.x.rows
+            x_cols = call.x.cols
     member_state_fit(t_entry, call, MEMBER_OP_PARTIAL_FIT if op == MEMBER_OP_PARTIAL_FIT else 0, x_rows, x_cols,
                      fkeys, fvalues)
+    _ = len(exog_held)  # read by the member through call.x during the fit
+    _ = len(x_cols_held)  # read through call.x / call.y during the fit
+    _ = len(y_cols_held)
     _ = len(arrays)
     var done = _CallDone(List[Int](), List[ResultArray](), name.copy())
     done.bufs.append(bumped^)  # HELD VIEWS (fix-neural W3): the moved copy lives until the lane's calls end
@@ -2282,6 +2304,36 @@ def _block_names(method: SchemaMethod, key: String) -> Bool:
 def _run_method(target: Int, method_name: String, keys: List[String], values: List[SchemaValue],
                 arrays: List[VerifyArray], mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False,
                 keep_inout: Bool = False, named_arrays: Bool = False) raises -> _CallDone:
+    """ONE METHOD CALL of the core verify (`_run_method_body`). Audit runtime-decisions: a call array keyed "exog" of a
+    method that declares the regressors input (SCHEMA_INPUT_EXOG: a forecaster's forecast / predict) goes as the C
+    caller sends it, a NAMED ARRAY value of its own rank (`_fit_keyword_value`: the form capi `_strided_value` makes),
+    which the body hands to `member_call_exog`; every other array and call as before. One method lookup and one key
+    scan per verify call."""
+    var t_entry = member_state_find(target)
+    var takes_exog = False
+    if t_entry[].record.named():
+        ref e = schema_estimator_ref(t_entry[].record.index)[]
+        var m = schema_method_find(e, method_name)
+        takes_exog = m >= 0 and (e.methods[m].inputs & SCHEMA_INPUT_EXOG) != 0
+    var own_keys = keys.copy()
+    var own_values = values.copy()
+    if not takes_exog:
+        return _run_method_body(target, method_name, own_keys^, own_values^, arrays, tampered, bump, any_dtype,
+                                keep_inout, named_arrays)
+    var rest = List[VerifyArray]()
+    for j in range(len(arrays)):  # small-loop(the call's arrays: a few)
+        if arrays[j].key == "exog" and arrays[j].dtype >= 0:
+            own_keys.append(String("exog"))
+            own_values.append(_fit_keyword_value(arrays[j], Int(arrays[j].bytes.unsafe_ptr())))
+        else:
+            rest.append(arrays[j].copy())
+    return _run_method_body(target, method_name, own_keys^, own_values^, rest, tampered, bump, any_dtype, keep_inout,
+                            named_arrays)
+
+
+def _run_method_body(target: Int, method_name: String, var keys: List[String], var values: List[SchemaValue],
+                     arrays: List[VerifyArray], mut tampered: Bool, bump: Int = 1, any_dtype: Bool = False,
+                     keep_inout: Bool = False, named_arrays: Bool = False) raises -> _CallDone:
     """ONE METHOD CALL of the core verify, as the C library runs mojolearn_member_call_named with no dsts and a RESULT
     (core/member_host_door.mojo `member_host_call`: an admit method its finals, a C54 method its array block in the
     declared order; an array of dtype -1 is an absent optional one, address 0; VERIFY_FILL_RAMP filled by the ramp
@@ -2440,6 +2492,11 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
         for q in range(len(key_bufs)):  # small-loop(the call's named arrays): addresses once the list stops growing
             key_ptrs.append(Int(key_bufs[q].unsafe_ptr()))
         call.array_keys = Int(key_ptrs.unsafe_ptr())
+    # audit runtime-decisions: the regressors given by name (`_run_method`) taken as X, as capi `_call_named_body` takes
+    # them (core/member_call_forms.mojo `member_call_exog`); one bit test for every other method
+    var exog_held = List[Float32]()
+    if (method.inputs & SCHEMA_INPUT_EXOG) != 0 and len(keys) > 0:
+        member_call_exog(e, method.op, method.query, method.op == MEMBER_OP_FIT, call, keys, values, exog_held)
     call.flags = 0
     if method.query >= 0:
         call.flags = MEMBER_FAMILY_QUERY
@@ -2455,6 +2512,7 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
         call.fit_output = 0
         member_state_fit(t_entry, call, MEMBER_OP_PARTIAL_FIT if method.op == MEMBER_OP_PARTIAL_FIT else 0,
                          call.x.rows, call.x.cols, keys, values)
+        _ = len(exog_held)  # audit runtime-decisions
         _ = len(extents)
         _ = len(ptrs)
         _ = len(ranks)
@@ -2513,6 +2571,7 @@ def _run_method(target: Int, method_name: String, keys: List[String], values: Li
     _ = len(key_bufs)  # read through call.array_keys
     _ = len(key_ptrs)
     _ = len(descs)  # lane verify-in-core round 3: the CSR descriptors the call read
+    _ = len(exog_held)  # audit runtime-decisions: the named regressors' words, read through call.x
     var done = _CallDone(made^, kept^, e.name + "." + method_name)
     swap(done.bufs, bufs)  # HELD VIEWS (W3): the caller keeps these bytes until the lane's calls end; a swap, no copy
     return done^

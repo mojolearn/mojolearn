@@ -19,6 +19,7 @@ CARE: once per call: one small allocation per field, the warning texts (a warnin
 """
 from std.memory import unsafe_memcpy
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_NONE  # audit runtime-decisions: FnOut.absent
 from core.member_labels import MEMBER_LABELS_TEXT
 from core.result_store import ResultArray, result_mint
 
@@ -56,6 +57,12 @@ struct FnOut(Movable):
         var data = List[UInt8](length=8, fill=UInt8(0))
         MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(data.unsafe_ptr()))[] = value
         self.fields.append(ResultArray(name.copy(), MEMBER_F64, 0, 1, 0, data^))
+
+    def absent(mut self, name: String):
+        """An EXPLICIT ABSENT answer (audit runtime-decisions; capi MOJOLEARN_DTYPE_NONE, rows 0: Python's None, every
+        adapter's null): a field the call has no value for, which the generated wrapper may stand an argument in for
+        (the schema's "undefined_returns": cohen_kappa_score's replace_undefined_by). Nothing allocated."""
+        self.fields.append(ResultArray(name.copy(), MEMBER_NONE, 0, 0, 0, List[UInt8]()))
 
     def i64(mut self, name: String, value: Int):
         """A Python int: a rank-0 I64 field."""

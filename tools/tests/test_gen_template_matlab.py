@@ -264,18 +264,16 @@ def test_container_forms():
 
 
 def test_round2_method_keys():
-    # lane forms-b round 2 (wiring-core's method keys): x_rank4 / fit_keywords_of / exog_rows in the doc, exog_rows in
-    # method_info
+    # lane forms-b round 2 (wiring-core's method keys): x_rank4 / fit_keywords_of in the doc; lane runtime-decisions:
+    # exog goes as given (the core lays it out), no 'exog_series_from' in method_info
     pred = method("predict", x_rank4=True)
     fitk = fit(fit_keywords_of="estimator")
-    fc = method("forecast", inputs=("exog",), exog_rows={"series_from": "fitted_series_"})
+    fc = method("forecast", inputs=("exog",))
     files = render(manifest([estimator(methods=[fitk, pred, fc])]))
     schema = files[PKG + "+internal/ml_schema_Est.m"]
-    assert "'exog_series_from', 'fitted_series_'" in schema
-    assert schema.count("'exog_series_from'") == 1
+    assert "'exog_series_from'" not in schema
     assert "X may be an n x c x h x w array of images." in mt.method_doc(mt.plan.method_plan(pred))
     assert "fit keywords of the estimator given as estimator" in mt.method_doc(mt.plan.method_plan(fitk))
-    assert "exog as Python takes it" in mt.method_doc(mt.plan.method_plan(fc))
 
 
 def test_table_x_reads_the_plan():
@@ -331,7 +329,7 @@ def test_named_value_param_documented():
 def test_runtime_names_cover_the_forms():
     # lane forms-b: Model.m's new helpers are names no generated method or property may take
     for name in ("apply_plain", "attribute_plain", "contain", "split_outputs", "fold_pairs", "is_fold_pairs",
-                 "datetimes", "typed_item", "typed_row", "cell_items", "exog_rows", "series_of", "function_forms"):
+                 "datetimes", "typed_item", "typed_row", "cell_items", "function_forms"):
         assert name in mt.RUNTIME_NAMES
 
 

@@ -85,7 +85,9 @@ def test_g01_w4_undefined_returns_and_g10_w6_item_text():
                          param("window", None, value="tuple|None", item_text="TypeError: bounds")],
                  outputs=[{"name": "score", "kind": "data"}], undefined_returns="replace_undefined_by")
     text = functions_text(f)
-    assert "_number_or(" in text and "_undefined_as(" in text
+    # audit runtime-decisions: the argument stands in for the core's absent answer (was `_undefined_as`, a NaN test)
+    assert "_number_or(" in text and "return replace_undefined_by if _r is None else _r" in text
+    assert "_undefined_as(" not in text
     assert "_numbers_items(" in text and "'TypeError: bounds'" in text
 
 
@@ -117,10 +119,11 @@ def test_g01_w1_rfe_forwards_fit_keywords():
     assert "**fit_params" in text and "_kw_given(" in text
 
 
-def test_g02_w3_exog_rows_reads_the_series_count():
-    fit = method(inputs=("y", inp("exog", optional=True)), exog_rows={"series_from": "y"})
+def test_g02_w3_exog_goes_as_given():
+    # lane runtime-decisions: the core lays exog out from any rank (member_call_exog); the adapter sends it as given
+    fit = method(inputs=("y", inp("exog", optional=True)))
     text = estimators_text(estimator(methods=[fit]))
-    assert "_exog_rows(exog, _series_of(y))" in text
+    assert "('exog', exog)" in text and "_exog_rows(" not in text and "_series_of(" not in text
 
 
 def test_g10_w3_g11_w1_g16_w4_g08_w7_x_forms():
@@ -135,13 +138,14 @@ def test_g10_w3_g11_w1_g16_w4_g08_w7_x_forms():
 
 
 def test_g17_w4_staged_rank3_and_g16_w5_split():
-    ms = [method("staged_predict", op="PREDICT", form="rows", shape="[n,t*o]", python_rank3={"middle": 1}),
+    ms = [method("staged_predict", op="PREDICT", form="rows", shape="[n,t*o]", staged_by={"count": 1}),
           method("predict_proba", op="PREDICT_PROBA", form="rows", shape="[n,k]",
                  split_by_attribute="n_classes_per_output_")]
     text = estimators_text(estimator(methods=[method()] + ms))
     # lane adapter-split-key: the cut is the manifest's split_by_attribute (the attribute whose values are the counts,
     # read from the core; its key goes to ctypes as bytes), and the docstring states the SPLIT rule
-    assert "_rank3(" in text and "self._split_outputs(" in text and "b'n_classes_per_output_')" in text
+    # lane runtime-decisions: the staged answer's rank 3 is the core's (schema "staged_by"), no Python reshape
+    assert "_rank3(" not in text and "self._split_outputs(" in text and "b'n_classes_per_output_')" in text
     assert "`n_classes_per_output_[j]`" in text
 
 

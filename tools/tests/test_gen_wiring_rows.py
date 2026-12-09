@@ -147,13 +147,16 @@ def test_g08_w4_config_answers_the_ordered_dict():
     m = [x for x in e["methods"] if x["name"] == "config"][0]
     pa = m["python_answer"]
     assert pa["order"] == ["kind", "peak_lr", "warmup_steps", "total_steps", "min_lr", "device"]
-    assert pa["none_negative"] == ["total_steps"]
+    # lane runtime-decisions: None for total_steps -1 is the core's (the output's "none_negative"), every output rank 0
+    assert "none_negative" not in pa
+    total = [o for o in m["outputs"] if o["name"] == "total_steps"][0]
+    assert total["none_negative"] is True and total["rank"] == 0
     del gen._PROBLEMS[:]
     gen.check_estimator(dict(e, _conds=[], _file="nn_schedule.json"), {"devices": ["cpu"]})
-    assert not [t for t in gen._PROBLEMS if "python_answer" in t]
+    assert not [t for t in gen._PROBLEMS if "python_answer" in t or "none_negative" in t or "rank" in t]
     template = (OPS / "adapter_templates" / "python_template.py").read_text()
     runtime = (ROOT / "python_capi" / "mojolearn_capi" / "_runtime.py").read_text()
-    assert "_ordered_answer(%s, %r, {%s}, %r)" in template and "def _ordered_answer(" in runtime
+    assert "_ordered_answer(%s, %r, {%s})" in template and "def _ordered_answer(value, order, extra)" in runtime
     hook = (ROOT / "src" / "training" / "schedule_schema.mojo").read_text()
     assert "def _tree_config(" in hook
 

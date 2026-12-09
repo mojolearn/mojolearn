@@ -264,7 +264,8 @@ def test_round2_function_output_keys():
 
 
 def test_round2_method_keys():
-    # lane forms-b round 2: fit_keywords_of (forwarded fit keywords), x_rank4 / exog_rows (doc)
+    # lane forms-b round 2: fit_keywords_of (forwarded fit keywords), x_rank4 (doc); lane runtime-decisions: no
+    # "exog_rows" doc (the core lays exog out)
     fitk = method(fit_keywords_of="estimator")
     pred = method("predict", "PREDICT", "rows", x_rank4=True)
     text = render(manifest([estimator(methods=[fitk, pred])]))[OUT]
@@ -272,8 +273,7 @@ def test_round2_method_keys():
     assert "fit_params_values: Optional[List[SchemaValue]] = None" in text
     assert "                fit_keys.append(fk_[k_].copy())" in text
     assert "Images (n, c, h, w) go as x of rows n and cols c * h * w, C order." in text
-    assert "exog: the (series * steps) x exog_cols rows" in mojo_template.mojo_forms_doc(
-        {"exog_rows": {"series_from": "y"}})
+    assert "exog:" not in mojo_template.mojo_forms_doc({})
 
 
 def test_function_cases_texts_text_arrays_and_a_left_rank():

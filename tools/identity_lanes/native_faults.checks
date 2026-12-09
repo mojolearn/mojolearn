@@ -1471,3 +1471,25 @@ checks/native_tests/batch_source.mojo	autograd/checks/sabotage/coverage_program_
 # names: set_numeric_profile, CausalLM.load / CausalLM(...) with numeric_profile=None. Caught by
 # numeric_profile_default_check test_default_selects_the_profile (the 'fp32_v1' default's model). C smoke: none
 checks/native_tests/numeric_profile_default_check.mojo	transformer/sabotage/fa_profile_default_ignored.patch
+# ---- runtime-decisions (lane runtime-decisions, 2026-12-09): what python_capi/mojolearn_capi/_runtime.py decided after
+# the core answered, now decided in core for every adapter (checks/native_tests/runtime_decisions_check.mojo)
+# faults-runtime-decisions-stages: core/member_present_entry.mojo:70 `_stages_of` answers no stage count (both columns);
+# every staged_predict (trees, forests, extra trees) keeps the rows x (t * o) matrix rank. Caught by
+# test_staged_answer_is_rank3 and test_single_tree_stage_count_is_one. C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_stages.patch
+# faults-runtime-decisions-shape-block: core/member_result.mojo:347 member_result_shaped_by lays an (r, c) field out
+# with r = c (both columns); every RandomStream draw of a 2-D size. Caught by test_shape_block_lays_out_the_field.
+# C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_shape_block.patch
+# faults-runtime-decisions-exog-rows: tsa/forecast_member.mojo:318 forecast_exog_rows reads every regressor block as
+# one column (both columns); every ARIMA fit / forecast / predict given exog of two or more regressors. Caught by
+# test_exog_layout_from_any_rank. C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	tsa/sabotage/runtime_decisions_exog_rows.patch
+# faults-runtime-decisions-none-negative: core/member_result.mojo:313 member_result_negative answers 0 as None (both
+# columns); a schedule's config() with total_steps 0. Caught by test_negative_word_is_none. C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_none_negative.patch
+# faults-runtime-decisions-columns (audit runtime-decisions, 2026-12-09): core/member_call_forms.mojo:208
+# `_stack_columns` stacks an input's columns in reverse order (both columns); every NonlinearMixedEffects fit / predict
+# given ID, TIME, every structured-y survival fit, every RegressOut on AnnData covariates. Caught by
+# test_columns_are_stacked_by_the_core. C smoke: none
+checks/native_tests/runtime_decisions_check.mojo	core/sabotage/runtime_decisions_columns.patch

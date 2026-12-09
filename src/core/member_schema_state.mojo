@@ -255,7 +255,8 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # lane audit-move-a (audit-move-c item 5; CARE: the Python runtime asks the presented form on EVERY predict): the
     # methods (op, query; a FIT by its fit_output) whose output is presented other than plainly (role class codes, or a
     # shape form), resolved once at construction (core/member_host_door.mojo `_made_record`) as one word each,
-    # (role + 1) | (shape_form << 8) (`present_word`); core/member_present_entry.mojo reads it with no schema lookup,
+    # (role + 1) | (shape_form << 8) | (stages_count << 16) | ((stages_param + 1) << 32) (`present_word`; the stage
+    # fields only for SCHEMA_SHAPE_FORM_STAGES); core/member_present_entry.mojo reads it with no schema lookup,
     # method scan or allocation. Empty: every output plain (role -1, SCHEMA_SHAPE_FORM_UNSET)
     var present_ops: List[Int]
     var present_queries: List[Int]

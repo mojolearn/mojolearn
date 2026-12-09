@@ -25,6 +25,9 @@ from core.member_present import (
 )
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import SCHEMA_ROLE_CLASS_CODES, SCHEMA_DTYPE_TEXT, SCHEMA_SHAPE_FORM_UNSET
+from core.member_schema_types import SCHEMA_SHAPE_FORM_STAGES
+from core.member_schema_cache import schema_estimator_ref
+from core.member_host_params import member_host_param_value
 
 #: The call form of `member_present_output` (capi MOJOLEARN_CALL_FORM_*)
 comptime PRESENT_CALL_DST = 0     # a dst of rows x cols (mojolearn_member_call / _member_fit), shaped by rank and extents
@@ -44,6 +47,27 @@ def member_present_output(plan: MemberPlan, record: MemberSchemaRecord, state: I
     member_present_output_into(plan, record, state, operation, query, fit_ask, steps, rows, features, targets, y_dtype,
                                Int(answer.unsafe_ptr()))
     return answer^
+
+
+def _stages_of(record: MemberSchemaRecord, word: Int, cols: Int) -> Int:
+    """The stage count s of a SCHEMA_SHAPE_FORM_STAGES output of `cols` = s * o columns (lane runtime-decisions; was
+    python_capi `_rank3(rows, self.get_params()[middle])`): the word's fixed count, else the current value of its
+    construction param (get_params' value: the one Python reshaped by). 0, the plain rank rule, when s does not divide
+    `cols` or the param cannot be read (a state not made by name). Only a staged method's sizing call pays the one
+    parameter read."""
+    var count = (word >> 16) & 0xFFFF
+    var param = ((word >> 32) & 0xFFFF) - 1
+    var s = count
+    if s <= 0 and param >= 0:
+        try:
+            ref e = schema_estimator_ref(record.index)[]
+            if param < len(e.params):
+                s = Int(member_host_param_value(record, e.params[param].name).number)
+        except:
+            s = 0
+    if s <= 0 or cols % s != 0:
+        return 0
+    return s
 
 
 def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
@@ -78,7 +102,7 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     var word = record.present_word(MEMBER_OP_FIT, operation) if fit_ask else record.present_word(operation, query)
     if word >= 0:
         role = (word & 255) - 1
-        shape_form = word >> 8
+        shape_form = (word >> 8) & 255
     var dtype = sized[2]
     var y_matrix: Bool
     if fit_ask:
@@ -100,7 +124,16 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     var e0 = 0
     var e1 = 0
     var e2 = 0
-    member_present_rank_words(shape_form, sized[0], sized[1], steps, y_matrix, rank, e0, e1, e2)
+    var stages = _stages_of(record, word, sized[1]) if shape_form == SCHEMA_SHAPE_FORM_STAGES else 0
+    if stages > 0:
+        # lane runtime-decisions (was python_capi `_rank3`, the schema's "python_rank3"): a rows x (s * o) staged
+        # output answered at rank 3 (rows, s, o), the C-order words unchanged
+        rank = 3
+        e0 = sized[0]
+        e1 = stages
+        e2 = sized[1] // stages
+    else:
+        member_present_rank_words(shape_form, sized[0], sized[1], steps, y_matrix, rank, e0, e1, e2)
     var form = PRESENT_CALL_RESULT if dtype == SCHEMA_DTYPE_TEXT else PRESENT_CALL_DST
     var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
     out[0] = Int64(sized[0])

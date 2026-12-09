@@ -198,7 +198,10 @@ def _read(adata, op, objects):
         # AnnData only: a categorical obs column's codes (pandas' own; their categories are the labels)
         return _slot_get(adata, op["slot"], op["key"]).cat.codes.to_numpy()
     if kind == "columns":
-        return getattr(adata, op["slot"])[list(op["keys"])].to_numpy()
+        # each column as the frame holds it; the core stacks them once (`_runtime._Columns`,
+        # core/member_call_forms.mojo `member_call_columns`). Was `frame[keys].to_numpy()`, pandas' stacking here
+        frame = getattr(adata, op["slot"])
+        return _runtime._Columns(frame[key].to_numpy() for key in op["keys"])  # over the read's keys
     if kind == "positions":
         where = op["in"]
         index = (adata.var_names if where == "features"

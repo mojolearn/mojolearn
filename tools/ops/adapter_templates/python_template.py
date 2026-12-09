@@ -1474,20 +1474,10 @@ def method_lines(e, m):
     runtime = {"fit": "_fit", "named": "_named", "apply": "_apply", "named_self": "_named"}[form]
     # ABI 11 (W2 decision (m)): exog, lengths, classes as named values of their own name
     ins = keyword_inputs(m)
-    er = m.get("exog_rows") if isinstance(m.get("exog_rows"), dict) else None
-
-    def in_expr(n):
-        # lane wiring-core (parity-main G02 W3, the manifest's "exog_rows"): exog laid out as the C form's
-        # (series * steps) x n_exog rows by origin/main's `_exog_array` rules, the series count read from y (a fit) or
-        # from the named fitted attribute's rows (a forecast); layout only
-        if n != "exog" or er is None:
-            return n
-        src = er["series_from"]
-        series = ("_series_of(%s)" % y_arg) if src == "y" else ("_series_of(self.%s)" % src)
-        # (the attribute is read only when exog is given: no read on a call without regressors)
-        return "(None if exog is None else _exog_rows(exog, %s))" % series
-
-    extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, in_expr(n)) for n in ins), "," if len(ins) == 1 else "")
+    # (lane runtime-decisions: exog goes as the caller holds it; the core lays it out as the C form's rows,
+    # core/member_call_forms.mojo `member_call_exog`, tsa/forecast_member.mojo `forecast_exog_rows`. Deleted: the
+    # manifest's "exog_rows" and the `_exog_rows` / `_series_of` calls, with the attribute read they made per call.)
+    extra = (", inputs=(%s%s)" % (", ".join("(%r, %s)" % (n, n) for n in ins), "," if len(ins) == 1 else "")
              if ins else "")
     # (parity-wiring, parity-main G16 W3: the weight as Python names it, the manifest's "input_names" (VariogramModel.
     # fit(X, y, weights=None)): the literal `sample_weight` raised NameError on every such call)
@@ -1522,13 +1512,9 @@ def method_lines(e, m):
         call = "_in_rank(%s, _xrank)" % call  # (lane wiring-core, G11 W1: 1-D in, 1-D out; a scalar in, a scalar out)
     elif any_rank or lead_rows:
         call = "_in_shape(%s, _xshape)" % call  # (lane wiring-core, G16 W4 / G08 W7: the answer in X's shape)
-    r3 = m.get("python_rank3") if isinstance(m.get("python_rank3"), dict) else None
-    if r3:
-        # lane wiring-core (parity-main G17 W4 / G19 W4): the rows x (t * o) answer as Python's (rows, t, o) array, t the
-        # named param's value (a forest's n_estimators) or the stated count (one tree); a view, no copy
-        mid = r3["middle"]
-        call = "_rank3(%s, %s)" % (call, ("self.get_params()[%r]" % mid) if isinstance(mid, str) else int(mid))
-    pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
+    # (lane runtime-decisions: the rows x (t * o) answer of a staged method comes at rank 3 from the core, schema
+    # "staged_by": core/member_present_entry.mojo `_stages_of`; the `_rank3` reshape is deleted)
+    pa =m.get("python_answer") if isinstance(m.get("python_answer"), dict) else None
     if pa and pa.get("form") in ("self", "none"):
         pre.append("        %s" % call)
         call = "self" if pa["form"] == "self" else "None"
@@ -1555,6 +1541,15 @@ def method_lines(e, m):
         # lane wiring-rows (parity-main G12 W8): WaveletPacket's node object(s) from the RESULT's path field(s) and
         # the values output (origin/main's `_Node`: path, node_name, level, data); layout only
         call = "_answer_form(%s, %r, %r)" % (call, pa["form"], pa["values"])
+    elif pa and pa.get("form") == "dict_of" and isinstance(pa.get("order"), list):
+        # lane runtime-decisions (the schedules' config(); the "order" branch below was the admit path's only, so a
+        # RESULT method's config() lost kind and device): the RESULT's fields as the core answers them (one-element
+        # fields at rank 0, a negative "none_negative" field as None) in Python's key order, a key that is no output of
+        # the call the object's own attribute (the class value kind, the construction's device); layout only
+        outs = {o.get("name") for o in m.get("outputs", [])}
+        extra = [k for k in pa["order"] if k not in outs]
+        call = "_ordered_answer(%s, %r, {%s})" % (
+            call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra))
     elif pa and pa.get("form") in ("dict_of", "list", "namespace", "scalar"):
         # lane wiring-core: the RESULT's fields as a dict / namespace, an array as a list, a one-element answer's element
         call = "_answer_form(%s, %r)" % (call, pa["form"])
@@ -1919,14 +1914,13 @@ def block_method_lines(e, m):
             # init_params, which set_state reads back); the adapter's own record, nothing computed
             call = "dict(%s, **{%r: self.get_params(deep=False)})" % (call, pa["params_as"])
         if isinstance(pa.get("order"), list):
-            # lane wiring-rows (parity-main G08 W4: the schedules' config()): the dict's keys in Python's order, a key
-            # that is no output of the call read from the object (kind: the class value attribute; device: the
-            # construction's), an output named in "none_negative" None when negative (total_steps -1); layout only
+            # lane wiring-rows (parity-main G08 W4): the dict's keys in Python's order, a key that is no output of the
+            # call read from the object (kind: the class value attribute; device: the construction's). Lane
+            # runtime-decisions: None for a negative word is the core's (an output's "none_negative"); layout only
             outs = {o.get("name") for o in m.get("outputs", [])}
             extra = [k for k in pa["order"] if k not in outs]
-            call = "_ordered_answer(%s, %r, {%s}, %r)" % (
-                call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra),
-                tuple(pa.get("none_negative") or ()))
+            call = "_ordered_answer(%s, %r, {%s})" % (
+                call, tuple(pa["order"]), ", ".join("%r: self.%s" % (k, k) for k in extra))
     if pa and pa.get("form") == "torch":
         # lane old-python-core r2 F4 (old bindings/mojolearn/importers/_program.py:62, ImportedProgram.run_torch):
         # PyTorch tensors in (the variadic array list; a host tensor is lent through its detached view), the outputs as
@@ -2493,8 +2487,8 @@ def estimators_py(plans):
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             "                       _held_of, _Contained, _contain, _scalar_dict, _shaped,",
-            # lane wiring-core: a rows answer as (rows, t, o); a method's Python answer forms
-            "                       _rank3, _answer_form, _ordered_answer, _kw_given, _series_of, _exog_rows, _is_vector, _row_of,",
+            # lane wiring-core: a method's Python answer forms
+            "                       _answer_form, _ordered_answer, _kw_given, _is_vector, _row_of,",
             "                       _scalar_if, _rank_of, _column_of, _in_rank, _shape_of, _flat_column, _in_shape,",
             "                       _structured_y, _SplitFields, _lead_rows, _keyed,",
             # lane old-python-core r2 F3: python_answer "steps" (a lazy iterator of (step, item))
@@ -2965,7 +2959,11 @@ def function_lines(f, def_name=None):
     # param (parallel_classical.fit_* return the fitted estimator, the same object; the core fitted its state in place)
     call_form = ("    _function_call(%s, (%s%s), (%s%s)%s)\n    return " + f["returns_param"]
                  if f.get("returns_param") else
-                 ("    return _undefined_as(_function_call(%s, (%s%s), (%s%s)%s), " + ur + ")") if ur else
+                 # audit runtime-decisions ("undefined_returns"): the core answers an undefined result with no number
+                 # to replace it as the explicit absent value (MOJOLEARN_DTYPE_NONE: None here), and the argument the
+                 # schema names stands in for it (the caller's own object). Was `_undefined_as`, a NaN test
+                 ("    _r = _function_call(%s, (%s%s), (%s%s)%s)\n    return " + ur + " if _r is None else _r")
+                 if ur else
                  "    return _unchain(_function_call(%s, (%s%s), (%s%s)%s), _dshape)" if dd else
                  # lane leftovers-b (parity-main G03 W8, "python_class"): the JSON answer as that estimator, made by
                  # name from its fields (models.plan_for answers a ModelPlan); layout only
@@ -3026,7 +3024,7 @@ def functions_py(plans):
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
             # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
-            "from ._runtime import _number_or, _undefined_as, _arg_form, _numbers_items  # noqa: F401",
+            "from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401",
             "from ._runtime import _per_key, _chains, _unchain  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
