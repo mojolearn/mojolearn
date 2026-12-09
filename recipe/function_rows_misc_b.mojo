@@ -12,8 +12,8 @@ The wiring lane adds the two dispatch lines to core/function_route.mojo `_rows_r
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.check_entry import check_fn_entry_v1, CHECK_ABI, CHECK_OPERATION_COUNT
-from core.recipe_entry import recipe_fn_entry_v1, RECIPE_ABI, RECIPE_OPERATION_COUNT
+from recipe.check_entry import check_fn_entry_v1, CHECK_ABI, CHECK_OPERATION_COUNT
+from recipe.recipe_entry import recipe_fn_entry_v1, RECIPE_ABI, RECIPE_OPERATION_COUNT
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_MISC_B_ROUTE_TABLES = "mojolearn.check.v1, mojolearn.recipe.v1"

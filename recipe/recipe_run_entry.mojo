@@ -84,9 +84,9 @@ from core.member_schema_table import SCHEMA_PACKAGE_VERSION
 from core.result_store import ResultArray
 from core.runtime_fn_entry import runtime_gpu_arch
 from core.sha256 import Sha256, sha256_hex_addr
-from core.recipe_entry import recipe_json_write, recipe_float_token
+from recipe.recipe_entry import recipe_json_write, recipe_float_token
 from core.recipe_examples import recipe_example_text, RECIPE_EXAMPLE_NAMES
-from core.recipe_data import (
+from recipe.recipe_data import (
     RecipeData, RecipeArray, recipe_generate, recipe_load_file, recipe_data_sha256, recipe_dtype_name,
     recipe_read_file, RECIPE_DTYPE_BOOL,
 )
