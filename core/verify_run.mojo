@@ -110,6 +110,7 @@ from core.member_host_door import member_host_named_refusal, member_host_grid, m
 from core.member_state_ops import member_state_fit, member_state_free, member_state_new_named, member_state_nested_of
 from core.member_state_table import MemberStatePtr, member_state_at, member_state_find
 from core.member_digest import member_digest_hex, result_digest_hex
+from core.member_digest import member_file_digest, MemberFileDigest  # lane verify-parts: `_roundtrip_check`
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR
 from core.device_route import DEVICE_CPU, VENDOR_METAL
 from core.function_route import function_find, function_sizes, function_run, function_plan_at
@@ -2280,8 +2281,15 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
     """lane verify-in-core (2026-12-08; the old Python verify's per-lane `model` part, now in the core): the fitted
     state of `entry` written to its model file by the core's save body (`archive_model_save`, the C library's
     mojolearn_model_save format), read back by the core's load body (`archive_model_load`, a new state on this
-    library's column), and the loaded state's member digest compared with the fitted state's: a model file that does
-    not carry the fitted state is refused in words. The loaded state is freed on every path. Once per such lane."""
+    library's column), and the loaded state's MODEL FILE DIGEST compared with the fitted state's: a model file that
+    does not carry the fitted state is refused in words, naming the attributes that differ. The loaded state is freed
+    on every path. Once per such lane.
+
+    lane verify-parts (2026-12-09): the compare is core/member_digest.mojo `member_file_digest` (the fitted attributes,
+    held and nested states; not the settings; not the attributes the file does not hold, the loaded state's
+    `absent_attributes`). Before, it compared `digest_`, which hashes the settings: a model file holds its format's
+    hyperparameters, resolved (PCA: n_components=<n_components_>, never the fit's None), so every lane of a class with
+    a model file and a resolved or unsaved setting was refused (258 lanes of the smoke at 2afcec3334)."""
     var fitted = member_digest_hex(entry[].plan, entry[].record, entry[].state)
     # the old generic-digest-<group> lanes: the fitted state's digest is the same when read twice
     var twice = member_digest_hex(entry[].plan, entry[].record, entry[].state)
@@ -2300,17 +2308,59 @@ def _roundtrip_check(lane: VerifyLane, entry: MemberStatePtr) raises:
         raise error^
     var loaded = member_state_mint_made(archive_model_load(Int(bytes.unsafe_ptr()), len(bytes), _ROUNDTRIP_DEVICE))
     _ = len(bytes)  # the load read these bytes: alive past it (AGENTS.md part 6)
-    var again = String("")
+    var again = MemberFileDigest(String(""))
+    var want = MemberFileDigest(String(""))
     try:
         var found = member_state_find(loaded)
-        again = member_digest_hex(found[].plan, found[].record, found[].state)
+        var skip = found[].record.absent_attributes.copy()
+        again = member_file_digest(found[].plan, found[].record, found[].state, skip, False)
+        want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, False)
+        if again.whole != want.whole:
+            # the failure path only: each member's own digest on both sides, to name what the file lost
+            again = member_file_digest(found[].plan, found[].record, found[].state, skip, True)
+            want = member_file_digest(entry[].plan, entry[].record, entry[].state, skip, True)
     except error:
         _free_handle(loaded)
         raise error^
     _free_handle(loaded)
-    if again != fitted:
-        raise Error("ValueError: " + _WORDS + lane.name + ": the model file's save and load answer digest " + again
-            + ", the fitted state " + fitted)
+    if again.whole != want.whole:
+        raise Error("ValueError: " + _WORDS + lane.name + ": the model file's save and load answer digest "
+            + again.whole + ", the fitted state " + want.whole + " (" + _file_digest_diff(want, again) + ")")
+
+
+def _file_digest_diff(want: MemberFileDigest, got: MemberFileDigest) -> String:
+    """The members a model file's round trip changed, for `_roundtrip_check`'s refusal: `name` (differs), `-name`
+    (the loaded state lacks it), `+name` (only the loaded state has it); at most 12 named, then the count. Failure
+    path only."""
+    var words = List[String]()
+    for i in range(len(want.names)):  # small-loop(the fitted state's members, on a failure only)
+        var found = -1
+        for j in range(len(got.names)):  # small-loop(the loaded state's members)
+            if got.names[j] == want.names[i]:
+                found = j
+                break
+        if found < 0:
+            words.append("-" + want.names[i])
+        elif got.parts[found] != want.parts[i]:
+            words.append(want.names[i].copy())
+    for j in range(len(got.names)):  # small-loop(the loaded state's members, on a failure only)
+        var found = False
+        for i in range(len(want.names)):  # small-loop(the fitted state's members)
+            if want.names[i] == got.names[j]:
+                found = True
+                break
+        if not found:
+            words.append("+" + got.names[j])
+    if len(words) == 0:
+        return String("the members agree one by one: their order or count differs")
+    var text = String("differs: ")
+    for k in range(min(len(words), 12)):  # small-loop(at most 12 names)
+        if k > 0:
+            text += ", "
+        text += words[k]
+    if len(words) > 12:
+        text += ", and " + String(len(words) - 12) + " more"
+    return text^
 
 
 def _estimator_digest(lane: VerifyLane, tamper: Bool, made: Int) raises -> String:
