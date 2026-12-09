@@ -3836,7 +3836,8 @@ impl Estimator {
     /// the plain call, a list of one (converted to T by the core, as [`Estimator::call_rows`]); else the call's form
     /// asked once (rows, dtype) and ONE mojolearn_member_call_named with one dst per output, Matrix j rows x counts[j]
     /// in the method's output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied
-    /// here). T must then be that dtype's element type (the generated default); another T is refused in words.
+    /// here) when T is that dtype's element type (the generated default); another T is converted by the core's RESULT
+    /// read ([`Estimator::list_converted`]; thin4-g1 D1(b), as before thin3-g1).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a list-form method
     pub(crate) fn call_list<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Vec<Matrix<T>>> {
         const CAP: usize = 64; // the header's limit of dsts per call
@@ -3857,10 +3858,9 @@ impl Estimator {
         }
         let f = self.output_form(op, flags, &x, 0, -1)?;
         if f.dtype != T::DTYPE {
-            return Err(Error::adapter(
-                "TypeError",
-                format!("{}: this output has dtype {}: ask its parts in that element type (the generated default)", self.name(), f.dtype),
-            ));
+            // (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call (n_dst 0):
+            // its t fields "<output>.<j>" each read once by mojolearn_result_get, which converts to T in the core
+            return self.list_converted::<T>(op, flags, &x, options, f.rows, &counts[..t]);
         }
         let mut parts = Vec::with_capacity(t);
         for &k in &counts[..t] {
@@ -3927,6 +3927,36 @@ impl Estimator {
         });
         let _result = ResultHandle(result); // this form keeps none; freed if one came back
         check("member_call_named", rc)?;
+        Ok(parts)
+    }
+
+    /// The list form's parts in an element type other than the method's (thin4-g1 D1(b), the conversion as it was
+    /// before thin3-g1): ONE RESULT call (n_dst 0), whose fields "<output>.0" .. "<output>.<t-1>" the core cut; part j
+    /// (rows x counts[j]) read once by mojolearn_result_get, which converts to T in the core. The RESULT is freed when
+    /// its handle goes, on every path.
+    fn list_converted<T: Element>(&self, op: i64, flags: i64, x: &View<'_>, options: Option<&Options<'_>>, rows: usize, counts: &[i64]) -> Result<Vec<Matrix<T>>> {
+        let mut value = f64::NAN;
+        let result = self.named_handle(op, flags, x, &YArg::none(), options, &mut value)?;
+        if result.0 == 0 {
+            return Err(Error::adapter("RuntimeError", "mojolearn core answered no RESULT for a fit of several outputs"));
+        }
+        let names = result_names(result.0, counts.len() as i64)?;
+        let mut parts = Vec::with_capacity(counts.len());
+        for (name, &k) in names.iter().zip(counts) {
+            // driver-loop: over the fit's outputs (t fields)
+            let cols = whole(k, "an output's columns")?;
+            let mut data = zeroed::<T>(product(rows, cols)?, "an output of the list")?;
+            if !data.is_empty() {
+                let bytes = byte_word(data.len(), std::mem::size_of::<T>(), "an output's bytes")?;
+                let dst = data.as_mut_ptr().cast::<c_void>();
+                let (mut r, mut c, mut d) = (0i64, 0i64, 0i64);
+                // SAFETY: a live result handle; dst is `bytes` writable bytes (rows x cols elements of T, `data` alive
+                // past the call); the core converts to T::DTYPE once; r, c, d live locals. A result read takes no lock.
+                let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result.0, name.as_ptr(), dst, bytes, T::DTYPE, &mut r, &mut c, &mut d) });
+                check("result_get", rc)?;
+            }
+            parts.push(Matrix { data, rows, cols });
+        }
         Ok(parts)
     }
 
