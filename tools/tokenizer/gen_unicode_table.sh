@@ -27,7 +27,7 @@ want=$(sed -n 's/^comptime UNICODE_VERSION_PINNED = "\([^"]*\)"$/\1/p' src/token
 [ -n "$want" ] || { echo "gen_unicode_table: no UNICODE_VERSION_PINNED in src/tokenizer/impl/unicode_class.mojo" >&2; exit 2; }
 check=0
 for arg in "$@"; do
-    [ "$arg" = "--check" ] && check=1
+    if [ "$arg" = "--check" ]; then check=1; fi
 done
 
 # run_all PYTHON...: the class table, then the NFC tables of models.Tokenizer (lane lm3b:
@@ -42,8 +42,8 @@ run_all() {
         # shellcheck disable=SC2086
         "$@" "tools/tokenizer/$gen" $args || rc=$?
         if [ "$rc" -ne 0 ]; then
-            [ "$check" = 1 ] || exit "$rc"
-            [ "$rc" -gt "$worst" ] && worst=$rc
+            if [ "$check" != 1 ]; then exit "$rc"; fi
+            if [ "$rc" -gt "$worst" ]; then worst=$rc; fi
         fi
     done
     exit "$worst"
@@ -58,7 +58,7 @@ have=$(python3 -c "import unicodedata; print(unicodedata.unidata_version)" 2>/de
 if ! command -v pixi >/dev/null 2>&1; then
     if [ "$check" = 1 ]; then
         echo "SKIP gen_unicode_table --check: python3 on PATH has unicodedata $have, the tables pin $want, and pixi is not installed to fetch $PINNED_PYTHON; nothing was compared"
-        [ -n "${GITHUB_ACTIONS:-}" ] && echo "::warning::gen_unicode_table --check SKIPPED: unicodedata $have is not the pinned $want; nothing was compared"
+        if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::gen_unicode_table --check SKIPPED: unicodedata $have is not the pinned $want; nothing was compared"; fi
         exit 0
     fi
     echo "gen_unicode_table: python3 on PATH does not have unicodedata $want and pixi is not installed to fetch $PINNED_PYTHON" >&2
