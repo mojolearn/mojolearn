@@ -437,7 +437,7 @@ def mojolearn_core_version(buf: Int, cap: Int, length: Int) abi("C") -> Int:
 @export
 def mojolearn_core_citation(buf: Int, cap: Int, length: Int) abi("C") -> Int:
     """The citation text of this library (core/citation_text.mojo: the paper's BibTeX entry, then a software entry
-    with this library's version and where its Version DOI is found), with the conventions of mojolearn_core_version:
+    with this library's version and the software concept DOI), with the conventions of mojolearn_core_version:
     NUL-ended into buf (a short buffer refused, nothing written), *length its bytes; buf NULL asks the length. An
     adapter's `cite` prints it and adds nothing. Once per ask."""
     var text = citation_text()

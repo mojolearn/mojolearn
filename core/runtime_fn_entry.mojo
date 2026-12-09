@@ -98,7 +98,7 @@ comptime RUNTIME_OP_SET_NUMERIC_MODE = 16
 #: tools/mode_policy_bounds.py `wheel_policy_mask` for a fast column. A comptime value: no lookup per call.
 comptime RUNTIME_OP_MODE_POLICY_MASK = 17
 #: cite (Andrew, 2026-12-08): the citation text of this library as a JSON string (core/citation_text.mojo: the paper's
-#: BibTeX entry, then a software entry with this library's version and where its Version DOI is found); no arguments
+#: BibTeX entry, then a software entry with this library's version and the software concept DOI); no arguments
 comptime RUNTIME_OP_CITE = 18
 comptime RUNTIME_OPERATION_COUNT = 19
 #: check_verdict's two ARRAY LISTs (core/function_call.mojo's table: unnamed, any_rank items of 4 words: address, cols,

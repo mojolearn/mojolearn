@@ -17454,7 +17454,7 @@ func ModePolicyMask(opts ...Option) (Outputs, error) {
 
 var fnCite = &function{path: "cite"}
 
-// Cite is cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+// Cite is cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 // It returns the function's outputs by name: value (data).
 func Cite(opts ...Option) (Outputs, error) {
 	return fnCite.call(nil, opts)
