@@ -3536,6 +3536,16 @@ def _made_answered(mut made: List[Int], values: Int, n_values: Int):
     made = kept^
 
 
+def _base1_word(x: Float64) -> Bool:
+    """A 1-based position given as a float (MATLAB's / R's whole double): a whole number of at least 1, or -1 (no
+    position in every base: decided item 4). Lane capi-root2; one compare chain per element of a 1-based value."""
+    if x == -1.0:
+        return True
+    if not (x >= 1.0 and x < 9.0e18):  # (NaN fails both)
+        return False
+    return Float64(Int(x)) == x
+
+
 def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
                   takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
                   folds_raw: Bool, function: Int, mut made_states: List[Int]) -> _Named:
@@ -3590,8 +3600,8 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             continue
         # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a kind
         # says the value's positions count from 1 (Julia, R): a TREE's explicit folds' rows (`tree_fold_words`), or an INT /
-        # INTEGERS / NUMBERS / ARRAY of positions (`base1_at`: 1 taken off each element once, after the loop; 0, the
-        # 1-based "none", becomes the core's -1). One bit test per value
+        # INTEGERS / NUMBERS / ARRAY of positions (`base1_at`: 1 taken off each element once, after the loop; -1, "no
+        # position" in every base, stays -1; 0 or another non-position refused: lane capi-root2). One bit test per value
         # lane wiring-rows (parity-main G06 W-G06-1): MOJOLEARN_VALUE_BOOLS or-ed into an INTEGERS kind says its 0 / 1
         # elements are a boolean array's (a mask, never positions: no BASE1 shift); marked on the decoded value
         # (core/member_schema_types.mojo SCHEMA_INTEGERS_BOOLS) after its branch below. One bit test per value
@@ -3996,15 +4006,43 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
         if values[at].lent_data != 0:
             return _Named.refused(what + ": " + named[at] + " is 1-based (MOJOLEARN_VALUE_BASE1) and LENT: positions "
                 + "are copied, never lent")
+        # lane capi-root2 (thin7-core FOR 7, g2 #7): a 1-based position is a whole number of at least 1, or -1, "no
+        # position" in every base (decided item 4: kept as -1, never shifted); any other is refused here in words (was
+        # each 1-based adapter's own check, or a silent 0 / -2 after the shift). One compare per element
+        var bad_position = False
+        var bad_text = String("")
         if values[at].kind == SCHEMA_VALUE_INT:
-            values[at].integer -= 1
-            values[at].number -= 1.0
+            if values[at].integer < 1 and values[at].integer != -1:
+                bad_position = True
+                bad_text = String(values[at].integer)
         elif values[at].kind == SCHEMA_VALUE_FLOAT:
-            values[at].number -= 1.0  # (lane leftovers-b: MATLAB's whole double given as a position)
+            if not _base1_word(values[at].number):
+                bad_position = True
+                bad_text = String(values[at].number)
         for k in range(len(values[at].numbers)):  # small-loop(the value's positions, once per call)
-            values[at].numbers[k] -= 1.0
+            if not bad_position and not _base1_word(values[at].numbers[k]):
+                bad_position = True
+                bad_text = String(values[at].numbers[k])
         for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
-            values[at].exact[k] -= 1
+            if not bad_position and values[at].exact[k] < 1 and values[at].exact[k] != -1:
+                bad_position = True
+                bad_text = String(values[at].exact[k])
+        if bad_position:
+            return _Named.refused("ValueError: " + what + ": " + named[at] + " holds 1-based positions: " + bad_text
+                + " is not one (a position is a whole number of at least 1; -1 is no position)")
+        if values[at].kind == SCHEMA_VALUE_INT:
+            if values[at].integer != -1:
+                values[at].integer -= 1
+                values[at].number -= 1.0
+        elif values[at].kind == SCHEMA_VALUE_FLOAT:
+            if values[at].number != -1.0:
+                values[at].number -= 1.0  # (lane leftovers-b: MATLAB's whole double given as a position)
+        for k in range(len(values[at].numbers)):  # small-loop(the value's positions, once per call)
+            if values[at].numbers[k] != -1.0:
+                values[at].numbers[k] -= 1.0
+        for k in range(len(values[at].exact)):  # small-loop(the value's exact positions, once per call)
+            if values[at].exact[k] != -1:
+                values[at].exact[k] -= 1
     return _Named(named^, values^)
 
 
