@@ -41,6 +41,8 @@ from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS, LABEL_WEIGHTS_MULTIPLY,
 )
 from core.label_weights_native import label_weights_native_v1
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 #: The forest member's class-weight option word values (core/forest_member_run.mojo FM_OPTION_CLASS_WEIGHT): none,
 #: and 'balanced' (the schemas' `class_weight` spelling code, core/schema/tree.json, forest.json, extra_trees.json).
@@ -104,3 +106,68 @@ def forest_weighted_rows(sample: Int, class_rows: Int, n: Int, et: Bool, mut one
         var driver = LabelWeightsDriver(label_weights_native_v1)
         _ = driver.run(LABEL_WEIGHTS_MULTIPLY, LabelWeightsRequest(sample, class_rows, Int(product.unsafe_ptr()), n, 0))
     return Int(product.unsafe_ptr())
+
+
+#: a LIST of dicts class_weight (lane trees-multi2, core/member_class_weight.mojo MEMBER_CW_DICT_LIST, the same value):
+#: the K = sum k_o weights, output after output, follow as option words (FM_OPTION_CW_TABLE)
+comptime FOREST_CW_DICT_LIST = 5
+
+
+def _output_codes(codes: Int, n: Int, n_outputs: Int, o: Int, dst: Int):
+    """Output o's int32 codes out of the rows x n_outputs codes at `codes` into `dst` (n words), split over the host
+    workers by rows: the label-weights kernels read one output's codes as one column (a copy of words)."""
+    var tasks = host_predict_task_count_work(n, n)
+    var chunk = host_predict_chunk(n, tasks)
+    var source = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=codes)
+    var target = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
+
+    def task(unit: Int) {imm source, imm target, imm chunk, imm n, imm n_outputs, imm o}:
+        for r in range(unit * chunk, min((unit + 1) * chunk, n)):  # native data loop (one task's rows)
+            target[r] = source[r * n_outputs + o]
+
+    host_parallelize(task, tasks)
+
+
+def forest_class_rows_multi(balanced: Bool, table: ClassWeightInputs, codes: Int, n: Int, counts: List[Int],
+                            mut rows: List[Float32]) raises -> Int:
+    """A MULTI-OUTPUT classifier's class_weight row weights (lane trees-multi2; scikit-learn `compute_sample_weight`
+    for a 2-D y): each output's class rows by the single-output body (`forest_class_rows` over that output's codes,
+    'balanced' from its own counts, or its dict's k_o weights: `table` holds the K = sum k_o dict weights output
+    after output), then their product over the outputs in output order, one correctly rounded float32 product per
+    row and output (LABEL_WEIGHTS_MULTIPLY, the door's kernel); an output whose weights are all 1 is no factor.
+    `codes` int32 rows x outputs. Answers the rows' address (the words in `rows`), or 0 when every output's weights
+    are all 1. The outputs are a driver loop (a few per fit), each step parallel over the rows."""
+    var n_out = len(counts)
+    var column = List[Int32](length=max(n, 1), fill=Int32(0))
+    var held = List[Float32]()
+    var acc = 0
+    var offset = 0
+    var driver = LabelWeightsDriver(label_weights_native_v1)
+    for o in range(n_out):  # driver-loop: over outputs (each output's class rows, then one product pass)
+        var k = counts[o]
+        _output_codes(codes, n, n_out, o, Int(column.unsafe_ptr()))
+        var inputs = ClassWeightInputs()
+        if not balanced:
+            for c in range(k):  # small-loop(one output's dict weights)
+                var value = table.values[offset + c] if offset + c < len(table.values) else 1.0
+                inputs.append_validated(value, value == 1.0)
+        offset += k
+        var own = List[Float32]()
+        var addr = forest_class_rows(balanced, inputs, Int(column.unsafe_ptr()), n, k, own)
+        if addr == 0:
+            continue
+        if acc == 0:
+            held = own^
+            acc = Int(held.unsafe_ptr())
+            continue
+        var product = List[Float32](length=max(n, 1), fill=0.0)
+        if n > 0:
+            _ = driver.run(LABEL_WEIGHTS_MULTIPLY, LabelWeightsRequest(acc, addr, Int(product.unsafe_ptr()), n, 0))
+        _ = len(own)  # read through its address by the product above
+        held = product^
+        acc = Int(held.unsafe_ptr())
+    _ = len(column)  # read through its address by every output's class rows
+    if acc == 0:
+        return 0
+    rows = held^
+    return Int(rows.unsafe_ptr())

@@ -66,7 +66,7 @@ from std.memory import bitcast
 from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_mode_refusal, MEMBER_ROUTE_MODE
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.member_class_weight import MEMBER_CW_DICT
+from core.member_class_weight import MEMBER_CW_DICT, MEMBER_CW_DICT_LIST
 from core.cluster_member_words import member_words_append_f32
 from core.member_families import MEMBER_FAMILY_XLINEAR  # parity-main G19: the dict class_weight it lends at fit
 from core.member_families import MEMBER_FAMILY_NN_BLOCK  # lane parity-wiring (PW-4): float32 pieces lent in place
@@ -821,6 +821,55 @@ def _sequence(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: Li
 
 #: core/member_param_tree.mojo SCHEMA_VALUE_TREE (restated: that module imports the host door, which imports this one)
 comptime _VALUE_TREE = 16
+#: core/member_param_tree.mojo TREE_LIST / TREE_DICT (restated, as `_VALUE_TREE`)
+comptime _TREE_LIST = 20
+comptime _TREE_DICT = 22
+
+
+def _cw_dict_list(p: SchemaParam, value: SchemaValue) -> Bool:
+    """Lane trees-multi2: a `class_weight` packed as a fit option (the tree and forest classifiers) given a nested
+    value whose root is a list: scikit-learn's multi-output class_weight, one dict per output. One compare for every
+    other value (its kind)."""
+    if value.kind != _VALUE_TREE or len(value.exact) < 2:
+        return False
+    return p.pack == SCHEMA_PACK_FIT_OPTION and p.name == "class_weight" and (Int(value.exact[0]) & 255) == _TREE_LIST
+
+
+def _cw_dict_list_refused(value: SchemaValue) -> String:
+    """The words refusing a list class_weight that is not a list of dicts of finite nonnegative numbers (scikit-learn
+    compute_class_weight's dict rule per output); "" when it is one. Nodes pre-order (core/member_param_tree.mojo):
+    the list, then each dict followed by its entries (a key node, then its value node). Once per construction given
+    such a value, over its nodes."""
+    var n_nodes = len(value.exact) // 2
+    var dicts = Int(value.exact[0]) >> 8
+    if dicts < 1:
+        return String("ValueError: For multi-output, class_weight should be a list of dicts, or the string 'balanced'.")
+    var j = 1
+    for _ in range(dicts):  # small-loop(the outputs' dicts, once per construction)
+        if j >= n_nodes or (Int(value.exact[2 * j]) & 255) != _TREE_DICT:
+            return String("ValueError: For multi-output, class_weight should be a list of dicts, or the string "
+                + "'balanced'.")
+        var entries = Int(value.exact[2 * j]) >> 8
+        j += 1
+        for _ in range(entries):  # small-loop(one dict's entries)
+            if j + 1 >= n_nodes:
+                return String("ValueError: mojolearn: the class_weight list's nodes end inside a dict")
+            var key_kind = Int(value.exact[2 * j]) & 255
+            var val_kind = Int(value.exact[2 * (j + 1)]) & 255
+            if key_kind > SCHEMA_VALUE_TEXT or key_kind == SCHEMA_VALUE_NONE:
+                return String("ValueError: mojolearn: a class_weight dict key is a number or a str")
+            var w = 0.0
+            if val_kind == SCHEMA_VALUE_INT:
+                w = Float64(value.exact[2 * (j + 1) + 1])
+            elif val_kind == SCHEMA_VALUE_FLOAT or val_kind == SCHEMA_VALUE_BOOL:
+                w = value.numbers[j + 1] if j + 1 < len(value.numbers) else 0.0
+            else:
+                return String("class weights must be finite nonnegative real numbers")
+            if not (w == w and w >= 0.0 and w < _infinity()):
+                # the door's words (core/class_weight_plan.mojo `class_weight_value`, the one text)
+                return String("class weights must be finite nonnegative real numbers")
+            j += 2
+    return String("")
 
 
 def _tree_elements(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[SchemaValue], at: SchemaAt,
@@ -992,7 +1041,7 @@ def _kind_phase(e: SchemaEstimator, j: Int, value_in: SchemaValue, finals: List[
             return elements^
         value = elements.value.copy()
     elif (value.kind == _VALUE_TREE and p.reads != SCHEMA_HOOK and p.reads != SCHEMA_IGNORED
-          and not (p.reads == SCHEMA_SCORER and p.scorer_multi)):
+          and not (p.reads == SCHEMA_SCORER and p.scorer_multi) and not _cw_dict_list(p, value)):
         # lane wiring-rows: a nested value given to a param no reading of which takes one (only a hook reads a TREE):
         # refused in the param's tuple kind words (Python refuses a list where it takes none), else in words; never
         # read as a number (its `number` is its node count)
@@ -1056,6 +1105,16 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
         # word's own start value, so an enum declaring none 0 (or no none) writes nothing, as before.
         if p.none_number != 0.0:
             _put(e, p, sink, p.none_number, _int64_of(p.none_number))
+        return False
+    if _cw_dict_list(p, value):
+        # A LIST OF DICTS class_weight (lane trees-multi2: scikit-learn's multi-output form, one dict per output of a
+        # 2-D y): each dict's weights admitted as one dict's are (finite, nonnegative); the option word =
+        # MEMBER_CW_DICT_LIST; each dict's keys are matched to its output's classes at the fit
+        # (core/member_host_door.mojo `_class_weight_table`). Only such a value pays the walk over its nodes.
+        var refused = _cw_dict_list_refused(value)
+        if refused.byte_length() > 0:
+            return _refuse(validate, refused)
+        _put(e, p, sink, Float64(MEMBER_CW_DICT_LIST), Int64(MEMBER_CW_DICT_LIST))
         return False
     if value.kind == SCHEMA_VALUE_DICT and p.pack == SCHEMA_PACK_FIT_OPTION:
         # A DICT class_weight packed as a FIT OPTION (the trees' class_weight={...}; audit-p3-m-trees SN3, lane

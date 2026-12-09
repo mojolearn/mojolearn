@@ -97,6 +97,11 @@ comptime MEMBER_CW_KEYED = 3
 #: `member_cw_fill_plan`), as the estimator's fit door raises them (lane
 #: mf-left4). A caller that only predicts reads no tail.
 comptime MEMBER_CW_INVALID = 4
+#: A LIST of dicts packed as a tree or forest classifier's fit option (lane trees-multi2): scikit-learn's multi-output
+#: class_weight, one dict per output of a 2-D y; the fit's door matches each dict to its output's classes
+#: (core/member_host_door.mojo `_class_weight_table`) and the forest member makes the row weights
+#: (ensemble/forest_class_weight.mojo FOREST_CW_DICT_LIST, the same value).
+comptime MEMBER_CW_DICT_LIST = 5
 #: Words before the per-class table: mode, K, absent.
 comptime MEMBER_CW_HEAD = 3
 #: Words per class of the table: weight, named.

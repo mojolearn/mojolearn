@@ -169,6 +169,7 @@ from core.host_parallel import host_widen_index_i64
 from core.class_weight_plan import ClassWeightInputs
 from ensemble.forest_class_weight import (
     forest_class_rows, forest_weighted_rows, FOREST_CW_NONE, FOREST_CW_BALANCED, FOREST_CW_DICT,
+    forest_class_rows_multi, FOREST_CW_DICT_LIST,
 )
 from ensemble.forest_config_run import ForestConfig, forest_request
 from ensemble.forest_predict_run import (
@@ -1548,8 +1549,24 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
                 cw_inputs.values.append(options[FM_OPTION_CW_TABLE + 2 + c])
             cw_inputs.all_one = options[FM_OPTION_CW_TABLE + 1] != 0.0
             cw_dict = True
+        elif cw == Float64(FOREST_CW_DICT_LIST):
+            # lane trees-multi2: one dict per output of a 2-D y (scikit-learn's multi-output class_weight): the K
+            # weights of every output's classes in turn, [K, all-one, K weights] (core/member_host_door.mojo
+            # `_class_weight_tables_multi`); a 1-D y refuses a list in scikit-learn's words
+            if call[].y.cols == 1:
+                raise Error("ValueError: class_weight must be dict, 'balanced', or None, got: a list of "
+                    + "dicts (a list of dicts is the class_weight of a fit on a 2-D y, one dict per output)")
+            if call[].param_count < FM_OPTION_CW_TABLE + 2:
+                raise Error("member ABI: a forest member's class_weight list option words are [K, all-one, K weights]")
+            var table = Int(options[FM_OPTION_CW_TABLE])
+            if table < 0 or call[].param_count < FM_OPTION_CW_TABLE + 2 + table:
+                raise Error("member ABI: a forest member's class_weight list option words are [K, all-one, K weights]")
+            for c in range(table):  # small-loop(the K dict weights, once per fit)
+                cw_inputs.values.append(options[FM_OPTION_CW_TABLE + 2 + c])
+            cw_inputs.all_one = options[FM_OPTION_CW_TABLE + 1] != 0.0
+            cw_dict = True
         elif cw != Float64(FOREST_CW_NONE):
-            raise Error("member ABI: the forest member's class-weight option word is 0, 1 or 2")
+            raise Error("member ABI: the forest member's class-weight option word is 0, 1, 2 or 5")
     if (cw_balanced or cw_dict) and not slot[].classifier:
         raise Error("TypeError: a " + estimator + " regressor takes no class_weight")
     _dense(call[].x, MEMBER_F32, "X", estimator)
@@ -1674,10 +1691,19 @@ def _fit(slot: _SlotPtr, call: MutPointer[MemberCall, MutUntrackedOrigin], estim
         if y_dev or w_dev:
             raise Error("NotImplementedError: mojolearn: class_weight is computed from host class codes "
                         + "and host weights; this fit keeps them on the device")
-        if cw_dict and len(cw_inputs.values) != classes:
-            raise Error("member ABI: the class_weight table has " + String(len(cw_inputs.values)) + " entries for "
-                        + String(classes) + " classes")
-        var class_rows = forest_class_rows(cw_balanced, cw_inputs, y_addr, rows, classes, cw_rows)
+        var class_rows: Int
+        if mo.multi():
+            # lane trees-multi2: each output's class rows over its own codes and classes, their product over the
+            # outputs (ensemble/forest_class_weight.mojo `forest_class_rows_multi`; scikit-learn compute_sample_weight)
+            if cw_dict and len(cw_inputs.values) != mo.proba_cols():
+                raise Error("member ABI: the class_weight list has " + String(len(cw_inputs.values)) + " entries for "
+                            + String(mo.proba_cols()) + " classes over the outputs")
+            class_rows = forest_class_rows_multi(cw_balanced, cw_inputs, y_addr, rows, mo.counts, cw_rows)
+        else:
+            if cw_dict and len(cw_inputs.values) != classes:
+                raise Error("member ABI: the class_weight table has " + String(len(cw_inputs.values)) + " entries for "
+                            + String(classes) + " classes")
+            class_rows = forest_class_rows(cw_balanced, cw_inputs, y_addr, rows, classes, cw_rows)
         w_addr = forest_weighted_rows(w_addr, class_rows, rows, slot[].et, cw_ones, cw_product)
         weighted = w_addr != 0
     # The ET classifier reads float32 codes; the cast lives until the launch
