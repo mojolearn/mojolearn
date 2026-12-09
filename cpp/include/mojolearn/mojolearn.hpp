@@ -2665,12 +2665,14 @@ inline bool Windows::next(std::vector<Split> &out) {
 
 namespace detail {
 
-/// The one count an output holds (a number, or its array's one element): an iterated answer's total.
+/// The count an output holds: an iterated answer's total, the core's rank-0 field (read_fields set its number; thin5-g1:
+/// no "an array's one element is the count" rule of this adapter). A field that is not a number is refused.
 inline std::int64_t count_of(const Outputs &outputs, std::string_view name) {
     const Outputs::Entry &e = outputs.at(name);
-    if (e.number == e.number) return static_cast<std::int64_t>(e.number);  // (not NaN)
-    const std::vector<double> w = reals_of(e.array);
-    return w.empty() ? 0 : static_cast<std::int64_t>(w[0]);
+    if (e.number != e.number) {  // (NaN: not a rank-0 field)
+        throw Error("RuntimeError: mojolearn: the core's " + std::string(name) + " is not one number");
+    }
+    return static_cast<std::int64_t>(e.number);
 }
 
 /// A TEXT field read by name (its NUL-ended values), or empty when the RESULT has no such field.
@@ -3344,10 +3346,7 @@ public:
                                                         &rows, &cols, &dtype),
                           "attribute");
         }
-        if (e.array.size() == 1 && dtype == MOJOLEARN_DTYPE_F64) e.number = e.array.data<double>()[0];
-        if (e.array.size() == 1 && dtype == MOJOLEARN_DTYPE_I64) {
-            e.number = static_cast<double>(e.array.data<std::int64_t>()[0]);
-        }
+        // (thin5-g1: no "one element is a number" rule here; the array is the answer as the core stores it)
         return e;
     }
 
