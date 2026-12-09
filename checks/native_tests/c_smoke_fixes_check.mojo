@@ -27,6 +27,9 @@ transformer/sabotage/c_generate_ids_shift.patch), and GenerationStream.read's id
 transformer/sabotage/c_stream_ids_shift.patch): lane leftovers-b moved the member's RESULT steps into
 `lm_causal_generate_ids` / `lm_causal_stream_ids` (the member calls them), which test_causal_lm_generate_and_stream_ids
 drives on a tiny in-memory model built here (the weights a CausalLM's load_state_dict delivers; no checkpoint on disk).
+The index base of a 1-based state's positions (lane wiring-core; capi/tests/smoke_index_base.h): old-python-core r4 R
+moved the C library's `_add_base` into the core as core/index_base.mojo `index_base_add` (the one body), which
+test_index_base_positions drives (arm capi/sabotage/c_index_base_not_applied.patch adds 0 to int32 / int64 positions).
 
 Modelled on checks/native_tests/parity_core_reads_check.mojo (the form) and core/core_verify.mojo `_made` /
 `_fixture_fit` (a state made by name and fitted through `member_state_fit`). Light fixtures (a few values); three
@@ -127,6 +130,23 @@ def test_sparse_dst_values_only() raises:
     require(refused, "a sparse X with NULL pointers and indices is refused in its words")
     _ = len(words)  # read through the address above
     _ = len(data)
+
+
+def test_index_base_positions() raises:
+    # the index base of a 1-based state's positions (lane wiring-core; core/index_base.mojo
+    # `index_base_add`, which the C library calls for every positions attribute, method output and RESULT
+    # field; capi/tests/smoke_index_base.h drives it through OPTICS ordering_ / predecessor_): base 1 adds one to every
+    # int32 and int64 position, the core's none word -1 becoming 0; base 0 leaves them as they are
+    var p64: List[Int64] = [-1, 0, 4]
+    var p32: List[Int32] = [-1, 0, 4]
+    index_base_add(Int(p64.unsafe_ptr()), 3, MEMBER_I64, 1)
+    index_base_add(Int(p32.unsafe_ptr()), 3, MEMBER_I32, 1)
+    require(p64[0] == 0 and p64[1] == 1 and p64[2] == 5, "int64 positions at base 1 are the core's plus one")
+    require(p32[0] == 0 and p32[1] == 1 and p32[2] == 5, "int32 positions at base 1 are the core's plus one")
+    index_base_add(Int(p64.unsafe_ptr()), 3, MEMBER_I64, 0)
+    require(p64[0] == 0 and p64[1] == 1 and p64[2] == 5, "int64 positions at base 0 are unchanged")
+    _ = len(p64)  # written through the addresses above
+    _ = len(p32)
 
 
 def test_gp_kernel_handle() raises:

@@ -124,6 +124,10 @@ from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
     member_state_keep_owned,  # lane wiring-core: a construction owns the folds splitter its FOLD_PAIRS value made
 )
+# audit-round3 (2026-12-09): the index base step is ONE body, core/index_base.mojo `index_base_add` (`_add_base` above,
+# the body its fault arm capi/sabotage/c_index_base_not_applied.patch breaks); the second copy old-python-core r4 had
+# put in core/member_state_table.mojo (`member_state_add_index_base`, which these calls used, so the arm broke nothing
+# the library ran) is deleted
 # lane wiring-core (parity-wiring's W6 defect): a kept RESULT owns the folds splitters its call made
 from core.result_store import result_hold_states, result_release_states
 from core.member_route_rule import (
@@ -3252,7 +3256,7 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
             if which >= 0 and e.attributes[which].positions and entry[].index_base != 0:
                 # lane wiring-core: the state's index base added to a read of positions, once, in the caller's dst
                 _add_base(dst, attr.rows * max(attr.cols, 1),
-                                            dst_dtype if dst_dtype >= 0 else attr.dtype, entry[].index_base)
+                          dst_dtype if dst_dtype >= 0 else attr.dtype, entry[].index_base)
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -3308,13 +3312,13 @@ def _function_add_base(function: Int, outs: List[FunctionView], result: Int, bas
         if specs[k].positions:
             if visible < len(outs) and outs[visible].data != 0:
                 _add_base(outs[visible].data, outs[visible].rows * max(outs[visible].cols, 1),
-                                            outs[visible].dtype, base)
+                          outs[visible].dtype, base)
             elif result != 0:
                 var kept = result_at(result)
                 for f in range(len(kept[].arrays)):  # small-loop(the RESULT's fields)
                     if kept[].arrays[f].name == specs[k].name:
                         _add_base(Int(kept[].arrays[f].data.unsafe_ptr()), kept[].arrays[f].count(),
-                                                    kept[].arrays[f].dtype, base)
+                                  kept[].arrays[f].dtype, base)
         visible += 1
 
 
