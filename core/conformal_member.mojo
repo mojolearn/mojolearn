@@ -938,6 +938,11 @@ def _scc_conformalize(s: _StatePtr, call: _CallPtr) raises:
     var bad = codes_from_labels(_F64Words(unsafe_from_address=y.address()), y.n,
                                 _F64Words(unsafe_from_address=Int(classes.unsafe_ptr())), len(classes),
                                 _F64Words(unsafe_from_address=Int(codes.unsafe_ptr())))
+    # rt4 (2026-12-08): `classes` named after the search that reads it through its address (AGENTS.md part 6: Mojo frees
+    # a local at its last named use, which was the address taken in the arguments; the search read freed words and
+    # refused row 0's class 0.0). The old door kept it alive the same way (`_ = classes^`)
+    _ = len(classes)
+    _ = len(y.words)
     if bad >= 0:
         raise Error("ValueError: " + who + ": y_conformalize row " + String(bad) + " holds "
             + schema_float_repr(y.words[bad]) + ", which is not one of the estimator's classes_")

@@ -764,16 +764,22 @@ def _reference(holder: _HolderPtr, operation: Int, call: _CallPtr) raises:
     var widths = List[Int](capacity=n_ranges)
     var cand_d = List[List[Float32]](capacity=n_ranges)
     var cand_i = List[List[Int64]](capacity=n_ranges)
+    var k_block = k
     for r in range(n_ranges):  # driver-loop: one candidate buffer pair per reference block
         var kb = reference_block_k(k, ranges[2 * r], ranges[2 * r + 1])
         widths.append(kb)
+        k_block = min(k_block, kb)
         cand_d.append(List[Float32](length=max(rows * kb, 1), fill=Float32(0.0)))
         cand_i.append(List[Int64](length=max(rows * kb, 1), fill=Int64(0)))
     par_twin_sweep()
     var epoch = par_epoch(entry)
     var keys = List[String]()
     var values = List[SchemaValue]()
-    _block_values(entry, k, keys, values)
+    # rt4 (2026-12-08): the blocks' construction n_neighbors is the narrowest block's width (every query passes its own
+    # block's kb, so it is never read for a result): a last block with fewer rows than k (12 rows in blocks of 5: 5, 5,
+    # 2) was refused by the NearestNeighbors fit's n_neighbors <= n_samples_fit check ("must be in [1, 2], got 3"),
+    # which the old door's Python NearestNeighbors fit did not make. Once per call, in the loop already there
+    _block_values(entry, k_block, keys, values)
     var errors = List[String](length=n_dev, fill=String(""))
     var errors_at = Int(errors.unsafe_ptr())
     var ranges_at = Int(ranges.unsafe_ptr())

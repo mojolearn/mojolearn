@@ -1030,10 +1030,25 @@ def _param_deep(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
     if cut < 0:
         return _param_of(record, key)
     ref e = schema_estimator_ref(record.index)[]
-    var handle = _param_handle(e, record.keys, record.values, String(key[byte=0:cut]), key)
+    var head = String(key[byte=0:cut])
+    var handle = _param_handle(e, record.keys, record.values, head, key)
     var rest = String(key[byte=cut + 2:])
+    var first = True
     while True:  # small-loop(the depth of one key)
-        var entry = _newest_entry(handle)
+        var live = 0
+        try:
+            live = Int(_newest_entry(handle))
+        except error:
+            # rt4 (2026-12-08; smoke 3347bc5613 p3search :489): a META made from a model file or handed out as a search's
+            # best_estimator_ (core/member_meta_archive.mojo THE LOAD step 2: its children made by name, cloned by the
+            # admission, then freed) names freed nested handles; the settings are read from the copy the META kept at
+            # construction, by the save's rule (`_save_template`: the first unused entry of the class). One level (a
+            # deeper key through a freed child has no copy to walk); a live handle pays one try
+            if not first or rest.find("__") >= 0:
+                raise error^
+            return _kept_nested_param(record, e, head, handle, rest, key)
+        first = False
+        var entry = MemberStatePtr(unsafe_from_address=live)
         var at = rest.find("__")
         if at < 0:
             return _param_of(entry[].record, rest)
@@ -1041,6 +1056,68 @@ def _param_deep(record: MemberSchemaRecord, key: String) raises -> SchemaValue:
         handle = _param_handle(inner, entry[].record.keys, entry[].record.values, String(rest[byte=0:at]), key)
         var tail = String(rest[byte=at + 2:])
         rest = tail^
+
+
+def _kept_nested_param(record: MemberSchemaRecord, e: SchemaEstimator, head: String, handle: Int, name: String,
+                       key: String) raises -> SchemaValue:
+    """get_params()[key] of a FREED nested estimator (`handle`, named by `head`), parameter `name`, from the copy the
+    META kept at its construction (`record.nested_index / _keys / _values`): the entry the model file's save takes for
+    it (core/member_meta_archive.mojo `_save_template`: the class's entries in order, one per freed handle of that
+    class before it among the record's values), its value, else the class's default. Refused in the live path's words
+    when no copy is kept. Once per such read (rt4); modelled on `_param_of` and `_save_template`."""
+    var want = -1
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per such read)
+        if record.keys[k] != head:
+            continue
+        ref v = record.values[k]
+        for i in range(len(v.handles)):  # small-loop(one value's handles: one, or a list's few)
+            if Int(v.handles[i]) == handle and i < len(v.nested):
+                want = v.nested[i].index
+                break
+        break
+    if want < 0:
+        raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
+    # its place among the freed handles of its class before it, in the save's order (the record's values in order)
+    var ordinal = 0
+    for k in range(len(record.keys)):  # small-loop(the state's named values, once per such read)
+        ref v = record.values[k]
+        if v.kind != SCHEMA_VALUE_ESTIMATOR and v.kind != SCHEMA_VALUE_ESTIMATOR_LIST:
+            continue
+        var done = False
+        for i in range(len(v.handles)):  # small-loop(one value's handles)
+            var h = Int(v.handles[i])
+            if h == handle and record.keys[k] == head:
+                done = True
+                break
+            var cls = v.nested[i].index if i < len(v.nested) else -1
+            if h <= 0 or cls != want:
+                continue
+            var freed = False
+            try:
+                _ = member_state_find_held(h)
+            except:
+                freed = True
+            if freed:
+                ordinal += 1
+        if done:
+            break
+    var seen = 0
+    for j in range(len(record.nested_index)):  # small-loop(the nested estimators the construction kept)
+        if record.nested_index[j] != want:
+            continue
+        if seen < ordinal:
+            seen += 1
+            continue
+        ref kept_keys = record.nested_keys[j]
+        for q in range(len(kept_keys)):  # small-loop(the kept estimator's named values)
+            if kept_keys[q] == name:
+                return record.nested_values[j][q].copy()
+        ref c = schema_estimator_ref(want)[]
+        for p in range(len(c.params)):  # small-loop(the kept estimator's class parameters)
+            if c.params[p].name == name:
+                return c.params[p].default_value.copy()
+        raise Error("KeyError: '" + key + "'")
+    raise Error("ValueError: mojolearn core C API: state " + String(handle) + " is not a live member state")
 
 
 def _param_handle(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], head: String,
