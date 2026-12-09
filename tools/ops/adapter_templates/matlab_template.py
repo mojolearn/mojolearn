@@ -959,10 +959,8 @@ def function_spec(f):
     params = f["public_params"]
     # adapters4 (genfix4 G4-1): an output of one RESULT field per key (a containers.Map: Model.call_function_all)
     by_key = (", 'by_key', {%s}" % m_cellstr(f["by_key_outputs"])) if f["by_key_outputs"] else ""
-    if f["follows"]:
-        # adapters4 (wire6 W6-6): {output; input} pairs, the output allocated as double when its input is double
-        by_key += ", 'follows', {{%s}}" % "; ".join(
-            ", ".join(m_str(x) for x in row) for row in ([o for o, _ in f["follows"]], [i for _, i in f["follows"]]))
+    # (thin3-g2, thin2-core row 18: no 'follows': the core sets an output's followed dtype,
+    # mojolearn_function_output_dtypes in the gateway's function call)
     contained = [o for o in f["outputs"] if output_container(o)]
     if contained:
         # lane forms-b: the outputs Model.function_containers puts into a cell row (K3 (c): a function output's
@@ -978,12 +976,10 @@ def function_spec(f):
     if f["bool_outputs"]:
         # lane forms-b round 2 (plan "bool_outputs"): scalar I64 flags answered as MATLAB's logical
         by_key += ", 'bool_outputs', {%s}" % m_cellstr(f["bool_outputs"])
-    states = [o for o in f["outputs"] if o.get("state_family")]
-    if states:
-        # lane forms-b round 2 ("state_family"): an output of NEW state handles with its families output, answered as
-        # models that own them (the families output then leaves the answer)
-        by_key += ", 'state_names', {%s}, 'state_families', {%s}" % (
-            m_cellstr([o["name"] for o in states]), m_cellstr([o["state_family"] for o in states]))
+    if f["state_rows_outputs"]:
+        # thin3-g2 (thin2-core rows 16-17, plan `state_rows_outputs`): an output of NEW state handles the core answers
+        # as (family, handle) rows, answered as models that own them (its families output is no longer in the RESULT)
+        by_key += ", 'state_rows', {%s}" % m_cellstr(f["state_rows_outputs"])
     handles = [o for o in f["outputs"] if "handle_family" in o]
     if handles:
         # lane forms-b round 2 ("handle_family" + "given_param"): a scalar I64 output that is a state handle, answered

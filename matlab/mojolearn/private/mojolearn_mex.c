@@ -124,7 +124,8 @@
     X(estimator_class) X(estimator_model_format) X(estimator_set_params) X(estimator_get_param)                         \
     X(estimator_get_param_items) X(estimator_notice) X(function_find) X(function_describe) X(function_output)          \
     X(device_word)                                                                                                      \
-    X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count) X(result_name)                  \
+    X(function_outputs) X(function_output_dtypes) X(function_call) X(result_get) X(result_shape) X(result_count)       \
+    X(result_name)                                                                                                      \
     X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                                \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)
 
@@ -1981,6 +1982,8 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         return out;
     }
     if (dtype == MOJOLEARN_DTYPE_U8 || dtype == MOJOLEARN_DTYPE_BOOL) {  /* (BOOL: lane doors-data D1, bool labels) */
+        /* (thin3-g2: kept as stored and reordered here: the core's column-major read of a rank > 2 field takes the four
+         * core reals only, result_store `_result_copy_column_major_nd`, not U8 / BOOL) */
         unsigned char *bytes = (unsigned char *)mxMalloc(count > 0 ? (size_t)count : 1);
         if (count > 0) rc = ml_result_get(result, name, bytes, count, -1, &rows, &cols, &dtype);
         if (rc != 0) ml_raise_core_freeing("result_get", rc, result);
@@ -1994,7 +1997,11 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
     int64_t want = (dtype == MOJOLEARN_DTYPE_F16 || dtype == MOJOLEARN_DTYPE_BF16) ? MOJOLEARN_DTYPE_F32 : dtype;
     mxArray *out = ml_numeric(nd, dims, ml_class(want), mxREAL);
     if (count > 0) {
-        if (ml_direct(want) && rank <= 2) {
+        if (ml_direct(want) && (rank <= 2 || (shape[0] > 1 && count / shape[0] > 1))) {
+            /* thin3-g2 (thin2-core row 37): a rank > 2 field written by the core in COLUMN-MAJOR order straight into
+             * the MATLAB array (it was read row-major and reordered here). The core takes that path only when the
+             * first extent and the rest are both above 1 (result_store.mojo `column_major`: rows > 1 and cols > 1), so a
+             * (1, a, b) field is still reordered below: NEEDS FROM CORE (thin3-g2 RESULT) */
             rc = ml_result_get(result, name, mxGetData(out), count * (int64_t)ml_elem(want),
                                want | MOJOLEARN_LAYOUT_COLUMN_MAJOR, &rows, &cols, &dtype);
         } else {
@@ -3556,9 +3563,7 @@ static void cmd_function_call(ML_ARGS) {
     const mxArray *akeys_in = prhs[5], *arrays = prhs[6], *ranks_in = prhs[7];
     /* adapters4 (genfix4 G4-1): an optional 9th argument, the outputs of one RESULT field per key (a cellstr) */
     const mxArray *by_key = nrhs > 8 && mxIsCell(prhs[8]) ? prhs[8] : NULL;
-    /* adapters4 (wire6 W6-6): an optional 10th argument, {output; input} pairs (a 2 x n cell) of an output allocated in
-     * its input's dtype when that is float64 (matmul's product) */
-    const mxArray *follows = nrhs > 9 && mxIsCell(prhs[9]) && mxGetM(prhs[9]) == 2 ? prhs[9] : NULL;
+    /* (thin3-g2: the 10th argument, the followed outputs, is gone: mojolearn_function_output_dtypes below) */
     size_t na = mxIsCell(arrays) ? mxGetNumberOfElements(arrays) : 0;
     if ((na > 0 && (!mxIsCell(akeys_in) || mxGetNumberOfElements(akeys_in) != na)) ||
         (na > 0 && mxGetNumberOfElements(ranks_in) != na)) {
@@ -3603,6 +3608,10 @@ static void cmd_function_call(ML_ARGS) {
     ML_CHECK("function_outputs", ml_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
                                                      v.handles, (int64_t)na, akeys, aranks, ashapes, sranks, sshapes,
                                                      sdtypes));
+    /* thin3-g2 (thin2-core row 18): an output whose dtype follows an input array (matmul's product of a float64 `a`)
+     * is set by the core from the arrays' dtype words; one call, at once for a function without one. (Deleted: the
+     * 10th argument's {output; input} pairs and their scan here.) */
+    ML_CHECK("function_output_dtypes", ml_function_output_dtypes(id, (int64_t)na, akeys, adtypes, n_out, sdtypes));
     mxArray *names = mxCreateCellMatrix(1, (mwSize)n_out);
     mxArray *outs = mxCreateCellMatrix(1, (mwSize)n_out);
     void **dsts = (void **)mxMalloc(sizeof(void *) * no);
@@ -3619,14 +3628,6 @@ static void cmd_function_call(ML_ARGS) {
         if (okind[k] != MOJOLEARN_OUTPUT_KIND_ARRAY || sdtypes[k] < 0 || sranks[k] > 2 || sranks[k] < 0 ||
             (sranks[k] > 0 && s[0] < 0) || (sranks[k] > 1 && s[1] < 0) || !ml_direct(sdtypes[k])) {
             continue;  /* kept in the RESULT, read out after the call */
-        }
-        for (size_t j = 0; follows != NULL && j < mxGetN(follows); j++) {
-            /* adapters4 (wire6 W6-6): the product in a's dtype when a is float64 (a scan of the call's few arrays) */
-            if (strcmp(ml_text(mxGetCell(follows, (mwIndex)(2 * j)), "a followed output"), oname[k]) != 0) continue;
-            const char *input = ml_text(mxGetCell(follows, (mwIndex)(2 * j + 1)), "a followed input");
-            for (size_t i = 0; i < na; i++) {
-                if (!strcmp(akeys[i], input) && (adtypes[i] & 255) == MOJOLEARN_DTYPE_F64) sdtypes[k] = MOJOLEARN_DTYPE_F64;
-            }
         }
         mwSize dims[2];
         (void)ml_dims_of(sranks[k], s, dims);

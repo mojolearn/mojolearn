@@ -627,13 +627,8 @@ classdef Model < handle
             vtypes{end + 1} = 'int';
             % (lane adapters-thin K3: the whole RESULT rides as a 5th output, `formed`, read by the one nested reader for
             % the outputs the core answers nested)
-            if isfield(spec, 'follows') && ~isempty(spec.follows)
-                % adapters4 (wire6 W6-6): {output; input} pairs: the output in the input's dtype when that is double
-                by_key = {};
-                if isfield(spec, 'by_key'), by_key = spec.by_key; end
-                [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
-                                                                    vtypes, akeys, arrays, ranks, by_key, spec.follows);
-            elseif isfield(spec, 'by_key') && ~isempty(spec.by_key)
+            % (thin3-g2, thin2-core row 18: no 'follows' pairs: the gateway asks the core the followed dtypes)
+            if isfield(spec, 'by_key') && ~isempty(spec.by_key)
                 % adapters4 (genfix4 G4-1): the outputs of one RESULT field per key come back as {names; values}
                 [onames, outs, nt, nc, formed] = mojolearn.internal.mojolearn_mex('function_call', id, vkeys, vvals, ...
                                                                     vtypes, akeys, arrays, ranks, spec.by_key);
@@ -1046,9 +1041,9 @@ classdef Model < handle
 
         function [onames, outs] = function_forms(onames, outs, spec, names, values)
             % lane forms-b round 2 (wiring-core's function output keys): a scalar I64 flag ("bool_outputs") as a
-            % logical; an output of NEW state handles with its families output ("state_family": cross_validate's
-            % estimator) as a column cell of models that own them (0, a failed fit: []), the families output leaving
-            % the answer; a scalar state handle ("handle_family": check_cv's splitter) as a model, the caller's own
+            % logical; an output of NEW state handles the core answers as (family, handle) rows ("state_rows":
+            % cross_validate's estimator; thin2-core rows 16-17) as a column cell of models that own them (handle 0, a
+            % failed fit: []); a scalar state handle ("handle_family": check_cv's splitter) as a model, the caller's own
             % object when it is the handle the caller gave as "given_param" (never adopted twice), 0 as [].
             % Layout and ownership only.
             if isfield(spec, 'bool_outputs')
@@ -1058,22 +1053,21 @@ classdef Model < handle
                     end
                 end
             end
-            cut = {};
-            if isfield(spec, 'state_names')
-                for s = 1:numel(spec.state_names)  % driver-loop: over the state outputs
-                    i = find(strcmp(onames, spec.state_names{s}), 1);
-                    j = find(strcmp(onames, spec.state_families{s}), 1);
-                    if isempty(i) || isempty(j)
+            if isfield(spec, 'state_rows')
+                for s = 1:numel(spec.state_rows)  % driver-loop: over the state outputs
+                    i = find(strcmp(onames, spec.state_rows{s}), 1);
+                    if isempty(i) || isequal(outs{i}, [])
                         continue;
                     end
-                    cut{end + 1} = spec.state_families{s}; %#ok<AGROW>
-                    hs = int64(outs{i});
-                    fams = double(outs{j});
-                    models = cell(numel(hs), 1);
-                    for k = 1:numel(hs)  % driver-loop: over the states (one adoption each)
-                        if hs(k) ~= 0
-                            cls = mojolearn.internal.mojolearn_mex('class', hs(k));
-                            models{k} = mojolearn.Model.adopt(hs(k), fams(k), cls, true);
+                    rows = int64(outs{i});
+                    if isvector(rows) && numel(rows) == 2
+                        rows = reshape(rows, 1, 2);  % (one row read as a vector)
+                    end
+                    models = cell(size(rows, 1), 1);
+                    for k = 1:size(rows, 1)  % driver-loop: over the states (one adoption each)
+                        if rows(k, 2) ~= 0
+                            cls = mojolearn.internal.mojolearn_mex('class', rows(k, 2));
+                            models{k} = mojolearn.Model.adopt(rows(k, 2), double(rows(k, 1)), cls, true);
                         end
                     end
                     outs{i} = models;
@@ -1100,9 +1094,7 @@ classdef Model < handle
                     end
                 end
             end
-            keep = ~ismember(onames, cut);
-            onames = onames(keep);
-            outs = outs(keep);
+            % (thin3-g2: no families output to cut: the core leaves it out of the RESULT)
         end
 
         % (lane adapters-thin K3: the function `split_outputs`, the cut by lengths / ends / offsets, deleted: the core
