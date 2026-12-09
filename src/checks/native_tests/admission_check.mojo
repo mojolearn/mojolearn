@@ -305,7 +305,8 @@ def test_kind_refusals() raises:
     var strides: List[Int] = [8]
     var d = _desc(Int(c.unsafe_ptr()), MEMBER_C64, shape, strides)
     var got = _refusal(d, ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, String("y"))
-    _require(got == "TypeError: y holds complex64 values: the core takes real numbers", got)
+    _require(got == "ValueError: Complex data not supported: y holds complex64 values: the core takes real numbers",
+             got)  # audit deleted-doors-audit: scikit-learn's class and lead words, as the deleted doors
     var f: List[Float32] = [1.0, 2.0]
     var fs: List[Int] = [4]
     var df = _desc(Int(f.unsafe_ptr()), MEMBER_F32, shape, fs)

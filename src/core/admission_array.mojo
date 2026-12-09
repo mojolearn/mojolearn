@@ -857,8 +857,11 @@ def admission_array(desc: Int, accept: Int, ndims: Int, arg: String, integer_to:
                 + " values: the core takes " + (String("real or complex") if complex_ok else String("real")) + " numbers")
         target = MEMBER_DATETIME_NS
     elif kind == _KIND_COMPLEX and not complex_ok:
-        raise Error("TypeError: " + arg + " holds " + admission_dtype_name(source, unit, count)
-            + " values: the core takes real numbers")
+        # audit deleted-doors-audit (table re-read G3a rows 2, 8, 9, 10): scikit-learn's check_array class and lead
+        # words ("ValueError: Complex data not supported"), as the deleted doors raised them (old
+        # core/admitted_f32_plan.mojo:142 / :166 through py_error_raise's ValueError); was a TypeError
+        raise Error("ValueError: Complex data not supported: " + arg + " holds "
+            + admission_dtype_name(source, unit, count) + " values: the core takes real numbers")
     elif _takes(accept, source):
         target = source  # its own dtype, laid out in C order (numpy's ascontiguousarray(arr, dtype=native))
     else:

@@ -590,6 +590,14 @@ struct PrepDstArena(Copyable, Movable):
     var out: Int
 
 
+def _prep_not_fitted(estimator: String) -> String:
+    """An unfitted prep state's refusal: scikit-learn's NotFittedError class and words, as the deleted doors raised the
+    class (old bindings/member_prep_route_unpack.mojo:1075-1078 `prep_encoder_state`, "NotFittedError: this member is
+    not fitted yet"; audit deleted-doors-audit table re-read G3a row 4: was RuntimeError). Refusal path only."""
+    return ("NotFittedError: This " + estimator + " instance is not fitted yet. Call 'fit' with appropriate "
+        + "arguments before using this estimator.")
+
+
 def prep_dst_arena(kind: Int, n: Int, d: Int, has_scale: Bool, route_flags: Int) -> PrepDstArena:
     """The door's arena layout of one transform of an n x d X, for the caller
     that allocates it (as the door's `xprep_storage(host)`) and takes the output
@@ -1921,7 +1929,7 @@ def _fit_stateless(slot: _Slot, call: _Call) raises:
 def _transform_stateless(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var n = _rows(call)
@@ -2001,7 +2009,7 @@ def _apply_begin(slot: _Slot, call: _Call, out_cols: Int) raises:
     # The checks every transform shares (the stateless door's words).
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -2072,7 +2080,7 @@ def _transform_poly(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var nout = Int(slot[].scalars[1]) if slot[].fitted else 0
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var n = _rows(call)
@@ -2183,7 +2191,7 @@ def _apply_quantile(slot: _Slot, call: _Call, inverse: Bool) raises:
     arena under MEMBER_DST_ARENA (lane pyout-w4g-L6: the door's layout, `prep_quantile_dst_arena`; no copy)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var n = _rows(call)
@@ -2285,7 +2293,7 @@ def _apply_power(slot: _Slot, call: _Call, inverse: Bool) raises:
     words: the public door read `_method` and `standardize` per transform), else the state's."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     var n = _rows(call)
@@ -2728,7 +2736,7 @@ def _transform_kbins(slot: _Slot, call: _Call) raises:
     and laid out as its program did), else the fitted edge counts less one."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     var onehot = slot[].words[1] != Float64(PREP_KBINS_ORDINAL)
     if call[].param_count >= PREP_KBINS_HEADER and call[].params != 0:
         var given_words = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].params)
@@ -2794,7 +2802,7 @@ def _inverse_kbins(slot: _Slot, call: _Call) raises:
     door's `d = len(n_bins_)`), else the fitted edge counts less one."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -3057,7 +3065,7 @@ def _transform_spline(slot: _Slot, call: _Call) raises:
     var estimator = _name(slot)
     var features = Int(slot[].scalars[3]) if slot[].fitted else 0
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -3189,7 +3197,7 @@ def _transform_imputer(slot: _Slot, call: _Call) raises:
     var indicators = len(slot[].anchor)
     var cols = kept + indicators
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -3759,7 +3767,7 @@ def _transform_ordinal(slot: _Slot, call: _Call, inverse: Int) raises:
     var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     var e = _enc_words(slot, call, False, d)
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
@@ -3818,7 +3826,7 @@ def _inverse_ordinal(slot: _Slot, call: _Call) raises:
     (the first ten)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -3891,7 +3899,7 @@ def _transform_onehot(slot: _Slot, call: _Call, inverse: Int) raises:
     unknown categories under 'error' then too)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     # `d` is X's width (`_enc_x_width`): the door's lookup and one-hot stage over X's d columns, its block widths,
     # starts and drops over every fitted column (an output as wide as all their blocks, the blocks past d zero).
     var d = _enc_x_width(slot, call, (call[].flags & PREP_ENC_WORDS_GIVEN) != 0)
@@ -3979,7 +3987,7 @@ def _inverse_onehot(slot: _Slot, call: _Call) raises:
     output's word)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -4529,7 +4537,7 @@ def _transform_target(slot: _Slot, call: _Call) raises:
     `call.value` the output's word), else in the member's own arena copied to the n x d * T dst."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].x, "X", estimator)
     _dense(call[].dst, "the output buffer", estimator)
@@ -4792,7 +4800,7 @@ def _transform_sc_rowtotal(slot: _Slot, call: _Call) raises:
     the caller's arena under MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
@@ -4953,7 +4961,7 @@ def _transform_sc_scale(slot: _Slot, call: _Call) raises:
     into `dst` (an output in the image's output region written there directly)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
@@ -5116,7 +5124,7 @@ def _transform_sc_regress(slot: _Slot, call: _Call) raises:
     `dst` (residuals in the image's output region written there directly)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var d = slot[].features
@@ -5329,7 +5337,7 @@ def _transform_sc_hvg(slot: _Slot, call: _Call) raises:
     data / indices / indptr / shape (core/sparse_result.mojo), the same stage and words the door's arena holds."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     # lane sparse2: one compare chain per call (the flags and the sink word); a dense X never takes it
     var to_result = ((call[].flags & MEMBER_X_CSR) != 0 and (call[].flags & MEMBER_DST_ARENA) == 0
@@ -6921,7 +6929,7 @@ def _apply_sc_pointwise(slot: _Slot, call: _Call, inverse: Bool) raises:
     MEMBER_DST_ARENA (no copy; `call.value` the output's word), else into dst (dense: n x d; CSR: 1 x nnz)."""
     var estimator = _name(slot)
     if not slot[].fitted:
-        raise Error("RuntimeError: mojolearn: this " + estimator + " instance is not fitted yet")
+        raise Error(_prep_not_fitted(estimator))
     _whole(call, estimator)
     _dense(call[].dst, "the output buffer", estimator)
     var csr = (call[].flags & MEMBER_X_CSR) != 0
