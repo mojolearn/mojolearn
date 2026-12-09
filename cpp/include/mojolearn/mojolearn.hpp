@@ -4078,10 +4078,7 @@ protected:
         {
             const std::unique_lock<std::mutex> lock = serial();
             std::int64_t form[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-            const std::int64_t features = X.present() && X.rank() == 3 ? X.extent(2) : X.cols();
-            detail::check(mojolearn_member_output_form(family_, state_, m.op, detail::query_flags(m) | sizing_steps(X),
-                                                       X.rows(), features, 0, -1, form),
-                          "member_output_form");
+            ask_form(m.op, detail::query_flags(m), X, X.rows(), 0, -1, form);
             if (form[7] != MOJOLEARN_CALL_FORM_RESULT) {
                 throw Error("TypeError: mojolearn: this " + std::string(estimator_) +
                             " model was not fitted on text labels: its predict answers its labels themselves");
@@ -4145,11 +4142,25 @@ private:
     static std::int64_t y_fit_word(const Input &y) noexcept {
         return y_matrix(y) ? y.dtype() | MOJOLEARN_LAYOUT_Y_MATRIX : y.dtype();
     }
-    /// The SIZING ask's step word of X (mojolearn_member_output_form has no X descriptor): MOJOLEARN_X_STEPS(t) for X
-    /// of rank 3 (n x t x f; t a shape read), 0 otherwise. The calls themselves pass X as ONE rank-3 strided
-    /// descriptor (detail::XView) and no step word (lane adapters-thin, row 22, contract correction).
-    static std::int64_t sizing_steps(const Input &X) noexcept {
-        return X.present() && X.rank() == 3 ? MOJOLEARN_X_STEPS(X.extent(1)) : 0;
+    /// THE SIZING ASK (words 0 .. 7 of the presented form) for X as the coming call passes it (lane thin5-g1, after
+    /// thin4-core D1 a): an X that travels as a strided descriptor (a rank-3 X: detail::XView; a described X of any
+    /// rank) is asked through mojolearn_member_output_form_x with that descriptor, so the core reads its steps, its
+    /// width and the method's X form itself; any other X through mojolearn_member_output_form with its rows and columns
+    /// (`asked`: X's rows, or y's for a method without X). (Deleted: the MOJOLEARN_X_STEPS word and the "a rank-3 X's
+    /// features are its per-step width" rule of this adapter.) One C call either way, under the caller's lock.
+    void ask_form(std::int64_t op, std::int64_t flags, const Input &X, std::int64_t asked, std::int64_t targets,
+                  std::int64_t y_word, std::int64_t *form) {
+        const detail::XView x(X);
+        if (X.present() && x.data != nullptr && (x.dtype & MOJOLEARN_LAYOUT_STRIDED) != 0) {
+            std::int64_t wide[MOJOLEARN_X_FORM_WORDS] = {};
+            detail::check(mojolearn_member_output_form_x(family_, state_, op, flags, x.data, x.dtype, targets, y_word,
+                                                         wide),
+                          "member_output_form_x");
+            std::copy(wide, wide + 8, form);
+            return;
+        }
+        detail::check(mojolearn_member_output_form(family_, state_, op, flags, asked, X.cols(), targets, y_word, form),
+                      "member_output_form");
     }
     static bool y_matrix(const Input &y) noexcept {
         const std::int64_t word = y.dtype();
@@ -4414,8 +4425,8 @@ private:
     }
 
     /// ASK (the two-call protocol, capi/mojolearn_core.h mojolearn_member_outputs): the rows and columns of `op`'s output
-    /// for this call's flags (its query + 1, MOJOLEARN_X_STEPS(t) of a rank-3 X, MOJOLEARN_SIZE_FIT_OUTPUT of a fit
-    /// output's ask), X's rows and features (a rank-3 X's per-step width) and `targets` y columns.
+    /// for this call's flags (its query + 1, MOJOLEARN_SIZE_FIT_OUTPUT of a fit output's ask), X as the call passes it
+    /// (ask_form: a strided X by its descriptor) and `targets` y columns.
     /// A method WITHOUT X (a label transformer's transform(y) / fit_transform(y)) asks with y's rows, which the core
     /// sizes it by (core/member_host_door.mojo `member_host_outputs_sized`, `label_sized`) or refuses in words
     /// (audit-a3-cpp: X's absent rows, 0, were asked). Under the caller's lock.
@@ -4434,11 +4445,7 @@ private:
                 : (y.dtype() & (MOJOLEARN_LAYOUT_COLUMN_MAJOR - 1));
         // (lane adapters-thin, row 21: the fit's y rule, y_matrix; deleted: this ask's own "cols > 1" rule)
         const std::int64_t y_word = y.present() ? y_element | (y_matrix(y) ? MOJOLEARN_LAYOUT_Y_MATRIX : 0) : -1;
-        // (the sizing ask has no X descriptor: a rank-3 X's steps travel in its flags, its per-step width as features)
-        const std::int64_t features = X.present() && X.rank() == 3 ? X.extent(2) : X.cols();
-        detail::check(mojolearn_member_output_form(family_, state_, op, flags | sizing_steps(X), asked, features,
-                                                   targets, y_word, form),
-                      "member_output_form");
+        ask_form(op, flags, X, asked, targets, y_word, form);
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT && form[3] == 2 && form[1] == 0 && form[0] > 0 &&
             form[2] != MOJOLEARN_DTYPE_TEXT) {
             // parity-api (2026-12-09): a ZERO-WIDTH output (MOJOLEARN_COLS_ZERO_WIDTH: rank 2, extents (rows, 0)): a
