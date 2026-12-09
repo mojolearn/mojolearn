@@ -160,7 +160,7 @@ from core.member_route_rule import (
 # lane dev-cpu (2026-12-09; decided item 8): device='cpu' asked of a GPU library is served by forwarding the C call to
 # the CPU column's library beside it, and every later call of the state it made (core/column_forward.mojo; `_fwd`)
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_MARK, member_route_column_name
-from core.device_route import DEVICE_CPU
+from core.device_route import DEVICE_CPU, DEVICE_GPU
 from core.column_forward import (
     column_forward_owned, column_forward_entry, column_forward_available, column_forward_named_cpu,
     column_call2, column_call3, column_call4, column_call5, column_call6, column_call7, column_call8, column_call9,
@@ -3764,11 +3764,32 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
 comptime _FORWARD_WHOLE = -1
 
 
-def _construction_column(text: String, n: Int, keys: Int, kinds: Int, integers: Int, texts: Int, handles: Int) -> Int:
+def _host_only(devices: Int) -> Bool:
+    """A schema `devices` word (bits 1 << DEVICE_*) naming the CPU column and no GPU one: a host-only class or
+    function (HostGBDT, LanguageModelInference, the host_* functions), which the old package ran on the CPU images
+    beside a GPU set (core/member_used.mojo: the `Host*` classes' route "host"). False in the CPU library."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    return devices != 0 and (devices & (1 << DEVICE_GPU)) == 0 and (devices & (1 << DEVICE_CPU)) != 0
+
+
+def _host_only_class(name: Int) -> Bool:
+    """`_host_only` of the schema estimator named at `name` (0: none). Refusal path only."""
+    if name == 0:
+        return False
+    try:
+        return _host_only(schema_estimator_ref(_estimator_index(name))[].devices)
+    except:
+        return False
+
+
+def _construction_column(text: String, name: Int, n: Int, keys: Int, kinds: Int, integers: Int, texts: Int,
+                         handles: Int) -> Int:
     """Lane dev-cpu: whether a construction a GPU library REFUSED with `text` belongs to the CPU column's library: 1
-    when its route was asked for device='cpu' (`_cpu_marked`, the named device) or every nested estimator it names is
-    a CPU state (`_nested_column`), 2 when it names estimators of both columns, 0 otherwise. Refusal path only."""
-    if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts):
+    when its route was asked for device='cpu' (`_cpu_marked`, the named device), the class runs on the CPU column only
+    (`_host_only_class`), or every nested estimator it names is a CPU state (`_nested_column`); 2 when it names
+    estimators of both columns; 0 otherwise. Refusal path only."""
+    if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _host_only_class(name):
         return 1
     return _nested_column(n, kinds, integers, handles)
 
@@ -3779,7 +3800,7 @@ def _new_named_forward(forward: Int, what: String, name: Int, n: Int, keys: Int,
     """Lane dev-cpu: the end of a REFUSED construction by name in a GPU library: forwarded whole to the CPU column's
     library when it belongs there (`_construction_column`; `forward` the entry, or _FORWARD_WHOLE for a caller that
     forwards its own call), refused naming both columns, else refused in its own words as before."""
-    var column = _construction_column(text, n, keys, kinds, integers, texts, handles)
+    var column = _construction_column(text, name, n, keys, kinds, integers, texts, handles)
     if column == 2:
         return _refused(_both_columns(what))
     if column == 1:
@@ -4774,7 +4795,7 @@ def mojolearn_estimator_new_framework(framework: Int, model: Int, mode: Int, n: 
     except error:
         _free_made_all(given)  # (lane wiring-core) a refusal before the ownership: the splitter goes, once
         var text = String(error)
-        if _construction_column(text, n, keys, kinds, integers, texts, handles) == 1:
+        if _construction_column(text, 0, n, keys, kinds, integers, texts, handles) == 1:
             # lane dev-cpu: parsnip's engine asked with device='cpu' of a GPU library: the CPU library makes it
             # (refusal path only)
             try:
@@ -5523,13 +5544,26 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         return CAPI_OK
     except error:
         var text = String(error)
-        if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts):
+        if _cpu_marked(text) or column_forward_named_cpu(n, keys, kinds, texts) or _function_host_only(function):
             # lane dev-cpu: device='cpu' asked of this GPU library's function (its route's words, or a function this
-            # column does not serve): the CPU column's library beside it runs the call (refusal path only)
+            # column does not serve), or a host-only function (device None: the old package ran it on the CPU images
+            # beside the GPU set): the CPU column's library beside it runs the call (refusal path only)
             return _forward_function(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                      array_keys, arrays, ranks, shapes, dtypes, n_dst, dsts, dst_ranks, dst_shapes,
                                      dst_dtypes, values, n_values, result)
         return _refused(text^)
+
+
+def _function_host_only(function: Int) -> Bool:
+    """Lane dev-cpu: function `function` has kernels on the CPU column only (`_host_only` of its schema layout's
+    devices: the host_* functions), so a GPU library forwards it. Refusal path only (its plan is built once per
+    process and kept)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return False
+    try:
+        return _host_only(function_plan_at(function)[].layout.devices)
+    except:
+        return False
 
 
 def _forward_function(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
