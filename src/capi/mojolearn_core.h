@@ -529,7 +529,9 @@ extern "C" {
 #define MOJOLEARN_DTYPE_NONE 14
 #define MOJOLEARN_DTYPE_DATETIME_NS 15
 /* ABI 9: or-ed into an array's dtype word of an array block (the neural surface, wave 2): the core may write the
- * array in place during the call (an optimizer step's parameters); it must then be float32, row-major. */
+ * array in place during the call (an optimizer step's parameters); it must then be float32, row-major. Or-ed into
+ * the x_dtype of mojolearn_member_call / _call_named (lane doors-data P9): X is writable, for a scaler's copy=False
+ * (mojolearn_member_call's note); every other X is const. */
 #define MOJOLEARN_ARRAY_INOUT 512
 /* ABI 10 (decision (g); docs/plans/C_LIBRARY_SPARSE_INPUT.md 2.1): A SPARSE MATRIX is one borrowed descriptor, passed
  * where the dense pointer goes (x of mojolearn_member_fit / _call / _call_named with x_dtype MOJOLEARN_LAYOUT_SPARSE and
@@ -1172,6 +1174,10 @@ typedef struct mojolearn_device_array {
 /* float16 (MOJOLEARN_DTYPE_F16 6; 1 << 13, never 1 << 6, which is LABELS): core/function_call.mojo FUNCTION_DTYPE_F16
  * (lane AUDIT-W2-CAPI: the core declared it, the header did not) */
 #define MOJOLEARN_FUNCTION_DTYPE_F16 8192
+/* bool (MOJOLEARN_DTYPE_BOOL 16, one byte 0 / 1; 1 << 17) taken as given by an array that lists it (resample's frame
+ * columns: a bool column's resampled rows come back bool, lane doors-data P6): core/function_call.mojo
+ * FUNCTION_DTYPE_BOOL */
+#define MOJOLEARN_FUNCTION_DTYPE_BOOL 131072
 /* The largest rank of an array, a dst or a result field; an array that may be a vector or a matrix ([n] or [n, k])
  * answers the rank MOJOLEARN_FUNCTION_RANK_1_OR_2. ABI 11: an array of ANY rank 0 .. 8 (numpy.fft's `a`; its rank and
  * extents are read by the entry) answers MOJOLEARN_FUNCTION_RANK_ANY; one of rank 2 or 3 MOJOLEARN_FUNCTION_RANK_2_OR_3. */
@@ -1179,6 +1185,9 @@ typedef struct mojolearn_device_array {
 #define MOJOLEARN_FUNCTION_RANK_1_OR_2 12
 #define MOJOLEARN_FUNCTION_RANK_ANY 13
 #define MOJOLEARN_FUNCTION_RANK_2_OR_3 14
+/* An array of rank 1 .. 8 whose first axis is the rows the call binds ("[n,...]": resample's arrays, lane doors-data
+ * P6) answers MOJOLEARN_FUNCTION_RANK_LEAD; its later extents are its own. */
+#define MOJOLEARN_FUNCTION_RANK_LEAD 15
 /* mojolearn_function_outputs writes, per visible output, its rank, its dtype and MOJOLEARN_FUNCTION_RANK_MAX extents
  * (the caller passes dst_ranks / dst_dtypes of n_outputs words and dst_shapes of n_outputs * 8 words). */
 #define MOJOLEARN_FUNCTION_SIZE_WORDS 10
@@ -1316,7 +1325,12 @@ int64_t mojolearn_member_fit(int64_t family, int64_t state,
  * its fit (the CALL stage) is refused here with that text, as Python's first predict / transform refuses it; a method
  * the C path does not serve yet (its manifest "c_pending" words) is refused here in those words. x is never written
  * (const): an in-place transform (StandardScaler(copy=False)) is the caller passing its own X buffer as dst, of the
- * same dtype, layout and shape (ABI 8). */
+ * same dtype, layout and shape (ABI 8). THE ONE EXCEPTION, which the caller asks for (lane doors-data P9): x_dtype
+ * or-ed with MOJOLEARN_ARRAY_INOUT says X is WRITABLE (here and in mojolearn_member_call_named); a StandardScaler or
+ * MinMaxScaler transform / inverse_transform whose copy is False (the call's keyword, else the constructor's) then
+ * also writes its result into X when X is a dense row-major float32 host matrix of the output's shape that the core
+ * read in place (any other X: a copy, as numpy's copy=False; not written). The bit is taken out of x_dtype before X
+ * is read; without it X is never written by any operation. */
 int64_t mojolearn_member_call(int64_t family, int64_t state, int64_t op,
                               const void *x, int64_t rows, int64_t cols, int64_t x_dtype,
                               const void *y, int64_t y_rows, int64_t y_cols, int64_t y_dtype,

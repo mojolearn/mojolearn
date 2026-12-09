@@ -63,6 +63,8 @@ from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
+from core.member_abi import MEMBER_I8 as _FP_I8, MEMBER_I16 as _FP_I16, MEMBER_U16 as _FP_U16, MEMBER_U32 as _FP_U32
+from core.member_abi import MEMBER_U64 as _FP_U64
 from core.member_convert import member_convert
 from core.member_csr_input import MemberCsr, member_csr_admit, member_csr_offsets_check, MEMBER_LAYOUT_SPARSE
 from core.sparse_admit import sparse_densify, sparse_desc_read
@@ -507,14 +509,27 @@ def _fp_input(address: Int, dtype: Int, rows: Int, cols: Int, metric: Int, calle
         out.width = cols
         fp_shape_check(caller, rows, cols, name)
         return out^
-    if base != MEMBER_U8 and base != MEMBER_I32 and base != MEMBER_I64:
+    # lane doors-data D5 (the deleted door bindings/fingerprint_input_unpack.mojo `fp_input`: any integer words): uint8
+    # / int8 bytes, int16 / uint16 words two bytes a column, int32 / uint32 four, int64 / uint64 eight (taken by pointer:
+    # core/function_call.mojo, graph.json's dtypes), their bytes the packed bits; boolean rows reach here as int64 0 / 1
+    # words (the admission's one conversion), whose popcounts count the set columns exactly
+    var item = 0
+    if base == MEMBER_U8 or base == _FP_I8:
+        item = 1
+    elif base == _FP_I16 or base == _FP_U16:
+        item = 2
+    elif base == MEMBER_I32 or base == _FP_U32:
+        item = 4
+    elif base == MEMBER_I64 or base == _FP_U64:
+        item = 8
+    if item == 0:
         raise Error("TypeError: " + caller + ": " + name + " must hold bit-packed fingerprints as an integer "
                     + "array (numpy.packbits(bits, axis=1) gives uint8 rows; uint32 or uint64 words also serve) "
                     + "or boolean rows with one column per bit, got an array of kind 'f'")
     # uint8 rows (audit-p3-f7; the function surface's U8 array, lane F6b S-U8): numpy.packbits' bytes, or boolean rows
     # one byte a column (a 0 / 1 byte: the popcounts of the bytes count the set columns exactly, the door's
-    # bindings/fingerprint_input_unpack.mojo:56-66 note); int32 / int64 words four / eight bytes a column
-    out.width = cols * (1 if base == MEMBER_U8 else (4 if base == MEMBER_I32 else 8))
+    # bindings/fingerprint_input_unpack.mojo:56-66 note); wider words `item` bytes a column
+    out.width = cols * item
     fp_shape_check(caller, rows, out.width, name)
     return out^
 

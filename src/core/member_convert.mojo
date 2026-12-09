@@ -17,24 +17,115 @@ Callers: core/member_host_door.mojo `_out_close` (a call's or a fit's output) an
 tasks over the host's cores (core/host_predict_threads.mojo, its grain floor), the written words do not depend on
 the split.
 """
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_BF16
+from core.member_abi import (
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_U32, MEMBER_I8, MEMBER_BF16, MEMBER_F16,
+    MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64,
+)
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 
 
 @always_inline
+def _int_bits[D: DType]() -> Int:
+    """The bit width of integer dtype D (0 for any other: a float or bool D holds every value it is given)."""
+    comptime if D == DType.int8 or D == DType.uint8:
+        return 8
+    elif D == DType.int16 or D == DType.uint16:
+        return 16
+    elif D == DType.int32 or D == DType.uint32:
+        return 32
+    elif D == DType.int64 or D == DType.uint64:
+        return 64
+    else:
+        return 0
+
+
+@always_inline
+def _is_unsigned[D: DType]() -> Bool:
+    return D == DType.uint8 or D == DType.uint16 or D == DType.uint32 or D == DType.uint64
+
+
+@always_inline
+def member_narrows[S: DType, D: DType]() -> Bool:
+    """Whether some value of S does not fit integer dtype D (lane doors-data D1 / P10: every integer D the label
+    decode and the output converter write, not only int32 / int64). Compile-time: a widening or same-dtype form
+    tests nothing."""
+    comptime if _int_bits[D]() == 0 or S == D or S == DType.bool:
+        return False
+    elif S.is_floating_point():
+        return True
+    elif _is_unsigned[S]():
+        # an unsigned source: fits an unsigned D at least as wide, a signed D strictly wider
+        return _int_bits[S]() > _int_bits[D]() or (not _is_unsigned[D]() and _int_bits[S]() >= _int_bits[D]())
+    else:
+        # a signed source: never fits an unsigned D (its negatives); a signed D at least as wide
+        return _is_unsigned[D]() or _int_bits[S]() > _int_bits[D]()
+
+
+@always_inline
 def member_fits[S: DType, D: DType](v: Scalar[S]) -> Bool:
-    """`v` has a value of integer dtype D (an int32 or int64 the caller asked for): never wrapped. A float must be
-    in D's range (NaN and infinity are not); an int64 in int32's (lane AUDIT-ADMIT: "refuse, do not wrap")."""
-    comptime if S.is_floating_point():
+    """`v` has a value of integer dtype D (the dtype the caller asked for): never wrapped. A float must be in D's
+    range (NaN and infinity are not); an integer in D's (lane AUDIT-ADMIT: "refuse, do not wrap"; lane doors-data:
+    every integer width, signed and unsigned)."""
+    comptime if _int_bits[D]() == 0:
+        return True
+    elif S.is_floating_point():
         var x = Float64(v.cast[DType.float64]())
-        comptime if D == DType.int32:
-            return Bool(x >= -2147483648.0) and Bool(x <= 2147483647.0)  # False for NaN
-        else:
-            return Bool(x >= -9223372036854775808.0) and Bool(x < 9223372036854775808.0)
+        # the bounds are powers of two, exact in float64: lo <= x < hi (False for NaN)
+        var hi = _hi_f64[D]()
+        var lo = Float64(0.0) if _is_unsigned[D]() else -hi
+        return Bool(x >= lo) and Bool(x < hi)
+    elif _is_unsigned[S]():
+        var u = UInt64(v.cast[DType.uint64]())
+        return u <= _top_u64[D]()
     else:
         var w = Int64(v.cast[DType.int64]())
-        return Bool(w >= Int64(-2147483648)) and Bool(w <= Int64(2147483647))
+        comptime if _is_unsigned[D]():
+            return Bool(w >= Int64(0)) and Bool(UInt64(w) <= _top_u64[D]())
+        else:
+            return Bool(w >= -Int64(_top_u64[D]()) - Int64(1)) and Bool(w <= Int64(_top_u64[D]()))
+
+
+@always_inline
+def _top_u64[D: DType]() -> UInt64:
+    """The largest value of integer dtype D as a uint64."""
+    comptime if D == DType.uint8:
+        return UInt64(255)
+    elif D == DType.uint16:
+        return UInt64(65535)
+    elif D == DType.uint32:
+        return UInt64(4294967295)
+    elif D == DType.uint64:
+        return ~UInt64(0)
+    elif D == DType.int8:
+        return UInt64(127)
+    elif D == DType.int16:
+        return UInt64(32767)
+    elif D == DType.int32:
+        return UInt64(2147483647)
+    else:
+        return UInt64(9223372036854775807)
+
+
+@always_inline
+def _hi_f64[D: DType]() -> Float64:
+    """One past the largest value of integer dtype D, a power of two (exact in float64)."""
+    comptime if D == DType.uint8:
+        return 256.0
+    elif D == DType.uint16:
+        return 65536.0
+    elif D == DType.uint32:
+        return 4294967296.0
+    elif D == DType.uint64:
+        return 18446744073709551616.0
+    elif D == DType.int8:
+        return 128.0
+    elif D == DType.int16:
+        return 32768.0
+    elif D == DType.int32:
+        return 2147483648.0
+    else:
+        return 9223372036854775808.0
 
 
 #: THE refusal of a value an integer output dtype cannot hold (core/member_labels.mojo raises it too).
@@ -60,7 +151,7 @@ def _convert[S: DType, D: DType](src: Int, src_stride: Int, dst: Int, rows: Int,
             for c in range(cols):  # native output marshaling: one element a cell
                 var at = r + c * rows if column_major else r * cols + c
                 var v = s[r * src_stride + c]
-                comptime if (D == DType.int32 and S != DType.int32) or (D == DType.int64 and S.is_floating_point()):
+                comptime if member_narrows[S, D]():
                     if not member_fits[S, D](v):
                         MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=bad)[t] = Int32(1)
                         d[at] = Scalar[D](0)
@@ -88,8 +179,42 @@ def _to[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int
     elif dst_dtype == MEMBER_I64:
         _convert[S, DType.int64](src, src_stride, dst, rows, cols, column_major)
     else:
-        raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not dtype "
-            + String(dst_dtype))
+        # lane doors-data (D1): a classifier's classes_ / predict in the label dtype of its fit's y. The label tables
+        # are int64 (integer and bool labels) or float64 (float16 labels) (core/member_labels.mojo `_encode_numeric`),
+        # so only those two sources are compiled into the label dtypes (audit doors-data A: 16 forms, not 11 x 8);
+        # every other source keeps the old refusal. One compare more only for a dst that was refused before.
+        comptime if S == DType.int64 or S == DType.float64:
+            _to_label[S](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+        else:
+            raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32 or int64, not "
+                + "dtype " + String(dst_dtype))
+
+
+def _to_label[S: DType](src: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
+                        column_major: Bool) raises:
+    """An int64 / float64 source (a classifier's label table) into a label dtype (lane doors-data D1: bool, int8 /
+    int16, uint8 / 16 / 32 / 64, float16: numpy's np.unique keeps y's dtype); an integer value the dtype cannot hold
+    is refused (`member_narrows` / `member_fits`), a bool written v != 0. Reached only by a caller asking one of these
+    dtypes."""
+    if dst_dtype == MEMBER_BOOL:
+        _convert[S, DType.bool](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_I8:
+        _convert[S, DType.int8](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_I16:
+        _convert[S, DType.int16](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_U8:
+        _convert[S, DType.uint8](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_U16:
+        _convert[S, DType.uint16](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_U32:
+        _convert[S, DType.uint32](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_U64:
+        _convert[S, DType.uint64](src, src_stride, dst, rows, cols, column_major)
+    elif dst_dtype == MEMBER_F16:
+        _convert[S, DType.float16](src, src_stride, dst, rows, cols, column_major)
+    else:
+        raise Error("TypeError: mojolearn core: an output is written as float32, float64, int32, int64, bool, int8, "
+            + "int16, uint8, uint16, uint32, uint64 or float16, not dtype " + String(dst_dtype))
 
 
 def member_convert(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtype: Int, rows: Int, cols: Int,
@@ -119,6 +244,19 @@ def member_convert(src: Int, src_dtype: Int, src_stride: Int, dst: Int, dst_dtyp
         # as their unsigned integer values, as numpy reads a uint16 array into float64 / int64 (0x3F80 -> 16256); the
         # bits are never widened as floats here (that is from_bf16's job). RESULT reads of such a field were refused.
         _to[DType.uint16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    # lane doors-data D1: a classifier's labels of the label dtypes beyond the core reals (a dense y of bool, int16,
+    # uint16, uint64 or float16) widened once for the encoder (core/member_labels.mojo `_widen_labels`)
+    elif src_dtype == MEMBER_BOOL:
+        _to[DType.uint8](src, src_stride, dst, dst_dtype, rows, cols, column_major)  # one byte, 0 false
+    elif src_dtype == MEMBER_I16:
+        _to[DType.int16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_U16:
+        _to[DType.uint16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_U64:
+        _to[DType.uint64](src, src_stride, dst, dst_dtype, rows, cols, column_major)
+    elif src_dtype == MEMBER_F16:
+        _to[DType.float16](src, src_stride, dst, dst_dtype, rows, cols, column_major)
     else:
         raise Error("TypeError: mojolearn core: the core converts float32, float64, int32, int64, uint8, uint32, "
-            + "int8 and uint16 (bfloat16 bits) words, not dtype " + String(src_dtype))
+            + "int8, uint16 (bfloat16 bits), bool, int16, uint16, uint64 and float16 words, not dtype "
+            + String(src_dtype))

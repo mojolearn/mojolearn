@@ -104,7 +104,9 @@ TEXT_FORMS = {"utf8": 32, "json": 32, "bool": 64}
 #: X's form in a rich call (Runtime.callRich xForm): as any method's, bytes as given, token ids as given; ragged: + 2
 X_FORMS = {None: 0, "core": 0, "U8": 1, "I64": 2}
 #: Python's protocol methods in Lean (the manifest's "protocol"): the method's Lean name
-PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "get", "contains": "contains", "call": "call"}
+PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "get", "contains": "contains", "call": "call",
+                  # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): `setItem m key value`
+                  "setitem": "setItem"}
 #: THE LEAN RULE DATA (docs/plans/ADAPTER_GENERATOR.md, per-language tables): what the Lean runtime offers differently
 #: from plan.OFFER_RULES, read by `lean_method_reason` / `lean_estimator_reason` over the plans.
 #:   inputs     the inputs a call carries (others: not offered); scalar inputs travel as keywords by name too

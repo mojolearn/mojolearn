@@ -540,7 +540,8 @@ func newMatrixOf(dt DType, rows, cols int64) (Array, arrayView, error) {
 	case Int64, DatetimeNS:
 		// a datetime output is its int64 nanoseconds (the caller makes time.Time of them with time.Unix(0, ns))
 		a = NewMatrix[int64](r, c)
-	case Uint8:
+	case Uint8, DType(C.MOJOLEARN_DTYPE_BOOL):
+		// (lane doors-data D1: predict of a fit on Bools answers the labels' bool dtype: one byte 0 / 1, as Bools)
 		a = NewMatrix[uint8](r, c)
 	case Uint32:
 		a = NewMatrix[uint32](r, c)

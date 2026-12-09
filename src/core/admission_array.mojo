@@ -616,12 +616,62 @@ def _real_word(raw: UInt64, kind: Int, item: Int, source: Int, target: Int) -> U
     return raw
 
 
+def admission_int_checked(kind: Int, item: Int, source: Int, target: Int) -> Bool:
+    """P10 (lane doors-data; the deleted door admitted_input_unpack.mojo:505 `admit_ids`: "holds an id outside int64 /
+    int32", never wrapped): whether some integer of `source` (`kind`, `item` bytes) does not fit the INTEGER `target`
+    the conversion writes (a uint64 into int64, an int64 into int32, a negative into an unsigned target, ...). Decided
+    ONCE per converted array: an array whose every value fits (a widening, bool data, a float target) pays nothing per
+    element beyond one predictable Bool test inside the conversion pass it already runs."""
+    if target == source or (kind != CAST_KIND_SIGNED and kind != CAST_KIND_UNSIGNED):
+        return False
+    if kind == CAST_KIND_UNSIGNED and item == 8 and (target == MEMBER_F32 or target == MEMBER_F64):
+        # audit doors-data K (ADDITIONS, the deleted door host_kernel_inference_native_unpack.mojo:60 via
+        # host_sparse_uint64_bound): a uint64 array read as floats went through int64 first, so a word above 2^63 - 1
+        # was refused "int too big to convert", never read; decided here once, tested in the same pass
+        return True
+    var bits = admission_item_bytes(target) * 8
+    var signed_target = target == MEMBER_I64 or target == MEMBER_I32 or target == MEMBER_I8 or target == ADMIT_DTYPE_I16
+    var unsigned_target = (target == MEMBER_U8 or target == MEMBER_U32 or target == ADMIT_DTYPE_U16
+                           or target == ADMIT_DTYPE_U64)
+    if not signed_target and not unsigned_target:
+        return False  # a float, complex or date-time target: no integer range
+    var src_bits = item * 8
+    if kind == CAST_KIND_SIGNED:
+        return unsigned_target or src_bits > bits
+    return src_bits > bits or (signed_target and src_bits >= bits)
+
+
+@always_inline
+def _int_fits(raw: UInt64, kind: Int, item: Int, target: Int) -> Bool:
+    """One integer element (its raw `item`-byte word, `kind` signed or unsigned) fits the integer `target` (a float
+    target: a uint64 word at most 2^63 - 1, `admission_int_checked`'s one float case)."""
+    if target == MEMBER_F32 or target == MEMBER_F64:
+        return raw <= UInt64(9223372036854775807)
+    var bits = admission_item_bytes(target) * 8
+    var unsigned_target = (target == MEMBER_U8 or target == MEMBER_U32 or target == ADMIT_DTYPE_U16
+                           or target == ADMIT_DTYPE_U64)
+    if kind == CAST_KIND_SIGNED:
+        var v = bitcast[DType.int64](_sext(raw, item))
+        if unsigned_target:
+            return v >= 0 and (bits >= 64 or v < (Int64(1) << Int64(bits)))
+        if bits >= 64:
+            return True
+        var half = Int64(1) << Int64(bits - 1)
+        return v >= -half and v < half
+    # unsigned data
+    if unsigned_target:
+        return bits >= 64 or raw < (UInt64(1) << UInt64(bits))
+    return raw < (UInt64(1) << UInt64(bits - 1))
+
+
 @always_inline
 def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target: Int, width: Int, dst: Int,
-                 unit: Int, count: Int, per: Int64, shift: Int64) -> Bool:
-    """Element at `src` into the target's element at `dst`. False only for a float64 date-time outside int64
-    nanoseconds (`per`: its tick's nanoseconds; 0 for every other source). `shift`: the ticks from the described
-    epoch to 1970 (`admission_epoch_shift_ticks`; 0 for a 1970 epoch), subtracted from an int64 tick that is not NaT."""
+                 unit: Int, count: Int, per: Int64, shift: Int64, checked: Bool = False) -> Bool:
+    """Element at `src` into the target's element at `dst`. False for a float64 date-time outside int64
+    nanoseconds (`per`: its tick's nanoseconds; 0 for every other source), and (P10, `checked`: the array's
+    `admission_int_checked`) for an integer the integer target cannot hold, which is then written 0 and refused by
+    the caller after the pass, never wrapped. `shift`: the ticks from the described epoch to 1970
+    (`admission_epoch_shift_ticks`; 0 for a 1970 epoch), subtracted from an int64 tick that is not NaT."""
     if kind == _KIND_COMPLEX:
         var half = item // 2
         var re = _load(src, half, swap)
@@ -655,6 +705,9 @@ def _convert_one(src: Int, kind: Int, item: Int, source: Int, swap: Bool, target
         _store(dst, 4, UInt64(cast_f32_bits(raw, kind, item)))
         _store(dst + 4, 4, UInt64(0))
         return True
+    if checked and not _int_fits(raw, kind, item, target):
+        _store(dst, width, UInt64(0))
+        return False
     _store(dst, width, _real_word(raw, kind, item, source, target))
     return True
 
@@ -673,13 +726,16 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
     var s1 = Int(words[15]) if rank >= 2 else 0
     var tasks = host_predict_task_count_work(outer, outer * inner * max(item, 1))
     var chunk = host_predict_chunk(outer, tasks)
-    # lane core-asks (AC-2): each task's first out-of-range float64 date-time (flat index; -1 none). One list per
-    # converted array, sized by the task count (a handful), never per element; one word for every other source (its
-    # `_convert_one` never answers False, so no slot is read or written).
-    var bad = List[Int](length=max(tasks, 1) if per != 0 else 1, fill=-1)
+    # P10 (lane doors-data): an integer target some source value cannot hold is range-checked in this same pass, decided
+    # once here (`admission_int_checked`); every other conversion tests one False Bool per element
+    var checked = admission_int_checked(kind, item, source, target)
+    # lane core-asks (AC-2): each task's first out-of-range float64 date-time (flat index; -1 none); P10 its first
+    # integer outside the target. One list per converted array, sized by the task count (a handful), never per
+    # element; one word for every other source (its `_convert_one` never answers False, so no slot is read or written).
+    var bad = List[Int](length=max(tasks, 1) if (per != 0 or checked) else 1, fill=-1)
     var bad_at = Int(bad.unsafe_ptr())
 
-    def _rows(t: Int) {imm desc, imm data, imm rank, imm source, imm target, imm swap, imm unit, imm count, imm outer, imm inner, imm dst, imm kind, imm item, imm width, imm s0, imm s1, imm chunk, imm per, imm shift, imm bad_at}:
+    def _rows(t: Int) {imm desc, imm data, imm rank, imm source, imm target, imm swap, imm unit, imm count, imm outer, imm inner, imm dst, imm kind, imm item, imm width, imm s0, imm s1, imm chunk, imm per, imm shift, imm bad_at, imm checked}:
         var lo = t * chunk
         var hi = min(lo + chunk, outer)
         var w = _WordsP(unsafe_from_address=desc)
@@ -690,7 +746,7 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
             if rank <= 2:
                 for c in range(inner):  # native input marshaling: one row's elements
                     if not _convert_one(base + c * s1, kind, item, source, swap, target, width, row_dst + c * width,
-                                        unit, count, per, shift) and slot[] < 0:
+                                        unit, count, per, shift, checked) and slot[] < 0:
                         slot[] = r * inner + c
                 continue
             for j in range(inner):  # native input marshaling: one row's elements of a rank-3+ array
@@ -703,12 +759,19 @@ def _convert(desc: Int, data: Int, rank: Int, source: Int, target: Int, swap: Bo
                     rest //= extent
                     axis -= 1
                 if not _convert_one(at, kind, item, source, swap, target, width, row_dst + j * width, unit, count,
-                                    per, shift) and slot[] < 0:
+                                    per, shift, checked) and slot[] < 0:
                     slot[] = r * inner + j
 
     host_parallelize(_rows, tasks)
     for t in range(len(bad)):  # small-loop(the task slots, once per converted array)
         if bad[t] >= 0:
+            if checked and (target == MEMBER_F32 or target == MEMBER_F64):
+                # audit doors-data K: the deleted door's words for a uint64 word past int64 read as floats
+                raise Error("OverflowError: int too big to convert")
+            if checked:
+                # P10: the deleted door's words (admitted_input_unpack.mojo:505), with the first element named
+                raise Error("ValueError: mojolearn: " + arg + " holds an id outside " + admission_dtype_name(target)
+                    + " (element " + String(bad[t] + 1) + ")")
             raise Error("ValueError: " + arg + ": a date-time outside int64 nanoseconds (element "
                 + String(bad[t] + 1) + ")")
     _ = bad
@@ -923,6 +986,15 @@ def admission_accept_of_function_dtypes(bits: Int) -> Int:
         accept |= 1 << MEMBER_C128
     if (bits & 8192) != 0:
         accept |= 1 << ADMIT_DTYPE_F16
+    # audit doors-data I: int16 / uint16 / uint64 (1 << 14 .. 1 << 16) and bool (1 << 17) where an array lists them
+    if (bits & 16384) != 0:
+        accept |= 1 << ADMIT_DTYPE_I16
+    if (bits & 32768) != 0:
+        accept |= 1 << ADMIT_DTYPE_U16
+    if (bits & 65536) != 0:
+        accept |= 1 << ADMIT_DTYPE_U64
+    if (bits & 131072) != 0:
+        accept |= 1 << ADMIT_DTYPE_BOOL
     return accept
 
 

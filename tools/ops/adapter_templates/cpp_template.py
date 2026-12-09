@@ -435,7 +435,10 @@ KEYWORD_INPUT_BITS = {"classes": "MOJOLEARN_INPUT_CLASSES", "exog": "MOJOLEARN_I
 DTYPE_WORDS = {"F32": "MOJOLEARN_DTYPE_F32", "F64": "MOJOLEARN_DTYPE_F64", "I32": "MOJOLEARN_DTYPE_I32",
                "I64": "MOJOLEARN_DTYPE_I64"}
 # the C++ protocol of a Python dunder method (the manifest's "protocol", lane N-SPLIT R2-4; W1C-GEN RESULT 3 (5))
-PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "at", "call": "operator()"}
+PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "at", "call": "operator()",
+                  # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): a named method, its two
+                  # keywords by name (C++ has no assignment through operator[] without a proxy object)
+                  "setitem": "set_item"}
 
 
 def cpp_method_reason(m):

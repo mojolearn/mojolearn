@@ -168,13 +168,18 @@ LENT_MIN_ELEMENTS = 64
 # element size and the numpy / buffer forms of each dtype word. BF16 has no numpy dtype: its elements travel as their
 # raw 16-bit words (uint16), never converted here (a conversion would be computation)
 _ITEM = {DTYPE_F32: 4, DTYPE_F64: 8, DTYPE_I32: 4, DTYPE_I64: 8, DTYPE_U8: 1, DTYPE_BF16: 2, DTYPE_U32: 4, DTYPE_I8: 1,
-         DTYPE_C64: 8, DTYPE_C128: 16, DTYPE_DATETIME_NS: 8, DTYPE_F16: 2}
+         DTYPE_C64: 8, DTYPE_C128: 16, DTYPE_DATETIME_NS: 8, DTYPE_F16: 2,
+         # lane doors-data D1: a classifier's classes_ / predict in its labels' dtype (the core decides and writes it)
+         _W["DTYPE_BOOL"]: 1, _W["DTYPE_I16"]: 2, _W["DTYPE_U16"]: 2, _W["DTYPE_U64"]: 8}
 # (adapters4, G4-4 / G5-2: float16 as numpy's float16, "<f2"; before, a float16 answer was given a float64 buffer)
+# (uint16 has no entry of its own: its "<u2" is BF16's, which `_empty` lays it out as)
 _TYPESTR = {DTYPE_F32: "<f4", DTYPE_F64: "<f8", DTYPE_I32: "<i4", DTYPE_I64: "<i8", DTYPE_U8: "|u1", DTYPE_BF16: "<u2",
-            DTYPE_U32: "<u4", DTYPE_I8: "|i1", DTYPE_C64: "<c8", DTYPE_C128: "<c16", DTYPE_F16: "<f2"}
+            DTYPE_U32: "<u4", DTYPE_I8: "|i1", DTYPE_C64: "<c8", DTYPE_C128: "<c16", DTYPE_F16: "<f2",
+            _W["DTYPE_BOOL"]: "|b1", _W["DTYPE_I16"]: "<i2", _W["DTYPE_U64"]: "<u8"}
 # (no memoryview format for the complex words: without numpy a complex output is its (re, im) pairs, `_empty`)
 _FORMAT = {DTYPE_F32: "f", DTYPE_F64: "d", DTYPE_I32: "i", DTYPE_I64: "q", DTYPE_U8: "B", DTYPE_BF16: "H",
-           DTYPE_U32: "I", DTYPE_I8: "b", DTYPE_F16: "e"}
+           DTYPE_U32: "I", DTYPE_I8: "b", DTYPE_F16: "e", _W["DTYPE_BOOL"]: "?", _W["DTYPE_I16"]: "h",
+           _W["DTYPE_U64"]: "Q"}
 # an __array_interface__ typestr (native little-endian forms) -> the core's dtype word: the four core reals (the X /
 # y / weights rule), and every dtype a function array, an output dst or a given X may carry
 _TYPECODE = {"<f4": DTYPE_F32, "<f8": DTYPE_F64, "<i4": DTYPE_I32, "<i8": DTYPE_I64}
@@ -971,14 +976,25 @@ def _dst_in(buf, arg):
     ai = getattr(buf, "__array_interface__", None)
     if ai is not None:
         found = _interface_in(buf, ai, accept, (1, 2), arg)
-        readonly = bool(isinstance(ai.get("data"), tuple) and ai["data"][1])
     else:
         found = _buffer_in(buf, accept, (1, 2), arg)
-        readonly = memoryview(buf).readonly
-    if found is None or readonly:
+    if found is None or not _writable(buf):
         raise ValueError("%s must be a writable contiguous array (float32, float64, int32 or int64) the core writes in "
                          "place; this one would need a copy" % arg)
     return found
+
+
+def _writable(obj):
+    """Whether Python lets the memory of `obj` (an __array_interface__ or buffer-protocol object) be written: a layout
+    fact the core cannot see (it sees an address). Read by `_dst_in` and by `_call` (audit doors-data F: an X handed by
+    pointer is marked MOJOLEARN_ARRAY_INOUT when writable; the core decides whether to write it)."""
+    ai = getattr(obj, "__array_interface__", None)
+    if ai is not None:
+        return not (isinstance(ai.get("data"), tuple) and ai["data"][1])
+    try:
+        return not memoryview(obj).readonly
+    except TypeError:
+        return False
 
 
 def _buffer_in(obj, accept, ndims, arg):
@@ -2109,6 +2125,8 @@ def _empty(code, shape):
     bytearray (zero-filled by Python)."""
     if code == DTYPE_DATETIME_NS:
         code = DTYPE_I64  # nanoseconds as int64 words (numpy: viewed as datetime64[ns] by the caller of _empty)
+    if code == _W["DTYPE_U16"]:
+        code = DTYPE_BF16  # uint16 labels (lane doors-data D1): the same "<u2" words
     if code == DTYPE_TEXT or code not in _TYPESTR:
         code = DTYPE_F64
     if _np is not None:
@@ -6113,8 +6131,14 @@ class _Estimator:
         call's keyword arrays, `_keyword_array_block`'s (n, keys, arrays, ranks, shapes, dtypes, keep), or None."""
         family = self.__dict__["_family"]
         na, akeys, aaddr, aranks, ashapes, adtypes = (0, None, None, None, None, None) if block is None else block[:6]
+        xw = x.dtype
+        if (slot.op == OP_TRANSFORM or slot.op == OP_TRANSFORM + 1) and xw == DTYPE_F32 and not x.copied \
+                and _writable(x.keep):
+            # audit doors-data F (capi/mojolearn_core.h MOJOLEARN_ARRAY_INOUT on x_dtype): the caller's own float32 X,
+            # by pointer and writable, is marked so; the core alone decides whether to write it (copy=False)
+            xw |= ARRAY_INOUT
         if named is None and block is None:
-            rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
+            rc = _member_call(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                               ya.dtype, wa.addr, wa.rows, wa.dtype, dst, rows, cols, code,
                               slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, value)
             if rc and rc != NOTICED:
@@ -6132,7 +6156,7 @@ class _Estimator:
             n_dst, dsts, ranks, shapes, dtypes = (1, ctypes.addressof(dst_arr), (c_int64 * 1)(1 if vector else 2),
                                                   ctypes.addressof(shape_arr), (c_int64 * 1)(code))
             keep2 = (shape, dst_arr, shape_arr)
-        rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows, ya.cols,
+        rc = _member_call_named(family, h, slot.op, x.addr, x.rows, x.cols, xw, ya.addr, ya.rows, ya.cols,
                                 ya.dtype, wa.addr, wa.rows, wa.dtype, n, keys, kinds, numbers, integers, texts, tuples,
                                 handles, na, akeys, aaddr, aranks, ashapes, adtypes, n_dst, dsts, ranks, shapes, dtypes,
                                 slot.flags | (x.steps << X_STEPS_SHIFT) | CALL_NOTICES, value, byref(result))

@@ -86,7 +86,9 @@ CALL_INPUTS = ("X", "y", "sample_weight")
 INPUT_NAMES = CALL_INPUTS + tuple(sorted(plan.KEYWORD_INPUTS))
 # the methods offered as Python's own protocol (the manifest's "protocol": lane W1C-GEN RESULT 3 (5); W2-GEN: "call")
 PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "call": "__call__",
-             "contains": "__contains__"}  # (genfix 2026-12-07: `key in obj`, gen_member_schema.py PROTOCOLS)
+             "contains": "__contains__",  # (genfix 2026-12-07: `key in obj`, gen_member_schema.py PROTOCOLS)
+             # audit doors-data D: `obj[key] = value` (WaveletPacket's node edit), a method of its two positional keywords
+             "setitem": "__setitem__"}
 # lane wiring-core: a function output's manifest-only Python forms (tools/ops/gen_function_schema.py OUTPUT_KEYS), read
 # by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
 FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "python_fields", "none_when_result",

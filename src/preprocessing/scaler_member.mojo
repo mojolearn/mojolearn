@@ -365,7 +365,7 @@ def _fit_slot(slot: _Slot, call: _Call, calls: ScalerTableCalls, store_id: Int, 
         scaler_check_stats(sp, sp + d, sp + 2 * d, d)
         slot[].stats = stats^
         slot[].seen = List[Float32]()
-        slot[].scalars = [Float64(d), Float64(SCALER_SEEN_INT), Float64(n)]
+        slot[].scalars = [Float64(d), Float64(SCALER_SEEN_INT), Float64(n), slot[].words[1], slot[].words[2]]
     else:
         # The door's `_keep_extrema` on a finite X: the c2_mm_keep program.
         slot[].stats = scaler_minmax_keep_extrema(calls, _F32P(unsafe_from_address=Int(stats.unsafe_ptr())), 0, d)
@@ -404,7 +404,9 @@ def _fit_rows(slot: _Slot, call: _Call, calls: ScalerTableCalls, mut held: SeqRo
             # moved out of the result (AGENTS.md part 6).
             slot[].stats = fit.stats.copy()
             slot[].seen = fit.seen.copy()
-            slot[].scalars = [Float64(d), Float64(fit.seen_kind), fit.seen_scalar]
+            # lane doors-data P9 (b): words [3] / [4] the fit's with_mean / with_std, carried with the stats (a later
+            # partial_fit after set_params changed them is refused, `_standard_partial_fit`)
+            slot[].scalars = [Float64(d), Float64(fit.seen_kind), fit.seen_scalar, slot[].words[1], slot[].words[2]]
             if fit.seen_kind == SCALER_SEEN_INT_ROW:
                 # The int64 row the door published (`scaler_standard_publish`: the Float32 words narrowed).
                 _standard_counts(slot, d)
@@ -469,7 +471,7 @@ def _fit_transform_once(slot: _Slot, call: _Call, calls: ScalerTableCalls, x: In
             return False
         slot[].stats = stats^
         slot[].seen = List[Float32]()
-        slot[].scalars = [Float64(d), Float64(SCALER_SEEN_INT), Float64(n)]
+        slot[].scalars = [Float64(d), Float64(SCALER_SEEN_INT), Float64(n), slot[].words[1], slot[].words[2]]
         slot[].features = d
         slot[].fitted = True
         if got < 0:
@@ -576,6 +578,11 @@ def _standard_partial_fit(slot: _Slot, call: _Call, calls: ScalerTableCalls, d: 
     valid; var / scale only with with_std, as the door published them); the merged counts replace the seen words."""
     var with_mean = slot[].words[1] != 0.0
     var with_std = slot[].words[2] != 0.0
+    # lane doors-data P9 (b) (the deleted door scaler_standard_public_door.mojo:388): the merge reads the rows the first
+    # batch's flags computed (a with_std=False fit kept no var_); a set_params that changed with_mean / with_std since
+    # is refused in the door's words. Two compares per partial_fit
+    if len(slot[].scalars) >= 5 and (slot[].scalars[3] != slot[].words[1] or slot[].scalars[4] != slot[].words[2]):
+        raise Error("ValueError: StandardScaler partial_fit: with_mean / with_std changed since the first batch")
     var weight = 0
     if call[].weights.rows > 0:
         _dense(call[].weights, "sample_weight", "StandardScaler")
@@ -816,8 +823,13 @@ def _import(slot: _Slot, call: _Call) raises:
         raise Error("member ABI: a " + estimator + " member has no fitted block " + String(block))
     if (call[].flags & MEMBER_IMPORT_DONE) == 0:
         return
-    if len(slot[].scalars) != (3 if standard else 2):
+    if not (len(slot[].scalars) == (3 if standard else 2) or (standard and len(slot[].scalars) == 5)):
+        # (lane doors-data P9 (b): a StandardScaler's scalars carry its fit's with_mean / with_std as words 3 and 4;
+        # three words, a state saved before them: the flags are the state's own)
         raise Error("member ABI: a fitted " + estimator + " state needs its scalars block")
+    if standard and len(slot[].scalars) == 3:
+        slot[].scalars.append(slot[].words[1])
+        slot[].scalars.append(slot[].words[2])
     var d = Int(slot[].scalars[0])
     if d < 1 or len(slot[].stats) != (3 if standard else 5) * d or (standard and len(slot[].seen) != 0
             and len(slot[].seen) != d) or (standard and len(slot[].counts) != 0 and len(slot[].counts) != d):

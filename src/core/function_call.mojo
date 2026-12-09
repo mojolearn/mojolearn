@@ -158,10 +158,15 @@ comptime FUNCTION_DTYPE_C64 = 2048
 comptime FUNCTION_DTYPE_C128 = 4096
 comptime FUNCTION_DTYPE_F16 = 8192
 #: lane wiring-rows (parity-main G08 W8): int16 / uint16 / uint64 (MOJOLEARN_DTYPE_I16 17, _U16 18, _U64 19), CAST
-#: SOURCES only (an array's `cast_from`: origin/main's `_typed_kind` took them and cast once); never taken as given
+#: SOURCES (an array's `cast_from`: origin/main's `_typed_kind` took them and cast once); taken as given only by an
+#: array whose "dtypes" lists them (lane doors-data D5: the fingerprint functions' packed words, read as their bytes)
 comptime FUNCTION_DTYPE_I16 = 16384
 comptime FUNCTION_DTYPE_U16 = 32768
 comptime FUNCTION_DTYPE_U64 = 65536
+#: audit doors-data I (P6): bool (MOJOLEARN_DTYPE_BOOL 16, one byte 0 / 1) taken AS GIVEN by an array whose "dtypes"
+#: lists it (resample's frame columns: a bool column comes back bool); 1 << 17, past the three above
+comptime FUNCTION_DTYPE_BOOL = 131072
+comptime _FUNCTION_DTYPE_BOOL_CODE = 16
 comptime _FUNCTION_DTYPE_F16_CODE = 6
 comptime _FUNCTION_DTYPE_I16_CODE = 17
 comptime _FUNCTION_DTYPE_U16_CODE = 18
@@ -196,6 +201,8 @@ def _mask_of(code: Int) -> Int:
         return FUNCTION_DTYPE_U16
     if code == _FUNCTION_DTYPE_U64_CODE:
         return FUNCTION_DTYPE_U64
+    if code == _FUNCTION_DTYPE_BOOL_CODE:
+        return FUNCTION_DTYPE_BOOL  # (audit doors-data I)
     if code < 0 or code > 12 or code == 8:
         return 0
     return 1 << code
@@ -246,6 +253,8 @@ def _dtype_name(code: Int) -> String:
         return String("uint16")
     if code == _FUNCTION_DTYPE_U64_CODE:
         return String("uint64")
+    if code == _FUNCTION_DTYPE_BOOL_CODE:
+        return String("bool")
     return "dtype code " + String(code)
 #: ABI 9's array words carry a RANK and a SHAPE (lane RECONCILE; decided for fftn / image volumes and the neural
 #: surface, docs/plans/C_LIBRARY_NN_SURFACE.md 6.2 D2): an array's or an output's rank is 0 .. FUNCTION_RANK_MAX.
@@ -260,6 +269,10 @@ comptime FUNCTION_RANK_ANY = 13
 #: "[a,b] or [a,b,c]" (audit-p3-f6a N5, which wrote 13: renumbered by the ONE table): a rank-2 view binds a, b and the
 #: axis c to 1, a rank-3 view binds the three extents
 comptime FUNCTION_RANK_2_OR_3 = 14
+#: "[n,...]" (audit doors-data I, P6: ResampleRows of any rank): rank 1 .. FUNCTION_RANK_MAX, its first axis binding n
+#: (the rows every item shares) and its later axes binding nothing: the item is its row-major flat view, rows =
+#: extent 0 and cols = the product of the rest (FunctionView), and a per-item output keeps the item's rank
+comptime FUNCTION_RANK_LEAD = 15
 #: The words `function_sizes` answers per visible output: its rank, its dtype, then FUNCTION_RANK_MAX extents.
 comptime FUNCTION_SIZE_WORDS = 2 + FUNCTION_RANK_MAX
 #: Or-ed into an array's or a dst's dtype word: the matrix is column-major (capi MOJOLEARN_LAYOUT_COLUMN_MAJOR).
@@ -759,11 +772,11 @@ def _check_rank(what: String, rank: Int, axes: List[Int], symbols: Int) raises:
     FUNCTION_RANK_MAX (or FUNCTION_RANK_1_OR_2), exactly rank - 2 axes for rank > 2, each a symbol of the layout. A
     generator defect, refused in words at the plan. Once per plan."""
     if ((rank < 0 or rank > FUNCTION_RANK_MAX) and rank != FUNCTION_RANK_1_OR_2 and rank != FUNCTION_RANK_ANY
-            and rank != FUNCTION_RANK_2_OR_3):
+            and rank != FUNCTION_RANK_2_OR_3 and rank != FUNCTION_RANK_LEAD):
         raise Error(what + " the rank " + String(rank) + " (0 .. " + String(FUNCTION_RANK_MAX) + ")")
-    # "[a,b] or [a,b,c]" names its third symbol as its one axis past the second (audit-p3-f6a N5)
+    # "[a,b] or [a,b,c]" names its third symbol as its one axis past the second (audit-p3-f6a N5); "[n,...]" none
     var wanted = 1 if rank == FUNCTION_RANK_2_OR_3 else (
-        rank - 2 if rank > 2 and rank != FUNCTION_RANK_1_OR_2 and rank != FUNCTION_RANK_ANY else 0)
+        rank - 2 if rank > 2 and rank <= FUNCTION_RANK_MAX else 0)
     if len(axes) != wanted:
         raise Error(what + " " + String(len(axes)) + " axes past the second for rank " + String(rank))
     for k in range(len(axes)):  # small-loop(the axes past the second: at most 6)
@@ -832,7 +845,7 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
         if (o.dim0 >= len(layout.dims) or o.dim1 >= len(layout.dims) or o.bound_dim >= len(layout.dims)
                 or o.bound_mul_dim >= len(layout.dims) or o.bound_dim2 >= len(layout.dims)):
             raise Error(what + "names a shape symbol of output " + o.name + " it does not have")
-        if o.rank == FUNCTION_RANK_1_OR_2 or o.rank == FUNCTION_RANK_2_OR_3 or (
+        if o.rank == FUNCTION_RANK_1_OR_2 or o.rank == FUNCTION_RANK_2_OR_3 or o.rank == FUNCTION_RANK_LEAD or (
                 o.kind == FUNCTION_OUTPUT_SCALAR and o.rank != 0):
             raise Error(what + "gives output " + o.name + " the rank " + String(o.rank))
         _check_rank(what + "gives output " + o.name, o.rank, o.axes, len(layout.dims))
@@ -1130,7 +1143,13 @@ def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List
                 raise Error("ValueError: mojolearn core C API: " + lay.name + "(): " + spec.name + " has a negative "
                     + "shape")
             if not spec.any_rank and spec.rank != FUNCTION_RANK_ANY:
-                var wrong = (v.rank != 1 and v.rank != 2) if spec.rank == FUNCTION_RANK_1_OR_2 else v.rank != spec.rank
+                var wrong: Bool
+                if spec.rank == FUNCTION_RANK_1_OR_2:
+                    wrong = v.rank != 1 and v.rank != 2
+                elif spec.rank == FUNCTION_RANK_LEAD:
+                    wrong = v.rank < 1  # "[n,...]" (audit doors-data I): any rank from 1, its rows bind n
+                else:
+                    wrong = v.rank != spec.rank
                 if wrong:
                     var text = spec.shape_text.copy() if spec.shape_text.byte_length() > 0 else String(_RANK_TEXT)
                     raise Error(_fill(text, lay.name, spec.name).replace("{expected}", String(spec.rank))
@@ -1223,6 +1242,8 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
             wrong = rank != 1 and rank != 2
         elif spec.rank == FUNCTION_RANK_2_OR_3:
             wrong = rank != 2 and rank != 3
+        elif spec.rank == FUNCTION_RANK_LEAD:
+            wrong = rank < 1  # "[n,...]" (audit doors-data I)
         else:
             wrong = rank != spec.rank
         if wrong or (not free_rank and v.rows < spec.min_rows):
@@ -1237,6 +1258,9 @@ def function_bind_dims(plan: FunctionPlan, view_of: List[Int], arrays: List[Func
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim1, v.extent(1))
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.axes[0], v.extent(2) if rank == 3 else 1)
+            continue
+        if spec.rank == FUNCTION_RANK_LEAD:
+            _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)  # "[n,...]": its first axis only
             continue
         if rank >= 1:
             _bind(dims, bound_by, plan, view_of, arrays, i, spec.dim0, v.rows)
@@ -1926,23 +1950,37 @@ def _strided_views(plan: FunctionPlan, array_keys: List[String], arrays: List[Fu
             continue
         var key = array_keys[i] if i < len(array_keys) else String("")
         var ndims = 511  # any rank 0 .. 8 (an array no spec names: its own checks refuse it)
+        var accept = _STRIDED_ACCEPT
         for s in range(len(plan.layout.arrays)):  # small-loop(the function's array specs)
             ref spec = plan.layout.arrays[s]
             if spec.name != key:
                 continue
+            # lane doors-data D5 / P10: an array whose spec takes int16 / uint16 / uint64 AS GIVEN (the fingerprint
+            # functions' words: their bits, never a value) is taken by pointer, not converted to int64 (where a uint64
+            # word above 2^63 is refused, never wrapped). Three bit tests per described array
+            if (spec.dtypes & FUNCTION_DTYPE_I16) != 0:
+                accept |= 1 << _FUNCTION_DTYPE_I16_CODE
+            if (spec.dtypes & FUNCTION_DTYPE_U16) != 0:
+                accept |= 1 << _FUNCTION_DTYPE_U16_CODE
+            if (spec.dtypes & FUNCTION_DTYPE_U64) != 0:
+                accept |= 1 << _FUNCTION_DTYPE_U64_CODE
+            if (spec.dtypes & FUNCTION_DTYPE_BOOL) != 0:
+                accept |= 1 << _FUNCTION_DTYPE_BOOL_CODE  # audit doors-data I: a bool column kept bool
             if spec.any_rank or spec.rank == FUNCTION_RANK_ANY:
                 ndims = 511
             elif spec.rank == FUNCTION_RANK_1_OR_2:
                 ndims = ADMIT_RANK_1_OR_2
             elif spec.rank == FUNCTION_RANK_2_OR_3:
                 ndims = 12
+            elif spec.rank == FUNCTION_RANK_LEAD:
+                ndims = 510  # "[n,...]": ranks 1 .. 8 (audit doors-data I)
             elif spec.rank >= 0 and spec.rank <= FUNCTION_RANK_MAX:
                 ndims = 1 << spec.rank
             break
         var desc = arrays[i].data
         var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)
         var one = List[UInt64]()
-        var a = admission_array(desc, _STRIDED_ACCEPT, ndims, key, True, False, one)
+        var a = admission_array(desc, accept, ndims, key, True, False, one)
         held.append(one^)
         var view: FunctionView
         if a.rank <= 2:
@@ -2569,7 +2607,15 @@ def _per_item_fields(plan: FunctionPlan, which: Int, item_views: List[Int], arra
             name = o.name + "." + String(array_keys[item_views[j]][byte=spec.name.byte_length() + 1:])
         var moved = List[UInt8]()
         swap(moved, item_buffers[buffer_at[j]])
-        if v.rank >= 2:
+        if v.rank > 2 and spec.rank == FUNCTION_RANK_LEAD:
+            # audit doors-data I ("[n,...]" items, P6's ResampleRows of any rank): the field keeps the item's rank, its
+            # first axis the drawn rows and every later extent the item's (its row-major flat view: cols the product)
+            var field = ResultArray(name^, dtype, v.rank, rows, v.cols, moved^)
+            field.shape.append(rows)
+            for axis in range(1, v.rank):  # small-loop(the item's axes: at most 8)
+                field.shape.append(v.extent(axis))
+            kept.append(field^)
+        elif v.rank == 2:
             kept.append(ResultArray(name^, dtype, 2, rows, v.cols, moved^))
         else:
             kept.append(ResultArray(name^, dtype, 1, rows, 0, moved^))

@@ -33,6 +33,7 @@ step. The y-matrix bit costs one AND per fit.
 from core.member_abi import (
     MemberPlan, MemberMatrix, MEMBER_OP_PREDICT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PARTIAL_FIT, MEMBER_F32,
     MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_CAN_CLASSIFIER, MEMBER_LABEL_TRANSFORMER,
+    member_keeps_label_dtype,
 )
 from core.member_labels import MEMBER_CLASSES_GIVEN, MEMBER_CLASSES_LABELS
 from core.member_schema_state import MemberSchemaRecord
@@ -139,7 +140,18 @@ def member_present_label_dtype(y_dtype: Int, fallback: Int) -> Int:
     var d = y_dtype & 255
     if d == MEMBER_F32 or d == MEMBER_F64 or d == MEMBER_I32 or d == MEMBER_I64 or d == SCHEMA_DTYPE_TEXT:
         return d
+    # lane doors-data (D1; the deleted door gp_labels_native_door.mojo:246 and scikit-learn's np.unique): labels of
+    # bool, int8 / int16, uint8 / 16 / 32 / 64 or float16 keep that dtype in classes_ and predict (the fit's y was
+    # converted once at admission to int64 / float64 for the encoder; capi `_StridedHeld.y_source` keeps its own)
+    if member_present_keeps_label_dtype(d):
+        return d
     return fallback
+
+
+def member_present_keeps_label_dtype(d: Int) -> Bool:
+    """A label dtype beyond the four core reals that classes_ and predict answer in (lane doors-data D1): bool, int8,
+    int16, uint8, uint16, uint32, uint64, float16 (core/member_abi.mojo `member_keeps_label_dtype`, the one list)."""
+    return member_keeps_label_dtype(d)
 
 
 def member_present_rank(shape_form: Int, rows: Int, cols: Int, steps: Int, y_matrix: Bool) -> List[Int]:

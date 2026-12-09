@@ -30,7 +30,8 @@ THE C FORMS (core/schema/forecast_x.json, the AutoARIMA entry in RESULT "WIRING 
   NotFittedError first; then steps >= 1; then "call fit() first" (a search after a fit drops the fitted models, as
   the door's search commits `_fitted` = [None, ...]).
 
-FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 d_, 2 order_, 3 ic_, 4 models):
+FITTED BLOCKS (EXPORT by name; BY_INDEX 0 SCALARS, 1 d_, 2 order_, 3 ic_, 4 models, 5 the models' series, 6 the fitted
+models: lane doors-data P8, the SAVE walk, which IMPORT reads back in that order: `_import`, no fit runs on a load):
   MEMBER_BLOCK_SCALARS float64 x 7: [kind 7, series, observations, models, searched (0 / 1), fitted (0 / 1), the
                        search's maxiter]
   FAMILY+1 d_       int64 series x 1        FAMILY+3 ic_     float64 series x 1
@@ -66,6 +67,10 @@ from tsa.auto_arima_search import (
     autoarima_arima_member, autoarima_default_options, autoarima_options, autoarima_search_run, autoarima_fit_run,
     autoarima_predict_run, autoarima_free_models,
 )
+# lane doors-data P8: the LOAD rebuilds the groups and the chosen models' ARIMA states
+from tsa.auto_arima_search import AutoArimaGroup, AutoArimaBlock, _arima_new
+from core.device_route import DeviceRoute
+from core.member_abi import MemberRef, MEMBER_IMPORT_DONE, MEMBER_CAN_IMPORT
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -84,6 +89,15 @@ comptime _BLOCK_MODELS = MEMBER_BLOCK_FAMILY + 4
 comptime _BLOCK_MODEL_WORDS = MEMBER_BLOCK_FAMILY + 5
 comptime _ARIMA_BLOCK_SERIES = MEMBER_BLOCK_FAMILY       # tsa/forecast_member.mojo _BLOCK_SERIES
 comptime _ARIMA_BLOCK_PARAMS = MEMBER_BLOCK_FAMILY + 2   # tsa/forecast_member.mojo _BLOCK_PARAMS
+comptime _ARIMA_BLOCK_WORDS = MEMBER_BLOCK_FAMILY + 15   # tsa/forecast_member.mojo _BLOCK_WORDS (its NEW words)
+comptime _ARIMA_SCALAR_WORDS = 5                         # tsa/forecast_member.mojo _SCALAR_WORDS
+# lane doors-data P8 (SAVE / LOAD, the walk core/member_meta_archive.mojo runs: EXPORT by index, IMPORT in that order,
+# the last with MEMBER_IMPORT_DONE): by index 5 the chosen models' series (int64 1 x m: per model its count, then its
+# series' rows), by index 6 the fitted models (float64 1 x m: per model its NEW word count, its NEW words, the ARIMA
+# scalars (5), its series (rows x observations) and params_ (rows x N) words; 1 x 0 before a fit)
+comptime _BLOCK_GROUPS = MEMBER_BLOCK_FAMILY + 6
+comptime _BLOCK_FITTED = MEMBER_BLOCK_FAMILY + 7
+comptime _BLOCKS_BY_INDEX = 7
 # the search's option words (module note THE C FORMS)
 comptime _OPT_IC = 0
 comptime _OPT_MAXITER = 1
@@ -116,6 +130,10 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
     # rt4r2-walk: the _BLOCK_MODEL_WORDS export's words (filled at its export)
     var model_words: List[Float32]
+    # lane doors-data P8: the SAVE walk's _BLOCK_GROUPS / _BLOCK_FITTED words (made at their export), and the same two
+    # blocks as a LOAD imported them (read at MEMBER_IMPORT_DONE)
+    var io_groups: List[Int64]
+    var io_fitted: List[Float64]
 
     def __init__(out self):
         self.generation = 0
@@ -129,6 +147,8 @@ struct AutoArimaSlot(Copyable, Movable, Defaultable):
         self.models = List[Int64]()
         self.scalars = List[Float64]()
         self.model_words = List[Float32]()
+        self.io_groups = List[Int64]()
+        self.io_fitted = List[Float64]()
 
 
 struct AutoArimaStore(Defaultable, Movable):
@@ -146,8 +166,8 @@ struct AutoArimaStore(Defaultable, Movable):
 
 
 # V1 (lane P3-N-AUTOARIMA): the first layout (THE RULE, core/shared_slot.mojo: a layout change bumps the name and
-# version). V2 (rt4r2-walk): model_words.
-comptime _STORE = SharedSlot[AutoArimaStore, "MojolearnAutoArimaMemberStoreV2", 2]
+# version). V2 (rt4r2-walk): model_words. V3 (lane doors-data P8): io_groups, io_fitted.
+comptime _STORE = SharedSlot[AutoArimaStore, "MojolearnAutoArimaMemberStoreV3", 3]
 
 comptime _SlotP = MutPointer[AutoArimaSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
@@ -491,6 +511,230 @@ def _model_words(slot: _SlotP, call: _CallP) raises:
     slot[].model_words = words^
 
 
+def _groups_words(slot: _SlotP):
+    """lane doors-data P8: _BLOCK_GROUPS's words: per chosen model its series count, then its series' rows. Once per
+    save."""
+    var words = List[Int64]()
+    for g in range(len(slot[].search.groups)):  # driver-loop: over the chosen models (model structure)
+        ref ids = slot[].search.groups[g].ids
+        words.append(Int64(len(ids)))
+        for i in range(len(ids)):  # small-loop(one model's series rows)
+            words.append(Int64(ids[i]))
+    slot[].io_groups = words^
+
+
+def _append_view(view: MemberMatrix, mut words: List[Float64]) raises:
+    """The elements of one exported ARIMA block (float32 or float64, row by row with its stride) as float64 words
+    (float32 exact in float64)."""
+    if view.rows * view.cols <= 0 or view.data == 0:
+        return
+    if view.dtype == MEMBER_F64:
+        var first = view.data + view.offset * view.stride * 8
+        for i in range(view.rows):  # small-loop(one block's rows, once per save)
+            var row = _F64P(unsafe_from_address=first + i * view.stride * 8)
+            for j in range(view.cols):  # small-loop(one row's words)
+                words.append(row[j])
+        return
+    if view.dtype != MEMBER_F32:
+        raise Error("RuntimeError: mojolearn core: an AutoARIMA model block of dtype " + String(view.dtype))
+    var first = view.data + view.offset * view.stride * 4
+    for i in range(view.rows):  # small-loop(one block's rows, once per save)
+        var row = _F32P(unsafe_from_address=first + i * view.stride * 4)
+        for j in range(view.cols):  # small-loop(one row's words)
+            words.append(Float64(row[j]))
+
+
+def _fitted_words(slot: _SlotP, call: _CallP) raises:
+    """lane doors-data P8: _BLOCK_FITTED's words (module note at its constant): every chosen model's NEW words, ARIMA
+    scalars, series and params_ (what its predict reads), models in group order; empty before a fit. Once per save
+    (a driver loop over the models, each three exports)."""
+    var words = List[Float64]()
+    if slot[].fitted and len(slot[].handles) == len(slot[].search.groups):
+        var arima = autoarima_arima_member()
+        for g in range(len(slot[].handles)):  # driver-loop: over the chosen models (each its exports)
+            var new_words = MemberCall(call[].route, slot[].handles[g])
+            new_words.block = _ARIMA_BLOCK_WORDS
+            _ = member_call(arima, MEMBER_OP_EXPORT, new_words)
+            words.append(Float64(new_words.dst.rows * new_words.dst.cols))
+            _append_view(new_words.dst, words)
+            var scalars = MemberCall(call[].route, slot[].handles[g])
+            scalars.block = MEMBER_BLOCK_SCALARS
+            _ = member_call(arima, MEMBER_OP_EXPORT, scalars)
+            if scalars.dst.rows * scalars.dst.cols != _ARIMA_SCALAR_WORDS:
+                raise Error("RuntimeError: mojolearn core: an AutoARIMA model's scalars are not five words")
+            _append_view(scalars.dst, words)
+            var series = MemberCall(call[].route, slot[].handles[g])
+            series.block = _ARIMA_BLOCK_SERIES
+            _ = member_call(arima, MEMBER_OP_EXPORT, series)
+            _append_view(series.dst, words)
+            var params = MemberCall(call[].route, slot[].handles[g])
+            params.block = _ARIMA_BLOCK_PARAMS
+            _ = member_call(arima, MEMBER_OP_EXPORT, params)
+            _append_view(params.dst, words)
+    slot[].io_fitted = words^
+
+
+def _import_copy(call: _CallP, dtype: Int, what: String) raises -> Int:
+    """The element count of an imported block of `dtype` (dense host), refused in words otherwise."""
+    ref x = call[].x
+    var n = x.rows * x.cols
+    if n > 0 and (x.home != MEMBER_HOME_HOST or x.dtype != dtype or x.data == 0 or (x.rows > 1 and x.stride != x.cols)
+                  or x.offset != 0):
+        raise Error("member ABI: the AutoARIMA " + what + " block is a dense host view of its saved dtype")
+    return n if n > 0 else 0
+
+
+def _import(slot: _SlotP, call: _CallP) raises:
+    """lane doors-data P8 (the LOAD; was refused: "owed: lane S1"): one saved block in, by its name (`_export`'s by-index
+    order); MEMBER_IMPORT_DONE rebuilds the search and, when the saved state was fitted, every chosen model's ARIMA state
+    from its saved words (NEW, then its scalars, series and params_ imported: no fit runs, the same bits). The state's
+    previous models are freed first. Once per block of a load."""
+    var block = call[].block
+    var x = call[].x
+    if block == MEMBER_BLOCK_SCALARS:
+        var n = _import_copy(call, MEMBER_F64, "scalars")
+        if n != _SCALAR_WORDS:
+            raise Error("member ABI: the AutoARIMA scalars block is " + String(_SCALAR_WORDS) + " float64 words")
+        var w = _F64P(unsafe_from_address=x.data)
+        slot[].scalars = List[Float64](length=_SCALAR_WORDS, fill=0.0)
+        for k in range(_SCALAR_WORDS):  # small-loop(seven words)
+            slot[].scalars[k] = w[k]
+    elif block == _BLOCK_D or block == _BLOCK_ORDER or block == _BLOCK_MODELS:
+        var n = _import_copy(call, MEMBER_I64, "d_ / order_ / models")
+        var values = List[Int64](length=n, fill=Int64(0))
+        for k in range(n):  # small-loop(one saved block's words, once per load)
+            values[k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)[k]
+        if block == _BLOCK_D:
+            slot[].search.d = values^
+        elif block == _BLOCK_ORDER:
+            slot[].search.order = values^
+        else:
+            slot[].models = values^
+    elif block == _BLOCK_IC:
+        var n = _import_copy(call, MEMBER_F64, "ic_")
+        var values = List[Float64](length=n, fill=0.0)
+        for k in range(n):  # small-loop(one saved block's words, once per load)
+            values[k] = _F64P(unsafe_from_address=x.data)[k]
+        slot[].search.ic = values^
+    elif block == _BLOCK_GROUPS:
+        var n = _import_copy(call, MEMBER_I64, "models' series")
+        slot[].io_groups = List[Int64](length=n, fill=Int64(0))
+        for k in range(n):  # small-loop(one saved block's words, once per load)
+            slot[].io_groups[k] = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=x.data)[k]
+    elif block == _BLOCK_FITTED:
+        var n = _import_copy(call, MEMBER_F64, "fitted models")
+        slot[].io_fitted = List[Float64](length=n, fill=0.0)
+        for k in range(n):  # small-loop(one saved block's words, once per load)
+            slot[].io_fitted[k] = _F64P(unsafe_from_address=x.data)[k]
+    elif not (block == 0 and (call[].flags & MEMBER_IMPORT_DONE) != 0):
+        raise Error("member ABI: an AutoARIMA member has no block " + String(block) + " to import")
+    if (call[].flags & MEMBER_IMPORT_DONE) == 0:
+        return
+    _import_done(slot, call)
+
+
+def _import_done(slot: _SlotP, call: _CallP) raises:
+    """MEMBER_IMPORT_DONE (`_import`): the search's groups from the models and their series, then the fitted models."""
+    if len(slot[].scalars) != _SCALAR_WORDS:
+        raise Error("member ABI: a saved AutoARIMA state needs its scalars block")
+    var batch = Int(slot[].scalars[1])
+    var groups = Int(slot[].scalars[3])
+    if len(slot[].models) != groups * AUTOARIMA_ORDER_WIDTH or len(slot[].search.d) != batch or len(
+            slot[].search.order) != batch * AUTOARIMA_ORDER_WIDTH or len(slot[].search.ic) != batch:
+        raise Error("member ABI: the saved AutoARIMA blocks disagree with its scalars")
+    slot[].search.batch = batch
+    slot[].search.n_obs = Int(slot[].scalars[2])
+    slot[].search.maxiter = Int(slot[].scalars[6])
+    slot[].search.blocks = List[AutoArimaBlock]()  # a refit after a load fits afresh (no search block to adopt)
+    var built = List[AutoArimaGroup]()
+    var at = 0
+    for g in range(groups):  # driver-loop: over the chosen models (model structure)
+        var group = AutoArimaGroup()
+        for c in range(AUTOARIMA_ORDER_WIDTH):  # small-loop(the eight columns of one order)
+            group.order.append(Int(slot[].models[g * AUTOARIMA_ORDER_WIDTH + c]))
+        if at >= len(slot[].io_groups):
+            raise Error("member ABI: the saved AutoARIMA models' series are shorter than its models")
+        var count = Int(slot[].io_groups[at])
+        at += 1
+        if count < 0 or at + count > len(slot[].io_groups):
+            raise Error("member ABI: the saved AutoARIMA models' series are malformed")
+        for i in range(count):  # small-loop(one model's series rows)
+            group.ids.append(Int(slot[].io_groups[at + i]))
+        at += count
+        built.append(group^)
+    slot[].search.groups = built^
+    slot[].searched = True
+    # the fitted models, made from their saved words (no fit)
+    var arima = autoarima_arima_member()
+    autoarima_free_models(call[].route, arima, slot[].handles)
+    slot[].handles = List[Int]()
+    slot[].fitted = False
+    var fitted = slot[].scalars[5] != 0.0 and len(slot[].io_fitted) > 0
+    if fitted:
+        var handles = List[Int]()
+        var w = slot[].io_fitted.copy()
+        var pos = 0
+        try:
+            for g in range(groups):  # driver-loop: over the chosen models (each made and imported)
+                if pos >= len(w):
+                    raise Error("member ABI: the saved AutoARIMA fitted models are shorter than its models")
+                var nwords = Int(w[pos])
+                pos += 1
+                if nwords < 0 or pos + nwords + _ARIMA_SCALAR_WORDS > len(w):
+                    raise Error("member ABI: the saved AutoARIMA fitted models are malformed")
+                var new_words = List[Float64](capacity=nwords)
+                for k in range(nwords):  # small-loop(one model's NEW words)
+                    new_words.append(w[pos + k])
+                pos += nwords
+                var handle = _arima_new(call[].route, arima, new_words)
+                handles.append(handle)
+                var scalars = List[Float64](capacity=_ARIMA_SCALAR_WORDS)
+                for k in range(_ARIMA_SCALAR_WORDS):  # small-loop(the five ARIMA scalars)
+                    scalars.append(w[pos + k])
+                pos += _ARIMA_SCALAR_WORDS
+                var rows = Int(scalars[1])
+                var obs = Int(scalars[2])
+                var big_n = Int(scalars[4])
+                if rows < 0 or obs < 0 or big_n < 0 or pos + rows * obs + rows * big_n > len(w):
+                    raise Error("member ABI: the saved AutoARIMA fitted models are malformed")
+                var series = List[Float32](capacity=rows * obs)
+                for k in range(rows * obs):  # small-loop(one model's series words, once per load)
+                    series.append(Float32(w[pos + k]))
+                pos += rows * obs
+                var params = List[Float32](capacity=rows * big_n)
+                for k in range(rows * big_n):  # small-loop(one model's params_ words, once per load)
+                    params.append(Float32(w[pos + k]))
+                pos += rows * big_n
+                _arima_import(call[].route, arima, handle, MemberMatrix(Int(scalars.unsafe_ptr()), 1,
+                              _ARIMA_SCALAR_WORDS, MEMBER_F64), MEMBER_BLOCK_SCALARS, False)
+                _arima_import(call[].route, arima, handle, MemberMatrix(Int(series.unsafe_ptr()), rows, obs,
+                              MEMBER_F32), _ARIMA_BLOCK_SERIES, False)
+                _arima_import(call[].route, arima, handle, MemberMatrix(Int(params.unsafe_ptr()), rows, big_n,
+                              MEMBER_F32), _ARIMA_BLOCK_PARAMS, True)
+                _ = len(scalars)  # read by the imports through their addresses
+                _ = len(series)
+                _ = len(params)
+        except error:
+            autoarima_free_models(call[].route, arima, handles)
+            raise error^
+        slot[].handles = handles^
+        slot[].fitted = True
+        slot[].ever_fitted = True
+    slot[].io_groups = List[Int64]()
+    slot[].io_fitted = List[Float64]()
+
+
+def _arima_import(route: DeviceRoute, arima: MemberRef, handle: Int, view: MemberMatrix, block: Int,
+                  done: Bool) raises:
+    """One block into a chosen model's ARIMA state (tsa/forecast_member.mojo `_import`: copied), the last with
+    MEMBER_IMPORT_DONE."""
+    var call = MemberCall(route, handle)
+    call.block = block
+    call.x = view
+    call.flags = MEMBER_IMPORT_DONE if done else 0
+    _ = member_call(arima, MEMBER_OP_IMPORT, call)
+
+
 def _export(slot: _SlotP, call: _CallP) raises:
     """A view of one block, valid until this state's next search or free (module note FITTED BLOCKS). The state never
     borrows a caller's buffer (the model states own their series), so MEMBER_EXPORT_OWN has nothing to copy."""
@@ -498,9 +742,28 @@ def _export(slot: _SlotP, call: _CallP) raises:
         return
     var block = call[].block
     if (call[].flags & MEMBER_BLOCK_BY_INDEX) != 0:
-        if block < 0 or block > 4:
-            raise Error("member ABI: an AutoARIMA member has five blocks by index (scalars, d_, order_, ic_, models)")
-        block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block
+        if block < 0 or block >= _BLOCKS_BY_INDEX:
+            raise Error("member ABI: an AutoARIMA member has seven blocks by index (scalars, d_, order_, ic_, models, "
+                + "the models' series, the fitted models)")
+        if block == 5:
+            block = _BLOCK_GROUPS
+        elif block == 6:
+            block = _BLOCK_FITTED
+        else:
+            block = MEMBER_BLOCK_SCALARS if block == 0 else MEMBER_BLOCK_FAMILY + block
+    if block == _BLOCK_GROUPS or block == _BLOCK_FITTED:
+        # lane doors-data P8: the SAVE walk's two blocks (refused before a search, as the scalars are)
+        if not slot[].searched:
+            raise Error("NotFittedError: this AutoARIMA member is not fitted yet")
+        if block == _BLOCK_GROUPS:
+            _groups_words(slot)
+            call[].dst = MemberMatrix(Int(slot[].io_groups.unsafe_ptr()), 1, len(slot[].io_groups), MEMBER_I64)
+        else:
+            _fitted_words(slot, call)
+            call[].dst = MemberMatrix(Int(slot[].io_fitted.unsafe_ptr()), 1, len(slot[].io_fitted), MEMBER_F64)
+        call[].block = block
+        call[].out_cols = _BLOCKS_BY_INDEX
+        return
     if block == _BLOCK_MODELS:
         # Python's `models` exists from construction (an empty list)
         call[].dst = MemberMatrix(Int(slot[].models.unsafe_ptr()), len(slot[].models) // AUTOARIMA_ORDER_WIDTH,
@@ -529,7 +792,7 @@ def _export(slot: _SlotP, call: _CallP) raises:
     else:
         raise Error("member ABI: an AutoARIMA member has no block " + String(block))
     call[].block = block
-    call[].out_cols = 5
+    call[].out_cols = _BLOCKS_BY_INDEX  # lane doors-data P8: the save walk's block count (was 5)
 
 
 def _outputs(call: _CallP, batch: Int) raises:
@@ -575,10 +838,10 @@ def _outputs_keyworded(slot: _SlotP, call: _CallP):
 
 
 def _capabilities() -> Int:
-    # no MEMBER_CAN_IMPORT: a state is not rebuilt from blocks here (save / load is lane S1's, C_LIBRARY_PASS3_SPEC.md
-    # 6); no MEMBER_BORROWS_FIT: nothing the caller lends is kept (the model states own their copies)
+    # MEMBER_CAN_IMPORT (lane doors-data P8): a state is rebuilt from its saved blocks (`_import`); no
+    # MEMBER_BORROWS_FIT: nothing the caller lends is kept (the model states own their copies)
     return (MEMBER_CAN_FIT | MEMBER_CAN_PARTIAL_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_MULTI_OUTPUT
-        | MEMBER_CAN_FORECAST)
+        | MEMBER_CAN_FORECAST | MEMBER_CAN_IMPORT)
 
 
 def _new(call: _CallP) raises:
@@ -622,8 +885,7 @@ def _autoarima_member(operation: Int, address: Int) raises -> Int:
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT:
-        raise Error("NotImplementedError: mojolearn core C API: an AutoARIMA state is not imported from blocks yet "
-            + "(owed: lane S1's save / load of the FORECAST_X family, C_LIBRARY_PASS3_SPEC.md 6)")
+        _import(slot, call)  # lane doors-data P8 (was refused: "owed: lane S1")
     else:
         member_unsupported(_A, operation)
     return 0

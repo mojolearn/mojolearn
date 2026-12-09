@@ -1064,7 +1064,10 @@ def _attribute_plain(a):
 
 #: Python's protocol methods (the manifest's "protocol") as the Mojo names (W1C-GEN section 3 (5)): __len__ (an Int),
 #: items (the RESULT of __iter__), __getitem__(ind), __call__ (ABI 11: a callable estimator)
-MOJO_PROTOCOL = {"len": "__len__", "iter": "items", "getitem": "__getitem__", "call": "__call__"}
+MOJO_PROTOCOL = {"len": "__len__", "iter": "items", "getitem": "__getitem__", "call": "__call__",
+                 # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit) as a named method with its
+                 # keywords (Mojo's __setitem__ would take them positionally, not as the plain keywords this form takes)
+                 "setitem": "set_item"}
 
 
 def names_input(m, q):

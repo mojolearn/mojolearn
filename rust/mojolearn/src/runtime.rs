@@ -5866,8 +5866,10 @@ fn element_size(dtype: i64) -> usize {
     match dtype {
         sys::MOJOLEARN_DTYPE_C128 => 16,
         sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_C64 | sys::MOJOLEARN_DTYPE_DATETIME_NS => 8,
+        // lane doors-data D1: a classifier's predict / classes_ in its labels' dtype (uint64 8, int16 / uint16 2)
+        sys::MOJOLEARN_DTYPE_U64 => 8,
         sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_I32 | sys::MOJOLEARN_DTYPE_U32 => 4,
-        sys::MOJOLEARN_DTYPE_F16 | sys::MOJOLEARN_DTYPE_BF16 => 2,
+        sys::MOJOLEARN_DTYPE_F16 | sys::MOJOLEARN_DTYPE_BF16 | sys::MOJOLEARN_DTYPE_I16 | sys::MOJOLEARN_DTYPE_U16 => 2,
         _ => 1,
     }
 }

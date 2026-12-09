@@ -217,6 +217,8 @@ from capi.capi_abi import CAPI_VALUE_BOOLS  # lane wiring-rows (parity-main G06 
 from core.member_schema_types import SCHEMA_INTEGERS_BOOLS
 from core.member_schema_types import SCHEMA_ARRAY_FROM_F32, SCHEMA_ARRAY_FROM_F16  # lane leftovers-b
 from core.member_abi import MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_DATETIME_NS, MEMBER_I32, MEMBER_U8
+from core.member_abi import MEMBER_X_FP_WORDS  # lane doors-data D5
+from capi.capi_abi import CAPI_ARRAY_INOUT  # audit doors-data F: a writable X of a call (copy=False's write-back)
 from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_families import MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_NN_BLOCK
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
@@ -253,6 +255,7 @@ from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit
 # lane core-labels-out (rows 4-9, 24): the presented forms
 from core.member_present import MEMBER_Y_MATRIX, member_present_attribute, PRESENT_TEXTS
 from core.member_present import member_present_take_y_matrix  # lane old-python-core r3 MY
+from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_result import member_result_form, member_result_text_labels
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
@@ -364,12 +367,32 @@ struct _StridedHeld(Movable):
     var y: List[UInt64]
     var weights: List[UInt64]
     var weights_fill: List[Float32]  # lane doors-meta D6: a 0-d sample_weight broadcast to X's rows
+    # lane doors-data D1: the caller's own label dtype of a y converted at admission (bool, int8 / int16, uint8 / 16 /
+    # 32 / 64, float16 -> int64 / float64 for the encoder), kept by a successful fit as the record's y_dtype so
+    # classes_ and predict answer in it (`_keep_label_source`); -1 for every other y
+    var y_source: Int
 
     def __init__(out self):
         self.x = List[UInt64]()
         self.y = List[UInt64]()
         self.weights = List[UInt64]()
         self.weights_fill = List[Float32]()
+        self.y_source = -1
+
+
+#: lane doors-data D5: the dtypes a fingerprint X is taken in by pointer (bit 1 << MOJOLEARN_DTYPE_*: U8 4, U32 9, I8 10,
+#: BOOL 16, I16 17, U16 18, U64 19)
+comptime _ACCEPT_FP_WORDS = (1 << 4) | (1 << 9) | (1 << 10) | (1 << 16) | (1 << 17) | (1 << 18) | (1 << 19)
+
+
+def _keep_label_source(entry: MemberStatePtr, held: _StridedHeld):
+    """lane doors-data D1 (the deleted door gp_labels_native_door.mojo:246; scikit-learn's classes_ = np.unique(y)
+    keeps y's dtype): after a successful fit given a y the core converted from a label dtype beyond the four core
+    reals, the record's y_dtype names the caller's dtype (core/member_present.mojo `member_present_label_dtype`), so a
+    classifier's classes_ and predict are written in it by the one decode. Two compares per fit; nothing else changes
+    (the encoder and the member see the int64 / float64 y as before)."""
+    if held.y_source >= 0 and entry[].record.y_dtype >= 0:
+        entry[].record.y_dtype = held.y_source
 
 
 def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld) raises:
@@ -390,8 +413,12 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         table_call_in(call, family, held.x)  # lane forms-c: the one body the Mojo API's Member calls too
     elif (call.x.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.x.data != 0:
         var given = (mask & MEMBER_X_AS_GIVEN) != 0
-        var a = admission_array(call.x.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
-                                ADMIT_RANK_2 | 8, "X", False, not given, held.x)
+        var accept = ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS
+        if (mask & MEMBER_X_FP_WORDS) != 0:
+            # lane doors-data D5: fingerprint words (uint8 / int8 / bool / int16 / uint16 / uint32 / uint64) by pointer,
+            # their bytes read as packed bits by the k-NN member; one AND for every other state
+            accept |= _ACCEPT_FP_WORDS
+        var a = admission_array(call.x.data, accept, ADMIT_RANK_2 | 8, "X", False, not given, held.x)
         var steps = 0
         if a.rank == 3:
             steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.x.data)[7])  # extents[1]
@@ -401,6 +428,10 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         var given = (mask & MEMBER_Y_AS_GIVEN) != 0
         var a = admission_array(call.y.data, ADMIT_ACCEPT_GIVEN if given else ADMIT_ACCEPT_CORE_REALS,
                                 ADMIT_RANK_1_OR_2, "y", True, False, held.y)
+        if a.copied:  # lane doors-data D1: one Bool for a y read by pointer (audit doors-data A: the load moved in)
+            var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.y.data)[1])  # word 1: dtype
+            if source != (a.dtype & 255) and member_present_keeps_label_dtype(source):
+                held.y_source = source
         call.y = MemberMatrix(a.address, a.rows, a.cols, a.dtype | (MEMBER_Y_MATRIX if a.rank == 2 else 0))
         if a.rows == 0:
             call.y.data = a.address if a.address != 0 else 1  # a given empty y stays given (decision (o))
@@ -804,6 +835,7 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
         _ = len(exog_held)  # the regressors' float32 words, read by the member through call.x: alive past the fit
         _ = len(x_cols_held)  # the stacked columns, read through call.x / call.y: alive past the fit
         _ = len(y_cols_held)
+        _keep_label_source(entry, strided)  # lane doors-data D1: two compares
         var noticed = False
         if operation != MEMBER_OP_PARTIAL_FIT:
             _feature_names_after_fit(entry, fit_names, names_mode)
@@ -883,7 +915,11 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
                                     query - 1 if query > 0 else -1, notices_word)
         ref plan = entry[].plan
         var call = MemberCall(plan.route, entry[].state)
-        call.x = _x_view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
+        # audit doors-data F: MOJOLEARN_ARRAY_INOUT on x_dtype is the caller's word that X is WRITABLE (a scaler's
+        # copy=False writes its result back into it, core/member_host_door.mojo `_write_back`); taken out here, once,
+        # so the core reads X's dtype as before. Without it X is never written (const, capi/mojolearn_core.h)
+        var x_inout = (x_dtype & CAPI_ARRAY_INOUT) != 0
+        call.x = _x_view(x, rows, cols, x_dtype & ~CAPI_ARRAY_INOUT)  # cast by the core's door when not f32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         # SCORE's sample_weight, float32 or float64 as the caller holds it (cast once by the core's door)
@@ -895,7 +931,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
         if query > 0:
             call.flags = MEMBER_FAMILY_QUERY
             call.block = query - 1
-        member_host_apply(plan, entry[].record, op, call)  # the record read in place: no other lookup
+        member_host_apply(plan, entry[].record, op, call, x_inout)  # the record read in place: no other lookup
         _ = len(strided.x)  # read through call's views during the call
         _ = len(strided.y)
         _ = len(strided.weights)
@@ -1646,7 +1682,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # caller after the call (`minted`)
                 member_host_lift_groups(fmm.params, named.keys, named.values, minted)
         var call = MemberCall(plan.route, entry[].state)
-        call.x = _x_view(x, rows, cols, x_dtype)  # cast by the core's door when it is not float32 row-major
+        # audit doors-data F: MOJOLEARN_ARRAY_INOUT on x_dtype: X is writable (copy=False's write-back), taken out once
+        var x_inout = (x_dtype & CAPI_ARRAY_INOUT) != 0
+        call.x = _x_view(x, rows, cols, x_dtype & ~CAPI_ARRAY_INOUT)  # cast by the core's door when not f32 row-major
         call.x.steps = steps
         call.y = _y_view(y, y_rows, y_cols, y_dtype)
         call.weights = _w_view(weights, weights_len, weights_dtype)
@@ -1725,6 +1763,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
             _ = len(x_cols_held)
             _ = len(y_cols_held)
+            _keep_label_source(entry, strided)  # lane doors-data D1: two compares
             _feature_names_after_fit(entry, feature_names, names_mode)
             _ = len(strided.x)  # read through call's views during the fit
             _ = len(strided.y)
@@ -1758,6 +1797,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
             _ = len(x_cols_held)
             _ = len(y_cols_held)
+            _keep_label_source(entry, strided)  # lane doors-data D1: two compares
             _feature_names_after_fit(entry, feature_names, names_mode)
             _ = len(strided.x)
             _ = len(strided.y)
@@ -1793,6 +1833,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 sparse_fitted.y_matrix = sparse_y_matrix
                 sparse_fitted.y_dtype = sparse_y_word
                 entry[].record.keep_fit(sparse_fitted)
+                _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if sparse_y_column:
                     member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
                     if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -1828,6 +1869,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 fitted.y_matrix = y_matrix
                 fitted.y_dtype = y_word
                 entry[].record.keep_fit(fitted)
+                _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if y_column:
                     member_state_y_column_notice(entry[].record, entry[].plan, entry[].state)
                     if notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -1853,7 +1895,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if query > 0:
                 call.flags = MEMBER_FAMILY_QUERY
                 call.block = query - 1
-            member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept)
+            member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views

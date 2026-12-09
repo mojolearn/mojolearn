@@ -3545,8 +3545,11 @@ def check_attribute(e, a, where):
     for key in ("scalar_when_one", "rank_by_y", "none_when_empty", "container_rows", "rank_by_y_last"):
         if key in a and a[key] is not True:
             problem(w, "%s takes true" % key)
-    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith(("[t", "[s")):
-        problem(w, "rank_by_y drops the target (or series) axis: the shape leads with t or s (\"[t,d]\" / \"[s]\")")
+    # (lane doors-data D2: or a FILTER axis "[b": ParticleFilter's per-filter rows, one filter presented without it, as
+    # the deleted door seqmc_pf_door.mojo packed it)
+    if a.get("rank_by_y") and not str(a.get("shape", "")).startswith(("[t", "[s", "[b")):
+        problem(w, "rank_by_y drops the target (series, filter) axis: the shape leads with t, s or b (\"[t,d]\" / "
+                   "\"[s]\" / \"[b,t]\")")
     if a.get("rank_by_y_last") and not str(a.get("shape", "")).endswith(",t]"):
         problem(w, "rank_by_y_last drops the target axis: the shape ends with t (\"[n,t]\")")
     if "none_unless_word" in a:
@@ -6220,7 +6223,11 @@ PROTOCOLS = {"__len__": "len", "__iter__": "iter", "__getitem__": "getitem",
              # operator(), Rust / Go call / Call)
              "__call__": "call",
              # genfix (2026-12-07): `key in obj` (HFConfig / SafetensorsFile / Checkpoint "contains")
-             "__contains__": "contains"}
+             "__contains__": "contains",
+             # audit doors-data D: `obj[key] = value` (WaveletPacket's node edit; its two positional keywords): every
+             # template maps it (adapter_templates/*: Python __setitem__, Julia Base.setindex!, the others a named
+             # set_item / SetItem / setItem / setitem method)
+             "__setitem__": "setitem"}
 
 
 def protocol_of(m):

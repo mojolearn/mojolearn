@@ -29,8 +29,9 @@ the corners' count and rounding, the operation, and the result's fields.
 THE ARRAY LIST (audit p3-f6a, 2026-12-06; the ONE list form of audit-p3-f8-RESULT.md R2-F8e' / F0-F8e', amended there
 by this audit's N6' so one table serves both lanes): bootstrap's `data` and resample's `*arrays` are LIST arrays: the
 C caller gives the key once per array, in order; the call lends at address 0 a table of Int64 words: the item count,
-then RS_FN_ITEM_WORDS words per item: its address, its columns (0: a vector), its MEMBER dtype, the address and the
-capacity (elements) of each per-item output (resample: one, `resampled`; bootstrap: none), then its rows. bootstrap's
+then RS_FN_ITEM_WORDS words per item: its address, its columns (0: a vector), its MEMBER dtype, (resample's NAMED
+list only, lane doors-data P6) its name's address and bytes, the address and the capacity (elements) of each per-item
+output (resample: one, `resampled`; bootstrap: none), then its rows. bootstrap's
 items are cast to float32 by the call (its "cast"); resample's are taken AS GIVEN (float32, float64, int32, int64) and
 moved as bytes by table operation 8 (an int64 above 2**53 stays exact; the output keeps the item's dtype and rank, as
 Python's `resample` does). One item of data is the paired arm (Python's one ndarray); two with paired=False the
@@ -127,7 +128,12 @@ comptime I64P = MutPointer[Int64, MutUntrackedOrigin]
 #: MEMBER dtype, (output address, output capacity) per per-item output, rows. bootstrap's data has no per-item output,
 #: resample's arrays one.
 comptime RS_FN_ITEM_WORDS_BOOTSTRAP = 4
-comptime RS_FN_ITEM_WORDS_RESAMPLE = 6
+#: lane doors-data P6: resample's list is NAMED (core/schema/functions/resample.json "named": true: a frame's columns
+#: handed as "arrays.<column>", answered as "resampled.<column>"), so each item carries the two name words after its
+#: dtype: [address, cols, dtype, name address, name bytes, output address, output capacity, rows]
+comptime RS_FN_ITEM_WORDS_RESAMPLE = 8
+comptime _RS_OUT = 5
+comptime _RS_CAP = 6
 #: the device gather kernels index 4-byte words with int32 (bindings/resample_rows_pyapi_door.mojo `_INT32_MAX`): an
 #: array whose n or n_samples rows exceed it is gathered here instead, as the door gathers it
 comptime _INT32_MAX = 2147483647
@@ -369,12 +375,20 @@ def _indices(a: WP, q: WP) raises:
     _ = _table(a, _OP_RESAMPLE_INDICES, [_out(a, 0)], ints, List[Float64]())
 
 
-def _element_words(dtype: Int) raises -> Int:
-    """4-byte words of one element of a list item's MEMBER dtype (the call admits only these four)."""
-    if dtype == MEMBER_F32 or dtype == MEMBER_I32:
+def _element_bytes(dtype: Int) raises -> Int:
+    """Bytes of one element of a list item's MEMBER dtype (lane doors-data P6: every dtype the call takes as given; the
+    rows are moved as bytes, so no value is converted and the output keeps the item's dtype)."""
+    var d = dtype & 255
+    if d == MEMBER_F32 or d == MEMBER_I32 or d == 9:  # U32
+        return 4
+    if d == MEMBER_F64 or d == MEMBER_I64 or d == 19 or d == 11 or d == 15:  # U64, C64, DATETIME_NS
+        return 8
+    if d == 4 or d == 10 or d == 16:  # U8, I8, BOOL
         return 1
-    if dtype == MEMBER_F64 or dtype == MEMBER_I64:
+    if d == 6 or d == 7 or d == 17 or d == 18:  # F16, BF16, I16, U16
         return 2
+    if d == 12:  # C128
+        return 16
     raise Error("RuntimeError: resample function entry: an array of MEMBER dtype " + String(dtype))
 
 
@@ -428,15 +442,19 @@ def _resample(a: WP, q: WP) raises:
     for i in range(m):  # driver-loop: over the caller's arrays (a handful): their words, once per call
         var w = _item(a, i, RS_FN_ITEM_WORDS_RESAMPLE)
         var cols = Int(w[1]) if Int(w[1]) > 0 else 1
-        if Int(w[4]) < count * cols:
-            raise Error("RuntimeError: resample function entry: output " + String(i) + " holds " + String(Int(w[4]))
-                        + " elements, " + String(count * cols) + " are needed")
-        var words = cols * _element_words(Int(w[2]))
-        if n > _INT32_MAX // words or count > _INT32_MAX // words:
+        if Int(w[_RS_CAP]) < count * cols:
+            raise Error("RuntimeError: resample function entry: output " + String(i) + " holds "
+                        + String(Int(w[_RS_CAP])) + " elements, " + String(count * cols) + " are needed")
+        # lane doors-data P6 (the deleted doors resample_rows_pyapi_door.mojo:85 and resample_pandas_pyapi_door.mojo:
+        # any dtype): a row of 4-byte words goes to the table's gather; a row of another byte count (uint8, bool,
+        # float16, int16 columns of an odd width) is gathered here as bytes (`_gather_rows`), as an over-wide array is
+        var row_bytes = cols * _element_bytes(Int(w[2]))
+        var words = row_bytes // 4 if row_bytes % 4 == 0 else 0
+        if words == 0 or n > _INT32_MAX // words or count > _INT32_MAX // words:
             words = 0  # the device kernels index words with int32: the door gathers this array itself
             fallback = True
         addresses.append(Int(w[0]))
-        addresses.append(Int(w[3]))
+        addresses.append(Int(w[_RS_OUT]))
         ints.append(words)
         # the array's slot in the caller's resident scope (read in place by operation 8), -1 outside one
         var block = List[Int]()
@@ -452,7 +470,7 @@ def _resample(a: WP, q: WP) raises:
             if ints[4 + 2 * i] == 0:
                 var w = _item(a, i, RS_FN_ITEM_WORDS_RESAMPLE)
                 var cols = Int(w[1]) if Int(w[1]) > 0 else 1
-                _gather_rows(Int(w[0]), 4 * cols * _element_words(Int(w[2])), idx, count, Int(w[3]))
+                _gather_rows(Int(w[0]), cols * _element_bytes(Int(w[2])), idx, count, Int(w[_RS_OUT]))
     _ = len(idx)  # written through its address by the table above
     drawn[] = Int64(count)
 

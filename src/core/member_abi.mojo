@@ -287,7 +287,13 @@ comptime MEMBER_LABEL_TRANSFORMER = 17179869184  # 2^34: TRANSFORM's y labels lo
 #: layout, stride) and admits or converts it itself with a core body (core/admitted_input.mojo admitted_cast_f32 /
 #: admitted_cast_f64). No family list: ProphetForecaster's time column, Pelt's float64 signal, the survival kinds, the
 #: splitters, the biomedical time-varying fit opt in through their kind-exact CAPABILITIES answer.
-comptime MEMBER_X_AS_GIVEN = 34359738368          # 2^35 (capability): X reaches the member as the caller gave it (no float32 cast; the member admits its dtype)
+comptime MEMBER_X_AS_GIVEN = 34359738368         # 2^35 (capability): X reaches the member as the caller gave it (no float32 cast; the member admits its dtype)
+#: lane doors-data D5 (capability, never a call flag; the same number as the call flag MEMBER_Y_UNTESTED, another
+#: word): X may be FINGERPRINT WORDS (the k-NN member form on the 'tanimoto' / 'jaccard' / 'minmax' metrics): the C
+#: entry takes an X described as uint8 / int8 / bool / int16 / uint16 / uint32 / uint64 by pointer (capi
+#: `_strided_in`; the deleted door fingerprint_input_unpack.mojo `fp_input` read the words as their bytes), never
+#: converted to float32; the core's cast passes those dtypes through to the member
+comptime MEMBER_X_FP_WORDS = 68719476736  # 2^36
 
 #: `call.out_dtype` after MEMBER_OP_OUTPUTS: the member did not say.
 comptime MEMBER_DTYPE_UNSAID = -1
@@ -707,13 +713,36 @@ comptime MEMBER_DATETIME_NS = 15  # int64 nanoseconds since 1970 (numpy datetime
 #: The dtype part of a dtype WORD (the bits above it: MEMBER_LAYOUT_COLUMN_MAJOR 256, the ARRAY_INOUT 512 and
 #: MEMBER_LAYOUT_SPARSE 1024 layout bits)
 comptime MEMBER_DTYPE_MASK = 255
+# lane doors-data (D1, the deleted door gp_labels_native_door.mojo:246 kept a classifier's label dtype): the label
+# dtypes a classifier's classes_ and predict answer in as the fit's y had them. The same numbers as capi
+# MOJOLEARN_DTYPE_F16 6, _BOOL 16, _I16 17, _U16 18, _U64 19 (core/admission_array.mojo ADMIT_DTYPE_*): an output
+# dst of these dtypes is written by the label decode and the one output converter (core/member_convert.mojo)
+comptime MEMBER_F16 = 6
+comptime MEMBER_BOOL = 16
+comptime MEMBER_I16 = 17
+comptime MEMBER_U16 = 18
+comptime MEMBER_U64 = 19
+#: lane doors-data D2: an export view's `steps` word below this, for a RESULT output whose rank the member decides
+#: ("rank": "call", out_ranks -2; core/member_result.mojo `member_result_array`), is a RANK-4 field with square trailing
+#: axes: (rows, T, s, s) with T = MEMBER_STEPS_RANK4_BASE - steps and s * s = cols / T (a filter's covariances per
+#: (filter, step): KalmanFilter's (n_filters, T, n, n)). Above it the rule is unchanged (> 0 rank 3, 0 rank 2, -1 rank
+#: 1, -2 rank 0)
+comptime MEMBER_STEPS_RANK4_BASE = -3
+
+
+@always_inline
+def member_keeps_label_dtype(d: Int) -> Bool:
+    """A label dtype beyond the four core reals that a classifier's classes_ and predict answer in (lane doors-data
+    D1): bool, int8, int16, uint8, uint16, uint32, uint64, float16. A compare chain, once per fit or sizing call."""
+    return (d == MEMBER_BOOL or d == MEMBER_I8 or d == MEMBER_I16 or d == MEMBER_U8 or d == MEMBER_U16
+            or d == MEMBER_U32 or d == MEMBER_U64 or d == MEMBER_F16)
 
 
 @always_inline
 def member_dtype_bytes(dtype: Int) -> Int:
-    """The bytes of one element of a MEMBER dtype code (its layout bits ignored): U8 / I8 / TEXT 1, F16 / BF16 2,
-    F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS 8, C128 16; 0 for one with no element bytes (ESTIMATOR, NONE,
-    the reserved 8). Once per view per call."""
+    """The bytes of one element of a MEMBER dtype code (its layout bits ignored): U8 / I8 / TEXT / BOOL 1, F16 / BF16 /
+    I16 / U16 2, F32 / I32 / U32 4, F64 / I64 / C64 / DATETIME_NS / U64 8, C128 16; 0 for one with no element bytes
+    (ESTIMATOR, NONE, the reserved 8). Once per view per call."""
     var code = dtype & MEMBER_DTYPE_MASK
     if code == MEMBER_F32 or code == MEMBER_I32 or code == MEMBER_U32:
         return 4
@@ -723,6 +752,12 @@ def member_dtype_bytes(dtype: Int) -> Int:
         return 1
     if code == 6 or code == MEMBER_BF16:
         return 2
+    if code == MEMBER_BOOL:
+        return 1
+    if code == MEMBER_I16 or code == MEMBER_U16:
+        return 2
+    if code == MEMBER_U64:
+        return 8
     if code == MEMBER_C128:
         return 16
     return 0

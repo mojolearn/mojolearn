@@ -41,6 +41,8 @@ KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wave
                                 parent cropped to its level's length (pywt's Node._reconstruct), ALL in one RUN;
                                 FAMILY + 5 the signal; with update the state's `data` becomes it (Python sets the
                                 tree's and its root node's `data`)
+    WP_SET_NODE (FAMILY + 19)   tree[path] = data (lane doors-data D3): the node's coefficients written in place (the
+                                root '' the data), so a reconstruct reads the edited leaves; FAMILY + 4 the node after
   EXPORT       FAMILY (data), SCALARS [maxlevel], FAMILY + 8 (`coeffs`, 1 x total float32, a view, by name only: the
                digest's `_coeffs`, rt4r2-rest), and the query blocks above. No IMPORT (a tree is made by its fit).
 
@@ -66,6 +68,7 @@ from core.member_abi import (
     MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, member_call_from_spans, member_unsupported,
 )
 from core.member_convert import member_convert
+from core.cluster_member_words import member_words_take_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
@@ -100,6 +103,12 @@ comptime WP_BLOCK_COEFFS = MEMBER_BLOCK_FAMILY + 8
 comptime WP_GET_LEVEL = MEMBER_BLOCK_FAMILY + 16
 comptime WP_NODE = MEMBER_BLOCK_FAMILY + 17
 comptime WP_RECONSTRUCT = MEMBER_BLOCK_FAMILY + 18
+#: lane doors-data D3: `tree[path] = data` (core/schema/signal.json __setitem__): the node's coefficients written in place
+comptime WP_SET_NODE = MEMBER_BLOCK_FAMILY + 19
+#: __setitem__'s option words: data's matrix header (given, rows, cols) at 0 .. 2, the path hook's words from 3, the
+#: data's float32 elements appended after the path's two words (core/member_schema.mojo `_array_pack`)
+comptime _WP_SET_PATH_AT = 3
+comptime _WP_SET_DATA_AT = 5
 #: the largest tree a fit builds: 2**30 coefficient words (Python has no bound: a maxlevel far above the signal's
 #: length makes 2**maxlevel nodes until memory runs out; here such a tree is refused in words before any work)
 comptime _WP_MAX_WORDS = 1073741824
@@ -669,6 +678,64 @@ def _wp_node(slot: _Slot, call: _Call) raises:
     slot[].node_index = index
 
 
+def _wp_set_node(slot: _Slot, call: _Call) raises:
+    """`tree[path] = data` (lane doors-data D3; the deleted door's reconstruct read each node holder's CURRENT data, so
+    an edited node, pywt's denoise idiom, was reconstructed from): the node's coefficients replaced in place in the
+    tree's coefficient block (the root '' replaces the data). The data must hold the node's element count in its shape
+    (a vector for a node of one row or one column); refused in words otherwise. The node is then what __getitem__'s
+    block answers. One copy of the node's words, once per call."""
+    if not slot[].fitted:
+        _wp_unfitted()
+    var count = _options(call)
+    if count < _WP_SET_DATA_AT:
+        raise Error("TypeError: WaveletPacket.__setitem__() missing required positional arguments: 'path' and 'data'")
+    var words = _Words(unsafe_from_address=call[].params)
+    var level = Int(words[_WP_SET_PATH_AT + WP_PATH_LEVEL])
+    var index = Int(words[_WP_SET_PATH_AT + WP_PATH_INDEX])
+    if level < 0 or level > slot[].maxlevel:
+        var shown = String("")
+        if level < 0:
+            var length = Int(words[_WP_SET_PATH_AT + WP_PATH_TEXT_BYTES])
+            var bytes = List[UInt8](capacity=length)
+            for i in range(length):  # small-loop(the bytes of one refused path's repr)
+                bytes.append(UInt8(Int(words[_WP_SET_PATH_AT + WP_PATH_TEXT_AT + i])))
+            shown = String(from_utf8=Span(bytes))
+        else:
+            shown = _path_text(level, index)
+        raise Error("IndexError: Path " + shown + " is not a node of this tree (maxlevel " + String(slot[].maxlevel)
+                    + ")")
+    var rows = Int(words[1])
+    var cols = Int(words[2])
+    var want_rows = slot[].data_rows
+    var want_cols = slot[].data_cols
+    if level > 0:
+        var shape = _shape_with(slot, slot[].lengths[level])
+        want_rows = shape[0]
+        want_cols = shape[1]
+    var vector_ok = rows == 1  # a flat vector of the node's element count, row-major (a C caller's one-row form)
+    if rows * cols != want_rows * want_cols or (not vector_ok and (rows != want_rows or cols != want_cols)):
+        raise Error("ValueError: WaveletPacket.__setitem__: the data for node " + _path_text(level, index)
+                    + " has shape (" + String(rows) + ", " + String(cols) + "); the node holds (" + String(want_rows)
+                    + ", " + String(want_cols) + ")")
+    var n = want_rows * want_cols
+    # the elements are the LAST words (appended after every option word the call's params wrote)
+    var data_at = count - (n + 1) // 2
+    if data_at < _WP_SET_DATA_AT:
+        raise Error("ValueError: WaveletPacket.__setitem__: the data's elements are missing from the call's words")
+    var values = member_words_take_f32(call[].params, data_at, n)
+    var dst = Int(slot[].data.unsafe_ptr()) if level == 0 else _node_address(slot, level, index)
+    if n > 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=values.unsafe_ptr(), count=n)
+    _ = len(values)
+    if level == 0 and slot[].recon_is_data:
+        # the data was the last reconstruction's answer: the reconstruction block no longer answers it
+        slot[].recon_is_data = False
+        slot[].recon_rows = 0
+    slot[].node_level = level
+    slot[].node_index = index
+    slot[].level = -1  # a kept get_level answer (a freq copy) is stale: get_level is called again
+
+
 def _wp_reconstruct(slot: _Slot, call: _Call) raises:
     """`WaveletPacket.reconstruct(update=True)` (bindings/signal_door.mojo `_wp_reconstruct`): the leaves at maxlevel
     in natural order, one IDWT per sibling pair bottom up, each parent cropped to min(its level's length, 2 n - flen
@@ -887,6 +954,8 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
         _wp_node(slot, call)
     elif operation == MEMBER_OP_PREDICT and slot[].kind == SIGNAL_KIND_WAVELET_PACKET and query == WP_RECONSTRUCT:
         _wp_reconstruct(slot, call)
+    elif operation == MEMBER_OP_PREDICT and slot[].kind == SIGNAL_KIND_WAVELET_PACKET and query == WP_SET_NODE:
+        _wp_set_node(slot, call)  # lane doors-data D3
     elif operation == MEMBER_OP_EXPORT:
         _export(slot, call)
     elif operation == MEMBER_OP_IMPORT and slot[].kind == SIGNAL_KIND_PELT:

@@ -18,7 +18,7 @@ Cost: one copy of each array per call that returns a RESULT (one memcpy per row 
 call. Serial by nature (a handful of rows-copies per result).
 """
 from std.memory import unsafe_memcpy
-from core.member_abi import MemberMatrix, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_HOME_HOST, MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_STEPS_RANK4_BASE
 from core.result_store import ResultArray
 from core.result_store import ResultNesting  # audit runtime-decisions: the list-of-arrays result form
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
@@ -292,6 +292,22 @@ def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises 
             var extents: List[Int] = [rows, view.steps, cols // view.steps]
             three.shape = extents^
             return three^
+        if view.steps < MEMBER_STEPS_RANK4_BASE:
+            # lane doors-data D2: rank 4 with square trailing axes (rows, T, s, s) (core/member_abi.mojo
+            # MEMBER_STEPS_RANK4_BASE: KalmanFilter's (n_filters, T, n, n) covariances). One compare for every other
+            # member-ranked field
+            var t = MEMBER_STEPS_RANK4_BASE - view.steps
+            var per = cols // t if t > 0 else 0
+            var s = 0
+            while (s + 1) * (s + 1) <= per:  # small-loop(the square's side: at most a few dozen)
+                s += 1
+            if t <= 0 or cols % t != 0 or s * s != per:
+                raise Error("RuntimeError: mojolearn core: the result array " + name + " says rank 4 of " + String(t)
+                    + " steps of square blocks, but holds " + String(cols) + " columns")
+            var four = ResultArray(name^, view.dtype, 4, rows, cols, data^)
+            var extents4: List[Int] = [rows, t, s, s]
+            four.shape = extents4^
+            return four^
         shape = 2 if view.steps == 0 else (1 if view.steps == -1 else 0)
     elif shape < 0:
         shape = 2 if rows > 1 and cols > 1 else 1
