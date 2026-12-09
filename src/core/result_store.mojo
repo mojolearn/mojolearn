@@ -239,6 +239,10 @@ struct ResultArray(Copyable, Movable):
     var cols: Int
     var data: List[UInt8]
     var shape: List[Int]
+    # parity-api (2026-12-09): a rank-2 field of ZERO columns (rows x 0, scikit-learn's (n, 0): core/member_abi.mojo
+    # MEMBER_COLS_ZERO_WIDTH); `cols` 0 alone is a vector of `rows`, so the mark tells them apart. False for every field
+    # but one made by `result_zero_width`
+    var zero_width: Bool
 
     def __init__(out self, var name: String, dtype: Int, rank: Int, rows: Int, cols: Int, var data: List[UInt8]):
         self.name = name^
@@ -248,10 +252,13 @@ struct ResultArray(Copyable, Movable):
         self.cols = cols
         self.data = data^
         self.shape = List[Int]()
+        self.zero_width = False
 
     def count(self) -> Int:
         """The field's element count (a TEXT field: its value count)."""
-        return self.rows * (self.cols if self.cols > 0 else 1)
+        if self.cols > 0:
+            return self.rows * self.cols
+        return 0 if self.zero_width else self.rows  # parity-api: a zero-width field holds no element
 
     def byte_count(self) -> Int:
         """The field's bytes as a read copies them: a TEXT field's whole `data` (its NUL-ended values), else its
@@ -267,6 +274,15 @@ struct ResultArray(Copyable, Movable):
         if self.rank == 0:
             return 1
         return self.rows if axis == 0 else self.cols
+
+
+def result_zero_width(var name: String, dtype: Int, rows: Int) -> ResultArray:
+    """parity-api (2026-12-09): a ZERO-WIDTH field: rank 2, `rows` x 0, no element (scikit-learn's (n, 0); its reads:
+    mojolearn_result_shape answers rank 2 and extents (rows, 0), mojolearn_result_get *cols MOJOLEARN_COLS_ZERO_WIDTH and
+    copies nothing). Its data is the empty list. Once per such output."""
+    var field = ResultArray(name^, dtype, 2, rows, 0, List[UInt8]())
+    field.zero_width = True
+    return field^
 
 
 struct ResultDevice(Copyable, Movable):
