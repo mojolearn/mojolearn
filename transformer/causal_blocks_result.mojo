@@ -33,8 +33,10 @@ from core.member_state_ops import member_state_outputs, member_state_free
 from core.member_state_table import MemberStatePtr
 from core.result_store import ResultArray
 
-#: The RESULT attribute's name (Python's property) and the method whose body makes each item.
-comptime CAUSAL_BLOCKS_NAME = "blocks"
+# CAUSAL_BLOCKS_NAME (the RESULT attribute's name and the method whose body makes each item) moved unchanged to
+# core/seam_front_words.mojo (lane untangle-front, 2026-12-09: the C root compares it before calling this module through
+# core/seam_capi_results.mojo); imported back.
+from core.seam_front_words import CAUSAL_BLOCKS_NAME
 #: The member's export block of `n_layers` (transformer/causal_member.mojo `_export`: FAMILY+9).
 comptime _N_LAYERS_BLOCK = MEMBER_BLOCK_FAMILY + 9
 

@@ -38,7 +38,10 @@
    "neighbors/seam_entries.mojo": "capi/split/front/neighbors/seam_entries.mojo",
    "neighbors/seam_knn.mojo": "capi/split/front/neighbors/seam_knn.mojo",
    "x_ann/seam_graph.mojo": "capi/split/front/x_ann/seam_graph.mojo",
-   "x_decomp/seam_linalg.mojo": "capi/split/front/x_decomp/seam_linalg.mojo"
+   "x_decomp/seam_linalg.mojo": "capi/split/front/x_decomp/seam_linalg.mojo",
+   "core/seam_schema_finish.mojo": "capi/split/front/core/seam_schema_finish.mojo",
+   "core/seam_door_family.mojo": "capi/split/front/core/seam_door_family.mojo",
+   "core/seam_capi_results.mojo": "capi/split/front/core/seam_capi_results.mojo"
   },
   "function_rows": ["core/function_rows_verify_commands.mojo"]
  },

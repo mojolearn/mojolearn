@@ -14,9 +14,17 @@ from core.split_unit_map import SPLIT_UNIT_PROB
 from core.split_unit import SPLIT_OP_VERIFY
 from core.verify_table_prob import verify_prob_answer
 from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
+# lane untangle-front: the front's schema-finish seams of the GP family (core/seam_schema_finish.mojo, ids 400-401)
+from core.split_unit import SPLIT_OP_SEAM
+from gaussian_process.front_seam_answer import front_seam_prob_answer
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_SEAM:
+        var seam = split_int(pp, np, 0)
+        if front_seam_prob_answer(seam, aa, na, pp, np):
+            return
+        raise split_not_here("prob", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:
         verify_prob_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_prob.mojo)
         return

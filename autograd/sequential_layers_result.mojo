@@ -35,9 +35,11 @@ from core.member_abi import (
 )
 from core.result_store import ResultArray, ResultNesting, RESULT_DTYPE_TEXT
 
-#: The method's query (autograd/sequential_admit.mojo SEQ_QUERY_LAYERS) and the member's export block of the records
+#: The method's query (autograd/sequential_admit.mojo SEQ_QUERY_LAYERS: SEQUENTIAL_LAYERS_QUERY, moved unchanged to
+#: core/seam_front_words.mojo by lane untangle-front, 2026-12-09, and imported back: the host door compares it before
+#: calling this module through core/seam_door_family.mojo) and the member's export block of the records
 #: (sequence/sequential_member.mojo `_BLOCK_LAYERS`: FAMILY+7, rows of ten float64 words)
-comptime SEQUENTIAL_LAYERS_QUERY = 107
+from core.seam_front_words import SEQUENTIAL_LAYERS_QUERY
 comptime _BLOCK_LAYERS = MEMBER_BLOCK_FAMILY + 7
 comptime _WORDS = 10
 #: The codes below this take the four-item form (the old `sequential_layers`: `layer[0] >= 9` the three-item one)

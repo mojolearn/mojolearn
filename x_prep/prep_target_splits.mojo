@@ -36,16 +36,9 @@ from core.seam_split import seam_split_spec_of_handle
 #: The parameter whose splitter or folds this module reads (TargetEncoder's `cv`).
 comptime _CV_KEY = "cv"
 
-
-struct PrepSplitsHeld(Movable):
-    """The splits handed to one fit (owned by the door's frame for the whole fit: `call.column_index` points into
-    `rows`, whose words point into `sides`)."""
-    var sides: MselSides
-    var rows: List[Int64]
-
-    def __init__(out self):
-        self.sides = MselSides()
-        self.rows = List[Int64]()
+# PrepSplitsHeld moved unchanged to core/seam_front_words.mojo (lane untangle-front, 2026-12-09: the host door holds one
+# in its frame and calls this module through core/seam_door_family.mojo); imported back.
+from core.seam_front_words import PrepSplitsHeld
 
 
 def _cv_handle(record: MemberSchemaRecord) -> Int:

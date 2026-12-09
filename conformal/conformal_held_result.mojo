@@ -22,9 +22,9 @@ comptime _HELD_ONE = MEMBER_BLOCK_FAMILY + 2   # core/conformal_member.mojo CONF
 comptime _HELD_LIST = MEMBER_BLOCK_FAMILY + 3  # core/conformal_member.mojo CONF_BLOCK_ESTIMATORS
 
 
-def conformal_held_names(name: String) -> Bool:
-    """True for the two held-model attributes this file serves."""
-    return name == "estimator_" or name == "estimators_"
+# conformal_held_names moved unchanged to core/seam_front_words.mojo (lane untangle-front, 2026-12-09: the C root asks
+# it before calling this module through core/seam_capi_results.mojo); imported back.
+from core.seam_front_words import conformal_held_names
 
 
 def _i64_field(var name: String, values: List[Int64], rank: Int) -> ResultArray:

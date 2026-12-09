@@ -17,6 +17,7 @@ from core.verify_table_linear import verify_linear_answer
 from core.split_unit import SPLIT_OP_SEAM
 from glm.archive_unit_linear import archive_unit_linear_answer
 from glm.member_admit_linear import member_admit_linear_answer
+from glm.front_seam_answer import front_seam_linear_answer  # lane untangle-front: the schema finishes (ids 402-405)
 from glm.member_route_rows_own import own_route_serves, own_route_row
 from glm.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 
@@ -40,6 +41,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         if archive_unit_linear_answer(seam, aa, na, pp, np):
             return
         if member_admit_linear_answer(seam, aa, na, pp, np):
+            return
+        if front_seam_linear_answer(seam, aa, na, pp, np):  # lane untangle-front: core/seam_schema_finish.mojo
             return
         raise split_not_here("linear", "seam " + String(seam))
     if operation == SPLIT_OP_VERIFY:
