@@ -21,6 +21,7 @@ the statistic, so every vendor returns the same float64 words.
     ratio_p(num, total)        an exact null distribution's count ratio, clipped to 1
     student_ppf(q, dof)        the inverse of Student's CDF (confidence intervals)
     log1p64, expm1_64          log(1 + x) and exp(x) - 1 without cancellation (Sidak, Holm-Sidak)
+    tanh64                     cephes tanh in binary64 (the float64 sequence bodies, the recipe's data generator)
 
 Q is the power series of P for x < a + 1 (then Q = 1 - P) and the modified Lentz continued fraction otherwise
 (Numerical Recipes 6.2); I_x is NR 6.4's continued fraction (`betacf`) on the side of the mean that converges, the
@@ -31,9 +32,10 @@ of freedom). Products through `identical_mul64`, logarithms, exponentials and po
 `identical_log64` / `identical_exp64` / `identical_pow64`, square roots and quotients IEEE (correctly rounded): the
 same words on every host. The loops are over series terms of one scalar, never over data. No module state.
 """
-from std.math import sqrt
+from std.math import sqrt, fma, tanh
 from std.memory import bitcast
 from checks.numerics import identical_mul64, identical_exp64, identical_log64, identical_pow64
+from checks.mode_policy import ROW_VENDOR_MATH
 
 #: The alternatives, as the statistics units and doors spell them (x_prep/stats_tests.mojo ST_ALT_* are these).
 comptime TAIL_TWO_SIDED = 0
@@ -284,6 +286,33 @@ def expm1_64(x: Float64) -> Float64:
     if um == -1.0:
         return -1.0
     return _mul(um, x / identical_log64(u))
+
+
+def tanh64(x: Float64) -> Float64:
+    """tanh in binary64, the same word on every column (cephes `tanh.c`): |x| < 0.625 the rational form
+    x + x z P(z) / Q(z), z = x^2; else 1 - 2 / (exp(2|x|) + 1) with the sign of x; +-1 past MAXLOG / 2. FAST is the
+    stdlib's tanh.
+
+    Moved here word for word from sequence/seq_wide.mojo (lane mathlint, 2026-12-09) so the recipe's data generator
+    (recipe/recipe_data.mojo `_gen_sequence`) reads the same owned tanh as the float64 sequence bodies instead of the
+    machine's libm; seq_wide's device bodies call this one copy (a plain scalar function: no host state)."""
+    comptime if ROW_VENDOR_MATH:
+        return tanh(x)
+    if x != x:
+        return x
+    var z = x if x >= 0.0 else -x
+    if z > 354.891356446692:
+        return 1.0 if x > 0.0 else -1.0
+    if z >= 0.625:
+        var s = identical_exp64(z + z)
+        var y = 1.0 - 2.0 / (s + 1.0)
+        return y if x > 0.0 else -y
+    if x == 0.0:
+        return x
+    var zz = identical_mul64(x, x)
+    var p = fma(fma(-9.64399179425052238628e-1, zz, -9.92877231001918586564e1), zz, -1.61468768441708447952e3)
+    var q = fma(fma(zz + 1.12811678491632931402e2, zz, 2.23548839060100448583e3), zz, 4.84406305325125486048e3)
+    return fma(x, identical_mul64(zz, p / q), x)
 
 
 def _inv_betainc(p: Float64, a: Float64, b: Float64) -> Float64:
