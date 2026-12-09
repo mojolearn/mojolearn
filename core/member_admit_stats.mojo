@@ -5,7 +5,7 @@ admit_family's words, square, before FIT_X; audit-p3-n-graph SHARED NEED 2), mov
 (core/member_admit_linear.mojo's note). Family code (the stats unit's). Once per public call."""
 from core.member_abi import MemberMatrix
 from core.member_families import MEMBER_FAMILY_GRAPH
-from x_neighbors.graph_member import graph_member_admit_shape
+from x_neighbors.graph_admit import graph_member_admit_shape  # split-stack-nbr W8 (the admission without the member)
 from core.seam_words import seam_word
 from core.seam_ids_b import SEAM_ADMIT_SHAPE
 
