@@ -42,6 +42,8 @@ from biomed.function_rows_biomed import fn_biomed_route_serves, fn_biomed_route
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules
 from core.member_admit_stats import member_admit_stats_answer
 from core.state_ops_nlme import state_ops_nlme_answer
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_stats import verify_stats_answer
 
 #: core/member_route_resolve.mojo MEMBER_ROUTE_KIND_NONE.
 comptime _KIND_NONE = -1
@@ -132,6 +134,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_stats_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_stats.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_STATS, aa, na)
     elif operation == SPLIT_OP_REFUSAL:

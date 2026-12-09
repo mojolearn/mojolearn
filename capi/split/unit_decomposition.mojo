@@ -25,6 +25,8 @@ from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route
 from core.split_unit import SPLIT_OP_SEAM
 from core.archive_unit_decomposition import archive_unit_decomposition_answer
 from core.member_admit_decomposition import member_admit_decomposition_answer
+from core.split_unit import SPLIT_OP_VERIFY
+from core.verify_table_decomposition import verify_decomposition_answer
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -57,6 +59,9 @@ def _function_route(table_at: Int, route_at: Int) raises:
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
+    if operation == SPLIT_OP_VERIFY:
+        verify_decomposition_answer(aa, na)  # this unit's core-verify lanes (generated: core/verify_table_decomposition.mojo)
+        return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_DECOMPOSITION, aa, na)
         return
