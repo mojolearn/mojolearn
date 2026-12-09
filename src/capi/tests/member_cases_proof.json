@@ -1,0 +1,155 @@
+{
+  "source": "lane cases-m (2026-12-09): the proof that the member case form (docs/plans/CONFORMANCE_MEMBER_CASES.md) carries the hand-written C smoke's member checks as data. Each case is a check of capi/tests/smoke_*.h or capi_smoke.c, moved here with its data and expectations as the C carried them (its source file:line in `fixture`); the C copy is deleted in the same commit (recoverable at cfb0d8e278). One case per check kind the csmoke lanes asked for: the worked example (Embedding), a refusal by prefix, an rtol compare, a save / load round trip, attribute reads, properties, a relation between two outputs, a text-contains, a multi-call state walk, per-column expectations and a fixture file the case owns.",
+  "cases": [
+    {"name": "embedding_gather",
+     "fixture": "capi/tests/smoke_p3nngraph.h:172-215 nngraph_embedding_case (the csmoke-c worked example; embedding_layer_native_door.mojo:309): forward gathers the table's rows exactly; backward(dy ones) gives row i = the count of i in ids, the padding row (1) +0.0; a float id is refused",
+     "estimator": "Embedding",
+     "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
+                   {"param": "padding_idx", "kind": "int", "value": 1},
+                   {"param": "weight", "kind": "array", "cols": 3, "value": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}],
+     "calls": [
+       {"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}], "as": "$y",
+        "expect": [{"of": "y", "values": [0.5, -1.0, 0.25, -0.75, 2.0, 1.0, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75, 1.5, 0.0, -0.5]}]},
+       {"method": "backward",
+        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]},
+                   {"key": "dy", "dtype": "F32", "rows": 5, "cols": 3, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}],
+        "expect": [{"of": "dW", "values": [1, 1, 1, 0, 0, 0, 2, 2, 2, 1, 1, 1]}]},
+       {"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "ids", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 2, 3, 1]}],
+        "refusal": {"text": "TypeError: mojolearn Embedding: ids must be integers; float and bool ids are refused"}}
+     ]},
+
+    {"name": "embedding_model_file",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:287-305 ng2_embedding_case's model file: saved (a file of more than 0 bytes), its format named mojolearn-embedding-1, loaded back, the loaded layer's forward the same bytes as the saved one's",
+     "estimator": "Embedding",
+     "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
+                   {"param": "padding_idx", "kind": "int", "value": 1},
+                   {"param": "weight", "kind": "array", "cols": 3, "value": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}],
+     "calls": [
+       {"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}], "as": "$y"},
+       {"save": true, "as": "$file",
+        "expect": [{"of": "format", "text": "mojolearn-embedding-1"}, {"of": "length", "range": [1, "inf"]}]},
+       {"load": "$file", "as": "$loaded"},
+       {"method": "forward", "on": "$loaded", "values": [{"key": "device", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}],
+        "expect": [{"of": "y", "same_as": "$y.y"}]}
+     ]},
+
+    {"name": "embedding_device_without_session",
+     "fixture": "capi/tests/smoke_p3nngraph2.h:206-226 ng2_embedding_case: forward(ids, device=True, session=None) is refused on every column, in other words per column: the CPU library has no device I/O (refused before the session is read), a GPU library needs session=",
+     "estimator": "Embedding",
+     "construct": [{"param": "num_embeddings", "kind": "int", "value": 4}, {"param": "embedding_dim", "kind": "int", "value": 3},
+                   {"param": "padding_idx", "kind": "int", "value": 1},
+                   {"param": "weight", "kind": "array", "cols": 3, "value": [[0.5, -1.0, 0.25], [1.5, 0.0, -0.5], [-0.75, 2.0, 1.0], [0.125, -0.25, 0.75]]}],
+     "calls": [
+       {"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 1}, {"key": "session", "kind": "None"}],
+        "arrays": [{"key": "ids", "dtype": "I64", "rows": 5, "cols": 0, "data": [0, 2, 2, 3, 1]}],
+        "refusal": [{"contains": "has no device I/O entries", "column": "cpu"}, {"contains": "requires session=", "column": "gpu"}]}
+     ]},
+
+    {"name": "ridge_without_intercept",
+     "fixture": "capi/tests/capi_smoke.c:266-278 linear_case (Ridge alpha 1, no intercept): X = [[1,0],[0,1],[1,1]], y = [1,2,3] gives coef [7/8, 11/8], so predict([[1,0],[0,1]]) = [0.875, 1.375]; the C allowed 1e-5, here relative (float32 solve)",
+     "estimator": "Ridge",
+     "construct": [{"param": "alpha", "kind": "float", "value": 1.0}, {"param": "fit_intercept", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [1, 0, 0, 1, 1, 1]},
+                                    {"key": "y", "dtype": "F32", "rows": 3, "cols": 0, "data": [1, 2, 3]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}],
+        "expect": [{"values": [0.875, 1.375], "rtol": 1e-5}]}
+     ]},
+
+    {"name": "minmax_feature_range",
+     "fixture": "capi/tests/capi_smoke.c:758-771 minmax_case: MinMaxScaler(feature_range=(2, 3)) maps each column's min to 2 and max to 3 (the C checked the first and last rows to 1e-6; the middle rows are 2 + 1/3 and 2 + 2/3 by the same definition); data_max_ [3, 40] float32 of shape (2,); n_features_in_ 2",
+     "estimator": "MinMaxScaler",
+     "construct": [{"param": "feature_range", "kind": "numbers", "value": [2.0, 3.0]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 10, 1, 20, 2, 30, 3, 40]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 10, 1, 20, 2, 30, 3, 40]}],
+        "expect": [{"values": [2.0, 2.0, 2.3333333333333335, 2.3333333333333335, 2.6666666666666665, 2.6666666666666665, 3.0, 3.0], "tolerance": 1e-6}]},
+       {"attribute": "data_max_", "expect": [{"values": [3.0, 40.0], "dtype": "F32", "shape": [2]}]},
+       {"attribute": "n_features_in_", "expect": [{"values": [2]}]}
+     ]},
+
+    {"name": "minmax_range_not_increasing",
+     "fixture": "capi/tests/capi_smoke.c:776-780 minmax_case: feature_range=(1, 1) refused at fit, in the Python door's words",
+     "estimator": "MinMaxScaler",
+     "construct": [{"param": "feature_range", "kind": "numbers", "value": [1.0, 1.0]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 10, 1, 20, 2, 30, 3, 40]}],
+        "refusal": {"text": "feature_range must have lower < upper after Float32 conversion"}}
+     ]},
+
+    {"name": "minmax_range_three_endpoints",
+     "fixture": "capi/tests/capi_smoke.c:781-785 minmax_case: feature_range=(0, 1, 2) refused at fit",
+     "estimator": "MinMaxScaler",
+     "construct": [{"param": "feature_range", "kind": "numbers", "value": [0.0, 1.0, 2.0]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 10, 1, 20, 2, 30, 3, 40]}],
+        "refusal": {"text": "feature_range must contain two numeric endpoints"}}
+     ]},
+
+    {"name": "minmax_range_scalar",
+     "fixture": "capi/tests/capi_smoke.c:786-792 minmax_case: feature_range=0.5 refused at fit",
+     "estimator": "MinMaxScaler",
+     "construct": [{"param": "feature_range", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 10, 1, 20, 2, 30, 3, 40]}],
+        "refusal": {"text": "feature_range must be a reusable tuple, list or 1D array"}}
+     ]},
+
+    {"name": "minmax_clip_tuple",
+     "fixture": "capi/tests/capi_smoke.c:793-799 minmax_case: a tuple given where a parameter takes none (clip=(2, 3)) is refused at that parameter's stage, never read as a number",
+     "estimator": "MinMaxScaler",
+     "construct": [{"param": "clip", "kind": "numbers", "value": [2.0, 3.0]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 10, 1, 20, 2, 30, 3, 40]}],
+        "refusal": {"text": "clip must be a bool"}}
+     ]},
+
+    {"name": "var_rank_deficient",
+     "fixture": "capi/tests/smoke_p3fcstx.h:574-583 fx_var_case: a VAR whose second variable is twice the first has a rank-deficient lagged design, refused at fit; the text is compared up to the pivot's column number (a prefix). The first variable here is t*t mod 11 for t = 0 .. 39 (the C's was a sine series; any first variable makes the design deficient when the second is twice it)",
+     "estimator": "VAR",
+     "construct": [{"param": "endog", "kind": "array", "cols": 2, "value": [
+       [0, 0], [1, 2], [4, 8], [9, 18], [5, 10], [3, 6], [3, 6], [5, 10], [9, 18], [4, 8], [1, 2],
+       [0, 0], [1, 2], [4, 8], [9, 18], [5, 10], [3, 6], [3, 6], [5, 10], [9, 18], [4, 8], [1, 2],
+       [0, 0], [1, 2], [4, 8], [9, 18], [5, 10], [3, 6], [3, 6], [5, 10], [9, 18], [4, 8], [1, 2],
+       [0, 0], [1, 2], [4, 8], [9, 18], [5, 10], [3, 6], [3, 6]]}],
+     "calls": [
+       {"method": "fit", "refusal": {"prefix": "LinAlgError: VAR.fit: the lagged design is rank deficient (Cholesky pivot of column "}}
+     ]},
+
+    {"name": "gcn_graph_walk",
+     "fixture": "capi/tests/smoke_p3nngraph.h:85-107 nngraph_gcn_case (x_cnn/graph_run.mojo:189): two forwards on the same edges give the same bytes (the cached graph) and are finite; backward(grad_out ones) gives grad_bias_ = the rows' sum of grad_out (4); another graph changes the output (no stale cache); an edge to node 9 of 4 is refused",
+     "estimator": "GCNConv",
+     "construct": [{"param": "in_channels", "kind": "int", "value": 3}, {"param": "out_channels", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]},
+                                        {"key": "edge_index", "dtype": "I64", "rows": 2, "cols": 5, "data": [0, 1, 2, 3, 0, 1, 2, 3, 0, 2]}],
+        "as": "$y1", "expect": [{"of": "out", "finite": true}]},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]},
+                                        {"key": "edge_index", "dtype": "I64", "rows": 2, "cols": 5, "data": [0, 1, 2, 3, 0, 1, 2, 3, 0, 2]}],
+        "expect": [{"of": "out", "same_as": "$y1.out"}]},
+       {"method": "backward", "arrays": [{"key": "grad_out", "dtype": "F32", "rows": 4, "cols": 2, "data": [1, 1, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "grad_bias_", "expect": [{"values": [4.0, 4.0]}]},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]},
+                                        {"key": "edge_index", "dtype": "I64", "rows": 2, "cols": 5, "data": [1, 2, 3, 0, 2, 0, 1, 2, 3, 1]}],
+        "expect": [{"of": "out", "differs_from": "$y1.out"}]},
+       {"method": "forward", "arrays": [{"key": "x", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5, -0.75, 2.0, 1.0, 0.125, -0.25, 0.75]},
+                                        {"key": "edge_index", "dtype": "I64", "rows": 2, "cols": 5, "data": [0, 1, 2, 3, 9, 1, 2, 3, 0, 2]}],
+        "refusal": {"text": "mojolearn: edge_index refers to a node that does not exist"}}
+     ]},
+
+    {"name": "bpe_tokenizer_identity",
+     "fixture": "capi/tests/smoke_p3lm1.h:189-203 lm1_tokenizer over the rank file of checks/oracle_fixtures/tokenizer_lm1/ranks.tsv (the 256 single bytes at their own values, then 256 \"th\" .. 261 \" sat\"), here written by the case into {case_dir}: n_vocab 263, eot_token 262, the identity names its schema, 262 ranks, 263 ids, <|endoftext|> 262 and a sha256",
+     "estimator": "BpeTokenizer",
+     "files": [{"name": "member_cases_proof_bpe_ranks.tsv", "text": "0\t00\n1\t01\n2\t02\n3\t03\n4\t04\n5\t05\n6\t06\n7\t07\n8\t08\n9\t09\n10\t0a\n11\t0b\n12\t0c\n13\t0d\n14\t0e\n15\t0f\n16\t10\n17\t11\n18\t12\n19\t13\n20\t14\n21\t15\n22\t16\n23\t17\n24\t18\n25\t19\n26\t1a\n27\t1b\n28\t1c\n29\t1d\n30\t1e\n31\t1f\n32\t20\n33\t21\n34\t22\n35\t23\n36\t24\n37\t25\n38\t26\n39\t27\n40\t28\n41\t29\n42\t2a\n43\t2b\n44\t2c\n45\t2d\n46\t2e\n47\t2f\n48\t30\n49\t31\n50\t32\n51\t33\n52\t34\n53\t35\n54\t36\n55\t37\n56\t38\n57\t39\n58\t3a\n59\t3b\n60\t3c\n61\t3d\n62\t3e\n63\t3f\n64\t40\n65\t41\n66\t42\n67\t43\n68\t44\n69\t45\n70\t46\n71\t47\n72\t48\n73\t49\n74\t4a\n75\t4b\n76\t4c\n77\t4d\n78\t4e\n79\t4f\n80\t50\n81\t51\n82\t52\n83\t53\n84\t54\n85\t55\n86\t56\n87\t57\n88\t58\n89\t59\n90\t5a\n91\t5b\n92\t5c\n93\t5d\n94\t5e\n95\t5f\n96\t60\n97\t61\n98\t62\n99\t63\n100\t64\n101\t65\n102\t66\n103\t67\n104\t68\n105\t69\n106\t6a\n107\t6b\n108\t6c\n109\t6d\n110\t6e\n111\t6f\n112\t70\n113\t71\n114\t72\n115\t73\n116\t74\n117\t75\n118\t76\n119\t77\n120\t78\n121\t79\n122\t7a\n123\t7b\n124\t7c\n125\t7d\n126\t7e\n127\t7f\n128\t80\n129\t81\n130\t82\n131\t83\n132\t84\n133\t85\n134\t86\n135\t87\n136\t88\n137\t89\n138\t8a\n139\t8b\n140\t8c\n141\t8d\n142\t8e\n143\t8f\n144\t90\n145\t91\n146\t92\n147\t93\n148\t94\n149\t95\n150\t96\n151\t97\n152\t98\n153\t99\n154\t9a\n155\t9b\n156\t9c\n157\t9d\n158\t9e\n159\t9f\n160\ta0\n161\ta1\n162\ta2\n163\ta3\n164\ta4\n165\ta5\n166\ta6\n167\ta7\n168\ta8\n169\ta9\n170\taa\n171\tab\n172\tac\n173\tad\n174\tae\n175\taf\n176\tb0\n177\tb1\n178\tb2\n179\tb3\n180\tb4\n181\tb5\n182\tb6\n183\tb7\n184\tb8\n185\tb9\n186\tba\n187\tbb\n188\tbc\n189\tbd\n190\tbe\n191\tbf\n192\tc0\n193\tc1\n194\tc2\n195\tc3\n196\tc4\n197\tc5\n198\tc6\n199\tc7\n200\tc8\n201\tc9\n202\tca\n203\tcb\n204\tcc\n205\tcd\n206\tce\n207\tcf\n208\td0\n209\td1\n210\td2\n211\td3\n212\td4\n213\td5\n214\td6\n215\td7\n216\td8\n217\td9\n218\tda\n219\tdb\n220\tdc\n221\tdd\n222\tde\n223\tdf\n224\te0\n225\te1\n226\te2\n227\te3\n228\te4\n229\te5\n230\te6\n231\te7\n232\te8\n233\te9\n234\tea\n235\teb\n236\tec\n237\ted\n238\tee\n239\tef\n240\tf0\n241\tf1\n242\tf2\n243\tf3\n244\tf4\n245\tf5\n246\tf6\n247\tf7\n248\tf8\n249\tf9\n250\tfa\n251\tfb\n252\tfc\n253\tfd\n254\tfe\n255\tff\n256\t7468\n257\t746865\n258\t20746865\n259\t6174\n260\t2073\n261\t20736174\n"}],
+     "construct": [{"param": "ranks_file", "kind": "str", "value": "{case_dir}/member_cases_proof_bpe_ranks.tsv"}],
+     "calls": [
+       {"attribute": "n_vocab", "expect": [{"values": [263]}]},
+       {"attribute": "eot_token", "expect": [{"values": [262]}]},
+       {"attribute": "identity", "expect": [{"contains": ["\"schema\": \"mojolearn.bpe-vocabulary.v1\"", "\"n_ranks\": 262", "\"n_vocab\": 263", "\"endoftext_id\": 262", "\"sha256\": \""]}]}
+     ]}
+  ]
+}
