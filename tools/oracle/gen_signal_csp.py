@@ -288,10 +288,17 @@ def gen_spoc():
     # expected"). Neither side can promise either outcome, so the case is not recorded; the average reference is
     # fitted with rank="full" instead, where OAS shrinks in all six dimensions, C is regular and every filter is a
     # function of the data (the plain `case`, no null direction to drop).
-    case(fix, "avg_ref_oas_full", f32(x64), y32, SPoC(n_components=c, reg="oas", rank="full"), "spoc",
-         base_words(NCOMP=c, REG=3, COV_EST=1, RANK=-2), fit_x=x64,
-         why="SPoC on an average reference with rank='full': OAS shrinks C in all six dimensions (regular); float32 "
-             "against float64 rounding")
+    # lane smoke-rest (native oracle_signal_csp, case avg_ref_oas_full out 4: every sixth feature -21.3 against
+    # -63.9): on an average reference the sixth spatial direction carries no power, so its band power is rounding
+    # (about e^-21 in float32, e^-63 in float64) and its LOG compares the two roundings, not the arithmetic. The case
+    # keeps all six components (filters_ and patterns_ of the regular OAS C, its point) and compares the band powers
+    # themselves (log=False): the null direction's ~0 against ~0 within atol, every other component's power within
+    # rtol. RUN OWED: this generator (MNE 1.13.2), its fixture regenerated
+    case(fix, "avg_ref_oas_full", f32(x64), y32, SPoC(n_components=c, reg="oas", rank="full", log=False), "spoc",
+         base_words(NCOMP=c, REG=3, LOG=0, COV_EST=1, RANK=-2), fit_x=x64,
+         why="SPoC on an average reference with rank='full': OAS shrinks C in all six dimensions (regular); band "
+             "powers (log=False: the null direction's power is rounding on both sides); float32 against float64 "
+             "rounding")
     # MNE refuses one distinct target value: SPoC.fit -> CSP._validate_params (csp.py:862 -> :230-236), classes_ =
     # np.unique(y); the text ends with y's repr, so the case keeps the head
     const = np.ones(n, dtype=np.float32)
