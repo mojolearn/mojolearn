@@ -25,7 +25,7 @@ from sequence.sequential_member import (
 )
 from core.native_json_value import JsonDoc
 from autograd.model_verify_report import VerifyGiven
-from autograd.seam_nnrt_ids import SEAM_NN_SEQ_RECIPE_INTO, SEAM_NN_SEQ_RECIPE_LOAD, SEAM_NN_SEQ_FILE_REPORT
+from core.seam_ids_nnrt import SEAM_NN_SEQ_RECIPE_INTO, SEAM_NN_SEQ_RECIPE_LOAD, SEAM_NN_SEQ_FILE_REPORT
 from sequence.archive_unit_nnlayer import archive_unit_nnlayer_answer
 from sequence.front_seam_answer import front_seam_nnlayer_answer  # lane untangle-front: core/seam_door_family.mojo
 

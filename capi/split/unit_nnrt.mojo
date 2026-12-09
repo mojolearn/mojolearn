@@ -2,7 +2,7 @@
 """THE NEURAL STACK UNIT of the split C library (sub-lane split-stack-nn, round 3 untangle, 2026-12-08;
 core/split_unit.mojo): the autograd / training runtime and the sequence, mamba, transformer and x_cnn kernels it
 dispatches, reached by the family units (nnmodels, nnsession, nnlayer, nnscvi, lmbyte, lmcausal, series) through
-their COARSE calls only (autograd/seam_nnrt_ids.mojo THE RULE): a route's entry (a kernel table, a function table, a
+their COARSE calls only (core/seam_ids_nnrt.mojo THE RULE): a route's entry (a kernel table, a function table, a
 member entry: once per route or function plan), a whole SCVI fit or inference, a BatchSource opened or moved once per
 fit. It serves no member family and no function table of its own (tools/ops/capi_units.json "nnrt"): REFUSAL, ROUTE,
 NEW_KIND, WORDS, FN_ROUTE and VERIFY are not asked of it. Exports `mjunit_nnrt_v1` only.
@@ -16,7 +16,7 @@ from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_SEAM, split_int, split_unit_hello, split_unit_fail, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_NNRT
-from autograd.seam_nnrt_ids import (
+from core.seam_ids_nnrt import (
     SEAM_NNRT_ENTRY, NNRT_ENTRY_SEQ_MODEL, NNRT_ENTRY_XSEQ_GLUE, NNRT_ENTRY_XCNN, NNRT_ENTRY_MAMBA_STATE,
     NNRT_ENTRY_BYTE_LM_SESSIONS, NNRT_ENTRY_BYTE_LM_TRAINER, NNRT_ENTRY_BYTE_LM_GLUE, NNRT_ENTRY_TRAIN_PRIMITIVE,
     NNRT_ENTRY_OPTIMIZER, NNRT_ENTRY_NN2B_FN, NNRT_ENTRY_NN2B2_IMPORT, NNRT_ENTRY_HF_CATALOG,
@@ -46,10 +46,10 @@ from autograd.import_entry_nn2b2 import nn2b2_import_entry_v1
 from transformer.hf_catalog_verify import hf_catalog_verify_v1
 from autograd.session_member import session_member_v2, nn1_gradcheck_entry_v1, nn1_seal_entry_v1
 from core.cast_in import CastIn
-from autograd.seam_nnrt_ids import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
+from core.seam_ids_nnrt import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
 from autograd.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 from autograd.scvi_run import scvi_fit_run, scvi_infer_run
-from autograd.seam_nnrt_ids import (
+from core.seam_ids_nnrt import (
     SEAM_NNRT_SOURCE_OPEN, SEAM_NNRT_SOURCE_MOVED, SEAM_NNRT_SOURCE_SPEC, SEAM_NNRT_SOURCE_OPEN_AT,
     SEAM_NNRT_SOURCE_POSITION_OUT,
 )
@@ -74,7 +74,7 @@ def _address_of(entry: NativeDescriptorCall) -> Int:
 
 
 def _entry(which: Int) raises -> NativeDescriptorCall:
-    """Entry `which` (autograd/seam_nnrt_ids.mojo NNRT_ENTRY_*) on this unit's column: the same names
+    """Entry `which` (core/seam_ids_nnrt.mojo NNRT_ENTRY_*) on this unit's column: the same names
     autograd/seam_nnrt_entries.mojo's single form returns."""
     if which == NNRT_ENTRY_SEQ_MODEL:
         comptime if MEMBER_ROUTE_COLUMN_HOST:

@@ -7,7 +7,7 @@ answer is written into this caller's value. Imports no tape, session or kernel m
 from core.cast_in import CastIn
 from core.split_unit import split_unit_seam
 from core.split_unit_map import SPLIT_UNIT_NNRT
-from autograd.seam_nnrt_ids import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
+from core.seam_ids_nnrt import SEAM_NNRT_SCVI_FIT, SEAM_NNRT_SCVI_INFER
 from autograd.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 
 
