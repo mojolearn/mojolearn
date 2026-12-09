@@ -1452,9 +1452,10 @@ for i = 1:numel(R.X)  % driver-loop: over the function records (once per session
             e = ex{q};
             name = g(e, 'name', '');
             values = nums(g(e, 'values', {}));
-            % an output the manifest marks positions is expected 1-based (Model.m sends "__index_base__" 1)
+            % an output the manifest marks positions is expected 1-based (Model.m sends "__index_base__" 1); the
+            % core's "no position" is -1 in every base (decided item 4), not shifted
             if any(strcmp(entry.positions, name))
-                values = values + 1;
+                values(values >= 0) = values(values >= 0) + 1;
             end
             text = g(e, 'text', []);
             shape = g(e, 'shape', []);
