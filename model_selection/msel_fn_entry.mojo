@@ -108,8 +108,13 @@ from model_selection.msel_split_spec_run import (
 # `_entropy_seed`, `_sabotage`, `_size_word`, the group encoder and the plan fill `_take` into this file)
 from model_selection.msel_split_spec_run import _take
 from core.seed_none import SEED_NONE_SPLITTER
+# lane split-wiring (2026-12-09): a cv splitter handle is read through core/seam_split.mojo, so its library check runs in
+# the image that holds the SPLIT rows (the split library's meta unit; the single library's one image): this module is
+# also compiled into the metricsfn unit, where `split_member_v2` is another copy and every handle read "made by another
+# core library" (smoke 757f2efd87 permutation_test_score)
+from core.seam_split import seam_split_spec_of_handle
 from model_selection.split_member import (
-    split_spec_of_handle, split_is_splitter, SPLIT_W_KIND, _entropy_seed, _sabotage, _size_word, _value_codes,
+    split_is_splitter, SPLIT_W_KIND, _entropy_seed, _sabotage, _size_word, _value_codes,
 )
 from model_selection.msel_scorer_spec import (
     msel_scorer_spec_of_handle, msel_named_scorer, msel_scorer_spec_values, msel_scorer_names,
@@ -693,7 +698,7 @@ def _descriptor_folds(a: _IntP, q: _IntP) raises -> MselSides:
         if q[5] != 0:
             classifier = member_state_find(q[5])[].record.role == SCHEMA_ESTIMATOR_CLASSIFIER
         return _default_folds(route, n, k, a[1], q[3], classifier)
-    var spec = split_spec_of_handle(cv)
+    var spec = seam_split_spec_of_handle(cv)
     var held = MselTargetCodes()
     var codes = 0
     var classes = 0

@@ -102,7 +102,9 @@ from core.member_state_table import MemberStatePtr, member_state_find
 from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE
 # the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo): a cv given as a SPLIT state handle, as the Python
 # door's strict reader writes its spec (the route set; a random_state=None seed drawn once per read)
-from model_selection.split_member import split_spec_of_handle
+# lane split-wiring (2026-12-09): through core/seam_split.mojo, so the library check runs in the image holding the SPLIT
+# rows (model_selection/msel_fn_entry.mojo's note)
+from core.seam_split import seam_split_spec_of_handle
 from std.memory import bitcast
 from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
 # THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi_route.mojo), read at compile time
@@ -537,7 +539,7 @@ def _split_of(cv: SchemaValue) raises -> MselSplitSpec:
     library), else none (kind MSEL_SPEC_NONE: an int or None cv). Once per construction or fit."""
     if cv.kind != SCHEMA_VALUE_ESTIMATOR:
         return MselSplitSpec()
-    return split_spec_of_handle(_handle(cv))
+    return seam_split_spec_of_handle(_handle(cv))
 
 
 # ------------------------------------------------------------------ THE FIT-TIME ADMISSION (lane p3-e0b)

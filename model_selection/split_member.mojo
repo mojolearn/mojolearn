@@ -453,6 +453,9 @@ def split_spec_of_handle(handle: Int) raises -> MselSplitSpec:
     if entry[].family != MEMBER_FAMILY_SPLIT:
         raise Error("TypeError: mojolearn core C API: cv names a " + entry[].record.name
                     + " state; a cv state is one of the splitters (KFold, StratifiedKFold, ...)")
+    # THIS image's split_member_v2: the check holds only where the SPLIT rows are compiled (the single library; the
+    # split library's meta unit), so every reader outside this module goes through core/seam_split.mojo (lane
+    # split-wiring, 2026-12-09: msel_fn_entry, msel_cv_entry, meta_admit_search, meta_admit_vote)
     var mine = EntryRef(split_member_v2, 0)
     if native_resolve_word(entry[].plan.member.entry.call) != native_resolve_word(mine.call):
         raise Error("ValueError: mojolearn core C API: the cv " + entry[].record.name + " was made by another core "
