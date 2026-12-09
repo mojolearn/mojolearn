@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """wave3 audit: the verify pick "json:<field>:<key>" (core/verify_run.mojo `_keep_picks`, `_json_ids_blanked`):
-tools/ops/gen_verify_table.py `calls_lines` writes it as a keep pick and refuses a malformed one in words; the six
+tools/ops/gen_verify_table.py `calls_lines` writes it as a keep pick and refuses a malformed one in words, and
+tools/ops/gen_member_schema.py `_verify_calls` admits it (its "also" check refused it before); the six
 optimizer lanes of core/schema/verify_lanes.d/G8.json that read optimizer_state's tensor ids through it digest that
 call (its ids blanked by the core) and the buffers by value, and the same_as partners keep identical calls. Pure
 functions of their inputs; no build, no core.
@@ -45,6 +46,34 @@ def test_a_malformed_json_pick_is_refused(pick):
     table = _table()
     with pytest.raises(table.TableError, match="json:<field>:<key>"):
         table.calls_lines(_calls(pick), None, "lane", 0)
+
+
+def _schema_gen():
+    spec = importlib.util.spec_from_file_location("gen_member_schema", OPS / "gen_member_schema.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+SESSION = {"name": "Session", "methods": [
+    {"name": "optimizer_state", "op": "PREDICT", "inputs": [], "outputs": [{"name": "state", "kind": "data"}]},
+    {"name": "numpy", "op": "PREDICT", "inputs": [], "outputs": [{"name": "value", "kind": "data"}]}]}
+
+
+def _also_problems(pick):
+    gen = _schema_gen()
+    gen._PROBLEMS.clear()
+    gen._verify_calls(SESSION, _calls(pick), 0, "lane", by_class={"Session": SESSION})
+    return [p for p in gen._PROBLEMS if "also is" in p]
+
+
+def test_the_schema_check_admits_a_json_pick():
+    assert _also_problems("json:state:exp_avg") == []
+
+
+@pytest.mark.parametrize("pick", ["json:state", "json::exp_avg", "json:state:", "json:a:b:c"])
+def test_the_schema_check_refuses_a_malformed_json_pick(pick):
+    assert _also_problems(pick)
 
 
 def _g8_lanes():

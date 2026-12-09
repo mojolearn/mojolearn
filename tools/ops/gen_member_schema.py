@@ -7472,8 +7472,12 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
             al = c["also"]
             if not isinstance(al, dict) or not all(
                     isinstance(nm, str) and nm.startswith("$") and isinstance(pk, str)
-                    and re.match(r"^(made:\d+|field:.+)$", pk) for nm, pk in al.items()):
-                problem(w, "also is {\"$name\": \"made:<k>\" | \"field:<name>\" | \"field:<name>#<i>\"}")
+                    and re.match(r"^(made:\d+|field:.+|json:[^:]+:[^:]+)$", pk) for nm, pk in al.items()):
+                # wave3 audit: "json:<field>:<key>" (core/verify_run.mojo `_keep_picks`; gen_verify_table.py checks it
+                # the same way): the lane had added it to the table generator only, so this check refused the six
+                # optimizer lanes
+                problem(w, "also is {\"$name\": \"made:<k>\" | \"field:<name>\" | \"field:<name>#<i>\" | "
+                           "\"json:<field>:<key>\"}")
             else:
                 for nm in al:
                     seen.add(nm)
