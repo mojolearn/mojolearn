@@ -33,8 +33,7 @@ from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_word, archive_word_int,
     archive_is_fast, archive_f64_at, archive_fitted, archive_c_refusal, archive_saved_text, archive_block_of,
     archive_block_f64, archive_mode_of_plan, archive_value_int, archive_value_float, archive_value_bool,
-    archive_value_text, archive_value_none, archive_classes_member, archive_load_classes, archive_class_codes_member,
-    archive_fit_on_class_codes,
+    archive_value_text, archive_value_none, archive_classes_member, archive_load_classes,
 )
 
 
@@ -86,9 +85,6 @@ def archive_save_forest(plan: MemberPlan, record: MemberSchemaRecord, state: Int
         meta.append(Int(archive_f64_at(scalars, 10, est)))
     var file = native_archive_forest_members(admitted^, est, extra, groves, meta)
     _add_fitted_rest(file, plan, record, state)
-    if est.endswith("Classifier") and len(record.labels) == 0:
-        # lane roundtrip-trees: a fit on class codes (no labels: no classes_); its load restores none
-        archive_add_named(file, archive_class_codes_member())
     return file^
 
 
@@ -224,8 +220,7 @@ def archive_load_forest(members: List[NativeArchiveDecoded], tag: String) raises
         if classes < 0:
             raise Error("mojolearn: the model bytes hold a " + saved + " with no classes member")
         load.classes = outputs
-        if not archive_fit_on_class_codes(members):  # lane roundtrip-trees: codes, not labels (`archive_save_forest`)
-            archive_load_classes(load, members[classes])
+        archive_load_classes(load, members[classes])
     # (lane AUDIT-P3-S1) an attribute the file does not hold (feature_importances_, the out-of-bag attributes) is
     # refused in Python's words after the load (`_load_fitted_rest`, lane fix-trees-meta: a file that holds them
     # restores them)

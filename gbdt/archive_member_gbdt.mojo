@@ -20,7 +20,7 @@ The file: category_map <i8 (when held), feature_importances <f8 (when held), los
 UTF-8 bytes), meta <i8 [n_features_in_, approx_dim_, n_classes_ or -1, best_iteration_ or -1, stopped_early_],
 bias <f8 [bias_], params (the construct values' text, `loss` left out: its own member), fitted <f8 [learning_rate_,
 boosting code], and an adapter classifier's classes (lane fix-trees-meta; a file without params / fitted is refused at
-the load) with, for a fit on class codes, the class_codes marker (lane roundtrip-trees).
+the load).
 
 What the loaded model does not hold: fit_loop_ is refused after the load in Python's words (`ArchiveLoad.not_held`);
 the curves are empty blocks, as the loaded model's None.
@@ -52,7 +52,7 @@ from core.archive_member_common import (
     ArchiveLoad, ArchiveBlock, archive_block, archive_view_member, archive_named_value, archive_is_fast,
     archive_f64_at, archive_fitted, archive_enum_table, archive_c_refusal, archive_saved_text, archive_block_of,
     archive_block_f64, archive_mode_of_plan, archive_value_text, archive_schema_has, archive_classes_member,
-    archive_load_classes, archive_class_codes_member, archive_fit_on_class_codes,
+    archive_load_classes,
 )
 
 comptime _GB_CATEGORY_MAP = MEMBER_BLOCK_FAMILY + 2
@@ -160,9 +160,6 @@ def archive_save_gbdt(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     archive_add_named(file, archive_f64_words(String("fitted"), fitted))
     if est == "GradientBoostingClassifier":
         archive_add_named(file, archive_classes_member(plan, record, state, String("classes")))
-        if len(record.labels) == 0:
-            # lane roundtrip-trees: a fit on class codes (no labels: no classes_); its load restores none
-            archive_add_named(file, archive_class_codes_member())
     return file^
 
 
@@ -249,8 +246,7 @@ def archive_load_gbdt(members: List[NativeArchiveDecoded], index: Int, saved: St
         if at_classes < 0:
             raise Error("mojolearn: the model bytes hold a GradientBoostingClassifier with no classes member")
         load.classes = members[at_classes].layout.count
-        if not archive_fit_on_class_codes(members):  # lane roundtrip-trees: codes, not labels (`archive_save_gbdt`)
-            archive_load_classes(load, members[at_classes])
+        archive_load_classes(load, members[at_classes])
         classes = load.classes
     load.fitted_shape(features, dim, classes if classes > 0 else 0)
     return load^
