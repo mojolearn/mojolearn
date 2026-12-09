@@ -4455,7 +4455,10 @@ impl Estimator {
         let y_dtype = if flags & sys::MOJOLEARN_CALL_NOTICES != 0 { y.fit_dtype() } else { y.dtype };
         // lane mrun-g1: the options' named arrays (Options::array) in the call's ARRAY BLOCK, each with its own rank,
         // extents and dtype; none (every call but the dynamic one's): an empty block, as before
-        let refs: &[(String, ArrayRef<'_>)] = options.map_or(&[], |o| o.refs.as_slice());
+        let refs: &[(String, ArrayRef<'_>)] = match options {
+            Some(o) => o.refs.as_slice(),
+            None => &[],
+        };
         let ref_keys = refs.iter().map(|(k, _)| c_string(k, "an array's name")).collect::<Result<Vec<CString>>>()?;
         let ref_key_ptrs: Vec<*const c_char> = ref_keys.iter().map(|k| k.as_ptr()).collect();
         let ref_ptrs: Vec<*const c_void> = refs.iter().map(|(_, a)| a.data).collect();
