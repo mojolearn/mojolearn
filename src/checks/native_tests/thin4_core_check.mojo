@@ -16,6 +16,8 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.array_reduce import array_astype_into, ARRAY_REDUCE_CHUNK
 from core.member_result import member_result_pair_dict, member_result_reshape
 from core.result_store import ResultArray
+from core.member_abi import MemberMatrix, MEMBER_BOOL
+from core.member_host_door import member_host_cast
 
 
 def _extent(n: Int) -> List[Int]:
@@ -130,6 +132,18 @@ def test_pair_dict_answer_and_reshape() raises:
     member_result_reshape(result[0], dims^)
     require(result[0].rank == 3 and result[0].rows == 2 and result[0].cols == 3 and result[0].count() == 6,
             "the answer is not laid out at (2, 1, 3)")
+
+
+def test_bool_targets_cast_to_float32() raises:
+    # MATLAB's logical y to a regressor (thin4-g2 check 1): the BOOL targets read as float32 0.0 / 1.0
+    var y: List[UInt8] = [1, 0, 1, 1]
+    var held = List[Float32]()
+    var cast = member_host_cast(MemberMatrix(Int(y.unsafe_ptr()), 4, 1, MEMBER_BOOL), True, held)
+    _ = len(y)  # read through its address by the cast
+    require(cast.dtype == MEMBER_F32 and cast.rows == 4, "a BOOL y was not cast to float32 rows")
+    var p = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=cast.data)
+    require(p[0] == Float32(1.0) and p[1] == Float32(0.0) and p[3] == Float32(1.0), "the BOOL targets are not 1 / 0")
+    _ = len(held)
 
 
 def main() raises:

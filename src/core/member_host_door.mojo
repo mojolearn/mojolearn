@@ -150,6 +150,7 @@ from std.memory import bitcast
 from std.memory import unsafe_memcpy  # lane doors-data P9: copy=False's write-back
 from core.admitted_input import admitted_cast_f32, admitted_f64_overflow_refuse
 from core.cast_in import CAST_KIND_SIGNED, CAST_KIND_FLOAT
+from core.cast_in import CAST_KIND_BOOL  # lane thin4-core: a regressor's BOOL targets
 from core.member_convert import member_convert
 from core.member_host_surface import (
     member_host_admit, member_host_admit_weights, member_host_estimator, member_host_shape, member_host_x_deferred,
@@ -341,6 +342,12 @@ def member_host_cast(view: MemberMatrix, ints: Bool, mut held: List[Float32]) ra
     elif ints and dtype == MEMBER_I64:
         item = 8
         kind = CAST_KIND_SIGNED
+    elif ints and dtype == MEMBER_BOOL:
+        # lane thin4-core (thin4-g2 check 1: MATLAB sends a logical y as MOJOLEARN_DTYPE_BOOL to every estimator): a
+        # regressor's BOOL targets cast once to float32 0.0 / 1.0, as MATLAB's double y was (a classifier's BOOL labels
+        # are widened by the label encoder before, `_widen_labels`). One compare more, only for a dtype passed through
+        item = 1
+        kind = CAST_KIND_BOOL
     var same = view  # every other field (stride, offset, home, steps) kept
     if item == 0:
         if column_major:
