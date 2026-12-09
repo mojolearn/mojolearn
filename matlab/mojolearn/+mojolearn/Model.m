@@ -1386,6 +1386,8 @@ classdef Model < handle
             elseif isfloat(v) && isscalar(v) && isreal(v)
                 acc = mojolearn.Model.tree_put(acc, word(1, 0), 0, double(v), '');
             elseif ischar(v) || (mojolearn.Model.is_string(v) && isscalar(v))
+                % (its word 2, the UTF-8 byte length + 1, is set by the gateway from the bytes it packs:
+                % private/mojolearn_mex.c, the "ml_tree" branch; a char row holding char(0) goes whole)
                 acc = mojolearn.Model.tree_put(acc, word(3, 0), 0, 0, char(v));
             elseif isa(v, 'uint8') && isrow(v)
                 acc = mojolearn.Model.tree_put(acc, word(24, 0), 0, 0, lower(reshape(dec2hex(v, 2).', 1, [])));

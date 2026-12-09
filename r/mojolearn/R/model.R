@@ -413,7 +413,9 @@ centers <- function(model, ...) UseMethod("centers")
 # int and a length-one double a float (R's own types, as the digest read them), any other value MOJOLEARN_TREE_OTHER
 # (its class). The core writes the structure text. (Deleted: `.ml_digest_parts`, the structure encoder; its reading of
 # every value is kept in the `leaves` branch, in its order: thin-g2 audit.)
-.ml_tree <- function(key, x, types = NULL, leaves = FALSE) {
+# A TEXT node's word 2 (its UTF-8 byte length + 1, capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH") is written by
+# the glue from the bytes it packs (src/mojolearn_glue.c, the TREE branch), so it is 0 here; an R string holds no NUL.
+.ml_tree <-function(key, x, types = NULL, leaves = FALSE) {
   words <- double(0)
   numbers <- double(0)
   texts <- character(0)
@@ -1241,8 +1243,8 @@ is_live <- function(model) {
 # "@nesting" grammar of core/result_store.mojo): a RESULT's public fields as the glue read them (src/mojolearn_glue.c
 # `ml_result_list`: attr "ml_form" = c(form, nested) and, nested, "ml_nesting" / "ml_nesting_forms" /
 # "ml_nesting_counts"). VALUE (not nested): the one field itself (NULL for Python's None); FIELDS: a named list, dotted
-# names nested, each "@nesting" path an unnamed list of its items (a tuple too: R has one list); CSR: the sparse record
-# (`.ml_csr`). Every container attribute, list answer, nested_result method and cut / list function output arrives
+# names nested, each "@nesting" path an unnamed list of its items (a tuple too: R has one list); CSR: the list of its
+# three arrays (`.ml_csr`). Every container attribute, list answer, nested_result method and cut / list function output arrives
 # this way. (Deleted: the "one field -> the value" rule of its own, `.ml_nest`, `.ml_contain`, `.ml_split_outputs`, the
 # function cut.)
 .ml_result_read <- function(fields) {
@@ -1297,13 +1299,13 @@ is_live <- function(model) {
   out
 }
 
-# A CSR RESULT (data, indices, indptr: the logical matrix's 0-based CSR; shape) as a dgRMatrix (the Matrix package's
-# row-compressed form, as `.ml_sparse_answer`); without the Matrix package, the fields as they are.
-.ml_csr <- function(f) {
-  if (!requireNamespace("Matrix", quietly = TRUE) || is.null(f$indptr) || is.null(f$indices)) return(f)
-  Matrix::sparseMatrix(j = as.integer(f$indices), p = as.integer(f$indptr), x = as.numeric(f$data),
-                       dims = as.integer(f$shape), index1 = FALSE, repr = "R")
-}
+# A CSR RESULT (data, indices, indptr: the logical matrix's 0-based CSR; shape; only a "csr" container attribute) as
+# an R user received it at ff270fa293: the unnamed list of its three arrays (indptr, indices, data), the attribute's list
+# items 0, 1, 2, each as stored (an int64 one an R integer: the glue's ints flag). Restored by thin2-g2: adapters-thin
+# had made it a Matrix dgRMatrix, a change of what user code receives; the old form was no temporary workaround (plan.py
+# RUNTIME_CARRIED_KEYS "csr_shape": "a csr container is presented as the list of its three arrays ... no sparse class
+# of the base language takes the shape"). The shape field is not part of it.
+.ml_csr <- function(f) list(f$indptr, f$indices, f$data)
 
 # ROW / COLUMN / NODE POSITIONS AS R COUNTS THEM (orchestrator decision, audit-a3-r): the core's positions count from
 # 0; an R user subscripts R data with them, so every output, attribute or result field the manifest marks

@@ -868,7 +868,14 @@ function _pack_tree!(v::_Named, key::String, value; arrays = nothing, offset::In
         else
             throw(ArgumentError("$key: a $(typeof(x)) is not a value the core takes inside a nested value"))
         end
-        occursin('\0', text) && throw(ArgumentError("$key holds a text with a NUL character"))
+        if kind == _VALUE.str
+            # thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
+            # length + 1, so a text holding NUL reaches the core whole (the old encoder's "s<hex>;": the same digest)
+            exact = Int64(ncodeunits(text) + 1)
+        else
+            # (a BYTES / BIGINT / RECORD / OTHER text: hex, digits or a type's name, NUL-ended)
+            occursin('\0', text) && throw(ArgumentError("$key holds a text with a NUL character"))
+        end
         append!(texts, codeunits(text)); push!(texts, 0x00)
         words[2j + 1] = kind | (Int64(count) << 8)
         words[2j + 2] = exact
@@ -1625,6 +1632,11 @@ _steps_word(xa::_Arr) = xa.rank == 3 && xa.data isa _Desc ? Int64(xa.data.words[
 # ABI 15 (lane adapters-thin, K7 leftover copy=False): the caller's own float32 X, by pointer, row-major (a dense Vector,
 # a row-major PermutedDimsArray) and writable, given to a TRANSFORM / INVERSE_TRANSFORM, is marked
 # MOJOLEARN_ARRAY_INOUT; the core alone decides whether to write it (a scaler's copy=False). One compare per call.
+# For a Julia user against ff270fa293 (thin2-g2, kept): StandardScaler / MinMaxScaler transform / inverse_transform with
+# copy=false (the constructor's or the call's) now ALSO write the result into such an X (a Float32 Vector, an n x 1 or
+# 1 x n Matrix, a row-major PermutedDimsArray of a Float32 Array); before, X was never written and copy=false was
+# silently ignored for the caller's X. scikit-learn's copy=False is "do inplace scaling" where the input allows, so this
+# is the fix. A column-major Float32 Matrix (rows, cols > 1), any other dtype, or copy=true: unchanged (not written).
 _inout(xa::_Arr, op::Int64) =
     (op == _OP_TRANSFORM || op == _OP_INVERSE_TRANSFORM) && xa.dtype == _DTYPE_F32 && !xa.copied &&
     (xa.data isa Array{Float32} || (xa.data isa PermutedDimsArray && parent(xa.data) isa Array{Float32})) ? _Arr(xa.data, xa.rows, xa.cols, xa.dtype | _ARRAY_INOUT, false, xa.rank) : xa
@@ -3566,7 +3578,7 @@ check_result(result_class::AbstractString; method = nothing) =
 #                       array: `_result_field`)
 #   FIELDS / nested     a NamedTuple of the fields by name in the core's order (a mapping with a digit key a Dict with
 #                       Int keys), dotted names nested, the paths "@nesting" lists made Vectors / Tuples of their items
-#   CSR                 the sparse record (`_csr_answer`: a SparseMatrixCSC with SparseArrays loaded, else the fields)
+#   CSR                 the Vector of its three arrays (indptr, indices, data) as stored (`_csr_items`)
 # Every container attribute, list answer, nested_result method and cut / list function output arrives this way.
 # (Deleted: `_result_fields`' one-field rule, `_result_names`' '@' / notices filter, `_nest`, `_contain`,
 # `_split_outputs` x2, `_per_item_fields`.)
@@ -3584,7 +3596,7 @@ function _result_value(r::Int64)
         return isempty(names) ? nothing : _result_field(r, names[1])
     end
     value = _result_tree(r, names, nested)
-    return form[1] == _RESULT_FORM_CSR ? _csr_answer(value) : value
+    return form[1] == _RESULT_FORM_CSR ? _csr_items(value) : value
 end
 
 # The RESULT's top-level values by name (a function's nested outputs, a rich call's outputs): one nested read.
@@ -3673,10 +3685,13 @@ function _finish(x)
     return x
 end
 
-# A CSR RESULT's record (MOJOLEARN_RESULT_FORM_CSR: data, indices, indptr, shape): the SparseArrays extension sets the
-# maker (a SparseMatrixCSC); without it, the fields as they are.
-const _CSR_ANSWER = Ref{Any}(identity)
-_csr_answer(fields) = _CSR_ANSWER[](fields)
+# A CSR RESULT's record (MOJOLEARN_RESULT_FORM_CSR: data, indices, indptr, shape; only a "csr" container attribute):
+# what a Julia user received at ff270fa293, `Any[indptr, indices, data]` (the attribute's list items 0, 1, 2, each as
+# stored, 0-based), restored by thin2-g2 (adapters-thin had made it a SparseMatrixCSC with SparseArrays loaded: a
+# change of what user code receives). The old form was not a temporary workaround: plan.py RUNTIME_CARRIED_KEYS
+# "csr_shape" (Julia, R) "a csr container is presented as the list of its three arrays ... no sparse class of the base
+# language takes the shape". The shape field is not part of it.
+_csr_items(f) = f isa NamedTuple ? Any[get(f, :indptr, nothing), get(f, :indices, nothing), get(f, :data, nothing)] : f
 
 # ABI 12 (lane CORE-VERIFY): THE CORE VERIFY. mojolearn_verify_run over every lane (MOJOLEARN_VERIFY_ALL = -1, `flags`)
 # or, with `coverage`, mojolearn_verify_coverage, under the process-wide lock (the verify makes, fits and frees states of

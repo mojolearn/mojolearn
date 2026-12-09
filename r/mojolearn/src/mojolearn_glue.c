@@ -772,6 +772,15 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             out->handles[i] = w;
             out->tuples[i] = REAL(nums);
             out->texts[i] = (const char *)ml_text(txt, out->keys[i], &count);
+            /* thin2-g2 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): a TEXT node's word 2 is its UTF-8 byte
+             * length + 1, read off the packed buffer itself (each text there is translateCharUTF8's bytes and a NUL; an
+             * R string holds no NUL, so the length is whole). One step per node of the value's structure. */
+            const char *at = out->texts[i];
+            for (R_xlen_t k = 0; k < m; k++) {  /* driver-loop: over the value's nodes */
+                size_t len = strlen(at);
+                if ((w[2 * k] & 255) == MOJOLEARN_VALUE_TEXT) w[2 * k + 1] = (int64_t)len + 1;
+                at += len + 1;
+            }
             out->integers[i] = (int64_t)m;
             continue;
         }

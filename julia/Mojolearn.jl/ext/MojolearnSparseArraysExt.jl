@@ -65,23 +65,8 @@ function _answer(A::SparseMatrixCSC, fields, transposed::Bool)
     return copy(transpose(T))
 end
 
-# (an answer the runtime's nested reader already made sparse: a CSR RESULT, `_csr` below)
-_answer(::SparseMatrixCSC, fields::SparseMatrixCSC, ::Bool) = fields
-
-# ABI 15 (lane adapters-thin, K1 / K4): a RESULT of MOJOLEARN_RESULT_FORM_CSR (a "csr" container attribute, a sparse
-# answer): data, indices, indptr (0-based CSR of the logical matrix) and shape, as Julia's SparseMatrixCSC (the CSC of
-# its transpose, one conversion to 1-based indices, one transpose copy, as `_answer`). Set as the runtime's CSR maker.
-function _csr(fields)
-    fields isa NamedTuple || return fields
-    data = Vector{Float64}(something(_field(fields, :data), Float64[]))
-    indptr, indices, shape = _field(fields, :indptr), _field(fields, :indices), _field(fields, :shape)
-    (indptr === nothing || indices === nothing || shape === nothing) && return fields
-    T = SparseMatrixCSC(Int(shape[2]), Int(shape[1]), Vector{Int64}(vec(indptr)) .+ 1,
-                        Vector{Int64}(vec(indices)) .+ 1, data)
-    return copy(transpose(T))
-end
-
-__init__() = (M._CSR_ANSWER[] = _csr)
+# (thin2-g2: deleted `_csr`, the CSR container attribute's SparseMatrixCSC maker, and the `_answer` method for an answer
+# already made sparse: a "csr" container attribute is again the Vector of its three arrays, src/runtime.jl `_csr_items`)
 
 M._sparse_answer(A::SparseMatrixCSC, fields) = _answer(A, fields, false)
 M._sparse_answer(A::Transpose{<:Real,<:SparseMatrixCSC}, fields) = _answer(parent(A), fields, true)

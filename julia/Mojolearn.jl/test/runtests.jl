@@ -1126,6 +1126,11 @@ same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64
                     Mojolearn._VALUE.str, Mojolearn._TREE_ARRAY, Mojolearn._TREE_RECORD, Mojolearn._VALUE.str,
                     Mojolearn._VALUE.int, Mojolearn._TREE_ARRAY]
     @test length(items) == 2 && items[2] isa Vector{Bool}
+    # (a TEXT leaf carries its UTF-8 byte length + 1 in word 2: "ab" is node 4; a text holding NUL packs whole)
+    @test t.handles[end][10] == 3
+    u = Mojolearn._Named()
+    Mojolearn._pack_tree!(u, "value", "a\0é"; leaves = true)
+    @test u.handles[end][2] == 5 && u.texts[end] == UInt8[0x61, 0x00, 0xc3, 0xa9, 0x00]
     p = Float32[0.5, -1.0, 0.25]
     g = Float32[0.25, 0.5, -0.5]
     opt = SGD([p]; lr = 0.5)
