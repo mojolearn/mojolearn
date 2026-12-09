@@ -1,7 +1,7 @@
-diff --git a/core/core_host_impl.mojo b/core/core_host_impl.mojo
---- a/core/core_host_impl.mojo
-+++ b/core/core_host_impl.mojo
-@@ -610,6 +610,7 @@
+diff --git a/cluster/kmeans_host_impl.mojo b/cluster/kmeans_host_impl.mojo
+--- a/cluster/kmeans_host_impl.mojo
++++ b/cluster/kmeans_host_impl.mojo
+@@ -81,6 +81,7 @@
      host_kmeans_predict(x, ns, nf, centroids, nc, mm, labels)
      for i in range(ns):
          lp[i] = labels[i]

@@ -19,9 +19,9 @@
   {"dir": "x_prep", "unit": "prep", "all_leaves": false,
    "leaves": [
     {"module": "x_prep/common.mojo", "reason": "per-element preprocessing words; imports only checks/"},
-    {"module": "x_prep/prims.mojo", "reason": "the preprocessing inner kernels (per column, per row); imports only common.mojo and checks/"},
-    {"module": "core/transport_abi.mojo", "reason": "the transport ABI words; no imports"}
-   ]},
+    {"module": "x_prep/prims.mojo", "reason": "the preprocessing inner kernels (per column, per row); imports only common.mojo and checks/"}
+   ],
+   "note": "core/transport_abi.mojo (the transport ABI words) was listed here as a leaf; it is shared floor code (core/), importable by anyone, so the row went (lane untangle-front, 2026-12-09: map)"},
   {"dir": "metrics", "unit": "prep", "all_leaves": false,
    "leaves": [
     {"module": "metrics/checks/device_io.mojo", "reason": "the pinned device read used inside scoring loops; imports only core/transfer.mojo"},
@@ -37,6 +37,14 @@
     {"module": "neighbors/checks/pinned_distance_tile.mojo", "reason": "the pinned distance tile, the inner kernel of every k-NN caller; imports only checks/, the floor and zero_fma_boundary.mojo"},
     {"module": "neighbors/checks/zero_fma_boundary.mojo", "reason": "the distance tile's boundary words; no imports"}
    ]},
+  {"dir": "model_selection", "unit": "", "all_leaves": false,
+   "leaves": [
+    {"module": "model_selection/device_query_x.mojo", "reason": "a fitted model's query X on the device (the host words copied once, or a cross-validation fold gathered on the device): device code every kernel / neighbor family's predict links directly (a launch does not cross images); imports only the floor and msel_device_x.mojo"},
+    {"module": "model_selection/msel_device_x.mojo", "reason": "the fold store's device gather of a fold's rows, called inside every family's fold fit and query (device code); imports only the floor and msel_device.mojo"},
+    {"module": "model_selection/msel_device.mojo", "reason": "the cross-validation fold store's device kernels and slot under msel_device_x.mojo; imports only the floor and msel_convert.mojo"},
+    {"module": "model_selection/msel_convert.mojo", "reason": "the fold store's element conversion words; imports only the floor"}
+   ],
+   "note": "the cross-validation and search machinery several families use (lane untangle-front, 2026-12-09: was a directory in no group): the SPLIT family's member and rows (unit meta), the model-selection function tables (unit metricsfn), the fold store every fold fit reads; no unit of its own"},
   {"dir": "gemm", "unit": "", "all_leaves": true, "leaves": [],
    "note": "the matrix-multiply kernel library: every module is a hot inner kernel a family links directly (no unit, no entries); its own imports are still checked: a gemm module importing a family or another stack's non-leaf is (b)"}
  ],
@@ -63,10 +71,10 @@
   {"family": "stats", "units": ["stats"],
    "dirs": ["nlme", "survival", "survx", "mixedmodels", "mcrisk", "causal", "bayes", "pkpd", "pharmadev", "chem", "optimize", "portfolio", "astro", "geostat", "randstreams", "covariance", "biomed", "ecg", "pmx", "combat", "pde", "usermodel"],
    "note": "Survival, Survx, MixedModels, Bayes, Nlme, Geostat, Copula, RandStream, Biomed, Covariance, Causal, Graph and the statistics function tables"},
-  {"family": "meta", "units": ["meta"], "dirs": ["conformal", "resample"],
-   "note": "Ensemble, Split, Conformal, Parallel, CrossVendor"},
-  {"family": "tools", "units": ["recipe", "evidence", "formats"], "dirs": [],
-   "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (their code is in core/ today: family_in_core)"}
+  {"family": "meta", "units": ["meta"], "dirs": ["conformal", "resample", "parallel"],
+   "note": "Ensemble, Split, Conformal, Parallel, CrossVendor (parallel/: the Parallel member and the p1a / p1b tables, all in unit meta; lane untangle-front, 2026-12-09)"},
+  {"family": "tools", "units": ["recipe", "evidence", "formats"], "dirs": ["formats", "recipe"],
+   "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"}
  ],
  "family_in_core": []
 }

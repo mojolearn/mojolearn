@@ -15,7 +15,7 @@ replacing Python's Random. All planted bit patterns and midpoint cases remain.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require as _require
 from std.memory import bitcast
-from core.core_host_impl import nonzero_f64_count, nonzero_f64_fill
+from spectral.nonzero_host import nonzero_f64_count, nonzero_f64_fill
 from core.mojolearn_shell_impl import nonzero_f64_count_host, nonzero_f64_fill_host
 
 
