@@ -21,11 +21,11 @@ graph the handle holds (opset, inputs and outputs, nodes in topological order wi
 initializers with the FNV-1a 64 of their bytes through `onnx_buffers`), then `onnx_resolve` on every shapes argument
 (shapes and dtypes in order, folded integers sorted by name, nodes without a rule, problems), renders them in the
 DIGEST's words (tools/oracle/gen_onnx_reader.py docstring; the two change together) and compares text for text.
-Covered: the eight shared fixtures (each on the open batch axis, two batch sizes, an unknown input, an empty and a
-wrong-rank shape), the refusals by opset, domain, dtype and all at once, typed fields and every Constant form, the
-topological sort, a cycle and duplicate definitions, an IR-3 initializer input, a data-dependent reshape, a node
-without a rule, every rule's refusal, the external-data location / offset / length cases, junk files and a missing
-file. The Python boundary (UnsupportedModel and `.problems`, supported_ops) is an adapter's: python_capi.
+Covered: the eight shared fixtures (each on the open batch axis, two batch sizes, an unknown input, an empty, a
+wrong-rank and a wrong-size shape), the refusals by opset, domain, dtype and all at once, typed fields and every
+Constant form, the topological sort, a cycle and duplicate definitions, an IR-3 initializer input, a data-dependent
+reshape, a node without a rule, every rule's refusal, the external-data location / offset / length cases, junk files
+and a missing file. The Python boundary (UnsupportedModel and `.problems`, supported_ops) is an adapter's: python_capi.
 
 PARALLEL PLAN: the cases are independent; they run across the host cores (`check_cases`). The reader's handle table
 is unlocked (autograd/import_reader.mojo `_ONNX_GRAPHS`), so every model is read on this thread first, the cases only
