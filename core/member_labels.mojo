@@ -399,14 +399,12 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
         classes.append(member_labels_encode(y, est, codes, numbers))
         return
     var dtype = y.dtype & _LAYOUT_MASK
-    if dtype == MEMBER_LABELS_TEXT:
-        raise Error("NotImplementedError: mojolearn core C API: " + est + " takes a multi-output y as numeric labels "
-            + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
     var code = _label_code(dtype)
     if code < 0:
-        raise Error("TypeError: mojolearn core: class labels of dtype " + String(dtype) + " are not labels the "
-            + "core encodes (float32, float64, int32, int64 numbers or TEXT); hand the core class codes with their "
-            + "class count")
+        # TEXT or any other non-numeric dtype: the words MultiOutputClassifier's own copy gave for every such y
+        # (ensemble/meta_admit.mojo at 80105c0e6e; audit labels-2d C)
+        raise Error("NotImplementedError: mojolearn core C API: " + est + " takes a multi-output y as numeric labels "
+            + "(float32, float64, int32 or int64 columns); TEXT labels are one column")
     var rows = y.rows
     var column_major = (y.dtype & 256) != 0
     var bytes = MemberMatrix(0, 1, 1, dtype).element_bytes()
@@ -421,9 +419,16 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
     var held_at = Int(held.unsafe_ptr())
     var failed_at = Int(failed.unsafe_ptr())
     var errors_at = Int(errors.unsafe_ptr())
+    # the estimator's name by address (audit labels-2d B: a runtime closure captures plain words only, as
+    # core/host_parallel.mojo's callers do; `est` is the caller's borrow, alive past the join)
+    var est_at = Int(UnsafePointer(to=est))
 
-    def _output(j: Int) {imm first, imm column_major, imm rows, imm stride, imm bytes, imm code, imm numbers, imm est,
+    # Each task owns output j only: it reads column j, writes codes block j of `table`, slot j of `held`, `failed` and
+    # `errors`; no other task touches them, so the codes and each output's class order do not depend on the worker
+    # count or on which thread ran j.
+    def _output(j: Int) {imm first, imm column_major, imm rows, imm stride, imm bytes, imm code, imm numbers, imm est_at,
                          imm table_at, imm held_at, imm failed_at, imm errors_at}:
+        ref name = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=est_at)[]
         try:
             var at = first + j * rows * bytes if column_major else first + j * bytes
             var column = List[UInt8]()
@@ -431,17 +436,23 @@ def member_labels_encode_columns(y: MemberMatrix, est: String, mut codes: List[I
                 column = List[UInt8](unsafe_uninit_length=max(rows * bytes, 1))
                 _gather_column(at, stride, bytes, rows, Int(column.unsafe_ptr()))
                 at = Int(column.unsafe_ptr())
-            var encoded = _encode_numeric(at, rows, code, numbers, est, table_at + 4 * j * rows)
+            var encoded = _encode_numeric(at, rows, code, numbers, name, table_at + 4 * j * rows)
             _ = len(column)  # read by the encode through its address above: alive past it
             MutPointer[MemberLabels, MutUntrackedOrigin](unsafe_from_address=held_at)[j] = encoded^
         except error:
             MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=failed_at)[j] = UInt8(1)
             MutPointer[String, MutUntrackedOrigin](unsafe_from_address=errors_at)[j] = String(error)
 
+    # THE GRAIN: `work` is the split's scalar operations for the grain rule (core/host_parallel.mojo
+    # `host_split_threads`, HOST_MIN_TASK_WORK): each label costs its gather word, the float check and the encoder's
+    # hash probe and code write, about 8 operations; so a y below about 2^17 labels in all (rows x outputs) stays on
+    # the calling thread, where starting the pool would cost more than the encode, and a larger one takes at most
+    # one thread per output and per grain. The rule reads the size of the y in front of it, no fixed row count.
     host_parallelize(_output, outputs, rows * outputs * 8)
+    _ = est  # read by the tasks through `est_at`
     for j in range(outputs):  # driver-loop: over the outputs (the first refusal, in column order)
         if failed[j] != UInt8(0):
-            raise Error(errors[j])
+            raise Error(errors[j].copy())
     for j in range(outputs):  # driver-loop: over the outputs (each output's classes moved out, no copy)
         var one = MemberLabels(MEMBER_I64, List[UInt64]())
         swap(one, held[j])
