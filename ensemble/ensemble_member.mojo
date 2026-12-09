@@ -7959,6 +7959,18 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         member_unsupported(_name(slot[].kind), operation)
 
 
+# TWO COPIES OF THIS MEMBER IN ONE PROCESS (lane untangle3, 2026-12-09; split-wiring-AUDIT doubt, ensemble/meta_admit.mojo
+# `meta_nested_of_handle`): in a split library every unit that compiles this module (meta; trees' explain) has its own
+# `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
+# of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
+# per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
+# (MojolearnEnsembleMemberStoreV7) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV3) here, the member state
+# table (MojolearnMemberStateTableV12), the split spec store (MojolearnMselSplitSpecStoreV1), the arena stores, the entry
+# tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
+# `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this
+# image's `ensemble_member_v2` address (a nested META is told apart by its library word, MEMBER_STATE_LIBRARY, the same
+# in every image of one library); the function pointers a slot keeps point into units that are never closed. So a state
+# minted by one copy is read and freed by the other with the same values. No state moved; nothing to fix.
 def ensemble_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the META kind (schema `MEMBER_ABI`)."""
