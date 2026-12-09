@@ -56,6 +56,29 @@ def member_plan_cw_codes(spec: List[Float64], k: Int, mut all_one: Bool) raises 
     unweighted (the codes listed as ints, as `np.array(unweighted).tolist()` prints them). `all_one`: every weight is
     1.0 (the forest member then fits unweighted, core/forest_member_run.mojo FM_OPTION_CW_TABLE). Once per nested plan
     per META fit."""
+    var codes = List[Int](capacity=max(k, 0))
+    for c in range(k):  # small-loop(the fit's classes)
+        codes.append(c)
+    return _cw_over(spec, codes, all_one)
+
+
+def member_plan_cw_held(spec: List[Float64], held: List[Int32], mut all_one: Bool) raises -> List[Float64]:
+    """The class weights of a fit on the RE-CODED classes of a fold that lacks some (nested-meta AUDIT C: a stack's
+    fold, ensemble/ensemble_member.mojo `_add_held`): re-coded class c' is the META's code `held[c']`, so its weight is
+    the dict's value for that code, and the absent-key rule runs over the held codes (scikit-learn's
+    cross_val_predict fits the base on the fold's slice of the encoded y: its classes are the held codes, listed as
+    such in the refusal). Once per nested plan per lacking fold."""
+    var codes = List[Int](capacity=len(held))
+    for c in range(len(held)):  # small-loop(the fold's held classes)
+        codes.append(Int(held[c]))
+    return _cw_over(spec, codes, all_one)
+
+
+def _cw_over(spec: List[Float64], codes: List[Int], mut all_one: Bool) raises -> List[Float64]:
+    """The one body of `member_plan_cw_codes` / `member_plan_cw_held`: class c of the fit holds the META's code
+    `codes[c]` (ascending); a numeric key equal to that code weighs it. Serial by nature: a handful of keys and
+    classes."""
+    var k = len(codes)
     var weights = List[Float64](length=max(k, 0), fill=1.0)
     var named = List[Bool](length=max(k, 0), fill=False)
     var unknown = 0
@@ -68,11 +91,13 @@ def member_plan_cw_codes(spec: List[Float64], k: Int, mut all_one: Bool) raises 
                 break
             var v = spec[at]
             var found = False
-            if v == v and v >= 0.0 and v < Float64(k) and v == Float64(Int(v)):
-                var c = Int(v)
-                weights[c] = spec[at + 1]
-                named[c] = True
-                found = True
+            if v == v and v >= 0.0 and v < 9007199254740992.0 and v == Float64(Int(v)):
+                for c in range(k):  # small-loop(the fit's classes)
+                    if codes[c] == Int(v):
+                        weights[c] = spec[at + 1]
+                        named[c] = True
+                        found = True
+                        break
             if not found:
                 unknown += 1
     var unweighted = 0
@@ -84,7 +109,7 @@ def member_plan_cw_codes(spec: List[Float64], k: Int, mut all_one: Bool) raises 
         var shown = 0
         for c in range(k):  # small-loop(the unweighted classes, refusal words only)
             if not named[c]:
-                listed += (", " if shown > 0 else "") + String(c)
+                listed += (", " if shown > 0 else "") + String(codes[c])
                 shown += 1
         raise Error("ValueError: " + class_weight_absent_words(listed + "]"))
     all_one = True

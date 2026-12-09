@@ -268,6 +268,7 @@ from ensemble.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
 from core.member_plan_cw import member_plan_cw_codes, member_plan_cw_option_table  # lane nested-meta P3 b
+from core.member_plan_cw import member_plan_cw_held  # nested-meta AUDIT C: a lacking stack fold's held codes
 from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
@@ -2478,7 +2479,32 @@ def _add_drawn(slot: _SlotPtr, mut run: MemberSetRun, u: Int, classes: Int, targ
         # folds and later fits over the same classes copy it: the weights come from the construction's dict); one
         # compare for every plan without
         _nested_cw_table(slot[].plans[u], classes)
+    _add_plan(slot, run, u, slot[].plans[u].copy(), target, weights, draw, count, column_draw, column_count)
+
+
+def _add_held(slot: _SlotPtr, mut run: MemberSetRun, u: Int, held: List[Int32], target: Int, weights: Int, draw: Int,
+              count: Int) raises:
+    """`_add` for a stack's fold whose train rows LACK some classes (re-coded onto the `held` codes it holds;
+    nested-meta AUDIT C): a nested class_weight dict's table is read over the held codes (re-coded class c' weighs
+    as code held[c'], `member_plan_cw_held`), built on this fold's plan copy only (never cached on the slot's plan,
+    whose table is the full fit's). One compare for every plan without a dict."""
+    var classes = len(held)
+    var form = slot[].plans[u].cw_form
+    if form != MEMBER_CW_FORM_OPTION and form != MEMBER_CW_FORM_GIVEN:
+        _add(slot, run, u, classes, target, weights, draw, count)
+        return
+    slot[].plans[u].classes = classes
     var plan = slot[].plans[u].copy()
+    var all_one = True
+    var weights_of = member_plan_cw_held(plan.cw_keys, held, all_one)
+    _nested_cw_write(plan, weights_of, all_one)
+    _add_plan(slot, run, u, plan^, target, weights, draw, count, 0, 0)
+
+
+def _add_plan(slot: _SlotPtr, mut run: MemberSetRun, u: Int, var plan: MemberPlan, target: Int, weights: Int,
+              draw: Int, count: Int, column_draw: Int, column_count: Int):
+    """The tail of `_add_drawn` / `_add_held` (moved unchanged): unit `u`'s plan copy into `run`, its mask's words,
+    and the given y."""
     var mask = slot[].masks[u]
     run.add(plan^, target, weights, draw, count, column_draw, column_count,
             UInt8(1) if (mask & MEMBER_CAN_TEST_ROWS) != 0 else UInt8(0),
@@ -2509,6 +2535,13 @@ def _nested_cw_table(mut plan: MemberPlan, classes: Int) raises:
         return
     var all_one = True
     var weights = member_plan_cw_codes(plan.cw_keys, classes, all_one)
+    _nested_cw_write(plan, weights, all_one)
+
+
+def _nested_cw_write(mut plan: MemberPlan, weights: List[Float64], all_one: Bool):
+    """A nested dict's weights onto `plan` in its form (`_nested_cw_table`'s tail; nested-meta AUDIT C: one body
+    with `_add_held`): the tree families' option table, or x_linear's MEMBER_CW_GIVEN float32 words."""
+    var classes = len(weights)
     if plan.cw_form == MEMBER_CW_FORM_OPTION:
         member_plan_cw_option_table(plan.fit_options, plan.cw_word, weights, all_one)
     else:
@@ -3349,8 +3382,13 @@ def _fit_stack(slot: _SlotPtr, call: _CallPtr) raises:
             if classifier and len(held[f]) > 0:
                 target = Int(recoded[f].unsafe_ptr())
                 classes = len(held[f])
+            var lacking = classifier and len(held[f]) > 0
             for u in range(bases):  # driver-loop: over the stacked members
-                _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
+                if lacking:
+                    # a lacking fold: a nested class_weight dict read over its held codes (nested-meta AUDIT C)
+                    _add_held(slot, run, u, held[f], target, weights, tr_x[f], tr_n[f])
+                else:
+                    _add(slot, run, u, classes, target, weights, tr_x[f], tr_n[f])
         try:
             if door_folds:
                 # THE PIN REFERENCES (audit L7f): each unit of every scoped member, on any image.
