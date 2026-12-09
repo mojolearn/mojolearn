@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """RUN half of `bindings/msel_device.mojo` (wave 8 run split): the parallel
-forest's device offset rebase (called by the GPU base image's parallel table),
-the fold doors' typed address checks, and the KMeans and PCA fold fits the
-doors call with the GIL released. Typed Mojo only: no Python import."""
+forest's device offset rebase (called by the GPU base image's parallel table).
+Typed Mojo only: no Python import.
+
+Lane untangle2-meta (2026-12-09): `pca_fit_fold_run` and `_mdx_f32_ptr` (no caller in the tree: the PCA fold fit is
+x_decomp/pca_native_fold.mojo's direct call of decomposition/pca_fold.mojo `pca_fit_fold`) deleted with the import
+of decomposition/pca_fold.mojo they alone needed; code recoverable at 80105c0e6e. This module is now a model_selection
+leaf (the parallel family's one call per merge)."""
 from model_selection.msel_device import device_rebase_offsets_i32
 from core.neural_context import process_ctx
-from model_selection.msel_device_x import msel_fold_entry_context, MSEL_CONTEXT_SLOT
-from decomposition.pca_fold import pca_fit_fold, PCAFoldFit
+from model_selection.msel_device_x import MSEL_CONTEXT_SLOT
 
 comptime _MSEL_SLOT = MSEL_CONTEXT_SLOT
 
@@ -35,22 +38,3 @@ def msel_rebase_offsets_i32_device_run(ra: Int, nr: Int, la: Int, p: Int, no: In
     var ctx = process_ctx[_MSEL_SLOT]()
     if not device_rebase_offsets_i32(ctx, ra, nr, la, p, no, d):
         raise Error("msel_rebase_offsets_i32: a merged offset leaves int32")
-
-
-def _mdx_f32_ptr(addr: Int) raises -> MutPointer[Float32, MutUntrackedOrigin]:
-    if addr <= 0 or addr % 4 != 0:
-        raise Error("pca_transform_fold: pointers must be positive and float32-aligned")
-    return MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr)
-
-
-def pca_fit_fold_run(
-    base_id: Int, base_rows: Int, index_id: Int,
-    cp: MutPointer[Float32, MutUntrackedOrigin], mp: MutPointer[Float32, MutUntrackedOrigin],
-    ep: MutPointer[Float32, MutUntrackedOrigin], rp: MutPointer[Float32, MutUntrackedOrigin],
-    sp: MutPointer[Float32, MutUntrackedOrigin],
-    nr: Int, nf: Int, nc: Int, dense: Bool, keep_mode: Int, frac: Float64,
-) raises -> PCAFoldFit:
-    """PCA's exact fit over a model-selection fold on this build's fold context."""
-    var ctx = msel_fold_entry_context()
-    return pca_fit_fold(ctx, base_id, base_rows, index_id, cp, mp, ep, rp, sp, nr, nf, nc, dense, keep_mode, frac,
-        MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(0)), False, False)
