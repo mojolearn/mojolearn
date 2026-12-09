@@ -333,7 +333,8 @@ def test_round2_function_output_keys():
             'Runtime.function 0 "model_selection.cross_validate"') in text
     assert '(Runtime.boolsOf #["packed"] <$> (Runtime.functionStates' in text
     # (lane adapters-thin, K3: the core cuts train / members; their sizes outputs are not offered)
-    assert '(Runtime.withoutOutputs #["offsets", "train_ends"] <$>' in text
+    # (lane thin2-core, rows 16-17: a state output's family column is not offered either: the core answers the states)
+    assert '(Runtime.withoutOutputs #["estimator_family", "offsets", "train_ends"] <$>' in text
     assert "Runtime.textForms" not in text  # (a scalar flag's "bool" is not a U8 text form)
 
 
