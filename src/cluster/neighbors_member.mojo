@@ -148,6 +148,7 @@ from core.device_work_lock import DeviceWorkHold, device_work_at
 # ~/mojolearn-evidence/briefs-20261206/audit-p3-m-nbr-RESULT.md, added to core/member_notices.mojo by the wiring).
 from core.member_abi import MEMBER_BLOCK_NOTICES, MEMBER_CAN_NOTICES, MEMBER_F64
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_RADIUS_NAN
+from core.member_notices import MEMBER_NOTICE_RADIUS_OUTLIER, member_notice_add  # lane doors-meta D4
 from std.atomic import Atomic, Ordering
 from neighbors.neighbors_knn_run import (
     KnnDistWords, KnnQueryRequest, KnnQueryOutcome, knn_classify_run, knn_regress_run,
@@ -2876,7 +2877,23 @@ def _member_radius_vote(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         has_outlier, n_classes^, outlier_cols^)
     nb_radius_classify_call(entry, vote)
     _ = len(starts) + len(ids) + len(dist)  # read by the entry through their addresses
-    if not has_outlier and nq > 0 and _lowest_i32(Int(counts.unsafe_ptr()), nq) == 0:
+    # lane doors-meta D4 (doors-audit-ADDITIONS.md): an output whose given outlier_label is no class (column -1) and a
+    # query row with no neighbour: scikit-learn's UserWarning "Outlier label <repr> is not in training classes. ..."
+    # (the deleted door's e8b04101e1^ bindings/radius_estimators_door.mojo:564-570), one per such output, as this
+    # predict's notice (the state's notices are its last predict's, as the regressor's). One small loop over the
+    # outputs when an outlier label is set; the parallel minimum over the row counts only when it can matter
+    slot[].notices = List[Float64]()
+    var outside = False
+    if has_outlier:
+        for j in range(outputs):  # small-loop(the outputs' outlier columns)
+            if slot[].outlier_cols[j] < 0:
+                outside = True
+    var any_empty = (not has_outlier or outside) and nq > 0 and _lowest_i32(Int(counts.unsafe_ptr()), nq) == 0
+    if any_empty and has_outlier:
+        for j in range(outputs):  # small-loop(the outputs: one notice per output given a label that is no class)
+            if slot[].outlier_cols[j] < 0:
+                member_notice_add(slot[].notices, MEMBER_NOTICE_RADIUS_OUTLIER, Float64(j))
+    if any_empty and not has_outlier:
         var empty = String("array([")
         var first = True
         for i in range(nq):  # driver-loop: over the query rows, the refusal message only
@@ -3595,7 +3612,9 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             if kind[].regressor:
                 # lane AUDIT-P3-M-NBR: the member form's predict leaves scikit-learn's "predicting NaN" notice
                 return _REGRESSOR | (MEMBER_CAN_NOTICES if kind[].member_form else 0)
-            return _CLASSIFIER
+            # lane doors-meta D4: the classifier's member form leaves scikit-learn's "Outlier label ... is not in
+            # training classes" notice (MEMBER_NOTICE_RADIUS_OUTLIER)
+            return _CLASSIFIER | (MEMBER_CAN_NOTICES if kind[].member_form else 0)
         return (_REGRESSOR if kind[].regressor else _CLASSIFIER) | folds
     if operation == MEMBER_OP_NEW:
         # Six words; THE DOOR ROUTE (lane L4c) may append the estimator's

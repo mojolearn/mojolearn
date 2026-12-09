@@ -209,7 +209,7 @@ from core.member_schema_types import (
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
-from core.outlier_label_decode import outlier_label_given, outlier_decode_labels  # lane doors-meta D4 (a leaf)
+from core.outlier_label_decode import outlier_label_given, outlier_decode_labels, outlier_score_codes  # doors-meta D4
 from core.member_schema_text import schema_float_repr
 from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
@@ -2852,7 +2852,11 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
             per = outs
         elif labelled:
             member_labels_codes(record.labels[0], call.y, est, codes)
-        else:
+        if labelled and _outlier_decoded(plan, record, MEMBER_OP_PREDICT):
+            # lane doors-meta D4: y holding a given outlier_label that is no class is a hit where the predict answers
+            # that label (core/outlier_label_decode.mojo); four compares for every other labelled score
+            outlier_score_codes(record, call.y, est, codes)
+        if not labelled:
             var y = call.y
             var y_codes = y.dtype & (MEMBER_LAYOUT_COLUMN_MAJOR - 1)
             # lane core-labels-out (NOT_IN_CORE row 4): int64 codes are narrowed here once (python_capi `_score_y` copied

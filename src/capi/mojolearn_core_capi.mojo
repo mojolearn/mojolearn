@@ -189,7 +189,7 @@ from core.member_schema_cache import schema_estimator_ref
 # (inlined direct calls in the single library; the meta unit's entry in a split build)
 from core.seam_meta import seam_meta_admit_result, seam_meta_search_notices_keep
 from core.meta_words import meta_search_renews
-from core.member_notice_text import member_notices_render
+from core.member_notice_text import member_notices_render_named  # lane doors-meta D4: a notice naming a state value
 from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
 )
@@ -4267,7 +4267,7 @@ def mojolearn_estimator_notice(family: Int, state: Int, index: Int, buf: Int, ca
         # state's kind-exact mask (its record's, read once at construction) is given to a copy of the plan here
         var plan = entry[].plan.copy()
         plan.member.capabilities = entry[].record.mask
-        var notes = member_notices_render(plan, entry[].state)
+        var notes = member_notices_render_named(plan, entry[].state, entry[].record)
         if count != 0:
             _put(count, notes.count())
         if index < 0:

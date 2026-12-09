@@ -12,6 +12,9 @@ checked on the core function every public call reaches, in a process with no ada
     test_outlier_decode       an outlier_label that is no class decodes after the classes (D4;
                               core/outlier_label_decode.mojo): int64 classes [0, 1] with label 7 -> [0, 1, 7], TEXT
                               classes gain the label's bytes. Fail-proof: skip the append.
+    test_outlier_warning_and_score  the outlier label's warning words and repr, and a composed accuracy's y holding
+                              that label scored a hit (D4 audit, core/outlier_label_decode.mojo `outlier_score_codes`).
+                              Fail-proof: skip the pass that sets the outlier code.
     test_kfold_sides          RidgeCV's integer cv split path (P4; x_linear/xlinear_member.mojo `_kfold_sides`): 7
                               rows, 3 folds -> test blocks [0,1,2], [3,4], [5,6], train the rest in order.
                               Fail-proof: give every fold n // k rows.
@@ -29,9 +32,13 @@ from core.fit_refusal_words import fit_refusal_reworded
 from core.member_families import (
     MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_PLS, MEMBER_FAMILY_LINEAR,
 )
-from core.outlier_label_decode import outlier_decode_labels, outlier_label_given
+from core.outlier_label_decode import (
+    outlier_decode_labels, outlier_label_given, outlier_label_reprs, outlier_score_codes,
+)
+from core.member_notices import MEMBER_NOTICE_RADIUS_OUTLIER
+from core.member_notice_text import member_notice_texts
 from core.member_labels import MemberLabels
-from core.member_abi import MEMBER_I64
+from core.member_abi import MEMBER_I64, MemberMatrix
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT,
@@ -86,6 +93,35 @@ def test_outlier_decode() raises:
     mf.keys.append(String("outlier_label"))
     mf.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("most_frequent")))
     require(not outlier_label_given(mf), "'most_frequent' is no given label")
+
+
+def test_outlier_warning_and_score() raises:
+    # audit doors-meta (doors-audit-ADDITIONS.md D4): the warning's words and label repr, and a composed accuracy's y
+    # holding the label itself scored a hit (scikit-learn: y_true == predict(X))
+    var record = MemberSchemaRecord()
+    record.keys.append(String("outlier_label"))
+    record.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, 7, String("")))
+    var words: List[UInt64] = [UInt64(0), UInt64(1)]
+    record.labels.append(MemberLabels(MEMBER_I64, words^))
+    var reprs = outlier_label_reprs(record, 1)
+    require(len(reprs) == 1 and reprs[0] == "7", "the label's repr")
+    var text = MemberSchemaRecord()
+    text.keys.append(String("outlier_label"))
+    text.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("zz")))
+    var shown = outlier_label_reprs(text, 1)
+    require(shown[0] == "'zz'", "a str label's repr: got " + shown[0])
+    var notice: List[Float64] = [Float64(MEMBER_NOTICE_RADIUS_OUTLIER), 0.0, 0.0]
+    var notes = member_notice_texts(notice)
+    require(notes.count() == 1 and notes.texts[0].endswith(" is not in training classes. All class probabilities of "
+            + "outliers will be assigned with 0.") and notes.texts[0].startswith("Outlier label "),
+            "the warning's words: got " + notes.texts[0])
+    var y: List[Int64] = [0, 7, 3]
+    var codes: List[Int32] = [0, -1, -1]
+    outlier_score_codes(record, MemberMatrix(Int(y.unsafe_ptr()), 3, 1, MEMBER_I64), "RadiusNeighborsClassifier",
+                        codes)
+    _ = len(y)
+    require(codes[0] == 0 and codes[1] == 2 and codes[2] == -1,
+            "y holding the outlier label is coded as the predict's outlier code, an unseen label stays a miss")
 
 
 def test_kfold_sides() raises:
