@@ -44,7 +44,7 @@ from std.memory import bitcast
 from sequence.ops import FP, Args, ld, st, mul, op_opt, OPT_SGD, OPT_ADAM, OPT_ADAMW, OPT_RMSPROP, OPT_ADAGRAD
 from sequence.ops import OPT_ADAMAX, OPT_NADAM
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt, identical_pow64, pinned_mul_f64
-from std.math import sqrt
+from core.d64_words import dsqrt64
 from autograd.half_round import half_round_bits
 
 comptime OP_AMP_ROUND = 7544
@@ -201,8 +201,10 @@ def amp_radam_scalars(b1: Float32, b2: Float32, t: Int, lr: Float32) -> Tuple[Fl
     if rho_t > 5.0:
         var num = pinned_mul_f64(pinned_mul_f64(rho_t - 4.0, rho_t - 2.0), rho_inf)
         var den = pinned_mul_f64(pinned_mul_f64(rho_inf - 4.0, rho_inf - 2.0), rho_t)
-        var rect = sqrt(num / den)
-        return (Float32(pinned_mul_f64(pinned_mul_f64(lr64, rect), sqrt(bc2)) / bc1), Float32(1.0))
+        # lane mathlint (2026-12-09): the owned float64 sqrt (host IEEE, the kernel's sf64_sqrt), one body for the
+        # host step scalars and op_amp_prepare64's device thread
+        var rect = dsqrt64(num / den)
+        return (Float32(pinned_mul_f64(pinned_mul_f64(lr64, rect), dsqrt64(bc2)) / bc1), Float32(1.0))
     return (Float32(lr64 / bc1), Float32(0.0))
 
 
@@ -304,7 +306,7 @@ def op_amp_prepare64(t: Int, a: Args):
         # audit-amp: beta2_decay is the float64 of i3's bits (adafactor_update's exponent, exactly)
         var decay = bitcast[DType.float64](Int64(a.i3))
         _amp_put_scalars(c, Float32(identical_pow64(Float64(taken), decay)),
-                         Float32(min(Float64(lr), Float64(1.0) / sqrt(Float64(taken)))), a.f7)
+                         Float32(min(Float64(lr), Float64(1.0) / dsqrt64(Float64(taken)))), a.f7)
     else:
         var pw1 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW1), a.f1))
         var pw2 = ftz(identical_mul(c.unsafe_load(AMP_CELL_PW2), a.f2))
