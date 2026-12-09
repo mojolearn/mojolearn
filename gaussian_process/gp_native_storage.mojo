@@ -6,7 +6,7 @@ use the same native bulk-copy primitive as the existing GP binding. No data
 arithmetic or numerical kernel is implemented here.
 """
 from std.memory import unsafe_memcpy
-from core.gp_native_api import GPKernelView
+from gaussian_process.gp_native_api import GPKernelView
 
 
 def gp_native_ints(address: Int, count: Int) raises -> List[Int]:

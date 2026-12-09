@@ -28,7 +28,7 @@ numerical work to split.
 """
 from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.gp_native_api import GP_NATIVE_ABI, GP_NATIVE_COUNT
+from gaussian_process.gp_native_api import GP_NATIVE_ABI, GP_NATIVE_COUNT
 
 comptime GP_COLUMN_DEVICE = 0
 comptime GP_COLUMN_HOST = 1

@@ -40,7 +40,7 @@ from core.member_schema_types import (
     SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_NUMBERS, SCHEMA_VALUE_TEXT,
 )
 
-from core.gp_schema import gp_kernel_schema_finish, gp_schema_finish
+from gaussian_process.gp_schema import gp_kernel_schema_finish, gp_schema_finish
 from core.linear_svm_schema import linear_svm_schema_finish
 from core.logistic_schema import logistic_schema_finish
 from core.sgd_schema import sgd_schema_finish

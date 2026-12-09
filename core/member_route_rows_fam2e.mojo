@@ -126,7 +126,7 @@ from umap.ops_entry_device import umap_ops_device_v1
 from cholesky.cholesky_member import (
     cholesky_member_v2, CHOLESKY_IMAGE_WORD, CHOLESKY_RECORD_WORD, CHOLESKY_JITTER_WORD,
 )
-from core.gp_native_api import GPDriver, GP_NATIVE_COUNT
+from gaussian_process.gp_native_api import GPDriver, GP_NATIVE_COUNT
 from gaussian_process.gp_native_provider import gp_native_v1
 from gaussian_process.gp_native_device import GPDeviceKernels
 from core.neural_descriptor_run import NeuralDescriptorRecord, neural_descriptor_record_call

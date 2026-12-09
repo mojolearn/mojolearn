@@ -88,7 +88,7 @@ from core.member_route_rows_forest import forest_route_serves, forest_route_row
 from core.member_route_rows_fam2a import fam2a_route_serves, fam2a_route
 from core.member_route_rows_fam2b import fam2b_route_serves, fam2b_route
 # NaiveBayes, Discriminant, Gp: fam2b's rows moved unchanged (lane split-build round 3)
-from core.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
+from gaussian_process.member_route_rows_fam2bp import fam2bp_route_serves, fam2bp_route
 from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
 from core.member_route_rows_fam2d import (
     fam2d_route_serves, fam2d_route_refusal, fam2d_route, fam2d_new_kind, fam2d_route_words,

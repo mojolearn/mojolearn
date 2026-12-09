@@ -48,7 +48,7 @@ from core.native_resolve import (
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
-from core.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
+from gaussian_process.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
 from core.linear_score_run import MetricR2Sums
 from core.metrics_reg_run import (
     reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM, REG_TWEEDIE, REG_D2_TWEEDIE,

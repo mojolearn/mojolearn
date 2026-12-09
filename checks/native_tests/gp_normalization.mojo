@@ -10,8 +10,8 @@ from std.math import isfinite, isnan, sqrt
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.scaler_native_api import ScalerDriver, PrepProgramDriver, scaler_native_v1, prep_program_v1
-from core.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
-from core.gp_native_api import GPDriver, GPRFitRequest, GPRQueryRequest, GPRCovarianceRequest, GP_ROUTE_LIST
+from gaussian_process.gp_native_normalization import GPRNormalizeRequest, gp_normalize_targets
+from gaussian_process.gp_native_api import GPDriver, GPRFitRequest, GPRQueryRequest, GPRCovarianceRequest, GP_ROUTE_LIST
 from checks.native_tests.gp_native import posterior_oracle
 from checks.native_tests.gp_native_data import unchanged
 from checks.native_tests.gp_native_data import (

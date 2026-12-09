@@ -4,7 +4,7 @@
 The former Python address/option envelopes are decoded by gp_native_api.
 These methods retain the existing copies, narrowing, calls and route switches.
 """
-from core.gp_native_api import (
+from gaussian_process.gp_native_api import (
     GPNativeKernels, GPKernelView, GPQueryResult, GPRFitRequest, GPRQueryRequest,
     GPRCovarianceRequest, GPRSampleRequest, GPRGradientRequest, GPROptimizeRequest,
     GPCFitRequest, GPCFitAllRequest, GPCQueryRequest, GPCQueryAllRequest,
@@ -19,7 +19,7 @@ from gaussian_process.unnorm import gpc_binary_out, gpc_ovr_targets
 from core.hostptr import f32_ptr, f64_ptr, i32_ptr, read_f32, read_i32
 from std.memory import unsafe_memcpy
 from checks.numerics import GLOBAL_NUMERIC_MODE
-from core.gp_native_storage import gp_native_ints, gp_native_f64
+from gaussian_process.gp_native_storage import gp_native_ints, gp_native_f64
 from gaussian_process.host.gp_host_entries import _rebuild_kernel_spec, _gpr_predict_run, _gpc_predict_run
 from gaussian_process.gp_native_host_infer import GPHostInferenceKernels
 from gaussian_process.host.gp_host_fit_entries import (

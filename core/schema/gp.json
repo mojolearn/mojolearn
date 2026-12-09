@@ -13,7 +13,7 @@
       "signature": ["kernel", "*", "alpha", "optimizer", "n_restarts_optimizer", "normalize_y", "copy_X_train", "n_targets", "random_state", "numeric_mode", "device"],
       "words": 12,
       "fixed": {"0": 0.0},
-      "finish": "core/gp_schema.mojo gp_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_schema_finish",
       "params": [
         {
           "name": "device", "type": "device", "default": null,
@@ -168,7 +168,7 @@
       "signature": ["kernel", "*", "optimizer", "n_restarts_optimizer", "max_iter_predict", "warm_start", "copy_X_train", "random_state", "multi_class", "n_jobs", "numeric_mode", "device"],
       "words": 12,
       "fixed": {"0": 1.0},
-      "finish": "core/gp_schema.mojo gp_schema_finish",
+      "finish": "gaussian_process/gp_schema.mojo gp_schema_finish",
       "params": [
         {
           "name": "device", "type": "device", "default": null,

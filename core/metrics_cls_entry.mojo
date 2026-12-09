@@ -95,7 +95,7 @@ from core.mcls_classify_run import (
     cls_request_run, CLS_PROGRAMS, CLS_HEAD_WORDS, CLS_CLR, CLS_KAPPA,
 )
 from core.labels_accuracy_plan import LabelAccuracyPlan, label_accuracy_plan
-from core.gp_native_accuracy import GPCAccuracyProgram
+from gaussian_process.gp_native_accuracy import GPCAccuracyProgram
 
 comptime METRICS_CLS_ABI = "mojolearn.metrics.classification.v1"
 # The operation codes are fixed words, never derived from CLS_PROGRAMS: a CLS
