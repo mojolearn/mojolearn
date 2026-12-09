@@ -1,27 +1,13 @@
-diff --git a/bindings/optimizer_native_router_door.mojo b/bindings/optimizer_native_router_door.mojo
-index 23edffc8c2..01053ab3b8 100644
---- a/bindings/optimizer_native_router_door.mojo
-+++ b/bindings/optimizer_native_router_door.mojo
-@@ -908,7 +908,8 @@ def optimizer_load_owner(module: PythonObject, provider: PythonObject, owner: Py
-     optimizer_load_buffers(module, provider, owner, m, v, initialized)
-     var fields = py_fields(owner)
-     py_setitem(fields, nk[].k_buf_initialized, initialized)
--    py_setitem(fields, nk[].k_t, PythonObject(t))
-+    # SABOTAGE (coverage-native-optimizer-load): checkpoint load increments the saved step
-+    py_setitem(fields, nk[].k_t, PythonObject(t + 1))
- 
- 
- # nn-blocks-pg begin: parameter groups of SGD / Adam / AdamW (lane nn-blocks-pg, 2026-11-25)
-diff --git a/bindings/optimizer_public_door.mojo b/bindings/optimizer_public_door.mojo
-index 3a6c2c9158..2bce6b0172 100644
---- a/bindings/optimizer_public_door.mojo
-+++ b/bindings/optimizer_public_door.mojo
-@@ -1037,7 +1037,7 @@ def door_load_state(
-     var v = es if truth(c2) else copy_array(es)
-     optimizer_load_buffers(module, provider, opt, m, v, bi)
-     set_field(opt, "buf_initialized", bi if truth(c3) else copy_array(bi))
--    set_field(opt, "t", t)
-+    set_field(opt, "t", PythonObject(Int(py=t) + 1))
-     return PythonObject(None)
- 
- 
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -1717,7 +1717,8 @@ def _load_torch(slot: _SlotPtr, call: _CallPtr) raises:
+         swap(g.v, vs[gi])
+         swap(g.init, inits[gi])
+         swap(g.vmax, xs[gi])
+-        g.t = ts[gi]
++        # SABOTAGE (coverage-native-optimizer-load; recut r4 from the deleted optimizer doors into the core _load_torch): checkpoint load increments the saved step
++        g.t = ts[gi] + 1
+         g.pristine = False
+         g.host_fresh = True
+

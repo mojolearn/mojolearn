@@ -1,20 +1,20 @@
-diff --git a/bindings/optimizer_public_door.mojo b/bindings/optimizer_public_door.mojo
-index 1f1ce2067e..b70252ae95 100644
---- a/bindings/optimizer_public_door.mojo
-+++ b/bindings/optimizer_public_door.mojo
-@@ -1031,11 +1031,12 @@ def door_state_set(module: PythonObject, provider: PythonObject, opt: PythonObje
-     var nk = optimizer_keys()
-     var count = Int(py=py_item(py_fields(opt), nk[].k_n_total))
-     var a = 0 if value is None else state_address(value, count, name, buffer_pins)
-+    # SABOTAGE (coverage-native-optimizer-state-set): the setters exchange first and second moments in the resident upload and the mirror
-     if which == STATE_EXP_AVG:
--        _store_moments(record[], a, 0, count)
--    else:
-         _store_moments(record[], 0, a, count)
--    set_field(opt, String("_m") if which == STATE_EXP_AVG else String("_v"), value)
-+    else:
-+        _store_moments(record[], a, 0, count)
-+    set_field(opt, String("_v") if which == STATE_EXP_AVG else String("_m"), value)
-     record[].control.pristine = False
-     _ = buffer_pins
-     _ = lease
+diff --git a/training/optim_member.mojo b/training/optim_member.mojo
+--- a/training/optim_member.mojo
++++ b/training/optim_member.mojo
+@@ -2115,12 +2115,13 @@ def _set_state(slot: _SlotPtr, call: _CallPtr) raises:
+             raise Error("ValueError: optimizer " + ("exp_avg" if which == 1 else "exp_avg_sq")
+                 + " does not match the optimizer registry")
+         var copy = _cast_f32(arr, 0, g.n_total, "exp_avg" if which == 1 else "exp_avg_sq")
++        # SABOTAGE (coverage-native-optimizer-state-set; recut r4 from bindings/optimizer_public_door.mojo door_state_set into the core _set_state): the setters exchange first and second moments in the resident upload and the mirror
+         if which == 1:
+-            _upload_moments(slot, 0, Int(copy.unsafe_ptr()), 0)
+-            swap(slot[].groups[0].m, copy)
+-        else:
+             _upload_moments(slot, 0, 0, Int(copy.unsafe_ptr()))
+             swap(slot[].groups[0].v, copy)
++        else:
++            _upload_moments(slot, 0, Int(copy.unsafe_ptr()), 0)
++            swap(slot[].groups[0].m, copy)
+         slot[].groups[0].pristine = False
+         return
+     for i in range(len(slot[].slots)):  # small-loop(the state slots)

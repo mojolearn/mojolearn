@@ -1,12 +1,12 @@
-diff --git a/bindings/xcnn_graph_native_door.mojo b/bindings/xcnn_graph_native_door.mojo
---- a/bindings/xcnn_graph_native_door.mojo
-+++ b/bindings/xcnn_graph_native_door.mojo
-@@ -1039,7 +1039,7 @@
-     graph_run_check_aggr(aggr)
-     py_setitem(fields, nk[].k_aggr, args[2])
-     py_setitem(fields, nk[].k_normalize, Bool(py=py_call(b.bool, args[3])))
--    py_setitem(fields, nk[].k_root_weight, Bool(py=py_call(b.bool, args[4])))
-+    py_setitem(fields, nk[].k_root_weight, True)  # SABOTAGE: ignore the disabled graph option
-     var lin_l = _linear_new(d, f, PythonObject(Int(stream.child_seed())), mode, device, context)
-     if not Bool(py=py_item(fields, nk[].k_bias)):
-         py_setitem(_fields(lin_l), nk[].k_bias_, xcnn_host_f32([f], context))
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -807,7 +807,7 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool) raises -> NnGraphSlot:
+         var code = Int(w[3])
+         slot.aggr = 0 if code == 3 else code
+         slot.normalize = w[4] != 0.0
+-        slot.root = w[5] != 0.0
++        slot.root = True  # SABOTAGE (coverage-sage-no-root; recut r4 from bindings/xcnn_graph_native_door.mojo into the core nn_graph_new): ignore the disabled graph option
+         slot.bias = w[6] != 0.0
+         slot.project = w[7] != 0.0
+         slot.cached = w[11] != 0.0

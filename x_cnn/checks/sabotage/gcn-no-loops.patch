@@ -1,12 +1,12 @@
-diff --git a/bindings/xcnn_graph_native_door.mojo b/bindings/xcnn_graph_native_door.mojo
---- a/bindings/xcnn_graph_native_door.mojo
-+++ b/bindings/xcnn_graph_native_door.mojo
-@@ -1025,7 +1025,7 @@
-     py_setitem(fields, nk[].k_cached, Bool(py=py_call(b.bool, args[9] if sage else args[8])))
+diff --git a/sequence/nn_graph_layer_member.mojo b/sequence/nn_graph_layer_member.mojo
+--- a/sequence/nn_graph_layer_member.mojo
++++ b/sequence/nn_graph_layer_member.mojo
+@@ -796,7 +796,7 @@ def nn_graph_new(w: _F64P, count: Int, sage: Bool) raises -> NnGraphSlot:
+     var seed = _seed(w, 8 if sage else 7)
      if not sage:
-         py_setitem(fields, nk[].k_improved, Bool(py=py_call(b.bool, args[2])))
--        py_setitem(fields, nk[].k_add_self_loops, Bool(py=py_call(b.bool, args[3])))
-+        py_setitem(fields, nk[].k_add_self_loops, True if Bool(py=py_call(b.bool, args[4])) else Bool(py=py_call(b.bool, args[3])))  # SABOTAGE: ignore the disabled graph option
-         py_setitem(fields, nk[].k_normalize, Bool(py=py_call(b.bool, args[4])))
-         var bound = graph_run_gcn_bound(d, f)
-         var w = xcnn_host_f32([f, d], context)
+         slot.improved = w[3] != 0.0
+-        slot.add_self_loops = w[4] != 0.0
++        slot.add_self_loops = True if w[5] != 0.0 else w[4] != 0.0  # SABOTAGE (coverage-gcn-no-loops; recut r4 from bindings/xcnn_graph_native_door.mojo into the core nn_graph_new): ignore the disabled graph option
+         slot.normalize = w[5] != 0.0
+         slot.bias = w[6] != 0.0
+         slot.cached = w[10] != 0.0

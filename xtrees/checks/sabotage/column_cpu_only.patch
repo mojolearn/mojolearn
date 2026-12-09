@@ -51,27 +51,21 @@ index f14d36f6bc..12032e5c54 100644
              # THE SABOTAGE ARM: one extra draw on every keyed stream, so
              # every threshold (`draw_threshold_device`, `uniform_threshold`)
              # and every rescue pick is the stream's SECOND value. Wrong on
-diff --git a/bindings/xtrees_api_pyapi_door.mojo b/bindings/xtrees_api_pyapi_door.mojo
-index 47ed71667c..e01e19a97c 100644
---- a/bindings/xtrees_api_pyapi_door.mojo
-+++ b/bindings/xtrees_api_pyapi_door.mojo
-@@ -403,11 +403,14 @@ def tree_score_add_binding(nodes: PythonObject, values: PythonObject, acc: Pytho
-     _need(params, 2, "x_trees_tree_score_add")
-     var n = _count(_i(params, 0), "x_trees_tree_score_add")
-     if n > 0:
-+        var tw = _f(params, 1)
-+        comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
-+            tw = tw * 1.0000001  # COLUMN SABOTAGE: the CPU column only
-         comptime if XTREES_DEVICE_OPS:
--            elem_dev.tree_score_add_device(i32_ptr(Int(py=nodes)), f32_ptr(Int(py=values)), n, _f(params, 1),
-+            elem_dev.tree_score_add_device(i32_ptr(Int(py=nodes)), f32_ptr(Int(py=values)), n, tw,
-                                            f64_ptr(Int(py=acc)))
+diff --git a/xtrees/dart_units.mojo b/xtrees/dart_units.mojo
+--- a/xtrees/dart_units.mojo
++++ b/xtrees/dart_units.mojo
+@@ -356,7 +356,10 @@ def dart_predict_unit(
+                 node = l + 1
+             steps += 1
+         if ok:
+-            acc = sf64_add(acc, sf64_mul(coef[j], sf64_from_f32(values[lo + node])))
++            var tw = coef[j]
++            comptime if is_defined["MOJOLEARN_COLUMN_CPU"]():
++                tw = tw + (UInt64(1) << 30)  # COLUMN SABOTAGE: the CPU column only (recut r4 from bindings/xtrees_api_pyapi_door.mojo tree_score_add_binding: the per-tree weight about 2.4e-7 high)
++            acc = sf64_add(acc, sf64_mul(tw, sf64_from_f32(values[lo + node])))
          else:
--            tree_score_add(i32_ptr(Int(py=nodes)), f32_ptr(Int(py=values)), n, _f(params, 1), f64_ptr(Int(py=acc)))
-+            tree_score_add(i32_ptr(Int(py=nodes)), f32_ptr(Int(py=values)), n, tw, f64_ptr(Int(py=acc)))
-     return PythonObject(n)
- 
- 
+             bad[0] = Int32(1)
+         j += kk
 diff --git a/xtrees/glue_runs.mojo b/xtrees/glue_runs.mojo
 index ebdebefe93..8772f919b0 100644
 --- a/xtrees/glue_runs.mojo
