@@ -36,6 +36,7 @@
 #include <cstring>
 #include <deque>
 #include <limits>
+#include <map>
 #include <memory>
 #include <string>
 #include <type_traits>
@@ -123,7 +124,7 @@ struct Node {
 
 struct CaseFile {
     std::deque<cr_record> records;  // (a deque: a record's address never moves, its Nodes point at it)
-    std::vector<Node> fixtures, members, splits, verify, functions;
+    std::vector<Node> fixtures, members, splits, verify, functions, member_cases;
     std::int64_t schema_hash = 0;
     std::string error;
 
@@ -163,6 +164,7 @@ bool load(CaseFile &cases) {
         case 'S': cases.splits.push_back(root); break;
         case 'V': cases.verify.push_back(root); break;
         case 'X': cases.functions.push_back(root); break;
+        case 'M': cases.member_cases.push_back(root); break;
         default: cases.error = std::string("a record of kind ") + held->kind; break;
         }
     }
@@ -170,7 +172,7 @@ bool load(CaseFile &cases) {
     if (cases.error.empty() && f.bad) cases.error = "the case file holds a malformed record (its line printed above)";
     const std::pair<char, std::size_t> kinds[] = {{'F', cases.fixtures.size()}, {'E', cases.members.size()},
                                                   {'S', cases.splits.size()}, {'V', cases.verify.size()},
-                                                  {'X', cases.functions.size()}};
+                                                  {'X', cases.functions.size()}, {'M', cases.member_cases.size()}};
     for (const auto &k : kinds) {
         if (cases.error.empty() && cr_count(&f, k.first) != static_cast<std::int64_t>(k.second)) {
             cases.error = std::string("the header counts ") + std::to_string(cr_count(&f, k.first)) + " " + k.first +
@@ -1575,6 +1577,9 @@ void split_record(const Node &s) {
     }
 }
 
+// the member cases (M records): the interpreter of src/capi/tests/member_cases_run.h through the public API
+#include "member_cases_run.hpp"
+
 } // namespace
 
 int main(int argc, char **argv) {
@@ -1606,9 +1611,10 @@ int main(int argc, char **argv) {
     CHECK(cases.schema_hash == mojolearn::generated::schema_hash);
     CHECK(mojolearn_core_schema_hash() == cases.schema_hash);
     if (shard == 0) {
-        std::printf("cases F %zu\ncases E %zu\ncases S %zu\ncases V %zu (the core verify replays them)\ncases X %zu\n",
+        std::printf("cases F %zu\ncases E %zu\ncases S %zu\ncases V %zu (the core verify replays them)\ncases X %zu\n"
+                    "cases M %zu\n",
                     cases.fixtures.size(), cases.members.size(), cases.splits.size(), cases.verify.size(),
-                    cases.functions.size());
+                    cases.functions.size(), cases.member_cases.size());
     }
 
     method_words(shard, count);
@@ -1618,6 +1624,13 @@ int main(int argc, char **argv) {
 
     // the functions' inline cases, sharded as the estimators' (each function an independent unit)
     for (std::size_t k = shard; k < cases.functions.size(); k += count) function_record(cases.functions[k]);
+
+    // the member cases (M records), sharded as the estimators' (each case an independent unit)
+    std::size_t replayed = 0, mine = 0;
+    for (std::size_t k = shard; k < cases.member_cases.size(); k += count, ++mine) {
+        replayed += static_cast<std::size_t>(member_case_record(cases.member_cases[k], col));
+    }
+    std::printf("member cases: %zu replayed, %zu of another column or skipped\n", replayed, mine - replayed);
 
     // the list form of a method (S records), on the first shard only
     if (shard == 0) {
