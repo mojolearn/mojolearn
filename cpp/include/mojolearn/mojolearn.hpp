@@ -3693,35 +3693,79 @@ protected:
     /// (mojolearn_member_list_counts); t 0 (a fit on one output): the plain call into one Matrix of T, a list of one
     /// (the core converts to T as call_rows does); else ONE mojolearn_member_call_named with one dst per output, Matrix j
     /// rows x counts[j] in the method's output dtype, which the core writes straight from its answer (one copy, no RESULT,
-    /// nothing copied here). T must then be that dtype's element type (the generated default): another T is refused in
-    /// words, since the parts are the core's own bytes.
+    /// nothing copied here). A T other than that dtype's element type (thin4-g1 D1(b): converted, as before thin3-g1,
+    /// never refused): the RESULT form of the same call (n_dst 0), each part read from it once by mojolearn_result_get,
+    /// which converts to T in the core (one copy and the conversion, as call_rows' plain call converts).
     template <class T>
     std::vector<Matrix<T>> call_list(const detail::Method &m, const Input &X, const Keywords &keywords,
                                      std::initializer_list<detail::Named> extra = {}) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
-        const std::int64_t flags = detail::query_flags(m);
-        const detail::Extent size = output_extent(m.op, flags, X, Input(), 0);
-        constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
-        std::int64_t counts[cap] = {};
-        std::int64_t t = 0;
-        detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, counts, cap, &t),
-                      "member_list_counts");
         std::vector<Matrix<T>> parts;
-        if (t == 0) {
-            parts.emplace_back(size.rows, size.cols);
-            invoke(m, X, Input(), Input(), parts[0].data(), size.rows, size.cols, detail::dtype_word<T>(), keywords,
-                   nullptr, extra);
-            return parts;
+        std::vector<Warning> notices;
+        {
+            const std::unique_lock<std::mutex> lock = serial();
+            const std::int64_t flags = detail::query_flags(m);
+            const detail::Extent size = output_extent(m.op, flags, X, Input(), 0);
+            constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
+            std::int64_t counts[cap] = {};
+            std::int64_t t = 0;
+            detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, counts, cap, &t),
+                          "member_list_counts");
+            if (t == 0) {
+                parts.emplace_back(size.rows, size.cols);
+                invoke(m, X, Input(), Input(), parts[0].data(), size.rows, size.cols, detail::dtype_word<T>(),
+                       keywords, nullptr, extra);
+                return parts;
+            }
+            if (t > cap) {
+                throw Error("ValueError: mojolearn: this " + std::string(estimator_) + " fit has " +
+                            std::to_string(t) + " outputs; one call writes at most " + std::to_string(cap));
+            }
+            if (detail::dtype_word<T>() == size.dtype) {
+                list_into(m, X, keywords, extra, flags, size, counts, t, parts);
+                return parts;
+            }
+            // (thin4-g1 D1(b)) another T: the core's RESULT of t fields "<output>.<j>", each converted to T by the
+            // core's read (the conversion thin3-g1 had replaced by a refusal); its warnings read before it is freed
+            const detail::Pack kw = detail::pack(keywords, extra);
+            const detail::XView x(X);
+            detail::ResultGuard kept;
+            detail::check(mojolearn_member_call_named(
+                              family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
+                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
+                              nullptr, nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, flags, nullptr,
+                              &kept.handle),
+                          "call");
+            parts.reserve(static_cast<std::size_t>(t));
+            for (std::int64_t j = 0; j < t; ++j) {  // driver-loop: over the fit's outputs (t fields)
+                std::int64_t length = 0;
+                detail::check(mojolearn_result_name(kept.handle, j, nullptr, 0, &length), "result_name");
+                std::string name(static_cast<std::size_t>(length) + 1, '\0');
+                detail::check(mojolearn_result_name(kept.handle, j, &name[0], length + 1, &length), "result_name");
+                name.resize(static_cast<std::size_t>(length));
+                parts.emplace_back(size.rows, counts[j]);
+                Matrix<T> &part = parts.back();
+                std::int64_t rows = 0, cols = 0, dtype = 0;
+                if (part.size() > 0) {
+                    detail::check(mojolearn_result_get(kept.handle, name.c_str(), part.data(),
+                                                       part.size() * static_cast<std::int64_t>(sizeof(T)),
+                                                       detail::dtype_word<T>(), &rows, &cols, &dtype),
+                                  "result_get");
+                }
+            }
+            detail::read_result_notices(kept.handle, notices);
         }
-        if (t > cap) {
-            throw Error("ValueError: mojolearn: this " + std::string(estimator_) + " fit has " + std::to_string(t) +
-                        " outputs; one call writes at most " + std::to_string(cap));
-        }
-        if (detail::dtype_word<T>() != size.dtype) {
-            throw Error("TypeError: mojolearn: this " + std::string(estimator_) + " output has dtype " +
-                        std::to_string(size.dtype) + ": ask its parts in that element type (the generated default)");
-        }
+        detail::report(notices);
+        return parts;
+    }
+
+    /// The list form in place (call_list's T = the method's output dtype): ONE mojolearn_member_call_named with one dst
+    /// per output, part j rows x counts[j], written by the core (no RESULT, nothing copied here). Under the caller's lock.
+    template <class T>
+    void list_into(const detail::Method &m, const Input &X, const Keywords &keywords,
+                   std::initializer_list<detail::Named> extra, std::int64_t flags, const detail::Extent &size,
+                   const std::int64_t *counts, std::int64_t t, std::vector<Matrix<T>> &parts) {
         parts.reserve(static_cast<std::size_t>(t));
         std::vector<void *> dsts(static_cast<std::size_t>(t));
         std::vector<std::int64_t> shapes(static_cast<std::size_t>(2 * t)), ranks(static_cast<std::size_t>(t), 2),
@@ -3746,7 +3790,6 @@ protected:
                           nullptr, nullptr, nullptr, t, dsts.data(), ranks.data(), shape_of.data(), dtypes.data(),
                           flags, nullptr, &kept.handle),
                       "call");
-        return parts;
     }
 
     /// One operation's rows output IN THE DTYPE THE CORE ANSWERS (adapters4, genfix4 G4-4: the manifest's output
