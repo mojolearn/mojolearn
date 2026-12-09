@@ -81,7 +81,7 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal, member_route_column_name,
 )
 from core.member_route_rows import member_route_row_device
-from x_prep.prep_x_record import (
+from x_prep.prep_route_words import (  # the words leaf (audit untangle2-map I), not the prep record's run
     PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
     PREP_ROUTE_MAXABS_DIRECT,
 )

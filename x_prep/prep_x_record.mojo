@@ -21,15 +21,12 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.arena_cache_run import arena_scope_floor, arena_scope_cache, arena_cache_find_or_put
 
-comptime PREP_ROUTE_OUT = 1
-comptime PREP_ROUTE_SCRATCH = 2
-comptime PREP_ROUTE_RANGES = 4
-comptime PREP_ROUTE_DEV_PUT = 8
-#: The image exports the device row gather (`x_prep_dev_take_rows`).
-comptime PREP_ROUTE_TAKE_ROWS = 16
-#: The image ships MaxAbsScaler's direct fit (XP_MAXABS_FIT_DIRECT, PREP3_MAXABS; the door's
-#: SCALER_CAP_MAXABS_DIRECT): a fit over a whole host X runs it (lane pyout-w4-L6).
-comptime PREP_ROUTE_MAXABS_DIRECT = 32
+# PREP_ROUTE_* moved unchanged to the words leaf x_prep/prep_route_words.mojo (audit of lane untangle2-map, 2026-12-09);
+# imported back, so every importer of them from this module keeps them
+from x_prep.prep_route_words import (
+    PREP_ROUTE_OUT, PREP_ROUTE_SCRATCH, PREP_ROUTE_RANGES, PREP_ROUTE_DEV_PUT, PREP_ROUTE_TAKE_ROWS,
+    PREP_ROUTE_MAXABS_DIRECT,
+)
 
 #: The door's limit for the direct put (x_prep_native_owner_door).
 comptime _PUT_WORDS = 1048576
