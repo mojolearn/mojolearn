@@ -33,6 +33,7 @@ from core.member_abi import (
     MEMBER_F64, MEMBER_U8, MEMBER_BLOCK_SCALARS, MEMBER_NONE,
 )
 from core.member_host_surface import member_host_shape
+from core.member_families import MEMBER_FAMILY_NN_BLOCK, MEMBER_FAMILY_LM_TOKENIZER
 # the same word as core/member_host_door.mojo MEMBER_LAYOUT_COLUMN_MAJOR (256), read from the light result store so
 # this module imports no door (lane W1C-CORE: the host door now calls this module for get_feature_names_out and the
 # per-state attribute shape; a door import here would make the two modules import each other)
@@ -197,7 +198,13 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
         # a fixed value is still a FITTED attribute (Ridge.solver_ 'eig', precision_, fit_status_: Python sets each at
         # fit and has none before; audit-p3-m-nb SN6): an unfitted state is refused by its shape read, in the
         # member's words
-        _ = member_host_shape(plan, state, mask, record.fitted_shape)
+        if plan.family != MEMBER_FAMILY_NN_BLOCK and plan.family != MEMBER_FAMILY_LM_TOKENIZER:
+            # lane smoke-rest (smoke 17b5d89640: the mamba model-file lanes' weight_format, the lm_corpus lanes'
+            # ENDOFTEXT refused "no fitted-shape reading for the NnBlock / LmTokenizer member family"): a state of
+            # these two families is made whole by its construction (a block's weights by load_state_dict, a
+            # tokenizer's vocabulary by its loader), never fitted, and has no fitted shape; its class constants exist
+            # on every state. Two compares per constant read
+            _ = member_host_shape(plan, state, mask, record.fitted_shape)
         if a.text.byte_length() > 0:
             # a constant text (dtype text): its UTF-8 bytes and a NUL, the one form of every TEXT read (audit-p3-m-nb
             # SN6: it answered MEMBER_U8 bytes with no NUL, unlike every other text attribute)
