@@ -173,5 +173,41 @@ def test_pharmadev_exports_its_four_functions():
     assert set(ml.pharmadev.__all__) == {"nca", "bioequivalence", "drm", "pbpk_simulate"}
 
 
+# ---- get_params and attribute defaults as the reference libraries document them (checks-a 7, 185, 187, 193)
+
+
+def test_causal_defaults_read_back_through_get_params():
+    causal = ml.causal
+    p = causal.DRLearner().get_params(deep=False)
+    assert p["model_propensity"] == "auto" and p["model_regression"] == "auto" and p["cv"] == 2
+    assert p["min_propensity"] == 1e-6 and p["random_state"] is None and p["model_final"] is None
+    p = causal.IPWEstimator().get_params(deep=False)
+    assert p["estimand"] == "ate" and p["weighting"] == "hajek" and p["propensity_model"] is None
+    assert tuple(p["clip_bounds"]) == (1e-3, 0.999) and p["trim"] is None and p["alpha"] == 0.05
+    assert p["device"] is None
+    m = causal.LogisticRegressionPropensityModel().get_params(deep=False)
+    assert m["C"] == 1.0 and m["penalty"] == "l2" and m["max_iter"] == 1000 and m["fit_intercept"] is True
+    p = causal.NearestNeighborMatch().get_params(deep=False)
+    assert p["caliper"] == 0.2 and p["replace"] is False and p["ratio"] == 1 and p["shuffle"] is True
+    assert p["random_state"] is None and p["n_jobs"] == -1
+
+
+def test_mcmc_defaults_follow_numpyro():
+    import math
+    bayes = ml.bayes
+    import numpy as np
+    model = bayes.MultivariateNormalModel(np.array([1.0, -1.0], dtype=np.float32),
+                                          np.array([[1.0, 0.5], [0.5, 2.0]], dtype=np.float32))
+    n = bayes.NUTS(model)
+    assert (n.step_size, n.adapt_step_size, n.adapt_mass_matrix, n.dense_mass, n.target_accept_prob,
+            n.max_tree_depth) == (1.0, True, True, False, 0.8, 10)
+    h = bayes.HMC(model)
+    assert h.num_steps is None and h.trajectory_length == pytest.approx(2 * math.pi)
+    m = bayes.MCMC(n, num_warmup=10, num_samples=20)
+    assert (m.num_chains, m.thinning, m.postprocess_fn, m.chain_method, m.progress_bar, m.jit_model_args,
+            m.device) == (1, 1, None, "parallel", True, False, None)
+    assert bayes.RandomWalkMetropolis(model).scale == 1.0
+
+
 def test_vpc_takes_no_callback_keyword():
     assert not any("callback" in p or p.startswith("on_") for p in inspect.signature(ml.pharmacometrics.vpc).parameters)
