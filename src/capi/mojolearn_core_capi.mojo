@@ -2202,7 +2202,7 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
 
 #: lane thin3-core: capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR, the `features` word of a sizing call for a RANK-1 X
 comptime _CAPI_FEATURES_VECTOR = -1
-#: lane thin4-core: capi/mojolearn_core.h MOJOLEARN_OUTPUT_FORM_X_WORDS, the form of `mojolearn_member_output_form_x`
+#: lane thin4-core: capi/mojolearn_core.h MOJOLEARN_X_FORM_WORDS, the form of `mojolearn_member_output_form_x`
 comptime _CAPI_OUTPUT_FORM_X_WORDS = 17
 
 
