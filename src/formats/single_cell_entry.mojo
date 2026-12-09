@@ -120,8 +120,9 @@ def _int64_field(mut r: FnResult, which: Int, values: List[Int64]) raises:
     var shape: List[Int] = [len(values)]
     var dst = r.alloc(which, shape)
     if len(values) > 0:
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=dst), src=_U8P(unsafe_from_address=Int(values.unsafe_ptr())),
-                      count=len(values) * 8)
+        var to = _U8P(unsafe_from_address=dst)
+        var source = _U8P(unsafe_from_address=Int(values.unsafe_ptr()))
+        unsafe_memcpy(dest=to, src=source, count=len(values) * 8)
     _ = values
 
 
@@ -130,8 +131,9 @@ def _uint8_field(mut r: FnResult, which: Int, values: List[UInt8]) raises:
     var shape: List[Int] = [len(values)]
     var dst = r.alloc(which, shape)
     if len(values) > 0:
-        unsafe_memcpy(dest=_U8P(unsafe_from_address=dst), src=_U8P(unsafe_from_address=Int(values.unsafe_ptr())),
-                      count=len(values))
+        var to = _U8P(unsafe_from_address=dst)
+        var source = _U8P(unsafe_from_address=Int(values.unsafe_ptr()))
+        unsafe_memcpy(dest=to, src=source, count=len(values))
     _ = values
 
 
@@ -217,7 +219,7 @@ def single_cell_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, 
             raise Error("RuntimeError: single-cell function entry: the request layout differs")
         var a = FnIntPtr(unsafe_from_address=aa)
         var q = FnIntPtr(unsafe_from_address=pp)
-        var handle: Int
+        var handle = 0
         if operation == _OP_NAME_POSITIONS:
             handle = _name_positions(a, q)
         elif operation == _OP_INTERSECT_NAMES:

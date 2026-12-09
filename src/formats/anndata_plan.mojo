@@ -111,12 +111,12 @@ def _repr(doc: JsonDoc, node: Int) -> String:
         return out + "]"
     if json_member(doc, node, "@object") >= 0:
         return String("<object>")
-    var out = String("{")
+    var members = String("{")
     for i in range(count):  # small-loop(the members of one argument)
         if i:
-            out += ", "
-        out += py_str_repr(doc.names[node][i]) + ": " + _repr(doc, doc.kids[node][i])
-    return out + "}"
+            members += ", "
+        members += py_str_repr(doc.names[node][i]) + ": " + _repr(doc, doc.kids[node][i])
+    return members + "}"
 
 
 def _str(doc: JsonDoc, node: Int) -> String:
@@ -136,10 +136,6 @@ def _has(doc: JsonDoc, holder: Int, name: String) -> Bool:
             if json_string_is(doc, json_item(doc, holder, i), name):
                 return True
     return False
-
-
-def _text_node(mut doc: JsonDoc, text: String) -> Int:
-    return json_add_string(doc, text)
 
 
 def _read(mut doc: JsonDoc, kind: String) -> Int:
@@ -730,7 +726,7 @@ def _outputs(mut doc: JsonDoc, row: Int, args: Int) raises -> Int:
                 var reset = json_add_bool(doc, fresh and len(parts) > 1)
                 json_put(doc, w, "reset", reset)
                 if fresh:
-                    roots.append(root)
+                    roots.append(root^)
         var value = json_member(doc, o, "value")
         var pack = _pack(doc, value, args)
         json_put(doc, w, "pack", pack)
@@ -788,7 +784,7 @@ def _joint(mut doc: JsonDoc, row: Int, args: Int, box: Int) raises:
 
 
 def _parse_object(mut doc: JsonDoc, text: String, what: String) raises -> Int:
-    var node: Int
+    var node = -1
     try:
         node = json_parse(doc, _bytes_of(text))
     except problem:
