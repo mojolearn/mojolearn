@@ -49,7 +49,7 @@ from x_neighbors.function_rows_f7 import fn_f7_route_serves, fn_f7_route, FN_F7_
 # lane F8: model_selection functions
 from model_selection.function_rows_f8 import fn_f8_route_serves, fn_f8_route, FN_F8_ROUTE_TABLES
 # lane N-NLME: pharmacometrics.read_nmtran / write
-from core.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
+from nlme.function_rows_p3nlme import fn_p3nlme_route_serves, fn_p3nlme_route, FN_P3NLME_ROUTE_TABLES
 # lane NEW-SIGNAL: the spectral table
 from signal.function_rows_new_signal import fn_new_signal_route_serves, fn_new_signal_route, FN_NEW_SIGNAL_ROUTE_TABLES
 # lane NEW-CSP: the cross-spectral table

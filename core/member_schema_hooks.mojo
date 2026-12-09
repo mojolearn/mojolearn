@@ -19,8 +19,8 @@ from sequence.forecast_seq_schema import ets_spec_hook
 from core.gbdt_schema import gbdt_feature_freq_hook, gbdt_fit_hook, gbdt_host_hook, gbdt_learner_hook, gbdt_names_hook, gbdt_ordered_hook
 from gaussian_process.gp_schema import gp_kernel_bounds_hook
 from umap.manifold_schema import umap_metric_kwds_hook
-from core.nlme_nmtran_schema import nlme_nmtran_hook
-from core.nlme_schema import nlme_settings_hook, nlme_value_hook
+from nlme.nlme_nmtran_schema import nlme_nmtran_hook
+from nlme.nlme_schema import nlme_settings_hook, nlme_value_hook
 from transformer.nn_blocks_schema import nn_rope_scaling_hook
 from transformer.numeric_profile_spec import np_profile_block_hook
 from x_prep.prep_schema_hooks import onehot_drop_hook, prep_categories_hook, rowtotal_columns_hook, spline_knots_hook, target_categories_hook
