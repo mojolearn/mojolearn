@@ -665,7 +665,9 @@ classdef Model < handle
                     end
                 end
             end
-            if isfield(spec, 'bool_outputs') || isfield(spec, 'state_names') || isfield(spec, 'handle_names')
+            % (thin4-g2 audit: 'state_rows', the spec field thin3-g2 renamed from 'state_names'; the old name left a function
+            % of state rows only, cross_validate's estimator, without its models)
+            if isfield(spec, 'bool_outputs') || isfield(spec, 'state_rows') || isfield(spec, 'handle_names')
                 % lane forms-b round 2: flags as logical, state handles as models (the caller's own given one kept)
                 [onames, outs] = mojolearn.Model.function_forms(onames, outs, spec, names, values);
             end
