@@ -148603,7 +148603,8 @@
           "method": "predict_cov",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
@@ -148717,7 +148718,8 @@
           "method": "predict_cov",
           "input": "x",
           "keywords": []
-        }
+        },
+        "batch": false
       }
     },
     {
