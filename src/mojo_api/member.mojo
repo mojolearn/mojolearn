@@ -934,10 +934,11 @@ struct CSRAnswer(Movable):
 
 
 @always_inline
-def put(mut keys: List[String], mut values: List[SchemaValue], key: StringLiteral, var value: SchemaValue):
+def put(mut keys: List[String], mut values: List[SchemaValue], key: StaticString, var value: SchemaValue):
     """One named value of a construction (lane adapters-thin Layer 2: the generated constructors make one call per
     parameter, `put(keys, values, "n_clusters", named_int(n_clusters))`; the same key and value as the two appends it
-    replaces, so the same work)."""
+    replaces, so the same work). (thin-g3 audit: `key` a StaticString, as core/verify_run.mojo `_trace_lane` takes a
+    literal: one body, not one parametric StringLiteral instance per key across the generated constructors.)"""
     keys.append(String(key))
     values.append(value^)
 
@@ -2241,13 +2242,17 @@ struct FoldPairs(Movable):
     var member: Member
 
     def __init__(out self, trains: List[List[Int]], tests: List[List[Int]]) raises:
+        # (thin-g3 audit: one pair per fold of EITHER list, a missing side left out, so a trains / tests length mismatch
+        # is a pair of one side, refused by the core in its words as before; was: extra tests silently dropped)
+        var pairs = max(len(trains), len(tests))
         var tree = TreeValue()
-        tree.list(len(trains))
-        for k in range(len(trains)):  # driver-loop: over the folds (a handful)
-            tree.tuple(2 if k < len(tests) else 1)
-            tree.list(len(trains[k]))
-            for j in range(len(trains[k])):  # small-loop(one side's row indices, one node each)
-                tree.integer(trains[k][j])
+        tree.list(pairs)
+        for k in range(pairs):  # driver-loop: over the folds (a handful)
+            tree.tuple((1 if k < len(trains) else 0) + (1 if k < len(tests) else 0))
+            if k < len(trains):
+                tree.list(len(trains[k]))
+                for j in range(len(trains[k])):  # small-loop(one side's row indices, one node each)
+                    tree.integer(trains[k][j])
             if k < len(tests):
                 tree.list(len(tests[k]))
                 for j in range(len(tests[k])):  # small-loop(one side's row indices)
