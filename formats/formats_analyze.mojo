@@ -32,15 +32,15 @@ CARE: once per file: one read (and inflate) of the header, the image and the `.m
 in the image file's bytes. State: none."""
 from std.os.path import isfile
 from std.math import isfinite
-from medimg.formats_io import (
+from formats.formats_io import (
     mi_file_unzipped, mi_file_bytes, mi_is_gzip, mi_gunzip, mi_inflate, mi_ascii, mi_ends_with, mi_u16, mi_u32,
     mi_i16, mi_i32, mi_f32, mi_f64, mi_u64, mi_put_u16, mi_put_u32, mi_put_f32, mi_append_u32, mi_text_bytes,
 )
-from medimg.formats_nifti import (
+from formats.formats_nifti import (
     NiftiFile, NII_UINT8, NII_INT16, NII_INT32, NII_FLOAT32, NII_FLOAT64, nii_type_bytes, nii_type_name, mi_swap_ext,
     mi_unknown, mi_offset_of,
 )
-from medimg.formats_orient import mi_zooms
+from formats.formats_orient import mi_zooms
 from core.member_schema_text import schema_repr_text
 from std.memory import bitcast
 

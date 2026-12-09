@@ -28,7 +28,7 @@ configuration 0), each a little-endian word of `item` bytes.
 
 CARE: once per frame; the coefficients of one block at a time, the samples once into component planes, the
 upsampling and colour pass once per output sample. A frame is one task of the caller's parallel split."""
-from medimg.jpeg_base import (
+from formats.jpeg_base import (
     JpegState, JpegBits, JpegHuff, jpeg_next_scan, jpeg_huff_decode, jpeg_extend, jpeg_put, jpeg_ceil_div,
     jpeg_natural_order, M_SOF0, M_SOF1,
 )

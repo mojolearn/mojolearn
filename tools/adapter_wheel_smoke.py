@@ -176,7 +176,7 @@ def install_commands(python, wanted, extras, test_deps=None, torch_index=None):
         if w not in wanted:
             continue
         # medimage is no extra any more (lane lost-mechanisms, 2026-12-09: NIfTI and DICOM are the core's own readers,
-        # medimg/formats_*.mojo): its checker's independent oracles, nibabel and pydicom, are installed as test
+        # formats/formats_*.mojo): its checker's independent oracles, nibabel and pydicom, are installed as test
         # packages (MEDIMAGE_ORACLES), never through the product's metadata
         listed = list((extras or {}).get(w) or (MEDIMAGE_ORACLES if w == "medimage" else []))
         if not listed:

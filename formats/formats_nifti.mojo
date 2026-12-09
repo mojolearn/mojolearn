@@ -41,11 +41,11 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.tensor_view import shape_text
 from core.member_schema_text import schema_repr_text
-from medimg.formats_io import (
+from formats.formats_io import (
     MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_file_unzipped, mi_ends_with, mi_ascii, mi_u16, mi_u32, mi_i16,
     mi_i32, mi_i64, mi_f32, mi_f64,
 )
-from medimg.formats_orient import mi_axcodes
+from formats.formats_orient import mi_axcodes
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

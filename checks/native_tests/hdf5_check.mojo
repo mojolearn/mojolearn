@@ -23,8 +23,8 @@ from std.os import getenv, remove
 from std.ffi import external_call
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require as _require
-from medimg.formats_io import mi_write_file, mi_deflate
-from medimg.formats_load import mi_open_volume
+from formats.formats_io import mi_write_file, mi_deflate
+from formats.formats_load import mi_open_volume
 from core.fn_entry_kit import FN_I32, FN_I64, FN_F64, FN_F32, FN_U8, FN_TEXT
 from formats.hdf5_file import H5File, H5_UNDEF, h5_open, h5_lookup3
 from formats.hdf5_read import h5_path, h5_object, h5_attributes, h5_find_attr, h5_links, h5_root, H5I_FIXED_ARRAY

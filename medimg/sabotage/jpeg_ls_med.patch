@@ -1,6 +1,6 @@
-diff --git a/medimg/jpeg_ls.mojo b/medimg/jpeg_ls.mojo
---- a/medimg/jpeg_ls.mojo
-+++ b/medimg/jpeg_ls.mojo
+diff --git a/formats/jpeg_ls.mojo b/formats/jpeg_ls.mojo
+--- a/formats/jpeg_ls.mojo
++++ b/formats/jpeg_ls.mojo
 @@ -246,7 +246,7 @@
          if rc >= max(ra, rb):
              px = min(ra, rb)

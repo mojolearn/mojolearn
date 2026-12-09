@@ -22,13 +22,13 @@ WRITE (`mgh_header`): MGHImage(volume, affine, header) then set_data_dtype: dims
 CARE: once per file: one read, one inflate, one 90-byte header parse; the voxels are read where they lie in the file's
 bytes (nifti_fill's body: no copy). State: none."""
 from std.os.path import isfile
-from medimg.formats_io import (
+from formats.formats_io import (
     mi_file_unzipped, mi_i16, mi_i32, mi_f32, mi_put_u16, mi_put_u32, mi_put_f32, mi_ends_with,
 )
-from medimg.formats_nifti import (
+from formats.formats_nifti import (
     NiftiFile, NII_UINT8, NII_INT16, NII_INT32, NII_FLOAT32, nii_type_bytes, nii_type_name,
 )
-from medimg.formats_orient import mi_zooms
+from formats.formats_orient import mi_zooms
 
 comptime MGH_HEADER_BYTES = 284
 comptime MGH_FOOTER_BYTES = 16

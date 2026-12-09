@@ -37,7 +37,7 @@ from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.tensor_view import shape_text
-from medimg.formats_nifti import (
+from formats.formats_nifti import (
     NII_UINT8, NII_INT8, NII_INT16, NII_UINT16, NII_INT32, NII_UINT32, NII_INT64, NII_UINT64, NII_FLOAT32,
     NII_FLOAT64, nii_type_bytes,
 )

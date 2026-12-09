@@ -35,8 +35,8 @@ voxels are read where they lie in the BRIK's bytes; the per-plane factor table o
 State: none."""
 from std.os.path import isfile
 from core.member_schema_text import schema_parse_int, schema_parse_float
-from medimg.formats_io import mi_file_unzipped, mi_ends_with, mi_ascii, mi_text_bytes
-from medimg.formats_nifti import NiftiFile, NII_UINT8, NII_INT16, NII_FLOAT32, nii_type_bytes
+from formats.formats_io import mi_file_unzipped, mi_ends_with, mi_ascii, mi_text_bytes
+from formats.formats_nifti import NiftiFile, NII_UINT8, NII_INT16, NII_FLOAT32, nii_type_bytes
 
 comptime _AFNI_STRING = 0
 comptime _AFNI_INTEGER = 1

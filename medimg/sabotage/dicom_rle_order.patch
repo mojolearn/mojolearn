@@ -1,6 +1,6 @@
-diff --git a/medimg/formats_dicom.mojo b/medimg/formats_dicom.mojo
---- a/medimg/formats_dicom.mojo
-+++ b/medimg/formats_dicom.mojo
+diff --git a/formats/formats_dicom.mojo b/formats/formats_dicom.mojo
+--- a/formats/formats_dicom.mojo
++++ b/formats/formats_dicom.mojo
 @@ -311,7 +311,7 @@
      for s in range(count):  # small-loop(the segments: one per byte of a pixel)
          var p = offsets[s]

@@ -53,12 +53,12 @@ from core.host_predict_threads import host_predict_task_count_work, host_predict
 from core.tensor_view import shape_text
 from core.member_schema_text import schema_repr_text, schema_parse_float, schema_parse_int
 from core.sha256 import sha256_hex, sha256_hex_addr
-from medimg.formats_io import (
+from formats.formats_io import (
     MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_file_bytes, mi_write_file, mi_make_dirs, mi_join, mi_inflate,
     mi_deflate, mi_ascii, mi_text_bytes, mi_u16, mi_u32, mi_append_u16, mi_append_u32,
 )
-from medimg.formats_orient import mi_axcodes
-from medimg.jpeg_frames import (
+from formats.formats_orient import mi_axcodes
+from formats.jpeg_frames import (
     jpeg_ts_decoded, jpeg_ts_is_jpeg2000, encap_frame_spans, encap_frame_bytes, jpeg_decode_frame,
 )
 

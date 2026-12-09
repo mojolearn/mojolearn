@@ -1,6 +1,6 @@
-diff --git a/medimg/jpeg_lossless.mojo b/medimg/jpeg_lossless.mojo
---- a/medimg/jpeg_lossless.mojo
-+++ b/medimg/jpeg_lossless.mojo
+diff --git a/formats/jpeg_lossless.mojo b/formats/jpeg_lossless.mojo
+--- a/formats/jpeg_lossless.mojo
++++ b/formats/jpeg_lossless.mojo
 @@ -82,7 +82,7 @@
              raise Error("NotImplementedError: " + st.what + ": the lossless JPEG restart interval ("
                  + String(st.restart) + " samples) does not hold whole rows")

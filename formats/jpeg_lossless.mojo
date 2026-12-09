@@ -18,7 +18,7 @@ A scan with several components is interleaved sample by sample (each component's
 interval must hold whole rows (the restart resets the prediction to the first-row rule).
 
 CARE: once per frame; each sample decoded once into its component plane, the planes written once."""
-from medimg.jpeg_base import JpegState, JpegBits, JpegHuff, jpeg_next_scan, jpeg_huff_decode, jpeg_extend, jpeg_put
+from formats.jpeg_base import JpegState, JpegBits, JpegHuff, jpeg_next_scan, jpeg_huff_decode, jpeg_extend, jpeg_put
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 

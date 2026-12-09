@@ -1,6 +1,6 @@
-diff --git a/medimg/jpeg_base.mojo b/medimg/jpeg_base.mojo
---- a/medimg/jpeg_base.mojo
-+++ b/medimg/jpeg_base.mojo
+diff --git a/formats/jpeg_base.mojo b/formats/jpeg_base.mojo
+--- a/formats/jpeg_base.mojo
++++ b/formats/jpeg_base.mojo
 @@ -85,6 +85,6 @@
      if s == 0:
          return 0

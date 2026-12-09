@@ -1,6 +1,6 @@
-diff --git a/medimg/jpeg_dct.mojo b/medimg/jpeg_dct.mojo
---- a/medimg/jpeg_dct.mojo
-+++ b/medimg/jpeg_dct.mojo
+diff --git a/formats/jpeg_dct.mojo b/formats/jpeg_dct.mojo
+--- a/formats/jpeg_dct.mojo
++++ b/formats/jpeg_dct.mojo
 @@ -180,7 +180,7 @@
          tmp3 += z1 + z4
          o[out_at + 0] = Int32(_range_limit(_descale(tmp10 + tmp3, n2), center, maxval))

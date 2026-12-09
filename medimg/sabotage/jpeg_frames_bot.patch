@@ -1,6 +1,6 @@
-diff --git a/medimg/jpeg_frames.mojo b/medimg/jpeg_frames.mojo
---- a/medimg/jpeg_frames.mojo
-+++ b/medimg/jpeg_frames.mojo
+diff --git a/formats/jpeg_frames.mojo b/formats/jpeg_frames.mojo
+--- a/formats/jpeg_frames.mojo
++++ b/formats/jpeg_frames.mojo
 @@ -109,7 +109,7 @@
                  f0 += 1
              var spans = List[Int]()

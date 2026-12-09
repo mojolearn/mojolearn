@@ -31,8 +31,8 @@ from std.os.path import isfile
 from std.math import cos, sin
 from std.builtin.sort import sort
 from core.member_schema_text import schema_parse_float
-from medimg.formats_io import mi_file_bytes, mi_ends_with, mi_ascii
-from medimg.formats_nifti import NiftiFile, NII_INT8, NII_INT16, mi_swap_ext, mi_unknown
+from formats.formats_io import mi_file_bytes, mi_ends_with, mi_ascii
+from formats.formats_nifti import NiftiFile, NII_INT8, NII_INT16, mi_swap_ext, mi_unknown
 
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 

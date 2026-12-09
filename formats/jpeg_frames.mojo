@@ -21,12 +21,12 @@ is decoded where it lies.
 
 CARE: each frame is one independent unit; the caller (medimg/formats_dicom.mojo `_decode_all`) runs every frame of
 every file of a read as one parallel split, once per file at the read."""
-from medimg.jpeg_base import (
+from formats.jpeg_base import (
     jpeg_open, jpeg_next_scan, jpeg_check_frame, jpeg_byte, M_SOF0, M_SOF1, M_SOF3, M_SOF55,
 )
-from medimg.jpeg_dct import jpeg_dct_decode
-from medimg.jpeg_lossless import jpeg_lossless_decode
-from medimg.jpeg_ls import jpeg_ls_decode
+from formats.jpeg_dct import jpeg_dct_decode
+from formats.jpeg_lossless import jpeg_lossless_decode
+from formats.jpeg_ls import jpeg_ls_decode
 from std.memory import unsafe_memcpy
 
 comptime _U8P = MutPointer[UInt8, MutUntrackedOrigin]

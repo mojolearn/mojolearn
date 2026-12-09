@@ -687,7 +687,7 @@
     {"module": "tokenizer/tokenizer_text.mojo", "reason": "words: UTF-8 decode and its policy codes per decoded string; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/train/bpe_train.mojo", "reason": "the BPE vocabulary trainer's pair-count and merge body (pure host, no state) the host tokenizer shell runs; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
     {"module": "tokenizer/vocab.mojo", "reason": "the pretrained-vocabulary encoder (VocabTokenizer) per encoded string; imports only the floor and leaves (lane untangle-nn, 2026-12-09)"},
-    {"module": "tokenizer/lm_corpus_files_run.mojo", "reason": "the corpus file words (write bytes, mkdirs, join, file size); imports only the floor (untangle-series-stats: medimg/formats_io.mojo writes its files with them)"}
+    {"module": "tokenizer/lm_corpus_files_run.mojo", "reason": "the corpus file words (write bytes, mkdirs, join, file size); imports only the floor (untangle-series-stats: formats/formats_io.mojo writes its files with them)"}
    ],
    "note": "LmTokenizer, LmByte, LmCausal (their model code sits in training/, transformer/, mamba/ of the neural family)"},
   {"family": "series", "units": ["series"], "dirs": ["signal", "arima", "tsa", "seqmc", "holtwinters", "statespace", "neuralops", "x_fft", "image", "medimg"],
@@ -759,11 +759,6 @@
    "note": "Ensemble, Split, Conformal, Parallel, CrossVendor (parallel/: the Parallel member and the p1a / p1b tables, all in unit meta; lane untangle-front, 2026-12-09)"},
   {"family": "tools", "units": ["recipe", "evidence", "formats"], "dirs": ["formats", "recipe"],
    "leaves": [
-    {"module": "formats/hdf5_file.mojo", "reason": "the HDF5 file reader's superblock / header words and byte reads (bytes in, typed values out, no state): the series family's MINC reader (medimg/formats_minc.mojo) parses its file with it once per file read; imports only the floor (lane untangle2-meta, 2026-12-09)"},
-    {"module": "formats/hdf5_heap.mojo", "reason": "the HDF5 reader's heap and B-tree words under hdf5_read / hdf5_data (no state); imports only hdf5_file.mojo (lane untangle2-meta, 2026-12-09)"},
-    {"module": "formats/hdf5_read.mojo", "reason": "the HDF5 reader's object / attribute walk (no state), once per file read by the importing family; imports only hdf5_file.mojo and hdf5_heap.mojo (lane untangle2-meta, 2026-12-09)"},
-    {"module": "formats/hdf5_data.mojo", "reason": "the HDF5 reader's dataset decode (its row tasks inside it), once per dataset read by the importing family; no state; imports only the floor and the three reader leaves above (lane untangle2-meta, 2026-12-09)"},
-    {"module": "formats/netcdf_read.mojo", "reason": "the NetCDF classic reader (bytes in, typed values out, no state), once per MINC 1 file read; imports only the floor (lane untangle2-meta, 2026-12-09)"}
    ],
    "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"}
  ],

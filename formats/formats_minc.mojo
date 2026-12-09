@@ -42,9 +42,9 @@ from formats.netcdf_read import (
     NcFile, NcVar, NcAttr, nc_from_bytes, nc_attr_index, nc_values_at, nc_type_size, NC_BYTE, NC_CHAR, NC_SHORT,
     NC_INT, NC_FLOAT, NC_DOUBLE,
 )
-from medimg.formats_io import mi_file_unzipped, mi_ends_with, mi_text_bytes
-from medimg.formats_nifti import NiftiFile, NII_FLOAT32, NII_FLOAT64
-from medimg.formats_orient import mi_minc_affine
+from formats.formats_io import mi_file_unzipped, mi_ends_with, mi_text_bytes
+from formats.formats_nifti import NiftiFile, NII_FLOAT32, NII_FLOAT64
+from formats.formats_orient import mi_minc_affine
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

@@ -11,7 +11,7 @@ The wiring lane adds the dispatch lines to core/function_route.mojo `_rows_route
 from core.function_call import FunctionRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from medimg.formats_entry import medimage_fn_entry_v1, MEDIMAGE_FN_ABI, MEDIMAGE_FN_OPERATION_COUNT
+from formats.formats_entry import medimage_fn_entry_v1, MEDIMAGE_FN_ABI, MEDIMAGE_FN_OPERATION_COUNT
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_MEDIMAGE_ROUTE_TABLES = "mojolearn.medimage.functions.v1"

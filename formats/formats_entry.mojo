@@ -49,11 +49,11 @@ from core.tensor_view import shape_text
 from core.member_schema_text import schema_repr_text
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from medimg.formats_io import MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_is_dir, mi_ends_with
-from medimg.formats_nifti import NiftiFile, nifti_volume, nifti_fill
-from medimg.formats_load import mi_open_volume
-from medimg.formats_write import mi_write_labels
-from medimg.formats_dicom import DicomSeries, dicom_files, dicom_series, dicom_volume, dicom_fill, dicom_write
+from formats.formats_io import MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_is_dir, mi_ends_with
+from formats.formats_nifti import NiftiFile, nifti_volume, nifti_fill
+from formats.formats_load import mi_open_volume
+from formats.formats_write import mi_write_labels
+from formats.formats_dicom import DicomSeries, dicom_files, dicom_series, dicom_volume, dicom_fill, dicom_write
 
 comptime MEDIMAGE_FN_ABI = "mojolearn.medimage.functions.v1"
 comptime MEDIMAGE_FN_OPERATION_COUNT = 7

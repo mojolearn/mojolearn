@@ -28,7 +28,7 @@ Refused by name: sample interleaving (ILV 2), mapping tables, a non-zero point t
 
 CARE: once per frame; each sample decoded once, two line buffers per component, each line's words written
 to the output as it is decoded."""
-from medimg.jpeg_base import JpegState, JpegBits, jpeg_next_scan, jpeg_put
+from formats.jpeg_base import JpegState, JpegBits, jpeg_next_scan, jpeg_put
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _RUN = 405  # the run interruption contexts: 405 (RItype 0) and 406 (RItype 1)

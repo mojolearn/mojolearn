@@ -39,17 +39,17 @@ from std.os import getenv, remove, listdir, rmdir
 from std.ffi import external_call
 from std.memory import bitcast
 from checks.native_tests.testsuite_cases import require as _require
-from medimg.formats_io import (
+from formats.formats_io import (
     MiVolume, MI_OUT_F32, MI_OUT_F64, MI_OUT_I64, mi_write_file, mi_make_dirs, mi_join, mi_put_u16, mi_put_u32,
     mi_put_f32, mi_append_u16, mi_append_u32, mi_text_bytes, mi_gzip, mi_deflate, mi_file_bytes, mi_f32, mi_f64,
 )
-from medimg.formats_analyze import analyze_mat_bytes
-from medimg.formats_nifti import nifti_open, nifti_volume, nifti_fill, NII_INT16, NII_UINT8
-from medimg.formats_load import mi_open_volume
-from medimg.formats_write import mi_write_labels
-from medimg.formats_orient import mi_axcodes, mi_qform_words
-from medimg.jpeg_frames import jpeg_decode_frame, encap_frame_spans, encap_frame_bytes
-from medimg.formats_dicom import (
+from formats.formats_analyze import analyze_mat_bytes
+from formats.formats_nifti import nifti_open, nifti_volume, nifti_fill, NII_INT16, NII_UINT8
+from formats.formats_load import mi_open_volume
+from formats.formats_write import mi_write_labels
+from formats.formats_orient import mi_axcodes, mi_qform_words
+from formats.jpeg_frames import jpeg_decode_frame, encap_frame_spans, encap_frame_bytes
+from formats.formats_dicom import (
     dicom_open, dicom_series, dicom_volume, dicom_fill, dicom_write, dicom_text, dicom_us, dicom_has, T_ROWS,
     T_COLUMNS, T_BITS_ALLOCATED, T_PIXEL_DATA, T_IMAGE_TYPE, T_SERIES_DESCRIPTION, T_SOURCE_IMAGE_SEQUENCE,
     T_SOP_INSTANCE,

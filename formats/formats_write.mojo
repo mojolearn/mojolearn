@@ -35,22 +35,22 @@ writing every voxel straight into the file's bytes, one deflate per gzipped file
 from std.math import isfinite
 from std.memory import bitcast
 from core.member_schema_text import schema_repr_text
-from medimg.formats_io import (
+from formats.formats_io import (
     mi_write_file, mi_gzip, mi_ends_with, mi_ascii, mi_i32, mi_i16, mi_f32, mi_put_u16, mi_put_u32, mi_put_u64,
     mi_put_f32, mi_put_f64, mi_text_bytes,
 )
-from medimg.formats_nifti import (
+from formats.formats_nifti import (
     NII_FLOAT32, nii_type_bytes, nii_dtype_code, mi_is_pair_path, mi_pair_paths, mi_unknown,
 )
-from medimg.formats_scale import (
+from formats.formats_scale import (
     MiLayout, MiStore, mi_label_layout, mi_store_plan, mi_store_voxels, MI_WRITER_NONE, MI_WRITER_SLOPE,
     MI_WRITER_SLOPE_INTER,
 )
-from medimg.formats_orient import mi_qform_words
-from medimg.formats_mgh import mgh_is_path, mgh_header, MGH_HEADER_BYTES, MGH_KEPT_BYTES
-from medimg.formats_analyze import analyze_header, analyze_mat_bytes, analyze_mat_path
-from medimg.formats_parrec import parrec_is_path, parrec_descr
-from medimg.formats_afni import afni_is_head_text
+from formats.formats_orient import mi_qform_words
+from formats.formats_mgh import mgh_is_path, mgh_header, MGH_HEADER_BYTES, MGH_KEPT_BYTES
+from formats.formats_analyze import analyze_header, analyze_mat_bytes, analyze_mat_path
+from formats.formats_parrec import parrec_is_path, parrec_descr
+from formats.formats_afni import afni_is_head_text
 
 comptime MI_HDR_NONE = 0
 comptime MI_HDR_NIFTI1 = 1

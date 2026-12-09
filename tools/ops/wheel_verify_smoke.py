@@ -1083,7 +1083,7 @@ def split_long_files(par, splittable, args, argv, cwd, env):
 #: check_mudata_adapter.py). Their old Python test files went with the old package and have no successor in
 #: python_capi/tests yet (tests=(): the extra still installs, imports and runs its checkers; the test files are the
 #: planned item "adapter tests" of ~/mojolearn-evidence/briefs-20261209/lost-mechanisms-RESULT.md). No `medimage`:
-#: NIfTI and DICOM are the core's own readers now (medimg/formats_*.mojo), with no third-party package.
+#: NIfTI and DICOM are the core's own readers now (formats/formats_*.mojo), with no third-party package.
 ADAPTER_EXTRAS = {
     "torch": dict(modules=(), imports=("torch", "onnx", "onnxscript"), tests=(), checkers=()),
     # one extra for both front-ends: `mojolearn[anndata]` installs anndata and mudata (python_capi/pyproject.toml)

@@ -158,7 +158,7 @@
    "families": [], "kind_families": [], "words_families": [],
    "note": "the model_verify function table (round 3: from tools)"},
   {"unit": "formats", "root": "capi/split/unit_formats.mojo",
-   "member_rows": [], "function_rows": ["formats/function_rows_formats.mojo", "medimg/function_rows_medimage.mojo", "formats/function_rows_h5ad.mojo"],
+   "member_rows": [], "function_rows": ["formats/function_rows_formats.mojo", "formats/function_rows_medimage.mojo", "formats/function_rows_h5ad.mojo"],
    "families": [], "kind_families": [], "words_families": [],
    "note": "import formats, medimage and h5ad function tables (round 3: from tools)"},
   {"unit": "nnrt", "root": "capi/split/unit_nnrt.mojo", "member_rows": [], "function_rows": [],

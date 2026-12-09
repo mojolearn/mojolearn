@@ -1,6 +1,6 @@
-diff --git a/medimg/formats_parrec.mojo b/medimg/formats_parrec.mojo
---- a/medimg/formats_parrec.mojo
-+++ b/medimg/formats_parrec.mojo
+diff --git a/formats/formats_parrec.mojo b/formats/formats_parrec.mojo
+--- a/formats/formats_parrec.mojo
++++ b/formats/formats_parrec.mojo
 @@ -342,7 +342,7 @@
      for k in range(n_used):  # driver-loop: over the array's planes (slice, volume)
          f.planes.append(order[k])

@@ -36,15 +36,15 @@ slice_axis, the MedicalImage fields and the parallel voxel fill are one body for
 CARE: once per read: one existence check, one extension test, the chosen reader's one read per file (the CIFTI-2 test
 reads one word of the header already read). State: none."""
 from std.os.path import isfile
-from medimg.formats_io import mi_ends_with, mi_file_unzipped, mi_i32
-from medimg.formats_nifti import (
+from formats.formats_io import mi_ends_with, mi_file_unzipped, mi_i32
+from formats.formats_nifti import (
     NiftiFile, nifti_open, nifti_parse, nifti_pair_magic, mi_is_pair_path, mi_pair_paths, mi_unknown,
 )
-from medimg.formats_analyze import analyze_parse
-from medimg.formats_mgh import mgh_is_path, mgh_open
-from medimg.formats_parrec import parrec_is_path, parrec_open
-from medimg.formats_minc import minc_is_path, minc_open
-from medimg.formats_afni import afni_is_path, afni_open
+from formats.formats_analyze import analyze_parse
+from formats.formats_mgh import mgh_is_path, mgh_open
+from formats.formats_parrec import parrec_is_path, parrec_open
+from formats.formats_minc import minc_is_path, minc_open
+from formats.formats_afni import afni_is_path, afni_open
 
 
 def _cifti_intent(f: NiftiFile) -> Int:
