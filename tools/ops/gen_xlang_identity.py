@@ -37,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from adapter_templates import go_template, mojo_template, r_template  # noqa: E402
 
 CASES = ROOT / "tests/xlang_identity/cases/cases.json"
-MANIFEST = ROOT / "capi/mojolearn_api.json"
+MANIFEST = ROOT / "src/capi/mojolearn_api.json"  # under the import root src/ (2026-12-09)
 BASE = ROOT / "tests/xlang_identity"
 OUTS = {
     "c": BASE / "c/cases_generated.h",

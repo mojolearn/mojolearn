@@ -38,6 +38,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+SRC = REPO / "src"  # the Mojo import root (2026-12-09): the manifest and the conformance cases are under it
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from adapter_templates import mojo_template, r_template  # noqa: E402
@@ -57,9 +58,9 @@ TEMPLATES[matlab_template.LANG] = matlab_template
 TEMPLATES[lean_template.LANG] = lean_template
 # not a language: the paper's citation from capi/citation.json into every package's citation file (its module note)
 TEMPLATES[citation_template.LANG] = citation_template
-MANIFEST = REPO / "capi" / "mojolearn_api.json"
-CONFORMANCE = REPO / "capi" / "tests" / "conformance.json"
-FUNCTION_CONFORMANCE = REPO / "capi" / "tests" / "function_conformance.json"
+MANIFEST = SRC / "capi" / "mojolearn_api.json"
+CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
+FUNCTION_CONFORMANCE = SRC / "capi" / "tests" / "function_conformance.json"
 
 
 def render(template, manifest, conformance, function_conformance):

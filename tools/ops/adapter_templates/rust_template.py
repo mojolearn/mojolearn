@@ -83,8 +83,8 @@ def _method_of(m):
 
 LANG = "rust"
 REPO = Path(__file__).resolve().parents[3]
-CORE_H = REPO / "capi" / "mojolearn_core.h"
-ESTIMATORS_H = REPO / "capi" / "mojolearn_estimators.h"
+CORE_H = REPO / "src" / "capi" / "mojolearn_core.h"
+ESTIMATORS_H = REPO / "src" / "capi" / "mojolearn_estimators.h"
 
 SYS_OUT = "rust/mojolearn-sys/src/lib.rs"
 EST_OUT = "rust/mojolearn/src/estimators.rs"
