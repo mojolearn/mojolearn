@@ -13,7 +13,8 @@ Every refusal and repr text the core writes quotes a text as the old package's w
     \\uHHHH (up to U+FFFF) or \\UHHHHHHHH; hex digits lower case.
 
 The printable test reads the non-printable ranges tokenizer/tools/gen_unicode_printable.py writes from Python's own
-`str.isprintable()` at the pinned Unicode version (core/unicode_printable_generated.mojo, fixed-width hex
+`str.isprintable()` at the pinned Unicode version (core/unicode_printable_generated.mojo, written by
+tokenizer/tools/gen_unicode_table.sh at every build, not tracked; fixed-width hex
 records searched in place). A byte that starts no UTF-8 sequence (a C text may hold any bytes; Python's str never
 does) is shown as the code point Python's surrogateescape gives it, U+DC80 .. U+DCFF, as \\udcHH. An encoded surrogate
 (ED A0..BF xx, what surrogatepass writes) is its code point, which is not printable.
@@ -27,7 +28,7 @@ Cost: once per refusal or repr text, never inside a data loop. An ASCII text pay
 lookup; the table is searched (log2 of about seven hundred records) only for a non-ASCII code point. Serial by nature
 (one text, in order).
 """
-from core.unicode_printable_generated import UNICODE_NONPRINT_RANGES  # generated into core/ (lane split-build round 3; lane untangle-front: the tracked copy moved there from tokenizer/impl/, where tokenizer/tools/gen_unicode_printable.py writes it)
+from core.unicode_printable_generated import UNICODE_NONPRINT_RANGES  # generated into core/ at build time (gitignored)
 
 comptime _HEX = "0123456789abcdef"
 
