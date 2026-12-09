@@ -21,6 +21,26 @@ from core.member_route_rows_explain import explain_route_serves, explain_route_k
 from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
 # Explain's member (late-bound: core/member_late_entry.mojo)
 from core.explain_member import explain_member_v1
+# the front's calls into this unit (SPLIT_OP_SEAM, lane split-seams-a): this unit's schema hooks (SEAM_SCHEMA_HOOK,
+# core/split_hooks_trees.mojo, generated into the split stage by tools/ops/capi_split.py from the map's hook_modules)
+from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
+from core.split_hooks_trees import split_hooks_answer
+# core/seam_dart.mojo (ids core/seam_ids_a.mojo), answered with the direct call it makes in the single library
+from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
+from core.trees_dart_new_words import dart_schema_finish_words
+
+
+def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
+    """One front call (core/split_unit.mojo SPLIT_OP_SEAM): ints [seam id, words...], addresses as
+    core/seam_ids_a.mojo lays them out."""
+    var seam = split_int(pp, np, 0)
+    if seam == SEAM_SCHEMA_HOOK:
+        split_hooks_answer(aa, na, pp, np)
+    elif seam == SEAM_DART_SCHEMA_FINISH:
+        var words = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        dart_schema_finish_words(split_int(pp, np, 1), words[])
+    else:
+        raise split_not_here("trees", "seam " + String(seam))
 
 
 def _refusal(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) -> String:
@@ -65,6 +85,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             raise split_not_here("trees", "the function entry table '" + table[] + "'")
         split_put_function_route(split_int(aa, na, 1), fn_p3gbdt_route(table[]))
         split_put_result(result, 1)
+    elif operation == SPLIT_OP_SEAM:
+        _seam(aa, na, pp, np)
     else:
         raise split_not_here("trees", "operation " + String(operation))
 

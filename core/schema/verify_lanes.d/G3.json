@@ -47,7 +47,7 @@
      "calls": [
        {"method": "bind_params", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}]},
        {"method": "step", "arrays": [{"name": "params", "dtype": "F32", "shape": [2, 3], "values": [0.5, -1.0, 0.25, 1.5, 0.0, -0.5]}, {"name": "grads", "dtype": "F32", "shape": [2, 3], "values": [0.25, 0.5, -0.5, 1.0, -0.25, 0.125]}]},
-       {"method": "state_dict", "digest": true}]},
+       {"method": "state_items", "digest": true}]},
 
     {"lane": "identity.sequence-lamb-device", "old_case": "tools/identity_lanes/coverage.py:sequence-lamb-device", "profile": "identity",
      "note": "LAMB with always_adapt and trust_clip and no weight decay (the old lane's 'adapt' configuration; the existing LAMB lane runs the defaults): one step, the state digested.",
@@ -228,7 +228,7 @@
     {"lane": "identity.numeric-profile-parts", "old_case": "tools/identity_lanes/numeric_profile_parts.py:numeric-profile-parts", "profile": "identity",
      "note": "TransformerBlock under numeric_profile 'fixed15_v1' (the existing lane runs the float32 default): the 15-bit fixed-point projections of the block, forward on the sequence_d8 fixture. The CausalLM cases of the old lane need a checkpoint directory (PROPERTY in the map).",
      "estimator": "TransformerBlock", "construct": {"n_heads": 2, "numeric_profile": "fixed15_v1"},
-     "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4}},
+     "arrays": {"method": "load_state_dict", "fill": "nn3_ramp", "words": {"d_model": 8, "intermediate": 16, "n_heads": 2, "n_kv_heads": 2, "head_dim": 4, "gate_proj.weight": 1}},
      "fixture": "sequence_d8", "call": {"method": "forward", "input": "x"}},
 
     {"lane": "identity.byte-lm-host-infer-loss", "old_case": "tools/identity_lanes/fault_verify.py:byte-lm-host-infer-loss", "profile": "identity",

@@ -65,11 +65,16 @@ static int64_t nnscvi_query(int64_t family, int64_t state, int64_t query, int64_
     const int64_t *shapes[1] = {extent};
     int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
     *result = 0;
+    /* rt4 (smoke 3347bc5613 :233): SCVI.save(dir_path, ...) reads no X (core/schema SCVI save: "inputs": []); the
+       core refuses an array block it does not take, so save is called with none */
+    int with_x = query != NNSCVI_Q_SAVE;
     return mojolearn_member_call_named(family, state, MOJOLEARN_OP_TRANSFORM, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
                                        0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, nk,
                                        nk ? keys : NULL, nk ? kinds : NULL, nk ? numbers : NULL,
-                                       nk ? integers : NULL, texts, NULL, NULL, 1, names, arrays, ranks, shapes,
-                                       dtypes, 0, NULL, NULL, NULL, NULL, query + 1, value, result);
+                                       nk ? integers : NULL, texts, NULL, NULL, with_x ? 1 : 0,
+                                       with_x ? names : NULL, with_x ? arrays : NULL, with_x ? ranks : NULL,
+                                       with_x ? shapes : NULL, with_x ? dtypes : NULL, 0, NULL, NULL, NULL, NULL,
+                                       query + 1, value, result);
 }
 
 /* get_latent_representation(X) into out (n x k); the call's return */
@@ -171,6 +176,31 @@ static void nnscvi_fit_case(void) {
                                 &cols, &dtype));
         CHECK(isfinite(loss) && loss > 0, "reconstruction_loss %g is not a positive number", loss);
         mojolearn_result_free(result);
+        if (!(isfinite(loss) && loss > 0)) {
+            /* rt4-trace (smoke 3347bc5613 :172, -1.75132): the C entry hands scvi_infer the old door's words (code,
+               chunk, n_samples 1, give_mean, return_mean, latent_library 0, seed words, return_dist 0; library_size
+               1.0; the fitted params_ in place; X dense f32 C order), so the sign is the kernel's: each cell's
+               -sum_g log p(x | z) (return_mean=False, not negated) and the ELBO print which cells and genes go
+               positive in log p, for the next round to localise (spf_count_value ZINB, the program replay) */
+            const char *k[1] = {"return_mean"};
+            int64_t kk[1] = {MOJOLEARN_VALUE_BOOL};
+            double nn[1] = {0};
+            int64_t ii[1] = {0};
+            float cells[NNSCVI_N];
+            int64_t per = 0;
+            printf("capi_smoke: p3nnscvi diag get_elbo %g\n", value);
+            if (nnscvi_query(fa, ea, NNSCVI_Q_RECONSTRUCTION, 1, k, kk, nn, ii, NULL, &value, &per) == 0 && per &&
+                mojolearn_result_get(per, "reconstruction_loss", cells, (int64_t)sizeof cells, MOJOLEARN_DTYPE_F32,
+                                     &rows, &cols, &dtype) == 0) {
+                for (int i = 0; i < NNSCVI_N; i++)
+                    printf("capi_smoke: p3nnscvi diag cell %d counts %g %g %g reconstruction_loss %g\n", i,
+                           MOJOLEARN_CONFORMANCE_COUNTS_X[i * NNSCVI_D], MOJOLEARN_CONFORMANCE_COUNTS_X[i * NNSCVI_D + 1],
+                           MOJOLEARN_CONFORMANCE_COUNTS_X[i * NNSCVI_D + 2], cells[i]);
+            } else {
+                printf("capi_smoke: p3nnscvi diag per-cell query: %s\n", last_error());
+            }
+            if (per) mojolearn_result_free(per);
+        }
     }
     mojolearn_member_free(fa, ea);
     mojolearn_member_free(fb, eb);

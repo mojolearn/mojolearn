@@ -158,6 +158,17 @@ def _dtype_word(dtype: Int) raises -> String:
         return String("<i8")
     if dtype == MEMBER_U8:
         return String("|u1")
+    # lane rt4-neural (smoke 3347bc5613: Sequential.float16 "a fitted value of dtype 6 has no digest word"): the
+    # half-width and narrow fitted values (a float16 Sequential's params) in the RESULT digest's words
+    # (`_result_dtype_word`, THE ONE dtype table); their element bytes are member_dtype_bytes' (2, 2, 4, 1)
+    if dtype == 6:
+        return String("<f2")
+    if dtype == MEMBER_BF16:
+        return String("bf16")
+    if dtype == MEMBER_U32:
+        return String("<u4")
+    if dtype == MEMBER_I8:
+        return String("|i1")
     raise Error("RuntimeError: mojolearn core: a fitted value of dtype " + String(dtype) + " has no digest word")
 
 
