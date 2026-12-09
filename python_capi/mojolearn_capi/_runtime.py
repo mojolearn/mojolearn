@@ -3014,16 +3014,62 @@ def _on_device(a):
     return probe is not None and int(probe()[0]) not in _DL_HOST
 
 
+#: Py_TPFLAGS_HEAPTYPE: a type made by a class statement (a user's), not a static extension type
+_HEAP_TYPE = 1 << 9
+
+
+def _native_type(cls, module, name):
+    """Whether `cls` is the static extension type `module.name`: its metaclass exactly `type` and not a heap type, so
+    no user class and no metaclass hook answers the immutable reads that follow."""
+    return (type(cls) is type and not (cls.__flags__ & _HEAP_TYPE)
+            and cls.__module__ == module and cls.__name__ == name)
+
+
+def _torch_admitted():
+    """PyTorch's module for run_torch, admitted WITHOUT RUNNING ANY OF ITS HOOKS (lane parity-tests, 2026-12-09:
+    the old door's admission, e8b04101e1^ bindings/autograd_torch_program_pyapi_door.mojo:150-275, which the ported
+    python_capi/tests/test_torch_program_module_admission.py found missing): `torch` and `torch._C` exact modules
+    (never a module subclass, whose __getattribute__ would run), their namespaces read through __dict__ (never a
+    module-level __getattr__), the allocator's native function container, and the native dtypes with their own
+    float32 / int32. A replaced one is refused by TypeError before any tensor is read or any output allocated. Once per
+    run_torch call (a few dictionary reads), outside every loop; a caller of any other method pays nothing."""
+    torch = sys.modules.get("torch")
+    if torch is None:
+        import torch  # noqa: F401  (a caller of run_torch has PyTorch: its inputs are tensors)
+        torch = sys.modules["torch"]
+    native = sys.modules.get("torch._C")
+    if type(torch) is not types.ModuleType or type(native) is not types.ModuleType:
+        raise TypeError("run_torch requires PyTorch's own modules: sys.modules['torch'] or sys.modules['torch._C'] "
+                        "was replaced")
+    public, fields = vars(torch), vars(native)
+    if public.get("_C") is not native:
+        raise TypeError("run_torch requires PyTorch's own modules: torch._C was replaced")
+    if not _native_type(type(fields.get("_VariableFunctions")), "torch._C", "_VariableFunctionsClass"):
+        raise TypeError("run_torch requires PyTorch's native function container: torch._C._VariableFunctions was "
+                        "replaced")
+    dtype = public.get("dtype")
+    if not _native_type(dtype, "torch", "dtype"):
+        raise TypeError("run_torch requires PyTorch's native dtype: torch.dtype was replaced")
+    f32, i32 = public.get("float32"), public.get("int32")
+    if type(f32) is not dtype or type(i32) is not dtype or str(f32) != "torch.float32" or str(i32) != "torch.int32":
+        raise TypeError("run_torch requires PyTorch's native dtypes: torch.float32 or torch.int32 was replaced")
+    return torch
+
+
 def _torch_run(est, call, tensors):
     """run_torch (lane old-python-core r2 F4; lane forms-c the device route): host tensors are lent through their
     detached views and the outputs answered as host tensors (`_torch_answer`); arrays on a GPU (PyTorch tensors, MAX
     buffers with mojolearn.adapters.max imported) are lent as device arrays and the outputs allocated by their framework
     on the first one's device (`_device_run`). One DLPack device probe per input per call decides which; a caller of any
-    other method pays nothing."""
+    other method pays nothing. PyTorch's namespace is admitted first, hook-free (`_torch_admitted`), wherever PyTorch
+    answers the call (the host route, the PyTorch device route)."""
     first = next((t for t in tensors if _on_device(t)), None)
     if first is None:
-        return _torch_answer(call(tensors), tensors)
+        torch = _torch_admitted()
+        return _torch_answer(call(tensors), tensors, torch)
     framework = type(first).__module__.split(".")[0]
+    if framework == "torch":
+        _torch_admitted()
     hooks = _DEVICE_FRAMEWORKS.get(framework)
     if hooks is None:
         raise TypeError("run_torch: a device array of %s cannot be run here: its outputs need a framework that "
@@ -3034,13 +3080,13 @@ def _torch_run(est, call, tensors):
                        lambda: synchronize(first))
 
 
-def _torch_answer(value, tensors):
+def _torch_answer(value, tensors, torch=None):
     """A torch-form method's answer as PyTorch tensors: each output array by torch.from_numpy (no copy; the array is
     the call's own), a tuple of outputs as a tuple. The outputs are host tensors (the inputs were host tensors: a
-    device input takes `_device_run`)."""
-    torch = sys.modules.get("torch")
+    device input takes `_device_run`). `torch`: the module `_torch_admitted` gave (run_torch); else it is admitted
+    here."""
     if torch is None:
-        import torch  # a caller of run_torch has PyTorch (its inputs are tensors); imported only here
+        torch = _torch_admitted()
 
     def one(a):
         if a is None or type(a).__module__ == "torch":
