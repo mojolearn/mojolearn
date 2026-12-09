@@ -4075,12 +4075,21 @@ def _new_named(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers:
         # fit-stage values kept (audit-p3-n-mixbayes R1-H) and a lent specification is marked (audit-p3-n-seqss SN2
         # (c)). Lane VERIFY-COVER: these steps moved, unchanged, to core/member_state_ops.mojo `member_state_new_named`
         # (the core verify makes its lanes' states, nested ones included, by it: one copy of the C construction)
+        # lane capi-root2 (thin6-g2b J3): a construction given the reserved "__index_base__" (1 from a 1-based language,
+        # as a function call takes it) has the schema's POSITION params taken in that base (1 off each element, -1 "no
+        # position" kept) and the state answers its positions in it (`index_base`), so no adapter marks or shifts a
+        # position param. One compare per value for a construction without it
+        var base = _take_index_base(given)
+        if base != 0:
+            _positions_from_base(e, given, base)
         var handle = 0
         try:
             handle = member_state_new_named(index, given.keys, given.values)
         except error:
             _free_made_all(given)  # (lane wiring-core) a refused construction: its folds splitter goes now, once
             raise error^
+        if base != 0:
+            member_state_find(handle)[].index_base = base
         if len(given.made) > 0:
             # lane wiring-core (parity-wiring's W6 defect: it lived until the process ended): the folds splitter a
             # FOLD_PAIRS value made is owned by the state that keeps it, freed with it; one length test otherwise
@@ -4407,6 +4416,33 @@ def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: Me
         for f in range(len(kept)):  # small-loop(the RESULT's fields)
             if kept[f].name == m.out_names[k]:
                 _add_base(Int(kept[f].data.unsafe_ptr()), kept[f].count(), kept[f].dtype, base)
+
+
+def _positions_from_base(e: SchemaEstimator, mut named: _Named, base: Int) raises:
+    """Lane capi-root2 (J3): the construction's values of the params the schema marks "positions" taken from index
+    base `base` to the core's 0 (each element less `base`; -1, no position in every base, kept). Once per construction
+    given a base: a scan of the values against the estimator's params."""
+    for i in range(len(named.keys)):  # small-loop(the construction's named values)
+        var positions = False
+        for j in range(len(e.params)):  # small-loop(the estimator's params)
+            if e.params[j].name == named.keys[i] and e.params[j].positions:
+                positions = True
+        if not positions:
+            continue
+        if named.values[i].lent_data != 0:
+            raise Error("ValueError: mojolearn core: " + named.keys[i] + " holds positions in index base "
+                + String(base) + " and is LENT: positions are copied, never lent")
+        if named.values[i].kind == SCHEMA_VALUE_INT and named.values[i].integer != -1:
+            named.values[i].integer -= Int64(base)
+            named.values[i].number -= Float64(base)
+        elif named.values[i].kind == SCHEMA_VALUE_FLOAT and named.values[i].number != -1.0:
+            named.values[i].number -= Float64(base)
+        for k in range(len(named.values[i].numbers)):  # small-loop(the value's positions)
+            if named.values[i].numbers[k] != -1.0:
+                named.values[i].numbers[k] -= Float64(base)
+        for k in range(len(named.values[i].exact)):  # small-loop(the value's exact positions)
+            if named.values[i].exact[k] != -1:
+                named.values[i].exact[k] -= Int64(base)
 
 
 def _take_index_base(mut named: _Named) -> Int:
