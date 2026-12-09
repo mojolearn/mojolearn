@@ -154,11 +154,9 @@ def test_units_side_by_side_on_rented_hosts_one_on_the_laptop():
     import build_sizing
     r = build_sizing.size_build(64, 512 * 2 ** 30, platform="linux")
     assert (r["jobs"], r["compile_threads"]) == (64, 1)
-    helper = (ROOT / "tools" / "units_side_by_side.sh").read_text()
-    assert re.search(r'uname -s\)" = Darwin \]; then\n\s+UNITS=1', helper)
-    assert "tools/build_sizing.py\" --jobs auto --shell" in helper
     # (the leg bodies that sourced tools/units_side_by_side.sh, and tools/six_lane_grid_prebuild.py, built the old
-    # Python package's bindings and were deleted in lane old-python-tools, 2026-12-08)
+    # Python package's bindings and were deleted in lane old-python-tools, 2026-12-08; the helper, sourced by nothing
+    # after them, went in old-python-core r4 C1)
     for rel in ("tools/native_only_smoke.py", "ensemble/bench/rf_candidate_sweep.py"):
         text = (ROOT / rel).read_text()
         assert "build_sizing" in text and 'sys.platform == "darwin"' in text.replace("'", '"'), rel

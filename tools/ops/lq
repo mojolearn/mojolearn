@@ -4,7 +4,7 @@
 #
 #   lq add <box> RACE <branch> <lane[,lane]> <dataset[,dataset]> [ARMS=ours,sklearn] [BUILDS=build_x,build_x_host] [ENV=VALUE ...]   (nv/amd)
 #   lq add <box> ID   <branch> <lane[,lane]> <dataset[,dataset]>   SAME-BITS CHECK: device vs host digests on 50k-row
-#                                                        data; refuses when the branch changes no .mojo/bindings file
+#                                                        data; refuses when the branch changes no .mojo/capi file
 #   lq add <box> CMD  <branch> <tag> <command...>        (runs in the branch tree with its bindings built; BUILDS=none: no build)
 #   lq add --front <box> ...                             run NEXT: after the running job, before every plain queued line
 #                                                        (front lines keep their order). For the release smoke only.
@@ -47,8 +47,8 @@ add)
   case $kind in RACE|CMD|ID) ;; *) die "kind must be RACE, CMD or ID";; esac
   if [ $kind = ID ] && [ -z "${LQ_FORCE_ID:-}" ]; then  # identity only when GPU kernel code changed (LQ_FORCE_ID=1: always, e.g. on main)
     git -C $REPO fetch -q origin "+refs/heads/$br:refs/remotes/origin/$br" main 2>/dev/null
-    if [ -z "$(git -C $REPO diff --name-only origin/main...origin/$br -- '*.mojo' 'bindings/*')" ]; then
-      echo "lq: $br changes no .mojo or bindings file, so the kernels are main's: no identity check needed"; exit 0
+    if [ -z "$(git -C $REPO diff --name-only origin/main...origin/$br -- '*.mojo' 'capi/*')" ]; then
+      echo "lq: $br changes no .mojo or capi file, so the kernels are main's: no identity check needed"; exit 0
     fi
   fi
   case "$*" in *\;*|*\|*|*\`*|*'$('*) [ $kind = CMD ] || die "no shell metacharacters in RACE lines";; esac
