@@ -3,7 +3,7 @@
   "lanes": [
     {"lane": "distributed.analytic_sgd", "profile": "distributed", "old_case": "analytic_sgd",
      "note": "_verify_distributed_program.py verify(): a one-weight program x @ w (x a (3,1) placeholder, w 0) distributed over three logical shards on device 0, SGD lr 1/8, one full-batch epoch on X = 1, y = 2 (mse): the independent analytic gradient d mean((w*1-2)^2)/dw = -4 at w = 0 gives w = 1/2, so run(X) answers 1/2 on every row (the oracle). Tamper: the fit's first target.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [0.5, 0.5, 0.5, 0.5, 0.5], "atol": 0.0},
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -18,7 +18,7 @@
 
     {"lane": "distributed.checkpoint_saved", "profile": "distributed", "old_case": "checkpoint_resume (the state before the save)",
      "note": "The old checkpoint case's program: tanh(linear(x, w1, 0)) with dropout 0.25 (seed 17), then @ w2; AdamW lr 0.01, weight decay 0.02, a step schedule (step 2, gamma 0.5); four logical shards on device 0, seed 91; two epochs of batches of 7 on 19 rows (shuffled), then saved; the digest is state() (parameters, moments, epoch, step, seed, logical_shards). The inputs are the core's light ramp (the old ones were NumPy normals: bits change, references OWED). Tamper: the first fit's first target.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
@@ -39,7 +39,7 @@
     {"lane": "distributed.checkpoint_restored", "profile": "distributed", "old_case": "checkpoint_resume (the restored state equals the saved one)",
      "same_as": "distributed.checkpoint_saved",
      "note": "As distributed.checkpoint_saved, then Session.load_distributed(path, devices=[0]): the restored program's state() must be the saved program's (same_as).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
@@ -60,7 +60,7 @@
 
     {"lane": "distributed.checkpoint_continue", "profile": "distributed", "old_case": "checkpoint_resume (the final state)",
      "note": "As distributed.checkpoint_saved, then three more epochs on the same program: the final state() (the old case's digest).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
@@ -82,7 +82,7 @@
     {"lane": "distributed.checkpoint_resume", "profile": "distributed", "old_case": "checkpoint_resume (a restored program resumed)",
      "same_as": "distributed.checkpoint_continue",
      "note": "As distributed.checkpoint_saved, then Session.load_distributed and three epochs on the RESTORED program: its final state() must be the uninterrupted program's (same_as distributed.checkpoint_continue).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
@@ -105,7 +105,7 @@
     {"lane": "distributed.uninterrupted_replay", "profile": "distributed", "old_case": "uninterrupted_replay",
      "same_as": "distributed.checkpoint_continue",
      "note": "The same program distributed again with the same seed, five epochs in one fit: equal to two, a checkpoint, then three (same_as). Under the tamper every epoch reads the moved target, so the pair also differs there (the tamper run expects DIFFERS).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
@@ -125,7 +125,7 @@
     {"lane": "distributed.midepoch_resume", "profile": "distributed", "old_case": "(lane dist-train) a checkpoint taken inside an epoch, resumed",
      "same_as": "distributed.uninterrupted_replay",
      "note": "lane dist-train (2026-12-07): THE DATA POSITION (autograd/distributed_program.mojo). The uninterrupted lane's program fitted 2 epochs (3 minibatches each) with checkpoint_every=4: the one checkpoint is taken after step 4, inside epoch 1 (next minibatch at row 7); Session.load_distributed of that file and fit(epochs=4) finish epoch 1 from row 7, then epochs 2-4: the final state() must be the uninterrupted five epochs' (same_as), so no step was lost or repeated. Under the tamper both lanes read the moved target from the first fit on (DIFFERS expected as for the replay lane).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [3, 5]}], "as": "$w1"},
@@ -184,7 +184,7 @@
 
     {"lane": "distributed.session_custom", "profile": "distributed", "old_case": "(lane mgpu-evidence) the custom-models test's session program (tests/custom_models/cases.json session_trained)",
      "note": "lane mgpu-evidence: the custom-models evidence's composed session program (x @ w captured; Adam lr 0.01 on the mean squared error, three epochs) as a DistributedProgram over four logical shards on device 0 (ramp inputs: 19 rows of 4 features, batches of 7); the digest is state() (parameters, moments, epoch, step, seed, logical shards, data position). core/multi_gpu_evidence.mojo runs it on every device count up to four. Tamper: the fit's first target.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 1]}], "as": "$w"},
@@ -261,7 +261,7 @@
 
     {"lane": "distributed.program_array", "profile": "distributed", "old_case": "(lane driver-gaps) Program.fit on arrays (the period lane's partner)",
      "note": "genfix6 (lane driver-gaps W-DG7): distributed.session_custom's program (x @ w captured, w a (4, 1) ramp) trained in place by Program.fit on arrays (ramp inputs 19 x 4, ramp targets 19 x 1, targets=True: the inputs then the targets in the array block), Adam lr 0.01, mse, 3 epochs, batches of 7, shuffle=False; the digest is run() on the ramp inputs. Tamper: the fit's first input word. Reference OWED until the CPU column's record.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 1]}], "as": "$w"},
@@ -275,7 +275,7 @@
     {"lane": "distributed.program_array_period", "profile": "distributed", "old_case": "(lane driver-gaps) Program.fit(checkpoint_every=) on arrays",
      "same_as": "distributed.program_array",
      "note": "genfix6 (lane driver-gaps W-DG7): distributed.program_array with checkpoint_every=1 and a checkpoint_path: save_training's file written after every batch from inside the loop (autograd/program_runtime.mojo's PERIODIC instance, THE ARRAY POSITION, record version 3) changes nothing the fit computes (same_as). Fault arm: autograd/sabotage/driver_gaps_array_position_lost.patch (native check program_periodic_check case 1: the resume). Reference OWED until the CPU column's record.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "tensor", "arrays": [{"key": "x", "fill": "ramp", "shape": [4, 1]}], "as": "$w"},
@@ -288,7 +288,7 @@
 
     {"lane": "distributed.session_two_output", "profile": "distributed", "old_case": "(lane driver-gaps) a two-output program (loss sum, valid count; loss='output') distributed",
      "note": "genfix6 (lane driver-gaps W-DG7): a captured program with inputs (x (3, 4), t (3, 1), m (3, 1)) and TWO outputs, the masked squared error's sum sum(((x @ w) - t)^2 * m) and the valid count sum(m) (autograd/loss_fold.mojo: numerator and denominator), distributed over four logical shards on device 0 with Adam lr 0.01 and fit with loss='output' (no targets array: absent in its declared place) on ramp inputs 19 x 4, ramp t 19 x 1 and a mask with rows 2 and 11 zero (with shuffle=False each zero sits in a two-row shard of a 7-row batch, whichever end takes the odd shard, so every shard keeps a valid row; the last 5-row batch has none), 5 epochs of batches of 7 (15 steps); the digest is state(). core/multi_gpu_evidence.mojo part 2 trains it joined by 2 processes to one Coordinator (CROSS_PROTOCOL_V2: the whole-group fold), which must give the one-process digest. Tamper: the fit's first input word. Fault arm: core/sabotage/driver_gaps_mixed_protocols.patch (native check driver_gaps_check unit 0). Reference OWED until the CPU column's record.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$t"},
@@ -309,7 +309,7 @@
 
     {"lane": "partitioned.tensor_analytic_sgd", "profile": "partitioned", "old_case": "tensor_analytic_sgd",
      "note": "_verify_partitioned_program.py verify(): a (1,4) weight program a @ w (a a (3,1) placeholder, w 0) partitioned on device 0 (stages 2, tensor_shards 2, microbatches 3), SGD lr 1/8, one full-batch epoch on X = 1, y = 2 over four columns: the four-column MSE gradient is -1 per weight at w = 0, so w = 1/8 and run(X) answers 1/8 everywhere (the oracle, atol 2e-8 as the old one). Tamper: the fit's first target.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125], "atol": 2e-8},
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
@@ -324,7 +324,7 @@
 
     {"lane": "partitioned.pipeline_forward", "profile": "partitioned", "old_case": "pipeline_numpy_forward",
      "note": "The old dense / tanh / dense program (w0 = arange(8)/32 as (2,4), bias 1/8, the output weight v0 (4,2)) partitioned over three stages (tensor_shards 1, microbatches 3) and run on eleven rows; the digest is the prediction (its bits; the old NumPy float64 oracle with rtol 2e-6 is a tolerance check, which the core verify's bits replace: the reference is recorded on the CPU column and every column must match it). v0's first column is (1, 0, 0, 0) so the tamper, which moves v0[0][0] by one unit in its last place, moves output column 0 exactly (a moved word multiplied by 1 with nothing larger added); v0's second column is the old arange(8)/64's.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
        {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 2], "data": [1.0, 0.015625, 0.0, 0.046875, 0.0, 0.078125, 0.0, 0.109375]}], "as": "$v"},
@@ -341,7 +341,7 @@
 
     {"lane": "partitioned.checkpoint_saved", "profile": "partitioned", "old_case": "partition_checkpoint_resume (the state before the save)",
      "note": "The old resume program: tanh(linear(a, w0, b0)) with dropout 0.25 (seed 17), then @ v0; AdamW lr 0.01, weight decay 0.02, step schedule (2, 0.5); partitioned (stages 3, tensor_shards 2, microbatches 3, seed 41) on device 0; two epochs of batches of 4 on eleven rows; saved; the digest is state(). Ramp inputs (the old NumPy normals: bits change, references OWED). Tamper: the first fit's first target.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
@@ -362,7 +362,7 @@
     {"lane": "partitioned.checkpoint_restored", "profile": "partitioned", "old_case": "partition_checkpoint_resume (the restored state equals the saved one)",
      "same_as": "partitioned.checkpoint_saved",
      "note": "As partitioned.checkpoint_saved, then Session.load_partitioned(path, devices=[0]): its state() must be the saved one's (same_as).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
@@ -383,7 +383,7 @@
 
     {"lane": "partitioned.checkpoint_continue", "profile": "partitioned", "old_case": "partition_checkpoint_resume (the final state)",
      "note": "As partitioned.checkpoint_saved, then three more epochs on the same program: the final state() (the old case's digest).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
@@ -405,7 +405,7 @@
     {"lane": "partitioned.checkpoint_resume", "profile": "partitioned", "old_case": "partition_checkpoint_resume (a restored program resumed)",
      "same_as": "partitioned.checkpoint_continue",
      "note": "As partitioned.checkpoint_saved, then Session.load_partitioned and three epochs on the restored program: equal to the uninterrupted program's (same_as).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
@@ -428,7 +428,7 @@
     {"lane": "partitioned.uninterrupted_replay", "profile": "partitioned", "old_case": "partition_checkpoint_resume (replay)",
      "same_as": "partitioned.checkpoint_continue",
      "note": "The same program partitioned again with the same seed, five epochs in one fit: equal to two, a checkpoint, then three (same_as).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$a"},
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 4], "data": [0.0, 0.03125, 0.0625, 0.09375, 0.125, 0.15625, 0.1875, 0.21875]}], "as": "$w"},
@@ -565,10 +565,10 @@
 
     {"lane": "graph.executed_control_vjp_while", "profile": "graph", "old_case": "executed_control_vjp (the while loop)",
      "note": "vjp_while of the body x * w under the condition x < 8 from x = 1.5 with w = 2 (at most 5 iterations: 1.5, 3, 6, 12, three iterations), the seed 0.5 on the output, w a parameter: the answer's first field is the output 12 (the oracle; the old scalar-double oracle's loop), the RESULT's gradients d(0.5 x)/dx0 = 0.5 w^3 and d/dw = 0.5 * 3 x0 w^2 are digested with it. Tamper: the run's input x (doubled exactly each step, so its moved word stays visible).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [12.0], "atol": 0.0},
      "calls": [
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "as": "$w"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
        {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$m"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$m"}], "as": "$body"},
@@ -580,10 +580,10 @@
 
     {"lane": "graph.executed_control_vjp_if", "profile": "graph", "old_case": "executed_control_vjp (the conditional)",
      "note": "vjp_if: the condition x > 0 selects the body x * w (w = 2) over the other branch x * x, at x = 1.5 with the seed 0.5 and w a parameter: the answer's first field is the output 3 (the oracle); the gradients 0.5 w and 0.5 x are digested with it. Tamper: the input x.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [3.0], "atol": 0.0},
      "calls": [
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "as": "$w"},
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
        {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$m"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$m"}], "as": "$body"},
@@ -623,7 +623,7 @@
 
     {"lane": "graph.training_analytic_sgd", "profile": "graph", "old_case": "training_after_optimization (lane wire6: the OPEN training case of core-verify-commands)",
      "note": "Program.fit (lane wire6): the one-weight program x @ w (x a (3,1) placeholder, w 0) trained in place by SGD lr 1/8, one full-batch epoch on X = 1, y = 2 (mse): the analytic gradient d mean((w - 2)^2)/dw = -4 at w = 0 gives w = 1/2, so run(X) answers 1/2 on every row (the oracle; the form of distributed.analytic_sgd without the distribution). The arrays are the inputs then the targets (Program.fit's array block; targets = true), as graph.conditional_training gives them (lane core-asks: they were targets first, so the fit trained on X = 2, y = 1, whose gradient 4 * (2w - 1) = -4 at w = 0 happens to give the same w). Tamper: the fit's first input word (X[0] one ULP above 1: the gradient -(4/5)(X[0] + 4) moves, so w and the digest move).",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [0.5, 0.5, 0.5, 0.5, 0.5], "atol": 0.0},
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -638,7 +638,7 @@
     {"lane": "graph.conditional_training", "profile": "graph", "old_case": "conditional_training (lane wire6: the OPEN fit_if case of core-verify-commands)",
      "same_as": "graph.training_analytic_sgd",
      "note": "Program.fit_if (lane wire6): the same one-weight program trained under the condition sum(x) > 0, which holds for X = 1, so the BODY is trained (the other branch, x @ v with its own weight, is not): run(X) must answer graph.training_analytic_sgd's bits (same_as) and 1/2 on every row (the oracle). The arrays are the inputs then the targets (fit_if's array block; targets = true). Tamper: the fit's first input word.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [0.5, 0.5, 0.5, 0.5, 0.5], "atol": 0.0},
      "calls": [
        {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -670,14 +670,14 @@
      ]},
 
     {"lane": "graph.structural_jvp", "profile": "graph", "old_case": "structural_control_and_derivatives (the forward-mode product; lane wire6: an OPEN derivative case of core-verify-commands)",
-     "note": "jvp of y = x * x * x at x = [1, 2] in the direction u = [1, 1]: 3 x^2 u = [3, 12] (the oracle). Tamper: x's first word (1 to its next float: 3 x^2 moves).",
+     "note": "jvp of y = x * x * x at x = [1, 2] in the direction u = [1, 1]: 3 x^2 u = [3, 12] (the oracle). x and u are both (2, 1) (lane rt4-graph: Session.tensor makes a 1-D array one column, origin/main ops.py:291, while full((2,)) is rank 1, so the lane's [2] / (2,) pair was refused by jvp's full-shape check). Tamper: x's first word (1 to its next float: 3 x^2 moves).",
      "estimator": "Session", "construct": {"record": true}, "fit": false,
      "expect": {"values": [3.0, 12.0], "atol": 0.0},
      "calls": [
-       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
+       {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 1], "data": [1.0, 2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
        {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$x"}], "as": "$sq"},
        {"method": "mul", "values": [{"key": "a", "ref": "$sq"}, {"key": "b", "ref": "$x"}], "as": "$y"},
-       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$u"},
+       {"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$u"},
        {"method": "jvp", "values": [{"key": "output", "ref": "$y"}, {"key": "inputs", "ref": "$x"}, {"key": "u", "ref": "$u"}], "as": "$j"},
        {"method": "numpy", "values": [{"key": "h", "ref": "$j"}], "digest": true}
      ]},
@@ -1024,11 +1024,11 @@
 
     {"lane": "graph.control_checkpoint_if", "profile": "graph", "old_case": "control_checkpoint (the conditional record; lane parity-large-c)",
      "note": "origin/main _verify_graph.py:1196-1280: body x * w, condition x < w, otherwise x + w (w = 2 shared by all three); Program.save_control(path, condition, otherwise); Session.load_control (body the product, condition and otherwise its states 1 and 2 by the call's \"also\" picks); vjp_if of the loaded body at x = 1.25 with the seed 1/2: the output 2.5 (the oracle), the input gradient 1 and w's gradient 0.625 digested with it. The old case's damaged-record refusals (invalid kind, a reference out of range, a truncated file) and save_control's argument refusals are the checkpoint parser's and admission words (the conformance smokes). Tamper: the call's first input word.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [2.5], "atol": 0.0},
      "calls": [
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.25]}], "as": "$x"},
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "as": "$w"},
        {"method": "less", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$lt"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$lt"}], "as": "$cond"},
        {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$m"},
@@ -1042,11 +1042,11 @@
 
     {"lane": "graph.control_checkpoint_while", "profile": "graph", "old_case": "control_checkpoint (the loop record; lane parity-large-c)",
      "note": "The same body and condition saved as a loop (Program.save_control(path, condition, max_iterations=3)), loaded (body the product, condition state 1 by the call's \"also\" pick), vjp_while of the loaded body at x = 1.25 with the seed 1/2: one iteration (1.25 < 2, then 2.5 stops it), the output 2.5 (the oracle), as the conditional record answers. Tamper: the call's first input word.",
-     "estimator": "Session", "construct": {"record": true}, "fit": false,
+     "estimator": "Session", "construct": {"record": false}, "fit": false,
      "expect": {"values": [2.5], "atol": 0.0},
      "calls": [
        {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [1.25]}], "as": "$x"},
-       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$w"},
+       {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 1], "data": [2.0]}], "as": "$w"},
        {"method": "less", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$lt"},
        {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$lt"}], "as": "$cond"},
        {"method": "mul", "values": [{"key": "a", "ref": "$x"}, {"key": "b", "ref": "$w"}], "as": "$m"},
@@ -1117,10 +1117,11 @@
      "fit_keywords": {"epochs": 2, "batch_size": 12, "seed": 0}},
 
     {"lane": "Sequential.float16.gru",
-     "note": "genfix5 (seq-dtypes2 W4): a float16 recurrent model: reshape((3, 1)) (the shared fixture's three columns as three steps of one feature), gru(4, output='final'), linear(1), mse, sgd lr 0.01, to(dtype='float16') before the fit (PyTorch's gate order r z n; the time loop a driver loop). Every column runs it. Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/seq_wide_gru_z.patch.",
+     "note": "genfix5 (seq-dtypes2 W4): a float16 recurrent model: reshape((3, 1)) (the shared fixture's three columns as three steps of one feature), gru(4, output='final'), flatten (rt4-neural: output='final' is PyTorch's h_n, (directions, hidden) per sample, as origin/main bindings/sequential_description_pack.mojo `_recurrent_stack` gave it; the product rightly asks for flatten() before the last linear), linear(1), mse, sgd lr 0.01, to(dtype='float16') before the fit (PyTorch's gate order r z n; the time loop a driver loop). Every column runs it. Reference OWED until the CPU column's record. Fault arm: sequence/sabotage/seq_wide_gru_z.patch.",
      "estimator": "Sequential", "calls_first": true,
      "calls": [{"method": "reshape", "values": [{"key": "shape", "kind": "integers", "integers": [3, 1]}]},
                {"method": "gru", "values": [{"key": "hidden_size", "kind": "int", "integer": 4}, {"key": "output", "kind": "str", "text": "final"}]},
+               {"method": "flatten"},
                {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
                {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "sgd"}, {"key": "lr", "kind": "float", "number": 0.01}]},
                {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]}],
