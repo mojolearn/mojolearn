@@ -97,9 +97,12 @@ closure through `checks/numerics.mojo` and changed in 204 commits since 2026-10-
 | `core/experiment_guards_kernel.mojo` | 10 | 7 | 2 | 2 | 5 |
 
 - **Who imports what.** Each guard module exports `<FAMILY>_GUARDS_OK` and is a leaf (`std` imports only). The
-  bindings that imported and asserted them were deleted with the old Python package; no module of the C library's
-  closure imports a guard module, so a compile of the C library does not evaluate them. `tools/experiment_guards.py`
-  and `tools/six_lane_grid.py` read them as files.
+  bindings that imported and asserted them were deleted with the old Python package. Since 2026-12-09 (lane
+  lost-mechanisms) the C library asserts them: `capi/mojolearn_core_capi.mojo` asserts every module's constant in
+  `mojolearn_core_abi_version` (the single library and every split front), and each split unit root
+  (`capi/split/unit_*.mojo`) asserts the shared one and its families' in its `mjunit_*` entry, so a removed or illegal
+  define is refused in every build, at compile time. `tools/experiment_guards.py roots` (merge check `guards`) fails
+  when a module is asserted by no root. `tools/six_lane_grid.py` also reads them as files.
 - **Placement** (`split_guards2.py`; per entry in docs/build/guard_split.json): an entry whose defines are read in
   code (`is_defined`/`get_defined_*` outside comments) by bindings of one family goes to that family; read by
   several families, to the shared file; read nowhere (removed or retired defines) to the family that its
