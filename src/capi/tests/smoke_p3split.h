@@ -216,31 +216,14 @@ static void p3s_kfold(void) {
     static const int64_t test_ends[] = {4, 7, 10};
     p3s_expect(p3s_split(family, state, 10, NULL, 0, 0, 0, NULL, 0), "KFold n10_k3", train, 20, train_ends, test, 10,
                test_ends, 3);
-    /* get_n_splits() without X: n_splits */
-    CHECK(p3s_n_splits(family, state, 0, NULL, 0) == 3.0, "KFold(3).get_n_splits(): %s", last_error());
-    /* split without X: the door's words for the sample count of None (bindings/msel_inputs_unpack.mojo:275) */
-    REFUSED(p3s_split(family, state, 0, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "KFold.split() without X");
-    EXPECT_TEXT("TypeError: model selection requires an ordinary sample container; Python protocols cannot execute");
+    /* (get_n_splits() without X, split() without X refused, and the constructor's refusals: member cases
+       csmoke_c.p3split_kfold*; the folds here are the pairs form's fields, which a case cannot name yet) */
     /* get_params: the value it was made with */
     int64_t kind = -1, integer = -1;
     OK(mojolearn_estimator_get_param(state, "n_splits", &kind, NULL, &integer, NULL, 0, NULL, NULL));
     CHECK(kind == MOJOLEARN_VALUE_INT && integer == 3, "KFold get_param n_splits: kind %lld value %lld",
           (long long)kind, (long long)integer);
     OK(mojolearn_member_free(family, state));
-    /* the constructor's refusals, in the door's words */
-    ii[0] = 1;
-    nn[0] = 1;
-    REFUSED(p3s_new("KFold", 1, k, kk, nn, ii, NULL, &family, &state), "KFold(n_splits=1)");
-    EXPECT_TEXT("k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got "
-                "n_splits=1.");
-    ii[0] = 3;
-    nn[0] = 3;
-    REFUSED(p3s_new("KFold", 3, k, kk, nn, ii, NULL, &family, &state), "KFold(random_state=0) unshuffled");
-    EXPECT_TEXT("Setting a random_state has no effect since shuffle is False. You should leave random_state to its "
-                "default (None), or set shuffle=True.");
-    int64_t kint[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    REFUSED(p3s_new("KFold", 2, k, kint, nn, ii, NULL, &family, &state), "KFold(shuffle=0) an int");
-    EXPECT_TEXT("TypeError: shuffle must be True or False");
     /* shuffled with a seed: a partition of the rows, the same for the same seed (Mojolearn's counter stream: the
        rows are not scikit-learn's) */
     nn[1] = 1;
@@ -316,13 +299,7 @@ static void p3s_stratified(void) {
         CHECK(strcmp(text, "The least populated class in y has only 2 members, which is less than n_splits=3.") == 0,
               "StratifiedKFold notice: %s", text);
     }
-    static const int32_t y3[4] = {0, 0, 1, 1};
-    REFUSED(p3s_split(family, state, 0, y3, 4, 1, MOJOLEARN_DTYPE_I32, NULL, 0) < 0 ? 1 : 0,
-            "StratifiedKFold(3) with every class below 3");
-    CHECK(strstr(last_error(), "cannot be greater than the number of members in each class") != NULL,
-          "StratifiedKFold refusal words: %s", last_error());
-    REFUSED(p3s_split(family, state, 0, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "StratifiedKFold.split() without y");
-    EXPECT_TEXT("The 'y' parameter should not be None.");
+    /* (every class below 3 and split() without y refused: member case csmoke_c.p3split_stratified_refusals) */
     OK(mojolearn_member_free(family, state));
 }
 
@@ -341,22 +318,14 @@ static void p3s_groups(void) {
     static const int64_t test1[] = {5, 6, 7, 8, 9, 0, 1, 2, 3, 4};
     p3s_expect(p3s_split(family, state, 10, NULL, 0, 0, 0, g1, 10), "GroupKFold string_like_order", train1, 10,
                train1_ends, test1, 10, train1_ends, 2);
-    REFUSED(p3s_split(family, state, 10, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "GroupKFold.split() without groups");
-    EXPECT_TEXT("The 'groups' parameter should not be None.");
+    /* (split() without groups refused: member case csmoke_c.p3split_groups_group_kfold_without_groups) */
     /* TEXT groups (lane AUDIT-N-SPLIT; the fixture's case is string-like groups): 0 -> "a" .. 3 -> "d" keeps the
        sorted order, so the folds are the fixture's (needs SHARED NEED R1-6: a TEXT groups value packed) */
     p3s_expect(p3s_split_text(family, state, 10, NULL, 0, 0, 0, NULL, 0, "c\x1f" "c\x1f" "a\x1f" "a\x1f" "a\x1f" "d\x1f"
                               "d\x1f" "d\x1f" "d\x1f" "b"),
                "GroupKFold string_like_order, TEXT groups", train1, 10, train1_ends, test1, 10, train1_ends, 2);
     OK(mojolearn_member_free(family, state));
-    ii[0] = 3;
-    nn[0] = 3;
-    OK(p3s_new("GroupKFold", 1, k, kk, nn, ii, NULL, &family, &state));
-    static const double g2[4] = {0, 0, 1, 1};
-    REFUSED(p3s_split(family, state, 4, NULL, 0, 0, 0, g2, 4) < 0 ? 1 : 0, "GroupKFold(3) over two groups");
-    CHECK(strstr(last_error(), "Cannot have number of splits n_splits=3 greater than the number of groups") != NULL,
-          "GroupKFold refusal words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
+    /* (GroupKFold(3) over two groups refused: member case csmoke_c.p3split_groups_group_kfold_3_of_2) */
 
     OK(p3s_new("LeaveOneGroupOut", 0, NULL, NULL, NULL, NULL, NULL, &family, &state));
     static const double g3[8] = {2, 0, 2, 1, 0, 0, 3, 1};
@@ -366,17 +335,12 @@ static void p3s_groups(void) {
     static const int64_t test3_ends[] = {3, 5, 7, 8};
     p3s_expect(p3s_split(family, state, 8, NULL, 0, 0, 0, g3, 8), "LeaveOneGroupOut unsorted_groups", train3, 24,
                train3_ends, test3, 8, test3_ends, 4);
-    CHECK(p3s_n_splits(family, state, 0, g3, 8) == 4.0, "LeaveOneGroupOut.get_n_splits: %s", last_error());
-    /* TEXT groups: 0 -> "a" .. 3 -> "d", the same folds and count (lane AUDIT-N-SPLIT; SHARED NEED R1-6) */
+    /* TEXT groups: 0 -> "a" .. 3 -> "d", the same folds (lane AUDIT-N-SPLIT; SHARED NEED R1-6). (get_n_splits of the
+       numbers and of the TEXT groups, and one TEXT group refused: member case
+       csmoke_c.p3split_groups_leave_one_group_out) */
     static const char g3t[] = "c\x1f" "a\x1f" "c\x1f" "b\x1f" "a\x1f" "a\x1f" "d\x1f" "b";
     p3s_expect(p3s_split_text(family, state, 8, NULL, 0, 0, 0, NULL, 0, g3t), "LeaveOneGroupOut TEXT groups", train3,
                24, train3_ends, test3, 8, test3_ends, 4);
-    CHECK(p3s_n_splits_text(family, state, 0, NULL, 0, g3t) == 4, "LeaveOneGroupOut.get_n_splits of TEXT groups: %s",
-          last_error());
-    REFUSED(p3s_split_text(family, state, 2, NULL, 0, 0, 0, NULL, 0, "a\x1f" "a") < 0 ? 1 : 0,
-            "LeaveOneGroupOut of one TEXT group");
-    CHECK(strstr(last_error(), "fewer than 2 unique groups") != NULL, "LeaveOneGroupOut refusal words: %s",
-          last_error());
     OK(mojolearn_member_free(family, state));
 
     const char *kg[1] = {"n_groups"};
@@ -404,9 +368,7 @@ static void p3s_rows(void) {
     static const int64_t test1_ends[] = {1, 2, 3, 4};
     p3s_expect(p3s_split(family, state, 4, NULL, 0, 0, 0, NULL, 0), "LeaveOneOut of 4", train1, 12, train1_ends, test1,
                4, test1_ends, 4);
-    CHECK(p3s_n_splits(family, state, 4, NULL, 0) == 4.0, "LeaveOneOut.get_n_splits(X): %s", last_error());
-    CHECK(p3s_n_splits(family, state, 0, NULL, 0) < 0, "LeaveOneOut.get_n_splits() without X was not refused");
-    EXPECT_TEXT("The 'X' parameter should not be None.");
+    /* (get_n_splits(X) 4 and without X refused: member case csmoke_c.p3split_rows_leave_one_out) */
     OK(mojolearn_member_free(family, state));
 
     const char *kp[1] = {"p"};
@@ -417,17 +379,8 @@ static void p3s_rows(void) {
     p3s_expect(p3s_split(family, state, 4, NULL, 0, 0, 0, NULL, 0), "LeavePOut n4_p1", train1, 12, train1_ends, test1,
                4, test1_ends, 4);
     OK(mojolearn_member_free(family, state));
-    ii[0] = 2;
-    nn[0] = 2;
-    OK(p3s_new("LeavePOut", 1, kp, kk, nn, ii, NULL, &family, &state));
-    CHECK(p3s_n_splits(family, state, 5, NULL, 0) == 10.0, "LeavePOut(2).get_n_splits of 5 rows: %s", last_error());
-    OK(mojolearn_member_free(family, state));
-    ii[0] = 3;
-    nn[0] = 3;
-    OK(p3s_new("LeavePOut", 1, kp, kk, nn, ii, NULL, &family, &state));
-    REFUSED(p3s_split(family, state, 3, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "LeavePOut(3) of 3 rows");
-    EXPECT_TEXT("p=3 must be strictly less than the number of samples=3");
-    OK(mojolearn_member_free(family, state));
+    /* (LeavePOut(2).get_n_splits of 5 rows and LeavePOut(3) of 3 rows refused: member cases
+       csmoke_c.p3split_rows_leave_p_out_*) */
 
     const char *kt[1] = {"n_splits"};
     ii[0] = 3;
@@ -440,13 +393,7 @@ static void p3s_rows(void) {
     p3s_expect(p3s_split(family, state, 10, NULL, 0, 0, 0, NULL, 0), "TimeSeriesSplit default", train2, 18, train2_ends,
                test2, 6, test2_ends, 3);
     OK(mojolearn_member_free(family, state));
-    ii[0] = 5;
-    nn[0] = 5;
-    OK(p3s_new("TimeSeriesSplit", 1, kt, kk, nn, ii, NULL, &family, &state));
-    REFUSED(p3s_split(family, state, 3, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "TimeSeriesSplit(5) of 3 rows");
-    CHECK(strstr(last_error(), "Cannot have number of folds=6 greater than the number of samples=3") != NULL,
-          "TimeSeriesSplit refusal words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
+    /* (TimeSeriesSplit(5) of 3 rows refused: member case csmoke_c.p3split_rows_time_series_5_of_3) */
 
     static const double folds[9] = {0, 1, -1, 1, 2, 0, -1, 2, 2};
     const char *kf[1] = {"test_fold"};
@@ -461,7 +408,7 @@ static void p3s_rows(void) {
     static const int64_t test3_ends[] = {2, 4, 7};
     p3s_expect(p3s_split(family, state, 0, NULL, 0, 0, 0, NULL, 0), "PredefinedSplit with_minus_one", train3, 20,
                train3_ends, test3, 7, test3_ends, 3);
-    CHECK(p3s_n_splits(family, state, 0, NULL, 0) == 3.0, "PredefinedSplit.get_n_splits: %s", last_error());
+    /* (get_n_splits 3: member case csmoke_c.p3split_rows_predefined) */
     OK(mojolearn_member_free(family, state));
 }
 
@@ -479,7 +426,7 @@ static void p3s_shuffle(void) {
     p3s_sizes(p3s_split(family, state, 100, NULL, 0, 0, 0, NULL, 0), "ShuffleSplit defaults again", 100, 3, 90, 10,
               second);
     CHECK(memcmp(first, second, sizeof first) == 0, "ShuffleSplit(random_state=0): two splits differ");
-    CHECK(p3s_n_splits(family, state, 0, NULL, 0) == 3.0, "ShuffleSplit(3).get_n_splits(): %s", last_error());
+    /* (get_n_splits 3: member case csmoke_c.p3split_shuffle_split_n_splits) */
     OK(mojolearn_member_free(family, state));
     const char *k2[3] = {"n_splits", "test_size", "train_size"};
     double n2[3] = {2, 5, 10};
@@ -487,15 +434,7 @@ static void p3s_shuffle(void) {
     OK(p3s_new("ShuffleSplit", 3, k2, kk, n2, i2, NULL, &family, &state));
     p3s_sizes(p3s_split(family, state, 30, NULL, 0, 0, 0, NULL, 0), "ShuffleSplit int_both", 30, 2, 10, 5, NULL);
     OK(mojolearn_member_free(family, state));
-    n2[1] = 6;
-    i2[1] = 6;
-    n2[2] = 6;
-    i2[2] = 6;
-    OK(p3s_new("ShuffleSplit", 3, k2, kk, n2, i2, NULL, &family, &state));
-    REFUSED(p3s_split(family, state, 10, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "ShuffleSplit sizes summing past n");
-    CHECK(strstr(last_error(), "The sum of train_size and test_size = 12") != NULL, "ShuffleSplit refusal words: %s",
-          last_error());
-    OK(mojolearn_member_free(family, state));
+    /* (sizes summing past n refused: member case csmoke_c.p3split_shuffle_split_sum_over_n) */
 
     OK(p3s_new("StratifiedShuffleSplit", 2, k, kk, nn, ii, NULL, &family, &state));
     int32_t y[100];
@@ -510,20 +449,10 @@ static void p3s_shuffle(void) {
     int64_t ir[3] = {2, 2, 0};
     double nr[3] = {2, 2, 0};
     OK(p3s_new("RepeatedKFold", 3, kr, kk, nr, ir, NULL, &family, &state));
-    CHECK(p3s_n_splits(family, state, 0, NULL, 0) == 4.0, "RepeatedKFold(2, 2).get_n_splits(): %s", last_error());
     p3s_sizes(p3s_split(family, state, 6, NULL, 0, 0, 0, NULL, 0), "RepeatedKFold(2, 2) of 6", 6, 4, 3, 3, NULL);
     OK(mojolearn_member_free(family, state));
-    ir[0] = 1;
-    nr[0] = 1;
-    OK(p3s_new("RepeatedKFold", 3, kr, kk, nr, ir, NULL, &family, &state));
-    REFUSED(p3s_split(family, state, 6, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "RepeatedKFold(n_splits=1).split");
-    EXPECT_TEXT("k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got "
-                "n_splits=1.");
-    OK(mojolearn_member_free(family, state));
-    ir[1] = 0;
-    nr[1] = 0;
-    REFUSED(p3s_new("RepeatedKFold", 2, kr, kk, nr, ir, NULL, &family, &state), "RepeatedKFold(n_repeats=0)");
-    EXPECT_TEXT("Number of repetitions must be greater than 0.");
+    /* (get_n_splits 4, n_splits=1 refused at split, n_repeats=0 at construction: member cases
+       csmoke_c.p3split_shuffle_repeated_kfold_*) */
 }
 
 /* one grid entry: dict `grid`, key, n INT values */
@@ -663,21 +592,10 @@ static int64_t p3s_new_one(const char *name, const char *key, int64_t kind, doub
    construction), get_n_splits exact past 2**53 and refused past 2**63 - 1, n_repeats=True refused as Python does */
 static void p3s_stored_values(void) {
     int64_t family = -1, state = 0;
-    /* LeavePOut(p='a'): made; split compares `n <= p` (bindings/msel_split_door.mojo:767-768), get_n_splits `p < 0`
-       (:1348) */
-    OK(p3s_new_one("LeavePOut", "p", MOJOLEARN_VALUE_TEXT, 0.0, 0, "a", &family, &state));
-    REFUSED(p3s_split(family, state, 4, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "LeavePOut(p='a').split");
-    EXPECT_TEXT("TypeError: '<=' not supported between instances of 'int' and 'str'");
-    CHECK(p3s_n_splits(family, state, 4, NULL, 0) < 0, "LeavePOut(p='a').get_n_splits was not refused");
-    EXPECT_TEXT("TypeError: '<' not supported between instances of 'str' and 'int'");
-    OK(mojolearn_member_free(family, state));
-    /* LeavePOut(p=None) */
-    OK(p3s_new_one("LeavePOut", "p", MOJOLEARN_VALUE_NONE, 0.0, 0, NULL, &family, &state));
-    REFUSED(p3s_split(family, state, 4, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "LeavePOut(p=None).split");
-    EXPECT_TEXT("TypeError: '<=' not supported between instances of 'int' and 'NoneType'");
-    OK(mojolearn_member_free(family, state));
-    /* LeavePOut(p=2.0): split reads int(p) (n4_p1's rows are p=1's; here the count), get_n_splits refuses math.comb's
-       float (:1350); p=4.0 of 4 rows: the words print the float as Python's str */
+    /* (p='a', p=None, p=2.0's get_n_splits, p=4.0 of 4 rows, C(70, 35) past 2**63 - 1, LeavePGroupsOut's n_groups
+       3.0 / 1.5 / '1' and RepeatedKFold(n_repeats=True): member cases csmoke_c.p3split_stored_values_*. What stays:
+       the pairs form's split count and an int64 past 2**53 compared exactly) */
+    /* LeavePOut(p=2.0): split reads int(p) (n4_p1's rows are p=1's; here the count) */
     OK(p3s_new_one("LeavePOut", "p", MOJOLEARN_VALUE_FLOAT, 2.0, 0, NULL, &family, &state));
     int64_t r = p3s_split(family, state, 5, NULL, 0, 0, 0, NULL, 0);
     CHECK(r > 0, "LeavePOut(p=2.0).split of 5 rows: %s", last_error());
@@ -687,44 +605,12 @@ static void p3s_stored_values(void) {
               "LeavePOut(p=2.0) of 5 rows: not C(5, 2) = 10 splits");
         OK(mojolearn_result_free(r));
     }
-    CHECK(p3s_n_splits(family, state, 5, NULL, 0) < 0, "LeavePOut(p=2.0).get_n_splits was not refused");
-    EXPECT_TEXT("TypeError: 'float' object cannot be interpreted as an integer");
     OK(mojolearn_member_free(family, state));
-    OK(p3s_new_one("LeavePOut", "p", MOJOLEARN_VALUE_FLOAT, 4.0, 0, NULL, &family, &state));
-    REFUSED(p3s_split(family, state, 4, NULL, 0, 0, 0, NULL, 0) < 0 ? 1 : 0, "LeavePOut(p=4.0) of 4 rows");
-    EXPECT_TEXT("p=4.0 must be strictly less than the number of samples=4");
-    OK(mojolearn_member_free(family, state));
-    /* get_n_splits as one exact int64: C(66, 33) = 7219428434016265740 (> 2**53; math.comb), C(70, 35) > 2**63 - 1
-       refused in words */
+    /* get_n_splits as one exact int64: C(66, 33) = 7219428434016265740 (> 2**53; math.comb) */
     OK(p3s_new_one("LeavePOut", "p", MOJOLEARN_VALUE_INT, 33.0, 33, NULL, &family, &state));
     CHECK(p3s_n_splits(family, state, 66, NULL, 0) == INT64_C(7219428434016265740),
           "LeavePOut(33).get_n_splits of 66 rows is not C(66, 33) exactly: %s", last_error());
     OK(mojolearn_member_free(family, state));
-    OK(p3s_new_one("LeavePOut", "p", MOJOLEARN_VALUE_INT, 35.0, 35, NULL, &family, &state));
-    CHECK(p3s_n_splits(family, state, 70, NULL, 0) < 0, "LeavePOut(35).get_n_splits of 70 rows was not refused");
-    CHECK(strstr(last_error(), "past 2**63 - 1") != NULL, "LeavePOut overflow words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
-    /* LeavePGroupsOut(n_groups=3.0) over 3 groups: `n_groups >= m` first, its float printed (:890-893);
-       n_groups=1.5: operator.index's TypeError (:897) */
-    static const double g4[4] = {2, 0, 1, 2};
-    OK(p3s_new_one("LeavePGroupsOut", "n_groups", MOJOLEARN_VALUE_FLOAT, 3.0, 0, NULL, &family, &state));
-    REFUSED(p3s_split(family, state, 4, NULL, 0, 0, 0, g4, 4) < 0 ? 1 : 0, "LeavePGroupsOut(3.0) over 3 groups");
-    EXPECT_TEXT("The groups parameter contains fewer than (or equal to) n_groups (3.0) numbers of unique groups "
-                "([0, 1, 2]).");
-    OK(mojolearn_member_free(family, state));
-    OK(p3s_new_one("LeavePGroupsOut", "n_groups", MOJOLEARN_VALUE_FLOAT, 1.5, 0, NULL, &family, &state));
-    REFUSED(p3s_split(family, state, 4, NULL, 0, 0, 0, g4, 4) < 0 ? 1 : 0, "LeavePGroupsOut(1.5)");
-    EXPECT_TEXT("TypeError: 'float' object cannot be interpreted as an integer");
-    OK(mojolearn_member_free(family, state));
-    OK(p3s_new_one("LeavePGroupsOut", "n_groups", MOJOLEARN_VALUE_TEXT, 0.0, 0, "1", &family, &state));
-    REFUSED(p3s_split(family, state, 4, NULL, 0, 0, 0, g4, 4) < 0 ? 1 : 0, "LeavePGroupsOut('1')");
-    EXPECT_TEXT("TypeError: '>=' not supported between instances of 'str' and 'int'");
-    OK(mojolearn_member_free(family, state));
-    /* RepeatedKFold(n_repeats=True): msel_is_int_arg refuses a bool (bindings/msel_split_door.mojo:349-351,
-       bindings/msel_common_door.mojo:160-162) */
-    REFUSED(p3s_new_one("RepeatedKFold", "n_repeats", MOJOLEARN_VALUE_BOOL, 1.0, 1, NULL, &family, &state),
-            "RepeatedKFold(n_repeats=True)");
-    EXPECT_TEXT("Number of repetitions must be greater than 0.");
 }
 
 #if defined(__has_include)

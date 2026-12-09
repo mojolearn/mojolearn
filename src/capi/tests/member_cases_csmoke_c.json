@@ -757,6 +757,224 @@
      "construct": [{"param": "nlat", "kind": "int", "value": 0}, {"param": "nlon", "kind": "int", "value": 12}],
      "refusal": {"text": "ValueError: mojolearn.fft: nlat and nlon must be positive, got 0 and 12"}},
 
+    {"name": "p3split_kfold",
+     "fixture": "capi/tests/smoke_p3split.h:219-223 p3s_kfold: KFold(n_splits=3).get_n_splits() without X is 3; split() without X refused in the door's words for a sample count of None (msel_inputs_unpack.mojo:275)",
+     "estimator": "KFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "get_n_splits", "expect": [{"of": "n_splits", "values": [3]}]},
+       {"method": "split", "refusal": {"text": "TypeError: model selection requires an ordinary sample container; Python protocols cannot execute"}}
+     ]},
+
+    {"name": "p3split_kfold_n_splits_1",
+     "fixture": "capi/tests/smoke_p3split.h:230-235 p3s_kfold: KFold(n_splits=1) refused at construction (msel_split_door.mojo:281-300)",
+     "estimator": "KFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 1}],
+     "refusal": {"text": "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."}},
+
+    {"name": "p3split_kfold_random_state_unshuffled",
+     "fixture": "capi/tests/smoke_p3split.h:236-240 p3s_kfold: KFold(n_splits=3, shuffle=False, random_state=0) refused at construction",
+     "estimator": "KFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}, {"param": "shuffle", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 0}],
+     "refusal": {"text": "Setting a random_state has no effect since shuffle is False. You should leave random_state to its default (None), or set shuffle=True."}},
+
+    {"name": "p3split_kfold_shuffle_int",
+     "fixture": "capi/tests/smoke_p3split.h:241-243 p3s_kfold: KFold(n_splits=3, shuffle=0) (an int) refused at construction",
+     "estimator": "KFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}, {"param": "shuffle", "kind": "int", "value": 0}],
+     "refusal": {"text": "TypeError: shuffle must be True or False"}},
+
+    {"name": "p3split_stratified_refusals",
+     "fixture": "capi/tests/smoke_p3split.h:319-325 p3s_stratified: StratifiedKFold(n_splits=3).split(y=[0, 0, 1, 1] int32) refused (every class below 3); split() without y refused",
+     "estimator": "StratifiedKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "y", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
+        "refusal": {"contains": "cannot be greater than the number of members in each class"}},
+       {"method": "split", "refusal": {"text": "The 'y' parameter should not be None."}}
+     ]},
+
+    {"name": "p3split_groups_group_kfold_without_groups",
+     "fixture": "capi/tests/smoke_p3split.h:344-345 p3s_groups: GroupKFold(n_splits=2).split(X of 10 rows) without groups refused",
+     "estimator": "GroupKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}],
+        "refusal": {"text": "The 'groups' parameter should not be None."}}
+     ]},
+
+    {"name": "p3split_groups_group_kfold_3_of_2",
+     "fixture": "capi/tests/smoke_p3split.h:352-359 p3s_groups: GroupKFold(n_splits=3).split(X of 4 rows, groups=[0, 0, 1, 1]) refused",
+     "estimator": "GroupKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "split", "values": [{"key": "groups", "kind": "numbers", "tuple": [0, 0, 1, 1]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"contains": "Cannot have number of splits n_splits=3 greater than the number of groups"}}
+     ]},
+
+    {"name": "p3split_groups_leave_one_group_out",
+     "fixture": "capi/tests/smoke_p3split.h:361-380 p3s_groups: LeaveOneGroupOut().get_n_splits(groups=[2, 0, 2, 1, 0, 0, 3, 1]) is 4, and of the TEXT groups c a c b a a d b (chr(31)-joined) 4; split of one TEXT group ('a', 'a'; X of 2 rows) refused",
+     "estimator": "LeaveOneGroupOut",
+     "calls": [
+       {"method": "get_n_splits", "values": [{"key": "groups", "kind": "numbers", "tuple": [2, 0, 2, 1, 0, 0, 3, 1]}],
+        "expect": [{"of": "n_splits", "values": [4]}]},
+       {"method": "get_n_splits", "values": [{"key": "groups", "kind": "str", "text": "c\u001fa\u001fc\u001fb\u001fa\u001fa\u001fd\u001fb"}],
+        "expect": [{"of": "n_splits", "values": [4]}]},
+       {"method": "split", "values": [{"key": "groups", "kind": "str", "text": "a\u001fa"}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 0, "data": [0, 1]}],
+        "refusal": {"contains": "fewer than 2 unique groups"}}
+     ]},
+
+    {"name": "p3split_rows_leave_one_out",
+     "fixture": "capi/tests/smoke_p3split.h:407-409 p3s_rows: LeaveOneOut().get_n_splits(X of 4 rows) is 4; without X refused",
+     "estimator": "LeaveOneOut",
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "expect": [{"of": "n_splits", "values": [4]}]},
+       {"method": "get_n_splits", "refusal": {"text": "The 'X' parameter should not be None."}}
+     ]},
+
+    {"name": "p3split_rows_leave_p_out_2",
+     "fixture": "capi/tests/smoke_p3split.h:420-424 p3s_rows (LeavePOut.oracle n5_p2): LeavePOut(p=2).get_n_splits(X of 5 rows) is 10",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 2, 3, 4]}],
+        "expect": [{"of": "n_splits", "values": [10]}]}
+     ]},
+
+    {"name": "p3split_rows_leave_p_out_3_of_3",
+     "fixture": "capi/tests/smoke_p3split.h:425-430 p3s_rows (LeavePOut.oracle p_at_n_refused): LeavePOut(p=3).split(X of 3 rows) refused",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+        "refusal": {"text": "p=3 must be strictly less than the number of samples=3"}}
+     ]},
+
+    {"name": "p3split_rows_time_series_5_of_3",
+     "fixture": "capi/tests/smoke_p3split.h:443-449 p3s_rows (TimeSeriesSplit.oracle too_many_folds_refused): TimeSeriesSplit(n_splits=5).split(X of 3 rows) refused",
+     "estimator": "TimeSeriesSplit",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
+        "refusal": {"contains": "Cannot have number of folds=6 greater than the number of samples=3"}}
+     ]},
+
+    {"name": "p3split_rows_predefined",
+     "fixture": "capi/tests/smoke_p3split.h:451-464 p3s_rows (PredefinedSplit.oracle with_minus_one): PredefinedSplit(test_fold=[0, 1, -1, 1, 2, 0, -1, 2, 2]).get_n_splits() is 3",
+     "estimator": "PredefinedSplit",
+     "construct": [{"param": "test_fold", "kind": "numbers", "value": [0, 1, -1, 1, 2, 0, -1, 2, 2]}],
+     "calls": [
+       {"method": "get_n_splits", "expect": [{"of": "n_splits", "values": [3]}]}
+     ]},
+
+    {"name": "p3split_shuffle_split_n_splits",
+     "fixture": "capi/tests/smoke_p3split.h:476-483 p3s_shuffle: ShuffleSplit(n_splits=3, random_state=0).get_n_splits() is 3",
+     "estimator": "ShuffleSplit",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "get_n_splits", "expect": [{"of": "n_splits", "values": [3]}]}
+     ]},
+
+    {"name": "p3split_shuffle_split_sum_over_n",
+     "fixture": "capi/tests/smoke_p3split.h:490-498 p3s_shuffle (ShuffleSplit.oracle sum_over_n): ShuffleSplit(n_splits=2, test_size=6, train_size=6).split(X of 10 rows) refused",
+     "estimator": "ShuffleSplit",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "test_size", "kind": "int", "value": 6}, {"param": "train_size", "kind": "int", "value": 6}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]}],
+        "refusal": {"contains": "The sum of train_size and test_size = 12"}}
+     ]},
+
+    {"name": "p3split_shuffle_repeated_kfold_n_splits",
+     "fixture": "capi/tests/smoke_p3split.h:509-513 p3s_shuffle: RepeatedKFold(n_splits=2, n_repeats=2, random_state=0).get_n_splits() is 4",
+     "estimator": "RepeatedKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "get_n_splits", "expect": [{"of": "n_splits", "values": [4]}]}
+     ]},
+
+    {"name": "p3split_shuffle_repeated_kfold_n_splits_1",
+     "fixture": "capi/tests/smoke_p3split.h:516-522 p3s_shuffle: RepeatedKFold(n_splits=1, n_repeats=2, random_state=0) constructs (n_splits checked at split, msel_split_door.mojo:1113); split(X of 6 rows) refused",
+     "estimator": "RepeatedKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 1}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 0, "data": [0, 1, 2, 3, 4, 5]}],
+        "refusal": {"text": "k-fold cross-validation requires at least one train/test split by setting n_splits=2 or more, got n_splits=1."}}
+     ]},
+
+    {"name": "p3split_shuffle_repeated_kfold_n_repeats_0",
+     "fixture": "capi/tests/smoke_p3split.h:523-526 p3s_shuffle: RepeatedKFold(n_splits=1, n_repeats=0) refused at construction (msel_split_door.mojo:349-351)",
+     "estimator": "RepeatedKFold",
+     "construct": [{"param": "n_splits", "kind": "int", "value": 1}, {"param": "n_repeats", "kind": "int", "value": 0}],
+     "refusal": {"text": "Number of repetitions must be greater than 0."}},
+
+    {"name": "p3split_stored_values_leave_p_out_text",
+     "fixture": "capi/tests/smoke_p3split.h:666-673 p3s_stored_values: LeavePOut(p='a') is made (Python stores it); split(X of 4 rows) refused comparing n <= p (msel_split_door.mojo:767-768); get_n_splits(X of 4 rows) refused comparing p < 0 (:1348)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "str", "value": "a"}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: '<=' not supported between instances of 'int' and 'str'"}},
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: '<' not supported between instances of 'str' and 'int'"}}
+     ]},
+
+    {"name": "p3split_stored_values_leave_p_out_none",
+     "fixture": "capi/tests/smoke_p3split.h:674-678 p3s_stored_values: LeavePOut(p=None).split(X of 4 rows) refused",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "None", "value": null}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: '<=' not supported between instances of 'int' and 'NoneType'"}}
+     ]},
+
+    {"name": "p3split_stored_values_leave_p_out_float",
+     "fixture": "capi/tests/smoke_p3split.h:690-696 p3s_stored_values: LeavePOut(p=2.0).get_n_splits(X of 5 rows) refused (math.comb of a float, :1350); LeavePOut(p=4.0).split(X of 4 rows) refused, the float printed as Python's str. (p=2.0's split of 5 rows into C(5, 2) = 10 splits stays C: the pairs form's field count.)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "float", "value": 2.0}],
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 2, 3, 4]}],
+        "refusal": {"text": "TypeError: 'float' object cannot be interpreted as an integer"}},
+       {"make": {"estimator": "LeavePOut", "construct": [{"param": "p", "kind": "float", "value": 4.0}]}, "as": "$four"},
+       {"method": "split", "on": "$four", "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "p=4.0 must be strictly less than the number of samples=4"}}
+     ]},
+
+    {"name": "p3split_stored_values_leave_p_out_overflow",
+     "fixture": "capi/tests/smoke_p3split.h:703-706 p3s_stored_values: LeavePOut(p=35).get_n_splits(X of 70 rows): C(70, 35) > 2**63 - 1 refused in words. (C(66, 33) = 7219428434016265740 exactly stays C: an int64 past 2**53.)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "int", "value": 35}],
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "rows": 70, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69]}],
+        "refusal": {"contains": "past 2**63 - 1"}}
+     ]},
+
+    {"name": "p3split_stored_values_leave_p_groups_out",
+     "fixture": "capi/tests/smoke_p3split.h:707-722 p3s_stored_values: LeavePGroupsOut over groups [2, 0, 1, 2] (X of 4 rows): n_groups=3.0 refused by `n_groups >= m` first, its float printed (:890-893); n_groups=1.5 refused by operator.index (:897); n_groups='1' refused comparing str and int",
+     "estimator": "LeavePGroupsOut",
+     "construct": [{"param": "n_groups", "kind": "float", "value": 3.0}],
+     "calls": [
+       {"method": "split", "values": [{"key": "groups", "kind": "numbers", "tuple": [2, 0, 1, 2]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "The groups parameter contains fewer than (or equal to) n_groups (3.0) numbers of unique groups ([0, 1, 2])."}},
+       {"make": {"estimator": "LeavePGroupsOut", "construct": [{"param": "n_groups", "kind": "float", "value": 1.5}]}, "as": "$half"},
+       {"method": "split", "on": "$half", "values": [{"key": "groups", "kind": "numbers", "tuple": [2, 0, 1, 2]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: 'float' object cannot be interpreted as an integer"}},
+       {"make": {"estimator": "LeavePGroupsOut", "construct": [{"param": "n_groups", "kind": "str", "value": "1"}]}, "as": "$text"},
+       {"method": "split", "on": "$text", "values": [{"key": "groups", "kind": "numbers", "tuple": [2, 0, 1, 2]}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 0, "data": [0, 1, 2, 3]}],
+        "refusal": {"text": "TypeError: '>=' not supported between instances of 'str' and 'int'"}}
+     ]},
+
+    {"name": "p3split_stored_values_repeated_kfold_bool",
+     "fixture": "capi/tests/smoke_p3split.h:723-727 p3s_stored_values: RepeatedKFold(n_repeats=True) refused at construction (msel_is_int_arg refuses a bool: msel_split_door.mojo:349-351, msel_common_door.mojo:160-162)",
+     "estimator": "RepeatedKFold",
+     "construct": [{"param": "n_repeats", "kind": "bool", "value": true}],
+     "refusal": {"text": "Number of repetitions must be greater than 0."}},
+
     {"name": "p3nngraph2_moe_case_to_device_cpu",
      "fixture": "capi/tests/smoke_p3nngraph2.h:301-310 ng2_moe_case: MoEBlock(3, 4, 4, 2) forward(conformance X), then to_device(X, session=Session(record=False)) is refused on the CPU library (contains); on a GPU column it answers a tensor (the device steps stay in C)",
      "estimator": "MoEBlock",
