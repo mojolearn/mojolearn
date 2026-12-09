@@ -27,7 +27,7 @@ from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz, portable_cosf
-from metrics.checks.pinned_sum import canonicalize_nan
+from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 from core.soft_f64 import (
     sf64_add,
     sf64_div,

@@ -164,24 +164,10 @@ def host_tree_sum(values: List[Float32], n: Int) -> Float32:
     return host_fold_partials(partials, chunks)
 
 
-#: numerics.mojo's quiet-NaN payload (`identical_log`/`identical_sqrt`
-#: write it explicitly); the ONE payload a recorded scalar may carry.
-comptime CANONICAL_NAN_BITS: UInt32 = 0x7FC00000
-
-
-@always_inline
-def canonicalize_nan(x: Float32) -> Float32:
-    """IDENTITY_PATHS row 39: a COMPUTED NaN carries the vendor's payload
-    (Apple 0x7fc00000, NVIDIA 0x7fffffff, AMD 0xffc00000; an x86 host
-    0xffc00000, an ARM host 0x7fc00000), so a metric's returned scalar that
-    can be NaN is passed through this before it is recorded or returned:
-    NaN -> the one payload `CANONICAL_NAN_BITS`, every non-NaN untouched
-    (the compare is the only op; no bit of a finite or infinite value
-    moves). Used by the r2 (DEVIATION 657) and KL (DEVIATION 658)
-    epilogues; their checks plant the NaN and read these bits."""
-    if x != x:
-        return bitcast[DType.float32](CANONICAL_NAN_BITS)
-    return x
+# CANONICAL_NAN_BITS and canonicalize_nan moved unchanged to core/canonical_nan.mojo (lane untangle-front, 2026-12-09:
+# the host rows of core/ read them, and shared code never imports family code); imported back below for every caller
+# that names them here.
+from core.canonical_nan import CANONICAL_NAN_BITS, canonicalize_nan
 
 
 def host_fold_partials(partials: List[Float32], chunks: Int) -> Float32:

@@ -13,7 +13,7 @@ from std.memory import bitcast
 from std.sys.compile import is_defined
 from core.epoch_schedule import fill_epoch_order, splitmix64
 from checks.numerics import portable_cosf, portable_log64
-from metrics.checks.pinned_sum import canonicalize_nan
+from core.canonical_nan import canonicalize_nan  # lane untangle-front: moved unchanged out of metrics/checks/pinned_sum
 
 
 #: THE NEGATIVE CONTROL. `-D MOJOLEARN_HOST_SABOTAGE=1` is the core host

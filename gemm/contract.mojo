@@ -124,11 +124,13 @@ def gemm_oracle_sabotage_value_flip(v: Float32) -> Float32:
 #   (overnight-ab-20261006/nvidia/default-repair-normalized-measurements.json).
 # TOMBSTONE: MOJOLEARN_IDN_GEMM_LEAF, MOJOLEARN_IDN_ALL_OFF (build-wide leaf arms: EXP:1766 SPLIT, the mlp-train-step win kept by SMALL_MLP_GEMM_LEAF128 in autograd/small_mlp_op.mojo, every other model slower; umbrella old path EXP:2438) deleted 2026-11-15 by lane/expdel2-37-series; code recoverable at 27caa1d5fe.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GEMM_LEAF.patch and experiments/removed/MOJOLEARN_IDN_ALL_OFF.patch; record in docs/TOMBSTONES.md.
-comptime GEMM_LEAF_ARM_NEURAL128 = 1
-comptime GEMM_LEAF_ARM_NEURAL256 = 2
-comptime GEMM_LEAF_ARM_ALL256 = 3
-comptime GEMM_LEAF_ARM = 0
-comptime _NEURAL_GEMM_LEAF256 = GEMM_LEAF_ARM == GEMM_LEAF_ARM_ALL256
+# lane untangle-front (2026-12-09): the leaf switch's five words, CONTRACT_K_LEAF_MIN, CONTRACT_MAX_LEAVES and
+# contract_leaf_size moved unchanged to core/gemm_contract_leaf.mojo (the blocked moments of core/ read the leaf size,
+# and shared code never imports a stack); imported back here, so every importer of gemm.contract is unchanged.
+from core.gemm_contract_leaf import (
+    GEMM_LEAF_ARM_NEURAL128, GEMM_LEAF_ARM_NEURAL256, GEMM_LEAF_ARM_ALL256, GEMM_LEAF_ARM, _NEURAL_GEMM_LEAF256,
+    CONTRACT_K_LEAF_MIN, CONTRACT_MAX_LEAVES, contract_leaf_size,
+)
 # TOMBSTONE: MOJOLEARN_GEMM_FAST_LEAF512 (the contract's shortest leaf 512 instead of 128, build-wide, profile
 # mojolearn.identical.gemm.fp32.v2-leaf512, version 4; NOISE on two A/Bs: abf2 2026-11-20, NVIDIA L40S host 79f003b8e8ae,
 # wheel e41b5148b24d, base and arm back to back in one job, one run per arm: lm-forward 21.19 -> 20.31 ms (0.96),
@@ -137,7 +139,6 @@ comptime _NEURAL_GEMM_LEAF256 = GEMM_LEAF_ARM == GEMM_LEAF_ARM_ALL256
 # MOJOLEARN_EXPERIMENT_GEMM_PROFILE both times, so mojolearn.linalg's profile admission refused version 4) deleted
 # 2026-11-20 by lane/fx-verdicts6; code recoverable at 06d1e8ff34.
 # Restore: git apply experiments/removed/MOJOLEARN_GEMM_FAST_LEAF512.patch; record in docs/TOMBSTONES.md.
-comptime CONTRACT_K_LEAF_MIN = 256 if _NEURAL_GEMM_LEAF256 else 128
 comptime GEMM_NUMERICAL_PROFILE = (
     "mojolearn.identical.gemm.fp32.ni08-leaf256" if _NEURAL_GEMM_LEAF256
     else "mojolearn.identical.gemm.fp32.v1"
@@ -150,59 +151,8 @@ comptime GEMM_NUMERICAL_PROFILE = (
 # reused either: the integer stays unique across every profile that ever existed.
 comptime GEMM_NUMERICAL_PROFILE_VERSION = 3 if _NEURAL_GEMM_LEAF256 else 1
 
-#: The cap on the number of leaves.
-#:
-#: ITS JUSTIFICATION CHANGED WITH THE v1 FOLD AND THE OLD ONE IS DELETED.
-#: While the fold was serial, the cap was a CONDITIONING argument: an
-#: unbounded `ceil(k/128)` at k = 4,000,000 is 31,250 partials, and a 31,250-
-#: term serial fp32 chain is worse conditioned than the leaves the partition
-#: was introduced to fix. **Under the balanced tree that argument is void** --
-#: 31,250 partials fold in 15 levels, which is better conditioned than 1,024
-#: leaves of 3,907, not worse. The cap survives on two DIFFERENT grounds:
-#: it bounds the per-cell fold SCRATCH (`fold_node_total(P)` nodes) and the
-#: number of ARITHMETIC tree levels a staged implementation may have to launch
-#: (10 at P = 1024 against 15 at 31,250), and it keeps the leaf long enough
-#: that the
-#: leaf loop, not the fold, is where the work is.
-#:
-#: It is a PROFILE constant either way: changing it changes the answer's bits
-#: and is a contract revision, not a tuning knob.
-comptime CONTRACT_MAX_LEAVES = 1024
-
-
-def contract_leaf_size(k: Int) -> Int:
-    """The logical k leaf size, `L`. **A pure function of `k` and the two
-    profile constants above.** Contract section 6.
-
-    THE RULE:
-
-        k <= 0                  -> 1        (no leaves; see leaf_count)
-        k <= K_LEAF_MIN         -> k        (one leaf, the serial chain)
-        ceil(k/K_LEAF_MIN) <= MAX_LEAVES
-                                -> K_LEAF_MIN
-        otherwise               -> ceil(k / MAX_LEAVES)
-
-    `L` is the primitive and `P = ceil(k / L)` is DERIVED (`leaf_count`
-    below), never the other way round. That ordering is what guarantees no
-    empty leaf can exist: `P = ceil(k/L)` implies `(P-1)*L < k`, so every
-    leaf index in `[0, P)` has at least one element. A kernel that instead
-    fixed `P` and derived `L = ceil(k/P)` can produce trailing empty leaves
-    at some `k`, and an empty leaf is a `+0.0` partial that a reader has to
-    reason about; this way there is nothing to reason about.
-
-    In the capped branch `P` may come out BELOW `MAX_LEAVES` (at k =
-    4,000,000, `L = 3907` and `ceil(k/L) = 1024`; at other k it can be
-    1023). That is fine and is why `MAX_LEAVES` is documented as a cap on
-    the count rather than the count.
-    """
-    if k <= 0:
-        return 1
-    if k <= CONTRACT_K_LEAF_MIN:
-        return k
-    var p0 = (k + CONTRACT_K_LEAF_MIN - 1) // CONTRACT_K_LEAF_MIN
-    if p0 <= CONTRACT_MAX_LEAVES:
-        return CONTRACT_K_LEAF_MIN
-    return (k + CONTRACT_MAX_LEAVES - 1) // CONTRACT_MAX_LEAVES
+# CONTRACT_MAX_LEAVES (the cap on the number of leaves) and contract_leaf_size: core/gemm_contract_leaf.mojo (lane
+# untangle-front, moved unchanged; imported above).
 
 
 def leaf_count(k: Int, leaf: Int) -> Int:
