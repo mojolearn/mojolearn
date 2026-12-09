@@ -817,6 +817,10 @@ struct SchemaParam(Copyable, Movable):
     # 1-based state's get_param answers them in its index base (the C library adds it), the given ones carry
     # MOJOLEARN_VALUE_BASE1
     var positions: Bool
+    # lane thin7-core (item 1 (h); was Julia's NUMBERS tuple-vs-list by the manifest type and R's): a numbers value of
+    # this param is a TUPLE in the languages that tell the two apart (its stated value type is a tuple); else a list.
+    # Answered by capi mojolearn_estimator_get_param_shape. GEN: the param's "value" text starting with "tuple"
+    var numbers_tuple: Bool
 
     def __init__(out self, var name: String, reads: Int):
         self.name = name^
@@ -981,6 +985,7 @@ struct SchemaParam(Copyable, Movable):
         self.untyped_rule = -1
         self.dict_lift = String("")
         self.positions = False
+        self.numbers_tuple = False
 
 
 struct SchemaCheck(Copyable, Movable):

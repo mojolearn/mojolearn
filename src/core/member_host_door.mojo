@@ -2923,8 +2923,15 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     if operation == MEMBER_OP_SCORE or method.output == SCHEMA_OUTPUT_SCALAR:
         member_host_call(plan, record, operation, call, keys, values, MemberMatrix(), kept)
         var bytes = List[UInt8](length=8, fill=UInt8(0))
-        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = call.value
         var name = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
+        if method.output_dtype == MEMBER_I64 or method.output_dtype == MEMBER_I32:
+            # lane thin7-core (item 1, Lean / Mojo (i) 5; was Lean `countOf` reading an int, a float or a one-element
+            # array): a COUNT (a scalar output the schema declares integer) is ONE rank-0 int64, its value word's exact
+            # integer, in every language. One compare for every other scalar answer
+            MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = Int64(Int(call.value))
+            kept.append(ResultArray(name^, MEMBER_I64, 0, 1, 0, bytes^))
+            return
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))[] = call.value
         kept.append(ResultArray(name^, MEMBER_F64, 0, 1, 0, bytes^))
         return
     _pending_refuse(record, operation, query)

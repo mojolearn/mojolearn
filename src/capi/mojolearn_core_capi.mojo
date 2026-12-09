@@ -5931,6 +5931,60 @@ def mojolearn_estimator_attribute_item_shaped(estimator: Int, state: Int, attrib
         return _refused(String(error))
 
 
+#: the forwarded-entry slot of mojolearn_estimator_get_param_shape (counting down: see _FW_SET_ATTRIBUTE)
+comptime _FW_GET_PARAM_SHAPE = 61
+
+
+@export
+def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents: Int,
+                                        container: Int) abi("C") -> Int:
+    """THE SHAPE OF get_params()[key] (lane thin7-core, item 1 (h); was Julia's and R's reshape of an array parameter
+    from the value they had given and Julia's tuple-vs-list by the manifest type): *rank 0 for a scalar / text /
+    estimator, 1 for a numbers / integers / texts value or a vector ARRAY (extents[0] its count), 2 for a matrix ARRAY
+    (extents [rows, cols], its elements row-major as mojolearn_estimator_get_param_items gives them); *container 1 a
+    tuple, 2 a list for a numbers value (the param's stated value type), else 0. extents holds 2 int64. Once per read;
+    every pointer may NOT be NULL."""
+    if state == 0 or key == 0 or rank == 0 or extents == 0 or container == 0:
+        return _arguments("mojolearn_estimator_get_param_shape: state, key, rank, extents and container must not be "
+            + "0 / NULL")
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_get_param_shape")
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
+            return column_call5(_fwd(_FW_GET_PARAM_SHAPE, "mojolearn_estimator_get_param_shape"), state, key, rank,
+                                extents, container)
+        with _Thin7LockScope(entry[].process_lock, entry[].record.mask):
+            var value = _param_value(entry, key)
+            var n = lent_len(value)
+            var out = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
+            out[0] = 0
+            out[1] = 0
+            var r = 0
+            var holder = 0
+            if value.kind == SCHEMA_VALUE_ARRAY and value.cols > 0:
+                r = 2
+                out[0] = Int64(n // value.cols)
+                out[1] = Int64(value.cols)
+            elif value.kind != SCHEMA_VALUE_DICT and (len(value.texts) > 0 or len(value.exact) > 0
+                                                       or value.kind == SCHEMA_VALUE_ARRAY or n > 0):
+                r = 1
+                out[0] = Int64(len(value.texts) if len(value.texts) > 0 else (
+                    len(value.exact) if len(value.exact) > 0 else n))
+                holder = 2
+                if entry[].record.named():
+                    var wanted = _c_text(key)
+                    ref e = schema_estimator_ref(entry[].record.index)[]
+                    for j in range(len(e.params)):  # small-loop(the estimator's params, once per read)
+                        if e.params[j].name == wanted and e.params[j].numbers_tuple:
+                            holder = 1
+                if value.kind == SCHEMA_VALUE_ARRAY:
+                    holder = 0  # (an array is an array, not a sequence)
+            _put(rank, r)
+            _put(container, holder)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 from recipe.check_entry import check_state_text as _thin7_check_state_text, CHECK_ADDRESSES as _THIN7_CHECK_ADDRESSES
 from recipe.check_entry import CHECK_INTS as _THIN7_CHECK_INTS, CHECK_NONE as _THIN7_CHECK_NONE
 from core.member_result import member_result_text_value as _thin7_text_value

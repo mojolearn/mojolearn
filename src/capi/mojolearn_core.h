@@ -2243,6 +2243,13 @@ int64_t mojolearn_estimator_attribute_item_shaped(const char *estimator, int64_t
                                                   int64_t *rows, int64_t *cols, int64_t *dtype, int64_t *rank,
                                                   int64_t *extents);
 
+/* THE SHAPE OF get_params()[key], decided by the core for every language: *rank 0 a scalar / text / estimator, 1 a
+ * numbers / integers / texts value or a vector array (extents[0] its count), 2 a matrix array (extents[0..1] rows, cols;
+ * its elements row-major as mojolearn_estimator_get_param_items gives them); *container 1 a tuple, 2 a list for a
+ * sequence value (the parameter's stated type), 0 otherwise. extents holds 2 int64; no pointer may be NULL. */
+int64_t mojolearn_estimator_get_param_shape(int64_t state, const char *key, int64_t *rank, int64_t *extents,
+                                            int64_t *container);
+
 #ifdef __cplusplus
 }
 #endif

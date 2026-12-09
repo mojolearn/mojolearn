@@ -4674,6 +4674,9 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
         lines.append("    %s.untyped_rule = %d" % (v, want))
     if p.get("positions"):
         lines.append("    %s.positions = True" % v)  # lane wiring-core: get_param answers it in the state's base
+    if str(p.get("value", "")).split("|")[0].strip().startswith("tuple"):
+        # lane thin7-core (item 1 (h)): a numbers value of this param is a tuple where a language tells the two apart
+        lines.append("    %s.numbers_tuple = True" % v)
     if p.get("python_dict_lift"):
         lines.append("    %s.dict_lift = String(%s)" % (v, mojo_str(p["python_dict_lift"])))
     if t in ("numbers", "number_list", "int_list"):
