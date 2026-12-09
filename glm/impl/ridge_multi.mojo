@@ -35,14 +35,10 @@ from glm.impl.matrix.math import (
     set_small_values_zero_kernel,
 )
 
-#: the route: FAST + Apple, the default since the M3 A/B (lane/apple-fast-meta
-#: 18b4150df, taxi MultiOutputRegressor(Ridge) 163.0 -> 53.2 ms, r2 .604241 ->
-#: .604240; EXP:244 KEPT 24ed76679).
-# TOMBSTONE: MOJOLEARN_MULTIOUT_RIDGE_OFF (old path of the FAST Apple default, EXP:244; promoted on Apple M3 only, FAST is Apple only so no NVIDIA/AMD A/B is owed) deleted 2026-11-15 by lane/expdel2-08-base; code recoverable at 7866bd9303.
-# Restore: git apply experiments/removed/MOJOLEARN_MULTIOUT_RIDGE_OFF.patch; record in docs/TOMBSTONES.md.
-# lane fast-2-classical (2026-12-02): `or CF_MULTIOUT_RIDGE` opens this Apple-measured route on the NVIDIA and AMD fast set
-# (fast default by reasoning, Andrew 2026-12-02, no A/B; core/classical_fast_nvamd.mojo).
-comptime MULTIOUT_RIDGE = (GLOBAL_NUMERIC_MODE == NUMERIC_FAST and TARGET_HAS_APPLE_GPU) or CF_MULTIOUT_RIDGE
+# the route switch MULTIOUT_RIDGE (its A/B, tombstone and fast-set notes with it) moved unchanged to
+# glm/impl/ridge_multi_route.mojo (lane untangle-series-stats, 2026-12-09: a layering leaf the meta vote admission
+# reads); imported back here, so every importer of it from this module keeps it
+from glm.impl.ridge_multi_route import MULTIOUT_RIDGE
 comptime _ROW_TPB = 256
 
 

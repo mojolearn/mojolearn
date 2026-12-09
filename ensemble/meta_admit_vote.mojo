@@ -106,7 +106,7 @@ from model_selection.split_member import split_spec_of_handle
 from std.memory import bitcast
 from xtrees.trees_meta_vote_run import STACK_PREDICT, STACK_PROBA, STACK_DECISION
 # THE ONE-PROGRAM RIDGE's build rule, one source (a fast GPU build: glm/impl/ridge_multi.mojo), read at compile time
-from glm.impl.ridge_multi import MULTIOUT_RIDGE
+from glm.impl.ridge_multi_route import MULTIOUT_RIDGE  # untangle-series-stats: the switch's leaf, not the kernels
 
 #: The C words of the fallback list (module note), each followed by the meta-estimator's class name. (Lane p3-e0b
 #: deleted `_SPLITTER_PENDING` and `_CAL_MARKER_PENDING`: a SPLIT cv and a calibrated LabelPropagation /
