@@ -72,6 +72,18 @@ struct Kw(Movable):
         self.keys.append(key)
         self.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, v.copy()))
 
+    def put_texts(mut self, key: String, items: List[String]):
+        """A TEXTS value (the C library's MOJOLEARN_VALUE_TEXTS): the items, and joined by the unit separator."""
+        var joined = String("")
+        for i in range(len(items)):  # small-loop(a few names)
+            if i > 0:
+                joined += chr(31)
+            joined += items[i]
+        var v = SchemaValue(SCHEMA_VALUE_TEXT, 0.0, joined^)
+        v.texts = items.copy()
+        self.keys.append(key)
+        self.values.append(v^)
+
     def put_none(mut self, key: String):
         self.keys.append(key)
         self.values.append(SchemaValue(SCHEMA_VALUE_NONE, 0.0, String("")))
@@ -380,6 +392,37 @@ def _widen(data: Int, dtype: Int, n: Int) -> List[Float64]:
 def f64s(r: ResultArray) -> List[Float64]:
     """A result field's values widened to float64 (float32 / float64 / int32 / int64 / uint8 words)."""
     return _widen(Int(r.data.unsafe_ptr()), r.dtype, count_of(r))
+
+
+def texts_of(r: ResultArray) -> List[String]:
+    """A TEXT field's values (each followed by a NUL byte, core/member_names.mojo's form)."""
+    var out = List[String]()
+    var current = List[UInt8]()
+    for i in range(len(r.data)):  # small-loop(a few names' bytes)
+        if r.data[i] == 0:
+            out.append(String(StringSlice(unsafe_from_utf8=Span(current))))
+            current.clear()
+        else:
+            current.append(r.data[i])
+    return out^
+
+
+def shown_texts(values: List[String]) -> String:
+    var text = String("[")
+    for i in range(len(values)):  # small-loop(a message's few names)
+        if i > 0:
+            text += ", "
+        text += "'" + values[i] + "'"
+    return text + "]"
+
+
+def same_texts(a: List[String], b: List[String]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for i in range(len(a)):  # small-loop(a few names)
+        if a[i] != b[i]:
+            return False
+    return True
 
 
 def pb_attr(handle: Int, name: String) raises -> List[Float64]:
