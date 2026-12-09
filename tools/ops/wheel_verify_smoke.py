@@ -940,6 +940,12 @@ def cmd_fast(args):
         summary(args.out, "fast rc=1 the fast smoke needs a GPU install (SMOKE_SIDE=gpu); a CPU-only install has "
                           "no fast tier")
         return 1
+    if not FAST_TOOL.exists():
+        # lane verify-in-core round 3: the old package's fast cases (tools/ops/fast_smoke.py) went with it; a red step
+        # in words until the fast cases over the C library exist, never a skipped one
+        summary(args.out, "fast rc=1 %s is deleted with the old package: the fast cases over the C library are owed"
+                % FAST_TOOL.name)
+        return 1
     cwd = empty_dir(args.out, "fast")
     p = subprocess.run([args.python, "-I", str(FAST_TOOL), "list"], capture_output=True, text=True, cwd=cwd,
                        env=child_env())

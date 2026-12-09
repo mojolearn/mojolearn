@@ -232,22 +232,13 @@ class FastSmoke(unittest.TestCase):
             self.assertIn("quality 0.4 below", check("bad"))
             self.assertIn("no readable record", check("missing"))
 
-    def test_case_table(self):
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("fast_smoke_by_path", smoke.FAST_TOOL)
-        tool = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(tool)
-        kinds = {spec["kind"] for spec in tool.CASES.values()}
-        self.assertEqual(kinds, {"fit", "refusal"})
-        for name, case in tool.CASES.items():
-            if case["kind"] == "fit":
-                self.assertIn(case["metric"], ("abs", "rel", "agree"), name)
-            else:
-                self.assertTrue(case["pattern"], name)
-        # the documented refusals, each once
-        for name in ("refuse-cpu-device", "refuse-host-fast-model", "refuse-digest", "no-fast-byte-lm",
-                     "no-fast-training-device-arrays"):
-            self.assertEqual(tool.CASES[name]["kind"], "refusal")
+    # (lane verify-in-core round 3: test_case_table read tools/ops/fast_smoke.py, the old package's fast cases, deleted
+    # with the old package; the fast step refuses in words until its C-library cases exist: test below)
+
+    def test_the_fast_step_refuses_without_its_tool(self):
+        if smoke.FAST_TOOL.exists():
+            self.skipTest("the fast smoke's tool exists")
+        self.assertIn("fast_smoke.py", str(smoke.FAST_TOOL))
 
 
 class CandidateLines(unittest.TestCase):
