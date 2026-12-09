@@ -6689,7 +6689,7 @@ def fixtures():
                              "y": [float(r) for r in range(5)], "y_codes": [0, 0, 0, 1, 1], "classes": 2}}
 
 
-CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array")
+CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "array")
 
 
 def _construct_kind(p, value):
@@ -6704,6 +6704,13 @@ def _construct_kind(p, value):
             and all(isinstance(x, str) and re.match(r"^([0-9a-f]{2})*$", x) for x in value["bytes"])):
         # lane integ2 (lm1b W-V1): a BYTES value {"bytes": [hex texts]} (byte strings with NUL) on a "bytes" param
         return "bytes"
+    if (isinstance(value, dict) and set(value) == {"integers"} and isinstance(value["integers"], list)
+            and value["integers"] and all(isinstance(x, int) and not isinstance(x, bool) for x in value["integers"])):
+        # lane fix-neural (smoke 2afcec3334): an INTEGERS tuple {"integers": [ints]} (C MOJOLEARN_VALUE_INTEGERS: the
+        # exact int64 elements), told apart from a float NUMBERS tuple as Python tells (3, 1) from (3.0, 1.0):
+        # Sequential's input_shape and UNet3d's size refuse a float tuple (autograd/sequential_admit.mojo `_items`);
+        # the verify table builds it (gen_verify_table.py construct_value_lines); the C smoke cases have no form for it
+        return "integers" if parts & {"tuple", "list"} else None
     if isinstance(value, bool):
         return "bool" if "bool" in parts else None
     if isinstance(value, int):
@@ -6753,7 +6760,7 @@ def check_conformance_construct(e, where):
             continue
         if _construct_kind(p, value) is None:
             problem(w, "%s = %r is not one of its value types %r" % (name, value, p.get("value")))
-        elif _construct_kind(p, value) in ("texts", "dict"):
+        elif _construct_kind(p, value) in ("texts", "dict", "integers"):
             # (genfix round 3: the C smoke's case arrays (construct_c_lines) carry no TEXTS / DICT value: give it in
             # conformance_verify's "construct", which the verify table builds)
             problem(w, "%s: a %s value has no C smoke case form; give it in conformance_verify" % (
@@ -6810,6 +6817,12 @@ def check_conformance_fit(e, where):
             continue
         if _construct_kind(q, value) is None:
             problem(w, "%s = %r is not one of its value types %r" % (name, value, q.get("value")))
+        elif _construct_kind(q, value) in ("texts", "dict", "integers"):
+            # audit fix-neural (2026-12-09): the C smoke's fit keyword arrays (construct_c_lines, CONSTRUCT_KIND_CODES)
+            # carry no TEXTS / DICT / INTEGERS value either: refused here as conformance_construct refuses them, not a
+            # KeyError in the C writer
+            problem(w, "%s: a %s value has no C smoke case form; give it in conformance_verify" % (
+                name, _construct_kind(q, value)))
 
 
 def fit_keyword_values(e):

@@ -6137,9 +6137,9 @@ def _lane_104() raises -> VerifyLane:
     lane.calls.append(call_3^)
     var call_4 = VerifyCall(String("load_state_dict"))
     call_4.on = 0
-    call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
+    call_4.arrays.append(VerifyArray(String("state"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -6218,9 +6218,9 @@ def _lane_106() raises -> VerifyLane:
     lane.calls.append(call_3^)
     var call_4 = VerifyCall(String("load_state_dict"))
     call_4.on = 0
-    call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
+    call_4.arrays.append(VerifyArray(String("state"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -6305,9 +6305,9 @@ def _lane_108() raises -> VerifyLane:
     lane.calls.append(call_3^)
     var call_4 = VerifyCall(String("load_state_dict"))
     call_4.on = 0
-    call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
+    call_4.arrays.append(VerifyArray(String("state"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -6388,7 +6388,7 @@ def _lane_110() raises -> VerifyLane:
     call_4.on = 0
     call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -6469,7 +6469,7 @@ def _lane_112() raises -> VerifyLane:
     call_4.on = 0
     call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -6550,7 +6550,7 @@ def _lane_114() raises -> VerifyLane:
     call_4.on = 0
     call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -6631,7 +6631,7 @@ def _lane_116() raises -> VerifyLane:
     call_4.on = 0
     call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -6712,7 +6712,7 @@ def _lane_118() raises -> VerifyLane:
     call_4.on = 0
     call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -6805,7 +6805,7 @@ def _lane_120() raises -> VerifyLane:
     call_4.on = 0
     call_4.arrays.append(VerifyArray(String("sd"), -8, List[Int64](), verify_hex_bytes(String(""))))
     call_4.array_ref_calls.append(2)
-    call_4.array_ref_fields.append(String("*"))
+    call_4.array_ref_fields.append(String("*dict"))
     lane.calls.append(call_4^)
     var call_5 = VerifyCall(String("step"))
     call_5.keep_inout = True
@@ -18577,29 +18577,17 @@ def _lane_278() raises -> VerifyLane:
     call_2.values.append(SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String("")))
     call_2.arrays.append(VerifyArray(String("x"), -7, _shape([Int64(4)]), verify_hex_bytes(String(""))))
     lane.calls.append(call_2^)
-    var call_3 = VerifyCall(String("full"))
-    call_3.keys.append(String("shape"))
-    call_3.values.append(SchemaValue(_f64([4.0])))
-    call_3.keys.append(String("value"))
-    call_3.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    var call_3 = VerifyCall(String("state"))
+    call_3.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(4)]), verify_hex_bytes(String("00000000000000000000000000000000"))))
     lane.calls.append(call_3^)
-    var call_4 = VerifyCall(String("full"))
-    call_4.keys.append(String("shape"))
-    call_4.values.append(SchemaValue(_f64([4.0])))
-    call_4.keys.append(String("value"))
-    call_4.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    var call_4 = VerifyCall(String("state"))
+    call_4.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000803f0000803f0000803f0000803f"))))
     lane.calls.append(call_4^)
-    var call_5 = VerifyCall(String("full"))
-    call_5.keys.append(String("shape"))
-    call_5.values.append(SchemaValue(_f64([4.0])))
-    call_5.keys.append(String("value"))
-    call_5.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String("")))
+    var call_5 = VerifyCall(String("state"))
+    call_5.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(4)]), verify_hex_bytes(String("00000000000000000000000000000000"))))
     lane.calls.append(call_5^)
-    var call_6 = VerifyCall(String("full"))
-    call_6.keys.append(String("shape"))
-    call_6.values.append(SchemaValue(_f64([4.0])))
-    call_6.keys.append(String("value"))
-    call_6.values.append(SchemaValue(SCHEMA_VALUE_FLOAT, 1.0, String("")))
+    var call_6 = VerifyCall(String("state"))
+    call_6.arrays.append(VerifyArray(String("x"), 0, _shape([Int64(4)]), verify_hex_bytes(String("0000803f0000803f0000803f0000803f"))))
     lane.calls.append(call_6^)
     var call_7 = VerifyCall(String("batch_norm"))
     call_7.ref_keys.append(String("input"))

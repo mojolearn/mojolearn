@@ -297,7 +297,11 @@ def _fit_curve(dtype: Int, mut curve: List[Float64], mut steps: Int) raises -> L
     steps = st.steps
     _ = x.unsafe_ptr()
     _ = y.unsafe_ptr()
-    return st.params^
+    # the owned field leaves by swap with an empty list, so `st` stays whole for its destructor (AGENTS.md part 6;
+    # `st.params^` was "field 'st.params._storage._alloc' destroyed out of the middle of a value")
+    var params = List[UInt8]()
+    swap(params, st.params)
+    return params^
 
 
 def test_seq_wide_fit_descends() raises:
