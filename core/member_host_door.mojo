@@ -2341,6 +2341,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     # keyword-sized members' answer); a member that refuses the query or answers no rows (one sizing only its plain
     # operation's width) leaves it refused in the words below, never mis-sized
     var asks_query = query >= 0 and method.size_rule != SCHEMA_SIZE_BASE and method.size_rule != SCHEMA_SIZE_SQUARE
+    var second_width = 0  # a query's second output width, when its member answers one (below)
     # (lane care-spine: the refusal's words are built on its raise only, `_unsized`; they were built on every call)
     if query >= 0 and method.size_op >= 0:
         sized_as = method.size_op
@@ -2370,6 +2371,10 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
             raise Error(_unsized(e.name, method.name))
+        # lane fix-trees-meta (smoke 2afcec3334: the trees' predict_with_leaves): a query whose SECOND output is a
+        # matrix of another width than the first (prediction rows x outputs, leaves rows x trees) has that width
+        # answered by the member's OUTPUTS as `dst.cols`; 0 (every other member): the first output's width, as before
+        second_width = ask.dst.cols
     else:
         # lane GENFIX3: the plain operation asked first exactly as every other sizing caller asks it (no option words:
         # a member's OUTPUTS compares the operation word whole, and one that met MEMBER_FIT_OPTIONS there refused or
@@ -2431,7 +2436,8 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var second_dtype = MEMBER_F32
     if len(method.out_dtypes) > 1:
         second_dtype = method.out_dtypes[1] if method.out_dtypes[1] >= 0 else MEMBER_F32
-        second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else cols
+        second_cols = 1 if (len(method.out_ranks) > 1 and method.out_ranks[1] == 1) else (
+            second_width if second_width > 0 else cols)
         second_bytes = List[UInt8](length=max(rows * second_cols * member_dtype_bytes(second_dtype), 8), fill=UInt8(0))
         second = MemberMatrix(Int(second_bytes.unsafe_ptr()), rows, second_cols, second_dtype)
     var unused = List[ResultArray]()
