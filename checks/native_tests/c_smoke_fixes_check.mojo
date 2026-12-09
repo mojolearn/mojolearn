@@ -31,6 +31,8 @@ independent tests of one construction each: nothing to split.
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_F32, MEMBER_I32, MEMBER_OP_FREE, member_call
+from core.member_abi import MEMBER_I64
+from core.index_base import index_base_add
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
 from core.member_schema_run import schema_attribute_find
@@ -228,6 +230,18 @@ def test_causal_lm_generate_and_stream_ids() raises:
     for k in range(4):  # small-loop(the four new ids)
         require(read[k] == ids[3 + k], "GenerationStream.read id " + String(k) + " is " + String(read[k])
             + ", generate's " + String(ids[3 + k]))
+
+
+def test_index_base_add() raises:
+    # rt4 round 2: THE INDEX BASE of a 1-based language's state (core/index_base.mojo `index_base_add`, the C entry's
+    # `_add_base`; capi/tests/smoke_index_base.h): positions read at base 1 are base 0's plus one and the none word -1
+    # becomes 0, int64 and int32 alike (arm capi/sabotage/c_index_base_not_applied.patch adds 0)
+    var wide: List[Int64] = [-1, 0, 4]
+    var narrow: List[Int32] = [-1, 2, 7]
+    index_base_add(Int(wide.unsafe_ptr()), len(wide), MEMBER_I64, 1)
+    index_base_add(Int(narrow.unsafe_ptr()), len(narrow), MEMBER_I32, 1)
+    require(wide[0] == 0 and wide[1] == 1 and wide[2] == 5, "int64 positions at base 1")
+    require(narrow[0] == 0 and narrow[1] == 3 and narrow[2] == 8, "int32 positions at base 1")
 
 
 def main() raises:

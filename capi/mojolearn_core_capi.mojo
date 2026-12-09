@@ -112,6 +112,7 @@ from core.member_host_door import member_host_fit_sparse_result  # lane sparse2 
 from core.archive_member_entry import archive_class_format
 from core.member_meta_archive import meta_model_save_into, meta_model_load, meta_model_format, meta_class_format
 from core.result_store import result_notice_at
+from core.index_base import index_base_add as _add_base  # rt4 round 2: moved unchanged (its fault arm's Mojo driver)
 from core.member_lent import LENT_MIN_ELEMENTS, lent_view, lent_len, lent_f64_ptr  # lane LENT (decision (q))
 from core.member_lent import lent_view_f32, lent_owned  # lane parity-wiring (PW-4: float32 views)
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
@@ -3206,27 +3207,8 @@ def mojolearn_estimator_attribute(estimator: Int, state: Int, attribute: Int, ds
         return _refused(String(error))
 
 
-def _add_base(dst: Int, count: Int, dtype: Int, base: Int):
-    """Lane wiring-core (coordinator's rule: no adapter shifts an index): THE INDEX BASE added once to `count`
-    positions of `dtype` at `dst` (a 1-based language's state: Julia, R). The core's "none" word -1 becomes 0, the
-    1-based languages' none inside an array. A float or int word per element; other dtypes are no positions."""
-    var mask = dtype & 0xFF
-    if mask == MEMBER_I64:
-        var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Int64(base)
-    elif mask == MEMBER_I32:
-        var w = MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Int32(base)
-    elif mask == MEMBER_F64:
-        var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Float64(base)
-    elif mask == MEMBER_F32:
-        var w = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=dst)
-        for k in range(count):  # small-loop(the read's positions, once per read)
-            w[k] += Float32(base)
+# rt4 round 2: `_add_base` (lane wiring-core: THE INDEX BASE of a 1-based language's state) moved unchanged to
+# core/index_base.mojo `index_base_add` (imported above under this name) so its fault arm has a Mojo driver
 
 
 def _outputs_add_base(entry: MemberStatePtr, op: Int, method_query: Int, dst: MemberMatrix, second: MemberMatrix,
