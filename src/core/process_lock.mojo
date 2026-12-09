@@ -53,41 +53,50 @@ the exact lines):
     table takes its own lock word to mint and release a handle), EXCEPT a
     construction that runs other kinds' member code: a META construction
     (family MOJOLEARN_FAMILY_ENSEMBLE: its nested and default estimators'
-    NEW / CAPABILITIES / FREE, a Stacking's LogisticRegression) or one given
-    ESTIMATOR handles; those take it (`process_lock_if`), once per
-    such construction. (Before: Python, Go, C++ and Rust took nothing there,
+    NEW / CAPABILITIES / FREE, a Stacking's LogisticRegression) takes it
+    (`process_lock_if`), once per such construction. Any other
+    construction given ESTIMATOR handles only copies their settings words
+    (the header: "its settings cloned"), so it takes nothing. (Before:
+    Python, Go, C++ and Rust took nothing there,
     which the header's SHARED NEED G already called a race; Lean took it for
     every construction.)
   * A CALL THAT NAMES A STATE (fit, call, call_named, outputs, output_form,
     list_counts, export, import, labels_restore, model_save, state_save,
     shape, digest, training_digest, used, attribute*, result, get_param*,
-    param_names, grid, folds, notice, class, method_for, defaults, clone):
+    param_names, grid, folds, notice, class, method_for, clone):
     taken when the state's kind lacks MEMBER_GIL_FREE (its record's mask,
     read live: a set_params that changes the kind changes the answer), else
-    nothing: `ProcessLockHold(entry[].process_lock, entry[].record.mask)`.
+    nothing: `with ProcessLockScope(entry[].process_lock,
+    entry[].record.mask):`. Not taken: member_capabilities and
+    estimator_index_base (a mask read and a record word), member_defaults (a
+    table).
     The address is resolved ONCE per state, at its mint
     (core/member_state_table.mojo `member_state_mint`); a call pays one AND
     and one compare for a GIL_FREE kind, one uncontended mutex take
     otherwise.
-  * set_params: as a call that names its state, and also taken when the
-    state is a meta-estimator or the call gives ESTIMATOR handles (the state
-    is made again: its admission runs the nested kinds' NEW).
+  * set_params: as a call that names its state, and always for a
+    meta-estimator's state (it is made again: its admission runs the nested
+    kinds' NEW, whatever its mask said before).
   * construct-and-fit (mojolearn_estimator_new_with_block): the construction
     as above, then the delivered methods and the constructing fit under the
     new state's rule (a call that names it).
   * A LOAD (mojolearn_model_load / _model_load_as / _state_load): taken,
     always (the kind is known only after the file is read; it runs the
     member's NEW and IMPORT). Once per load.
-  * A FUNCTION CALL and its sizing (core/function_route.mojo `function_run`
-    and `function_sizes`): taken unless the function answers
-    MOJOLEARN_GIL_FREE (none does yet); the address is resolved ONCE per
-    function plan (`FunctionPlan.process_lock`, core/function_call.mojo
-    `function_plan_make`), beside the plan's device-work address. Taking it
-    there, not in the C root, covers the Mojo API's function calls too.
-  * THE VERIFY (mojolearn_verify_run / _coverage / _multi_gpu): taken, always,
-    for the whole run (it makes, fits and frees states of kinds without
-    GIL_FREE and calls functions on the calling thread; its GIL_FREE lanes
-    run on pool threads, which take nothing).
+  * A FUNCTION CALL (core/function_route.mojo `function_run`): taken unless
+    the function answers MOJOLEARN_GIL_FREE (none does yet); the address is
+    resolved ONCE per function plan (`FunctionPlan.process_lock`,
+    core/function_call.mojo `function_plan_make`), beside the plan's
+    device-work address. Taking it there, not in the C root, covers the Mojo
+    API's function calls too. Its SIZING (`function_sizes`,
+    mojolearn_function_outputs) reads no data and calls nothing: nothing
+    (the adapters held one lock over sizing and call only because they took
+    it per operation).
+  * THE VERIFY (mojolearn_verify_run / _coverage): taken, always, for the
+    whole run (it makes, fits and frees states of kinds without GIL_FREE and
+    calls functions on the calling thread; its GIL_FREE lanes run on pool
+    threads, which take nothing). mojolearn_verify_multi_gpu (the internal
+    evidence tool) takes nothing, as no adapter did.
   * mojolearn_member_capabilities: nothing (a metadata read; every adapter
     asks it once per construction to learn the mask).
 
@@ -266,9 +275,9 @@ def process_lock_depth(at: Int) -> Int:
 
 
 def process_lock_if(needed: Bool) raises -> Int:
-    """The address for a `ProcessLockHold` at a site that decides by one test (module note: a META construction or
-    one given ESTIMATOR handles; a set_params that remakes a META): `process_lock_at()` when `needed`, else 0 (nothing
-    looked up, nothing taken). Once per such call."""
+    """The address for a `ProcessLockHold` / `ProcessLockScope` at a site that decides by one test (module note: a
+    META construction): `process_lock_at()` when `needed`, else 0 (nothing looked up, nothing taken). Once per such
+    call."""
     if not needed:
         return 0
     return process_lock_at()
