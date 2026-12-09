@@ -2103,6 +2103,100 @@ macro_rules! setters {
 }
 pub(crate) use setters;
 
+/// THE ESTIMATOR SHELL (lane thin6-g1, decided item 7: the generated wrappers' repeated parts once): the type
+/// `pub struct $name { inner: Estimator }` (its docs the caller's, then the builder note), its builder
+/// `pub struct $builder { params: Params }` with `set`, `$name::builder()`, the private `from_inner` that
+/// [`estimator_members`] uses, and `From<&$name> for Value`; with `plain`, also the builder's `build()` (one
+/// construction call). `custom`: the template writes the type's own `build` (named, construct_with, construct_input).
+/// The same public API and rustdoc the template wrote out whole per estimator before (~45 lines each).
+macro_rules! estimator_type {
+    ($(#[$doc:meta])* $name:ident, $(#[$bdoc:meta])* $builder:ident, $c:literal, plain) => {
+        $crate::runtime::estimator_type!($(#[$doc])* $name, $(#[$bdoc])* $builder, $c, custom);
+
+        impl $builder {
+            /// Makes the estimator: the core's constructor checks run now, in Python's words; every other check runs
+            /// at fit, as in Python. ARRAY / INTEGERS values are lent to the core (no copy) and kept by the
+            /// estimator.
+            pub fn build(self) -> Result<$name> {
+                Ok($name { inner: Estimator::make_static($c, self.params)? })
+            }
+        }
+    };
+    ($(#[$doc:meta])* $name:ident, $(#[$bdoc:meta])* $builder:ident, $c:literal, custom) => {
+        $(#[$doc])*
+        ///
+        #[doc = concat!("Made by [`", stringify!($name), "::builder`] with the Python class's parameters: only the ones set are sent; the core")]
+        /// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.
+        #[derive(Debug)]
+        pub struct $name {
+            inner: Estimator,
+        }
+
+        $(#[$bdoc])*
+        #[derive(Clone, Debug, Default)]
+        #[must_use]
+        pub struct $builder {
+            params: Params,
+        }
+
+        impl $builder {
+            /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
+            /// words).
+            pub fn set(mut self, name: &str, value: impl Into<Value>) -> Self {
+                self.params.set(name, value);
+                self
+            }
+        }
+
+        impl $name {
+            /// A builder with every parameter at the Python class's default.
+            pub fn builder() -> $builder {
+                $builder::default()
+            }
+
+            #[allow(dead_code)] // the target of estimator_members' clone_unfitted / restore_state and the loads
+            fn from_inner(inner: Estimator) -> Self {
+                $name { inner }
+            }
+        }
+
+        impl From<&$name> for Value {
+            /// The estimator as a nested estimator value (its handle; the core clones its settings).
+            fn from(e: &$name) -> Value {
+                Value::from(&e.inner)
+            }
+        }
+    };
+}
+pub(crate) use estimator_type;
+
+/// THE ONE-CALL MEMBERS (lane thin6-g1, decided item 7): a generated method or attribute accessor whose body is one
+/// call of the generic [`Estimator`] is ONE row, `#[doc = "..."] ro|rw name['a, T: Element](arg: Type, ...) -> Ret =
+/// call(expr, ...);`, expanded to `pub fn name<'a, T: Element>(&self | &mut self, arg: Type, ...) -> Result<Ret> {
+/// self.inner.call(expr, ...) }`: the same public API and rustdoc the template wrote out as five lines each before
+/// (doc, signature, body, brace, blank). `ro` takes `&self`, `rw` `&mut self`. Used inside the type's `impl` (its
+/// struct holds `inner: Estimator`).
+macro_rules! members {
+    (@one ro $(#[$attr:meta])* $name:ident $([$($gen:tt)*])? ($($arg:ident: $aty:ty),*) -> $ret:ty = $call:ident($($e:expr),*)) => {
+        $(#[$attr])*
+        pub fn $name $(<$($gen)*>)? (&self $(, $arg: $aty)*) -> Result<$ret> {
+            self.inner.$call($($e),*)
+        }
+    };
+    (@one rw $(#[$attr:meta])* $name:ident $([$($gen:tt)*])? ($($arg:ident: $aty:ty),*) -> $ret:ty = $call:ident($($e:expr),*)) => {
+        $(#[$attr])*
+        pub fn $name $(<$($gen)*>)? (&mut self $(, $arg: $aty)*) -> Result<$ret> {
+            self.inner.$call($($e),*)
+        }
+    };
+    ($($(#[$attr:meta])* $recv:ident $name:ident $([$($gen:tt)*])? ($($arg:ident: $aty:ty),*) -> $ret:ty = $call:ident($($e:expr),*);)*) => {
+        $(
+            $crate::runtime::members!(@one $recv $(#[$attr])* $name $([$($gen)*])? ($($arg: $aty),*) -> $ret = $call($($e),*));
+        )*
+    };
+}
+pub(crate) use members;
+
 /// THE MEMBERS EVERY GENERATED ESTIMATOR HAS (lane thin4-g1, D4 docs-once): digest, training_digest,
 /// numeric_mode_used, vendor_used, clone_unfitted, warnings, save_state, restore_state, devices, modes, as_estimator,
 /// as_estimator_mut, into_estimator and close, written ONCE here with their docs (rustdoc shows them on every type,

@@ -52,13 +52,15 @@ def test_result_form_for_several_and_x_less_outputs():
                                                   {"name": "y", "kind": "array", "dtype": "I64", "shape": "[n]"}])
     assert rs.method_kind(sample)[:2] == ("result", None)
     text = text_of(estimator([fit(), sample]))
-    assert "pub fn sample(&self) -> Result<Outputs> {" in text and "self.inner.call_result(" in text
+    # (lane thin6-g1: a one-call member is one `members!` row, `ro|rw name[generics](args) -> Ret = call(args);`)
+    assert " ro sample() -> Outputs = call_result(" in text
 
 
 def test_names_method_needs_no_cell():
     names = method("get_feature_names_out", op="NAMES", inputs=[], form="result")
     text = text_of(estimator([fit(), names]))
-    assert "pub fn get_feature_names_out(&self, input_features: Option<&[&str]>) -> Result<Vec<String>> {" in text
+    assert (" ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = "
+            "get_feature_names_out(input_features);") in text
     assert "M_TOY__GET_FEATURE_NAMES_OUT" not in text
 
 
@@ -66,8 +68,10 @@ def test_keyword_inputs_by_name_and_public_name():
     m = method("fit", op="FIT", form="self", inputs=[{"name": "X", "shape": "[n,d]"}, {"name": "lengths", "shape": "[m]"}],
                python_name="run", python_positional=["n_iter"])
     text = text_of(estimator([m]))
-    assert "pub fn run<'a>(&mut self, x: impl Into<View<'a>>) -> Result<()> {" in text
-    assert "pub fn run_with<'a>(" in text and "`lengths`, `n_iter` by name in [`Options`]" in text
+    assert " rw run['a](x: impl Into<View<'a>>) -> () = fit_spec(" in text
+    assert " rw run_with['a](" in text and "`lengths`, `n_iter` by name in [`Options`]" in text
+    # (lane thin6-g1, docs once: the _with form names its base form, its doc not repeated)
+    assert "[`Self::run`] with [`Options`]" in text
 
 
 def test_result_object_struct():
@@ -87,7 +91,7 @@ def test_attributes_none_compose_stored():
     assert "pub fn nothing_(&self) -> Value {" in text
     assert "pub struct ToyMonitor {" in text and "pub tol: ParamValue," in text
     assert 'Ok(ToyMonitor { history: self.inner.attr_stored(c"history_")?, tol: self.inner.get_param("tol")? })' in text
-    assert "pub fn block_(&self) -> Result<Option<FunctionOutput>> {" in text
+    assert " ro block_() -> Option<FunctionOutput> = " in text
 
 
 def test_model_file_gates_save_and_load():
@@ -95,7 +99,10 @@ def test_model_file_gates_save_and_load():
     assert "pub const HAS_MODEL_FILE: bool = false;" in text and "pub const MODEL_FORMAT: Option<&'static str> = None;" in text
     # (lane thin4-g1, D4: the model file members are the runtime's macro, docs written once)
     assert "model_file_members!" not in text
-    assert 'crate::runtime::estimator_members!("Toy", [' in text and "fn from_inner(inner: Estimator) -> Self {" in text
+    assert 'crate::runtime::estimator_members!("Toy", [' in text
+    # (lane thin6-g1: the shell, from_inner included, is the runtime's estimator_type! macro)
+    assert "crate::runtime::estimator_type! {" in text and '    ToyBuilder, c"Toy", plain\n' in text
+    assert "fn from_inner(" not in text and "pub struct Toy" not in text
     text = text_of(estimator([fit()], model_file=True, model_format="mojolearn-toy-1"))
     assert 'Some("mojolearn-toy-1")' in text
     assert 'crate::runtime::model_file_members!("Toy", c"Toy");' in text
@@ -107,12 +114,13 @@ def test_construct_input_data_builds_and_fits():
     assert "pub fn build<'a>(self, data: impl Into<View<'a>>) -> Result<Toy> {" in text
     # ABI 14 (core-state row 28): the state and its fit on the data in ONE construction call
     assert 'let inner = Estimator::make_block_static(c"Toy", self.params, &[], Some(data.into()))?;' in text
-    assert "    pub fn fit<'a>(" not in text
+    assert "    pub fn fit<'a>(" not in text and " rw fit['a](" not in text
+    assert '    ToyBuilder, c"Toy", custom\n' in text  # its own build, not the macro's
 
 
 def test_call_protocol():
     text = text_of(estimator([fit(), method("__call__", protocol="call")]))
-    assert "pub fn call<'a>(&self, x: impl Into<View<'a>>) -> Result<Matrix<f32>> {" in text
+    assert " ro call['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(" in text
 
 
 def test_function_out_and_lists():
@@ -145,8 +153,7 @@ def test_containers_are_rusts_vecs_tuples_pairs_and_csr():
     text = text_of(estimator([fit()], attrs))
     # lane adapters-thin (K4, plan attribute "nested"): every container the core writes is ONE nested read
     for a in ("fit_loop_", "loss_curve_", "runs_", "graph_"):
-        assert "pub fn %s(&self) -> Result<FunctionOutput> {" % a in text
-        assert 'self.inner.attribute_nested(c"%s")' % a in text
+        assert ' ro %s() -> FunctionOutput = attribute_nested(c"%s");' % (a, a) in text
     assert "tuple_of" not in text and "attribute_csr" not in text
     # the one container the adapter still builds: a state attribute keyed by another (plan "keyed_states")
     assert "pub fn fitters_(&self) -> Result<Vec<(f64, Estimator)>> {" in text
@@ -209,7 +216,7 @@ def test_list_form_companion_makes_the_result_call():
     # lane adapters-thin (K2): the one-array method is unchanged, the companion makes the RESULT call
     m = method("predict_proba", op="PREDICT_PROBA", split_by_attribute="n_classes_per_output_")
     text = text_of(estimator([fit(), m]))
-    assert "-> Result<Vec<Matrix<" in text and "self.inner.call_list(" in text
+    assert "-> Vec<Matrix<f32>> = call_list(" in text
     assert "split_refuse" not in text and "PerOutput" not in text
 
 
@@ -256,10 +263,25 @@ def test_builder_setters_are_one_macro_table():
               {"name": "n_iter", "value": "int", "default": 5, "doc": "Rounds."}]
     text = text_of(estimator([fit()], params=params))
     assert "    crate::runtime::setters! {" in text
-    assert '        alpha(f64) c"alpha" => |value| ' in text
-    assert '        n_iter(i64) c"n_iter" => |value| ' in text
-    assert "        /// Strength. Python default: " in text
+    # (lane thin6-g1, decided item 7: the doc on the row's own line, one line per typed setter)
+    assert '        #[doc = " Strength. Python default: `1.0`."] alpha(f64) c"alpha" => |value| ' in text
+    assert '"] n_iter(i64) c"n_iter" => |value| ' in text
+    assert "        /// Strength." not in text
     assert "pub fn alpha(mut self" not in text
+
+
+def test_fold_members_one_row_per_one_call_member():
+    # lane thin6-g1: a one-call member folds into a members! row; a member of a longer body keeps its whole form
+    lines = ["    /// A.", "    ///", "    /// B \"q\".", "    pub fn a_<'a, T: Element>(&self, x: impl Into<View<'a>>, "
+             "dst: MatrixViewMut<'_, T>) -> Result<()> {", "        self.inner.call_into(M.get()?, x.into(), dst, None)",
+             "    }", "", "    /// Two lines.", "    pub fn b_(&self) -> Result<String> {",
+             "        let bytes = self.inner.attribute_bytes(c\"b_\")?;", "        Ok(bytes)", "    }", ""]
+    out = rs.fold_members(lines)
+    assert out[0] == "    crate::runtime::members! {"
+    assert out[1] == ("        #[doc = \" A.\\n\\n B \\\"q\\\".\"] ro a_['a, T: Element](x: impl Into<View<'a>>, "
+                      "dst: MatrixViewMut<'_, T>) -> () = call_into(M.get()?, x.into(), dst, None);")
+    assert out[2:4] == ["    }", ""]
+    assert out[4:] == lines[7:]
 
 
 def test_layer3_no_case_data_only_the_hidden_registry():
@@ -276,8 +298,7 @@ def test_layer3_no_case_data_only_the_hidden_registry():
     # a type's one X-less PARTIAL_FIT method is its before_fit (by name)
     partial = method("partial_fit", op="PARTIAL_FIT", form="self", inputs=[{"name": "y", "shape": "[n]"}])
     text = text_of(estimator([fit(), partial]))
-    if "pub struct Toy " in text or "pub struct Toy {" in text:
-        assert '    pub static BEFORE_FIT: &[(&str, &str)] = &[("Toy", "partial_fit")];' in text
+    assert '    pub static BEFORE_FIT: &[(&str, &str)] = &[("Toy", "partial_fit")];' in text
 
 
 # ---- THE ONE NAME RULE (lane adapter-names: names.ident("rust", ...) through rust_ident / type_ident / camel) ---------
@@ -315,8 +336,8 @@ def test_dotted_function_is_offered_under_a_legal_name_with_its_core_name_in_the
 
 def test_renamed_method_gives_its_core_name_in_its_doc():
     text = text_of(estimator([fit(), method("match")]))
-    at = text.index("    pub fn match_<'a>(")
-    assert "    /// Its core name is `match`.\n" in text[max(0, at - 200):at]
+    row = next(line for line in text.split("\n") if " ro match_['a](" in line)
+    assert "Its core name is `match`." in row
     assert "/// Its core name is `fit`." not in text  # an unrenamed method gets no such line
 
 
