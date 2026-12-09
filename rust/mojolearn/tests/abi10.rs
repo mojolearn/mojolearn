@@ -221,16 +221,20 @@ fn integers_and_texts_values_pack_and_a_nul_is_refused() {
 }
 
 #[test]
-fn a_splitter_gives_its_folds_as_named_outputs() -> TestResult {
-    // a RESULT method (split) and an X-less one (get_n_splits): KFold(3) over 12 rows puts every row in one test fold
+fn a_splitter_gives_its_folds_as_pairs() -> TestResult {
+    // a RESULT method (split, thin4-g1: its (train, test) pairs) and an X-less one (get_n_splits): KFold(3) over 12 rows
+    // puts every row in one test fold
     let x = smoke_x();
     let kf = KFold::builder().n_splits(3).build()?;
     let folds = kf.split(Some(View::from(MatrixView::new(&x, 12, 3)?)), None)?;
-    let test = match folds.array("test").map(|a| a.data()) {
-        Some(ArrayData::I64(t)) => t.clone(),
-        other => panic!("split's test field: {other:?}"),
-    };
-    let mut seen = test.clone();
+    assert_eq!(folds.len(), 3);
+    let mut seen = Vec::new();
+    for (_train, test) in &folds {
+        match test.data() {
+            ArrayData::I64(t) => seen.extend_from_slice(t),
+            other => panic!("split's test rows: {other:?}"),
+        }
+    }
     seen.sort_unstable();
     assert_eq!(seen, (0..12).collect::<Vec<i64>>());
     let n = kf.get_n_splits(None, None)?;

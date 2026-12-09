@@ -358,35 +358,54 @@ func (e *StandardScaler) base() *Model {
 	return e.Model
 }
 
-// NewStandardScaler makes a StandardScaler from the options given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
-func NewStandardScaler(opts ...Option) (*StandardScaler, error) {
-	m, err := newModel("StandardScaler", opts)
-	if err != nil {
-		return nil, err
+// (thin4-g1, THE TYPED PARAMETER STRUCT, Andrew 2026-12-10: the constructor's form for every estimator; the two
+// estimators above keep the older option functions in this sample, which the generator no longer writes.)
+
+// NewStandardScaler makes a StandardScaler from the parameters given. The core checks them now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error).
+func NewStandardScaler(params StandardScalerParams) (*StandardScaler, error) {
+	o_, err_ := paramOptions(params)
+	if err_ != nil {
+		return nil, err_
 	}
-	return &StandardScaler{m}, nil
+	m_, err_ := newModel("StandardScaler", o_)
+	if err_ != nil {
+		return nil, err_
+	}
+	return &StandardScaler{m_}, nil
 }
 
-// StandardScalerCopy sets copy: If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
-func StandardScalerCopy(v bool) Option { return With("copy", Bool(v)) }
+// SetParams is scikit-learn's set_params: the fields of p given replace the model's own (a fitted model keeps its fit; the core refuses in words what it cannot carry). A required parameter or an alias is given with e.Model.SetParams(With(name, v)).
+func (e *StandardScaler) SetParams(p StandardScalerParams) error {
+	o, err := paramOptions(p)
+	if err != nil {
+		return err
+	}
+	return e.base().SetParams(o...)
+}
 
-// StandardScalerWithMean sets with_mean: Center the data before scaling. Default: True.
-func StandardScalerWithMean(v bool) Option { return With("with_mean", Bool(v)) }
+// StandardScalerParams are StandardScaler's parameters, one field each (Python's constructor keywords). A field left as it is (the zero Opt) is not sent, so the core's default applies; Some(v) gives a value and NoneOf[T]() Python's None. The core checks the values, in Python's words.
+type StandardScalerParams struct {
+	// Copy is copy: If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Default: True.
+	Copy Opt[bool]
 
-// StandardScalerWithStd sets with_std: Scale the data to unit variance. Default: True.
-func StandardScalerWithStd(v bool) Option { return With("with_std", Bool(v)) }
+	// WithMean is with_mean: Center the data before scaling. Default: True.
+	WithMean Opt[bool]
 
-// StandardScalerNumericMode sets numeric_mode: Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
-func StandardScalerNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
+	// WithStd is with_std: Scale the data to unit variance. Default: True.
+	WithStd Opt[bool]
 
-// StandardScalerNumericModeNone sets numeric_mode to None.
-func StandardScalerNumericModeNone() Option { return With("numeric_mode", None()) }
+	// NumericMode is numeric_mode: Numeric mode; None uses the library default. One of 'fast', 'identical'. Default: None.
+	NumericMode Opt[string]
 
-// StandardScalerDevice sets device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
-func StandardScalerDevice(v string) Option { return With("device", Str(v)) }
+	// Device is device: Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'. Default: None.
+	Device Opt[string]
+}
 
-// StandardScalerDeviceNone sets device to None.
-func StandardScalerDeviceNone() Option { return With("device", None()) }
+var standardScalerParamsSpecs = []paramSpec{{"copy", paramBool}, {"with_mean", paramBool}, {"with_std", paramBool}, {"numeric_mode", paramStr}, {"device", paramStr}}
+
+func (p StandardScalerParams) paramSpecs() []paramSpec { return standardScalerParamsSpecs }
+
+func (p StandardScalerParams) paramFields() []optional { return []optional{p.Copy, p.WithMean, p.WithStd, p.NumericMode, p.Device} }
 
 var standardScalerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, yLabels: false, outDType: Float64, outDefault: Float64, outVector: false}
 

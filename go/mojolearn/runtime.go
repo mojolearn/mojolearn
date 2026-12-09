@@ -909,7 +909,8 @@ const (
 	treeTupleKind  = -105 // lane thin3-g1: a tuple of values of any kind (ValueTuple)
 )
 
-// treeLeaf is a TREE leaf node of kind `node` (lane adapters-thin, row 6: digest's bytes as lower-case hex, a wider
+// treeLeaf is a TREE leaf node of kind `node` (lane adapters-thin, row 6: digest's bytes raw with their count + 1 in
+// `index` (thin4-g1; the core writes the hex), a wider
 // int's digits, another value's type name; an ARRAY node's item index in `index`).
 func treeLeaf(node int64, text string, index int64) Value {
 	return Value{kind: treeLeafKind, node: node, text: text, integer: index}
@@ -993,8 +994,9 @@ func (t *treeData) node(v Value) error {
 		return newError("TypeError", fmt.Sprintf("mojolearn: a value of kind %d is not taken inside a nested value",
 			v.kind))
 	}
-	// a TEXT leaf travels with its length (above); every other node's text is NUL-ended, so a NUL there is refused
-	if v.kind != C.MOJOLEARN_VALUE_TEXT && strings.IndexByte(text, 0) >= 0 {
+	// a TEXT leaf and a BYTES leaf travel with their length (above; thin4-g1: bytes raw); every other node's text is
+	// NUL-ended, so a NUL there is refused
+	if v.kind != C.MOJOLEARN_VALUE_TEXT && kind != C.MOJOLEARN_TREE_BYTES && strings.IndexByte(text, 0) >= 0 {
 		return newError("ValueError", "mojolearn: a text inside a nested value holds a NUL byte")
 	}
 	t.words = append(t.words, kind|C.int64_t(count)<<8, exact)
@@ -2823,6 +2825,86 @@ func (m *Model) callResult(md *methodInfo, x, y Array, opts []CallOption) (Outpu
 	return withNotices(out, result, m)
 }
 
+// callRagged runs a method of a RAGGED X (thin4-g1, after thin3-core row 31: the manifest's "ragged", a tokenizer's
+// EncodeBatch / DecodeBatch / Train): each item one entry of the call's array list named "X" (a view of the caller's
+// slice, pinned for the call: no copy, no join), no X and no y; the core joins them and answers a RESULT, read as
+// callResult reads it. (Deleted: Ragged / RaggedIDs, the caller's join into one 1 x total X and its lengths y.)
+func callRagged[T uint8 | int64](m *Model, md *methodInfo, items [][]T, opts []CallOption) (Outputs, error) {
+	if m == nil {
+		return nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	_, keys, values := splitCall(opts)
+	p, err := pack(keys, values)
+	if err != nil {
+		return nil, err
+	}
+	defer p.free() // (unpins everything pinned below, on every path)
+	dtype := C.int64_t(C.MOJOLEARN_DTYPE_I64)
+	var zero T
+	if any(zero) == any(uint8(0)) {
+		dtype = C.MOJOLEARN_DTYPE_U8
+	}
+	n := len(items)
+	akeys := make([]*C.char, n)
+	adata := make([]unsafe.Pointer, n)
+	lengths := make([]C.int64_t, n)
+	ranks := make([]C.int64_t, n)
+	shapes := make([]*C.int64_t, n)
+	dtypes := make([]C.int64_t, n)
+	if n > 0 {
+		p.pin.Pin(&lengths[0])
+	}
+	x := keyCString("X")
+	// driver-loop: over the call's items (one descriptor each, no copy)
+	for i, it := range items {
+		akeys[i] = x
+		if len(it) > 0 {
+			adata[i] = unsafe.Pointer(unsafe.SliceData(it))
+			p.pin.Pin(adata[i])
+		}
+		lengths[i] = C.int64_t(len(it))
+		ranks[i] = 1
+		shapes[i] = &lengths[i]
+		dtypes[i] = dtype
+	}
+	var keysPtr **C.char
+	var dataPtr *unsafe.Pointer
+	var ranksPtr, dtypesPtr *C.int64_t
+	var shapesPtr **C.int64_t
+	if n > 0 {
+		keysPtr, dataPtr, ranksPtr, shapesPtr, dtypesPtr = &akeys[0], &adata[0], &ranks[0], &shapes[0], &dtypes[0]
+	}
+	family := C.int64_t(m.family)
+	state := C.int64_t(m.state.Load())
+	var value C.double
+	var result C.int64_t
+	err = m.do("call_named", func() C.int64_t {
+		return C.mojolearn_member_call_named(family, state, C.int64_t(md.op), nil, 0, 0, C.MOJOLEARN_DTYPE_F32, nil,
+			0, 0, C.MOJOLEARN_DTYPE_F32, nil, 0, C.MOJOLEARN_DTYPE_F32, p.n(), p.keysPtr(), p.kindsPtr(),
+			p.numbersPtr(), p.integersPtr(), p.textsPtr(), p.tuplesPtr(), p.handlesPtr(), C.int64_t(n), keysPtr,
+			dataPtr, ranksPtr, shapesPtr, dtypesPtr, 0, nil, nil, nil, nil, md.queryFlags(), &value, &result)
+	})
+	if result != 0 {
+		defer C.mojolearn_result_free(result)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if result == 0 {
+		return Outputs{}, nil
+	}
+	out, err := resultOutputs(result, nil)
+	if err != nil {
+		return nil, err
+	}
+	return withNotices(out, result, m)
+}
+
 // withNotices appends the RESULT's warnings to out (one entry, Outputs.Warnings reads it) and, for a method's RESULT
 // (m not nil), keeps them as the model's last warnings (Model.Warnings), as Python raises them at that call.
 func withNotices(out Outputs, result C.int64_t, m *Model) (Outputs, error) {
@@ -3286,9 +3368,9 @@ func (m *Model) attribute(name string) (Array, error) {
 // "THE LIST FORM IN PLACE"): the call's form asked once (rows, dtype) and the fit's per-output columns
 // (mojolearn_member_list_counts); t 0 (a fit on one output): the plain call into one *Matrix[T], a list of one (the core
 // converts to T); else ONE mojolearn_member_call_named with one dst per output, part j rows x counts[j] in the method's
-// output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied here). T must then be
-// that dtype's element type (the generated one); another T is refused in words. (Deleted: the RESULT call and its
-// per-field copy; before them splitCounts / splitRefuse / splitColumns.)
+// output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied here), when T is that
+// dtype's element type (the generated one); another T is converted by the core's RESULT read (listConverted; thin4-g1
+// D1(b), as before thin3-g1). (Deleted: splitCounts / splitRefuse / splitColumns.)
 func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([]*Matrix[T], error) {
 	if m == nil {
 		return nil, nilModel()
@@ -3342,8 +3424,8 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 				"most %d", md.name, int64(t), listCap))
 		}
 		if C.int64_t(want) != form[2] {
-			return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s: this output has dtype %d: ask its parts in "+
-				"that element type", md.name, int64(form[2])))
+			// (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call
+			return listConverted[T](m, md, xv, wv, keys, values, flags, rows, counts[:t])
 		}
 		parts = make([]*Matrix[T], int(t))
 		// driver-loop: over the fit's outputs (t dsts)
@@ -3359,6 +3441,54 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	}
 	if err := m.callNamedDsts(md.op, xv, noY, wv, keys, values, views, rank, flags, nil, nil); err != nil {
 		return nil, err
+	}
+	return parts, nil
+}
+
+// listConverted is callList's parts in an element type other than the method's (thin4-g1 D1(b), the conversion as it
+// was before thin3-g1): ONE RESULT call (n_dst 0), whose fields "<output>.0" .. "<output>.<t-1>" the core cut; part j
+// (rows x counts[j]) read once by mojolearn_result_get, which converts to T in the core. The RESULT is freed on every
+// path; its warnings are kept as the model's last (Model.Warnings). The caller holds m.mu and pins xv and wv.
+func listConverted[T Number](m *Model, md *methodInfo, xv, wv arrayView, keys []string, values []Value,
+	flags C.int64_t, rows int, counts []C.int64_t) ([]*Matrix[T], error) {
+	var result C.int64_t
+	err := m.callNamedDsts(md.op, xv, arrayView{absent: true}, wv, keys, values, nil, 0, flags, nil, &result)
+	if result != 0 {
+		defer C.mojolearn_result_free(result)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if result == 0 {
+		return nil, newError("RuntimeError", "mojolearn: the core answered no RESULT for a fit of several outputs")
+	}
+	want := dtypeOf[T]()
+	parts := make([]*Matrix[T], len(counts))
+	// driver-loop: over the fit's outputs (t fields)
+	for j := range parts {
+		i := C.int64_t(j)
+		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
+			return C.mojolearn_result_name(result, i, buf, capacity, length)
+		})
+		if err != nil {
+			return nil, err
+		}
+		cn := keyCString(name)
+		p := NewMatrix[T](rows, int(counts[j]))
+		if len(p.Data) > 0 {
+			var r, c, dt C.int64_t
+			ptr := unsafe.Pointer(unsafe.SliceData(p.Data))
+			bytes := C.int64_t(int64(len(p.Data)) * elemSize(int64(want)))
+			if err := ccall("result_get", func() C.int64_t {
+				return C.mojolearn_result_get(result, cn, ptr, bytes, C.int64_t(want), &r, &c, &dt)
+			}); err != nil {
+				return nil, err
+			}
+		}
+		parts[j] = p
+	}
+	if ws, err := resultNotices(result); err == nil && len(ws) > 0 {
+		m.warnings = ws
 	}
 	return parts, nil
 }

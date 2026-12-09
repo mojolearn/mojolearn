@@ -1736,7 +1736,7 @@ pub enum Value {
     /// dict), in this order: sent as ONE nested value.
     Map(Vec<(String, Value)>),
     /// lane adapters-thin (row 6, capi/mojolearn_core.h MOJOLEARN_TREE_BYTES): bytes inside a nested value (Python's
-    /// bytes: digest(value)), sent as a TREE node whose text is their lower-case hex.
+    /// bytes: digest(value)), sent as a TREE node whose text is the raw bytes (the core writes their hex).
     ByteString(Vec<u8>),
     /// An int of any size inside a nested value, as its decimal text (MOJOLEARN_TREE_BIGINT).
     BigInt(String),
@@ -1838,46 +1838,45 @@ fn tree_node<'v>(v: &'v Value, words: &mut Vec<i64>, nums: &mut Vec<f64>, texts:
         return tree_node(inner, words, nums, texts, nested);
     }
     // this node's own words, number and text first (pre-order), then its children
-    // (lane adapters-thin, row 6: a BYTES leaf's text is its lower-case hex, made here once)
-    let hex: String;
-    let (kind, count, exact, number, text): (i64, usize, i64, f64, &str) = match v {
-        Value::None => (sys::MOJOLEARN_VALUE_NONE, 0, 0, 0.0, ""),
-        Value::ByteString(b) => {
-            hex = b.iter().map(|x| format!("{x:02x}")).collect();
-            (sys::MOJOLEARN_TREE_BYTES, 0, 0, 0.0, hex.as_str())
-        }
-        Value::BigInt(d) => (sys::MOJOLEARN_TREE_BIGINT, 0, 0, 0.0, d.as_str()),
-        Value::Other(t) => (sys::MOJOLEARN_TREE_OTHER, 0, 0, 0.0, t.as_str()),
-        Value::Record(class, fields) => (sys::MOJOLEARN_TREE_RECORD, fields.len(), 0, 0.0, class.as_str()),
+    const NO_TEXT: &[u8] = b"";
+    let (kind, count, exact, number, text): (i64, usize, i64, f64, &[u8]) = match v {
+        Value::None => (sys::MOJOLEARN_VALUE_NONE, 0, 0, 0.0, NO_TEXT),
+        // thin3-core / thin4-g1: a BYTES leaf goes RAW with word 2 = its count + 1 (the core writes the hex; this
+        // runtime's hex writer deleted); a Vec's length is at most isize::MAX: `as i64` is exact
+        Value::ByteString(b) => (sys::MOJOLEARN_TREE_BYTES, 0, b.len() as i64 + 1, 0.0, b.as_slice()),
+        Value::BigInt(d) => (sys::MOJOLEARN_TREE_BIGINT, 0, 0, 0.0, d.as_bytes()),
+        Value::Other(t) => (sys::MOJOLEARN_TREE_OTHER, 0, 0, 0.0, t.as_bytes()),
+        Value::Record(class, fields) => (sys::MOJOLEARN_TREE_RECORD, fields.len(), 0, 0.0, class.as_bytes()),
         // a slice index is at most isize::MAX: `as i64` is exact
-        Value::ArrayItem(k) => (sys::MOJOLEARN_TREE_ARRAY, 0, *k as i64, 0.0, ""),
-        Value::Int(i) => (sys::MOJOLEARN_VALUE_INT, 0, *i, *i as f64, ""),
-        Value::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, 0, 0, *f, ""),
-        Value::Bool(b) => (sys::MOJOLEARN_VALUE_BOOL, 0, 0, f64::from(u8::from(*b)), ""),
+        Value::ArrayItem(k) => (sys::MOJOLEARN_TREE_ARRAY, 0, *k as i64, 0.0, NO_TEXT),
+        Value::Int(i) => (sys::MOJOLEARN_VALUE_INT, 0, *i, *i as f64, NO_TEXT),
+        Value::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, 0, 0, *f, NO_TEXT),
+        Value::Bool(b) => (sys::MOJOLEARN_VALUE_BOOL, 0, 0, f64::from(u8::from(*b)), NO_TEXT),
         // thin2-g1 (capi/mojolearn_core.h "A TEXT LEAF WITH ITS LENGTH"): word 2 = its UTF-8 byte length + 1, so the
         // core reads it whole (a NUL byte inside kept); a String's length is at most isize::MAX: `as i64` is exact
-        Value::Text(s) => (sys::MOJOLEARN_VALUE_TEXT, 0, s.len() as i64 + 1, 0.0, s.as_str()),
+        Value::Text(s) => (sys::MOJOLEARN_VALUE_TEXT, 0, s.len() as i64 + 1, 0.0, s.as_bytes()),
         Value::Estimator(n) => {
             if let Nested::State(s) = n {
                 nested.push(&s.lock);
             }
-            (sys::MOJOLEARN_VALUE_ESTIMATOR, 0, n.word(), 0.0, "")
+            (sys::MOJOLEARN_VALUE_ESTIMATOR, 0, n.word(), 0.0, NO_TEXT)
         }
-        Value::Numbers(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
-        Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, ""),
-        Value::Tuple(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, ""),
-        Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, ""),
+        Value::Numbers(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, NO_TEXT),
+        Value::List(items) => (sys::MOJOLEARN_TREE_LIST, items.len(), 0, 0.0, NO_TEXT),
+        Value::Tuple(items) => (sys::MOJOLEARN_TREE_TUPLE, items.len(), 0, 0.0, NO_TEXT),
+        Value::Map(entries) => (sys::MOJOLEARN_TREE_DICT, entries.len(), 0, 0.0, NO_TEXT),
         other => {
             return Err(Error::adapter("TypeError", format!("{other:?} is not a value the core takes inside a nested value")));
         }
     };
-    // a TEXT leaf travels with its length (above); every other node's text is NUL-ended, so a NUL there is refused
-    if kind != sys::MOJOLEARN_VALUE_TEXT && text.as_bytes().contains(&0) {
+    // a TEXT or BYTES leaf travels with its length (above); every other node's text is NUL-ended, so a NUL there is
+    // refused
+    if kind != sys::MOJOLEARN_VALUE_TEXT && kind != sys::MOJOLEARN_TREE_BYTES && text.contains(&0) {
         return Err(nul_error("a text inside a nested value"));
     }
     words.extend_from_slice(&[kind | ((count as i64) << 8), exact]);
     nums.push(number);
-    texts.extend_from_slice(text.as_bytes());
+    texts.extend_from_slice(text);
     texts.push(0);
     match v {
         Value::Numbers(items) => {
@@ -2112,6 +2111,118 @@ macro_rules! setters {
     };
 }
 pub(crate) use setters;
+
+/// THE MEMBERS EVERY GENERATED ESTIMATOR HAS (lane thin4-g1, D4 docs-once): digest, training_digest,
+/// numeric_mode_used, vendor_used, clone_unfitted, warnings, save_state, restore_state, devices, modes, as_estimator,
+/// as_estimator_mut, into_estimator and close, written ONCE here with their docs (rustdoc shows them on every type,
+/// the class's Python name in the text) instead of ~70 generated lines per estimator. Used inside the type's `impl`
+/// (its struct holds `inner: Estimator` and has `fn from_inner(inner: Estimator) -> Self`): the same public API as the
+/// template wrote out whole before.
+macro_rules! estimator_members {
+    ($py:literal, [$($dev:literal),*], [$($mode:literal),*]) => {
+        /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
+        /// a fit).
+        pub fn digest(&self) -> Result<String> {
+            self.inner.digest()
+        }
+
+        /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).
+        pub fn training_digest(&self) -> Result<String> {
+            self.inner.training_digest()
+        }
+
+        /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
+        pub fn numeric_mode_used(&self) -> Result<Mode> {
+            self.inner.numeric_mode_used()
+        }
+
+        /// Python's `vendor_used()`: the vendor of the column this model runs on.
+        pub fn vendor_used(&self) -> Result<Vendor> {
+            self.inner.vendor_used()
+        }
+
+        #[doc = concat!("scikit-learn's `clone`: a new unfitted `", $py, "` with these parameters ([`Estimator::clone_unfitted`]).")]
+        pub fn clone_unfitted(&self) -> Result<Self> {
+            Ok(Self::from_inner(self.inner.clone_unfitted()?))
+        }
+
+        /// The warnings the last fit left, in Python's words.
+        pub fn warnings(&self) -> &[Warning] {
+            self.inner.warnings()
+        }
+
+        /// The fitted state as plain data ([`Estimator::save_state`]).
+        pub fn save_state(&self) -> Result<SavedState> {
+            self.inner.save_state()
+        }
+
+        #[doc = concat!("A fitted `", $py, "` made again from a state it saved ([`Estimator::restore_state`]); a state of another estimator is refused.")]
+        pub fn restore_state(saved: &SavedState) -> Result<Self> {
+            if saved.estimator() != $py {
+                return Err(Error::adapter("TypeError", format!(concat!("a saved {} state is no ", $py), saved.estimator())));
+            }
+            Ok(Self::from_inner(Estimator::restore_state(saved)?))
+        }
+
+        /// The devices its family has kernels for (the manifest's).
+        pub fn devices() -> &'static [&'static str] {
+            &[$($dev),*]
+        }
+
+        /// The numeric modes its family has kernels for (the manifest's).
+        pub fn modes() -> &'static [&'static str] {
+            &[$($mode),*]
+        }
+
+        /// The generic estimator under it (methods by name, set_params, get_param, ...).
+        pub fn as_estimator(&self) -> &Estimator {
+            &self.inner
+        }
+
+        /// The generic estimator under it, mutably.
+        pub fn as_estimator_mut(&mut self) -> &mut Estimator {
+            &mut self.inner
+        }
+
+        /// The generic estimator under it, by value.
+        pub fn into_estimator(self) -> Estimator {
+            self.inner
+        }
+
+        /// Frees the core state now and reports the status.
+        pub fn close(self) -> Result<()> {
+            self.inner.close()
+        }
+    };
+}
+pub(crate) use estimator_members;
+
+/// THE MODEL FILE MEMBERS of a class the core's model file serves (lane thin4-g1, D4): save, save_to, load and
+/// load_from, written once (as [`estimator_members`]).
+macro_rules! model_file_members {
+    ($py:literal, $c:literal) => {
+        /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+        pub fn save(&self) -> Result<Vec<u8>> {
+            self.inner.save()
+        }
+
+        /// The model file written to `path` ([`Estimator::save_to`]).
+        pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
+            self.inner.save_to(path)
+        }
+
+        #[doc = concat!("A fitted `", $py, "` from a model file's bytes (a file Python saved included; one of another class is refused in words), on `device` (None: the library's column) ([`Estimator::load`]).")]
+        pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {
+            Ok(Self::from_inner(Estimator::load_static($c, bytes, device)?))
+        }
+
+        /// [`Self::load`] from a file.
+        pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {
+            Ok(Self::from_inner(Estimator::load_from_static($c, path.as_ref(), device)?))
+        }
+    };
+}
+pub(crate) use model_file_members;
 
 /// Named values: what a builder sets (only the parameters given are sent; the core applies the rest's defaults).
 ///
@@ -3836,7 +3947,8 @@ impl Estimator {
     /// the plain call, a list of one (converted to T by the core, as [`Estimator::call_rows`]); else the call's form
     /// asked once (rows, dtype) and ONE mojolearn_member_call_named with one dst per output, Matrix j rows x counts[j]
     /// in the method's output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied
-    /// here). T must then be that dtype's element type (the generated default); another T is refused in words.
+    /// here) when T is that dtype's element type (the generated default); another T is converted by the core's RESULT
+    /// read ([`Estimator::list_converted`]; thin4-g1 D1(b), as before thin3-g1).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers a list-form method
     pub(crate) fn call_list<T: Element>(&self, info: MethodInfo, x: View<'_>, options: Option<&Options<'_>>) -> Result<Vec<Matrix<T>>> {
         const CAP: usize = 64; // the header's limit of dsts per call
@@ -3857,10 +3969,9 @@ impl Estimator {
         }
         let f = self.output_form(op, flags, &x, 0, -1)?;
         if f.dtype != T::DTYPE {
-            return Err(Error::adapter(
-                "TypeError",
-                format!("{}: this output has dtype {}: ask its parts in that element type (the generated default)", self.name(), f.dtype),
-            ));
+            // (thin4-g1 D1(b): converted, as before thin3-g1, never refused) the RESULT form of the same call (n_dst 0):
+            // its t fields "<output>.<j>" each read once by mojolearn_result_get, which converts to T in the core
+            return self.list_converted::<T>(op, flags, &x, options, f.rows, &counts[..t]);
         }
         let mut parts = Vec::with_capacity(t);
         for &k in &counts[..t] {
@@ -3927,6 +4038,36 @@ impl Estimator {
         });
         let _result = ResultHandle(result); // this form keeps none; freed if one came back
         check("member_call_named", rc)?;
+        Ok(parts)
+    }
+
+    /// The list form's parts in an element type other than the method's (thin4-g1 D1(b), the conversion as it was
+    /// before thin3-g1): ONE RESULT call (n_dst 0), whose fields "<output>.0" .. "<output>.<t-1>" the core cut; part j
+    /// (rows x counts[j]) read once by mojolearn_result_get, which converts to T in the core. The RESULT is freed when
+    /// its handle goes, on every path.
+    fn list_converted<T: Element>(&self, op: i64, flags: i64, x: &View<'_>, options: Option<&Options<'_>>, rows: usize, counts: &[i64]) -> Result<Vec<Matrix<T>>> {
+        let mut value = f64::NAN;
+        let result = self.named_handle(op, flags, x, &YArg::none(), options, &mut value)?;
+        if result.0 == 0 {
+            return Err(Error::adapter("RuntimeError", "mojolearn core answered no RESULT for a fit of several outputs"));
+        }
+        let names = result_names(result.0, counts.len() as i64)?;
+        let mut parts = Vec::with_capacity(counts.len());
+        for (name, &k) in names.iter().zip(counts) {
+            // driver-loop: over the fit's outputs (t fields)
+            let cols = whole(k, "an output's columns")?;
+            let mut data = zeroed::<T>(product(rows, cols)?, "an output of the list")?;
+            if !data.is_empty() {
+                let bytes = byte_word(data.len(), std::mem::size_of::<T>(), "an output's bytes")?;
+                let dst = data.as_mut_ptr().cast::<c_void>();
+                let (mut r, mut c, mut d) = (0i64, 0i64, 0i64);
+                // SAFETY: a live result handle; dst is `bytes` writable bytes (rows x cols elements of T, `data` alive
+                // past the call); the core converts to T::DTYPE once; r, c, d live locals. A result read takes no lock.
+                let rc = ffi(None, || unsafe { sys::mojolearn_result_get(result.0, name.as_ptr(), dst, bytes, T::DTYPE, &mut r, &mut c, &mut d) });
+                check("result_get", rc)?;
+            }
+            parts.push(Matrix { data, rows, cols });
+        }
         Ok(parts)
     }
 
@@ -4008,6 +4149,95 @@ impl Estimator {
             outputs.items.push(("value".to_owned(), FunctionOutput::Scalar(value)));
         }
         Ok(outputs)
+    }
+
+    /// A RAGGED X of byte strings (thin4-g1, after thin3-core row 31: the manifest's "ragged" with a U8 X, a tokenizer's
+    /// encode_batch / train): each item one entry of the call's array list named "X" (a view of the caller's bytes: no
+    /// copy, no join), no X and no y; the core joins them and answers a RESULT. (Deleted: `ragged_bytes`, the join into
+    /// one X and its lengths y.)
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn call_ragged_bytes<B: AsRef<[u8]>>(&self, info: MethodInfo, items: &[B], options: Option<&Options<'_>>) -> Result<Outputs> {
+        let parts: Vec<(*const c_void, i64)> = items.iter().map(|b| (b.as_ref().as_ptr().cast::<c_void>(), b.as_ref().len() as i64)).collect();
+        self.call_ragged(info, &parts, sys::MOJOLEARN_DTYPE_U8, options)
+    }
+
+    /// A RAGGED X of token-id sequences (an I64 X: decode_batch), as [`Estimator::call_ragged_bytes`].
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn call_ragged_ids<I: AsRef<[i64]>>(&self, info: MethodInfo, items: &[I], options: Option<&Options<'_>>) -> Result<Outputs> {
+        let parts: Vec<(*const c_void, i64)> = items.iter().map(|s| (s.as_ref().as_ptr().cast::<c_void>(), s.as_ref().len() as i64)).collect();
+        self.call_ragged(info, &parts, sys::MOJOLEARN_DTYPE_I64, options)
+    }
+
+    /// The ragged call: `parts` (each item's data and element count, borrowed from the caller's items for this call) as
+    /// the array block, every key "X", rank 1, dtype `dtype`; the RESULT read once.
+    fn call_ragged(&self, info: MethodInfo, parts: &[(*const c_void, i64)], dtype: i64, options: Option<&Options<'_>>) -> Result<Outputs> {
+        let n = parts.len();
+        let key = c"X";
+        let keys: Vec<*const c_char> = vec![key.as_ptr(); n];
+        let data: Vec<*const c_void> = parts.iter().map(|p| p.0).collect();
+        let lengths: Vec<i64> = parts.iter().map(|p| p.1).collect();
+        let shapes: Vec<*const i64> = lengths.iter().map(|l| l as *const i64).collect();
+        let ranks = vec![1i64; n];
+        let dtypes = vec![dtype; n];
+        let packed = match options {
+            Some(o) => Packed::params(&o.keywords)?,
+            None => Packed::empty(),
+        };
+        let (family, state, op, flags) = (self.family, self.state, info.op, info.flags());
+        let mut value = f64::NAN;
+        let mut result = 0i64;
+        let rc = self.locked(&packed.nested, || {
+            // SAFETY: as named_handle's member_call_named, with no X and no y (NULL, 0 rows) and an array block of n
+            // entries: keys[i] the NUL-ended "X" (a static), data[i] the caller's item (borrowed past the call: the
+            // items outlive this function), ranks[i] 1, shapes[i] pointing at lengths[i] (its element count, not bytes),
+            // dtypes[i] the items' dtype; all n long and alive past the call; n_dst 0; value and result live locals.
+            unsafe {
+                sys::mojolearn_member_call_named(
+                    family,
+                    state,
+                    op,
+                    ptr::null(),
+                    0,
+                    0,
+                    sys::MOJOLEARN_DTYPE_F32,
+                    ptr::null(),
+                    0,
+                    0,
+                    sys::MOJOLEARN_DTYPE_F32,
+                    ptr::null(),
+                    0,
+                    sys::MOJOLEARN_DTYPE_F32,
+                    packed.n(),
+                    packed.keys(),
+                    packed.kinds(),
+                    packed.numbers(),
+                    packed.integers(),
+                    packed.texts(),
+                    packed.tuples(),
+                    packed.handles(),
+                    n as i64,
+                    or_null(&keys),
+                    or_null(&data),
+                    or_null(&ranks),
+                    or_null(&shapes),
+                    or_null(&dtypes),
+                    0,
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    flags,
+                    &mut value,
+                    &mut result,
+                )
+            }
+        });
+        let result = ResultHandle(result); // freed at the end, after the error text is read below
+        check("member_call_named", rc)?;
+        if result.0 == 0 {
+            return Ok(Outputs::default());
+        }
+        read_fields(result.0)
     }
 
     /// lane wire-gen2 (C60 "output" "same" / "csr", contract A3.6): a method whose result keeps a sparse X's form,
@@ -6756,17 +6986,8 @@ impl Estimator {
     }
 }
 
-/// A list of byte strings laid out as the core's ragged pair (lm1 G4, manifest "ragged": {"X": "y"}): the items back
-/// to back (X, 1 x total bytes) and their lengths (y). A layout, no arithmetic on the data.
-pub fn ragged_bytes<B: AsRef<[u8]>>(items: &[B]) -> (Vec<u8>, Vec<i64>) {
-    let mut bytes = Vec::new();
-    let mut lengths = Vec::with_capacity(items.len());
-    for it in items {
-        bytes.extend_from_slice(it.as_ref());
-        lengths.push(it.as_ref().len() as i64);
-    }
-    (bytes, lengths)
-}
+// (Deleted, thin4-g1: `ragged_bytes`, the join of a ragged X's items into one X and its lengths y: the core joins the
+// items the generated method sends as the call's array list, Estimator::call_ragged_bytes / call_ragged_ids.)
 
 // ---- the wave-4 forms (lane forms-a, 2026-12-08) -------------------------------------------------------------------
 //
@@ -6866,14 +7087,15 @@ pub(crate) fn output_wholes(outputs: &Outputs, name: &str) -> Result<Vec<i64>> {
 /// RESULT's pairs, moved out, no copy); the total is the core's (one count call, made when it is made). Nothing is
 /// computed here.
 pub struct Windows<'s> {
-    window: Box<dyn FnMut(i64, i64) -> Result<Outputs> + 's>,
+    window: Box<dyn FnMut(i64, i64) -> Result<Vec<(NdArray, NdArray)>> + 's>,
     total: i64,
     chunk: i64,
     start: i64,
 }
 
 impl<'s> Windows<'s> {
-    pub(crate) fn new(window: Box<dyn FnMut(i64, i64) -> Result<Outputs> + 's>, total: i64, chunk: i64) -> Windows<'s> {
+    /// thin4-g1: `window` answers a window's (train, test) splits (the generated window method, [`split_pairs`]).
+    pub(crate) fn new(window: Box<dyn FnMut(i64, i64) -> Result<Vec<(NdArray, NdArray)>> + 's>, total: i64, chunk: i64) -> Windows<'s> {
         Windows { window, total, chunk: chunk.max(1), start: 0 }
     }
 
@@ -6892,13 +7114,15 @@ impl Iterator for Windows<'_> {
         }
         let out = (self.window)(self.start, self.chunk);
         self.start += self.chunk;
-        Some(out.and_then(window_pairs))
+        Some(out)
     }
 }
 
-/// A window RESULT's splits as (train, test) pairs: the core's root "" LIST of TUPLEs of two arrays, moved out.
-fn window_pairs(mut out: Outputs) -> Result<Vec<(NdArray, NdArray)>> {
-    let bad = || Error::adapter("RuntimeError", "mojolearn core answered a window that is not a list of (train, test) pairs");
+/// A splitter's answer as its (train, test) pairs (thin4-g1: every splitter's split and split_window, manifest
+/// "pairs"): the core's root "" LIST of TUPLEs of two arrays, moved out (no copy, nothing cut here; deleted: the four
+/// flat outputs train / train_ends / test / test_ends).
+pub(crate) fn split_pairs(mut out: Outputs) -> Result<Vec<(NdArray, NdArray)>> {
+    let bad = || Error::adapter("RuntimeError", "mojolearn core answered a split that is not a list of (train, test) pairs");
     let Some(FunctionOutput::List(splits)) = out.take("") else {
         return Err(bad());
     };
@@ -7100,18 +7324,19 @@ mod forms_tests {
 
     #[test]
     fn digest_leaves_are_tree_nodes() {
-        // lane adapters-thin (row 6): bytes as hex, a record's entries, an array node's word its item index
+        // lane adapters-thin (row 6): a record's entries, an array node's word its item index; thin4-g1: bytes RAW, word 2
+        // their count + 1 (the core writes the hex)
         let v = Value::List(vec![Value::ByteString(vec![0, 1]), Value::Record("R".into(), vec![("a".into(), Value::Int(1))]),
                                  Value::ArrayItem(1)]);
         let p = Packed::values(std::slice::from_ref(&v)).unwrap();
         // SAFETY: handles[0] / texts[0] point at the pack's node words and texts
         let words = unsafe { std::slice::from_raw_parts(p.handles[0], 12) };
-        assert_eq!(words[2], sys::MOJOLEARN_TREE_BYTES);
+        assert_eq!((words[2], words[3]), (sys::MOJOLEARN_TREE_BYTES, 3));
         assert_eq!(words[4], sys::MOJOLEARN_TREE_RECORD | (1 << 8));
         // thin2-g1: a TEXT leaf (the key "a") carries its byte length + 1 in word 2
         assert_eq!((words[6], words[7]), (sys::MOJOLEARN_VALUE_TEXT, 2));
         assert_eq!((words[10], words[11]), (sys::MOJOLEARN_TREE_ARRAY, 1));
-        assert_eq!(&p.owned_bytes[0][..6], b"\x000001\x00");
+        assert_eq!(&p.owned_bytes[0][..4], b"\x00\x00\x01\x00");
     }
 
     #[test]

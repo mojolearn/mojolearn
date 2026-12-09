@@ -22,7 +22,6 @@ package mojolearn
 import "C"
 
 import (
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -55,37 +54,8 @@ func ByteStrings(items ...[]byte) Value {
 	return v
 }
 
-// Ragged lays a list of byte strings out as the core's ragged pair (lm1 G4, manifest "ragged": {"X": "y"}): the items
-// back to back as a 1 x total uint8 Matrix (X) and their lengths as an n x 1 int64 Matrix (y). No arithmetic on the
-// data: a layout.
-func Ragged(items [][]byte) (*Matrix[uint8], *Matrix[int64]) {
-	total := 0
-	for _, it := range items {
-		total += len(it)
-	}
-	x := &Matrix[uint8]{Rows: 1, Cols: total, Data: make([]uint8, 0, total)}
-	y := &Matrix[int64]{Rows: len(items), Cols: 1, Data: make([]int64, len(items))}
-	for i, it := range items {
-		x.Data = append(x.Data, it...)
-		y.Data[i] = int64(len(it))
-	}
-	return x, y
-}
-
-// RaggedIDs is Ragged for lists of token ids (x_dtype "I64"): the ids back to back (1 x total) and the lengths.
-func RaggedIDs(items [][]int64) (*Matrix[int64], *Matrix[int64]) {
-	total := 0
-	for _, it := range items {
-		total += len(it)
-	}
-	x := &Matrix[int64]{Rows: 1, Cols: total, Data: make([]int64, 0, total)}
-	y := &Matrix[int64]{Rows: len(items), Cols: 1, Data: make([]int64, len(items))}
-	for i, it := range items {
-		x.Data = append(x.Data, it...)
-		y.Data[i] = int64(len(it))
-	}
-	return x, y
-}
+// (Deleted, thin4-g1: Ragged and RaggedIDs, the join of a ragged X's items into one 1 x total X and their lengths y:
+// the generated ragged methods take the items and callRagged sends them as the call's array list; the core joins.)
 
 // AdmitResult is what one admit call answers, in the method's output order: Words[k] the int64 word(s) of a dst
 // output (a tensor id, an int; a state's handle is wrapped in States[k]), States[k] the new object of a state output
@@ -410,7 +380,9 @@ func digestTree(value any) (whole Array, tree Value, items []Array, err error) {
 		case string:
 			return Str(x)
 		case []byte:
-			return treeLeaf(C.MOJOLEARN_TREE_BYTES, hex.EncodeToString(x), 0)
+			// thin3-core / thin4-g1: the bytes RAW, word 2 = their count + 1 (the core writes the hex; the hex
+			// writer here deleted)
+			return treeLeaf(C.MOJOLEARN_TREE_BYTES, string(x), int64(len(x))+1)
 		case []bool:
 			// a bool array DESCRIBED with MOJOLEARN_DTYPE_BOOL (the caller's bytes as they are, no copy)
 			items = append(items, BoolVector(x))

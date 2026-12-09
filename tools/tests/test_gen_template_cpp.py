@@ -249,9 +249,11 @@ def test_list_form_companion_makes_the_result_call():
 
 def test_x_table_reads_the_plan_key():
     # lane forms-c: a method whose plan says x_table documents the Table X; an X of a stated element type does not
-    assert "X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE)" in header(
-        estimator([fit()]))
-    assert "X may be a mojolearn::Table" not in header(estimator([fit(x_dtype="I64")]))
+    # (lane thin4-g1, D4: said once, in the class doc, naming the methods)
+    text = header(estimator([fit()]))
+    assert "/// The X of fit may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE)" in text
+    assert text.count("may be a mojolearn::Table") == 1
+    assert "may be a mojolearn::Table" not in header(estimator([fit(x_dtype="I64")]))
 
 
 def test_round2_method_keys():

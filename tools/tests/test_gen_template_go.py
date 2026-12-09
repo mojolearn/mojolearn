@@ -98,15 +98,34 @@ def test_every_class_has_its_wrapper_and_the_package_version():
 
 def test_construct_input_data_fits_in_the_constructor():
     text = render(manifest([estimator(construct_input="data")]))[ESTIMATORS]
-    assert "func NewT(data Array, opts ...Option) (*T, error)" in text
+    # thin4-g1 (THE TYPED PARAMETER STRUCT): the parameters are TParams, read once by paramOptions
+    assert "func NewT(data Array, params TParams) (*T, error)" in text
     # ABI 14 (core-state row 28): the state and its fit on the data in ONE call (newModelBlock's x)
-    assert 'm_, err_ := newModelBlock("T", opts, nil, nil, data)' in text
+    assert 'm_, err_ := newModelBlock("T", o_, nil, nil, data)' in text
     assert "func (e *T) Fit(" not in text
 
 
 def test_python_def_is_an_alias_constructor():
     text = render(manifest([estimator(python_def="make_t")]))[ESTIMATORS]
-    assert "func MakeT(" in text and "return NewT(opts...)" in text
+    assert "func MakeT(" in text and "return NewT(params)" in text
+
+
+def test_the_constructor_takes_one_typed_parameter_struct():
+    # thin4-g1 (Andrew 2026-12-10): one struct per estimator, one Opt field per parameter with its doc once; the table
+    # paramOptions reads; SetParams from the struct; no per-parameter option functions
+    ps = [{"name": "alpha", "value": "float", "default": 1.0, "keyword_only": True, "stage": "construct",
+           "doc": "Strength."},
+          {"name": "seed", "value": "int|None", "default": None, "keyword_only": True, "stage": "construct",
+           "doc": "Seed."}]
+    text = render(manifest([estimator(params=ps)]))[ESTIMATORS]
+    assert "type TParams struct {" in text
+    assert "\t// Alpha is alpha: Strength." in text and "\n\tAlpha Opt[float64]\n" in text
+    assert "\tSeed Opt[int]" in text
+    assert 'var tParamsSpecs = []paramSpec{{"alpha", paramFloat}, {"seed", paramInt}}' in text
+    assert "func (p TParams) paramFields() []optional {\n\treturn []optional{p.Alpha, p.Seed}\n}" in text
+    assert "func NewT(params TParams) (*T, error)" in text and "o_, err_ := paramOptions(params)" in text
+    assert "func (e *T) SetParams(p TParams) error" in text
+    assert "func TAlpha(" not in text and "func TSeedNone(" not in text
 
 
 def test_result_object_is_a_struct_of_reads():
@@ -295,8 +314,8 @@ def test_named_value_is_a_value_kept_as_given():
     p = {"name": "classes", "value": "array|None", "default": None, "keyword_only": True, "stage": "fit",
          "doc": "Classes.", "named_value": True}
     text = render(manifest([estimator(params=[p])]))[ESTIMATORS]
-    assert 'func TClasses(v Value) Option {\n\treturn With("classes", v)\n}' in text
-    assert "MatrixValue(v)" not in text.split("func TClasses(")[1].split("\n}")[0]
+    # thin4-g1: a field of the parameter struct, sent as the Value given (paramValue)
+    assert "\tClasses Opt[Value]" in text and '{"classes", paramValue}' in text
 
 
 def test_layer3_no_case_file_is_generated_and_functions_are_found_by_path():

@@ -243,15 +243,10 @@ func runDigest(c digestCase, out string) error {
 	if !ok {
 		return fmt.Errorf("xlang_go: %s: digest answered no value", c.ID)
 	}
-	text := ""
-	switch a := o.Array.(type) {
-	case ml.Labels:
-		if len(a) > 0 {
-			text = a[0]
-		}
-	case *ml.Matrix[uint8]:
-		text = string(bytes.TrimRight(a.Data, "\x00"))
-	}
+	// thin4-g1: the core answers the digest as ONE TEXT value (rank 0: TextValue); deleted: this runner's guesses of
+	// the old forms (a Labels list, a U8 matrix with its NULs trimmed)
+	a, _ := o.Array.(ml.TextValue)
+	text := string(a)
 	if len(text) != 64 {
 		return fmt.Errorf("xlang_go: %s: digest answered %q, not 64 hex digits", c.ID, text)
 	}

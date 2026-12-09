@@ -952,6 +952,9 @@ def output_doc(m):
         return "the estimator, fitted in place"
     if o["form"] == "scalar":
         return "one number"
+    if o["form"] == "result" and m.get("pairs"):
+        # thin4-g1 (THE PAIRS FORM): a splitter's split / split_window answers its (train, test) splits
+        return "its (train, test) splits, each a pair of int64 row-index arrays, in Python's order"
     if o["form"] == "result":
         return "its named outputs ([`Outputs`]: %s)" % (", ".join(
             "`%s`" % x["name"] for x in m.get("outputs", [])) or "the fields the core keeps")
@@ -1175,11 +1178,8 @@ def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing."""
     out = []
-    if m.get("x_table"):
-        # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (runtime.rs Table: a
-        # `View::from(&table)`, MOJOLEARN_X_TABLE), its columns lent for the call
-        out.append("    /// X may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as "
-                   "`&table`; its columns are lent for the call.")
+    # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
+    # in the type's doc, no longer on each method)
     if m.get("x_rank4"):
         # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
         out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): give it as [`View::images`] (n rows of c*h*w "
@@ -1277,6 +1277,23 @@ def method_rs_lines(e, m, kind, detail, cell, names):
                 "        self.inner.get_feature_names_out(input_features)",
                 "    }",
                 ""]
+    if kind == "result" and m.get("ragged"):
+        # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items (byte strings for a
+        # U8 X, token-id sequences for an I64 X), each one entry of the call's array list named "X" (no join, no
+        # lengths y here; deleted: `ragged_bytes`, the caller's join into one X and its lengths y)
+        u8 = str(m.get("x_dtype") or "").upper() == "U8"
+        bound, fn = ("B: AsRef<[u8]>", "call_ragged_bytes") if u8 else ("B: AsRef<[i64]>", "call_ragged_ids")
+        what = "byte strings (`&[&str]`, `&[Vec<u8>]`, ...)" if u8 else "token-id sequences (`&[Vec<i64>]`, ...)"
+        head = "    /// `%s` of the Python class: X the %s, one item each -> its named outputs ([`Outputs`]: %s)." % (
+            public, what, ", ".join("`%s`" % o["name"] for o in m.get("outputs") or []) or "its fields")
+        out = [head, "    pub fn %s<%s>(&self, items: &[B]) -> Result<Outputs> {" % (name, bound),
+               "        self.inner.%s(%s.get()?, items, None)" % (fn, cell), "    }", ""]
+        if keywords:
+            with_ = names.take(name + "_with", "method %s" % m["name"])
+            out += [head, "    ///", "    /// With [`Options`]: the method's keywords."] + keywords_doc(m, "    ") + [
+                "    pub fn %s<'a, %s>(&self, items: &[B], options: &Options<'a>) -> Result<Outputs> {" % (with_, bound),
+                "        self.inner.%s(%s.get()?, items, Some(options))" % (fn, cell), "    }", ""]
+        return out
     if m.get("result_object") and kind not in ("fit", "partial"):
         raise TemplateError("%s returns a result object from a %s call, which the Rust form gives for a fit only"
                             % (where, kind))
@@ -1402,6 +1419,13 @@ def method_rs_lines(e, m, kind, detail, cell, names):
         elif kind == "rows_y":
             lines.append("    pub fn %s%s(%s, %s) -> Result<Matrix<%s>> {" % (ident, life, recv, ", ".join(sig), detail))
             lines.append("        self.inner.call_rows_y(%s)" % call_args)
+        elif kind == "result" and m.get("pairs"):
+            # thin4-g1 (THE PAIRS FORM, manifest "pairs": every splitter's split and split_window): the core answers
+            # the list of (train, test) pairs, moved out by `split_pairs` (nothing cut here; was: Outputs of train /
+            # train_ends / test / test_ends)
+            lines.append("    pub fn %s%s(%s, %s) -> Result<Vec<(NdArray, NdArray)>> {" % (ident, life, recv,
+                                                                                         ", ".join(sig)))
+            lines.append("        split_pairs(self.inner.call_result(%s)?)" % call_args)
         elif kind == "result":
             lines.append("    pub fn %s%s(%s, %s) -> Result<Outputs> {" % (ident, life, recv, ", ".join(sig)))
             lines.append("        self.inner.call_result(%s)" % call_args)
@@ -1589,6 +1613,11 @@ def estimator_rs(e):
     out += doc(str(e["doc"]))
     if e.get("python_def"):
         out += ["///", "/// Python makes it with `%s(...)`; here its builder." % e["python_def"]]
+    # lane thin4-g1 (D4, docs-once): THE TABLE X said once for the type (was one line on every method taking X)
+    table = [x["public"] for x, _k, _d in e.get("rust_methods") or [] if x.get("x_table")]
+    if table:
+        out += ["///", "/// The X of %s may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): "
+                "give it as `&table`; its columns are lent for the call." % ", ".join("`%s`" % t for t in table)]
     out += ["///",
             "/// Made by [`%s::builder`] with the Python class's parameters: only the ones set are sent; the core" % name,
             "/// applies every default, check and refusal text. Fitted in place; dropping it frees its core state.",
@@ -1775,26 +1804,16 @@ def estimator_rs(e):
             out += attribute_rs(e, a, typed, names)
         except (TemplateError, KeyError) as why:
             out += ["    // LEFT: %s.%s: %s" % (name, a["name"], " ".join(str(why).split())), ""]
-    out += ["    /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before",
-            "    /// a fit).",
-            "    pub fn digest(&self) -> Result<String> {",
-            "        self.inner.digest()",
+    # lane thin4-g1 (D4, docs-once): the members every estimator has are ONE macro of the runtime (their docs written
+    # once there, the class's name in the text): estimator_members! and model_file_members!; the type gives them its
+    # one private constructor from_inner. (Deleted: ~70 generated lines per estimator, docs and bodies.)
+    out += ["    fn from_inner(inner: Estimator) -> Self {",
+            "        %s { inner%s }" % (name, ", held: Vec::new()" if held else ""),
             "    }",
             "",
-            "    /// The training digest: 64 lowercase hex digits over the fit's training records ([`Estimator::training_digest`]).",
-            "    pub fn training_digest(&self) -> Result<String> {",
-            "        self.inner.training_digest()",
-            "    }",
-            "",
-            "    /// Python's `numeric_mode_used()`: the numeric mode this model runs in.",
-            "    pub fn numeric_mode_used(&self) -> Result<Mode> {",
-            "        self.inner.numeric_mode_used()",
-            "    }",
-            "",
-            "    /// Python's `vendor_used()`: the vendor of the column this model runs on.",
-            "    pub fn vendor_used(&self) -> Result<Vendor> {",
-            "        self.inner.vendor_used()",
-            "    }",
+            "    crate::runtime::estimator_members!(%s, [%s], [%s]);" % (
+                rust_str(name), ", ".join(rust_str(d) for d in e["devices"]),
+                ", ".join(rust_str(x) for x in e["modes"])),
             ""]
     if e["model_file"] is not None:
         # W2-GEN T-CR (ABI 11, the manifest's "model_file" / "model_format"): the core's model file of this class
@@ -1807,81 +1826,8 @@ def estimator_rs(e):
                     "Some(%s)" % rust_str(fmt) if isinstance(fmt, str) and fmt else "None"),
                 ""]
     if e["model_file"] is not False:
-        out += ["    /// The model file's bytes, Python's `save` format ([`Estimator::save`]).",
-                "    pub fn save(&self) -> Result<Vec<u8>> {",
-                "        self.inner.save()",
-                "    }",
-                "",
-                "    /// The model file written to `path` ([`Estimator::save_to`]).",
-                "    pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {",
-                "        self.inner.save_to(path)",
-                "    }",
-                "",
-                "    /// A fitted `%s` from a model file's bytes (a file Python saved included; one of another class is" % name,
-                "    /// refused in words), on `device` (None: the library's column) ([`Estimator::load`]).",
-                "    pub fn load(bytes: &[u8], device: Option<Device>) -> Result<Self> {",
-                "        Ok(%s { inner: Estimator::load_static(%s, bytes, device)? })" % (name, c_lit(name)),
-                "    }",
-                "",
-                "    /// [`Self::load`] from a file.",
-                "    pub fn load_from(path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Self> {",
-                "        Ok(%s { inner: Estimator::load_from_static(%s, path.as_ref(), device)? })" % (name, c_lit(name)),
-                "    }",
-                ""]
-    out += ["    /// scikit-learn's `clone`: a new unfitted `%s` with these parameters ([`Estimator::clone_unfitted`])." % name,
-            "    pub fn clone_unfitted(&self) -> Result<Self> {",
-            "        Ok(%s { inner: self.inner.clone_unfitted()? })" % name,
-            "    }",
-            "",
-            "    /// The warnings the last fit left, in Python's words.",
-            "    pub fn warnings(&self) -> &[Warning] {",
-            "        self.inner.warnings()",
-            "    }",
-            "",
-            "    /// The fitted state as plain data ([`Estimator::save_state`]).",
-            "    pub fn save_state(&self) -> Result<SavedState> {",
-            "        self.inner.save_state()",
-            "    }",
-            "",
-            "    /// A fitted `%s` made again from a state it saved ([`Estimator::restore_state`]); a state of another" % name,
-            "    /// estimator is refused.",
-            "    pub fn restore_state(saved: &SavedState) -> Result<Self> {",
-            "        if saved.estimator() != %s {" % rust_str(name),
-            "            return Err(Error::adapter(\"TypeError\", format!(\"a saved {} state is no %s\", saved.estimator())));" % name,
-            "        }",
-            "        Ok(%s { inner: Estimator::restore_state(saved)? })" % name,
-            "    }",
-            "",
-            "    /// The devices its family has kernels for (the manifest's).",
-            "    pub fn devices() -> &'static [&'static str] {",
-            "        &[%s]" % ", ".join(rust_str(d) for d in e["devices"]),
-            "    }",
-            "",
-            "    /// The numeric modes its family has kernels for (the manifest's).",
-            "    pub fn modes() -> &'static [&'static str] {",
-            "        &[%s]" % ", ".join(rust_str(x) for x in e["modes"]),
-            "    }",
-            "",
-            "    /// The generic estimator under it (methods by name, set_params, get_param, ...).",
-            "    pub fn as_estimator(&self) -> &Estimator {",
-            "        &self.inner",
-            "    }",
-            "",
-            "    /// The generic estimator under it, mutably.",
-            "    pub fn as_estimator_mut(&mut self) -> &mut Estimator {",
-            "        &mut self.inner",
-            "    }",
-            "",
-            "    /// The generic estimator under it, by value.",
-            "    pub fn into_estimator(self) -> Estimator {",
-            "        self.inner",
-            "    }",
-            "",
-            "    /// Frees the core state now and reports the status.",
-            "    pub fn close(self) -> Result<()> {",
-            "        self.inner.close()",
-            "    }",
-            "}",
+        out += ["    crate::runtime::model_file_members!(%s, %s);" % (rust_str(name), c_lit(name)), ""]
+    out += ["}",
             "",
             "impl From<&%s> for Value {" % name,
             "    /// The estimator as a nested estimator value (its handle; the core clones its settings).",
@@ -1947,7 +1893,7 @@ def estimators_text(plans):
             "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
-            "use crate::runtime::{count_of, dict_of, output_reals, output_wholes, Windows};",
+            "use crate::runtime::{count_of, dict_of, output_reals, output_wholes, split_pairs, Windows};",
             "",
             "/// The estimator schema these wrappers were generated from: the linked library must be of the same",
             "/// (`mojolearn_core_schema_hash`), else every construction is refused in words.",

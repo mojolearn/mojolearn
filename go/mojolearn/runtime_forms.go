@@ -208,26 +208,36 @@ func (w *Windows) Next() (splits [][2]Array, ok bool, err error) {
 	}
 	out, err := w.window(w.start, w.chunk)
 	w.start += w.chunk
-	if err != nil {
+	if splits, err = splitPairs(out, err); err != nil {
 		return nil, false, err
 	}
-	// the core's root "" LIST of TUPLEs of two arrays (the nested reader's one Output named "")
+	return splits, true, nil
+}
+
+// splitPairs is a splitter's answer as its (train, test) splits (thin4-g1: every splitter's split and split_window,
+// manifest "pairs"; Windows.Next too): the core's root "" LIST of TUPLEs of two arrays (the nested reader's one Output
+// named ""), each pair the core's arrays (no copy, nothing cut here; deleted: the four flat outputs train / train_ends
+// / test / test_ends). err is the call's, passed through.
+func splitPairs(out Outputs, err error) ([][2]Array, error) {
+	if err != nil {
+		return nil, err
+	}
 	bad := func() error {
-		return newError("RuntimeError", "mojolearn: the core answered a window that is not a list of (train, test) pairs")
+		return newError("RuntimeError", "mojolearn: the core answered a split that is not a list of (train, test) pairs")
 	}
 	root, found := out.Get("") // (the root comes first; a warnings entry, also named "", after it)
 	if !found {
-		return nil, false, bad()
+		return nil, bad()
 	}
-	splits = make([][2]Array, len(root.Items))
-	// driver-loop: over the window's splits
+	splits := make([][2]Array, len(root.Items))
+	// driver-loop: over the answer's splits
 	for j, s := range root.Items {
 		if len(s.Items) != 2 || s.Items[0].Array == nil || s.Items[1].Array == nil {
-			return nil, false, bad()
+			return nil, bad()
 		}
 		splits[j] = [2]Array{s.Items[0].Array, s.Items[1].Array}
 	}
-	return splits, true, nil
+	return splits, nil
 }
 
 // Total is the number of splits in all (the core's count).

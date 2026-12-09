@@ -1717,16 +1717,14 @@ public:
     // MOJOLEARN_TREE_OTHER): what digest(value) takes inside a list / map (Python's bytes, a wider int, an object, any
     // other value, an array). Each is a one-node TREE, joined into a list / map as any nested value.
 
-    /// Bytes (Python's bytes), any byte allowed: a MOJOLEARN_TREE_BYTES node, its text the bytes as lower-case hex.
+    /// Bytes (Python's bytes), any byte allowed: a MOJOLEARN_TREE_BYTES node, its text the RAW bytes with word 2 = their
+    /// count + 1 (thin3-core: the core writes their hex; thin4-g1 deleted this runtime's hex writer).
     static Value byte_string(const std::string &raw) {
-        static const char digits[] = "0123456789abcdef";
-        std::string hex;
-        hex.reserve(2 * raw.size());
-        for (unsigned char ch : raw) {  // driver-loop: over the value's bytes (its leaf text, once)
-            hex += digits[ch >> 4];
-            hex += digits[ch & 15];
-        }
-        return leaf(MOJOLEARN_TREE_BYTES, 0, hex);
+        Value v;
+        v.kind_ = MOJOLEARN_VALUE_TREE;
+        v.has_text_ = true;
+        v.tree_node(MOJOLEARN_TREE_BYTES, static_cast<std::int64_t>(raw.size()) + 1, 0.0, raw);
+        return v;
     }
     /// An int of any size, as its decimal text (an optional '-'; Python's str(int)): a MOJOLEARN_TREE_BIGINT node.
     static Value big_integer(std::string digits) { return leaf(MOJOLEARN_TREE_BIGINT, 0, digits); }
@@ -2208,31 +2206,6 @@ private:
 };
 
 class Outputs;
-struct Split;
-
-/// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
-/// split_window): Python's generator, as C++ walks it: next() asks the core for the next window of at most `chunk`
-/// splits (one window call) and answers its splits, each one (train, test) pair of index arrays as the core answers
-/// them (lane thin3-g1: the window RESULT's pairs, "<j>.0" / "<j>.1", in scikit-learn's order); false past the last
-/// split. The total is the core's (one count call, made when the Windows is made). Nothing is computed here. A
-/// generated method's Windows views its X and its model (as any Input does): both must outlive the walk.
-class Windows {
-public:
-    Windows(std::function<Outputs(std::int64_t start, std::int64_t count)> window, std::int64_t total,
-            std::int64_t chunk)
-        : window_(std::move(window)), total_(total), chunk_(chunk > 0 ? chunk : 1) {}
-
-    /// The next window's splits into `out` (its items replaced); false (and `out` untouched) past the last split.
-    bool next(std::vector<Split> &out);
-    /// The number of splits in all (the core's count).
-    std::int64_t total() const noexcept { return total_; }
-
-private:
-    std::function<Outputs(std::int64_t, std::int64_t)> window_;
-    std::int64_t total_ = 0;
-    std::int64_t chunk_ = 1;
-    std::int64_t start_ = 0;
-};
 
 /// A warning a fit or a RESULT left, as Python raises it: its category (MOJOLEARN_NOTICE_CATEGORY_*) and its text.
 struct Warning {
@@ -2380,9 +2353,9 @@ public:
     /// Output k's ONE TEXT value, moved out (lane thin3-g1, row 32: a U8 output of UTF-8 / JSON text, which the core
     /// answers as one TEXT value); empty when the output is absent.
     std::string take_text(std::size_t k) {
-        Entry &e = entries_.at(k);
-        if (!e.texts.empty()) return std::move(e.texts[0]);
-        return std::move(e.text);
+        // (thin4-g1: the core answers a multi-value TEXT output as ONE rank-0 TEXT; deleted: the read of a texts list's
+        // first item)
+        return std::move(entries_.at(k).text);
     }
 
     /// The NEW states of an ESTIMATOR output (pharmacometrics.from_nmtran, check_cv, get_scorer: Python returns an
@@ -2636,19 +2609,56 @@ struct Split {
     const AnyArray &test() const { return pair[1].array(); }
 };
 
-inline bool Windows::next(std::vector<Split> &out) {
-    if (start_ >= total_) return false;
-    const Outputs window = window_(start_, chunk_);
-    start_ += chunk_;
-    out.clear();
-    out.reserve(window.size());
-    for (std::size_t k = 0; k < window.size(); ++k) {  // driver-loop: over the window's splits
-        const Outputs::Entry &e = window[k];
+namespace detail {
+
+/// A splitter's answer as its (train, test) splits (thin4-g1: every splitter's split and split_window state "pairs";
+/// the core answers the list of pairs, "<j>.0" / "<j>.1", one top-level entry per split): each entry's pair, shared
+/// with the answer (no copy of an index array). Nothing is cut here. (Deleted: the four flat outputs train /
+/// train_ends / test / test_ends a caller cut by the ends.)
+inline std::vector<Split> splits_of(const Outputs &answer) {
+    std::vector<Split> out;
+    out.reserve(answer.size());
+    for (std::size_t k = 0; k < answer.size(); ++k) {  // driver-loop: over the answer's splits
+        const Outputs::Entry &e = answer[k];
         if (!e.tree || e.tree->size() != 2) {
-            throw Error("RuntimeError: mojolearn: the window's split '" + e.name + "' is not a (train, test) pair");
+            throw Error("RuntimeError: mojolearn: the split '" + e.name + "' is not a (train, test) pair");
         }
         out.push_back(Split{*e.tree});
     }
+    return out;
+}
+
+} // namespace detail
+
+/// AN ANSWER READ A WINDOW AT A TIME (lane adapters-thin, leftover; the manifest's "iterated": LeavePOut.split over
+/// split_window): Python's generator, as C++ walks it: next() asks the core for the next window of at most `chunk`
+/// splits (one window call, answered as its (train, test) splits: detail::splits_of) and moves them out; false past
+/// the last split. The total is the core's (one count call, made when the Windows is made). Nothing is computed here.
+/// A generated method's Windows views its X and its model (as any Input does): both must outlive the walk. (thin4-g1:
+/// defined after Split, so the window function's type names a complete Split.)
+class Windows {
+public:
+    Windows(std::function<std::vector<Split>(std::int64_t start, std::int64_t count)> window, std::int64_t total,
+            std::int64_t chunk)
+        : window_(std::move(window)), total_(total), chunk_(chunk > 0 ? chunk : 1) {}
+
+    /// The next window's splits into `out` (its items replaced); false (and `out` untouched) past the last split.
+    bool next(std::vector<Split> &out);
+    /// The number of splits in all (the core's count).
+    std::int64_t total() const noexcept { return total_; }
+
+private:
+    std::function<std::vector<Split>(std::int64_t, std::int64_t)> window_;  // a window method's splits
+    std::int64_t total_ = 0;
+    std::int64_t chunk_ = 1;
+    std::int64_t start_ = 0;
+};
+
+inline bool Windows::next(std::vector<Split> &out) {
+    if (start_ >= total_) return false;
+    std::vector<Split> window = window_(start_, chunk_);
+    start_ += chunk_;
+    out = std::move(window);
     return true;
 }
 
@@ -3693,35 +3703,79 @@ protected:
     /// (mojolearn_member_list_counts); t 0 (a fit on one output): the plain call into one Matrix of T, a list of one
     /// (the core converts to T as call_rows does); else ONE mojolearn_member_call_named with one dst per output, Matrix j
     /// rows x counts[j] in the method's output dtype, which the core writes straight from its answer (one copy, no RESULT,
-    /// nothing copied here). T must then be that dtype's element type (the generated default): another T is refused in
-    /// words, since the parts are the core's own bytes.
+    /// nothing copied here). A T other than that dtype's element type (thin4-g1 D1(b): converted, as before thin3-g1,
+    /// never refused): the RESULT form of the same call (n_dst 0), each part read from it once by mojolearn_result_get,
+    /// which converts to T in the core (one copy and the conversion, as call_rows' plain call converts).
     template <class T>
     std::vector<Matrix<T>> call_list(const detail::Method &m, const Input &X, const Keywords &keywords,
                                      std::initializer_list<detail::Named> extra = {}) {
         require();
-        const std::unique_lock<std::mutex> lock = serial();
-        const std::int64_t flags = detail::query_flags(m);
-        const detail::Extent size = output_extent(m.op, flags, X, Input(), 0);
-        constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
-        std::int64_t counts[cap] = {};
-        std::int64_t t = 0;
-        detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, counts, cap, &t),
-                      "member_list_counts");
         std::vector<Matrix<T>> parts;
-        if (t == 0) {
-            parts.emplace_back(size.rows, size.cols);
-            invoke(m, X, Input(), Input(), parts[0].data(), size.rows, size.cols, detail::dtype_word<T>(), keywords,
-                   nullptr, extra);
-            return parts;
+        std::vector<Warning> notices;
+        {
+            const std::unique_lock<std::mutex> lock = serial();
+            const std::int64_t flags = detail::query_flags(m);
+            const detail::Extent size = output_extent(m.op, flags, X, Input(), 0);
+            constexpr std::int64_t cap = 64;  // the header's limit of dsts per call
+            std::int64_t counts[cap] = {};
+            std::int64_t t = 0;
+            detail::check(mojolearn_member_list_counts(family_, state_, m.op, flags, counts, cap, &t),
+                          "member_list_counts");
+            if (t == 0) {
+                parts.emplace_back(size.rows, size.cols);
+                invoke(m, X, Input(), Input(), parts[0].data(), size.rows, size.cols, detail::dtype_word<T>(),
+                       keywords, nullptr, extra);
+                return parts;
+            }
+            if (t > cap) {
+                throw Error("ValueError: mojolearn: this " + std::string(estimator_) + " fit has " +
+                            std::to_string(t) + " outputs; one call writes at most " + std::to_string(cap));
+            }
+            if (detail::dtype_word<T>() == size.dtype) {
+                list_into(m, X, keywords, extra, flags, size, counts, t, parts);
+                return parts;
+            }
+            // (thin4-g1 D1(b)) another T: the core's RESULT of t fields "<output>.<j>", each converted to T by the
+            // core's read (the conversion thin3-g1 had replaced by a refusal); its warnings read before it is freed
+            const detail::Pack kw = detail::pack(keywords, extra);
+            const detail::XView x(X);
+            detail::ResultGuard kept;
+            detail::check(mojolearn_member_call_named(
+                              family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, nullptr, 0, 0,
+                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(), 0, nullptr, nullptr,
+                              nullptr, nullptr, nullptr, 0, nullptr, nullptr, nullptr, nullptr, flags, nullptr,
+                              &kept.handle),
+                          "call");
+            parts.reserve(static_cast<std::size_t>(t));
+            for (std::int64_t j = 0; j < t; ++j) {  // driver-loop: over the fit's outputs (t fields)
+                std::int64_t length = 0;
+                detail::check(mojolearn_result_name(kept.handle, j, nullptr, 0, &length), "result_name");
+                std::string name(static_cast<std::size_t>(length) + 1, '\0');
+                detail::check(mojolearn_result_name(kept.handle, j, &name[0], length + 1, &length), "result_name");
+                name.resize(static_cast<std::size_t>(length));
+                parts.emplace_back(size.rows, counts[j]);
+                Matrix<T> &part = parts.back();
+                std::int64_t rows = 0, cols = 0, dtype = 0;
+                if (part.size() > 0) {
+                    detail::check(mojolearn_result_get(kept.handle, name.c_str(), part.data(),
+                                                       part.size() * static_cast<std::int64_t>(sizeof(T)),
+                                                       detail::dtype_word<T>(), &rows, &cols, &dtype),
+                                  "result_get");
+                }
+            }
+            detail::read_result_notices(kept.handle, notices);
         }
-        if (t > cap) {
-            throw Error("ValueError: mojolearn: this " + std::string(estimator_) + " fit has " + std::to_string(t) +
-                        " outputs; one call writes at most " + std::to_string(cap));
-        }
-        if (detail::dtype_word<T>() != size.dtype) {
-            throw Error("TypeError: mojolearn: this " + std::string(estimator_) + " output has dtype " +
-                        std::to_string(size.dtype) + ": ask its parts in that element type (the generated default)");
-        }
+        detail::report(notices);
+        return parts;
+    }
+
+    /// The list form in place (call_list's T = the method's output dtype): ONE mojolearn_member_call_named with one dst
+    /// per output, part j rows x counts[j], written by the core (no RESULT, nothing copied here). Under the caller's lock.
+    template <class T>
+    void list_into(const detail::Method &m, const Input &X, const Keywords &keywords,
+                   std::initializer_list<detail::Named> extra, std::int64_t flags, const detail::Extent &size,
+                   const std::int64_t *counts, std::int64_t t, std::vector<Matrix<T>> &parts) {
         parts.reserve(static_cast<std::size_t>(t));
         std::vector<void *> dsts(static_cast<std::size_t>(t));
         std::vector<std::int64_t> shapes(static_cast<std::size_t>(2 * t)), ranks(static_cast<std::size_t>(t), 2),
@@ -3746,7 +3800,6 @@ protected:
                           nullptr, nullptr, nullptr, t, dsts.data(), ranks.data(), shape_of.data(), dtypes.data(),
                           flags, nullptr, &kept.handle),
                       "call");
-        return parts;
     }
 
     /// One operation's rows output IN THE DTYPE THE CORE ANSWERS (adapters4, genfix4 G4-4: the manifest's output
@@ -3913,6 +3966,51 @@ protected:
         }
         if (m.op == MOJOLEARN_OP_FIT) report_warnings();
         detail::report(out.warnings());  // ABI 11: the RESULT's own warnings (mojolearn_result_notice), after the lock
+        return out;
+    }
+
+    /// A RAGGED X (thin4-g1, after thin3-core row 31: the manifest's "ragged", a tokenizer's encode_batch / decode_batch
+    /// / train): the caller's items (byte strings for a U8 X, token-id sequences for an I64 X), each one entry of the
+    /// call's ARRAY LIST named "X" (a rank-1 view of the caller's bytes: no copy, no join), no X and no y; the core joins
+    /// them across its workers and answers a RESULT. (Deleted: the caller's join into one 1 x total X and its lengths
+    /// y.) The items are borrowed for the call.
+    /// `Items`: std::vector<std::string> (byte strings, MOJOLEARN_DTYPE_U8) or std::vector<std::vector<std::int64_t>>
+    /// (token ids, MOJOLEARN_DTYPE_I64), as the generated method takes them.
+    template <class Items>
+    Outputs call_ragged(const detail::Method &m, const Items &items, const Keywords &keywords,
+                        std::initializer_list<detail::Named> extra = {}) {
+        using Item = typename Items::value_type::value_type;
+        static_assert(sizeof(Item) == 1 || std::is_same<Item, std::int64_t>::value,
+                      "a ragged X's items are byte strings or int64 ids");
+        require();
+        const std::size_t n = items.size();
+        std::vector<const char *> keys(n, "X");
+        std::vector<const void *> data(n);
+        constexpr std::int64_t item_dtype = sizeof(Item) == 1 ? MOJOLEARN_DTYPE_U8 : MOJOLEARN_DTYPE_I64;
+        std::vector<std::int64_t> lengths(n), ranks(n, 1), dtypes(n, item_dtype);
+        std::vector<const std::int64_t *> shapes(n);
+        for (std::size_t k = 0; k < n; ++k) {  // driver-loop: over the call's items (one descriptor each, no copy)
+            data[k] = items[k].data();
+            lengths[k] = static_cast<std::int64_t>(items[k].size());
+            shapes[k] = &lengths[k];
+        }
+        Outputs out;
+        {
+            const std::unique_lock<std::mutex> lock = serial();
+            const detail::Pack kw = detail::pack(keywords, extra);
+            double value = std::numeric_limits<double>::quiet_NaN();
+            detail::ResultGuard kept;
+            detail::check(mojolearn_member_call_named(
+                              family_, state_, m.op, nullptr, 0, 0, MOJOLEARN_DTYPE_F32, nullptr, 0, 0,
+                              MOJOLEARN_DTYPE_F32, nullptr, 0, MOJOLEARN_DTYPE_F32, kw.size(), kw.keys(), kw.kinds(),
+                              kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
+                              static_cast<std::int64_t>(n), n ? keys.data() : nullptr, n ? data.data() : nullptr,
+                              n ? ranks.data() : nullptr, n ? shapes.data() : nullptr, n ? dtypes.data() : nullptr, 0,
+                              nullptr, nullptr, nullptr, nullptr, detail::query_flags(m), &value, &kept.handle),
+                          "call");
+            out = detail::read_result(kept.handle);
+        }
+        detail::report(out.warnings());
         return out;
     }
 

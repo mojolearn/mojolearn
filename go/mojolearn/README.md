@@ -9,7 +9,7 @@ In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GP
 
 ```go
 x := mojolearn.NewMatrix[float32](100, 3) // fill x.Data, row after row
-km, err := mojolearn.NewKMeans(mojolearn.KMeansNClusters(3), mojolearn.KMeansRandomState(0))
+km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(0)})
 if err != nil {
 	log.Fatal(err)
 }
@@ -21,6 +21,36 @@ labels, _ := km.Predict(x) // *mojolearn.Matrix[int32]: the cluster of each row
 digest, _ := km.Digest()   // 64 hex digits identifying the fitted model
 fmt.Println(labels.Data[:5], digest)
 ```
+
+## Parameters
+
+Each estimator takes ONE struct of its parameters, `<Name>Params`, one field per parameter of the Python class, each
+documented on the field (`go doc mojolearn.KMeansParams`). A field you leave out is not sent, so the core's default
+applies; `mojolearn.Some(v)` gives a value (so `0` and a default of `1.0` stay different) and `mojolearn.NoneOf[T]()`
+gives Python's `None`. The compiler checks every field name and every value's type; the core checks the values, in
+Python's words. A required parameter (`Pipeline`'s steps) is a typed argument of `New<Name>` before the struct.
+
+| Python | Go |
+|---|---|
+| `KMeans(n_clusters=3, random_state=0)` | `NewKMeans(KMeansParams{NClusters: Some(3), RandomState: Some(0)})` |
+| `KMeans(random_state=None)` | `NewKMeans(KMeansParams{RandomState: NoneOf[int]()})` |
+| `KMeans()` | `NewKMeans(KMeansParams{})` |
+| `km.set_params(n_clusters=4)` | `km.SetParams(KMeansParams{NClusters: Some(4)})` |
+| `PCA(n_components=2)` (a parameter of several kinds) | `NewPCA(PCAParams{NComponents: Some(Int(2))})` |
+| `ParameterGrid({"a": [1, 2]})` | `NewParameterGrid(ParameterGridParams{ParamGrid: Some([]Grid{{0, "a", []Value{Int(1), Int(2)}}})})` |
+
+An int parameter is Go's `int` (`Some(3)`), a float `float64` (`Some(0.5)`; write `Some(1.0)`, not `Some(1)`), an
+estimator `Estimator` (`Some[Estimator](scaler)`), a parameter of several kinds a `Value` (`Some(Int(2))`,
+`Some(Str("auto"))`). An alias a `**kwargs` class takes is given with `With(name, value)` after the struct, and
+`km.Model.SetParams(With(name, value))` sets any parameter by name.
+
+Values inside a parameter or `Digest(value)`: `Int`, `Float`, `Bool`, `Str`, `None()`, `Numbers(...)` (a tuple of
+numbers), `ValueList(...)` (a list), `ValueTuple(...)` (a tuple of values of any kind), `ValueDict(keys, values)` (a
+dict), and a `[]byte` given to `Digest` is Python's bytes.
+
+A splitter's `Split` answers its (train, test) splits, `[][2]Array` (a lazy one, `LeavePOut`, a `*Windows` walked with
+`Next`). A tokenizer's batch methods (`EncodeBatch`, `DecodeBatch`, `Train`) take the items themselves
+(`[][]byte`, `[][]int64`), one per document.
 
 The package documentation (`go doc mojolearn.org/go/mojolearn`, from `doc.go`) describes estimators, class labels
 (numbers or text), saving a model, arrays, errors, `Close` and goroutines.

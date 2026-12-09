@@ -232,9 +232,9 @@ pub fn cases(dir: &str) -> Res<Vec<(String, Value)>> {
 /// it): its 64 hex digits written as their ASCII bytes.
 pub fn run(id: &str, value: &Value, out: &str) -> Res<()> {
     let outputs = mojolearn::functions::digest(value).call()?;
+    // thin4-g1: the core answers the digest as ONE TEXT value (deleted: the read of a texts list's first item)
     let text = match outputs.get("value") {
         Some(FunctionOutput::Text(t)) => t.clone(),
-        Some(FunctionOutput::Texts(t)) => t.first().cloned().unwrap_or_default(),
         Some(_) => return Err(format!("xlang_rust: {id}: digest answered no text").into()),
         None => return Err(format!("xlang_rust: {id}: digest answered no value").into()),
     };

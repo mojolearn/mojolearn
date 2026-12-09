@@ -145,6 +145,8 @@ MODEL_MEMBERS = {
     # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
     "nested_attribute", "keyed_states", "call_list",
     "read_param_times",
+    # thin4-g1: the ragged X's call and the list form's in-place call
+    "call_ragged", "list_into",
     # lane A3-CPP (ABI 10): the runtime's new members, and each class's python_class
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
     "adopt", "python_class",
@@ -925,11 +927,8 @@ def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing (an Input of shape {n, c, h, w} already is n rows of c*h*w)."""
     out = []
-    if m.get("x_table"):
-        # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (mojolearn.hpp Table:
-        # Input(const Table &), MOJOLEARN_X_TABLE), its columns lent for the call
-        out.append("    /// X may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its "
-                   "columns are lent for the call.")
+    # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
+    # in the class doc, class_lines, no longer on each method)
     if m.get("x_rank4"):
         out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): Input(data, {n, c, h, w}) goes as n rows of "
                    "c*h*w values in C order (MOJOLEARN_INPUT_X4).")
@@ -1026,6 +1025,44 @@ def _method_lines(e, cls, m, form, names):
         out.append("        fit_with(%s, %s, %s, %s, keywords, MOJOLEARN_OP_PARTIAL_FIT%s);" % (lit, X, yy, w, extra))
         out.append("        return *this;")
         out.append("    }")
+    elif form == "result" and m.get("ragged"):
+        # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items (byte strings for a
+        # U8 X, token-id sequences for an I64 X), each one entry of the call's array list named "X" (call_ragged: no
+        # join, no lengths y here; was: X the items joined 1 x total and y their lengths, laid out by the caller)
+        xname = dict(m.get("input_names_items") or []).get("X", "items")
+        taken = {"keywords"} | set(INPUT_ORDER) | SCOPE_RESERVED | {"out"}
+        arg = free_argument(cpp_name(xname, "argument"), taken)
+        taken.add(arg)
+        item = "std::string" if str(m.get("x_dtype") or "").upper() == "U8" else "std::vector<std::int64_t>"
+        sig, named = ["const std::vector<%s> &%s" % (item, arg)], []
+        for kw in m["python_positional"]:
+            if kw in INPUT_ORDER:
+                continue
+            karg = free_argument(cpp_name(kw, "argument"), taken)
+            taken.add(karg)
+            sig.append("const Value &%s = Value()" % karg)
+            named.append((kw, karg))
+        sig.append("const Keywords &keywords = Keywords()")
+        out.append("    /// %s(%s): %s, every output by name (Outputs: %s). %s: one %s per item (each lent for the "
+                   "call; the core joins them)." % (
+                       shown_name, ", ".join([xname] + [k for k, _ in named]), "answers",
+                       ", ".join("%s %s" % (o["name"], o.get("dtype")) for o in (m.get("outputs") or [])) or
+                       "the RESULT's fields", arg, "byte string" if item == "std::string" else "id sequence"))
+        out += keyword_doc(m)
+        out.append("    Outputs %s(%s) {" % (name, ", ".join(sig)))
+        out.append("        return call_ragged(%s, %s, keywords%s);" % (
+            lit, arg, (", {%s}" % ", ".join("{%s, &%s}" % (cstr(k), a) for k, a in named)) if named else ""))
+        out.append("    }")
+    elif form == "result" and m.get("pairs") and m.get("protocol") != "getitem":
+        # thin4-g1 (THE PAIRS FORM, every splitter's split and split_window: manifest "pairs"): the core answers the
+        # list of (train, test) pairs; the method answers them as Splits (detail::splits_of, nothing cut here; was:
+        # Outputs of the four flat outputs train / train_ends / test / test_ends)
+        out.append("    /// %s(%s): the (train, test) splits, in Python's order: each Split's train() and test() the core's "
+                   "int64 row indices." % (shown_name, shown))
+        out += keyword_doc(m)
+        out.append("    std::vector<Split> %s(%s) {" % (name, params))
+        out.append("        return detail::splits_of(call_result(%s, %s, %s, %s, keywords%s));" % (lit, X, yy, w, extra))
+        out.append("    }")
     elif form == "result":
         protocol = m.get("protocol")
         # lane adapters-thin (row 10, plan "nested_answer"): the core answers the dict of dicts by dotted names, nested
@@ -1099,7 +1136,8 @@ def _method_lines(e, cls, m, form, names):
         # its one-array forms, whose dst call the CORE refuses for a fit of several outputs (in its words, naming the
         # list), and gains `<method>_outputs`, answering one Matrix per output (call_list; lane thin3-g1: the core writes
         # each output into its own Matrix, one dst per output, mojolearn_member_list_counts giving the columns: no RESULT
-        # and no copy here). (Deleted: split_refuse's counts read, call_split's column cut.)
+        # and no copy here; thin4-g1: another element type than the method's is converted by the core's RESULT read, as
+        # before). (Deleted: split_refuse's counts read, call_split's column cut.)
         sb = plan.list_form(m)
         split = cpp_name(shown_name + "_outputs", "method") if sb else None
         if sb and not cpp_split_offered(m):
@@ -1504,11 +1542,15 @@ def class_lines(e, top, left_classes=None):
             raise Refused("cpp_template: %s takes its data at construction (construct_input data), and C++ offers no fit "
                           "form to run it" % e["name"])
     made_by = (" Python makes it with %s(...); here its constructor." % e["python_def"]) if e.get("python_def") else ""
+    # lane thin4-g1 (D4, docs-once): THE TABLE X said once for the class (was one line on every method taking X)
+    table = [m["public"] for m, _form in e.get("cpp_methods") or [] if m.get("x_table")]
+    table_doc = (["///", "/// The X of %s may be a mojolearn::Table (numbers, texts and categorical columns, "
+                  "MOJOLEARN_X_TABLE): its columns are lent for the call." % ", ".join(table)] if table else [])
     out = ["/// %s" % comment(e["doc"]),
            "///",
            "/// Role: %s. Kernels exist for: %s (modes: %s); every model runs on the column of the linked core library "
            "(mojolearn::column()).%s%s" % (e["role"], ", ".join(e.get("devices", [])), ", ".join(e.get("modes", [])),
-                                           made_by, renamed_note(e["name"], cls)),
+                                           made_by, renamed_note(e["name"], cls))] + table_doc + [
            "class %s : public Model {" % cls,
            "public:",
            "    /// The constructor's parameters (Python's names and order). A field left unset is not sent: the core's "
