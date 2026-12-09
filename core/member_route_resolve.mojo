@@ -120,7 +120,7 @@ from core.member_route_rows_p3mixbayes import p3mixbayes_route_serves, p3mixbaye
 # lane N-NLME: Nlme (50)
 from core.member_route_rows_p3nlme import p3nlme_route_serves, p3nlme_route
 # lane N-GEO: Geostat (51)
-from core.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
+from geostat.member_route_rows_p3geo import p3geo_route_serves, p3geo_route
 # lane N-RAND: Copula (52), RandStream (53)
 from core.member_route_rows_p3rand import p3rand_route_serves, p3rand_route, p3rand_route_refusal
 # lane N-FCST: ForecastX (58) (its row depends on the kind; AutoARIMA's and ProphetForecaster's members by kind)
