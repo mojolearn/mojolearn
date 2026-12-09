@@ -682,7 +682,10 @@ class UnsupportedModel(ValueError):
 
     def __init__(self, message, problems=None):
         super().__init__(message)
-        self.problems = list(problems) if problems is not None else _import_problems(message)
+        # a tuple of tuples, as the old importers.UnsupportedModel held them (its door built `tuple(output)`,
+        # e8b04101e1^ bindings/autograd_import_metadata_pyapi_door.mojo `_unsupported`); lane parity-tests restored it
+        # from the ported import test, which compares it with a tuple
+        self.problems = tuple(problems if problems is not None else _import_problems(message))
 
 
 _PROBLEM_LINE = re.compile(r"^  (.*?)(?: \(([^()]*)\))?: (.*)$")
