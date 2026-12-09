@@ -14,9 +14,10 @@ estimator (signal/multitaper.mojo, signal/host/mt_host.mojo, signal/device/mt_de
                          wavelets W_{m,f}(t) = exp(2 pi i f (t - t_win / 2)) w_m(t), t = 0, 1 / sfreq, ... < t_win =
                          n_cycles / f, w_m the DPSS of half-bandwidth time_bandwidth / 2 (floor(time_bandwidth - 1)
                          tapers, low_bias), less their mean (zero_mean), divided by sqrt(0.5) |W|; each signal
-                         convolved with each wavelet, centred ('same'), decimated; output 'power' (mean over tapers of
-                         |.|^2), 'avg_power' (and over epochs), 'itc' (|mean over epochs of tfr / |tfr||, mean over
-                         tapers), 'avg_power_itc' (power + i itc). The wavelets read no data word: they are designed
+                         convolved with each wavelet, centred ('same'), decimated; output 'power' (MNE 1.13: sum over
+                         tapers of lambda_m |.|^2 times 2 / sum lambda when M > 1), 'avg_power' (and over epochs),
+                         'itc' (|mean over epochs of tfr / |tfr||, SUMMED over the tapers), 'avg_power_itc' (power + i
+                         itc / M). The wavelets read no data word: they are designed
                          ONCE per call on the host in float64 WORDS (core/d64_words.mojo, core/d64_math.mojo `dsinpi`
                          / `dcospi`, signal/host/dpss_host.mojo: the same bits on every host CPU) and narrowed to
                          float32 pairs; the convolutions run as one unit per output word on the host cores or the
@@ -141,15 +142,15 @@ def tfr_conv(x: FP, s: Int, t: Int, wv: FP, wo: Int, length: Int, tt: Int) -> Tu
 @always_inline
 def tfr_power_cell(x: FP, s: Int, t: Int, wv: FP, wo: FP, wl: FP, nf: Int, tapers: Int, fo: Int, tt: Int
                    ) -> Float32:
-    """output='power' of signal s at frequency fo, time tt: the mean over the tapers of |conv|^2 (MNE: the sum, then
-    divided by the taper count when it exceeds 1). Wavelet (m, fo) at wv + wo[m nf + fo], its length wl[fo]."""
+    """output='power' of signal s at frequency fo, time tt: sum over the tapers of g_{m,fo} |conv|^2, g the taper
+    weight of `TfrWavelets` (MNE 1.13 `_time_frequency_loop`: each taper's tfr times sqrt(lambda_m), then the sum
+    times 2 / sum lambda when the tapers exceed 1). Wavelet (m, fo) at wv + wo[m nf + fo], its weight
+    wo[tapers nf + m nf + fo], its length wl[fo]."""
     var p = Float32(0)
     var length = Int(wl.unsafe_load(fo))
     for m in range(tapers):  # the tapers, ascending
         var z = tfr_conv(x, s, t, wv, Int(wo.unsafe_load(m * nf + fo)), length, tt)
-        p = add(p, add(mul(z[0], z[0]), mul(z[1], z[1])))
-    if tapers > 1:
-        p = div(p, Float32(tapers))
+        p = add(p, mul(wo.unsafe_load(tapers * nf + m * nf + fo), add(mul(z[0], z[0]), mul(z[1], z[1]))))
     return p
 
 
@@ -158,30 +159,34 @@ def tfr_avg_cell(x: FP, ch: Int, c: Int, epochs: Int, t: Int, wv: FP, wo: FP, wl
                  tt: Int, output: Int) -> Tuple[Float32, Float32]:
     """output 'avg_power' / 'itc' / 'avg_power_itc' of channel ch at (fo, tt) (MNE `_time_frequency_loop`): per taper
     the power summed over the epochs and |sum over the epochs of tfr / |tfr|| (the ITC), each over the epochs, then
-    over the tapers. Returns (power, itc)."""
+    over the tapers: the power weighted by g_{m,fo} (`tfr_power_cell`), the ITC summed over the tapers (MNE 1.13
+    divides it by the taper count only for 'avg_power_itc'; a taper weight does not change tfr / |tfr|). Returns
+    (power, itc)."""
     var length = Int(wl.unsafe_load(fo))
     var pw = Float32(0)
     var itc = Float32(0)
     for m in range(tapers):  # the tapers, ascending
         var wo_m = Int(wo.unsafe_load(m * nf + fo))
+        var g = wo.unsafe_load(tapers * nf + m * nf + fo)
+        var pm = Float32(0)
         var pr = Float32(0)
         var pi = Float32(0)
         for e in range(epochs):  # the epochs, ascending
             var z = tfr_conv(x, e * c + ch, t, wv, wo_m, length, tt)
             var a2 = add(mul(z[0], z[0]), mul(z[1], z[1]))
             if output != TFR_ITC:
-                pw = add(pw, a2)
+                pm = add(pm, a2)
             if output != TFR_AVG_POWER:
                 var a = sqrtf(a2)
                 pr = add(pr, div(z[0], a))
                 pi = add(pi, div(z[1], a))
+        pw = add(pw, mul(g, pm))
         if output != TFR_AVG_POWER:
             itc = add(itc, sqrtf(add(mul(pr, pr), mul(pi, pi))))
     var fe = Float32(epochs)
     pw = div(pw, fe)
     itc = div(itc, fe)
-    if tapers > 1:
-        pw = div(pw, Float32(tapers))
+    if tapers > 1 and output == TFR_AVG_POWER_ITC:
         itc = div(itc, Float32(tapers))
     return (pw, itc)
 
@@ -233,7 +238,10 @@ def jackknife_ci(psd: Float32, var_: Float32, q: Float32, upper: Bool) -> Float3
 
 struct TfrWavelets(Movable):
     """The tapered wavelets of a call: `words` (re, im) float32 pairs end to end, `offset[m nf + f]` the first WORD
-    of wavelet (m, f) (as float32 words: exact up to 2^24), `length[f]` its taps, `tapers` M."""
+    of wavelet (m, f) (as float32 words: exact up to 2^24), then at `offset[M nf + m nf + f]` the power weight
+    g_{m,f} of taper m at frequency f (MNE 1.13 `_make_dpss(return_weights=True)` sqrt(lambda_m) on each tfr and
+    `_time_frequency_loop`'s 2 / sum lambda: g = 2 lambda_m / sum_k lambda_k for M > 1, lambda_0 for M = 1; one list,
+    so the columns read the weights through the offsets they already hold), `length[f]` its taps, `tapers` M."""
     var words: List[Float32]
     var offset: List[Float32]
     var length: List[Float32]
@@ -275,7 +283,7 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
     var nf = len(freqs)
     var w = TfrWavelets()
     w.tapers = n_taps
-    w.offset = List[Float32](length=n_taps * nf, fill=Float32(0))
+    w.offset = List[Float32](length=2 * n_taps * nf, fill=Float32(0))  # the offsets, then the power weights
     w.length = List[Float32](length=nf, fill=Float32(0))
     var half_nbw = time_bandwidth / 2.0
     var short = -1
@@ -324,8 +332,13 @@ def tfr_wavelets(sfreq: Float64, freqs: List[Float64], n_cycles: List[Float64], 
         two_fs[f] = dw(2.0 * freqs[f])
         held.append(taps^)
         tap_addr[f] = Int(held[len(held) - 1].unsafe_ptr())  # the list's words do not move with the outer list
-        for m in range(n_taps):  # small-loop(the tapers): each wavelet's place
+        var lam_sum = D64_ZERO
+        for m in range(n_taps):  # small-loop(the tapers): sum lambda, ascending
+            lam_sum = dadd(lam_sum, ratios[m])
+        for m in range(n_taps):  # small-loop(the tapers): each wavelet's place and power weight
             w.offset[m * nf + f] = Float32(total)
+            var g = ratios[m] if n_taps == 1 else ddiv(dmul(dw(2.0), ratios[m]), lam_sum)
+            w.offset[n_taps * nf + m * nf + f] = sf64_to_f32(g)
             unit_at[f * n_taps + m] = total
             total += 2 * length
     if short >= 0:
