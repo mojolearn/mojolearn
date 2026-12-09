@@ -24,7 +24,7 @@ frees a local at its last named use). One step per call; serial by nature (a sta
 from checks.native_tests.testsuite_cases import require
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_FAMILY_QUERY, MEMBER_OP_FIT,
-    MEMBER_OP_PARTIAL_FIT, MEMBER_OP_TRANSFORM,
+    MEMBER_OP_PARTIAL_FIT, MEMBER_OP_TRANSFORM, MEMBER_OP_PREDICT,
 )
 from core.member_schema import schema_find
 from core.member_schema_cache import schema_estimator_ref
@@ -330,6 +330,27 @@ def pb_fit_transform_f64(handle: Int, x: List[Float32], rows: Int, cols: Int, y:
     _ = len(x)
     _ = len(y)
     return dst^
+
+
+def pb_fit_predict(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> List[Float64]:
+    """fit_predict whose schema output is I32[n] (cluster labels): a fit with fit_output PREDICT into an int32 dst."""
+    var entry = member_state_find(handle)
+    var call = MemberCall(entry[].plan.route, entry[].state)
+    call.x = MemberMatrix(Int(x.unsafe_ptr()), rows, cols, MEMBER_F32)
+    call.y = MemberMatrix(Int(y.unsafe_ptr()), rows, 1, MEMBER_F32) if len(y) > 0 else MemberMatrix()
+    call.weights = MemberMatrix()
+    call.classes = 0
+    call.flags = 0
+    call.fit_output = MEMBER_OP_PREDICT
+    var dst = List[Int32](length=rows, fill=Int32(0))
+    call.dst = MemberMatrix(Int(dst.unsafe_ptr()), rows, 1, MEMBER_I32)
+    member_state_fit(entry, call, MEMBER_OP_FIT, rows, cols, List[String](), List[SchemaValue]())
+    _ = len(x)
+    _ = len(y)
+    var got = List[Float64](capacity=rows)
+    for i in range(rows):  # small-loop(a check's labels)
+        got.append(Float64(Int(dst[i])))
+    return got^
 
 
 def pb_fit_steps(handle: Int, x: List[Float32], rows: Int, steps: Int, features: Int, y: List[Float32]) raises:
