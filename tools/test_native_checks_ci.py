@@ -47,10 +47,10 @@ def test_repo_checks_are_testsuite_files():
     assert len(ncr.column_names(checks, "cpu")) > 0
     assert len(ncr.column_names(checks, "gpu")) > 0
     assert checks == ncr.testsuite_checks(ROOT)
-    nt = ROOT / "checks/native_tests"
+    nt = ROOT / "src/checks/native_tests"
     for gone in ("registry", "runner", "run_cpu", "run_gpu", "testsuite_serial"):
         assert not (nt / f"{gone}.mojo").exists(), f"{gone}.mojo"
-    with_register = [p.name for d in (nt, ROOT / "checks") for p in d.glob("*.mojo")
+    with_register = [p.name for d in (nt, ROOT / "src/checks") for p in d.glob("*.mojo")
                      if "def register() -> Check:" in p.read_text()]
     assert with_register == []
 

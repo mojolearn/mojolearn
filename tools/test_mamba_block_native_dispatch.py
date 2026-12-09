@@ -6,7 +6,7 @@ from pathlib import Path
 from check_generation_native_boundary import audit
 
 ROOT = Path(__file__).resolve().parents[1]
-NATIVE = (ROOT / 'mamba/native_block_dispatch.mojo').read_text()
+NATIVE = (ROOT / 'src/mamba/native_block_dispatch.mojo').read_text()
 
 
 def test_native_dependencies_resolve():
@@ -38,17 +38,17 @@ def test_owned_snapshot_mechanism_is_gone():
     for name in ('_m3_export_weights_run', '_mamba3_run_owned', '_m3_install_weights_run', 'owned_weights',
                  'weight_generation'):
         assert name not in NATIVE, name
-    table = (ROOT/'core/neural_entry_table.mojo').read_text()
+    table = (ROOT/'src/core/neural_entry_table.mojo').read_text()
     for name in ('comptime NEURAL_MAMBA3_OWNED_', 'comptime MAMBA3_CAP_OWNED_WEIGHTS'):
         assert name not in table, name
-    host = (ROOT/'mamba/host/native_block_dispatch.mojo').read_text()
+    host = (ROOT/'src/mamba/host/native_block_dispatch.mojo').read_text()
     assert 'StateRegistry' not in host
 
 
 def test_resident_decode_families_use_existing_native_owners():
     _, failures = audit(ROOT, ('mamba.native_decode_dispatch',))
     assert not failures, failures
-    native=(ROOT/'mamba/native_decode_dispatch.mojo').read_text()
+    native=(ROOT/'src/mamba/native_decode_dispatch.mojo').read_text()
     for family in (1,2,3):
         assert f'Mamba{family}DecodeSession' in native
         for stage in ('open','step','export'):

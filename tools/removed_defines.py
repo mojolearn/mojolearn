@@ -25,7 +25,9 @@ _REFUSAL = re.compile(r'comptime\s+assert\s+not\s+is_defined\["(MOJOLEARN_[A-Z0-
 
 
 def guard_files(root=ROOT):
-    root = Path(root)
+    """The guard module files under ROOT's src/ (the Mojo import root, 2026-12-09; SHARED and FAMILY_GLOB are relative
+    to it)."""
+    root = Path(root) / "src"
     files = sorted(root.glob(FAMILY_GLOB))
     shared = root / SHARED
     if shared.is_file():

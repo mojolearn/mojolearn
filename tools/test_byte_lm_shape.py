@@ -91,7 +91,7 @@ def test_the_four_row_shape_derives_what_its_manifest_commits():
     """The committed manifest and the derivation must agree, or the capture
     harness refuses at the door and the disagreement is found on a rented box."""
     four = Shape([4, 32, 32, 4, 2, 8, 64, 2, 256])
-    manifest = json.loads((ROOT / 'training/corpus/tinyshakespeare/manifest-b4-l32.json').read_text())
+    manifest = json.loads((ROOT / 'src/training/corpus/tinyshakespeare/manifest-b4-l32.json').read_text())
     fields = four.manifest_fields(corpus_sha=manifest['sha256'], corpus_bytes=manifest['bytes'])
     for key, value in fields.items():
         assert manifest[key] == value, key

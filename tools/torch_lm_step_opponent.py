@@ -203,7 +203,7 @@ class Corpus:
 
     def __init__(self, name, batch, length):
         self.name = name
-        self.path = REPO / 'training' / 'corpus' / name / 'input.txt'
+        self.path = REPO / 'src/training' / 'corpus' / name / 'input.txt'
         manifest_path = self.path.with_name('manifest.json')
         if not manifest_path.is_file():
             refuse('no manifest %s' % manifest_path)

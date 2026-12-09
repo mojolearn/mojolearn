@@ -371,10 +371,17 @@ def check_fast(path=None):
 
 
 def source_graph():
-    paths={str(p.relative_to(ROOT)) for p in ROOT.rglob('*.mojo') if '.git' not in p.parts and '.pixi' not in p.parts}
+    # a file under src/ (the Mojo import root, 2026-12-09) is named import-root-relative, as its imports resolve; a
+    # file outside it keeps its repository path
+    files={}
+    for p in ROOT.rglob('*.mojo'):
+        if '.git' in p.parts or '.pixi' in p.parts:continue
+        rel=str(p.relative_to(ROOT))
+        files[rel[4:] if rel.startswith('src/') else rel]=p
+    paths=set(files)
     graph={};texts={}
     for path in paths:
-        text=(ROOT/path).read_text();texts[path]=text;imports=[]
+        text=files[path].read_text();texts[path]=text;imports=[]
         for name in re.findall(r'^\s*from\s+([\w.]+)\s+import',text,re.M):
             rel=name.replace('.','/')
             if rel+'.mojo' in paths:imports.append(rel+'.mojo')
