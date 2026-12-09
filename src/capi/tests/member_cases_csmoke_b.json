@@ -1415,6 +1415,91 @@
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
         "refusal": {"any": true}}
+     ]},
+
+    {"name": "p3mix_default_sample",
+     "fixture": "capi/tests/smoke_p3mix.h:163-204 p3mix_default: GaussianMixture(n_components=2, random_state=7, max_iter=50) fit_predict on the shared fixture; sample(n_samples=5): components in {0, 1} grouped ascending, every x finite, the same rows twice (keyed by random_state); sample() with no keyword is served; n_samples=2.5 and n_samples=0 refused",
+     "estimator": "GaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "max_iter", "kind": "int", "value": 50}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "sample", "as": "$s1", "values": [{"key": "n_samples", "kind": "int", "integer": 5}],
+        "expect": [{"of": "y", "in_set": [0, 1], "monotone": "up"}, {"of": "x", "finite": true}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 5}],
+        "expect": [{"of": "x", "same_as": "$s1.x"}, {"of": "y", "same_as": "$s1.y"}]},
+       {"method": "sample"},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "float", "number": 2.5}],
+        "refusal": {"text": "TypeError: mojolearn GaussianMixture: n_samples must be an int"}},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 0}],
+        "refusal": {"contains": "Invalid value for 'n_samples': 0 . The sampling requires at least one sample."}}
+     ]},
+
+    {"name": "p3mix_default_sample_random_state_none",
+     "fixture": "capi/tests/smoke_p3mix.h:205-215 p3mix_default: GaussianMixture(n_components=2, random_state=None) fits; sample(n_samples=1) refused in the door's words",
+     "estimator": "GaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "None"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 1}],
+        "refusal": {"text": "mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got None; it is the key of every draw (DEVIATION 2791)"}}
+     ]},
+
+    {"name": "p3mix_default_sample_before_fit",
+     "fixture": "capi/tests/smoke_p3mix.h:216-221 p3mix_default: GaussianMixture(n_components=2, random_state=7, max_iter=50).sample(n_samples=1) before a fit refused",
+     "estimator": "GaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "max_iter", "kind": "int", "value": 50}],
+     "calls": [
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 1}],
+        "refusal": {"text": "mojolearn GaussianMixture: call fit before sample"}}
+     ]},
+
+    {"name": "p3mix_option_route_diag",
+     "fixture": "capi/tests/smoke_p3mix.h:230-274 p3mix_option_route: GaussianMixture(n_components=2, covariance_type='diag', random_state=3) on the shared fixture: predict_proba rows sum to 1 within 1e-4; weights_ two values summing to 1 within 1e-4; n_iter_ >= 1; sample refused (the default fit's); two equal fits one digest (identical libraries)",
+     "estimator": "GaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "random_state", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"rows_sum": 1, "tolerance": 1e-4}]},
+       {"attribute": "weights_", "expect": [{"shape": [2], "rows_sum": 1, "tolerance": 1e-4}]},
+       {"attribute": "n_iter_", "expect": [{"range": [1, "inf"]}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 1}],
+        "refusal": {"text": "NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with the options routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)"}},
+       {"digest": true, "as": "$a", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"}},
+       {"make": {"estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "random_state", "kind": "int", "value": 3}]}, "as": "$second"},
+       {"method": "fit", "on": "$second", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"digest": true, "on": "$second", "refusal": {"contains": "digest_ exists in identical mode only", "column": "fast"},
+        "expect": [{"of": "digest", "same_as": "$a.digest"}]}
+     ]},
+
+    {"name": "p3mix_option_route_means_init",
+     "fixture": "capi/tests/smoke_p3mix.h:347-356 p3mix_option_route: GaussianMixture(n_components=2, means_init= a 1 x 3 matrix of zeros) refused at fit",
+     "estimator": "GaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "means_init", "kind": "array", "cols": 3, "value": [[0.0, 0.0, 0.0]]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "The parameter 'means' should have the shape of (2, 3)"}}
+     ]},
+
+    {"name": "p3mix_option_route_n_init_zero",
+     "fixture": "capi/tests/smoke_p3mix.h:369-378 p3mix_option_route: GaussianMixture(n_components=2, n_init=0) constructs and its fit is refused by the x_cluster member (by containment)",
+     "estimator": "GaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_init", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"contains": "n_init and max_iter must be >= 1"}}
+     ]},
+
+    {"name": "p3mix_kde_sample",
+     "fixture": "capi/tests/smoke_p3mix.h:383-412 p3mix_kde: KernelDensity(bandwidth=0.5).sample(n_samples=3, random_state=4) refused in the class's words before and after a fit on the shared fixture",
+     "estimator": "KernelDensity",
+     "construct": [{"param": "bandwidth", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 4}],
+        "refusal": {"text": "NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new points from the fitted density); score_samples() and score() are"}},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "sample", "values": [{"key": "n_samples", "kind": "int", "integer": 3}, {"key": "random_state", "kind": "int", "integer": 4}],
+        "refusal": {"text": "NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new points from the fitted density); score_samples() and score() are"}}
      ]}
   ]
 }
