@@ -281,7 +281,7 @@ def test_layer3_no_case_data_is_generated_only_the_registry():
     if "SplitCall{\"Toy\"" in text:  # (a list-form method of X alone: cpp_split_offered)
         assert 'SplitCall{"Toy", "predict_proba",' in text
         assert "mojolearn::Toy m(mojolearn::detail::made_by_name(\"Toy\", params));" in text
-        assert "m.predict_proba_outputs(X);" in text
+        assert "m.predict_proba_outputs<double>(X);" in text
 
 
 # ---- lane adapter-names: the one name rule (names.ident("cpp", ...)) and the generator check ------------------------

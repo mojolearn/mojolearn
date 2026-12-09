@@ -2380,7 +2380,8 @@ def registry_hpp(plans, left_classes=(), left_functions=()):
                     "const mojolearn::Input &y, bool &refused) {",
                     "                  %s m(mojolearn::detail::made_by_name(%s, params));" % (cls, cstr(e["name"])),
                     "                  m.fit(X, y);",
-                    "                  std::vector<mojolearn::Matrix<double>> parts = m.%s_outputs(X);" % fn,
+                    # (as double whatever the method's default element type: the runner reads only the shapes)
+                    "                  std::vector<mojolearn::Matrix<double>> parts = m.%s_outputs<double>(X);" % fn,
                     "                  refused = false;",
                     "                  try {",
                     "                      (void)m.%s(X);" % fn,

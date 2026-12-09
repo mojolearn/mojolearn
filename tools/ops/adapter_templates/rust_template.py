@@ -2027,6 +2027,11 @@ def registry_rs(emitted):
             before.append((e["name"], partial[0]))
         if e.get("held"):
             continue  # (a type that borrows held arrays is built with them: no generic build here)
+        # (the call fits on (x, y): a type whose fit takes a required y, as every list-form case's rows x outputs y)
+        fit = next((m for m, k, _ in e["rust_methods"] if k == "fit" and m["name"] == "fit"), None)
+        fit_y = next((i for i in (fit or {}).get("inputs", []) if i["name"] == "y"), None)
+        if fit_y is None or fit_y.get("optional"):
+            continue
         for m, kind, detail in e["rust_methods"]:
             ins = {i["name"]: i for i in m["inputs"]}
             if not rust_split_offered(m, kind, detail, "X" in ins and ins["X"].get("optional")):
