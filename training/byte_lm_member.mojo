@@ -122,7 +122,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.admitted_ids import admitted_ids_i32
 from transformer.neural_block_public_impl import neural_copy_row_prefixes
-from core.xseq_marshal import neural_first_bad_id
+from sequence.xseq_marshal import neural_first_bad_id
 from core.sha256 import sha256_hex_addr
 from core.native_json_value import JsonDoc, json_parse_unique, json_escape_into
 from core.cluster_member_words import (

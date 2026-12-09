@@ -23,7 +23,7 @@ from core.entry_table import entry_ref_call, entry_ref_same
 from std.memory import bitcast
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.native_descriptor_call import native_descriptor_call
-from core.xseq_entry_table import (
+from sequence.xseq_entry_table import (
     XseqEntryKey, xseq_glue_entry, xseq_glue_ref, xseq_table_entry, XSEQ_ENTRY_GLUE, XSEQ_GLUE_ABI, XS_OP_COUNT,
     XS_THETA, XS_THETA_FORECAST, XS_CROSTON, XS_CROSTON_FORECAST, XS_ETS, XS_GARCH, XS_PROPHET_DAYS,
     XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT, XS_PROPHET_PREDICT_DAYS,

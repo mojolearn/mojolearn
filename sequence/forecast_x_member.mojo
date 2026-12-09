@@ -102,8 +102,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.host_finite_scan import host_all_finite_f32
 from core.entry_table import entry_ref_call
-from core.xseq_entry_table import XS_VAR_FIT, XS_VAR_FORECAST, XS_STL
-from core.xseq_marshal import xseq_var_blocks, xseq_column_copy_f32, xseq_column_copy_i64
+from sequence.xseq_entry_table import XS_VAR_FIT, XS_VAR_FORECAST, XS_STL
+from sequence.xseq_marshal import xseq_var_blocks, xseq_column_copy_f32, xseq_column_copy_i64
 from core.tsa_hw_run import (
     tsa_hw_fit_run, tsa_hw_forecast_run, tsa_hw_predict_run, tsa_hw_resident_prepare_run,
     tsa_hw_resident_release_run, tsa_hw_query_resident_run, tsa_hw_route_fits, tsa_hw_route_resident,

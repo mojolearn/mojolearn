@@ -97,7 +97,7 @@ from core.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
 )
 from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
-from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
+from sequence.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 # The META family ENSEMBLE (lane E0's route row, wired by lane P3-W1: E0 W-1): its plan's six NEW words come only from
 # a kind's admission (core/meta_admit.mojo `meta_admit_plan`), so a construction from raw words names no plan store
 # entry and is refused by the member in its words
@@ -161,7 +161,7 @@ from parallel.member_route_rows_parallel import parallel_route_serves, parallel_
 from training.member_route_rows_p1c import p1c_route_serves, p1c_route, p1c_route_refusal
 # wave 2 (lane wire-core2): NnSequential (63) and NnLayer (64) by kind (nn-cnn 0-11, nn-graph 12, 13, 15, 16, nn2a
 # 14 and 17-21), NnScvi (69)
-from core.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
+from sequence.member_route_rows_nn2a import nn2a_route_serves, nn2a_route, nn2a_route_refusal, nn2a_layer_kind_served
 from core.member_route_rows_nncnn import nncnn_route, nncnn_route_refusal, nncnn_kind_served
 from core.member_route_rows_nngraph import nngraph_route_serves, nngraph_route, nngraph_route_refusal
 from autograd.member_route_rows_nnscvi import nnscvi_route_serves, nnscvi_route, nnscvi_route_refusal

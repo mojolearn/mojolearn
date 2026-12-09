@@ -23,7 +23,7 @@ from core.xcnn_entry_table import (
     XC_GCN_BACKWARD_T, XC_SAGE_BACKWARD_T,
 )
 from x_cnn.xcnn_graph_impl import graph_bias_rows, graph_admit_edges
-from core.xseq_marshal import xseq_fill_f32
+from sequence.xseq_marshal import xseq_fill_f32
 from x_cnn.door_run import xcnn_run_call, xcnn_run_fixed2, XcnnF32P
 from core.host_bytes_equal import host_bytes_equal
 

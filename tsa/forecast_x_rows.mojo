@@ -55,7 +55,7 @@ from sequence.prophet_member_form import prophet_member_v2, FX_KIND_PROPHET
 # the x_sequence glue entries (Croston, GARCH, VAR, STL)
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from sequence.xseq_glue_device import x_sequence_glue_device_v1
-from core.xseq_entry_table import XS_OP_COUNT
+from sequence.xseq_entry_table import XS_OP_COUNT
 # the Holt-Winters operations entries (ExponentialSmoothing)
 from tsa.tsa_ops_host import tsa_hw_ops_host_v1
 from tsa.tsa_ops_device import tsa_hw_ops_device_v1

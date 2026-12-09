@@ -83,7 +83,7 @@ from core.arima_entry_table import ARIMA_OP_FLAGS, ARIMA_OPERATION_COUNT
 # the x_sequence glue entries (the theta models and ETS)
 from sequence.xseq_glue_host import x_sequence_glue_host_v1
 from sequence.xseq_glue_device import x_sequence_glue_device_v1
-from core.xseq_entry_table import XS_OP_COUNT
+from sequence.xseq_entry_table import XS_OP_COUNT
 
 #: The families this file routes (on either column), for the refusal's words.
 comptime FAM2G_ROUTE_FAMILIES = "Mlp (19), Sequence (20), Cnn (21), Forecast (37), ForecastSeq (43)"

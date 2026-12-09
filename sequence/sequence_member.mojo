@@ -165,7 +165,7 @@ from training.mlp_member import _entropy_seed
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.xseq_marshal import xseq_codes_f32
+from sequence.xseq_marshal import xseq_codes_f32
 from sequence.perf3_seq_resident_words import seq_resident_owner_died
 from sequence.xseq_native_common_run import xseq_stream_child_seed
 from sequence.xseq_neural_run import (
