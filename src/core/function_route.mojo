@@ -100,6 +100,7 @@ from core.function_schema_table import (
 # this route that imports the rows files and their entries; a split build stages the front's form over it)
 from core.function_route_rows import function_rows_route
 from core.process_setup import process_setup  # audit2-core-2: once per function plan build (`_plan_build`)
+from core.process_lock import ProcessLockHold  # lane dev-cpu-audit (lock-core's design): `function_run`'s one take
 
 
 def _column_refusal(layout: FunctionLayout) -> String:
@@ -235,7 +236,10 @@ def function_run(id: Int, keys: List[String], values: List[SchemaValue], array_k
     keeps none. The plan is read, never copied. `present` (0: not asked): one byte per visible output written with its
     presence for these values (lane care-spine: an in-process caller's answer to `function_sizes`' dtype -1)."""
     var plan = function_plan_at(id)
-    return function_call_body(plan[], keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+    var hold = ProcessLockHold(plan[].process_lock)  # core/process_lock.mojo: one call of a function at a time
+    var handle = function_call_body(plan[], keys, values, array_keys, arrays, dsts, values_out, n_values, present)
+    hold.give()
+    return handle
 
 
 def function_sizes(id: Int, keys: List[String], values: List[SchemaValue], array_keys: List[String],
