@@ -1,13 +1,12 @@
-diff --git a/bindings/conformal_estimator_door.mojo b/bindings/conformal_estimator_door.mojo
-index ef2a132e6f..d783ec040d 100644
---- a/bindings/conformal_estimator_door.mojo
-+++ b/bindings/conformal_estimator_door.mojo
-@@ -212,7 +212,7 @@ def scr_conformalize(args: PythonObject, context: PythonObject) raises -> Python
-     conf_run(image, req)
-     _ = y^
-     _ = yhat^
--    py_setattr(model, "conformity_scores_", conf_f64_out(scores, Python.tuple(m), context))
-+    py_setattr(model, "conformity_scores_", conf_f64_out(sorted, Python.tuple(m), context)) # SABOTAGE conformal-wrapper (lane nf-conformal): the scores are kept sorted, not as given
-     py_setattr(model, "_conformal_sorted", conf_f64_out(sorted, Python.tuple(m), context))
-     py_setattr(model, "_conformal_levels", levels.array)
-     return model
+diff --git a/core/conformal_member.mojo b/core/conformal_member.mojo
+--- a/core/conformal_member.mojo
++++ b/core/conformal_member.mojo
+@@ -843,7 +843,7 @@
+     _run(call, req)
+     _ = len(y.words)
+     _ = len(yhat.words)
+-    s[].scores = scores^
++    s[].scores = sorted.copy()  # SABOTAGE conformal-wrapper (lane nf-conformal; core/conformal_member.mojo _scr_conformalize): the scores are kept sorted, not as given
+     s[].scores_rows = m
+     s[].scores_cols = 0
+     s[].sorted = sorted^
