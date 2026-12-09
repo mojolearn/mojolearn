@@ -7196,6 +7196,12 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # CSR case array {"key", "dtype": F32 | F64, "csr": {"rows", "cols", "data", "indices", "indptr"},
                      # "index": I32 | I64}
                      "function", "make",
+                     # lane fault-arms (2026-12-09), in the existing "values": {"key", "ref": "lane"} the lane's OWN
+                     # state as an estimator value (core VERIFY_REF_LANE: a BatchSource lane's source to a make's
+                     # Program.fit / save_training / Session.load_training), and {"key", "json_dict": "$name", "field",
+                     # "remap": {member: "$name"}} a DICT from an earlier call's JSON object (core
+                     # VerifyCall.json_dict_keys: Session.optimizer_state's answer, its buffer ids remapped to tensors
+                     # of another session, to Session.load_optimizer_state)
                      # a make call's "fit": the FIT method of its class run on the lane's fixture right after the
                      # construction (core VerifyCall.make_fit: an MCMC's run over a UserModel the calls saved)
                      "fit"}
@@ -7460,7 +7466,7 @@ def _verify_calls(t, calls, n_made, where, first=False, make_classes=None, by_cl
                     problem(w, "a json_dict value is {\"key\", \"json_dict\": an earlier call's \"as\", \"field\": its "
                                "TEXT field, \"remap\": {member: an earlier call's \"as\"}}")
             elif "ref" in v and not (v["ref"] in seen or re.match(r"^make:\d+$", str(v["ref"]))
-                                     or (v["ref"] == "lane" and t.get("name") != "Session" and False)
+                                     # lane fault-arms: "lane", the lane's own state (core VERIFY_REF_LANE)
                                      or v["ref"] == "lane"):
                 problem(w, "ref %r names no earlier call's \"as\" nor a make" % (v["ref"],))
             elif "refs" in v and (set(v) != {"key", "refs"} or not isinstance(v["refs"], list) or not v["refs"]
