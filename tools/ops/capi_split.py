@@ -22,6 +22,11 @@ tools/ops/capi_units.json. The single-unit build (tools/ops/capi_build.sh withou
                                              front exports every function of capi/mojolearn_core.h, each unit
                                              exports mjunit_<unit>_v1 and no mojolearn_* symbol, nothing links Python.
                                              --slot runs each compile through tools/compile_slot.sh (the laptop)
+    capi_split.py keys --target T --mode M --json PATH
+                                             the core verify's reuse key per unit (lane verify-parts: the unit's
+                                             staged closure, the front's less the verify index, the unit's
+                                             references, the flags, the toolchain pin): read by
+                                             tools/ops/core_verify_column.sh --reuse-unchanged
 
 STAGING. The closure of the C root and of every unit's rows is staged from the checkout exactly as capi_build.sh
 stages the single library (packaging/native/stage.py `sources`: no adapter, no Python), then the split files are
@@ -607,6 +612,67 @@ def build(m, args):
     return status
 
 
+# ---------------------------------------------------------------- verify reuse keys (lane verify-parts, 2026-12-09)
+
+#: the front's modules a unit's verify verdict does not depend on: the verify's index (every unit's lane names, places
+#: and references; a unit's own references are keyed from its reference file, its lanes from its own table)
+KEY_FRONT_SKIP = ("core/verify_table.mojo",)
+#: the toolchain pin (AGENTS.md "Keep verification local": bumped at most once a release cycle)
+KEY_TOOLCHAIN = ("pixi.toml", "pixi.lock")
+
+
+def _closure_digest(tree, rel, skip=()):
+    """sha256 over the staged modules `rel` reaches (path and bytes, in path order), less `skip`."""
+    order, _missing = closure(tree, rel)
+    h = hashlib.sha256()
+    for path in sorted(p.relative_to(tree).as_posix() for p in order):
+        if path in skip:
+            continue
+        h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
+    return h.hexdigest(), len(order)
+
+
+def verify_keys(m, target, mode):
+    """THE VERIFY'S REUSE KEY PER UNIT (tools/ops/core_verify_column.sh --reuse-unchanged): sha256 of the unit's
+    source closure as the split stage compiles it (its root, or its rows when the root is not written yet), the
+    front's closure less the verify index (the front runs every lane: core/verify_run.mojo), the unit's recorded
+    references (core/verify_references/<unit>.json), the column's compile flags and the toolchain pin. Two runs with
+    equal keys ran the same source with the same compiler and flags against the same references: the operator may
+    reuse the earlier verdict (reuse stays opt-in). Staged once; each closure walk is serial by nature (an import
+    walk over a few thousand small files, seconds). Returns {unit: {"key", "modules"}}."""
+    tree = Path(tempfile.mkdtemp(prefix="capi_split_keys_"))
+    try:
+        roots = stage(m, tree)
+        for u in m["units"]:
+            if not any(n == u["unit"] for n, _ in roots):
+                probe = "capi/split/_plan_%s.mojo" % u["unit"]
+                (tree / probe).parent.mkdir(parents=True, exist_ok=True)
+                (tree / probe).write_text("".join("import %s\n" % r[:-5].replace("/", ".")
+                                                  for r in u["member_rows"] + u["function_rows"]))
+                roots.append((u["unit"], probe))
+        front_digest, _n = _closure_digest(tree, ROOT_MODULE, KEY_FRONT_SKIP)
+        common = hashlib.sha256()
+        common.update(b"front\0" + front_digest.encode())
+        common.update(b"flags\0" + " ".join(target_flags(target, mode)).encode())
+        for rel in KEY_TOOLCHAIN:
+            p = REPO / rel
+            common.update(rel.encode() + b"\0" + (hashlib.sha256(p.read_bytes()).digest() if p.is_file() else b"-"))
+        out = {}
+        for name, root in roots:
+            if name == "front":
+                continue
+            digest, modules = _closure_digest(tree, root)
+            refs = REPO / "core" / "verify_references" / (name + ".json")
+            h = hashlib.sha256()
+            h.update(common.digest())
+            h.update(b"unit\0" + name.encode() + b"\0" + digest.encode())
+            h.update(b"refs\0" + (hashlib.sha256(refs.read_bytes()).digest() if refs.is_file() else b"-"))
+            out[name] = {"key": h.hexdigest(), "modules": modules}
+        return out
+    finally:
+        shutil.rmtree(tree, ignore_errors=True)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -626,8 +692,18 @@ def main(argv=None):
     b.add_argument("--peaks", default="", help="a peaks.tsv of an earlier build: its measured peaks plan this one")
     b.add_argument("--slot", action="store_true", help="each compile through tools/compile_slot.sh (the laptop)")
     b.add_argument("--keep-stage", default="", help="stage into this directory and keep it")
+    k = sub.add_parser("keys", help="the verify's reuse key per unit (lane verify-parts; core_verify_column.sh)")
+    k.add_argument("--target", default="host")
+    k.add_argument("--mode", default="identical")
+    k.add_argument("--json", required=True, help="write {schema, target, mode, units: {unit: {key, modules}}} here")
     args = ap.parse_args(argv)
     m = load_map()
+    if args.cmd == "keys":
+        units = verify_keys(m, args.target, args.mode)
+        Path(args.json).write_text(json.dumps({"schema": "mojolearn.verify-unit-keys.v1", "target": args.target,
+                                               "mode": args.mode, "units": units}, indent=1, sort_keys=True) + "\n")
+        print("capi_split: verify keys of %d units -> %s" % (len(units), args.json))
+        return 0
     if args.cmd == "check":
         problems = check(m)
         print("capi_split: the unit map holds" if not problems else "capi_split: " + "\n  ".join([""] + problems))

@@ -556,8 +556,8 @@ def verify_select(names: List[String], prefix: String, quick: Bool, units: List[
     (Sub-lane split-verify: an estimator lane's family is the front's index word, written by the generator from the
     family of the schema estimator the lane makes; was read from the schema after building the lane.)
     `units` (lane verify-parts, 2026-12-09: `--units`): of those, the lanes whose table is one of these units'
-    (answered from the index alone: no lane is built, no unit is asked); an unknown unit is refused in words, and a
-    selection that leaves no lane is refused in words."""
+    (answered from the index alone: no lane is built, no unit is asked); an unknown unit is refused in words, and lanes
+    or a profile none of whose lanes is in those units are refused in words (units alone may hold no lane: none run)."""
     var all = _NAMES_SLOT.get_or_create_ptr()[].names.copy()
     var picked = List[Int]()
     if len(names) > 0:
@@ -591,8 +591,9 @@ def verify_select(names: List[String], prefix: String, quick: Bool, units: List[
             var t = verify_lane_table(picked[i])
             if t >= 0 and t < len(wanted) and wanted[t]:
                 kept.append(picked[i])
-        if len(kept) == 0:
+        if len(kept) == 0 and (len(names) > 0 or prefix.byte_length() > 0):
             raise Error("ValueError: " + _WORDS + "no lane of the selection is in the units asked for")
+        # (units alone: a unit whose table holds no lane today, recipe or evidence, runs no lane: nothing to judge)
         picked = kept^
     if not quick:
         return picked^

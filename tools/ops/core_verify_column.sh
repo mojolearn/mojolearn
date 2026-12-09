@@ -7,7 +7,10 @@
 #
 #   tools/ops/core_verify_column.sh [--target host|metal|sm_80|sm_89|gfx942] [--mode identical|fast]
 #                                   [--lib-dir DIR] [--slow MS] [--allow-owed]
+#                                   [--units a,b] [--unit-timeout SECONDS] [--reuse-unchanged PRIOR_OUT] [--workers N]
 #                                   [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT
+# --units a,b: verify only those units' lanes (each its own process; THE COLUMN IN PARTS below); default every unit
+# --reuse-unchanged PRIOR_OUT: a unit whose reuse key equals PRIOR_OUT's and passed there is not run again (opt-in)
 # --allow-owed: lanes with no recorded reference (exit 5, NO REFERENCE) do not fail the column: the CPU column's run
 # that the references are then recorded from
 # --poison-lib-dir DIR: THE MAMBA POISON CHECK (tools/mamba_poison_gate.sh, deleted in round 2 by f751762bc6, moved
@@ -35,8 +38,16 @@
 # Writes under OUT:
 #   core-verify.json    THE COLUMN: the core's evidence document (format mojolearn.core-verify-evidence.v1:
 #                       provenance with the column, vendor and mode, one cell per lane with its outcome, digest,
-#                       reference and wall time `ns`, the counts, the verdict, the exit code)
-#   core-verify.log     the core's printed report (one line per lane that did not match, counts, time, verdict)
+#                       reference and wall time `ns`, the counts, the verdict, the exit code), MERGED from the units'
+#                       documents by tools/ops/core_verify_merge.py (lane verify-parts; plus "units": each unit's exit,
+#                       seconds and status)
+#   core-verify.log     the core's printed report per unit (one line per lane that did not match, counts, time), then
+#                       the merged counts and verdict
+#   units/<unit>/       each unit's own run: core-verify.json, core-verify.log, rc, seconds, time.txt (peak memory),
+#                       `reused` when taken from --reuse-unchanged
+#   unit-keys.json      tools/ops/capi_split.py keys: each unit's reuse key (the next run's --reuse-unchanged reads it)
+#   unit-mem.tsv        each unit's measured peak kB and seconds (commit as tools/ops/core_verify_unit_mem.tsv: the
+#                       next runs' plan); busy_cores.txt the busy cores sampled while the units ran
 #   tamper.log          `verify --tamper-test`: the core's own check that a moved input word moves the digest
 #   catalog.log/.json   tools/ops/core_verify_catalog.py: every catalog model the adapter ships (MNIST) run by the
 #                       core's models.verify_catalog_entry against its recorded digest
@@ -53,11 +64,10 @@
 # core against those references (MATCHED, or DIFFERS: a bug to fix in code). Two columns' documents are compared cell
 # by cell by the core's own `python -m mojolearn_capi verify --compare A B`.
 #
-# Parallel plan: the core verify runs its independent lanes across the host's cores itself (core/core_verify.mojo
-# PARALLEL PLAN: worker count from the host); this script starts one process per step, serially, because the steps
-# share one library load's device and the tamper and slow steps read the column run's output. The poison step is two
-# more processes after the column run (it reads that run's lanes and digests), its lanes spread over the cores by the
-# core verify as above.
+# Parallel plan: the column's verify runs as ONE PROCESS PER UNIT side by side (THE COLUMN IN PARTS below: workers
+# from the cores and the measured memory per unit, each process's own lane pool over its share of the cores, the
+# busy cores sampled); the later steps (tamper, catalog, slow, poison) are one process each after it, because they
+# read the merged run's output. The poison step's lanes spread over the cores by the core verify itself.
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 target=host
@@ -68,8 +78,16 @@ allow_owed=0
 poison_dir=""
 poison_expect=pass
 out=""
+units_asked=""      # lane verify-parts: --units a,b (default: every unit)
+unit_timeout=3600   # --unit-timeout SECONDS: a unit still running then is stopped and reported failed
+reuse_dir=""        # --reuse-unchanged PRIOR_OUT: reuse a passed unit whose key is unchanged (opt-in)
+workers_asked=""    # --workers N: units at once (default: from the cores and the measured memory per unit)
 while [ $# -gt 0 ]; do
     case "$1" in
+        --units) units_asked=${2:?--units needs a comma list of units}; shift 2 ;;
+        --unit-timeout) unit_timeout=${2:?--unit-timeout needs seconds}; shift 2 ;;
+        --reuse-unchanged) reuse_dir=${2:?--reuse-unchanged needs the OUT directory of an earlier run}; shift 2 ;;
+        --workers) workers_asked=${2:?--workers needs a count}; shift 2 ;;
         --target) target=${2:?--target needs host, metal, sm_80, sm_89 or gfx942}; shift 2 ;;
         --mode) mode=${2:?--mode needs identical or fast}; shift 2 ;;
         --lib-dir) libdir=${2:?--lib-dir needs a directory}; shift 2 ;;
@@ -83,7 +101,9 @@ while [ $# -gt 0 ]; do
         *) out=$1; shift ;;
     esac
 done
-[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -n "$out" ] || { echo "usage: core_verify_column.sh [--target T] [--mode M] [--lib-dir DIR] [--slow MS] [--allow-owed] [--units a,b] [--unit-timeout S] [--reuse-unchanged PRIOR_OUT] [--workers N] [--poison-lib-dir DIR [--poison-expect pass|fail]] OUT" >&2; exit 2; }
+[ -z "$reuse_dir" ] || [ -d "$reuse_dir" ] || { echo "core_verify_column: --reuse-unchanged $reuse_dir is not a directory" >&2; exit 2; }
+[ -z "$reuse_dir" ] || reuse_dir=$(cd "$reuse_dir" && pwd)
 if [ "$target" = host ]; then
     name=mojolearn_core
 else
@@ -105,8 +125,118 @@ run() {  # run <step> <log> <command...>: the command's output to <log>, its exi
     echo "$step rc=$rc $log" >> "$out/SUMMARY.txt"
     return $rc
 }
-run verify core-verify.log "$PY" -m mojolearn_capi verify --json-out "$out/core-verify.json"
+# ---- THE COLUMN IN PARTS (lane verify-parts, 2026-12-09; Andrew: "untangle verify ... so we can do it in parts")
+# The core verify of this column runs ONE PROCESS PER UNIT (`verify --units <unit>`: the lanes of that unit's table,
+# core/verify_table_<unit>.mojo; the units are core/verify_table.mojo VERIFY_TABLE_UNITS, every lane in exactly one),
+# side by side, so a crash, a hang or a slow lane fails ITS unit and the others finish, and a fix in one family is
+# re-verified with `--units <its unit>` in minutes. Each unit leaves OUT/units/<unit>/ (core-verify.json, its log, rc,
+# seconds, time.txt); tools/ops/core_verify_merge.py writes the column's one core-verify.json and core-verify.log from
+# them (the core's verdict rule over the summed counts; a failed unit is CANNOT RUN, never a pass).
+# PARALLEL PLAN (AGENTS.md hard rules): units = the processes; workers P = min(units, cores, memory available / the
+# largest unit's peak) with the peaks MEASURED per unit (tools/ops/core_verify_unit_mem.tsv, "unit<TAB>peak kB<TAB>
+# seconds", written from a run's OUT/unit-mem.tsv; UNMEASURED_KB a unit until it is measured, and SUMMARY says so);
+# the units start longest first; each process's own pool (MOJOLEARN_CPU_THREADS) is 2 x cores / P, at most the cores,
+# so the tail of a long unit still fills the cores the finished ones left; busy cores of total are sampled
+# (tools/ops/box_cores_lib.sh, Linux) into SUMMARY. A unit over --unit-timeout seconds is stopped and reported.
+# --reuse-unchanged PRIOR: a unit whose key (tools/ops/capi_split.py keys: its source closure, the front's, its
+# references, the flags, the toolchain pin) equals PRIOR's and whose PRIOR run passed is reused without a run (opt-in,
+# as every reuse: AGENTS.md "Reuse of old runs is opt-in"); its directory says `reused`.
+UNMEASURED_KB=4194304
+unit_mem_tsv="$ROOT/tools/ops/core_verify_unit_mem.tsv"
+units_all=$(sed -n 's/^comptime VERIFY_TABLE_UNITS: StaticString = "\(.*\)"$/\1/p' "$ROOT/core/verify_table.mojo" \
+            | sed 's/\\n/ /g')
+[ -n "$units_all" ] || { echo "core_verify_column: core/verify_table.mojo names no units (run tools/ops/gen_verify_table.py)" >&2; exit 2; }
+if [ -n "$units_asked" ]; then
+    units_run=""
+    for u in $(echo "$units_asked" | tr ',' ' '); do
+        case " $units_all " in *" $u "*) units_run="$units_run $u" ;;
+            *) echo "core_verify_column: no unit '$u' (the units: $units_all)" >&2; exit 2 ;; esac
+    done
+else
+    units_run=$units_all
+fi
+lanes_of() { sed -n "s/^comptime VERIFY_$(echo "$1" | tr 'a-z' 'A-Z')_LANE_COUNT = \([0-9]*\)$/\1/p" "$ROOT/core/verify_table_$1.mojo" 2>/dev/null; }
+est_kb() { local kb; kb=$(awk -F"\t" -v u="$1" '$1 == u && $2 ~ /^[0-9]+$/ {print $2}' "$unit_mem_tsv" 2>/dev/null | tail -n 1)
+           [ -n "$kb" ] && echo "$kb" || echo "$UNMEASURED_KB"; }
+est_s() { awk -F'\t' -v u="$1" '$1 == u && $3 ~ /^[0-9]+$/ {print $3}' "$unit_mem_tsv" 2>/dev/null | tail -n 1; }
+# the units with lanes, longest first (measured seconds; an unmeasured unit by its lane count)
+order=$(for u in $units_run; do n=$(lanes_of "$u"); [ "${n:-0}" -gt 0 ] || continue
+            s=$(est_s "$u"); printf '%s\t%s\n' "${s:-$n}" "$u"; done | sort -t "$(printf '\t')" -k1,1nr | cut -f 2)
+units_merged=$(echo $order)
+[ -n "$units_merged" ] || { echo "core_verify_column: the units asked for hold no lane ($units_run)" >&2; exit 2; }
+if [ -f "$ROOT/tools/ops/box_cores_lib.sh" ] && [ -r /proc/meminfo ]; then
+    # shellcheck source=box_cores_lib.sh
+    . "$ROOT/tools/ops/box_cores_lib.sh"
+    cores=$(alloc_cores); mem_kb=$(alloc_mem_kb 2>/dev/null)
+else
+    cores=$(sysctl -n hw.ncpu 2>/dev/null || nproc 2>/dev/null || echo 1)
+    mem_kb=$(( $(sysctl -n hw.memsize 2>/dev/null || echo 4294967296) / 1024 / 2 ))  # macOS: half the memory
+fi
+[[ "${mem_kb:-}" =~ ^[0-9]+$ ]] || mem_kb=$UNMEASURED_KB
+n_units=$(echo "$units_merged" | wc -w | tr -d ' ')
+max_kb=0; unmeasured=""
+for u in $units_merged; do k=$(est_kb "$u"); [ "$k" -gt "$max_kb" ] && max_kb=$k
+    awk -F'\t' -v u="$u" '$1 == u && $2 ~ /^[0-9]+$/ {f=1} END {exit !f}' "$unit_mem_tsv" 2>/dev/null || unmeasured="$unmeasured $u"; done
+workers=$n_units
+[ "$workers" -le "$cores" ] || workers=$cores
+by_mem=$(( mem_kb / (max_kb > 0 ? max_kb : 1) )); [ "$by_mem" -ge 1 ] || by_mem=1
+[ "$workers" -le "$by_mem" ] || workers=$by_mem
+[ -z "$workers_asked" ] || workers=$workers_asked
+threads=$(( (2 * cores + workers - 1) / workers )); [ "$threads" -le "$cores" ] || threads=$cores; [ "$threads" -ge 1 ] || threads=1
+echo "parts plan: $n_units units with lanes, $workers at once ($cores cores, $(( mem_kb / 1048576 )) GiB available, largest unit $(( max_kb / 1048576 )) GiB${unmeasured:+, UNMEASURED:$unmeasured}), $threads threads each" >> "$out/SUMMARY.txt"
+TIMEOUT=""; command -v timeout > /dev/null 2>&1 && TIMEOUT="timeout -k 30 $unit_timeout"
+TIMEWRAP=""; /usr/bin/time -v true > /dev/null 2>&1 && TIMEWRAP=gnu
+# the reuse keys of this tree (always written, so the next run can reuse; a failure only turns reuse off)
+keys_ok=0
+if "$PY" "$ROOT/tools/ops/capi_split.py" keys --target "$target" --mode "$mode" --json "$out/unit-keys.json" \
+        > "$out/unit-keys.log" 2>&1; then keys_ok=1; fi
+key_of() { "$PY" -c 'import json,sys; print(((json.load(open(sys.argv[1])).get("units") or {}).get(sys.argv[2]) or {}).get("key",""))' "$1" "$2" 2>/dev/null; }
+mkdir -p "$out/units"
+run_unit() {  # run_unit <unit>: in the background, its directory under OUT/units
+    local u=$1 d="$out/units/$1"
+    rm -rf "$d"; mkdir -p "$d"
+    if [ -n "$reuse_dir" ] && [ "$keys_ok" = 1 ] && [ -s "$reuse_dir/unit-keys.json" ]; then
+        local now prior prc
+        now=$(key_of "$out/unit-keys.json" "$u"); prior=$(key_of "$reuse_dir/unit-keys.json" "$u")
+        prc=$(cat "$reuse_dir/units/$u/rc" 2>/dev/null)
+        if [ -n "$now" ] && [ "$now" = "$prior" ] && [ -s "$reuse_dir/units/$u/core-verify.json" ] \
+                && { [ "$prc" = 0 ] || { [ "$prc" = 5 ] && [ "$allow_owed" = 1 ]; }; }; then
+            cp -p "$reuse_dir/units/$u/core-verify.json" "$reuse_dir/units/$u/core-verify.log" "$d/" 2>/dev/null
+            echo "$prc" > "$d/rc"; echo 0 > "$d/seconds"; echo "$reuse_dir key $now" > "$d/reused"
+            return
+        fi
+    fi
+    (
+        start=$(date +%s)
+        wrap=(); [ "$TIMEWRAP" = gnu ] && wrap=(/usr/bin/time -v -o "$d/time.txt")
+        # shellcheck disable=SC2086
+        ( cd "$out" && env PYTHONPATH="$ROOT/python_capi" MOJOLEARN_LIB_DIR="$libdir" MOJOLEARN_LIB_NAME="$name" \
+              MOJOLEARN_CPU_THREADS="$threads" $TIMEOUT ${wrap[@]+"${wrap[@]}"} "$PY" -m mojolearn_capi verify \
+              --units "$u" --json-out "$d/core-verify.json" ) > "$d/core-verify.log" 2>&1 < /dev/null
+        echo $? > "$d/rc"
+        echo $(( $(date +%s) - start )) > "$d/seconds"
+    ) &
+}
+busy_file="$out/busy_cores.txt"; sampler=""
+if declare -F busy_sampler > /dev/null; then sampler=$(busy_sampler "$busy_file" 15); fi
+for u in $units_merged; do
+    while [ "$(jobs -rp | wc -l | tr -d ' ')" -ge "$workers" ]; do sleep 1; done
+    run_unit "$u"
+done
+wait
+[ -z "$sampler" ] || kill "$sampler" 2>/dev/null
+# each unit's measured peak and seconds, for the next run's plan (commit it as tools/ops/core_verify_unit_mem.tsv)
+for u in $units_merged; do
+    [ -f "$out/units/$u/reused" ] && continue
+    kb=$(awk -F': *' '/Maximum resident set size/ {print $2}' "$out/units/$u/time.txt" 2>/dev/null)
+    printf '%s\t%s\t%s\n' "$u" "${kb:--}" "$(cat "$out/units/$u/seconds" 2>/dev/null || echo -)"
+done > "$out/unit-mem.tsv"
+"$PY" "$ROOT/tools/ops/core_verify_merge.py" "$out" $units_merged > "$out/merge.log" 2>&1
 verify_rc=$?
+for u in $units_merged; do
+    echo "unit $u rc=$(cat "$out/units/$u/rc" 2>/dev/null || echo none) seconds=$(cat "$out/units/$u/seconds" 2>/dev/null || echo -)$([ -f "$out/units/$u/reused" ] && echo ' reused')" >> "$out/SUMMARY.txt"
+done
+echo "verify rc=$verify_rc core-verify.log (merged from $n_units units; busy cores $( [ -s "$busy_file" ] && busy_of "$busy_file" || echo 'not sampled') of $cores)" >> "$out/SUMMARY.txt"
 run tamper tamper.log "$PY" -m mojolearn_capi verify --tamper-test
 tamper_rc=$?
 # round 2: the shipped catalog models (mojolearn_capi/models/*.onnx, MNIST) run by the core's verify_catalog_entry
