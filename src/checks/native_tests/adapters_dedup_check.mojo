@@ -125,6 +125,35 @@ def test_digest_tree_writes_the_structure_text() raises:
     require(text == want, "the TREE's structure text is " + text + ", not " + want)
 
 
+def test_digest_tree_text_with_nul() raises:
+    # thin-core audit: ['a\x00b'] (a TREE text is NUL-ended, so the adapter sends its hex with word 2 = 1): the old
+    # encoders' text "l1;s610062;", and a plain text beside it hex-encoded by the core
+    var t = _Tree()
+    t.node(TREE_LIST, 2, 0, 0.0, String(""))
+    t.node(SCHEMA_VALUE_TEXT, 0, 1, 0.0, String("610062"))
+    t.node(SCHEMA_VALUE_TEXT, 0, 0, 0.0, String("ab"))
+    var text = tree_digest_structure(t.value())
+    var want = String("l2;s610062;s6162;")
+    require(text == want, "the TREE's structure text is " + text + ", not " + want)
+
+
+def test_function_tree_is_not_folds_shaped_data() raises:
+    # thin-core audit: a TREE shaped as folds ([[[0], [1]]]) is data for digest: the structure writer takes it node for
+    # node, while the folds reader would take it as one fold (the C entry keeps a function's "tree_structure" TREE away
+    # from the folds reader: capi `_function_keeps_tree`; the C smoke's digest part calls it through the library)
+    var t = _Tree()
+    t.node(TREE_LIST, 1, 0, 0.0, String(""))
+    t.node(TREE_LIST, 2, 0, 0.0, String(""))
+    t.node(TREE_LIST, 1, 0, 0.0, String(""))
+    t.node(SCHEMA_VALUE_INT, 0, 0, 0.0, String(""))
+    t.node(TREE_LIST, 1, 0, 0.0, String(""))
+    t.node(SCHEMA_VALUE_INT, 0, 1, 1.0, String(""))
+    var text = tree_digest_structure(t.value())
+    var want = String("l1;l2;l1;i0;l1;i1;")
+    require(text == want, "the folds-shaped TREE's structure text is " + text + ", not " + want)
+    require(len(tree_fold_words(t.value(), False)) == 5, "the same TREE given to a cv param is not read as one fold")
+
+
 def test_folds_as_a_tree() raises:
     # [([0, 1], [2]), ([2], [0, 1])]
     var t = _Tree()

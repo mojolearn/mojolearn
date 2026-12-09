@@ -9,6 +9,10 @@
  * "predict_proba.1" (n x 3), mojolearn_result_form answers FIELDS, 2 public fields, nested; mojolearn_result_count /
  * _name list the two parts and never "@nesting"; a dst call of the same fit is refused in the core's words. The same
  * class fitted on ONE output answers MOJOLEARN_CALL_FORM_DST, and its RESULT call the one field (VALUE form).
+ *
+ * DIGEST AS ONE TREE (thin-core audit): digest() of a value given as ONE TREE answers the same text as the same value
+ * given as the old encoders' structure text: a folds-shaped list (kept a TREE for digest, never read as explicit
+ * folds) and a text holding NUL (sent as its hex, word 2 = 1) beside a bool and a float.
  */
 #ifndef MOJOLEARN_SMOKE_ADAPTERS_THIN_H
 #define MOJOLEARN_SMOKE_ADAPTERS_THIN_H
@@ -41,7 +45,59 @@ static int64_t at_proba_result(int64_t family, int64_t state, const float *x, in
                                        0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, result);
 }
 
+/* thin-core audit: digest() of one value given as the old encoders' structure TEXT and as ONE TREE (the form every
+ * adapter sends now) answers the same JSON text: the core's writer is the old grammar. `n` nodes: words (2n), doubles
+ * (n), texts (n NUL-ended back to back). 0 when the call answered (the text in out). */
+static int64_t at_digest(const char *structure, int64_t n, const int64_t *words, const double *doubles,
+                         const char *texts_buf, char *out, int64_t cap) {
+    int64_t id = -1, result = 0;
+    OK(mojolearn_function_find("digest", &id));
+    const char *keys[1] = {"structure"};
+    int64_t kinds[1] = {structure ? MOJOLEARN_VALUE_TEXT : MOJOLEARN_VALUE_TREE};
+    double numbers[1] = {0.0};
+    int64_t integers[1] = {structure ? 0 : n};
+    const char *texts[1] = {structure ? structure : texts_buf};
+    const double *tuples[1] = {doubles};
+    const int64_t *handles[1] = {words};
+    memset(out, 0, (size_t)cap);
+    int64_t rc = mojolearn_function_call(id, 1, keys, kinds, numbers, integers, texts, structure ? NULL : tuples,
+                                         structure ? NULL : handles, 0, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL,
+                                         NULL, NULL, NULL, 0, &result);
+    if (rc == 0) rc = misc_b_result_text(result, out, cap);
+    return rc;
+}
+
+static void at_digest_same(const char *what, const char *structure, int64_t n, const int64_t *words,
+                           const double *doubles, const char *texts_buf) {
+    char by_text[256], by_tree[256];
+    int64_t rt = at_digest(structure, 0, NULL, NULL, NULL, by_text, (int64_t)sizeof by_text);
+    CHECK(rt == 0, "digest of %s as its structure text refused: %s", what, last_error());
+    int64_t rr = at_digest(NULL, n, words, doubles, texts_buf, by_tree, (int64_t)sizeof by_tree);
+    CHECK(rr == 0, "digest of %s as a TREE refused: %s", what, last_error());
+    if (rt == 0 && rr == 0)
+        CHECK(strcmp(by_text, by_tree) == 0, "digest of %s: the TREE answers %s, the structure text %s", what, by_tree,
+              by_text);
+}
+
+static void smoke_adapters_thin_digest(void) {
+    /* [[[0], [1]]]: folds-shaped data, kept a TREE for digest (never read as explicit folds) */
+    const int64_t fold_words[12] = {MOJOLEARN_TREE_LIST | (1 << 8), 0, MOJOLEARN_TREE_LIST | (2 << 8), 0,
+                                    MOJOLEARN_TREE_LIST | (1 << 8), 0, MOJOLEARN_VALUE_INT, 0,
+                                    MOJOLEARN_TREE_LIST | (1 << 8), 0, MOJOLEARN_VALUE_INT, 1};
+    const double fold_doubles[6] = {0, 0, 0, 0, 0, 1};
+    static const char six_empty[6] = {0, 0, 0, 0, 0, 0};
+    at_digest_same("[[[0], [1]]]", "l1;l2;l1;i0;l1;i1;", 6, fold_words, fold_doubles, six_empty);
+    /* ['a\0b', True, 0.5]: a text holding NUL (its hex, word 2 = 1), a bool, a float */
+    const int64_t mixed_words[8] = {MOJOLEARN_TREE_LIST | (3 << 8), 0, MOJOLEARN_VALUE_TEXT, 1, MOJOLEARN_VALUE_BOOL, 0,
+                                    MOJOLEARN_VALUE_FLOAT, 0};
+    const double mixed_doubles[4] = {0, 0, 1, 0.5};
+    static const char mixed_texts[] = "\0" "610062\0" "\0" "";
+    at_digest_same("['a\\0b', True, 0.5]", "l3;s610062;Tf3fe0000000000000", 4, mixed_words, mixed_doubles,
+                   mixed_texts);
+}
+
 static void smoke_adapters_thin(void) {
+    smoke_adapters_thin_digest();
     const float x[AT_N * AT_D] = {0.0f, 0.0f, 0.1f, 0.0f, 0.0f, 0.1f, 5.0f, 5.0f, 5.1f, 5.0f, 5.0f, 5.1f};
     /* two outputs: output 0 two classes, output 1 three classes (row-major n x 2) */
     const double y2[AT_N * 2] = {0, 0, 0, 1, 0, 2, 1, 0, 1, 1, 1, 2};
