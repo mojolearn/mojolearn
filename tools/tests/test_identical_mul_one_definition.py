@@ -26,7 +26,8 @@ def definitions(repo=ROOT):
         except FileNotFoundError:
             continue
         for m in PAT.finditer(text):
-            found.setdefault(m.group(1), []).append(rel)
+            # named import-root-relative under src/ (the Mojo import root, 2026-12-09)
+            found.setdefault(m.group(1), []).append(rel[len("src/"):] if rel.startswith("src/") else rel)
     return found
 
 
