@@ -447,7 +447,7 @@ _PI, _PD, _PS = POINTER(c_int64), POINTER(c_double), POINTER(c_char_p)
 
 # lane thin6-core (item 5): the table is GENERATED from src/capi/mojolearn_core.h (_generated_constants.C_SIGNATURES,
 # tools/ops/adapter_templates/python_template.py `c_signatures`): one kind word per argument by the convention above.
-# The hand-written table (below, deleted) and its checker tools/ops/check_python_signatures.py are gone.
+# The hand-written table and its checker tools/ops/check_python_signatures.py are deleted.
 _KINDS = {"I": c_int64, "D": c_double, "S": c_char_p, "PS": _PS, "PI": _PI, "PD": _PD, "V": c_void_p}
 _SIGNATURES = {name: tuple(_KINDS[k] for k in kinds) for name, kinds in _K.C_SIGNATURES.items()}
 
