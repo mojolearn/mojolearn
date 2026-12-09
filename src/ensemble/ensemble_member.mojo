@@ -7557,6 +7557,20 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
             raise Error("member ABI: a CalibratedClassifierCV member import needs one pair per member")
         if _bag_kind(kind) and len(slot[].unit_cols) != len(slot[].states):
             raise Error("member ABI: a Bagging member import needs one draw per member")
+        if _bag_kind(kind) and slot[].features > 0:
+            # audit deleted-doors-audit (table re-read G1 row 7): each imported feature subset's columns within the
+            # fitted features, in the deleted door's words (old bindings/member_ensemble_boundary_door.mojo:2608-2612);
+            # no successor checked them, so a loaded / C-given state with a column out of range was gathered from
+            # outside X. Once per restore over the subsets' words (never on a fit or a query)
+            var n_features = slot[].features
+            for u in range(len(slot[].unit_cols)):  # driver-loop: over the member estimators (once per restore)
+                for j in range(len(slot[].unit_cols[u])):  # small-loop(a member's feature subset)
+                    var column = Int(slot[].unit_cols[u][j])
+                    if column < -n_features or column >= n_features:
+                        raise Error("IndexError: index " + String(column) + " is out of bounds for axis 1 with size "
+                                    + String(n_features))
+                    if column < 0:
+                        raise Error("ValueError: mojolearn: a Bagging member's feature subset holds a negative column")
         if kind == META_OVR and len(slot[].states) != (1 if call[].classes == 2 else call[].classes):
             raise Error("member ABI: a OneVsRestClassifier member import needs one member per class (one for two)")
         # AdaBoost's predicts read one weight per member (the door's `IndexError` otherwise).

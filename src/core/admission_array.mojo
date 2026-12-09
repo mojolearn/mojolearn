@@ -167,6 +167,10 @@ def admission_rank_text(arg: String, got: Int, ndims: Int) -> String:
     if (ndims & ADMIT_RANK_2) != 0 and got == 1:
         return ("ValueError: Expected a 2D array for " + arg + ", got a 1D array instead: reshape it with "
                 + "array.reshape(-1, 1) for one feature, or array.reshape(1, -1) for one sample")
+    if got == 0 and arg == "y":
+        # audit deleted-doors-audit (table re-read G1 row 11): scikit-learn's `_num_samples` words and class for a 0-d
+        # target, as the deleted door raised them (old bindings/msel_member_units_door.mojo:873-874). Refusal path only
+        return "TypeError: Singleton array cannot be considered a valid collection."
     var listed = String("")
     for n in range(9):  # small-loop(the nine ranks, once per refusal)
         if (ndims & (1 << n)) != 0:
