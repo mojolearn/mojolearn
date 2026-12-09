@@ -2451,8 +2451,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     if ((why = ml_inputs_sparse(&x, &y, &w, s.inputs)) != NULL) goto done;
     ml_enter(e);
     entered = 1;
-    /* (lane adapters-thin, row 22: a rank-3 X is its one rank-3 strided descriptor; the core reads the steps from it,
-       no MOJOLEARN_X_STEPS word) */
+    /* (lane adapters-thin, row 22: a rank-3 X is its one rank-3 strided descriptor to the fit and the call; the SIZING
+       ask has no X, so it alone takes MOJOLEARN_X_STEPS of X's second extent, a shape read) */
+    int64_t steps = (x.given && !x.a.sparse && !x.a.table && x.a.rank == 3) ? x.a.ext[1] : 0;
     int64_t targets = y.given ? (y.a.rank == 2 ? y.a.ext[1] : 1) : 0;
     int64_t ydt = y.given ? (y.a.dtype | (y.a.rank == 2 ? MOJOLEARN_LAYOUT_Y_MATRIX : 0)) : -1;
     int64_t rc;
@@ -2466,7 +2467,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             if (several) {
                 to_result = 1;
             } else {
-                rc = ml_member_output_form(e->family, e->state, s.fit_output, MOJOLEARN_SIZE_FIT_OUTPUT, x.rows,
+                rc = ml_member_output_form(e->family, e->state, s.fit_output,
+                                           MOJOLEARN_SIZE_FIT_OUTPUT | MOJOLEARN_X_STEPS(steps), x.rows,
                                            x.cols, targets, ydt, form);
                 if (rc != 0) {
                     why = ml_core_text("mojolearn_member_output_form", rc);
@@ -2535,7 +2537,8 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
     int to_result = s.op == MOJOLEARN_OP_NAMES || s.output == MOJOLEARN_OUTPUT_RESULT || s.n_outputs > 1 || !x.given;
     int64_t form[8] = {0};
     if (!scalar && !to_result) {
-        rc = ml_member_output_form(e->family, e->state, s.op, flags & ~MOJOLEARN_CALL_NOTICES, x.rows, x.cols, targets,
+        rc = ml_member_output_form(e->family, e->state, s.op,
+                                   (flags & ~MOJOLEARN_CALL_NOTICES) | MOJOLEARN_X_STEPS(steps), x.rows, x.cols, targets,
                                    ydt, form);
         if (rc != 0) {
             why = ml_core_text("mojolearn_member_output_form", rc);

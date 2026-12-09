@@ -12,7 +12,8 @@ Writes, from capi/mojolearn_api.json and capi/tests/conformance.json (this templ
     lean/Mojolearn/Generated/Functions/PartNN.lean   the public functions, in their modules' namespaces
     lean/Mojolearn/Generated/Constructors.lean       the named constructors (C56), in their classes' namespaces
     lean/Mojolearn/Generated/Verify.lean             `verify` and `verifyCoverage` (the core verify's tables)
-    lean/Tests/ConformanceGenerated.lean             the conformance cases as Lean data (lean/Tests/Main.lean replays)
+    (lane adapters-thin Layer 3: no generated conformance file; lean/Tests/Main.lean reads
+    src/capi/tests/conformance.cases, the one case file of every language)
 
 The runtime is hand-written and generic: lean/Mojolearn/Runtime.lean and lean/c/mojolearn_lean.c. Nothing here knows a
 default, a check or a storage place: a parameter left `.unset` is not sent (the core's default); every refusal is the
@@ -1473,189 +1474,10 @@ def verify_text(plans):
     return "\n".join(out)
 
 
-# ---- the conformance cases (lean/Tests/ConformanceGenerated.lean)
-
-
-WHOLE_SKIPS = ("c_pending", "unrouted", "spec", "nested", "own_smoke")
-
-
-def case_value(kind, value):
-    """A conformance value as a `Value` literal (plan.stated_value reads it as its kind first)."""
-    v, why = plan.stated_value(kind, value)
-    if why:
-        raise Refused(why)
-    if kind in ("None", "none"):
-        return "Value.none"
-    if kind == "int":
-        return "Value.int %s" % lean_int(int(v))
-    if kind == "float":
-        return "Value.float %s" % lean_float(v)
-    if kind == "bool":
-        return "Value.bool %s" % ("true" if v else "false")
-    if kind == "str":
-        return "Value.text %s" % lean_string(v)
-    if kind == "numbers":
-        return "Value.numbers ⟨#[%s]⟩" % ", ".join(lean_float(x) for x in v)
-    if kind == "texts":
-        return "Value.texts #[%s]" % ", ".join(lean_string(x) for x in v)
-    if kind == "integers":
-        return "Value.integers #[%s]" % ", ".join(lean_int(int(x)) for x in v)
-    if v and isinstance(v[0], list):
-        rows, width = len(v), len(v[0])
-        if not all(isinstance(r, list) and len(r) == width and all(_number(x) for x in r) for r in v):
-            raise Refused("an array value that is no matrix of numbers")
-        return "Value.array (NDArray.ofFloatArray ⟨#[%s]⟩ #[%d, %d])" % (
-            ", ".join(lean_float(x) for r in v for x in r), rows, width)
-    if not all(_number(x) for x in v):
-        raise Refused("an array value that is no vector of numbers")
-    return "Value.array (NDArray.vector #[%s])" % ", ".join(lean_float(x) for x in v)
-
-
-def kwargs_literal(entries):
-    return "#[%s]" % ", ".join("(%s, %s)" % (lean_string(c["param"]), case_value(c["kind"], c.get("value")))
-                               for c in entries)
-
-
-#: THE TEST STRUCTURES' FIELDS (lane adapter-names): (core name, Lean type) in order; each field's Lean name is the
-#: name rule's (`case_field`: lowerCamelCase, «» for a keyword), never fixed text, so a field cannot be a keyword
-#: written bare (SplitCase's attribute, a keyword, is the field counts_attribute: lean/Tests/Main.lean reads
-#: `countsAttribute`)
-CASE_STRUCTS = {
-    "Fixture": [("rows", "Nat"), ("cols", "Nat"), ("x", "Array Float"), ("y", "Array Float"),
-                ("y_codes", "Array Int64")],
-    "Case": [("estimator", "String"), ("fixture", "String"), ("construct", "Kwargs"), ("fit_keywords", "Kwargs"),
-             ("refusal", "Option (String × Value × String × String)"), ("unknown_keyword", "String"),
-             ("labels", "Bool"), ("digest", "Bool"), ("fit_form", "String"), ("before_fit", "Bool"),
-             ("gpu_only", "Bool")],
-    "SplitCase": [("estimator", "String"), ("method", "String"), ("rows", "Nat"), ("cols", "Nat"), ("outputs", "Nat"),
-                  ("counts", "Array Nat"), ("counts_attribute", "String"),
-                  # lane fault-arms (2026-12-09): a META's nested base (its param and class, "" none) and whether a
-                  # one-output fit is compared (split_cases "nested" / "whole")
-                  ("nested_param", "String"), ("nested", "String"), ("whole", "Bool"), ("x", "Array Float"),
-                  ("y", "Array Float")],
-}
-
-
-def case_field(core):
-    """A test structure's field name (the name rule, names.ident kind "case_field")."""
-    return ident(camel(core), "case_field")
-
-
-#: every test structure field's Lean name by its core name (one name per core name in every structure)
-CASE_FIELD = {core: case_field(core) for fields in CASE_STRUCTS.values() for core, _ in fields}
-
-
-def case_fields(struct):
-    """The structure's field lines."""
-    return ["  %s : %s" % (CASE_FIELD[core], typ) for core, typ in CASE_STRUCTS[struct]]
-
-
-def case_record(struct, values, breaks=()):
-    """`{ field := value, ... }` of `struct`, values in field order, a line break before each index of `breaks`."""
-    items = ["%s := %s" % (CASE_FIELD[core], v) for (core, _), v in zip(CASE_STRUCTS[struct], values)]
-    text = "  { "
-    for k, item in enumerate(items):
-        if k:
-            text += ",\n    " if k in breaks else ", "
-        text += item
-    return text + " }"
-
-
-def conformance_text(conformance, plans):
-    plans = _plans_of(plans)
-    estimators, _ = lean_offered(plans)
-    served = {e["name"] for e in estimators if not e.get("named_ctor")}
-    reasons = {e["name"]: lean_estimator_reason(e) for e in plans["estimators"]}
-    for e in estimators:
-        if e.get("named_ctor"):
-            reasons[e["name"]] = "a named constructor (a static constructor of %s): no case of its own" % e["named_ctor"][0]
-    fixtures = conformance.get("fixtures") or {"shared": conformance.get("fixture") or {}}
-    out = ["-- SPDX-License-Identifier: Apache-2.0",
-           "-- GENERATED by tools/ops/gen_adapters.py --lang lean from capi/tests/conformance.json; do not edit.",
-           "-- The language-neutral conformance cases as Lean data; lean/Tests/Main.lean replays them.",
-           "import Mojolearn", "", "namespace Mojolearn.Tests", "",
-           "/-- A case's fixture: rows x cols of X (row-major), y, and y as class codes. -/",
-           "structure Fixture where"] + case_fields("Fixture") + [
-           "  deriving Inhabited", "",
-           "/-- One estimator's case (capi/tests/conformance.json). -/",
-           "structure Case where"] + case_fields("Case") + [
-           "  deriving Inhabited", "",
-           "def conformanceSchemaHash : UInt64 := %d" % (int(conformance.get("schema_hash", 0)) % 2 ** 64), ""]
-    F = CASE_FIELD
-    fx_lines = []
-    for k, fx in fixtures.items():
-        try:
-            fx_lines.append("  (%%s, { %s := %%d, %s := %%d, %s := #[%%s], %s := #[%%s], %s := #[%%s] })" % (
-                F["rows"], F["cols"], F["x"], F["y"], F["y_codes"]) % (
-                lean_string(k), int(fx.get("rows", 0)), int(fx.get("cols", 0)),
-                ", ".join(lean_float(v) for v in fx.get("x") or [] if _number(v)),
-                ", ".join(lean_float(v) for v in fx.get("y") or [] if _number(v)),
-                ", ".join(lean_int(int(v)) for v in fx.get("y_codes") or [] if _number(v))))
-        except (Refused, TypeError, ValueError):
-            continue
-    out += ["def fixtures : Array (String × Fixture) := #[", ",\n".join(fx_lines), "]", ""]
-    skipped, cases = [], []
-    for e in conformance.get("estimators", []):
-        name = e.get("name", "")
-        if e.get("skip") in WHOLE_SKIPS:
-            skipped.append((name, e["skip"]))
-            continue
-        if name not in served:
-            skipped.append((name, reasons.get(name) or "not offered in Lean (Generated.lean lists why)"))
-            continue
-        try:
-            construct = kwargs_literal(e.get("construct") or [])
-            keywords = kwargs_literal(e.get("fit_keywords") or [])
-            r = e.get("refusal")
-            refusal = "Option.none"
-            if r:
-                try:
-                    refusal = "Option.some (%s, %s, %s, %s)" % (
-                        lean_string(r["param"]), case_value(r["kind"], r.get("value")), lean_string(r.get("stage", "")),
-                        lean_string(r.get("text", "")))
-                except (Refused, KeyError, TypeError, ValueError):
-                    refusal = "Option.none"
-            fit_form = e.get("fit_form", "xy")
-            cases.append(case_record("Case", [
-                lean_string(name), lean_string(e.get("fixture", "shared")), construct, keywords, refusal,
-                lean_string(e.get("unknown_keyword", "")), "true" if e.get("labels") else "false",
-                "true" if e.get("digest") else "false",
-                lean_string(fit_form if isinstance(fit_form, str) else str(fit_form)),
-                "true" if e.get("before_fit") else "false", "true" if e.get("gpu_only") else "false"], (5, 10)))
-        except (Refused, KeyError, TypeError, ValueError) as why:
-            skipped.append((name, "LEFT: a construct value or fit keyword Lean cannot pass: %s" % why))
-    out += ["/-- Estimator => why it has no case here. -/",
-            "def skipped : Array (String × String) := #[",
-            ",\n".join("  (%s, %s)" % (lean_string(n), lean_string(" ".join(str(w).split()))) for n, w in skipped), "]",
-            "", "/-- Every estimator the generator wrote: each has a case or a reason (the replay cannot pass by doing "
-            "nothing). -/",
-            "def offered : Array String := #[%s]" % ", ".join(lean_string(n) for n in sorted(served)), "",
-            "def cases : Array Case := #[", ",\n".join(cases), "]", ""]
-    # lane adapter-split-key: capi/tests/conformance.json "split_outputs" (split_by_attribute), replayed by
-    # lean/Tests/Main.lean through the dynamic call (`Estimator.call`), whose answer the generated method cuts the same
-    # way (Runtime.split by the case's attribute): x and y row-major as stated
-    splits = []
-    for s in conformance.get("split_outputs") or []:
-        if s["estimator"] not in served:
-            continue
-        nested = s.get("nested")
-        if nested is not None and nested["estimator"] not in served:
-            continue
-        splits.append(case_record("SplitCase", [
-            lean_string(s["estimator"]), lean_string(s["method"]), "%d" % s["rows"], "%d" % s["cols"],
-            "%d" % s["outputs"], "#[%s]" % ", ".join(str(int(k)) for k in s["counts"]), lean_string(s["attribute"]),
-            lean_string(nested["param"] if nested is not None else ""),
-            lean_string(nested["estimator"] if nested is not None else ""),
-            "true" if s.get("whole", True) else "false",
-            "#[%s]" % ", ".join(lean_float(v) for v in s["x"]), "#[%s]" % ", ".join(lean_float(v) for v in s["y"])],
-            (6, 7, 10, 11)))
-    out += ["/-- A split method's case: the per-output cut (split_by_attribute) of `method` after a fit on `outputs` label",
-            "columns; `%s` the attribute whose values cut it (Runtime.split, as the generated method). -/"
-            % CASE_FIELD["counts_attribute"],
-            "structure SplitCase where"] + case_fields("SplitCase") + [
-            "  deriving Inhabited", "",
-            "def splitCases : Array SplitCase := #[", ",\n".join(splits), "]", "", "end Mojolearn.Tests", ""]
-    return "\n".join(out)
+# (Deleted, lane adapters-thin Layer 3: the conformance emitters, WHOLE_SKIPS, case_value, kwargs_literal,
+# CASE_STRUCTS, case_field, CASE_FIELD, case_fields, case_record and conformance_text, which wrote
+# lean/Tests/ConformanceGenerated.lean. lean/Tests/Main.lean reads THE ONE CASE FILE, src/capi/tests/conformance.cases
+# (tools/ops/conformance_cases.py), with its own skip table.)
 
 
 # ---- render
@@ -1742,9 +1564,7 @@ def identifiers(plans):
         for struct, cols in (("VerifyRow", verify["report"] or []), ("CoverageRow", verify["coverage"] or [])):
             for core, _ in cols:
                 yield "structure:Mojolearn.%s" % struct, "field", core, ident(camel(core), "field")
-    for struct, fields in CASE_STRUCTS.items():
-        for core, _ in fields:
-            yield "structure:Mojolearn.Tests.%s" % struct, "case_field", core, CASE_FIELD[core]
+    # (lane adapters-thin Layer 3: the test structures are lean/Tests/Main.lean's own, no generated case fields)
 
 
 def render(manifest, conformance, function_conformance=None):
@@ -1773,5 +1593,6 @@ def render(manifest, conformance, function_conformance=None):
     agg += ["import Mojolearn.Generated.%s" % m for m in list(eparts) + list(fparts)]
     agg += ["import Mojolearn.Generated.Constructors", "import Mojolearn.Generated.Verify", ""]
     files[PKG + "/Mojolearn/Generated.lean"] = "\n".join(agg)
-    files[PKG + "/Tests/ConformanceGenerated.lean"] = conformance_text(conformance, plans)
+    # (lane adapters-thin Layer 3: no Tests/ConformanceGenerated.lean: lean/Tests/Main.lean reads
+    # src/capi/tests/conformance.cases)
     return files

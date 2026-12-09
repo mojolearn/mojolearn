@@ -393,9 +393,8 @@ def test_render_never_raises_and_aggregates():
     agg = files["lean/Mojolearn/Generated.lean"]
     assert "import Mojolearn.Generated.Estimators.Part00" in agg and "import Mojolearn.Generated.Verify" in agg
     assert "lean/Mojolearn/Generated/Estimators/Part00.lean" in files
-    cases = files["lean/Tests/ConformanceGenerated.lean"]
-    assert '("alpha", Value.float (0.0 / 0.0))' in cases and 'Option.some ("alpha", Value.float (-1.0)' in cases
-    assert '("Gone", "c_pending")' in cases and 'def offered : Array String := #["Toy"]' in cases
+    # (lane adapters-thin Layer 3: the cases are read by lean/Tests/Main.lean from src/capi/tests/conformance.cases)
+    assert "lean/Tests/ConformanceGenerated.lean" not in files
 
 
 # ---- lane adapter-names: the one name rule (adapter_templates/names.py) and the generator's name check
@@ -437,18 +436,6 @@ def test_dotted_attribute_and_keyword_offered():
     assert "Its core name is `conv1.weight_`." in text
 
 
-def test_split_case_fields_legal():
-    import check_adapter_names as can
-    from adapter_templates import names
-    assert ln.CASE_FIELD["counts_attribute"] == "countsAttribute" and ln.CASE_FIELD["y_codes"] == "yCodes"
-    for struct in ln.CASE_STRUCTS:
-        for core, _ in ln.CASE_STRUCTS[struct]:
-            assert names.legal("lean", ln.CASE_FIELD[core], "case_field") is None
-    assert "  countsAttribute : String" in ln.case_fields("SplitCase")
-    bad = can.check_identifiers("lean", [("structure:SplitCase", "case_field", "attribute", "attribute")])
-    assert bad and "lean" in bad[0] and "attribute" in bad[0] and "structure:SplitCase" in bad[0]
-
-
 def test_identifiers_pass_the_name_check():
     import check_adapter_names as can
     at = method("predict", params=[{"name": "at", "value": "int", "default": 0, "doc": "Where."}])
@@ -466,4 +453,3 @@ def test_identifiers_pass_the_name_check():
     assert emitted[("field", "from")] == "«from»" and emitted[("constant", "end")] == "end_"
     assert emitted[("function", "Toy2.parameter_registry")] == "Toy2ParameterRegistry"
     assert emitted[("param", "open")] == "«open»"
-    assert emitted[("case_field", "counts_attribute")] == "countsAttribute"
