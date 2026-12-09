@@ -360,7 +360,9 @@ struct FunctionResult(Movable):
                 continue
             public.append(i)
         if form < 0:
-            form = RESULT_ANSWER_VALUE if len(public) == 1 else RESULT_ANSWER_FIELDS
+            # (thin-core audit: a NESTED RESULT of one public field, a container of one item, is a structure: FIELDS,
+            # so the one nested reader answers the 1-tuple / 1-list, never the bare item)
+            form = RESULT_ANSWER_VALUE if len(public) == 1 and not nested else RESULT_ANSWER_FIELDS
         self.public = public^
         self.form = form
         self.nested = nested

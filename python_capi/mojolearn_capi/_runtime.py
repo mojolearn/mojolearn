@@ -5446,11 +5446,18 @@ class _Estimator:
         try:
             if text is not None:
                 raise _exception(text)
-            # lane adapters-thin (rows 1, 11-15): the ONE nested reader; the answer is the value at the output's path (the
-            # VALUE form's one field, or the list form's {"<output>": [arrays]} item); no name filter here
-            out = _result_value(result.value) if result.value else None
-            if isinstance(out, dict) and len(out) == 1:
-                out = next(iter(out.values()))
+            # lane adapters-thin (rows 1, 11-15): the list form's {"<output>": [arrays]} item when the core nested the
+            # RESULT (MOJOLEARN_CALL_FORM_LIST); else the first public field, as before (thin-core audit: a RESULT of
+            # several un-nested fields still answers its first, never a dict). One form call in place of the count call
+            out = None
+            if result.value:
+                _form, count, nested = _result_form(result.value)
+                if nested:
+                    out = _nest_flat(_result_fields(result.value, (_form, count, nested)))
+                    if isinstance(out, dict) and len(out) == 1:
+                        out = next(iter(out.values()))
+                elif count:
+                    out = _result_field(result.value, _result_names(result.value, 1)[0])
         finally:
             if result.value:
                 _result_free(result.value)
@@ -6261,9 +6268,10 @@ class _Estimator:
         try:
             # lane adapters-thin (rows 3-5, 11-15): the form by mojolearn_result_form; a value, a mapping, a nested
             # container (tuple / list / rows) or a CSR record by the one nested reader; only the state forms below
-            form = _result_form(result.value)[0]
+            read = _result_form(result.value)
+            form = read[0]
             if form not in (_W["RESULT_FORM_STATE"], _W["RESULT_FORM_STATES"], _W["RESULT_FORM_NAMED_STATES"]):
-                return _result_value(result.value)
+                return _result_value(result.value, read)  # (thin-core audit: the form asked once)
             hkey = str(_result_field(result.value, "@handles")[0]).encode("utf-8")
             rank, handles = _result_int64s(result.value, hkey)
             _r, families = _result_int64s(result.value, b"family")
@@ -7277,30 +7285,32 @@ def _result_form(result):
     return form[0], form[1], bool(form[2])
 
 
-def _result_value(result):
+def _result_value(result, read=None):
     """THE ONE NESTED RESULT READER (lane adapters-thin, rows 3, 10-15, 20): a RESULT as the core says it is. VALUE: the
     one public field; CSR: a SparseOutput of its four fields; FIELDS (and every other form a caller has not taken first):
-    the public fields by name, nested by their dotted names and the core's "@nesting" words (`_nest_flat`). Layout
+    the public fields by name, nested by their dotted names and the core's "@nesting" words (`_nest_flat`). `read`: the
+    (form, count, nested) the caller already asked (thin-core audit: one form call per RESULT, never two). Layout
     only: one read per field."""
-    form, count, nested = _result_form(result)
+    form, count, nested = read if read is not None else _result_form(result)
     if form == _W["RESULT_FORM_VALUE"] and count:
-        return _result_field(result, _result_names(result)[0])
+        return _result_field(result, _result_names(result, 1)[0])
     if form == RESULT_FORM_CSR:
         # (the CSR record Python presented: its three arrays, its shape as a tuple, format "csr")
         shape = _result_field(result, "shape")
         return types.SimpleNamespace(indptr=_result_field(result, "indptr"), indices=_result_field(result, "indices"),
                                      data=_result_field(result, "data"), shape=tuple(int(e) for e in shape),
                                      format="csr")
-    return _nest_flat(_result_fields(result, nested))
+    return _nest_flat(_result_fields(result, (form, count, nested)))
 
 
-def _result_fields(result, nested=None):
+def _result_fields(result, read=None):
     """{name: value} of a RESULT's public fields in its order, with the core's three nesting fields ("@nesting",
     "@nesting_forms", "@nesting_counts", read by name) when the RESULT is nested (mojolearn_result_form), for
-    `_nest_flat`. Lane adapters-thin: no name filter (the core lists public fields only)."""
-    if nested is None:
-        nested = _result_form(result)[2]
-    fields = {n: _result_field(result, n) for n in _result_names(result)}
+    `_nest_flat`. Lane adapters-thin: no name filter (the core lists public fields only). `read`: the (form, count,
+    nested) already asked; else asked here, and its count stands for mojolearn_result_count (thin-core audit: the
+    form call replaces the count call, no extra core call)."""
+    _form, count, nested = read if read is not None else _result_form(result)
+    fields = {n: _result_field(result, n) for n in _result_names(result, count)}
     if nested:
         for n in ("@nesting", "@nesting_forms", "@nesting_counts"):
             fields[n] = _result_field(result, n)
@@ -7331,15 +7341,18 @@ def _result_warnings(result):
 # (Deleted, audit runtime-decisions: `_result_dtype`, called by nothing.)
 
 
-def _result_names(result):
+def _result_names(result, count=None):
     """Every PUBLIC field name of a RESULT, in its order (mojolearn_result_count / _name: the core leaves the '@' form
-    fields and the notice fields out; lane adapters-thin)."""
-    count = c_int64(0)
-    rc = _result_count(result, byref(count))
-    if rc:
-        _raise("result_count", rc)
+    fields and the notice fields out; lane adapters-thin). `count`: the first `count` names only, when the caller knows
+    it (mojolearn_result_form's public count: no count call)."""
+    if count is None:
+        n = c_int64(0)
+        rc = _result_count(result, byref(n))
+        if rc:
+            _raise("result_count", rc)
+        count = n.value
     names = []
-    for i in range(count.value):
+    for i in range(count):
         length = c_int64(0)
         rc = _result_name(result, i, None, 0, byref(length))
         if rc:

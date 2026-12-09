@@ -2046,7 +2046,8 @@ int64_t mojolearn_result_count(int64_t result, int64_t *count);
 int64_t mojolearn_result_name(int64_t result, int64_t index, char *buf, int64_t cap, int64_t *length);
 
 /* ABI 15 (lane adapters-thin, rows 11-15): THE FORM OF A RESULT, one call: form[4] = (MOJOLEARN_RESULT_FORM_*: the form
- * the core wrote in "@form", else MOJOLEARN_RESULT_FORM_VALUE for exactly one public field and _FIELDS otherwise;
+ * the core wrote in "@form", else MOJOLEARN_RESULT_FORM_VALUE for exactly one public field of a RESULT that is not
+ * nested (a nested RESULT of one field, a container of one item, is _FIELDS: its structure stands) and _FIELDS otherwise;
  * the public field count (mojolearn_result_count's); 1 when the RESULT is NESTED (it holds "@nesting": read the three
  * nesting fields by name and build the value by the grammar beside MOJOLEARN_NESTING_LIST), else 0; 0 reserved).
  * VALUE: the answer is the one field itself (rank 0 a number, a rank-0 TEXT one string, MOJOLEARN_DTYPE_NONE the

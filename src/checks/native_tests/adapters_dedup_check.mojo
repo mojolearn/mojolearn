@@ -97,6 +97,13 @@ def test_result_form_hides_reserved_fields() raises:
     stated.append(ResultArray(String("@nesting"), 5, 1, 1, 0, List[UInt8](length=1, fill=UInt8(0))))
     var states = FunctionResult(-1, stated^)
     require(states.form == 3 and states.nested and len(states.public) == 1, "\"@form\" or \"@nesting\" was not read")
+    # thin-core audit: a container of ONE item (field "0" and "@nesting") is a structure: FIELDS, never the bare item
+    var one_item = List[ResultArray]()
+    one_item.append(_field(String("0")))
+    one_item.append(ResultArray(String("@nesting"), 5, 1, 1, 0, List[UInt8](length=1, fill=UInt8(0))))
+    var contained = FunctionResult(-1, one_item^)
+    require(contained.form == RESULT_ANSWER_FIELDS and contained.nested and len(contained.public) == 1,
+            "a nested RESULT of one field is not the FIELDS form")
 
 
 def test_digest_tree_writes_the_structure_text() raises:

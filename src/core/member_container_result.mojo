@@ -139,13 +139,16 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
             out.append(declared_t[d].copy())
         return out^
     var n = attr.rows * max(attr.cols, 1)
-    var integral = attr.dtype == MEMBER_I64 or attr.dtype == MEMBER_I32 or attr.dtype == MEMBER_U8
+    # (thin-core audit: a BOOL read with no item type stated is Python's bool items, as `_contain`'s v.item() gave)
+    var as_read = SCHEMA_ITEM_BOOL if attr.dtype == _DTYPE_BOOL else -1
+    var integral = (attr.dtype == MEMBER_I64 or attr.dtype == MEMBER_I32 or attr.dtype == MEMBER_U8
+                    or attr.dtype == _DTYPE_BOOL)
     var words = List[UInt64](length=max(n, 1), fill=UInt64(0))
     if n > 0:
         schema_attribute_copy(attr, Int(words.unsafe_ptr()), n * 8, MEMBER_I64 if integral else MEMBER_F64)
     if not a.container_rows:
         for i in range(n):  # small-loop(the items of one container)
-            var t = types[i % len(types)] if len(types) > 0 else -1
+            var t = types[i % len(types)] if len(types) > 0 else as_read
             out.append(_item(String(i), bitcast[DType.float64](words[i]), bitcast[DType.int64](words[i]), integral, t))
         if tuple_form:
             nesting.as_tuple(String(""), n)
@@ -160,7 +163,7 @@ def member_container_result(plan: MemberPlan, record: MemberSchemaRecord, state:
         nesting.as_list(String(""), m)
         for r in range(m):  # small-loop(the rows of one container)
             for j in range(width):  # small-loop(one row's items)
-                var t = types[j % len(types)] if len(types) > 0 else -1
+                var t = types[j % len(types)] if len(types) > 0 else as_read
                 var w = words[r * width + j]
                 out.append(_item(String(r) + "." + String(j), bitcast[DType.float64](w), bitcast[DType.int64](w),
                                  integral, t))
