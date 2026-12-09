@@ -366,6 +366,7 @@
         {"name": "source", "block": "FAMILY+2", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "Where the tables came from."},
         {"name": "n_vocab", "block": "FAMILY+3", "shape": "scalar", "dtype": "I64", "doc": "The ranks, extended by the added tokens above them."},
         {"name": "n_ranks", "block": "FAMILY+4", "shape": "scalar", "dtype": "I64", "doc": "The ranks."},
+        {"name": "fingerprint_", "block": "FAMILY+12", "text_block": true, "shape": "scalar", "dtype": "text", "note": "rt4r2-walk (2026-12-08): transformer/causal_member.mojo `_export_tokenizer` k 12, the tokenizer's fingerprint over its rank table (hf_tok_fingerprint); encode / decode read the ranks, which digest_ hashed only as their count; source (a path) is a run record", "doc": "The tokenizer's fingerprint (its rank table's identity)."},
         {"name": "bos_token_id", "block": "FAMILY+5", "shape": "scalar", "dtype": "I64", "doc": "The BOS id, or None."},
         {"name": "eos_token_id", "block": "FAMILY+6", "shape": "scalar", "dtype": "I64", "doc": "The EOS id, or None."},
         {"name": "unicode_version", "block": "FAMILY+7", "text_block": true, "shape": "scalar", "dtype": "text", "doc": "The Unicode version of the normalization tables."},

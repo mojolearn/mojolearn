@@ -2133,7 +2133,10 @@ def _export(slot: _SlotPtr, call: _CallPtr) raises:
         _text_view(slot, call, slot[].file.path, True)
     elif kind == LM_CAUSAL_KIND_CHECKPOINT and k == LM_B_NAME:
         _text_view(slot, call, slot[].checkpoint.root, True)
-    elif kind == LM_CAUSAL_KIND_CAUSAL_LM:
+    elif kind == LM_CAUSAL_KIND_CAUSAL_LM or kind == LM_CAUSAL_KIND_PARALLEL:
+        # rt4r2-walk (2026-12-08): ParallelCausalLM holds its model as CausalLM does (`_model_of`, the same heap; NEW
+        # treats the two kinds alike); its schema attributes are CausalLM's, whose reads were refused here, so its
+        # whole digest_ was refused
         _export_model(slot, call, k)
     elif kind == LM_CAUSAL_KIND_STATE:
         # CausalLMState: 0 batch_size, 1 max_tokens, 2 positions, 3 the layer count
