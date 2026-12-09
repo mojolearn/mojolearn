@@ -10,10 +10,11 @@ from core.member_families import MEMBER_FAMILY_EXPLAIN, member_family_name
 from core.member_late_entry import member_late_publish
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
-    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
     split_unit_fail, split_with_kind, split_library_refusal, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_TREES
+from core.split_unit_fn import split_put_function_route
 from core.member_route_rows_forest import forest_route_serves, forest_route_row
 from core.member_route_rows_fam2c import fam2c_route_serves, fam2c_route
 from core.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal

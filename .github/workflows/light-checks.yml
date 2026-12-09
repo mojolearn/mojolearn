@@ -59,6 +59,14 @@ jobs:
         run: |
           /tmp/yaml-venv/bin/pip install --quiet pytest==8.3.5 numpy==2.2.6
           /tmp/yaml-venv/bin/python -m pytest -q tools/test_mac_slot.py tools/test_logical_shard_identity.py tools/test_release_measurement_smoke.py tools/test_check_light_release.py
+      - name: Shared code never imports family code (the layering of the core)
+        # lane split-build round 3 (sub-lane split-layering, 2026-12-08): tools/ops/check_layering.py over the C
+        # library's import graph, placed by tools/ops/layering.json and tools/ops/capi_units.json; the report first
+        # (counts per rule and group), then the check, one `LAYERING <rule> <importer> -> <imported>` line per
+        # violation. Last step: while the untangle is under way it is red and hides no other step.
+        run: |
+          python3 tools/ops/check_layering.py --report
+          python3 tools/ops/check_layering.py
       # (lane verify-in-core, 2026-12-08: the steps "Every lane is accounted for, and no public algorithm is laneless"
       # (the old harness's lane accounting, the wheel smoke's SideStates, tools/test_sabotage_prebuild.py of the old
       # sabotage job) and "Tiny verifier rejects faults and endpoint inventory is current" (the old light verifier,

@@ -21,7 +21,7 @@ False), this returns False and the caller runs UMAP's own exact search: then
 """
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from x_ann.cagra_fast_knn import ivf_graph_enqueue
+from x_ann.seam_graph import seam_ivf_graph_enqueue  # one whole graph build through the nbr stack's entry
 from x_ann.knn_graph_plan import knn_graph_plan, KG_METHOD_IVF
 from umap.params import UMAPParams, umap_ivf_plan_seed
 from umap.graph_out import umap_strip_row, umap_self_first_row
@@ -59,7 +59,7 @@ def umap_ivf_self_knn_device(
     var total = n * kk
     var dnd = ctx.enqueue_create_buffer[DType.float32](max(total, 1))
     var dni = ctx.enqueue_create_buffer[DType.int32](max(total, 1))
-    if not ivf_graph_enqueue(ctx, head, n, d, kk, plan.n_lists, plan.n_probes, plan.seed_off, dnd, dni):
+    if not seam_ivf_graph_enqueue(ctx, head, n, d, kk, plan.n_lists, plan.n_probes, plan.seed_off, dnd, dni):
         _ = dnd^
         _ = dni^
         return False

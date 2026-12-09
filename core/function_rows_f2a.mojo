@@ -16,8 +16,8 @@ from x_prep.stats_entry import (
     STATS_TCI_OPERATION_COUNT,
 )
 from x_prep.prep_fn_entry import prep_fn_entry_v1, PREP_FN_ABI, PREP_FN_OPERATION_COUNT
-from x_prep.host.scorecard_host import scorecard_ops_host_v1
-from x_prep.scorecard_device import scorecard_ops_device_v1
+# the scorecard operations (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
+from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 
 #: the tables this file routes, for the refusal's words (one line)
 comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.preprocessing.functions.v1"
@@ -38,9 +38,9 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
     if table == STATS_FN_ABI:
         var route = FunctionRoute(EntryRef(stats_fn_entry_v1, entry_ref_word(m, v, STATS_FN_OPERATION_COUNT)))
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            route.companion(_CORRECTIONS_SLOT, scorecard_ops_host_v1)
+            route.companion(_CORRECTIONS_SLOT, seam_scorecard_ops_host())
         else:
-            route.companion(_CORRECTIONS_SLOT, scorecard_ops_device_v1)
+            route.companion(_CORRECTIONS_SLOT, seam_scorecard_ops_device())
         return route^
     if table == STATS_TCI_ABI:
         # lane old-python-core r2 F4: TtestResult.confidence_interval over the fields as arrays (host tasks, both
