@@ -255,7 +255,7 @@ def _csp_file(unit: Int) raises:
 
 def test_signal_csp_oracle() raises:
     var n = len(oracle_index("signal_csp"))
-    require(n == CSP_ORACLE_FILES, "checks/oracle_fixtures/signal_csp/INDEX lists " + String(n) + " files, expected "
+    require(n == CSP_ORACLE_FILES, "src/checks/oracle_fixtures/signal_csp/INDEX lists " + String(n) + " files, expected "
             + String(CSP_ORACLE_FILES))
     check_cases("signal CSP oracle", n, _csp_file)
 

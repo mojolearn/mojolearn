@@ -44,7 +44,7 @@ from ensemble.mojolearn_rf_host_run import _rf_fit_forest
 from ensemble.forest_config_run import forest_request
 from xtrees.trees_forest_run import ForestFit
 
-comptime DIR = "checks/native_tests/fixtures/trees_ada/"
+comptime DIR = "src/checks/native_tests/fixtures/trees_ada/"
 comptime N = 120
 comptime D = 4
 comptime CASES = 6

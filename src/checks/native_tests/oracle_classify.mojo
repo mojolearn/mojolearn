@@ -242,7 +242,7 @@ def _classify_file(unit: Int) raises:
 
 def test_classify_oracle() raises:
     var n = len(oracle_index("classify"))
-    require(n == CLASSIFY_ORACLE_FILES, "checks/oracle_fixtures/classify/INDEX lists " + String(n)
+    require(n == CLASSIFY_ORACLE_FILES, "src/checks/oracle_fixtures/classify/INDEX lists " + String(n)
             + " files, expected " + String(CLASSIFY_ORACLE_FILES) + " (one per public name)")
     check_cases("classify oracle", n, _classify_file)
 

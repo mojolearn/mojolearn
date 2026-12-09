@@ -6,5 +6,5 @@ run. The word readers are `checks/native_tests/testsuite_cases.mojo`
 (`fixture_words`, `fixture_f32`, `fixture_i32`).
 """
 
-comptime TSA_FIXTURE_DIR = "checks/native_tests/fixtures/tsa/"
-comptime METRICS_FIXTURE_DIR = "checks/native_tests/fixtures/metrics/"
+comptime TSA_FIXTURE_DIR = "src/checks/native_tests/fixtures/tsa/"
+comptime METRICS_FIXTURE_DIR = "src/checks/native_tests/fixtures/metrics/"

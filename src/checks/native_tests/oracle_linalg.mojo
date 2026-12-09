@@ -251,7 +251,7 @@ def _linalg_file(unit: Int) raises:
 
 def test_linalg_oracle() raises:
     var n = len(oracle_index("linalg"))
-    require(n == LINALG_ORACLE_FILES, "checks/oracle_fixtures/linalg/INDEX lists " + String(n) + " files, expected "
+    require(n == LINALG_ORACLE_FILES, "src/checks/oracle_fixtures/linalg/INDEX lists " + String(n) + " files, expected "
             + String(LINALG_ORACLE_FILES) + " (one per public function)")
     check_cases("linalg oracle", n, _linalg_file)
 

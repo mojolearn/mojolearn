@@ -28,8 +28,8 @@ from x_prep.gram_blocked import IDN_GRAM_BLOCKED, IDN_GRAM_ROWS
 from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from checks.native_tests.testsuite_cases import require, fixture_f32, fixture_i32
 
-comptime PREP_NB_DIR = "checks/native_tests/fixtures/prep_nb/"
-comptime PREP_DA_DIR = "checks/native_tests/fixtures/prep_da/"
+comptime PREP_NB_DIR = "src/checks/native_tests/fixtures/prep_nb/"
+comptime PREP_DA_DIR = "src/checks/native_tests/fixtures/prep_da/"
 
 
 def all_close(actual: Float32, expected: Float64, rtol: Float64, atol: Float64, label: String) raises:

@@ -386,6 +386,6 @@ def _biomed_file(unit: Int) raises:
 
 def run_checks() raises:
     var n = len(oracle_index("biomed"))
-    require(n == BIOMED_ORACLE_FILES, "checks/oracle_fixtures/biomed/INDEX lists " + String(n) + " files, expected "
+    require(n == BIOMED_ORACLE_FILES, "src/checks/oracle_fixtures/biomed/INDEX lists " + String(n) + " files, expected "
             + String(BIOMED_ORACLE_FILES) + " (one per public name)")
     check_cases("biomed oracle", n, _biomed_file)

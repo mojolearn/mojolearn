@@ -43,7 +43,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 
 comptime TRANSFORMER_OPS_PROGRAM_FIXTURES = 6
-comptime _DIR = "checks/native_tests/fixtures/transformer_ops_program/"
+comptime _DIR = "src/checks/native_tests/fixtures/transformer_ops_program/"
 
 comptime _SUB = 3
 comptime _MUL = 4

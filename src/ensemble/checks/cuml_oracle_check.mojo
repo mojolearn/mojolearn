@@ -73,7 +73,7 @@ from ensemble.decisiontree.batched_levelalgo.kernels.builder_kernels import (
 )
 from checks.native_tests.kit import download_host_into, upload_host_into
 
-comptime ORACLE = "ensemble/bench/cuml_oracle.txt"
+comptime ORACLE = "src/ensemble/bench/cuml_oracle.txt"
 comptime DT = DType.float32
 comptime ClsObj = ClassificationObjectiveFunction[
     DT, DType.int32, ClassificationBin

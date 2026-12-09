@@ -50,7 +50,7 @@ comptime AGGLO_F32_GUARD = Float32(27182.5)
 
 
 def bytes(name: String, count: Int) raises -> List[UInt8]:
-    with open("checks/native_tests/fixtures/agglo/" + name, "r") as file:
+    with open("src/checks/native_tests/fixtures/agglo/" + name, "r") as file:
         var value = file.read_bytes()
         require(len(value) == count, "Agglomerative independent artifact extent " + name)
         return value^

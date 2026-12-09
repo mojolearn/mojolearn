@@ -86,7 +86,7 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from std.sys.compile import is_defined
 
 
-comptime FIXTURE_DIR = "checks/native_tests/fixtures/gbdt/"
+comptime FIXTURE_DIR = "src/checks/native_tests/fixtures/gbdt/"
 comptime UNSET = -1.0
 #: units every column runs (CPU and GPU suites); including the grouped CTR and held-out loss examples
 comptime GBDT_COMMON_UNITS = 26 + FF_UNITS + QW_UNITS + 8

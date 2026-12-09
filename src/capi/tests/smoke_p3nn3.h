@@ -395,7 +395,7 @@ static int64_t nn3_block(const char *name, int nk, const char *const *keys, cons
 /* ---- Mamba1Block: the oracle's forward cases (a state given by its arrays) and backward cases --------------- */
 
 static void nn3_mamba1_forward_case(const char *name) {
-    const char *path = "checks/oracle_fixtures/blocks/Mamba1Block.oracle";
+    const char *path = "src/checks/oracle_fixtures/blocks/Mamba1Block.oracle";
     nn3_case c;
     if (nn3_case_read(path, name, &c) != 0) return;
     int64_t b = nn3_word(&c, "B", 0), l = nn3_word(&c, "L", 0), d = nn3_word(&c, "DM", 0), family = -1;
@@ -470,7 +470,7 @@ static void nn3_backward_case(const char *path, const char *name, const char *es
 /* ---- Mamba2Block: fresh (y and h_last_), dt_limit, a carried state over two calls, backward ---------------- */
 
 static void nn3_mamba2_case(const char *name) {
-    const char *path = "checks/oracle_fixtures/blocks/Mamba2Block.oracle";
+    const char *path = "src/checks/oracle_fixtures/blocks/Mamba2Block.oracle";
     nn3_case c;
     if (nn3_case_read(path, name, &c) != 0) return;
     int64_t b = nn3_word(&c, "B", 0), l = nn3_word(&c, "L", 0), d = nn3_word(&c, "DM", 0);
@@ -515,7 +515,7 @@ static void nn3_mamba2_case(const char *name) {
 /* ---- TransformerBlock: fresh forwards, a cache continued over two calls, backward ------------------------- */
 
 static void nn3_transformer_case(const char *name) {
-    const char *path = "checks/oracle_fixtures/blocks/TransformerBlock.oracle";
+    const char *path = "src/checks/oracle_fixtures/blocks/TransformerBlock.oracle";
     nn3_case c;
     if (nn3_case_read(path, name, &c) != 0) return;
     int64_t b = nn3_word(&c, "B", 0), l = nn3_word(&c, "L", 0), d = nn3_word(&c, "DM", 0);
@@ -777,21 +777,21 @@ static void nn3_properties(void) {
 static void smoke_p3nn3(void) {
     const char *m1_forward[5] = {"fresh", "carried_state", "one_token_step", "wide_rank2", "long_fresh"};
     for (int i = 0; i < 5; i++) nn3_mamba1_forward_case(m1_forward[i]);
-    nn3_backward_case("checks/oracle_fixtures/blocks/Mamba1Block.oracle", "bwd", "Mamba1Block", NN3_M1_NAMES, 10, 0,
+    nn3_backward_case("src/checks/oracle_fixtures/blocks/Mamba1Block.oracle", "bwd", "Mamba1Block", NN3_M1_NAMES, 10, 0,
                       NULL, NULL, NULL, NULL, 0);
-    nn3_backward_case("checks/oracle_fixtures/blocks/Mamba1Block.oracle", "bwd_one_row", "Mamba1Block", NN3_M1_NAMES,
+    nn3_backward_case("src/checks/oracle_fixtures/blocks/Mamba1Block.oracle", "bwd_one_row", "Mamba1Block", NN3_M1_NAMES,
                       10, 0, NULL, NULL, NULL, NULL, 0);
     const char *m2[3] = {"fresh", "dt_limit", "carried_decode"};
     for (int i = 0; i < 3; i++) nn3_mamba2_case(m2[i]);
-    nn3_backward_case("checks/oracle_fixtures/blocks/Mamba2Block.oracle", "bwd", "Mamba2Block", NN3_M2_NAMES, 9, 0,
+    nn3_backward_case("src/checks/oracle_fixtures/blocks/Mamba2Block.oracle", "bwd", "Mamba2Block", NN3_M2_NAMES, 9, 0,
                       NULL, NULL, NULL, NULL, 0);
     const char *tf[7] = {"mha", "gqa", "window", "one_token", "one_row_long", "carried_5_3", "carried_decode"};
     for (int i = 0; i < 7; i++) nn3_transformer_case(tf[i]);
     const char *tf_keys[4] = {"n_heads", "n_kv_heads", "head_dim", "window"};
     int64_t tf_kinds[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    nn3_backward_case("checks/oracle_fixtures/blocks/TransformerBlock.oracle", "bwd_mha", "TransformerBlock",
+    nn3_backward_case("src/checks/oracle_fixtures/blocks/TransformerBlock.oracle", "bwd_mha", "TransformerBlock",
                       NN3_TF_NAMES, 9, 4, tf_keys, tf_kinds, NULL, NULL, 1);
-    nn3_backward_case("checks/oracle_fixtures/blocks/TransformerBlock.oracle", "bwd_gqa_window", "TransformerBlock",
+    nn3_backward_case("src/checks/oracle_fixtures/blocks/TransformerBlock.oracle", "bwd_gqa_window", "TransformerBlock",
                       NN3_TF_NAMES, 9, 4, tf_keys, tf_kinds, NULL, NULL, 1);
     nn3_properties();
 }

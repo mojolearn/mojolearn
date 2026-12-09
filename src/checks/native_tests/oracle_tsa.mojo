@@ -118,7 +118,7 @@ def _tsa_file(unit: Int) raises:
 
 def test_tsa_oracle() raises:
     var n = len(oracle_index("tsa"))
-    require(n == TSA_ORACLE_FILES, "checks/oracle_fixtures/tsa/INDEX lists " + String(n) + " files, expected "
+    require(n == TSA_ORACLE_FILES, "src/checks/oracle_fixtures/tsa/INDEX lists " + String(n) + " files, expected "
             + String(TSA_ORACLE_FILES))
     check_cases("tsa oracle", n, _tsa_file)
 

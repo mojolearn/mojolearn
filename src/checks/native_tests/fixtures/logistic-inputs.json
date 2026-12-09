@@ -6,7 +6,7 @@
   "generator": "Exact AST-extracted _fixture function; original n/d/seed arguments; no Mojolearn import or execution",
   "records": [
     {
-      "path": "checks/native_tests/fixtures/logistic-600x4-seed0.bin",
+      "path": "src/checks/native_tests/fixtures/logistic-600x4-seed0.bin",
       "rows": 600,
       "columns": 4,
       "seed": 0,
@@ -15,7 +15,7 @@
       "layout": "C-order X float32 little endian, then class codes float32 little endian"
     },
     {
-      "path": "checks/native_tests/fixtures/logistic-64x4-seed0.bin",
+      "path": "src/checks/native_tests/fixtures/logistic-64x4-seed0.bin",
       "rows": 64,
       "columns": 4,
       "seed": 0,
@@ -24,7 +24,7 @@
       "layout": "C-order X float32 little endian, then class codes float32 little endian"
     },
     {
-      "path": "checks/native_tests/fixtures/logistic-200x4-seed0.bin",
+      "path": "src/checks/native_tests/fixtures/logistic-200x4-seed0.bin",
       "rows": 200,
       "columns": 4,
       "seed": 0,

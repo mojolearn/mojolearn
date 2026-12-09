@@ -532,7 +532,7 @@ static void nncnn_bn_case(const char *file, const nncnn_case *c, int one) {
 
 static void nncnn_oracle_file(const char *stem) {
     char path[256];
-    snprintf(path, sizeof path, "checks/oracle_fixtures/cnn/%s.oracle", stem);
+    snprintf(path, sizeof path, "src/checks/oracle_fixtures/cnn/%s.oracle", stem);
     FILE *f = fopen(path, "r");
     CHECK(f != NULL, "the oracle fixture %s is missing (the smoke runs from the repository root)", path);
     if (!f) return;

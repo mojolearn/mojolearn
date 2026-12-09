@@ -42,7 +42,7 @@ from extratrees.checks.pcg_rng import (
 from ensemble.pcg_body import custom_next_uniform_int_u64 as uniform_int_u64
 from std.memory import bitcast
 
-comptime ORACLE = "extratrees/tools/rng_oracle/pcg_reference.txt"
+comptime ORACLE = "src/extratrees/tools/rng_oracle/pcg_reference.txt"
 
 
 def parse_hex(text: String) raises -> UInt64:

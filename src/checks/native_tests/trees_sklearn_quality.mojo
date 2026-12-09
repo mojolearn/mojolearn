@@ -24,7 +24,7 @@ from checks.native_tests.py2mojo_forest_fits import (
     RfSpec, rf_fit, predict, argmax_rows, tree_depth_leaves, accuracy, r2,
 )
 
-comptime SK_DIR = "checks/native_tests/fixtures/trees_sk/"
+comptime SK_DIR = "src/checks/native_tests/fixtures/trees_sk/"
 comptime NA = 1050
 comptime NB = 450
 comptime D = 10

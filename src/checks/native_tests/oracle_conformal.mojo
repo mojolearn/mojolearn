@@ -170,7 +170,7 @@ def _conformal_file(unit: Int) raises:
 
 def test_conformal_oracle() raises:
     var n = len(oracle_index("conformal"))
-    require(n == CONFORMAL_ORACLE_FILES, "checks/oracle_fixtures/conformal/INDEX lists " + String(n)
+    require(n == CONFORMAL_ORACLE_FILES, "src/checks/oracle_fixtures/conformal/INDEX lists " + String(n)
             + " files, expected " + String(CONFORMAL_ORACLE_FILES) + " (one per public function with a reference)")
     check_cases("conformal oracle", n, _conformal_file)
 

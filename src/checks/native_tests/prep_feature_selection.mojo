@@ -96,9 +96,9 @@ from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, fixture_i32
 
-comptime SEL_DIR = "checks/native_tests/fixtures/prep_sel/"
-comptime BM_DIR = "checks/native_tests/fixtures/prep_sel_bm/"
-comptime MF_DIR = "checks/native_tests/fixtures/prep_sel_mf/"
+comptime SEL_DIR = "src/checks/native_tests/fixtures/prep_sel/"
+comptime BM_DIR = "src/checks/native_tests/fixtures/prep_sel_bm/"
+comptime MF_DIR = "src/checks/native_tests/fixtures/prep_sel_mf/"
 
 
 def family_word(blocked: Bool) -> Int:

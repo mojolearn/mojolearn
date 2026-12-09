@@ -16,7 +16,7 @@ comptime LOGISTIC_GUARD = Float32(27182.5)
 def original_inputs(rows: Int) raises -> Tuple[List[Float32], List[Float32]]:
     var features = List[Float32](length=rows * 4 + 2, fill=LOGISTIC_GUARD)
     var labels = List[Float32](length=rows + 2, fill=LOGISTIC_GUARD)
-    with open("checks/native_tests/fixtures/logistic-" + String(rows) + "x4-seed0.bin", "r") as file:
+    with open("src/checks/native_tests/fixtures/logistic-" + String(rows) + "x4-seed0.bin", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == rows * 5 * 4, "recorded logistic input extent differs")
         var bp = Pointer[UInt8, ImmUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))

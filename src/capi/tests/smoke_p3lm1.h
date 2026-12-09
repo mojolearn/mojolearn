@@ -34,8 +34,8 @@
 
 enum { LM1_CAP = 4096 };
 
-static const char *const LM1_RANKS = "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv";
-static const char *const LM1_CORPUS = "checks/oracle_fixtures/tokenizer_lm1/corpus.txt";
+static const char *const LM1_RANKS = "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv";
+static const char *const LM1_CORPUS = "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt";
 static const char *const LM1_WRITTEN = "build/capi/lm1_written_ranks.tsv";
 static const char *const LM1_CACHE = "build/capi/lm1-cache";
 static const char *const LM1_TEXT = "the cat sat on the mat";

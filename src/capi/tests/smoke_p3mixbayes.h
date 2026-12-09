@@ -356,7 +356,7 @@ static void p3mb_gee_audit_cases(const p3mb_case *c, int64_t family, int64_t sta
 
 static void p3mb_gee_case(const char *name, int extras) {
     p3mb_case c;
-    const char *path = "checks/oracle_fixtures/mixedmodels/GEE.oracle";
+    const char *path = "src/checks/oracle_fixtures/mixedmodels/GEE.oracle";
     if (!p3mb_read(path, name, &c)) {
         CHECK(0, "GEE fixture %s case %s could not be read (run from the repository root)", path, name);
         return;
@@ -513,7 +513,7 @@ static void p3mb_gee_case(const char *name, int extras) {
 static void p3mb_mixed_case(const char *est, const char *name) {
     p3mb_case c;
     char path[128];
-    snprintf(path, sizeof path, "checks/oracle_fixtures/mixedmodels/%s.oracle", est);
+    snprintf(path, sizeof path, "src/checks/oracle_fixtures/mixedmodels/%s.oracle", est);
     if (!p3mb_read(path, name, &c)) {
         CHECK(0, "%s fixture %s case %s could not be read (run from the repository root)", est, path, name);
         return;
@@ -576,7 +576,7 @@ static void p3mb_mixed_case(const char *est, const char *name) {
 
 static void p3mb_mixed_refusals(void) {
     p3mb_case c;
-    if (!p3mb_read("checks/oracle_fixtures/mixedmodels/MixedGLM.oracle", "binomial_intercept", &c)) {
+    if (!p3mb_read("src/checks/oracle_fixtures/mixedmodels/MixedGLM.oracle", "binomial_intercept", &c)) {
         CHECK(0, "MixedGLM fixture binomial_intercept could not be read");
         return;
     }

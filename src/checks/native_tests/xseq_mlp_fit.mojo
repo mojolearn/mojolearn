@@ -34,7 +34,7 @@ from sequence.exec import Exec, HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops_impl import mlp_fit_impl
 
-comptime MLP_DIR = "checks/native_tests/fixtures/xseq_mlp_sklearn/"
+comptime MLP_DIR = "src/checks/native_tests/fixtures/xseq_mlp_sklearn/"
 comptime MLP_N = 200
 comptime MLP_D = 5
 comptime MLP_MAX_ITER = 15

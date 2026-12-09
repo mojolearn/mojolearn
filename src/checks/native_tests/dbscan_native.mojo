@@ -42,7 +42,7 @@ comptime DBSCAN_NATIVE_FIXTURES = 17
 
 
 def input_bytes(name: String, count: Int) raises -> List[UInt8]:
-    with open("checks/native_tests/fixtures/dbscan/" + name, "r") as file:
+    with open("src/checks/native_tests/fixtures/dbscan/" + name, "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count, "DBSCAN independent artifact extent " + name)
         return bytes^

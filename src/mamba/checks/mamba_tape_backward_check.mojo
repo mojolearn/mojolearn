@@ -37,7 +37,7 @@ from autograd.rules_mamba import (
     mamba2_tape_backward_stack,
 )
 
-comptime DIGESTS_DEFAULT = "mamba/checks/mamba_tape_backward_digests.tsv"
+comptime DIGESTS_DEFAULT = "src/mamba/checks/mamba_tape_backward_digests.tsv"
 
 
 def digest(values: List[Float32]) -> UInt64:

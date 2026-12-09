@@ -47,7 +47,7 @@ from checks.native_tests.py2mojo_fixture_words import fixture_f64
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, fixture_i32
 
-comptime PREP_TE_DIR = "checks/native_tests/fixtures/prep_te/"
+comptime PREP_TE_DIR = "src/checks/native_tests/fixtures/prep_te/"
 comptime TE_N = 400
 comptime TE_D = 3
 

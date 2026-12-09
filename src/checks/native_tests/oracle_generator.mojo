@@ -87,7 +87,7 @@ def _generator_case(unit: Int) raises:
 
 def test_generator_oracle() raises:
     var paths = oracle_index("generator")
-    require(len(paths) == GENERATOR_ORACLE_FILES, "checks/oracle_fixtures/generator/INDEX lists " + String(len(paths))
+    require(len(paths) == GENERATOR_ORACLE_FILES, "src/checks/oracle_fixtures/generator/INDEX lists " + String(len(paths))
             + " files, expected " + String(GENERATOR_ORACLE_FILES))
     var fx = oracle_read(paths[0], "generator")
     check_cases("generator oracle", len(fx.cases), _generator_case)

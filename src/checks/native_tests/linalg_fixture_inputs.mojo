@@ -8,7 +8,7 @@ from checks.native_tests.testsuite_cases import require
 
 def input_values(name: String, count: Int) raises -> List[Float32]:
     var result = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/linalg_numerical/" + name + ".f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/linalg_numerical/" + name + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 4, "linalg input fixture extent changed")
         var bp = bytes.unsafe_ptr()

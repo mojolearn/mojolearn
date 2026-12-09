@@ -286,7 +286,7 @@ def test_cases() raises:
     check_cases("byte_lm_host_column", BYTE_LM_HOST_COLUMN_CASES, run_case)
 
 
-comptime ROUTES_DIR = "checks/native_tests/fixtures/byte_lm_routes/"
+comptime ROUTES_DIR = "src/checks/native_tests/fixtures/byte_lm_routes/"
 comptime BYTE_LM_ROUTES_CASES = 4
 
 

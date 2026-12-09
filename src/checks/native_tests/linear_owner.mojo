@@ -352,7 +352,7 @@ def _score_fixture(api: LinearTestAPI, fixture_id: Int) raises:
 def _public_coefficient_fixture(api: LinearTestAPI, case_id: Int) raises:
     # Original public fixture: default_rng(2059), 19 rows, y = X @ [.75,-.5,1.25] + .375.
     # Reference words are the centered NumPy float64 solve for each alpha and row order.
-    comptime DIR = "checks/native_tests/fixtures/linear_public_coefficients/"
+    comptime DIR = "src/checks/native_tests/fixtures/linear_public_coefficients/"
     comptime ROWS = 19
     comptime COLS = 3
     var x = fixture_f32(DIR + "x.f32", ROWS * COLS)

@@ -61,7 +61,7 @@ from max.gpu.host import DeviceContext
 from std.sys.info import size_of
 from checks.native_tests.kit import download_host_into, upload_host_into
 
-comptime ORACLE = "ensemble/bench/shuffle_oracle.txt"
+comptime ORACLE = "src/ensemble/bench/shuffle_oracle.txt"
 
 # Sabotage selector. Applied to the IMPLEMENTATION's inputs, never to the oracle.
 comptime SAB_NONE = 0

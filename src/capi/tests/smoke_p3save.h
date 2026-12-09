@@ -95,7 +95,7 @@ static const p3save_absent P3SAVE_ABSENT[] = {
 
 static const char *p3save_dir(void) {
     const char *dir = getenv("MOJOLEARN_ARCHIVE_FIXTURES");
-    return dir && *dir ? dir : "capi/tests/fixtures/archives";
+    return dir && *dir ? dir : "src/capi/tests/fixtures/archives";
 }
 
 /* Lane SFIX-CORE: a fixture file that is not there SKIPS its case with the reason printed (never a FAIL, never a

@@ -41,7 +41,7 @@ trait LinalgNumericalCalls:
 
 def constant_reference() raises -> List[Float64]:
     var result = List[Float64](unsafe_uninit_length=10)
-    with open("checks/native_tests/fixtures/linalg_numerical/constant-64x10-singular.f64", "r") as file:
+    with open("src/checks/native_tests/fixtures/linalg_numerical/constant-64x10-singular.f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 80, "linalg reference fixture extent changed")
         var bp = bytes.unsafe_ptr()

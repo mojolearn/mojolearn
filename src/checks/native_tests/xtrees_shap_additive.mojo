@@ -22,7 +22,7 @@ from gbdt.trees_dart_rounds_run import DART_M_OFF_START, DART_M_NODE_START, DART
 from xtrees.shap import shap_path_width
 from xtrees.shap_host import shap_prepare, tree_shap_values
 
-comptime RTE_DIR = "checks/native_tests/fixtures/trees_rte/"
+comptime RTE_DIR = "src/checks/native_tests/fixtures/trees_rte/"
 comptime N = 150
 comptime D = 4
 comptime BACKGROUND = 60

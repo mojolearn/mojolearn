@@ -25,7 +25,7 @@ def _glue() raises -> EntryRef:
     return xt_ref(TreesEntryKey(Int(GLOBAL_NUMERIC_MODE), 0))
 
 
-comptime SK_DIR = "checks/native_tests/fixtures/trees_sk/"
+comptime SK_DIR = "src/checks/native_tests/fixtures/trees_sk/"
 comptime NA = 1050
 comptime NB = 450
 comptime SD = 10
@@ -45,7 +45,7 @@ def _argmax_f64(acc: List[Float64], rows: Int, k: Int) -> List[Int]:
 def test_voting_sklearn() raises:
     """test_x_trees_sanity.py::test_voting (module note)."""
     publish_x_trees_glue("cpu")
-    var scores = fixture_f64("checks/native_tests/fixtures/meta_vote/sk-scores.f64", 2)
+    var scores = fixture_f64("src/checks/native_tests/fixtures/meta_vote/sk-scores.f64", 2)
     var xa = fixture_f32(SK_DIR + "clf-xa.f32", NA * SD)
     var xb = fixture_f32(SK_DIR + "clf-xb.f32", NB * SD)
     var ya = fixture_i32(SK_DIR + "clf-ya.i32", NA)

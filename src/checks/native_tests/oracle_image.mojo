@@ -122,7 +122,7 @@ def _image_file(unit: Int) raises:
 
 def test_image_oracle() raises:
     var n = len(oracle_index("image"))
-    require(n == IMAGE_ORACLE_FILES, "checks/oracle_fixtures/image/INDEX lists " + String(n) + " files, expected "
+    require(n == IMAGE_ORACLE_FILES, "src/checks/oracle_fixtures/image/INDEX lists " + String(n) + " files, expected "
             + String(IMAGE_ORACLE_FILES))
     check_cases("image oracle", n, _image_file)
 

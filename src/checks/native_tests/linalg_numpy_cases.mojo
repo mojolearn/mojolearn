@@ -43,7 +43,7 @@ trait NumpyLinalgCalls:
     def singular(source: List[Float32], rows: Int, cols: Int, dst: Int) raises: ...
 
 
-comptime NP_DIR = "checks/native_tests/fixtures/linalg_numpy/"
+comptime NP_DIR = "src/checks/native_tests/fixtures/linalg_numpy/"
 comptime NUMPY_CONTRACT_UNITS = 18
 # bindings/mojolearn/_linalg_impl.py `_SVD_NULL_RTOL_MODULE` (2 ** -20), the rank cut the door reads for `_svd_tall`
 comptime SVD_NULL_RTOL = Float64(1.0) / Float64(1048576.0)

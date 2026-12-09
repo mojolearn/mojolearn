@@ -480,7 +480,7 @@ def _rs_predict(entry: EntryRef, plan: ProphetFitPlan, params: List[Float32], in
 
 def recovers_structure(entry: EntryRef) raises:
     var n = PROPHET_RS_N
-    var y = fixture_f32("checks/native_tests/fixtures/sequence_prophet_structure/prophet-y.f32", n)
+    var y = fixture_f32("src/checks/native_tests/fixtures/sequence_prophet_structure/prophet-y.f32", n)
     var t = List[Float64](length=n, fill=0)
     for i in range(n):  # small-loop(fixture: day words)
         t[i] = Float64(18000 + i)

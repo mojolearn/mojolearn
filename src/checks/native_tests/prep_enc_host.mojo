@@ -12,7 +12,7 @@ from std.memory import unsafe_memcpy
 from x_prep.prep_encode_prog_run import EncProgram, ENC_STAGE_WORDS
 from x_prep.host.program import run_program_host
 
-comptime PREP_KB_DIR = "checks/native_tests/fixtures/prep_kb/"
+comptime PREP_KB_DIR = "src/checks/native_tests/fixtures/prep_kb/"
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 

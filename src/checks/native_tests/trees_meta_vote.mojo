@@ -31,7 +31,7 @@ from xtrees.trees_meta_vote_run import (
 comptime N = 90
 comptime D = 5
 comptime K = 3
-comptime X_PATH = "checks/native_tests/fixtures/meta_vote/clf-x.f32"
+comptime X_PATH = "src/checks/native_tests/fixtures/meta_vote/clf-x.f32"
 comptime CASES = 5
 
 

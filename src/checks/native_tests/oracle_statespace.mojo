@@ -92,7 +92,7 @@ def _statespace_file(unit: Int) raises:
 
 def test_statespace_oracle() raises:
     var n = len(oracle_index("statespace"))
-    require(n == STATESPACE_ORACLE_FILES, "checks/oracle_fixtures/statespace/INDEX lists " + String(n)
+    require(n == STATESPACE_ORACLE_FILES, "src/checks/oracle_fixtures/statespace/INDEX lists " + String(n)
             + " files, expected " + String(STATESPACE_ORACLE_FILES))
     check_cases("statespace oracle", n, _statespace_file)
 

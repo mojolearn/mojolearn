@@ -82,7 +82,7 @@ def _optimize_file(unit: Int) raises:
 
 def test_optimize_oracle() raises:
     var n = len(oracle_index("optimize"))
-    require(n == OPTIMIZE_ORACLE_FILES, "checks/oracle_fixtures/optimize/INDEX lists " + String(n) + " files")
+    require(n == OPTIMIZE_ORACLE_FILES, "src/checks/oracle_fixtures/optimize/INDEX lists " + String(n) + " files")
     check_cases("optimize oracle", n, _optimize_file)
 
 

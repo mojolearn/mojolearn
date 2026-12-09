@@ -62,7 +62,7 @@ comptime LOSS_SQUARED_EPSILON = 6
 
 def recorded_f32(name: String, count: Int) raises -> List[Float32]:
     var result = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/solver_qn_objectives/" + name, "r") as file:
+    with open("src/checks/native_tests/fixtures/solver_qn_objectives/" + name, "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 4, "QN objectives fixture extent changed")
         var bp = bytes.unsafe_ptr()

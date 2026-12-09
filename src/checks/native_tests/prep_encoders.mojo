@@ -61,7 +61,7 @@ from checks.native_tests.prep_cls_host import arena_words
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, fixture_i32, read_fixture_bytes
 
-comptime PREP_ENC_DIR = "checks/native_tests/fixtures/prep_enc/"
+comptime PREP_ENC_DIR = "src/checks/native_tests/fixtures/prep_enc/"
 
 # ---------------------------------------------------------------- comparisons
 def same_word(got: Float32, want: Float64, label: String) raises:

@@ -90,7 +90,7 @@ comptime N = 60
 comptime D = 3
 comptime FOLDS = 3
 comptime CASES = 25
-comptime DIR = "checks/native_tests/fixtures/mf_cal/"
+comptime DIR = "src/checks/native_tests/fixtures/mf_cal/"
 
 
 def _glue() raises -> EntryRef:

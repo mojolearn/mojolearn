@@ -242,7 +242,7 @@ def read_i32_file(path: String) raises -> List[Int32]:
 
 
 # The stored fixtures, relative to the repository root (where the checks run).
-comptime FIXTURE_ROOT = "checks/native_tests/fixtures"
+comptime FIXTURE_ROOT = "src/checks/native_tests/fixtures"
 
 
 def fixture_path(family: String, name: String) -> String:

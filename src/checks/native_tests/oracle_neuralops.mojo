@@ -359,7 +359,7 @@ def _neuralops_file(unit: Int) raises:
 
 def test_neuralops_oracle() raises:
     var n = len(oracle_index("neuralops"))
-    require(n == NEURALOPS_ORACLE_FILES, "checks/oracle_fixtures/neuralops/INDEX lists " + String(n)
+    require(n == NEURALOPS_ORACLE_FILES, "src/checks/oracle_fixtures/neuralops/INDEX lists " + String(n)
             + " files, expected " + String(NEURALOPS_ORACLE_FILES))
     check_cases("neuralops oracle", n, _neuralops_file)
 

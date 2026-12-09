@@ -29,7 +29,7 @@ comptime PCS_HASH_GUARD = Int32(15337)
 
 def original_source() raises -> List[Float32]:
     var source = List[Float32](unsafe_uninit_length=360)
-    with open("checks/native_tests/fixtures/pcs/source.f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/pcs/source.f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 1440, "PCS original 60x6 source extent")
         var bp = bytes.unsafe_ptr()

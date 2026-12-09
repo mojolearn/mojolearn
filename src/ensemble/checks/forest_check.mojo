@@ -376,7 +376,7 @@ def arm_d_unimplemented_arms(ctx: DeviceContext) raises -> Int:
     var oracle_rows = 0
     var oracle_wrong = 0
     var text: String
-    with open("ensemble/bench/philox_oracle.txt", "r") as fh:
+    with open("src/ensemble/bench/philox_oracle.txt", "r") as fh:
         text = fh.read()
     var lines = text.split("\n")
     for li in range(len(lines)):

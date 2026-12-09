@@ -507,7 +507,7 @@ def _cluster_file(unit: Int) raises:
 
 def test_cluster_oracle() raises:
     var n = len(oracle_index("cluster"))
-    require(n == CLUSTER_ORACLE_FILES, "checks/oracle_fixtures/cluster/INDEX lists " + String(n) + " files, expected "
+    require(n == CLUSTER_ORACLE_FILES, "src/checks/oracle_fixtures/cluster/INDEX lists " + String(n) + " files, expected "
             + String(CLUSTER_ORACLE_FILES))
     check_cases("cluster oracle", n, _cluster_file)
 

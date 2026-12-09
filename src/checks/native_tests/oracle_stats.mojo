@@ -352,7 +352,7 @@ def _stats_file(unit: Int) raises:
 
 def test_stats_oracle() raises:
     var n = len(oracle_index("stats"))
-    require(n == STATS_ORACLE_FILES, "checks/oracle_fixtures/stats/INDEX lists " + String(n) + " files, expected "
+    require(n == STATS_ORACLE_FILES, "src/checks/oracle_fixtures/stats/INDEX lists " + String(n) + " files, expected "
             + String(STATS_ORACLE_FILES) + " (one per public function)")
     check_cases("stats oracle", n, _stats_file)
 

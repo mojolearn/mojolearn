@@ -79,14 +79,14 @@ from core.member_abi import (
 )
 from glm.host.logistic_native_host import qn_host_native_v1
 
-comptime SK_DIR = "checks/native_tests/fixtures/trees_sk/"
+comptime SK_DIR = "src/checks/native_tests/fixtures/trees_sk/"
 comptime NA = 1050
 comptime D = 10
 comptime K = 3
 comptime ROWS = 40
 comptime TREES = 5
 
-comptime SHAP_DIR = "checks/native_tests/fixtures/trees_shap/"
+comptime SHAP_DIR = "src/checks/native_tests/fixtures/trees_shap/"
 # test_kernel_explainer_logit's fits (check-trim-2, 2026-11-23; the file went from about 12 s to 166 s when that test
 # arrived): the two models are fitted on the first rows of the training split, not all 1,050, and the DART model
 # boosts DART_TREES rounds, not 20. Its assertions (exact Shapley values of the linked game, additivity in log-odds,
@@ -1116,7 +1116,7 @@ def test_agnostic_label_member() raises:
     _ = xb^
 
 
-comptime NBX_DIR = "checks/native_tests/fixtures/prep_nbx/"
+comptime NBX_DIR = "src/checks/native_tests/fixtures/prep_nbx/"
 
 
 def test_agnostic_categorical_member() raises:

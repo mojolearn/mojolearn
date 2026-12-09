@@ -297,7 +297,7 @@ def _msel_file(unit: Int) raises:
 def test_model_selection_oracle() raises:
     publish_msel_helpers_host()
     var n = len(oracle_index("model_selection"))
-    require(n == MSEL_ORACLE_FILES, "checks/oracle_fixtures/model_selection/INDEX lists " + String(n)
+    require(n == MSEL_ORACLE_FILES, "src/checks/oracle_fixtures/model_selection/INDEX lists " + String(n)
             + " files, expected " + String(MSEL_ORACLE_FILES))
     check_cases("model_selection oracle", n, _msel_file)
 

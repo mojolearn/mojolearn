@@ -143,7 +143,7 @@ def _randstreams_file(unit: Int) raises:
 
 def test_randstreams_oracle() raises:
     var n = len(oracle_index("randstreams"))
-    require(n == RANDSTREAMS_ORACLE_FILES, "checks/oracle_fixtures/randstreams/INDEX lists " + String(n)
+    require(n == RANDSTREAMS_ORACLE_FILES, "src/checks/oracle_fixtures/randstreams/INDEX lists " + String(n)
             + " files, expected " + String(RANDSTREAMS_ORACLE_FILES) + " (one per public name)")
     check_cases("randstreams oracle", n, _randstreams_file)
 

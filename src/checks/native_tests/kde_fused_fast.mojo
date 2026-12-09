@@ -38,7 +38,7 @@ from checks.native_tests.testsuite_cases import require, CPU_COLUMN_BUILD, check
 
 # DEVIATION 2490 is taken only by a FAST device build (kde/impl/neighbors/kernel_density.mojo).
 comptime FUSED_ARM = GLOBAL_NUMERIC_MODE == NUMERIC_FAST and not CPU_COLUMN_BUILD
-comptime DIR = "checks/native_tests/fixtures/kde_fused_fast/"
+comptime DIR = "src/checks/native_tests/fixtures/kde_fused_fast/"
 comptime TRACE_ENV = "MOJOLEARN_IDENTITY_TRACE"  # core/identity_trace.mojo
 comptime FLOAT_MIN = -3.4028234663852886e38
 comptime FE_SETS = 6

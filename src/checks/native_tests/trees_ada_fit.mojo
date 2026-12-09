@@ -62,7 +62,7 @@ from checks.native_tests.py2mojo_forest_fits import RfSpec, rf_config, RF_POISSO
 from checks.native_tests.bm_trees_et_fits import EtSpec, et_config
 from core.member_families import MEMBER_FAMILY_TREE, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_EXTRA_TREES
 
-comptime ADA_DIR = "checks/native_tests/fixtures/trees_ada/"
+comptime ADA_DIR = "src/checks/native_tests/fixtures/trees_ada/"
 comptime ADA_N = 120
 comptime ADA_D = 4
 comptime ADA_CASES = 17

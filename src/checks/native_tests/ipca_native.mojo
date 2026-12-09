@@ -41,7 +41,7 @@ comptime IPCA_RESIDENT_FIXTURES = 2
 
 def source_values(name: String, count: Int) raises -> List[Float32]:
     var result = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/ipca/" + name + ".f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/ipca/" + name + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 4 * count, "IPCA source extent")
         var bp = bytes.unsafe_ptr()
@@ -57,7 +57,7 @@ def source_values(name: String, count: Int) raises -> List[Float32]:
 
 def reference_values(name: String, count: Int) raises -> List[Float64]:
     var result = List[Float64](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/ipca/" + name + ".f64", "r") as file:
+    with open("src/checks/native_tests/fixtures/ipca/" + name + ".f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 8 * count, "IPCA reference extent")
         var bp = bytes.unsafe_ptr()

@@ -119,7 +119,7 @@ def _km_file(unit: Int) raises:
 
 def test_kernel_methods_oracle() raises:
     var n = len(oracle_index("kernel_methods"))
-    require(n == KERNEL_METHODS_ORACLE_FILES, "checks/oracle_fixtures/kernel_methods/INDEX lists " + String(n)
+    require(n == KERNEL_METHODS_ORACLE_FILES, "src/checks/oracle_fixtures/kernel_methods/INDEX lists " + String(n)
             + " files, expected " + String(KERNEL_METHODS_ORACLE_FILES) + " (one per public name)")
     check_cases("kernel methods oracle", n, _km_file)
 

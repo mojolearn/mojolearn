@@ -250,7 +250,7 @@ def _spectral_file(unit: Int) raises:
 
 def test_signal_spectral_oracle() raises:
     var n = len(oracle_index("signal_spectral"))
-    require(n == SPECTRAL_ORACLE_FILES, "checks/oracle_fixtures/signal_spectral/INDEX lists " + String(n)
+    require(n == SPECTRAL_ORACLE_FILES, "src/checks/oracle_fixtures/signal_spectral/INDEX lists " + String(n)
             + " files, expected " + String(SPECTRAL_ORACLE_FILES))
     check_cases("signal spectral oracle", n, _spectral_file)
 

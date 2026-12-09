@@ -22,8 +22,8 @@ from checks.native_tests.bm_trees_et_fits import (
     EtSpec, et_fit, et_predict, ET_POISSON, ET_GAMMA, ET_INVERSE_GAUSSIAN,
 )
 
-comptime SK_DIR = "checks/native_tests/fixtures/trees_sk/"
-comptime BM_DIR = "checks/native_tests/fixtures/trees_bm/"
+comptime SK_DIR = "src/checks/native_tests/fixtures/trees_sk/"
+comptime BM_DIR = "src/checks/native_tests/fixtures/trees_bm/"
 comptime NA = 1050
 comptime NB = 450
 comptime D = 10

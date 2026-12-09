@@ -502,8 +502,8 @@ def _gpu_cases() raises:
             raise Error("byte_lm_trainer_session: " + String(count) + " of " + String(BYTE_LM_TRAINER_SESSION_CASES) + " cases failed" + failed)
 
 
-comptime ROUTES_DIR = "checks/native_tests/fixtures/byte_lm_routes/"
-comptime HOST6_DIR = "checks/native_tests/fixtures/byte_lm_host6/"
+comptime ROUTES_DIR = "src/checks/native_tests/fixtures/byte_lm_routes/"
+comptime HOST6_DIR = "src/checks/native_tests/fixtures/byte_lm_host6/"
 comptime ROUTES_CASES_CPU = 3
 comptime ROUTES_CASES_GPU = 2
 comptime HOST_OP_LOGITS = 0  # training/byte_lm_host_dispatch.mojo

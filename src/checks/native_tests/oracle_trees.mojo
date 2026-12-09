@@ -140,7 +140,7 @@ def _trees_file(unit: Int) raises:
 
 def test_trees_oracle() raises:
     var n = len(oracle_index("trees"))
-    require(n == TREES_ORACLE_FILES, "checks/oracle_fixtures/trees/INDEX lists " + String(n) + " files, expected "
+    require(n == TREES_ORACLE_FILES, "src/checks/oracle_fixtures/trees/INDEX lists " + String(n) + " files, expected "
             + String(TREES_ORACLE_FILES))
     check_cases("trees oracle", n, _trees_file)
 

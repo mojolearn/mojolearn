@@ -86,7 +86,7 @@ def _causal_file(unit: Int) raises:
 
 def test_causal_oracle() raises:
     var n = len(oracle_index("causal"))
-    require(n == CAUSAL_ORACLE_FILES, "checks/oracle_fixtures/causal/INDEX lists " + String(n) + " files, expected "
+    require(n == CAUSAL_ORACLE_FILES, "src/checks/oracle_fixtures/causal/INDEX lists " + String(n) + " files, expected "
             + String(CAUSAL_ORACLE_FILES))
     check_cases("causal oracle", n, _causal_file)
 

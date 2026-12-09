@@ -16,7 +16,7 @@ comptime PCA_TEST_GUARD = Float32(27182.5)
 
 def input_values(name: String, count: Int) raises -> List[Float32]:
     var result = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/pca_native/" + name + ".f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/pca_native/" + name + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 4, "PCA input fixture extent changed")
         var bp = bytes.unsafe_ptr()
@@ -32,7 +32,7 @@ def input_values(name: String, count: Int) raises -> List[Float32]:
 
 def reference_values(name: String, part: String, count: Int) raises -> List[Float64]:
     var result = List[Float64](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/pca_native/" + name + "-" + part + ".f64", "r") as file:
+    with open("src/checks/native_tests/fixtures/pca_native/" + name + "-" + part + ".f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 8, "PCA reference fixture extent changed")
         var bp = bytes.unsafe_ptr()

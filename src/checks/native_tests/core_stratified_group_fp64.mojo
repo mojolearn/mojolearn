@@ -45,7 +45,7 @@ from core.hotpath_device import device_group_class_counts_on
 
 
 comptime STRATIFIED_GROUP_FIXTURES = 6
-comptime _DIR = "checks/native_tests/fixtures/stratified_group/"
+comptime _DIR = "src/checks/native_tests/fixtures/stratified_group/"
 
 
 @fieldwise_init

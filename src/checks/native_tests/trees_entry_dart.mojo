@@ -213,7 +213,7 @@ def run_case(unit: Int) raises:
     _ = out2
 
 
-comptime _REP_DIR = "checks/native_tests/fixtures/trees_rte/"
+comptime _REP_DIR = "src/checks/native_tests/fixtures/trees_rte/"
 comptime _REP_N = 120
 comptime _REP_D = 4
 comptime _REP_TREES = 8

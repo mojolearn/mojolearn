@@ -105,7 +105,7 @@ def _lowbit_file(unit: Int) raises:
 
 def test_lowbit_oracle() raises:
     var n = len(oracle_index("lowbit"))
-    require(n == LOWBIT_ORACLE_FILES, "checks/oracle_fixtures/lowbit/INDEX lists " + String(n) + " files, expected "
+    require(n == LOWBIT_ORACLE_FILES, "src/checks/oracle_fixtures/lowbit/INDEX lists " + String(n) + " files, expected "
             + String(LOWBIT_ORACLE_FILES))
     check_cases("lowbit oracle", n, _lowbit_file)
 

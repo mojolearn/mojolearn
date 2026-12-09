@@ -41,8 +41,8 @@ from x_prep.pt_blocked import IDN_PT_BLOCKED
 from x_prep.host.rr_eigh_host import IDN_RR_EIGH
 from checks.native_tests.testsuite_cases import require
 
-comptime PREP_SCALERS_DIR = "checks/native_tests/fixtures/prep_scalers/"
-comptime PREP_MEMBERS_DIR = "checks/native_tests/fixtures/prep_members/"
+comptime PREP_SCALERS_DIR = "src/checks/native_tests/fixtures/prep_scalers/"
+comptime PREP_MEMBERS_DIR = "src/checks/native_tests/fixtures/prep_members/"
 comptime MEMBER_PREP = 0
 comptime MEMBER_SCALER = 1
 

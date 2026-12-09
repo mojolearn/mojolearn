@@ -518,4 +518,4 @@ def m3_corpus_dir(k: Int) raises -> String:
     the reference dumps and manifest. The check that reads these REFUSES
     BY NAME while the directory does not exist -- generation is RUN OWED
     on the corpus side; a missing fixture is a refusal, never a skip."""
-    return String("checks/native_tests/fixtures/mamba/mamba3/") + String(m3_corpus_case(k).name)
+    return String("src/checks/native_tests/fixtures/mamba/mamba3/") + String(m3_corpus_case(k).name)

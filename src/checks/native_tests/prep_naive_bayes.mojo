@@ -209,7 +209,7 @@ def test_sample_weight() raises:
 
 
 # ---- test_categorical: CategoricalNB(alpha=0.5), 500 x 4 categories 0..4 ----
-comptime NBX_DIR = "checks/native_tests/fixtures/prep_nbx/"
+comptime NBX_DIR = "src/checks/native_tests/fixtures/prep_nbx/"
 
 
 def nbx_f32(name: String, count: Int) raises -> List[Float32]:

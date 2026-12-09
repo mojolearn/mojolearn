@@ -33,8 +33,8 @@ from checks.native_tests.bm_rest_boost_fits import (
     r2_f64,
 )
 
-comptime SK_DIR = "checks/native_tests/fixtures/trees_sk/"
-comptime RTE_DIR = "checks/native_tests/fixtures/trees_rte/"
+comptime SK_DIR = "src/checks/native_tests/fixtures/trees_sk/"
+comptime RTE_DIR = "src/checks/native_tests/fixtures/trees_rte/"
 comptime NA = 1050
 comptime NB = 450
 comptime D = 10

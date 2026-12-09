@@ -150,7 +150,7 @@ def _chem_file(unit: Int) raises:
 
 def test_chem_oracle() raises:
     var n = len(oracle_index("chem"))
-    require(n == CHEM_ORACLE_FILES, "checks/oracle_fixtures/chem/INDEX lists " + String(n) + " files, expected "
+    require(n == CHEM_ORACLE_FILES, "src/checks/oracle_fixtures/chem/INDEX lists " + String(n) + " files, expected "
             + String(CHEM_ORACLE_FILES))
     check_cases("chem oracle", n, _chem_file)
 

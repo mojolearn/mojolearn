@@ -16,7 +16,7 @@ from sequence.exec_trait import Exec
 from checks.native_tests.testsuite_cases import require
 
 
-comptime _DIR = "checks/native_tests/fixtures/ops_higher/"
+comptime _DIR = "src/checks/native_tests/fixtures/ops_higher/"
 
 # Op codes and words of the public session (autograd/ops_api.mojo).
 comptime _MATMUL = 1

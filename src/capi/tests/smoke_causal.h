@@ -293,7 +293,7 @@ static int csl_cmp_i64(const void *a, const void *b) {
 /* ---- NearestNeighborMatch: every case of NearestNeighborMatch.oracle (slots: score, treatment; the output: the
  * pair count, then the sorted pairs treated * N + control) through match (query 1), exact */
 static void csl_match_oracle(void) {
-    const char *path = "checks/oracle_fixtures/causal/NearestNeighborMatch.oracle";
+    const char *path = "src/checks/oracle_fixtures/causal/NearestNeighborMatch.oracle";
     FILE *f = fopen(path, "r");
     CHECK(f != NULL, "the oracle fixture %s is missing (the smoke runs from the repository root)", path);
     if (!f) return;

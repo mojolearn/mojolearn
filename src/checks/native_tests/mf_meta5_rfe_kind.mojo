@@ -54,7 +54,7 @@ from x_prep.transport_host import x_prep_transport_host_v1
 from core.transport_abi import XP_OP_COUNT
 from xtrees.glue_runs import publish_x_trees_glue
 
-comptime DIR = "checks/native_tests/fixtures/prep_sel_mf/"
+comptime DIR = "src/checks/native_tests/fixtures/prep_sel_mf/"
 comptime N = 300
 comptime D = 8
 comptime K = 3

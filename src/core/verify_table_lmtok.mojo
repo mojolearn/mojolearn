@@ -286,9 +286,9 @@ def _lane_7() raises -> VerifyLane:
 def _lane_8() raises -> VerifyLane:
     var lane = VerifyLane(String("lm_corpus.prepare"), VERIFY_KIND_FUNCTION, String(""), False)
     lane.keys.append(String("corpus"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("checks/oracle_fixtures/tokenizer_lm1/corpus.txt")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt")))
     lane.keys.append(String("vocab"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")))
+    lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv")))
     lane.keys.append(String("cache_dir"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, String("build/capi/lm1-cache")))
     return lane^

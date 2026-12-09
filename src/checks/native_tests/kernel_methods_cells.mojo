@@ -37,7 +37,7 @@ trait KernelMethodsCellCalls:
 
 def input_values(name: String, count: Int, recorded_count: Int) raises -> List[Float32]:
     var result = List[Float32](length=count, fill=Float32(0))
-    with open("checks/native_tests/fixtures/kernel_methods_cells/" + name + "-input.f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/kernel_methods_cells/" + name + "-input.f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == recorded_count * 4 and count <= recorded_count, "kernel input fixture extent changed")
         var bp = bytes.unsafe_ptr()
@@ -54,7 +54,7 @@ def input_values(name: String, count: Int, recorded_count: Int) raises -> List[F
 def reference_values(name: String, kind: Int, count: Int) raises -> List[Float64]:
     var names: List[String] = ["cosine", "chi2", "chi2-g03", "additive-chi2"]
     var result = List[Float64](length=count, fill=Float64(0))
-    with open("checks/native_tests/fixtures/kernel_methods_cells/" + name + "-" + names[kind] + ".f64", "r") as file:
+    with open("src/checks/native_tests/fixtures/kernel_methods_cells/" + name + "-" + names[kind] + ".f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 8, "kernel reference fixture extent changed")
         var bp = bytes.unsafe_ptr()

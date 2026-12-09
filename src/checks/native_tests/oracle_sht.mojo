@@ -91,7 +91,7 @@ def _sht_file(unit: Int) raises:
 
 def test_sht_oracle() raises:
     var n = len(oracle_index("sht"))
-    require(n == SHT_ORACLE_FILES, "checks/oracle_fixtures/sht/INDEX lists " + String(n) + " files, expected "
+    require(n == SHT_ORACLE_FILES, "src/checks/oracle_fixtures/sht/INDEX lists " + String(n) + " files, expected "
             + String(SHT_ORACLE_FILES))
     check_cases("sht oracle", n, _sht_file)
 

@@ -11,7 +11,7 @@ comptime GP_GUARD64 = Float64(987654.125)
 
 def input_labels(name: String, part: String, count: Int) raises -> List[Int32]:
     var values = List[Int32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/gp/" + name + "-" + part + ".i32", "r") as file:
+    with open("src/checks/native_tests/fixtures/gp/" + name + "-" + part + ".i32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 4 * count, "GP label fixture extent")
         var bp = bytes.unsafe_ptr()
@@ -27,7 +27,7 @@ def input_labels(name: String, part: String, count: Int) raises -> List[Int32]:
 
 def input_values(name: String, part: String, count: Int) raises -> List[Float32]:
     var values = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/gp/" + name + "-" + part + ".f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/gp/" + name + "-" + part + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 4 * count, "GP input fixture extent")
         var bp = bytes.unsafe_ptr()
@@ -43,7 +43,7 @@ def input_values(name: String, part: String, count: Int) raises -> List[Float32]
 
 def reference_values(name: String, part: String, count: Int) raises -> List[Float64]:
     var values = List[Float64](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/gp/" + name + "-" + part + ".f64", "r") as file:
+    with open("src/checks/native_tests/fixtures/gp/" + name + "-" + part + ".f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 8 * count, "GP reference fixture extent")
         var bp = bytes.unsafe_ptr()

@@ -46,7 +46,7 @@ comptime CASES = 4
 comptime N = 500
 comptime D = 4
 comptime K = 3
-comptime BM_DIR = "checks/native_tests/fixtures/prep_sel_bm/"
+comptime BM_DIR = "src/checks/native_tests/fixtures/prep_sel_bm/"
 
 
 def _fam() -> Int:

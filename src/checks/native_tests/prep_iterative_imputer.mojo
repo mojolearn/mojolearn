@@ -124,8 +124,8 @@ from x_linear.ops_entry_host import x_linear_ops_host_v1
 comptime N = 400
 comptime D = 5
 comptime SEEDS = 12
-comptime MF_ITERIMP_DIR = "checks/native_tests/fixtures/mf_iterimp/"
-comptime MF_ITERIMP2_DIR = "checks/native_tests/fixtures/mf_iterimp2/"
+comptime MF_ITERIMP_DIR = "src/checks/native_tests/fixtures/mf_iterimp/"
+comptime MF_ITERIMP2_DIR = "src/checks/native_tests/fixtures/mf_iterimp2/"
 
 
 def _x(seed: Int) raises -> List[Float32]:

@@ -394,7 +394,7 @@ def _unit(unit: Int) raises:
 
 def test_nn_cnn_member() raises:
     publish_x_cnn_host_entries()
-    require(len(oracle_index("cnn")) == 10, "checks/oracle_fixtures/cnn/INDEX lists 10 files")
+    require(len(oracle_index("cnn")) == 10, "src/checks/oracle_fixtures/cnn/INDEX lists 10 files")
     check_cases("nn-cnn member", _UNITS, _unit)
 
 

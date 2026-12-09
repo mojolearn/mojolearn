@@ -34,7 +34,7 @@ from sequence.ops import FP
 
 comptime GARCH_N = 1500
 comptime GARCH_H = 3
-comptime GARCH_FIXTURE_PATH = "checks/fixtures/sequence/garch_sim_n1500_seed0.f32"
+comptime GARCH_FIXTURE_PATH = "src/checks/fixtures/sequence/garch_sim_n1500_seed0.f32"
 
 
 def _t_term64(nu: Float64, r: Float64, s2: Float64) -> Float64:

@@ -42,7 +42,7 @@ comptime TSVD_FIT_FIXTURES = 10
 
 def input_values(name: String, count: Int) raises -> List[Float32]:
     var result = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/tsvd_fit/" + name + ".f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/tsvd_fit/" + name + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 4, "TSVD input fixture extent")
         var bp = bytes.unsafe_ptr()
@@ -58,7 +58,7 @@ def input_values(name: String, count: Int) raises -> List[Float32]:
 
 def reference_values(name: String, part: String, count: Int) raises -> List[Float64]:
     var result = List[Float64](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/tsvd_fit/" + name + "-" + part + ".f64", "r") as file:
+    with open("src/checks/native_tests/fixtures/tsvd_fit/" + name + "-" + part + ".f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 8, "TSVD reference fixture extent")
         var bp = bytes.unsafe_ptr()

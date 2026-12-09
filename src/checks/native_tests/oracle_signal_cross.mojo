@@ -198,7 +198,7 @@ def _cross_file(unit: Int) raises:
 
 def test_signal_cross_oracle() raises:
     var n = len(oracle_index("signal_cross"))
-    require(n == CROSS_ORACLE_FILES, "checks/oracle_fixtures/signal_cross/INDEX lists " + String(n)
+    require(n == CROSS_ORACLE_FILES, "src/checks/oracle_fixtures/signal_cross/INDEX lists " + String(n)
             + " files, expected " + String(CROSS_ORACLE_FILES))
     check_cases("signal cross oracle", n, _cross_file)
 

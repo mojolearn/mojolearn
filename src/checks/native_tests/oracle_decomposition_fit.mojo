@@ -168,7 +168,7 @@ def _file(unit: Int) raises:
 
 def test_decomposition_fit_oracle() raises:
     var n = len(oracle_index("decomposition_fit"))
-    require(n == DECOMPOSITION_FIT_ORACLE_FILES, "checks/oracle_fixtures/decomposition_fit/INDEX lists " + String(n)
+    require(n == DECOMPOSITION_FIT_ORACLE_FILES, "src/checks/oracle_fixtures/decomposition_fit/INDEX lists " + String(n)
             + " files, expected " + String(DECOMPOSITION_FIT_ORACLE_FILES))
     check_cases("decomposition_fit oracle", n, _file)
 

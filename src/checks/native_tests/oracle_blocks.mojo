@@ -409,7 +409,7 @@ def _blocks_file(unit: Int) raises:
 
 def test_blocks_oracle() raises:
     var n = len(oracle_index("blocks"))
-    require(n == BLOCKS_ORACLE_FILES, "checks/oracle_fixtures/blocks/INDEX lists " + String(n)
+    require(n == BLOCKS_ORACLE_FILES, "src/checks/oracle_fixtures/blocks/INDEX lists " + String(n)
             + " files, expected " + String(BLOCKS_ORACLE_FILES) + " (one per public name)")
     check_cases("blocks oracle", n, _blocks_file)
 

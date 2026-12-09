@@ -23,7 +23,7 @@ from checks.native_tests.py2mojo_forest_fits import (
 )
 from ensemble.forest_config_run import FOREST_FEATURES_LOG2
 
-comptime DIR = "checks/native_tests/fixtures/trees_b4/"
+comptime DIR = "src/checks/native_tests/fixtures/trees_b4/"
 comptime N = 500
 comptime D = 7
 

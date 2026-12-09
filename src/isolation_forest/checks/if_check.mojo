@@ -468,7 +468,7 @@ def check_if_xorwow_matches_curand() raises:
     var seqp = tables.sequence.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
     var offp = tables.offset.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
     var text: String
-    with open("isolation_forest/checks/xorwow_reference.tsv", "r") as fh:
+    with open("src/isolation_forest/checks/xorwow_reference.tsv", "r") as fh:
         text = fh.read()
     var lines = text.split("\n")
     var n_checked = 0
@@ -728,10 +728,10 @@ def _run_xorwow_on_device(
 def check_if_xorwow_on_device() raises:
     var ctx = DeviceContext()
     var seq_refs = _read_reference(
-        "isolation_forest/checks/xorwow_reference.tsv", False
+        "src/isolation_forest/checks/xorwow_reference.tsv", False
     )
     var off_refs = _read_reference(
-        "isolation_forest/checks/xorwow_offset_reference.tsv", True
+        "src/isolation_forest/checks/xorwow_offset_reference.tsv", True
     )
     if len(seq_refs) != 6 or len(seq_refs[0].u32) != 1024:
         raise Error("xorwow_reference.tsv: expected 6 x 1024")

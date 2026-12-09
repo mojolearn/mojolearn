@@ -64,7 +64,7 @@ from extratrees.impl.randomforest.host_forest import (
 )
 
 
-comptime REFERENCE_PATH = "extratrees/tools/sklearn_reference.txt"
+comptime REFERENCE_PATH = "src/extratrees/tools/sklearn_reference.txt"
 comptime N_TREES: Int32 = 100
 """Sklearn's `n_estimators` default, and the count the reference was built at.
 A different count would compare two different estimators."""

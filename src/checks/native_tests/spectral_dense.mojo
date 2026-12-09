@@ -40,7 +40,7 @@ def clear(failures: List[Int], message: String) raises:
 
 def read_words(name: String, count: Int) raises -> List[UInt32]:
     var values = List[UInt32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/spectral/" + name, "r") as file:
+    with open("src/checks/native_tests/fixtures/spectral/" + name, "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 4 * count, "Spectral fixture extent")
         var bp = bytes.unsafe_ptr()

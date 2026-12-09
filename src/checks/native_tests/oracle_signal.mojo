@@ -1145,7 +1145,7 @@ def _signal_file(unit: Int) raises:
 
 def test_signal_oracle() raises:
     var n = len(oracle_index("signal"))
-    require(n == SIGNAL_ORACLE_FILES, "checks/oracle_fixtures/signal/INDEX lists " + String(n) + " files, expected "
+    require(n == SIGNAL_ORACLE_FILES, "src/checks/oracle_fixtures/signal/INDEX lists " + String(n) + " files, expected "
             + String(SIGNAL_ORACLE_FILES) + " (one per public function)")
     check_cases("signal oracle", n, _signal_file)
 

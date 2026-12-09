@@ -294,7 +294,7 @@ def _tensor_file(unit: Int) raises:
 
 def test_tensor_oracle() raises:
     var n = len(oracle_index("tensor"))
-    require(n == TENSOR_ORACLE_FILES, "checks/oracle_fixtures/tensor/INDEX lists " + String(n) + " files, expected "
+    require(n == TENSOR_ORACLE_FILES, "src/checks/oracle_fixtures/tensor/INDEX lists " + String(n) + " files, expected "
             + String(TENSOR_ORACLE_FILES))
     check_cases_serial("tensor oracle", n, _tensor_file)
 

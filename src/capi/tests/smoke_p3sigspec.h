@@ -440,7 +440,7 @@ static void p3ss_diffmap(void) {
 
 static void p3ss_pelt_case(const char *name) {
     p3ss_case c;
-    if (p3ss_case_read("checks/oracle_fixtures/signal/Pelt.oracle", name, &c) != 0) {
+    if (p3ss_case_read("src/checks/oracle_fixtures/signal/Pelt.oracle", name, &c) != 0) {
         p3ss_case_free(&c);
         return;
     }
@@ -520,7 +520,7 @@ static void p3ss_pelt(void) {
        is refused in the door's TypeError words */
     {
         p3ss_case c;
-        if (p3ss_case_read("checks/oracle_fixtures/signal/Pelt.oracle", "two_steps", &c) == 0 && c.n_ins > 0
+        if (p3ss_case_read("src/checks/oracle_fixtures/signal/Pelt.oracle", "two_steps", &c) == 0 && c.n_ins > 0
             && c.in64[0] && p3ss_float(&c, "PEN", 0.0) == 3.0) {
             int64_t fam = -1, made = 0;
             const char *sk[2] = {"min_size", "jump"};
@@ -602,7 +602,7 @@ enum { P3SS_WP_CAP = 4096 };
 
 static void p3ss_wp_case(const char *name) {
     p3ss_case c;
-    if (p3ss_case_read("checks/oracle_fixtures/signal/WaveletPacket.oracle", name, &c) != 0) {
+    if (p3ss_case_read("src/checks/oracle_fixtures/signal/WaveletPacket.oracle", name, &c) != 0) {
         p3ss_case_free(&c);
         return;
     }
@@ -746,7 +746,7 @@ enum { P3SS_SHT_CAP = 16384 };
 
 static void p3ss_sht_case(const char *est, const char *name) {
     char path[128];
-    snprintf(path, sizeof path, "checks/oracle_fixtures/sht/%s.oracle", est);
+    snprintf(path, sizeof path, "src/checks/oracle_fixtures/sht/%s.oracle", est);
     p3ss_case c;
     if (p3ss_case_read(path, name, &c) != 0) {
         p3ss_case_free(&c);

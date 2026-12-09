@@ -158,7 +158,7 @@ def _run_cpu() raises:
 
 
 comptime ETS_SF_H = 8
-comptime ETS_SF_DIR = "checks/native_tests/fixtures/tsa_ets_statsforecast/"
+comptime ETS_SF_DIR = "src/checks/native_tests/fixtures/tsa_ets_statsforecast/"
 
 
 def ets_statsforecast[R: EtsRun]() raises:

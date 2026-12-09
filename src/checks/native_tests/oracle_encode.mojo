@@ -210,7 +210,7 @@ def _encode_file(unit: Int) raises:
 
 def test_encode_oracle() raises:
     var n = len(oracle_index("encode"))
-    require(n == ENCODE_ORACLE_FILES, "checks/oracle_fixtures/encode/INDEX lists " + String(n) + " files, expected "
+    require(n == ENCODE_ORACLE_FILES, "src/checks/oracle_fixtures/encode/INDEX lists " + String(n) + " files, expected "
             + String(ENCODE_ORACLE_FILES) + " (one per public name)")
     check_cases("encode oracle", n, _encode_file)
 

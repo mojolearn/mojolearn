@@ -83,7 +83,7 @@ from ensemble.decisiontree.batched_levelalgo.random_utils import (
 from max.gpu.host import DeviceContext
 from checks.native_tests.kit import download_host_into
 
-comptime ORACLE = "ensemble/bench/philox_oracle.txt"
+comptime ORACLE = "src/ensemble/bench/philox_oracle.txt"
 
 
 @fieldwise_init

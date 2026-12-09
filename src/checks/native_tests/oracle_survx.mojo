@@ -88,7 +88,7 @@ def _survx_file(unit: Int) raises:
 
 def test_survx_oracle() raises:
     var n = len(oracle_index("survx"))
-    require(n == SURVX_ORACLE_FILES, "checks/oracle_fixtures/survx/INDEX lists " + String(n)
+    require(n == SURVX_ORACLE_FILES, "src/checks/oracle_fixtures/survx/INDEX lists " + String(n)
             + " files, expected " + String(SURVX_ORACLE_FILES))
     check_cases("survx oracle", n, _survx_file)
 

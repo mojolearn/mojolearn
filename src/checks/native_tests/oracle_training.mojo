@@ -372,7 +372,7 @@ def _training_file(unit: Int) raises:
 
 def test_training_oracle() raises:
     var n = len(oracle_index("training"))
-    require(n == TRAINING_ORACLE_FILES, "checks/oracle_fixtures/training/INDEX lists " + String(n)
+    require(n == TRAINING_ORACLE_FILES, "src/checks/oracle_fixtures/training/INDEX lists " + String(n)
             + " files, expected " + String(TRAINING_ORACLE_FILES) + " (one per public name)")
     check_cases("training oracle", n, _training_file)
 

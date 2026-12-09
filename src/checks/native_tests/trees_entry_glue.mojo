@@ -532,7 +532,7 @@ def run_case(unit: Int) raises:
 # arm of `test_calibration`, against scikit-learn's folds, `_sigmoid_calibration` and IsotonicRegression stored by
 # `tools/py2mojo_native_fixtures_b3.py` in `fixtures/trees_glue/`. The CalibratedClassifierCV log-loss arm stays in
 # Python (a composition over Python-object members in bindings/trees_public_meta_door.mojo).
-comptime GLUE_DIR = "checks/native_tests/fixtures/trees_glue/"
+comptime GLUE_DIR = "src/checks/native_tests/fixtures/trees_glue/"
 comptime TREES_GLUE_SKLEARN_CASES = 3
 
 

@@ -505,7 +505,7 @@ def test_survival_oracle_serial_probe() raises:
 
 def test_survival_oracle() raises:
     var n = len(oracle_index("survival"))
-    require(n == SURVIVAL_ORACLE_FILES, "checks/oracle_fixtures/survival/INDEX lists " + String(n)
+    require(n == SURVIVAL_ORACLE_FILES, "src/checks/oracle_fixtures/survival/INDEX lists " + String(n)
             + " files, expected " + String(SURVIVAL_ORACLE_FILES) + " (one per public name)")
     check_cases("survival oracle", n, _survival_file)
 

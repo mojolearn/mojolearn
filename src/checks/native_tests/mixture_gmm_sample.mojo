@@ -59,7 +59,7 @@ trait GmmSampleCalls:
 def blobs(seed: Int, n: Int) raises -> List[Float32]:
     var count = n * GMM_D
     var result = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/mixture_gmm_sample/blobs-seed" + String(seed) + "-" + String(n) + "x3.f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/mixture_gmm_sample/blobs-seed" + String(seed) + "-" + String(n) + "x3.f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 4, "GMM blob fixture extent changed")
         var bp = bytes.unsafe_ptr()

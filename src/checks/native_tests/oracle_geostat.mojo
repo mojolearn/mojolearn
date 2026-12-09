@@ -262,7 +262,7 @@ def _geostat_file(unit: Int) raises:
 
 def test_geostat_oracle() raises:
     var n = len(oracle_index("geostat"))
-    require(n == GEOSTAT_ORACLE_FILES, "checks/oracle_fixtures/geostat/INDEX lists " + String(n) + " files, expected "
+    require(n == GEOSTAT_ORACLE_FILES, "src/checks/oracle_fixtures/geostat/INDEX lists " + String(n) + " files, expected "
             + String(GEOSTAT_ORACLE_FILES))
     check_cases("geostat oracle", n, _geostat_file)
 

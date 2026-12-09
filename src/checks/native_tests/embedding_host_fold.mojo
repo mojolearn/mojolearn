@@ -32,7 +32,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, fixture_i32
 
-comptime EMB_DIR = "checks/native_tests/fixtures/emb_host/"
+comptime EMB_DIR = "src/checks/native_tests/fixtures/emb_host/"
 comptime V = 11
 comptime D = 5
 comptime T = 37

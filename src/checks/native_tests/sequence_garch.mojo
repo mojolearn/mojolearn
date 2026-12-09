@@ -38,10 +38,10 @@ from checks.native_tests.py2mojo_fixture_words import fixture_f64
 comptime GARCH_FIXTURES = 1
 comptime GARCH_N = 1500
 comptime GARCH_H = 3
-comptime GARCH_FIXTURE_PATH = "checks/fixtures/sequence/garch_sim_n1500_seed0.f32"
+comptime GARCH_FIXTURE_PATH = "src/checks/fixtures/sequence/garch_sim_n1500_seed0.f32"
 
 
-comptime GARCH_ARCH_DIR = "checks/native_tests/fixtures/sequence_garch_arch/"
+comptime GARCH_ARCH_DIR = "src/checks/native_tests/fixtures/sequence_garch_arch/"
 
 
 def run_garch_arch[E: Exec](mut ex: E) raises:

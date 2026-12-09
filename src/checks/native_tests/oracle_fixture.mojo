@@ -18,7 +18,7 @@ No `main()` here: a shared module that is not a test file (testsuite_cases.mojo'
 from std.math import floor
 from std.memory import bitcast
 
-comptime ORACLE_ROOT = "checks/oracle_fixtures"
+comptime ORACLE_ROOT = "src/checks/oracle_fixtures"
 comptime ORACLE_VERSION = 1
 
 comptime ORACLE_PLAIN = 0

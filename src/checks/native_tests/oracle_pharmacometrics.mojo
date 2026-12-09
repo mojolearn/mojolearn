@@ -83,7 +83,7 @@ def _pmx_file(unit: Int) raises:
 
 def test_pharmacometrics_oracle() raises:
     var n = len(oracle_index("pharmacometrics"))
-    require(n == PHARMACOMETRICS_ORACLE_FILES, "checks/oracle_fixtures/pharmacometrics/INDEX lists " + String(n)
+    require(n == PHARMACOMETRICS_ORACLE_FILES, "src/checks/oracle_fixtures/pharmacometrics/INDEX lists " + String(n)
             + " files, expected " + String(PHARMACOMETRICS_ORACLE_FILES))
     check_cases("pharmacometrics oracle", n, _pmx_file)
 

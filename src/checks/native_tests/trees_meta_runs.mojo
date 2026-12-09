@@ -38,7 +38,7 @@ from x_metrics.descriptor_host import metrics_program_host_v1
 comptime CASES = 9
 comptime ROC_N = 80
 comptime ROC_K = 3
-comptime ROC_DIR = "checks/native_tests/fixtures/meta_runs/"
+comptime ROC_DIR = "src/checks/native_tests/fixtures/meta_runs/"
 
 
 def _glue() raises -> EntryRef:

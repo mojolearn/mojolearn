@@ -20,7 +20,7 @@ from x_prep.iterimp_run import (
 )
 from checks.native_tests.py2mojo_host_members import host_route, host_idn_fam
 
-comptime PREP_ITERIMP_DIR = "checks/native_tests/fixtures/prep_iterimp/"
+comptime PREP_ITERIMP_DIR = "src/checks/native_tests/fixtures/prep_iterimp/"
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 

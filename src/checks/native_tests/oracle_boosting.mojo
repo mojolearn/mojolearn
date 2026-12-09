@@ -114,7 +114,7 @@ def test_boosting_oracle() raises:
     publish_host_images()
     publish_host_members()
     var n = len(oracle_index("boosting"))
-    require(n == BOOSTING_ORACLE_FILES, "checks/oracle_fixtures/boosting/INDEX lists " + String(n)
+    require(n == BOOSTING_ORACLE_FILES, "src/checks/oracle_fixtures/boosting/INDEX lists " + String(n)
             + " files, expected " + String(BOOSTING_ORACLE_FILES))
     check_cases("boosting oracle", n, _boosting_file)
 

@@ -40,7 +40,7 @@ from core.member_abi import MEMBER_BLOCK_SCALARS, MEMBER_F64
 from x_linear.door_run import xl_bayes_sigma_run
 from x_linear.ops_entry_host import x_linear_ops_host_v1
 
-comptime DIR = "checks/native_tests/fixtures/mf_bayes_std/"
+comptime DIR = "src/checks/native_tests/fixtures/mf_bayes_std/"
 comptime N = 200
 comptime Q = 50
 

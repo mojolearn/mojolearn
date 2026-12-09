@@ -403,7 +403,7 @@ def test_pca_native() raises:
 # to rtol 5e-3, atol 8e-4; C C^T = I to rtol 5e-3, atol 5e-4. The Python owner, the audit of Python orchestration and
 # the published attributes stay in Python. Independent rows run across the host cores.
 comptime PCA_RANDOM_CASES = 6
-comptime PCA_RANDOM_DIR = "checks/native_tests/fixtures/pca_random/"
+comptime PCA_RANDOM_DIR = "src/checks/native_tests/fixtures/pca_random/"
 
 
 def randomized_fixture(driver: PCANativeDriver, unit: Int) raises:

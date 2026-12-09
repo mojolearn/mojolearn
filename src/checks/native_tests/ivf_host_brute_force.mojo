@@ -23,7 +23,7 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32, fixture_i32
 
-comptime IVF_DIR = "checks/native_tests/fixtures/ivf_host/"
+comptime IVF_DIR = "src/checks/native_tests/fixtures/ivf_host/"
 comptime N = 300
 comptime DIM = 6
 comptime Q = 9

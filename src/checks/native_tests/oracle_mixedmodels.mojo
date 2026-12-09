@@ -218,7 +218,7 @@ def _mixed_file(unit: Int) raises:
 
 def test_mixedmodels_oracle() raises:
     var n = len(oracle_index("mixedmodels"))
-    require(n == MIXEDMODELS_ORACLE_FILES, "checks/oracle_fixtures/mixedmodels/INDEX lists " + String(n)
+    require(n == MIXEDMODELS_ORACLE_FILES, "src/checks/oracle_fixtures/mixedmodels/INDEX lists " + String(n)
             + " files, expected " + String(MIXEDMODELS_ORACLE_FILES))
     check_cases("mixedmodels oracle", n, _mixed_file)
 

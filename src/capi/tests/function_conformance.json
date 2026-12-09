@@ -15987,7 +15987,7 @@
             {
               "key": "corpus",
               "kind": "str",
-              "text": "checks/oracle_fixtures/tokenizer_lm1/corpus.txt"
+              "text": "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt"
             },
             {
               "key": "vocab_size",
@@ -16005,7 +16005,7 @@
             {
               "key": "corpus",
               "kind": "str",
-              "text": "checks/oracle_fixtures/tokenizer_lm1/corpus.txt"
+              "text": "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt"
             },
             {
               "key": "vocab",
@@ -16023,12 +16023,12 @@
             {
               "key": "corpus",
               "kind": "str",
-              "text": "checks/oracle_fixtures/tokenizer_lm1/corpus.txt"
+              "text": "src/checks/oracle_fixtures/tokenizer_lm1/corpus.txt"
             },
             {
               "key": "vocab",
               "kind": "str",
-              "text": "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"
+              "text": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"
             },
             {
               "key": "cache_dir",
@@ -16669,7 +16669,7 @@
             {
               "key": "vocabulary",
               "kind": "str",
-              "text": "checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"
+              "text": "src/checks/oracle_fixtures/tokenizer_lm1/ranks.tsv"
             }
           ],
           "arrays": [],

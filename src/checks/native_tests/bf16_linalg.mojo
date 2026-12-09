@@ -217,7 +217,7 @@ def test_device_fixtures() raises:
 #   fast_products      18 rows: (m, n, k) in (1,9,7), (31,33,17), (65,63,129) x NN / NT / TN x float32 or bf16 a,
 #                      operands drawn by NumPy (fixtures/bf16_fast/, tools/py2mojo_native_fixtures_bP.py): every
 #                      cell within 4 k eps32 * (|A| . |B|) + 1e-6 of the float64 product of the RNE operands
-comptime BF16_FAST_DIR = "checks/native_tests/fixtures/bf16_fast/"
+comptime BF16_FAST_DIR = "src/checks/native_tests/fixtures/bf16_fast/"
 comptime FLOAT32_EPS = 1.1920928955078125e-07
 
 

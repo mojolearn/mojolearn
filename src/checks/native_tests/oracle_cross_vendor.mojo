@@ -68,7 +68,7 @@ def _file(unit: Int) raises:
 
 def test_cross_vendor_oracle() raises:
     var n = len(oracle_index("cross_vendor"))
-    require(n == 1, "checks/oracle_fixtures/cross_vendor/INDEX lists " + String(n) + " files, expected 1")
+    require(n == 1, "src/checks/oracle_fixtures/cross_vendor/INDEX lists " + String(n) + " files, expected 1")
     check_cases("cross_vendor oracle", n, _file)
 
 

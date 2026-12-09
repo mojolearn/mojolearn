@@ -568,7 +568,7 @@ def _neighbors_file(unit: Int) raises:
 
 def test_neighbors_oracle() raises:
     var n = len(oracle_index("neighbors"))
-    require(n == NEIGHBORS_ORACLE_FILES, "checks/oracle_fixtures/neighbors/INDEX lists " + String(n)
+    require(n == NEIGHBORS_ORACLE_FILES, "src/checks/oracle_fixtures/neighbors/INDEX lists " + String(n)
             + " files, expected " + String(NEIGHBORS_ORACLE_FILES))
     check_cases("neighbors oracle", n, _neighbors_file)
 

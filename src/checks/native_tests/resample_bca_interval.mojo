@@ -32,7 +32,7 @@ from resample.resample_statistics import STAT_DIFF_MEANS, STAT_MEAN, STAT_QUANTI
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require, fixture_f32
 
-comptime BCA_DIR = "checks/native_tests/fixtures/resample_bca/"
+comptime BCA_DIR = "src/checks/native_tests/fixtures/resample_bca/"
 comptime BCA_N = 600
 comptime BCA_B = 4000
 comptime BCA_UNITS = 8

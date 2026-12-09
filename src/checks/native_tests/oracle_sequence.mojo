@@ -322,7 +322,7 @@ def _sequence_file(unit: Int) raises:
 
 def test_sequence_oracle() raises:
     var n = len(oracle_index("sequence"))
-    require(n == SEQUENCE_ORACLE_FILES, "checks/oracle_fixtures/sequence/INDEX lists " + String(n)
+    require(n == SEQUENCE_ORACLE_FILES, "src/checks/oracle_fixtures/sequence/INDEX lists " + String(n)
             + " files, expected " + String(SEQUENCE_ORACLE_FILES) + " (one per public name)")
     check_cases("sequence oracle", n, _sequence_file)
 

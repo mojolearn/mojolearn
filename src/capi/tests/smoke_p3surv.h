@@ -289,7 +289,7 @@ static FILE *p3sv_open(const char *path) {
 /* ---- KaplanMeierFitter: every case of KaplanMeierFitter.oracle (slots: durations, events, weights, [entry],
  * [timeline]; outputs [rows, points], timeline, S, band, median, Greenwood's sum, the event table) */
 static void p3sv_km(void) {
-    FILE *f = p3sv_open("checks/oracle_fixtures/survival/KaplanMeierFitter.oracle");
+    FILE *f = p3sv_open("src/checks/oracle_fixtures/survival/KaplanMeierFitter.oracle");
     if (!f) return;
     p3sv_case c;
     memset(&c, 0, sizeof c);
@@ -386,7 +386,7 @@ static void p3sv_km(void) {
  * codes, entry; outputs params_, standard_errors_, log_likelihood_, the null log-likelihood, concordance_index_,
  * then (BASELINE) the baseline timeline and cumulative hazard) */
 static void p3sv_cox(void) {
-    FILE *f = p3sv_open("checks/oracle_fixtures/survival/CoxPHFitter.oracle");
+    FILE *f = p3sv_open("src/checks/oracle_fixtures/survival/CoxPHFitter.oracle");
     if (!f) return;
     p3sv_case c;
     memset(&c, 0, sizeof c);
@@ -514,7 +514,7 @@ static void p3sv_cox(void) {
  * (zeros without), timeline (one word without); outputs the timeline, the incidence, the variance, the band, then
  * (TABLE) the event table) */
 static void p3sv_aj(void) {
-    FILE *f = p3sv_open("checks/oracle_fixtures/survx/AalenJohansenFitter.oracle");
+    FILE *f = p3sv_open("src/checks/oracle_fixtures/survx/AalenJohansenFitter.oracle");
     if (!f) return;
     p3sv_case c;
     memset(&c, 0, sizeof c);

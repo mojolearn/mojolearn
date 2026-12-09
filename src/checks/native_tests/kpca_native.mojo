@@ -57,7 +57,7 @@ comptime KPCA_RESIDENT_FIXTURES = 1
 
 def input_values(profile: String, part: String, count: Int) raises -> List[Float32]:
     var values = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/kpca/" + profile + "-" + part + ".f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/kpca/" + profile + "-" + part + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 4 * count, "KPCA input fixture extent")
         var bp = bytes.unsafe_ptr()
@@ -73,7 +73,7 @@ def input_values(profile: String, part: String, count: Int) raises -> List[Float
 
 def reference_values(profile: String, part: String, count: Int) raises -> List[Float64]:
     var values = List[Float64](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/kpca/" + profile + "-" + part + ".f64", "r") as file:
+    with open("src/checks/native_tests/fixtures/kpca/" + profile + "-" + part + ".f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 8 * count, "KPCA reference fixture extent")
         var bp = bytes.unsafe_ptr()

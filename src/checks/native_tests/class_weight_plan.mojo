@@ -198,7 +198,7 @@ def class_weight_rows(unit: Int) raises:
         same_words(sample, before, label + " (sample_weight untouched)")
         return
     # test_balanced_and_partial_mapping: 40 codes, 'a' 0 and 'b' 1, no sample weights
-    var codes = fixture_i32("checks/native_tests/fixtures/trees_b4/cw-codes.i32", 40)
+    var codes = fixture_i32("src/checks/native_tests/fixtures/trees_b4/cw-codes.i32", 40)
     var n_a = 0
     for c in codes:  # small-loop(the 40 codes)
         if c == 0:

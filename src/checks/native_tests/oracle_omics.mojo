@@ -112,7 +112,7 @@ def _omics_file(unit: Int) raises:
 
 def test_omics_oracle() raises:
     var n = len(oracle_index("omics"))
-    require(n == OMICS_ORACLE_FILES, "checks/oracle_fixtures/omics/INDEX lists " + String(n) + " files, expected "
+    require(n == OMICS_ORACLE_FILES, "src/checks/oracle_fixtures/omics/INDEX lists " + String(n) + " files, expected "
             + String(OMICS_ORACLE_FILES))
     check_cases("omics oracle", n, _omics_file)
 

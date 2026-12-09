@@ -318,7 +318,7 @@ def _prep_file(unit: Int) raises:
 
 def test_prep_oracle() raises:
     var n = len(oracle_index("prep"))
-    require(n == PREP_ORACLE_FILES, "checks/oracle_fixtures/prep/INDEX lists " + String(n) + " files, expected "
+    require(n == PREP_ORACLE_FILES, "src/checks/oracle_fixtures/prep/INDEX lists " + String(n) + " files, expected "
             + String(PREP_ORACLE_FILES) + " (one per public name)")
     check_cases("prep oracle", n, _prep_file)
 

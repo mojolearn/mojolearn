@@ -36,7 +36,7 @@ comptime KDE_NATIVE_FIXTURES = 48
 
 def input_values(name: String, count: Int) raises -> List[Float32]:
     var values = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/kde/" + name + ".f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/kde/" + name + ".f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 4 * count, "KDE original input extent")
         var bp = bytes.unsafe_ptr()
@@ -52,7 +52,7 @@ def input_values(name: String, count: Int) raises -> List[Float32]:
 
 def reference_values(name: String) raises -> List[Float64]:
     var values = List[Float64](unsafe_uninit_length=11)
-    with open("checks/native_tests/fixtures/kde/" + name + ".f64", "r") as file:
+    with open("src/checks/native_tests/fixtures/kde/" + name + ".f64", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 88, "KDE independent reference extent")
         var bp = bytes.unsafe_ptr()

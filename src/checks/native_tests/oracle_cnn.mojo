@@ -195,7 +195,7 @@ def test_cnn_oracle() raises:
     # The publication _mojolearn_x_cnn_host makes at module init (idempotent).
     publish_x_cnn_host_entries()
     var n = len(oracle_index("cnn"))
-    require(n == CNN_ORACLE_FILES, "checks/oracle_fixtures/cnn/INDEX lists " + String(n) + " files, expected "
+    require(n == CNN_ORACLE_FILES, "src/checks/oracle_fixtures/cnn/INDEX lists " + String(n) + " files, expected "
             + String(CNN_ORACLE_FILES) + " (one per public layer)")
     check_cases("cnn oracle", n, _cnn_file)
 

@@ -28,7 +28,7 @@ from std.math import log
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require, fixture_f32
 
-comptime XN_LOUVAIN_DIR = "checks/native_tests/fixtures/xn_louvain/"
+comptime XN_LOUVAIN_DIR = "src/checks/native_tests/fixtures/xn_louvain/"
 
 
 def quality(a: List[Float32], labels: List[Int32], n: Int, res: Float64, cpm: Bool) -> Float64:

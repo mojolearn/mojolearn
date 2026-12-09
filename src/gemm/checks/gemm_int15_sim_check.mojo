@@ -359,7 +359,7 @@ def main() raises:
     print("   column: " + column_name(TARGET_COLUMN) + "  int15 dispatch: " + int15_plan_dispatch_name())
     var path = String(getenv("MOJOLEARN_INT15_SIM_VECTORS"))
     if path.byte_length() == 0:
-        path = String("gemm/checks/vectors/int15_sim_vectors.q15")
+        path = String("src/gemm/checks/vectors/int15_sim_vectors.q15")
     var kind = String(getenv("MOJOLEARN_INT15_SIM_KIND"))
     if kind.byte_length() == 0:
         kind = String("forward")

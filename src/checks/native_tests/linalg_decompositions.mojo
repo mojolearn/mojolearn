@@ -39,7 +39,7 @@ comptime DECOMP_GUARD = Float32(27182.5)
 
 def eigh_input() raises -> List[Float32]:
     var result = List[Float32](unsafe_uninit_length=25)
-    with open("checks/native_tests/fixtures/linalg_decompositions/eigh-64x5-sym.f32", "r") as file:
+    with open("src/checks/native_tests/fixtures/linalg_decompositions/eigh-64x5-sym.f32", "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == 100, "eigh input fixture extent changed")
         var bp = bytes.unsafe_ptr()

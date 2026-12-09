@@ -235,7 +235,7 @@ def test_first_seen_and_seed() raises:
     require(rng.seed == 7 and rng.draws == 0, "a seed starts at draw 0")
 
 
-comptime MSEL_TTS_DIR = "checks/native_tests/fixtures/msel_tts/"
+comptime MSEL_TTS_DIR = "src/checks/native_tests/fixtures/msel_tts/"
 
 
 def _strat_split_rows(codes: List[Int32], k: Int, seed: UInt64) raises -> Filled:

@@ -80,7 +80,7 @@ def _bayes_file(unit: Int) raises:
 
 def test_bayes_oracle() raises:
     var n = len(oracle_index("bayes"))
-    require(n == BAYES_ORACLE_FILES, "checks/oracle_fixtures/bayes/INDEX lists " + String(n) + " files, expected "
+    require(n == BAYES_ORACLE_FILES, "src/checks/oracle_fixtures/bayes/INDEX lists " + String(n) + " files, expected "
             + String(BAYES_ORACLE_FILES) + " (one per public diagnostic)")
     check_cases("bayes oracle", n, _bayes_file)
 

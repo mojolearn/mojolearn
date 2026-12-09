@@ -210,7 +210,7 @@ def _finance_file(unit: Int) raises:
 
 def test_finance_oracle() raises:
     var n = len(oracle_index("finance"))
-    require(n == FINANCE_ORACLE_FILES, "checks/oracle_fixtures/finance/INDEX lists " + String(n) + " files")
+    require(n == FINANCE_ORACLE_FILES, "src/checks/oracle_fixtures/finance/INDEX lists " + String(n) + " files")
     check_cases("finance oracle", n, _finance_file)
 
 

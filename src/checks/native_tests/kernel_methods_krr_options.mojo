@@ -55,7 +55,7 @@ trait KrrOptionsCalls:
 
 def recorded(name: String, count: Int) raises -> List[Float32]:
     var result = List[Float32](unsafe_uninit_length=count)
-    with open("checks/native_tests/fixtures/kernel_methods_krr_options/" + name, "r") as file:
+    with open("src/checks/native_tests/fixtures/kernel_methods_krr_options/" + name, "r") as file:
         var bytes = file.read_bytes()
         require(len(bytes) == count * 4, "KernelRidge options fixture extent changed")
         var bp = bytes.unsafe_ptr()
