@@ -4168,6 +4168,19 @@ def _wide_lengths(a: SeqArray, n: Int, plan: WidePlan, name: String) raises -> L
     return out^
 
 
+def _wide_eps_check(slot: _SlotP, opt: Int, eps: Float64) raises:
+    """rt4 round 2 (2026-12-08; smoke 3347bc5613 seq_dtypes :212/:236, NaN loss and probabilities at the defaults): the
+    float16 model rounds every optimizer word to float16, as PyTorch's half-precision optimizers compute (`denom.add_
+    (eps)` in float16, seq_wide.mojo `_opt_body`); an eps below half float16's smallest subnormal (2^-25: the default
+    1e-8) rounds to 0 and a zero gradient divides 0 by 0. PyTorch does not rescue it (it returns NaN); the product
+    refuses it in words naming the alternatives. sgd (0) and lion (7) read no eps. Once per compile change and per
+    param group, nothing per step."""
+    if slot[].wide == WIDE_F16 and opt != WIDE_OPT_SGD and opt != 7 and eps > 0.0 and eps.cast[DType.float16]() == Float16(0):
+        raise Error("ValueError: Sequential(dtype='float16').fit: eps=" + String(eps) + " rounds to 0 in float16, "
+            + "so the optimizer divides by zero and the loss becomes NaN; compile with eps >= 6e-8 (for example "
+            + "eps=1e-4), or train in float32 (call .to(dtype='float32') first)")
+
+
 def _wide_runs_into(slot: _SlotP, plan: WidePlan, mut cfg: WideConfig) raises:
     """param_groups' runs for a wide fit (autograd/nn_pgseq.mojo's words: [G, T, D, G groups of (lr, flags, f1, f2,
     eps, weight_decay, f7, 0), T group indices]): per maximal stretch of tensors of one group, its first word, words
@@ -4193,6 +4206,7 @@ def _wide_runs_into(slot: _SlotP, plan: WidePlan, mut cfg: WideConfig) raises:
         var wo = 3 + g * PGSEQ_GROUP_WORDS
         nn_optim_admit(cfg.opt, Int(gw[wo + 1]), gw[wo + 2], gw[wo + 3], gw[wo + 4], gw[wo + 5], gw[wo + 6],
                        cfg.sched, cfg.sched_args)
+        _wide_eps_check(slot, cfg.opt, gw[wo + 4])  # rt4 round 2: a group's own eps, as compile's
         var first: List[Float64] = [Float64(offsets[k]), Float64(offsets[e] - offsets[k]), gw[wo], gw[wo + 1],
                                     gw[wo + 2], gw[wo + 3], gw[wo + 4], gw[wo + 5], gw[wo + 6]]
         for q in range(9):  # small-loop(9: a run's words)
@@ -4244,17 +4258,7 @@ def _wide_config(slot: _SlotP, plan: WidePlan) raises -> WideConfig:
     cfg.f1 = c[SEQ_C_F1]
     cfg.f2 = c[SEQ_C_F2]
     cfg.eps = c[SEQ_C_EPS]
-    # rt4 round 2 (2026-12-08; smoke 3347bc5613 seq_dtypes :212/:236, NaN loss and probabilities at the defaults): the
-    # float16 model rounds every optimizer word to float16, as PyTorch's half-precision optimizers compute (`denom.add_
-    # (eps)` in float16, seq_wide.mojo `_opt_body`); an eps below half float16's smallest subnormal (2^-25: the
-    # default 1e-8) rounds to 0 and a zero gradient divides 0 by 0. PyTorch does not rescue it (it returns NaN); the
-    # product refuses it in words naming the alternatives. sgd and lion read no eps. Once per compile change (this
-    # config is built once per program or compile change), nothing per step
-    if (slot[].wide == WIDE_F16 and opt != WIDE_OPT_SGD and opt != 7 and cfg.eps > 0.0
-            and cfg.eps.cast[DType.float16]() == Float16(0)):
-        raise Error("ValueError: Sequential(dtype='float16').fit: eps=" + String(cfg.eps) + " rounds to 0 in float16, "
-            + "so the optimizer divides by zero and the loss becomes NaN; compile with eps >= 6e-8 (for example "
-            + "eps=1e-4), or train in float32 (call .to(dtype='float32') first)")
+    _wide_eps_check(slot, opt, cfg.eps)  # rt4 round 2: an eps 0 in float16 refused (its note)
     cfg.wd = c[SEQ_C_WD]
     cfg.sched = sched
     cfg.step_size = Int(c[SEQ_C_STEP_SIZE])
