@@ -39,7 +39,7 @@ Integers decide everything but three float sums; each decision is named with its
 | Butina neighbours | float32 Tanimoto / MinMax distance (one correctly rounded division of exact integer counts for Tanimoto) `<=` the threshold rounded to float32 |
 | Butina visiting order | neighbour count descending, the HIGHER index first among equal counts (RDKit's reverse sort of (count, index)) |
 | MaxMin pick | the largest smallest distance; the LOWEST index among equals (blocks of 1024 scanned ascending, strict `>`) |
-| MaxMin first pick | `draw_row_index(resample_key(seed, 0x434D), 0, 0, n)`, the counter-based stream of `core/resample_index_map.mojo`; seed None is 0 |
+| MaxMin first pick | `draw_row_index(resample_key(seed, 0x434D), 0, 0, n)`, the counter-based stream of `src/core/resample_index_map.mojo`; seed None is 0 |
 
 A one-bit difference cannot arise in the fingerprints or the integer descriptors (they are integers on every
 column); in MolWt and TPSA it would stay in the last digit; in Butina and MaxMin a different distance word could
@@ -76,8 +76,8 @@ distances agree). Speed: Morgan and descriptors at 10^5 molecules against RDKit 
 - Crippen logP (`MolLogP`) and the Lipinski rule-of-five flags that need it: the Wildman-Crippen atom-type table
   (about 110 SMARTS types with fitted values) was not at hand (no web lookups in this lane) and writing it from
   memory would be guessing. Needs: the published table (Wildman and Crippen 1999, J. Chem. Inf. Comput. Sci. 39,
-  868; RDKit's `Crippen.txt`), then one item `crippen_atom` in chem/descriptors.mojo.
+  868; RDKit's `Crippen.txt`), then one item `crippen_atom` in src/chem/descriptors.mojo.
 - Molecular MPNN (scope item 4): Chemprop's D-MPNN is the `dmpnn` method of the neural session
-  (`core/schema/nn_session.json`); its atom and bond features and bond endpoints are built from what `read_smiles`
+  (`src/core/schema/nn_session.json`); its atom and bond features and bond endpoints are built from what `read_smiles`
   returns.
 - Substructure search (SMARTS): not in this lane's scope.

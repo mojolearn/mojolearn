@@ -4,7 +4,7 @@ Plan row "Random survival forests" of `~/CascadeProjects/mlsys/FUTURE_FAMILIES_P
 one-bit difference: "flips a decision: split ties"; reuses: forests). Release family `survx` (the survx family's
 other estimators are in `docs/families/survx.md`); public name `mojolearn.survx.RandomSurvivalForest`; bindings
 `_mojolearn_x_survx_rsf` (GPU) and `_mojolearn_x_survx_rsf_host` (CPU column); table "mojolearn.survx_rsf.v1"
-(`survx/rsf_words.mojo`).
+(`src/survx/rsf_words.mojo`).
 
 ## Method
 
@@ -18,13 +18,13 @@ event times. Everything is float32.
 
 ## How the forest builder is reused (no second builder)
 
-The random forest's device builder takes its split rule as a type (`ObjectiveLike`). `survx/rsf_objective.mojo`
+The random forest's device builder takes its split rule as a type (`ObjectiveLike`). `src/survx/rsf_objective.mojo`
 (the one interface file) is that type for survival: the classification objective over class codes
 `2 * slot + event` (slot = the number of event times <= the subject's time), whose per-class histogram is exactly the
 per-time event and censoring counts of each side of a split; its gain is replaced by the log-rank statistic, and
 its leaf vector (the class shares) is turned into the leaf's curves. The bins, quantile thresholds, level-wise node
-batches, column sampling, bootstrap streams (`core/philox.mojo`, per tree) and the pinned split order are the
-forest's own, unchanged. The CPU column is the forest's host builder (`ensemble/host/rf_oracle.mojo`, node for node
+batches, column sampling, bootstrap streams (`src/core/philox.mojo`, per tree) and the pinned split order are the
+forest's own, unchanged. The CPU column is the forest's host builder (`src/ensemble/host/rf_oracle.mojo`, node for node
 the device builder) with one branch (`RF_LOGRANK`, `_node_best_split`) that calls the
 same statistic body (`rsf_host_logrank_gain` over `rsf_lr_step`).
 

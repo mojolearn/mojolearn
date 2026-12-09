@@ -524,7 +524,7 @@ an optimizer's gradients are seeded tensors. **Not in R2:** an image set
 (CIFAR/ImageNet) and an implicit-feedback set (MovieLens/Last.fm); the CNN
 layers run on seeded tensors and ALS on the taxi and text counts until one
 is staged. The corpora are looked up under `$MOJOLEARN_CORPUS_ROOT`,
-`~/r2-stage` and `<repo>/training`; a missing one is refused with the staging
+`~/r2-stage` and `<repo>/src/training`; a missing one is refused with the staging
 command.
 
 Every lane's settings, rows, quality metric and each unavoidable mismatch
@@ -585,7 +585,7 @@ compile and bf16 work for every lane.
 | `gemm` | `mojolearn.linalg.matmul(a, b)` | GPU | `a @ b` |
 | `transformer-forward` | `TransformerBlock(weights, n_heads, n_kv_heads, head_dim).forward(x)` | GPU | `tools/speed_torch_seq.py` `LlamaEager.block(sdpa=True)` |
 | `transformer-infer` | `TransformerBlock(..., device="cpu").forward(x)` | CPU | the same, on the CPU |
-| `mamba1-forward` / `mamba1-infer` | `Mamba1Block` / `Mamba1Block(weights, device="cpu").forward(x)` | GPU / CPU | `mamba/corpus/gen_corpus.py` `block_forward` (mamba_ssm's `selective_scan_ref`, a per-token loop; eager arms only) |
+| `mamba1-forward` / `mamba1-infer` | `Mamba1Block` / `Mamba1Block(weights, device="cpu").forward(x)` | GPU / CPU | `src/mamba/corpus/gen_corpus.py` `block_forward` (mamba_ssm's `selective_scan_ref`, a per-token loop; eager arms only) |
 | `mamba2-forward` / `mamba2-infer` | `Mamba2Block` / `Mamba2Block(weights, device="cpu").forward(x)` | GPU / CPU | `gen_corpus.py` `m2_forward` (chunked SSD reference) |
 | `mamba3-forward` / `mamba3-infer` | `Mamba3Block` / `Mamba3Block(weights, device="cpu").forward(x)` | GPU / CPU | `gen_corpus.py` `m3_forward` (SISO reference) |
 | `samba-train-step` | `SambaStack(config, weights).train_step(inputs, targets)` | GPU | embedding, then per layer `m3_forward` or `LlamaEager.block`, then RMSNorm and the tied head; mean CE, `torch.optim.AdamW` |

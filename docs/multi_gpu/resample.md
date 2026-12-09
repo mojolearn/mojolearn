@@ -2,7 +2,7 @@
 
 Design note for `mojolearn.parallel_classical.bootstrap`, `permutation_test`
 and `monte_carlo_integrate`, and for `MOJOLEARN_RESAMPLE_DEVICE_COUNT` in
-`resample/estimator.mojo`. IDENTICAL mode only; every multi-device result must
+`src/resample/estimator.mojo`. IDENTICAL mode only; every multi-device result must
 have the exact bits of the one-device result.
 
 ## Why the ranges partition
@@ -40,7 +40,7 @@ run one after another; there is no throughput claim.
 
 ## Gates
 
-- `training/checks/resample_parallel_check.mojo`: all six bootstrap
+- `src/training/checks/resample_parallel_check.mojo`: all six bootstrap
   statistics at 2 to 4099 replicates with `r_first` 0 and 5, both implemented
   methods and all alternatives; three permutation statistics; three Monte
   Carlo integrands across the 256-sample chunk boundary with `i_first` 0 and

@@ -7,17 +7,17 @@ New family `survx`; the `survival` family is read and called, never edited.
 
 | Public name | Reference | What runs |
 |---|---|---|
-| `AalenJohansenFitter` | lifelines `AalenJohansenFitter` | survx/aj.mojo over survival/km.mojo's event table and all-cause Kaplan-Meier |
-| `FineGrayFitter` | R `cmprsk::crr` (coefficients), R `survival::finegray` + `coxph` (construction) | survx/finegray.mojo rows, then the survival Cox door (`survival_cox_fit`, `cox_fit_host`) |
-| `CauseSpecificCoxFitter` | lifelines `CoxPHFitter`, one fit per cause | the survival Cox door per cause; survx/reads.mojo `csh_read_body` for the cumulative incidence (Aalen-Johansen, each step the exponential of its hazard matrix: R survival `survfit.coxphms`) |
-| `WeibullAFTFitter`, `LogNormalAFTFitter`, `LogLogisticAFTFitter` | lifelines, same names | survx/aft.mojo |
-| `ExponentialAFTFitter` | the Weibull AFT model with rho fixed at 1 (lifelines has no regression class of this name) | survx/aft.mojo |
+| `AalenJohansenFitter` | lifelines `AalenJohansenFitter` | src/survx/aj.mojo over src/survival/km.mojo's event table and all-cause Kaplan-Meier |
+| `FineGrayFitter` | R `cmprsk::crr` (coefficients), R `survival::finegray` + `coxph` (construction) | src/survx/finegray.mojo rows, then the survival Cox door (`survival_cox_fit`, `cox_fit_host`) |
+| `CauseSpecificCoxFitter` | lifelines `CoxPHFitter`, one fit per cause | the survival Cox door per cause; src/survx/reads.mojo `csh_read_body` for the cumulative incidence (Aalen-Johansen, each step the exponential of its hazard matrix: R survival `survfit.coxphms`) |
+| `WeibullAFTFitter`, `LogNormalAFTFitter`, `LogLogisticAFTFitter` | lifelines, same names | src/survx/aft.mojo |
+| `ExponentialAFTFitter` | the Weibull AFT model with rho fixed at 1 (lifelines has no regression class of this name) | src/survx/aft.mojo |
 
 Random survival forests (scope item 3) are not built in this pass: see "Left" below.
 
 All of it runs on the host cores in float64 (the plan's "where it runs today" is CPU for both groups; `device="gpu"`
 is refused by name). Every n-sized pass splits its rows, times or subjects across the cores; every float sum is a
-fold in a fixed order that does not depend on the core count (survival/scan.mojo's chunk tree, survx/common.mojo
+fold in a fixed order that does not depend on the core count (src/survival/scan.mojo's chunk tree, src/survx/common.mojo
 `prefix_columns`); every product feeding a sum is `identical_mul64` and every exp / log the portable one, so the CPU
 column holds the same words on x86-64 and arm64.
 
@@ -37,7 +37,7 @@ column holds the same words on x86-64 and arm64.
 | AFT | Newton direction | Cholesky of -H, then -H + mu I with mu = 1e-8 m, x10, twenty tries (m the largest diagonal) |
 | AFT | line search | t = 1, 1/2, ... (31 tries), first t with a finite log-likelihood at least the current one (ties accepted) |
 | AFT | stopping test | converged when the step norm or the Newton decrement is below `precision`, or the relative log-likelihood change below `r_precision`; not converged at `max_steps` or a failed line search |
-| AFT | log-normal tail | Q(w) from core/tails64.mojo below w = 30, the five-term Mills series above |
+| AFT | log-normal tail | Q(w) from src/core/tails64.mojo below w = 30, the five-term Mills series above |
 
 ## Comparison to run later (not run here)
 
@@ -57,8 +57,8 @@ column holds the same words on x86-64 and arm64.
 
 ## Left
 
-Random survival forests: the forests family's builder is generic over an objective (`ensemble/randomforest.mojo`
-`RandomForest.fit[O: ObjectiveLike]`, `ensemble/decisiontree/batched_levelalgo/objectives.mojo` `ObjectiveLike`), so a
+Random survival forests: the forests family's builder is generic over an objective (`src/ensemble/randomforest.mojo`
+`RandomForest.fit[O: ObjectiveLike]`, `src/ensemble/decisiontree/batched_levelalgo/objectives.mojo` `ObjectiveLike`), so a
 log-rank objective could be supplied from outside, but three things are missing for it: (1) the objective receives
 one label word per row and a class count (`nclasses`), not the node's risk-set table, so the log-rank statistic would
 have to be packed as a (time, event) histogram of width 2T per feature bin, which the histogram kernels size per

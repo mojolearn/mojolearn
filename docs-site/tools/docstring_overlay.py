@@ -1,7 +1,7 @@
 """Stage the installed release of the documented package with newer docstrings from this repo.
 
 The documented package is the shipped Python adapter over the core's C library (`mojolearn_capi`, generated into
-`python_capi/mojolearn_capi/` from the manifest `capi/mojolearn_api.json`; the release publishes it as `mojolearn`);
+`python_capi/mojolearn_capi/` from the manifest `src/capi/mojolearn_api.json`; the release publishes it as `mojolearn`);
 the old Python package is never imported. Docstrings change between releases (a docs-only edit should not wait for
 a wheel). This copies the installed package to <out>/<its import name> and replaces each Python file with the
 repo's version ONLY when the two are the same code once docstrings are removed, so the API reference documents

@@ -9,7 +9,7 @@ back into Python", "Exported graph boundary").
 ## The language
 
 The autograd captured program (`Session.capture`), in the record form `program_words` writes and `Program.save`
-stores. `usermodel/lower.mojo` lowers it once per call into a plan (`usermodel/words.mojo`); `usermodel/eval.mojo`
+stores. `src/usermodel/lower.mojo` lowers it once per call into a plan (`src/usermodel/words.mojo`); `src/usermodel/eval.mojo`
 evaluates the plan in one thread (one chain, one problem): forward for the value, reverse mode for the gradient.
 Operations: add, sub, mul, div, pow, minimum, maximum, scale, exp, log, sqrt, sigmoid, tanh, softplus, abs, sin, cos,
 reciprocal, relu, erf, sum, mean, matmul, transpose, reshape, full, detach; tensors of one or two dimensions with
@@ -17,7 +17,7 @@ NumPy broadcasting; one to four inputs; one output. Anything else is refused by 
 
 Why not the autograd tape itself: the samplers and minimizers run one chain or problem per device thread, and a
 thread cannot launch the tape's kernels. The language and its file format are the tape's; the evaluator is a
-per-thread body over the same seams (`checks/numerics.mojo`).
+per-thread body over the same seams (`src/checks/numerics.mojo`).
 
 ## Pinned decisions (hazard rows)
 
@@ -37,7 +37,7 @@ The samplers' and minimizers' own decisions (accept / reject, U-turns, Armijo, t
 
 The evaluator is one `@always_inline` body called by the host task and the device kernel alike, so the host column
 and every vendor give the same words. A user program equal to a built-in model gives the built-in's draws word for
-word where the two compute the same operations in the same order (`bayes/checks/usermodel_checks.mojo`: the user
+word where the two compute the same operations in the same order (`src/bayes/checks/usermodel_checks.mojo`: the user
 Gaussian against `MultivariateNormalModel` with the identity covariance, for NUTS, HMC and random-walk Metropolis).
 
 ## Comparison owed (not run)
@@ -53,7 +53,7 @@ Gaussian against `MultivariateNormalModel` with the identity covariance, for NUT
 
 - Sequential Monte Carlo (`seqmc`): user transition and observation programs for the particle filters. Not written in
   this lane: the particle filter keeps its state in a fixed 16-word per-particle scratch and a 4-dimension state
-  (`seqmc/pf.mojo` PF_SCRATCH, SEQ_PF_DIM), so a user program needs a per-particle scratch buffer in the table and a
+  (`src/seqmc/pf.mojo` PF_SCRATCH, SEQ_PF_DIM), so a user program needs a per-particle scratch buffer in the table and a
   random-noise input; the plan and evaluator here serve it unchanged (`um_outputs` evaluates a vector-valued program).
 - Constraints for `minimize` (scipy's `constraints=`): the family has no nonlinear constrained minimizer to hook; a
   user constraint program needs one (an augmented Lagrangian around the L-BFGS body).

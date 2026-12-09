@@ -66,7 +66,7 @@ def exercise(args):
     elif args.variant=='mamba3-elementwise':
         families=[('mamba3',Mamba3Block,fixture.m3_weights_corpus,'residual.out')]
     for family,cls,weights,stage in families:
-        directory=ROOT/'mamba/corpus'/family if family!='mamba1' else ROOT/'mamba/corpus'
+        directory=ROOT/'src/mamba/corpus'/family if family!='mamba1' else ROOT/'src/mamba/corpus'
         selected=[p for p in sorted(directory.iterdir()) if (p/'manifest.json').is_file() and 'init_states' not in p.name]
         count=0
         for path in selected:

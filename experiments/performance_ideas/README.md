@@ -144,9 +144,9 @@ changed from OFF to ON using small caller workloads:
 
 | Default | Source | Promotion commit |
 | --- | --- | --- |
-| Byte-LM backward no-sync | [`training/byte_lm_afn.mojo`](../../training/byte_lm_afn.mojo), `AFN_LM_BWD_NOSYNC` | `b953bc9a2` |
-| HDBSCAN device linkage | [`hdbscan/impl/detail/fast_apple.mojo`](../../hdbscan/impl/detail/fast_apple.mojo), `HDB_LINKAGE_DEVICE` | `429622bef` |
-| KDE direct preparation | [`kde/resident_fit.mojo`](../../kde/resident_fit.mojo), `KDE_FAST_DIRECT_PREP` | `709f43abb` |
+| Byte-LM backward no-sync | [`src/training/byte_lm_afn.mojo`](../../src/training/byte_lm_afn.mojo), `AFN_LM_BWD_NOSYNC` | `b953bc9a2` |
+| HDBSCAN device linkage | [`src/hdbscan/impl/detail/fast_apple.mojo`](../../src/hdbscan/impl/detail/fast_apple.mojo), `HDB_LINKAGE_DEVICE` | `429622bef` |
+| KDE direct preparation | [`src/kde/resident_fit.mojo`](../../src/kde/resident_fit.mojo), `KDE_FAST_DIRECT_PREP` | `709f43abb` |
 
 Those promotions lack the full-dataset and interaction qualification required
 above. As of this documentation update they remain ON in source, with explicit

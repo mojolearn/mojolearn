@@ -11,7 +11,7 @@ exact bits of the one-device IDENTICAL result.
 `init_params='kmeans'` or `'random'`. `'tied'`, `'diag'`, `'spherical'`,
 `'k-means++'`, `'random_from_data'`, `n_init > 1`, `warm_start` and the three
 `*_init` arrays are refused by name by the estimator (see
-`mixture/estimator.mojo` and `python/mojolearn/mixture.py`). The distributed
+`src/mixture/estimator.mojo` and `python/mojolearn/mixture.py`). The distributed
 entries do not widen that surface: every refusal fires unchanged inside the
 worker. There is no covariance type to add a partition for.
 
@@ -52,7 +52,7 @@ row-tile assignment driver in the same worker
 
 A distributed M-step would have to reproduce the single-device fold trees of
 `nk`, the means GEMM and the covariance GEMM. The covariance cells can be
-assigned whole to owners the way `core/gram_multi_gpu.mojo` assigns Gram
+assigned whole to owners the way `src/core/gram_multi_gpu.mojo` assigns Gram
 output cells, but every owner then needs every row of `X` and of the
 responsibilities, which is compute partitioning with replicated data. It is
 not implemented here; the root holds the full data and responsibilities.
@@ -69,7 +69,7 @@ under it.
 
 ## Gates
 
-- `training/checks/gmm_parallel_check.mojo`: every E-step output bit across
+- `src/training/checks/gmm_parallel_check.mojo`: every E-step output bit across
   ragged row counts (2 to 4097 rows, 1 to 64 features, 1 to 5 components);
   full fits of all six mixture fixtures and two larger blob sets with both
   init modes, requiring equal identity traces, fitted state, `n_iter`,

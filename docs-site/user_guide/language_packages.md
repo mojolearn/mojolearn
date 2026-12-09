@@ -1,8 +1,8 @@
 # Language packages
 
 Mojolearn's estimators and functions live in one core library written in Mojo, `libmojolearn_core`, behind a
-plain C interface (`capi/mojolearn_core.h`). The library serves 433 estimators and 540 functions, and describes
-them itself (`capi/mojolearn_api.json`): names, parameters, defaults, methods, fitted attributes and error
+plain C interface (`src/capi/mojolearn_core.h`). The library serves 433 estimators and 540 functions, and describes
+them itself (`src/capi/mojolearn_api.json`): names, parameters, defaults, methods, fitted attributes and error
 messages. The C++, R, Rust, Go, Julia, Mojo, MATLAB and Python-over-C packages are generated from that
 description, so a name means the same thing in each of them. The core does every computation; a package only
 passes your arrays to it and hands back its results. Each generated package lists, at the top of its generated
@@ -16,13 +16,13 @@ between languages and machines.
 |---|---|---|
 | Python | `pip install mojolearn` | Python 3.10 or later |
 | Python over the C library | `python_capi/` (`import mojolearn_capi`) | Python 3.10 or later, no other dependency |
-| C | `capi/mojolearn_core.h` and `libmojolearn_core` | a C compiler |
+| C | `src/capi/mojolearn_core.h` and `libmojolearn_core` | a C compiler |
 | C++ | `cpp/` (header-only, `mojolearn::cpp` CMake target) | C++17 |
 | R | `r/mojolearn` (`R CMD INSTALL`) | R 4.0 or later |
 | Rust | `rust/` (`mojolearn` and `mojolearn-sys` crates) | Rust 1.77 or later |
 | Go | `go/mojolearn` (cgo) | Go 1.21 or later and a C compiler |
 | Julia | `julia/Mojolearn.jl` | Julia 1.9 or later |
-| Mojo | `mojo_api/` | the Mojo toolchain |
+| Mojo | `src/mojo_api/` | the Mojo toolchain |
 | MATLAB and GNU Octave | `matlab/mojolearn` (one C MEX file) | MATLAB, or Octave 7 or later, and a C compiler |
 
 ## Choosing the device and the mode

@@ -11,7 +11,7 @@ The claim under test: in `identical` mode, every lane of the core verify (one pe
 function with a conformance case, plus the lanes for paths those do not reach) gives the same digest on every
 column: the CPU, Apple, NVIDIA and AMD GPUs. A lane's digest covers the fitted state an estimator keeps, or the result
 a call or function returns. The lanes, their inputs and their references are compiled into the library you install
-(`core/verify_table.mojo`, generated from `core/schema/` and `core/verify_references/`); a configuration no lane
+(`src/core/verify_table.mojo`, generated from `src/core/schema/` and `src/core/verify_references/`); a configuration no lane
 runs is not inside the claim.
 
 ## Recipe 1, no GPU, free: your CPU against the recorded references

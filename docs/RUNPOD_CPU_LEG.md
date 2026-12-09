@@ -54,7 +54,7 @@ create the pod.
    lease the pod deletes itself through the API, even if the Mac is gone.
 5. The worktree's tracked files ship as a gzip tarball, and its sha256 is
    checked on the box. Uncommitted edits to tracked files ship too, and the
-   dirty count is recorded in `leg.txt`. `bench/results`, `mamba/corpus` and
+   dirty count is recorded in `leg.txt`. `bench/results`, `src/mamba/corpus` and
    `bench/oracle_*` stay home unless `--include` names them.
 6. Presigned R2 URLs reach the box inside a script on ssh stdin. They never
    appear in argv, and no credential leaves the Mac.

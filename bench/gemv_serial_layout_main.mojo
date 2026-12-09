@@ -4,7 +4,7 @@
 
 Main lane only; this file has not been built or run by its author.
   tools/with_build_lock.sh tools/with_identical_mode.sh pixi run mojo run \
-      -I . bench/gemv_serial_layout_main.mojo
+      -I . -I src bench/gemv_serial_layout_main.mojo
 
 Small gates always run. MOJOLEARN_GEMV_LAYOUT_LARGE=1 adds the timed case
 (default M=K=2048; override MOJOLEARN_GEMV_LAYOUT_M/K). SAMPLES defaults

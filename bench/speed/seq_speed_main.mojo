@@ -4,9 +4,9 @@
 `mamba/`, one lane per process, against `tools/speed_torch_seq.py`.
 
     MOJOLEARN_SPEED_LANE=transformer \\
-        pixi run mojo run -I . bench/speed/seq_speed_main.mojo
+        pixi run mojo run -I . -I src bench/speed/seq_speed_main.mojo
     MOJOLEARN_SPEED_LANE=mamba MOJOLEARN_SPEED_SIZE=smoke \\
-        pixi run mojo run -I . bench/speed/seq_speed_main.mojo
+        pixi run mojo run -I . -I src bench/speed/seq_speed_main.mojo
 
 **NOTHING IN THIS FILE HAS BEEN COMPILED OR RUN.** It was written on
 2026-08-25 by an agent that was forbidden to run anything, against the

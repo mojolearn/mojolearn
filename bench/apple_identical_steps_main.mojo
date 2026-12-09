@@ -14,7 +14,7 @@ bits>`. The hash is the identity witness: a restructured kernel is admitted
 only when every hash is unchanged. Run it on a build of the old kernel and of
 the new one and diff the hash column.
 
-    mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . \\
+    mojo build -D MOJOLEARN_NUMERIC_IDENTICAL=1 -I . -I src \\
         bench/apple_identical_steps_main.mojo -o build/steps
     python3 tools/mac_slot.py --timeout 600 metal build/steps
 """

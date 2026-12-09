@@ -6,11 +6,11 @@ multi-device result must have the exact bits of the one-device result.
 
 ## KernelRidge and Nystroem: the SVM kernel-row seam
 
-`kernel_methods/checks/kernel_matrix.mojo::km_kernel_matrix` forms the linear
-and RBF kernels through `svm/impl/distance/kernel_matrices.mojo::kernel_op`,
+`src/kernel_methods/checks/kernel_matrix.mojo::km_kernel_matrix` forms the linear
+and RBF kernels through `src/svm/impl/distance/kernel_matrices.mojo::kernel_op`,
 and the polynomial and sigmoid kernels from the same call at a linear
 parameter block followed by a per-cell epilogue. `kernel_op` reads its owner
-count from the calling thread's device plan (`core/device_plan.mojo`;
+count from the calling thread's device plan (`src/core/device_plan.mojo`;
 `MOJOLEARN_SVM_DEVICE_COUNT` without one) and moves whole output rows of `a . b^T` (plus
 the RBF expansion on the original norm bytes) to owners, the path the SVC/SVR
 driver qualified. Each output row keeps every contraction term of its FP32-v1

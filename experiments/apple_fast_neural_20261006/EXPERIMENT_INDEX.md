@@ -42,7 +42,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A01 — Cooperative RMSNorm
 
-**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -54,7 +54,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A02 — Fused RoPE and cache append
 
-**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -66,7 +66,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A03 — Online-softmax FLASH attention
 
-**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -78,7 +78,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A04 — Grouped-query FLASH tile reuse
 
-**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -90,7 +90,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A05 — Normalized fused projection staging
 
-**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -102,7 +102,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A06 — SwiGLU and residual projection epilogues
 
-**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -114,7 +114,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A07 — Transformer binding arena
 
-**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo).
+**Kind:** `existing_arm`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo).
 
 **Affected operations:** TransformerBlock full public operation, including SambaStack transformer binding callers.
 
@@ -126,7 +126,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A08 — RMSNorm-only 128/512-thread launches
 
-**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -141,7 +141,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A09 — FLASH key tile 16
 
-**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -154,7 +154,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A10 — FLASH query tile 16
 
-**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -167,7 +167,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A11 — Fused neural projection K tile 16
 
-**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -181,7 +181,7 @@ Recipe: [attention.json](attention.json). Every entry and variant below is **not
 
 ### AFN26-A12 — Fused neural projection output-row tile 32
 
-**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo).
+**Kind:** `new_variant`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo).
 
 **Affected operations:** TransformerBlock forward-only full operation; ByteLM full-corpus forward/held-out evaluation reaching transformer forward-only; SambaStack full-corpus mixed-stack forward reaching TransformerBlock.
 
@@ -200,7 +200,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T01 — One-completion LM step
 
-**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo).
+**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending.
 
@@ -212,7 +212,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T02 — Fused byte-LM head loss and dlogits
 
-**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo).
+**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending.
 
@@ -224,7 +224,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T03 — Flat LM parameter and gradient views
 
-**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo).
+**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending.
 
@@ -236,7 +236,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T04 — Occupancy-driven split weight-gradient products
 
-**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo).
+**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn_grad.mojo](../../src/training/byte_lm_afn_grad.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending; SambaStack full samba-train-step where transformer backward reaches these switches; full-workload route mapping pending.
 
@@ -248,7 +248,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T05 — Independent backward fusion paths
 
-**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo).
+**Kind:** `existing_arm`. **Files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../src/training/byte_lm_afn_grad.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending; SambaStack full samba-train-step where transformer backward reaches these switches; full-workload route mapping pending.
 
@@ -263,7 +263,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T06 — Optimizer and loss orchestration alternatives
 
-**Kind:** `existing_arm`. **Files:** [training/afn_optim.mojo](../../training/afn_optim.mojo).
+**Kind:** `existing_arm`. **Files:** [training/afn_optim.mojo](../../src/training/afn_optim.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending; SmallMLPTrainer full declared mlp-train-step workload; tools/bench_board_neural.py; preserve public row cap and cover complete training sequence; SambaStack full samba-train-step where shared optimizer/loss is reached; Neural optimizer consumers using SGD, Adam or AdamW and cross-entropy; full dataset recipes and reachability pending.
 
@@ -284,7 +284,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T07 — Fused SmallMLP full step
 
-**Kind:** `existing_arm`. **Files:** [training/mlp_fast.mojo](../../training/mlp_fast.mojo).
+**Kind:** `existing_arm`. **Files:** [training/mlp_fast.mojo](../../src/training/mlp_fast.mojo).
 
 **Affected operations:** SmallMLPTrainer full declared mlp-train-step workload; tools/bench_board_neural.py; preserve public row cap and cover complete training sequence.
 
@@ -296,7 +296,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T08 — Resident and multistep SmallMLP execution
 
-**Kind:** `existing_arm`. **Files:** [training/mlp_fast.mojo](../../training/mlp_fast.mojo).
+**Kind:** `existing_arm`. **Files:** [training/mlp_fast.mojo](../../src/training/mlp_fast.mojo).
 
 **Affected operations:** SmallMLPTrainer full declared mlp-train-step workload; tools/bench_board_neural.py; preserve public row cap and cover complete training sequence.
 
@@ -309,7 +309,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T09 — Weight-gradient split minimum work and split cap
 
-**Kind:** `new_variant`. **Files:** [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo).
+**Kind:** `new_variant`. **Files:** [training/byte_lm_afn_grad.mojo](../../src/training/byte_lm_afn_grad.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending; SambaStack full samba-train-step where transformer backward reaches these switches; full-workload route mapping pending.
 
@@ -323,7 +323,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T10 — Optimizer launch blocks of 128 or 512 threads
 
-**Kind:** `new_variant`. **Files:** [training/afn_optim.mojo](../../training/afn_optim.mojo).
+**Kind:** `new_variant`. **Files:** [training/afn_optim.mojo](../../src/training/afn_optim.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending; SmallMLPTrainer full declared mlp-train-step workload; tools/bench_board_neural.py; preserve public row cap and cover complete training sequence; SambaStack full samba-train-step where shared optimizer/loss is reached; Neural optimizer consumers using SGD, Adam or AdamW and cross-entropy; full dataset recipes and reachability pending.
 
@@ -346,7 +346,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T11 — CE-specific legal launch and reduction geometries
 
-**Kind:** `new_variant`. **Files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo), [training/afn_optim.mojo](../../training/afn_optim.mojo).
+**Kind:** `new_variant`. **Files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo), [training/afn_optim.mojo](../../src/training/afn_optim.mojo).
 
 **Affected operations:** LanguageModelTrainer full lm-train-step workload; tools/bench_board_neural.py corpus and full-shape recipe; full-dataset coverage mapping pending; SmallMLPTrainer full declared mlp-train-step workload; tools/bench_board_neural.py; preserve public row cap and cover complete training sequence; SambaStack full samba-train-step where shared optimizer/loss is reached; Neural optimizer consumers using SGD, Adam or AdamW and cross-entropy; full dataset recipes and reachability pending.
 
@@ -363,7 +363,7 @@ Recipe: [training.json](training.json). Every entry and variant below is **not t
 
 ### AFN26-T12 — SmallMLP row tiles of 32 or 128
 
-**Kind:** `new_variant`. **Files:** [training/mlp_fast.mojo](../../training/mlp_fast.mojo).
+**Kind:** `new_variant`. **Files:** [training/mlp_fast.mojo](../../src/training/mlp_fast.mojo).
 
 **Affected operations:** SmallMLPTrainer full declared mlp-train-step workload; tools/bench_board_neural.py; preserve public row cap and cover complete training sequence.
 
@@ -385,7 +385,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M01 — Mamba1 serial recurrence versus existing chunk scan
 
-**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_selective_scan.mojo](../../mamba/impl/ops/afn_selective_scan.mojo), [mamba/impl/ops/selective_scan_interface.mojo](../../mamba/impl/ops/selective_scan_interface.mojo).
+**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_selective_scan.mojo](../../src/mamba/impl/ops/afn_selective_scan.mojo), [mamba/impl/ops/selective_scan_interface.mojo](../../src/mamba/impl/ops/selective_scan_interface.mojo).
 
 **Affected operations:** Mamba1Block.forward full workload, cold and repeated; Mamba1 continuation and returned state; Samba full forward and training configurations that contain Mamba1.
 
@@ -397,7 +397,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M02 — Mamba1 existing convolution and projection-input fusion
 
-**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/modeling/afn_mamba1_fused.mojo](../../mamba/impl/modeling/afn_mamba1_fused.mojo).
+**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/modeling/afn_mamba1_fused.mojo](../../src/mamba/impl/modeling/afn_mamba1_fused.mojo).
 
 **Affected operations:** Mamba1Block.forward full workload, cold and repeated; Mamba1 stateful continuation; Samba full forward and training configurations that contain Mamba1.
 
@@ -409,7 +409,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M03 — Mamba2 existing f32 SSD matrix-unit products
 
-**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_ssd_mma.mojo](../../mamba/impl/modules/afn_ssd_mma.mojo), [mamba/impl/modules/ssd_minimal.mojo](../../mamba/impl/modules/ssd_minimal.mojo).
+**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_ssd_mma.mojo](../../src/mamba/impl/modules/afn_ssd_mma.mojo), [mamba/impl/modules/ssd_minimal.mojo](../../src/mamba/impl/modules/ssd_minimal.mojo).
 
 **Affected operations:** Mamba2Block.forward full workload, cold and repeated; Mamba2 warm-state continuation and every returned state; Samba full forward and training configurations that contain Mamba2.
 
@@ -421,7 +421,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M04 — Mamba3 existing fused SISO elementwise stages
 
-**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_mamba3_fused.mojo](../../mamba/impl/ops/afn_mamba3_fused.mojo).
+**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_mamba3_fused.mojo](../../src/mamba/impl/ops/afn_mamba3_fused.mojo).
 
 **Affected operations:** Mamba3Block.forward full workload, cold and repeated; Mamba3 continuation and h/k/v/theta reports; Samba full forward and full training with Mamba3 blocks.
 
@@ -433,7 +433,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M05 — Mamba block per-buffer allocation versus existing arena
 
-**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_arena.mojo](../../mamba/impl/modules/afn_arena.mojo).
+**Kind:** `existing_arm`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_arena.mojo](../../src/mamba/impl/modules/afn_arena.mojo).
 
 **Affected operations:** Mamba1Block.forward full workload; Mamba2Block.forward full workload; Mamba3Block.forward full workload; Samba full forward and training where arena-backed block callers are reached.
 
@@ -445,7 +445,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M06 — Mandatory device refusal: scalar versus contiguous vector4 loads
 
-**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_refusal.mojo](../../mamba/impl/modules/afn_refusal.mojo).
+**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_refusal.mojo](../../src/mamba/impl/modules/afn_refusal.mojo).
 
 **Affected operations:** Mamba1Block.forward full workload including named-input refusal; Mamba2Block.forward full workload including named-input refusal; Mamba3Block.forward full workload including named-input refusal; Samba full forward and training where AfnRefusalBatch is reached.
 
@@ -457,7 +457,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M07 — Mamba1 chunk-scan parallelism: 16 or 64 chunks versus 32
 
-**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_selective_scan.mojo](../../mamba/impl/ops/afn_selective_scan.mojo).
+**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_selective_scan.mojo](../../src/mamba/impl/ops/afn_selective_scan.mojo).
 
 **Affected operations:** Mamba1Block.forward full workload; Mamba1 continuation and returned state; Samba full forward and training configurations that contain Mamba1.
 
@@ -470,7 +470,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M08 — Mamba2 SSD staged K window: 16 versus 32
 
-**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_ssd_mma.mojo](../../mamba/impl/modules/afn_ssd_mma.mojo).
+**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_ssd_mma.mojo](../../src/mamba/impl/modules/afn_ssd_mma.mojo).
 
 **Affected operations:** Mamba2Block.forward full workload; Mamba2 warm-state continuation and returned state; Samba full forward and training configurations that contain Mamba2.
 
@@ -482,7 +482,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M09 — Mamba3 fused elementwise blocks: 64 or 256 threads versus 128
 
-**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_mamba3_fused.mojo](../../mamba/impl/ops/afn_mamba3_fused.mojo).
+**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_mamba3_fused.mojo](../../src/mamba/impl/ops/afn_mamba3_fused.mojo).
 
 **Affected operations:** Mamba3Block.forward full workload; Mamba3 continuation and all state reports; Samba full forward and full training with Mamba3 blocks.
 
@@ -495,7 +495,7 @@ Recipe: [mamba.json](mamba.json). Every entry and variant below is **not tested*
 
 ### AFN26-M10 — Device refusal: smaller reductions and four-element work target
 
-**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_refusal.mojo](../../mamba/impl/modules/afn_refusal.mojo).
+**Kind:** `new_variant`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_refusal.mojo](../../src/mamba/impl/modules/afn_refusal.mojo).
 
 **Affected operations:** Mamba1Block.forward full workload including refusal; Mamba2Block.forward full workload including refusal; Mamba3Block.forward full workload including refusal; Samba full forward and training where AfnRefusalBatch is reached.
 
@@ -516,7 +516,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E01 — Implicit convolution with bias/ReLU epilogue
 
-**Kind:** `existing_arm`. **Files:** [x_cnn/afn_direct.mojo](../../x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../x_cnn/device.mojo).
+**Kind:** `existing_arm`. **Files:** [x_cnn/afn_direct.mojo](../../src/x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../src/x_cnn/device.mojo).
 
 **Affected operations:** Conv2d.forward/backward; CNNClassifier.fit/predict_proba.
 
@@ -528,7 +528,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E02 — Convolution spatial tile 32
 
-**Kind:** `new_variant`. **Files:** [x_cnn/afn_direct.mojo](../../x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../x_cnn/device.mojo).
+**Kind:** `new_variant`. **Files:** [x_cnn/afn_direct.mojo](../../src/x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../src/x_cnn/device.mojo).
 
 **Affected operations:** Conv2d.forward/backward; CNNClassifier.fit/predict_proba.
 
@@ -540,7 +540,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E03 — Convolution channel tile 16
 
-**Kind:** `new_variant`. **Files:** [x_cnn/afn_direct.mojo](../../x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../x_cnn/device.mojo).
+**Kind:** `new_variant`. **Files:** [x_cnn/afn_direct.mojo](../../src/x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../src/x_cnn/device.mojo).
 
 **Affected operations:** Conv2d.forward/backward; CNNClassifier.fit/predict_proba.
 
@@ -552,7 +552,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E04 — Convolution reduction tile 16
 
-**Kind:** `new_variant`. **Files:** [x_cnn/afn_direct.mojo](../../x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../x_cnn/device.mojo).
+**Kind:** `new_variant`. **Files:** [x_cnn/afn_direct.mojo](../../src/x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../src/x_cnn/device.mojo).
 
 **Affected operations:** Conv2d.forward/backward; CNNClassifier.fit/predict_proba.
 
@@ -564,7 +564,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E05 — Single owner for saved convolution columns
 
-**Kind:** `new_variant`. **Files:** [x_cnn/afn_direct.mojo](../../x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../x_cnn/device.mojo).
+**Kind:** `new_variant`. **Files:** [x_cnn/afn_direct.mojo](../../src/x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../src/x_cnn/device.mojo).
 
 **Affected operations:** Conv2d.forward/backward; CNNClassifier.fit/predict_proba.
 
@@ -576,7 +576,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E06 — Atomic embedding backward and float4 forward
 
-**Kind:** `existing_arm`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
+**Kind:** `existing_arm`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../src/embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
 
 **Affected operations:** Embedding.forward/backward; full neural consumers of the public Embedding binding.
 
@@ -588,7 +588,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E07 — Embedding float8 gather
 
-**Kind:** `new_variant`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
+**Kind:** `new_variant`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../src/embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
 
 **Affected operations:** Embedding.forward/backward; full neural consumers of the public Embedding binding.
 
@@ -600,7 +600,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E08 — Embedding launch width
 
-**Kind:** `new_variant`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
+**Kind:** `new_variant`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../src/embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
 
 **Affected operations:** Embedding.forward/backward; full neural consumers of the public Embedding binding.
 
@@ -613,7 +613,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E09 — Resident embedding table on FAST Apple
 
-**Kind:** `new_variant`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
+**Kind:** `new_variant`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../src/embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
 
 **Affected operations:** Embedding.forward/backward; full neural consumers of the public Embedding binding.
 
@@ -626,7 +626,7 @@ Recipe: [cnn_embedding.json](cnn_embedding.json). Every entry and variant below 
 
 ### AFN26-E10 — Pooled embedding scratch on FAST Apple
 
-**Kind:** `new_variant`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
+**Kind:** `new_variant`. **Files:** [embedding/checks/embedding_fast_apple.mojo](../../src/embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
 
 **Affected operations:** Embedding.forward/backward; full neural consumers of the public Embedding binding.
 
@@ -644,7 +644,7 @@ Recipe: [interactions.json](interactions.json). Every entry and variant below is
 
 ### AFN26-X01 — Norm, RoPE/cache and FLASH complete forward
 
-**Kind:** `interaction_recipe`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo).
+**Kind:** `interaction_recipe`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo).
 
 **Affected operations:** full TransformerBlock, LM and Samba forward-only callers.
 
@@ -656,7 +656,7 @@ Recipe: [interactions.json](interactions.json). Every entry and variant below is
 
 ### AFN26-X02 — Grouped attention, fused projections and arena
 
-**Kind:** `interaction_recipe`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo).
+**Kind:** `interaction_recipe`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo).
 
 **Affected operations:** full TransformerBlock and mixed Samba forward; ByteLM only for reached non-arena pieces.
 
@@ -668,7 +668,7 @@ Recipe: [interactions.json](interactions.json). Every entry and variant below is
 
 ### AFN26-X03 — Attention and projection geometry interactions
 
-**Kind:** `interaction_recipe`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo).
+**Kind:** `interaction_recipe`. **Files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo).
 
 **Affected operations:** full transformer/LM/Samba forward-only public routes.
 
@@ -684,7 +684,7 @@ Recipe: [interactions.json](interactions.json). Every entry and variant below is
 
 ### AFN26-X04 — Whole LM fused training and resident parameter views
 
-**Kind:** `interaction_recipe`. **Files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo), [training/afn_optim.mojo](../../training/afn_optim.mojo), [training/mlp_fast.mojo](../../training/mlp_fast.mojo).
+**Kind:** `interaction_recipe`. **Files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../src/training/byte_lm_afn_grad.mojo), [training/afn_optim.mojo](../../src/training/afn_optim.mojo), [training/mlp_fast.mojo](../../src/training/mlp_fast.mojo).
 
 **Affected operations:** full LanguageModelTrainer training, checkpoint/resume, held-out evaluation, refusal and recovery.
 
@@ -696,7 +696,7 @@ Recipe: [interactions.json](interactions.json). Every entry and variant below is
 
 ### AFN26-X05 — Split weight gradients and optimizer interactions
 
-**Kind:** `interaction_recipe`. **Files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo), [training/afn_optim.mojo](../../training/afn_optim.mojo), [training/mlp_fast.mojo](../../training/mlp_fast.mojo).
+**Kind:** `interaction_recipe`. **Files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../src/training/byte_lm_afn_grad.mojo), [training/afn_optim.mojo](../../src/training/afn_optim.mojo), [training/mlp_fast.mojo](../../src/training/mlp_fast.mojo).
 
 **Affected operations:** full affected LM/Samba training and actual reached optimizer consumers.
 
@@ -709,7 +709,7 @@ Recipe: [interactions.json](interactions.json). Every entry and variant below is
 
 ### AFN26-X06 — Fused resident multistep MLP with smaller row tile
 
-**Kind:** `interaction_recipe`. **Files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo), [training/afn_optim.mojo](../../training/afn_optim.mojo), [training/mlp_fast.mojo](../../training/mlp_fast.mojo).
+**Kind:** `interaction_recipe`. **Files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../src/training/byte_lm_afn_grad.mojo), [training/afn_optim.mojo](../../src/training/afn_optim.mojo), [training/mlp_fast.mojo](../../src/training/mlp_fast.mojo).
 
 **Affected operations:** full SmallMLPTrainer ordered training trajectory, checkpoint and failure rollback.
 
@@ -721,7 +721,7 @@ Recipe: [interactions.json](interactions.json). Every entry and variant below is
 
 ### AFN26-X07 — Complete Mamba-family and Samba configurations
 
-**Kind:** `interaction_recipe`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_refusal.mojo](../../mamba/impl/modules/afn_refusal.mojo).
+**Kind:** `interaction_recipe`. **Files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/modules/afn_refusal.mojo](../../src/mamba/impl/modules/afn_refusal.mojo).
 
 **Affected operations:** full Mamba1/2/3 forward/continuation and each reached full Samba stack.
 
@@ -735,7 +735,7 @@ Recipe: [interactions.json](interactions.json). Every entry and variant below is
 
 ### AFN26-X08 — Complete CNN and embedding-consumer configurations
 
-**Kind:** `interaction_recipe`. **Files:** [x_cnn/afn_direct.mojo](../../x_cnn/afn_direct.mojo), [embedding/checks/embedding_fast_apple.mojo](../../embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
+**Kind:** `interaction_recipe`. **Files:** [x_cnn/afn_direct.mojo](../../src/x_cnn/afn_direct.mojo), [embedding/checks/embedding_fast_apple.mojo](../../src/embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo).
 
 **Affected operations:** full CNNClassifier fit/inference and Conv2d backward consumers; full actual consumers of public Embedding forward/backward.
 
@@ -758,7 +758,7 @@ Old request documents sometimes refer to `.txt` queue files. This index links th
 
 **A/B definition:** [docs/apple-fast/ab-neural/attn.md](../../docs/apple-fast/ab-neural/attn.md). **Notes:** `docs/apple-fast/notes/neural-attn.md@d1c4050591`.
 
-**Implementation files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo), [bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo).
+**Implementation files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo), [bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo).
 
 RMSNorm, RoPE/cache, FLASH, grouped-query reuse, normalized projection staging, fused FFN/residual epilogues, arena and bundle. Reused by AFN26-A01–A07.
 
@@ -777,7 +777,7 @@ RMSNorm, RoPE/cache, FLASH, grouped-query reuse, normalized projection staging, 
 
 **A/B definition:** [docs/apple-fast/ab-neural/lm.md](../../docs/apple-fast/ab-neural/lm.md). **Notes:** `docs/apple-fast/notes/neural-lm.md@d1c4050591`.
 
-**Implementation files:** [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo), [training/byte_lm.mojo](../../training/byte_lm.mojo).
+**Implementation files:** [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo), [training/byte_lm.mojo](../../src/training/byte_lm.mojo).
 
 One-completion step, backward waits/fusion, parameter views, head fusion and bundle. Reused by AFN26-T01–T03/T05. Backward no-sync is already default-on in this snapshot; OFF is the control arm for the historical F08 comparison.
 
@@ -794,7 +794,7 @@ One-completion step, backward waits/fusion, parameter views, head fusion and bun
 
 **A/B definition:** [docs/apple-fast/ab-neural/optim.md](../../docs/apple-fast/ab-neural/optim.md). **Notes:** `docs/apple-fast/notes/neural-optim.md@d1c4050591`.
 
-**Implementation files:** [training/afn_optim.mojo](../../training/afn_optim.mojo), [training/checks/optimizer.mojo](../../training/checks/optimizer.mojo), [training/estimator.mojo](../../training/estimator.mojo).
+**Implementation files:** [training/afn_optim.mojo](../../src/training/afn_optim.mojo), [training/checks/optimizer.mojo](../../src/training/checks/optimizer.mojo), [training/estimator.mojo](../../src/training/estimator.mojo).
 
 Refusal scans, clipping, multitensor SGD, vector Adam, resident scratch, fused CE and bundle. Reused by AFN26-T06.
 
@@ -812,7 +812,7 @@ Refusal scans, clipping, multitensor SGD, vector Adam, resident scratch, fused C
 
 **A/B definition:** [docs/apple-fast/ab-neural/mlp.md](../../docs/apple-fast/ab-neural/mlp.md). **Notes:** `docs/apple-fast/notes/neural-mlp.md@d1c4050591`.
 
-**Implementation files:** [training/mlp_fast.mojo](../../training/mlp_fast.mojo), [training/mlp_ops.mojo](../../training/mlp_ops.mojo), [embedding/checks/embedding_fast_apple.mojo](../../embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo), [x_cnn/afn_direct.mojo](../../x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../x_cnn/device.mojo).
+**Implementation files:** [training/mlp_fast.mojo](../../src/training/mlp_fast.mojo), [training/mlp_ops.mojo](../../src/training/mlp_ops.mojo), [embedding/checks/embedding_fast_apple.mojo](../../src/embedding/checks/embedding_fast_apple.mojo), [bindings/_mojolearn_embedding.mojo](../../bindings/_mojolearn_embedding.mojo), [x_cnn/afn_direct.mojo](../../src/x_cnn/afn_direct.mojo), [x_cnn/device.mojo](../../src/x_cnn/device.mojo).
 
 Fused, resident and multistep MLP; atomic embedding; implicit convolution. Reused by AFN26-T07/T08/E01/E06. The board single-step MLP route is not multistep coverage.
 
@@ -829,7 +829,7 @@ Fused, resident and multistep MLP; atomic embedding; implicit convolution. Reuse
 
 **A/B definition:** `docs/apple-fast/ab-neural/mamba.md@d1c4050591`. **Notes:** `docs/apple-fast/notes/neural-mamba.md@d1c4050591`.
 
-**Implementation files:** [mamba/impl/modules/afn_defines.mojo](../../mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_selective_scan.mojo](../../mamba/impl/ops/afn_selective_scan.mojo), [mamba/impl/modeling/afn_mamba1_fused.mojo](../../mamba/impl/modeling/afn_mamba1_fused.mojo), [mamba/impl/modules/afn_ssd_mma.mojo](../../mamba/impl/modules/afn_ssd_mma.mojo), [mamba/impl/ops/afn_mamba3_fused.mojo](../../mamba/impl/ops/afn_mamba3_fused.mojo), [mamba/impl/modules/afn_arena.mojo](../../mamba/impl/modules/afn_arena.mojo), [mamba/impl/modules/afn_refusal.mojo](../../mamba/impl/modules/afn_refusal.mojo).
+**Implementation files:** [mamba/impl/modules/afn_defines.mojo](../../src/mamba/impl/modules/afn_defines.mojo), [mamba/impl/ops/afn_selective_scan.mojo](../../src/mamba/impl/ops/afn_selective_scan.mojo), [mamba/impl/modeling/afn_mamba1_fused.mojo](../../src/mamba/impl/modeling/afn_mamba1_fused.mojo), [mamba/impl/modules/afn_ssd_mma.mojo](../../src/mamba/impl/modules/afn_ssd_mma.mojo), [mamba/impl/ops/afn_mamba3_fused.mojo](../../src/mamba/impl/ops/afn_mamba3_fused.mojo), [mamba/impl/modules/afn_arena.mojo](../../src/mamba/impl/modules/afn_arena.mojo), [mamba/impl/modules/afn_refusal.mojo](../../src/mamba/impl/modules/afn_refusal.mojo).
 
 Chunk scan, input fusion, SSD MMA, SISO fusion, arena and device-refusal bundle. AFN26-M01–M05 reuse existing mechanisms. Device refusal is now mandatory, so its old enable define is not a new host-versus-device arm; AFN26-M06 instead vectorizes the device scan.
 
@@ -847,7 +847,7 @@ Chunk scan, input fusion, SSD MMA, SISO fusion, arena and device-refusal bundle.
 
 **A/B definition:** [docs/apple-fast/ab-neural/samba.md](../../docs/apple-fast/ab-neural/samba.md). **Notes:** `docs/apple-fast/notes/neural-samba.md@d1c4050591`.
 
-**Implementation files:** [training/samba_afn.mojo](../../training/samba_afn.mojo), [training/samba_ops.mojo](../../training/samba_ops.mojo), [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo), [mamba/impl/modules/mamba3_prefill_backward.mojo](../../mamba/impl/modules/mamba3_prefill_backward.mojo).
+**Implementation files:** [training/samba_afn.mojo](../../src/training/samba_afn.mojo), [training/samba_ops.mojo](../../src/training/samba_ops.mojo), [mamba/impl/modules/mamba3_backward.mojo](../../src/mamba/impl/modules/mamba3_backward.mojo), [mamba/impl/modules/mamba3_prefill_backward.mojo](../../src/mamba/impl/modules/mamba3_prefill_backward.mojo).
 
 Fused stack-tail calls, scratch arena, device admission, embedding atomics, Mamba3 backward chunk scan and backward arena. Separate sibling-binding runs do not prove the full combined configuration.
 
@@ -865,7 +865,7 @@ Fused stack-tail calls, scratch arena, device admission, embedding atomics, Mamb
 
 **A/B definition:** [docs/apple-fast/ab-neural/gemm.md](../../docs/apple-fast/ab-neural/gemm.md). **Notes:** `docs/apple-fast/notes/neural-gemm.md@d1c4050591`.
 
-**Implementation files:** [gemm/afn_apple_fast.mojo](../../gemm/afn_apple_fast.mojo), [gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo).
+**Implementation files:** [gemm/afn_apple_fast.mojo](../../src/gemm/afn_apple_fast.mojo), [gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo).
 
 Simdgroup f32 products, split-K, tile shape, bf16/int8 matrix routes, epilogues and bundle. The bf16/int8 experiments are separate historical precision lanes, not new f32 quality-preserving proposals.
 
@@ -883,7 +883,7 @@ Simdgroup f32 products, split-K, tile shape, bf16/int8 matrix routes, epilogues 
 
 **A/B definition:** [docs/apple-fast/ab-neural/w2-gemm2.md](../../docs/apple-fast/ab-neural/w2-gemm2.md). **Notes:** `docs/apple-fast/notes/neural-w2-gemm2.md@d1c4050591`.
 
-**Implementation files:** [gemm/afn_apple_fast2.mojo](../../gemm/afn_apple_fast2.mojo), [gemm/afn_apple_fast.mojo](../../gemm/afn_apple_fast.mojo), [gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo).
+**Implementation files:** [gemm/afn_apple_fast2.mojo](../../src/gemm/afn_apple_fast2.mojo), [gemm/afn_apple_fast.mojo](../../src/gemm/afn_apple_fast.mojo), [gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo).
 
 Larger tiles, double buffering, direct B loads, grid swizzle and bundle. Historical A retains wave-1 SIMDGROUP/BF16_MMA parents; B adds a wave-2 control.
 
@@ -899,7 +899,7 @@ Larger tiles, double buffering, direct B loads, grid swizzle and bundle. Histori
 
 **A/B definition:** [docs/apple-fast/ab-neural/w2-lmgrad.md](../../docs/apple-fast/ab-neural/w2-lmgrad.md). **Notes:** `docs/apple-fast/notes/neural-w2-lmgrad.md@d1c4050591`.
 
-**Implementation files:** [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo), [transformer/checks/transformer_backward.mojo](../../transformer/checks/transformer_backward.mojo).
+**Implementation files:** [training/byte_lm_afn_grad.mojo](../../src/training/byte_lm_afn_grad.mojo), [transformer/checks/transformer_backward.mojo](../../src/transformer/checks/transformer_backward.mojo).
 
 Weight-gradient split-K, backward GEMM residual epilogue, norm1/residual fusion and bundle. Reused by AFN26-T04/T05 and extended by T09.
 
@@ -914,7 +914,7 @@ Weight-gradient split-K, backward GEMM residual epilogue, norm1/residual fusion 
 
 **A/B definition:** [docs/apple-fast/ab-neural/w2-epi.md](../../docs/apple-fast/ab-neural/w2-epi.md). **Notes:** `docs/apple-fast/notes/neural-w2-epi.md@d1c4050591`.
 
-**Implementation files:** [mamba/impl/modules/afn_proj_gemm.mojo](../../mamba/impl/modules/afn_proj_gemm.mojo), [training/samba_afn.mojo](../../training/samba_afn.mojo).
+**Implementation files:** [mamba/impl/modules/afn_proj_gemm.mojo](../../src/mamba/impl/modules/afn_proj_gemm.mojo), [training/samba_afn.mojo](../../src/training/samba_afn.mojo).
 
 Projection MMA/residual epilogue, projection split-K, tied-head GEMM and bundle. Split-K compares against the projection-epilogue parent; Samba head compares with SAMBA_FUSE on both sides.
 
@@ -951,7 +951,7 @@ API A/B: resident=False versus resident=True on the same LM task; no define diff
 
 **Mode:** `fast`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/F07/manifest.json](../../experiments/performance_ideas/F07/manifest.json).
 
-**Implementation/caller files:** [transformer/impl/llama/afn_apple_fast.mojo](../../transformer/impl/llama/afn_apple_fast.mojo), [bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo), [experiments/performance_ideas/F07/caller.py](../../experiments/performance_ideas/F07/caller.py).
+**Implementation/caller files:** [transformer/impl/llama/afn_apple_fast.mojo](../../src/transformer/impl/llama/afn_apple_fast.mojo), [bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo), [experiments/performance_ideas/F07/caller.py](../../experiments/performance_ideas/F07/caller.py).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -964,7 +964,7 @@ API A/B: resident=False versus resident=True on the same LM task; no define diff
 
 **Mode:** `fast`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/F08/manifest.json](../../experiments/performance_ideas/F08/manifest.json).
 
-**Implementation/caller files:** [experiments/performance_ideas/F08/caller.py](../../experiments/performance_ideas/F08/caller.py), [experiments/performance_ideas/apple_fast/lm_task.py](../../experiments/performance_ideas/apple_fast/lm_task.py), [training/byte_lm_afn.mojo](../../training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../training/byte_lm_afn_grad.mojo).
+**Implementation/caller files:** [experiments/performance_ideas/F08/caller.py](../../experiments/performance_ideas/F08/caller.py), [experiments/performance_ideas/apple_fast/lm_task.py](../../experiments/performance_ideas/apple_fast/lm_task.py), [training/byte_lm_afn.mojo](../../src/training/byte_lm_afn.mojo), [training/byte_lm_afn_grad.mojo](../../src/training/byte_lm_afn_grad.mojo).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -978,7 +978,7 @@ API A/B: resident=False versus resident=True on the same LM task; no define diff
 
 **Mode:** `fast`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/F09/manifest.json](../../experiments/performance_ideas/F09/manifest.json).
 
-**Implementation/caller files:** [experiments/performance_ideas/F09/caller.py](../../experiments/performance_ideas/F09/caller.py), [training/chunked_lm_head_v2.mojo](../../training/chunked_lm_head_v2.mojo), [training/afn_optim.mojo](../../training/afn_optim.mojo).
+**Implementation/caller files:** [experiments/performance_ideas/F09/caller.py](../../experiments/performance_ideas/F09/caller.py), [training/chunked_lm_head_v2.mojo](../../src/training/chunked_lm_head_v2.mojo), [training/afn_optim.mojo](../../src/training/afn_optim.mojo).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -992,7 +992,7 @@ API A/B: materialized logits + CE + backward versus chunked_lm_head_loss, preser
 
 **Mode:** `fast`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/F10/manifest.json](../../experiments/performance_ideas/F10/manifest.json).
 
-**Implementation/caller files:** [experiments/performance_ideas/F10/caller.py](../../experiments/performance_ideas/F10/caller.py), [mamba/impl/modules/afn_ssd_mma.mojo](../../mamba/impl/modules/afn_ssd_mma.mojo), [mamba/impl/modeling/afn_mamba1_fused.mojo](../../mamba/impl/modeling/afn_mamba1_fused.mojo).
+**Implementation/caller files:** [experiments/performance_ideas/F10/caller.py](../../experiments/performance_ideas/F10/caller.py), [mamba/impl/modules/afn_ssd_mma.mojo](../../src/mamba/impl/modules/afn_ssd_mma.mojo), [mamba/impl/modeling/afn_mamba1_fused.mojo](../../src/mamba/impl/modeling/afn_mamba1_fused.mojo).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -1008,7 +1008,7 @@ API A/B: materialized logits + CE + backward versus chunked_lm_head_loss, preser
 
 **Mode:** `fast`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/F20/manifest.json](../../experiments/performance_ideas/F20/manifest.json).
 
-**Implementation/caller files:** [sequence/layernorm.mojo](../../sequence/layernorm.mojo), [training/afn_optim.mojo](../../training/afn_optim.mojo), [experiments/performance_ideas/F20/caller.py](../../experiments/performance_ideas/F20/caller.py).
+**Implementation/caller files:** [sequence/layernorm.mojo](../../src/sequence/layernorm.mojo), [training/afn_optim.mojo](../../src/training/afn_optim.mojo), [experiments/performance_ideas/F20/caller.py](../../experiments/performance_ideas/F20/caller.py).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -1022,7 +1022,7 @@ API A/B: materialized logits + CE + backward versus chunked_lm_head_loss, preser
 
 **Mode:** `identical`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/I06/manifest.json](../../experiments/performance_ideas/I06/manifest.json).
 
-**Implementation/caller files:** [experiments/performance_ideas/I06/check.mojo](../../experiments/performance_ideas/I06/check.mojo), [transformer/impl/llama/fused_attention.mojo](../../transformer/impl/llama/fused_attention.mojo).
+**Implementation/caller files:** [experiments/performance_ideas/I06/check.mojo](../../experiments/performance_ideas/I06/check.mojo), [transformer/impl/llama/fused_attention.mojo](../../src/transformer/impl/llama/fused_attention.mojo).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -1046,7 +1046,7 @@ API A/B: materialized logits + CE + backward versus chunked_lm_head_loss, preser
 
 **Mode:** `identical`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/I08/manifest.json](../../experiments/performance_ideas/I08/manifest.json).
 
-**Implementation/caller files:** [experiments/performance_ideas/I08/check.mojo](../../experiments/performance_ideas/I08/check.mojo), [mamba/impl/modules/ssd_minimal.mojo](../../mamba/impl/modules/ssd_minimal.mojo), [experiments/performance_ideas/I08/backward_check.mojo](../../experiments/performance_ideas/I08/backward_check.mojo), [mamba/impl/modules/mamba2_prefill_backward.mojo](../../mamba/impl/modules/mamba2_prefill_backward.mojo).
+**Implementation/caller files:** [experiments/performance_ideas/I08/check.mojo](../../experiments/performance_ideas/I08/check.mojo), [mamba/impl/modules/ssd_minimal.mojo](../../src/mamba/impl/modules/ssd_minimal.mojo), [experiments/performance_ideas/I08/backward_check.mojo](../../experiments/performance_ideas/I08/backward_check.mojo), [mamba/impl/modules/mamba2_prefill_backward.mojo](../../src/mamba/impl/modules/mamba2_prefill_backward.mojo).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -1070,7 +1070,7 @@ API A/B: materialized logits + CE + backward versus chunked_lm_head_loss, preser
 
 **Mode:** `identical`. **Historical declared status:** `source_ready`. **Manifest:** [experiments/performance_ideas/I10/manifest.json](../../experiments/performance_ideas/I10/manifest.json).
 
-**Implementation/caller files:** [experiments/performance_ideas/I10/check.mojo](../../experiments/performance_ideas/I10/check.mojo), [training/checks/optimizer.mojo](../../training/checks/optimizer.mojo), [training/byte_lm.mojo](../../training/byte_lm.mojo).
+**Implementation/caller files:** [experiments/performance_ideas/I10/check.mojo](../../experiments/performance_ideas/I10/check.mojo), [training/checks/optimizer.mojo](../../src/training/checks/optimizer.mojo), [training/byte_lm.mojo](../../src/training/byte_lm.mojo).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -1094,7 +1094,7 @@ API A/B: materialized logits + CE + backward versus chunked_lm_head_loss, preser
 
 **Mode:** `identical`. **Historical declared status:** `build_passed`. **Manifest:** [experiments/performance_ideas/N06/manifest.json](../../experiments/performance_ideas/N06/manifest.json).
 
-**Implementation/caller files:** [experiments/performance_ideas/N06/compact_grad.mojo](../../experiments/performance_ideas/N06/compact_grad.mojo), [experiments/performance_ideas/N06/check.mojo](../../experiments/performance_ideas/N06/check.mojo), [transformer/impl/llama/attention_v2.mojo](../../transformer/impl/llama/attention_v2.mojo), [gemm/experiments/native_build.py](../../gemm/experiments/native_build.py).
+**Implementation/caller files:** [experiments/performance_ideas/N06/compact_grad.mojo](../../experiments/performance_ideas/N06/compact_grad.mojo), [experiments/performance_ideas/N06/check.mojo](../../experiments/performance_ideas/N06/check.mojo), [transformer/impl/llama/attention_v2.mojo](../../src/transformer/impl/llama/attention_v2.mojo), [gemm/experiments/native_build.py](../../src/gemm/experiments/native_build.py).
 
 | Manifest variant | A — baseline defines | B — candidate defines |
 | --- | --- | --- |
@@ -1108,21 +1108,21 @@ These are shared linear-algebra mechanisms relevant to neural products, not new 
 
 | Legacy ID | Idea | Manifest | Implementation/campaign files |
 | --- | --- | --- | --- |
-| `I01` | Attribute existing GEMM schedules | [experiments/performance_ideas/I01/manifest.json](../../experiments/performance_ideas/I01/manifest.json) | [gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo)<br>[gemm/experiments/profile_campaign.py](../../gemm/experiments/profile_campaign.py) |
-| `I02` | Bound session GEMM scratch retention | [experiments/performance_ideas/I02/manifest.json](../../experiments/performance_ideas/I02/manifest.json) | [gemm/experiments/bounded_workspace.mojo](../../gemm/experiments/bounded_workspace.mojo)<br>[gemm/experiments/bounded_workspace_check.mojo](../../gemm/experiments/bounded_workspace_check.mojo)<br>[gemm/experiments/native_build.py](../../gemm/experiments/native_build.py) |
-| `I03` | Batch independent products on separate grid jobs | [experiments/performance_ideas/I03/manifest.json](../../experiments/performance_ideas/I03/manifest.json) | [gemm/experiments/grouped_jobs.mojo](../../gemm/experiments/grouped_jobs.mojo)<br>[gemm/experiments/grouped_jobs_check.mojo](../../gemm/experiments/grouped_jobs_check.mojo)<br>[gemm/experiments/native_build.py](../../gemm/experiments/native_build.py) |
-| `I04` | Qualify a coherently shared opt-in 64-element IDENTICAL leaf version | [experiments/performance_ideas/I04/manifest.json](../../experiments/performance_ideas/I04/manifest.json) | [gemm/contract.mojo](../../gemm/contract.mojo)<br>[gemm/experiments/fold_profile_probe.mojo](../../gemm/experiments/fold_profile_probe.mojo)<br>[gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/experiments/profile_identity_check.mojo](../../gemm/experiments/profile_identity_check.mojo)<br>[gemm/experiments/native_build.py](../../gemm/experiments/native_build.py) |
-| `I05` | Fuse bias after the explicit rounded product seam | [experiments/performance_ideas/I05/manifest.json](../../experiments/performance_ideas/I05/manifest.json) | [gemm/experiments/rounded_epilogue.mojo](../../gemm/experiments/rounded_epilogue.mojo)<br>[gemm/experiments/rounded_epilogue_check.mojo](../../gemm/experiments/rounded_epilogue_check.mojo)<br>[gemm/experiments/native_build.py](../../gemm/experiments/native_build.py) |
-| `A01` | Isolate AMD smaller MFMA and band routing | [experiments/performance_ideas/A01/manifest.json](../../experiments/performance_ideas/A01/manifest.json) | [gemm/experiments/profile_campaign.py](../../gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo) |
-| `A02` | Compare production one/two-page staging and bounded one/two/four-plane resource controls | [experiments/performance_ideas/A02/manifest.json](../../experiments/performance_ideas/A02/manifest.json) | [gemm/experiments/profile_campaign.py](../../gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo)<br>[experiments/performance_ideas/A02/check.mojo](../../experiments/performance_ideas/A02/check.mojo)<br>[gemm/experiments/bounded_staging.mojo](../../gemm/experiments/bounded_staging.mojo)<br>[gemm/experiments/bounded_staging_check.mojo](../../gemm/experiments/bounded_staging_check.mojo) |
-| `A03` | Vary vector-aligned LDS operand strides | [experiments/performance_ideas/A03/manifest.json](../../experiments/performance_ideas/A03/manifest.json) | [gemm/experiments/profile_campaign.py](../../gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo) |
-| `A04` | Pair independent logical groups with supported XOR membership | [experiments/performance_ideas/A04/manifest.json](../../experiments/performance_ideas/A04/manifest.json) | [gemm/experiments/subwave_membership.mojo](../../gemm/experiments/subwave_membership.mojo)<br>[gemm/experiments/native_build.py](../../gemm/experiments/native_build.py) |
-| `A05` | Halve the packed body row accumulator live range | [experiments/performance_ideas/A05/manifest.json](../../experiments/performance_ideas/A05/manifest.json) | [gemm/experiments/profile_campaign.py](../../gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo) |
-| `N01` | Isolate packed64 body tiles and their interaction | [experiments/performance_ideas/N01/manifest.json](../../experiments/performance_ideas/N01/manifest.json) | [gemm/experiments/profile_campaign.py](../../gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo) |
-| `N02` | Prove and dispatch a two-level logical fold stack | [experiments/performance_ideas/N02/manifest.json](../../experiments/performance_ideas/N02/manifest.json) | [gemm/experiments/profile_campaign.py](../../gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo) |
-| `N03` | Pipeline supported asynchronous operand loads with explicit completion | [experiments/performance_ideas/N03/manifest.json](../../experiments/performance_ideas/N03/manifest.json) | [gemm/experiments/async_operand_pipeline.mojo](../../gemm/experiments/async_operand_pipeline.mojo)<br>[gemm/experiments/async_operand_pipeline_check.mojo](../../gemm/experiments/async_operand_pipeline_check.mojo)<br>[gemm/experiments/async_api_probe.mojo](../../gemm/experiments/async_api_probe.mojo)<br>[gemm/experiments/native_build.py](../../gemm/experiments/native_build.py) |
-| `N04` | Separate contiguous and gather staging with counted caller passes | [experiments/performance_ideas/N04/manifest.json](../../experiments/performance_ideas/N04/manifest.json) | [gemm/experiments/profile_campaign.py](../../gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo) |
-| `N05` | Batch compatible launches with fixed-address changing inputs | [experiments/performance_ideas/N05/manifest.json](../../experiments/performance_ideas/N05/manifest.json) | [gemm/experiments/grouped_jobs.mojo](../../gemm/experiments/grouped_jobs.mojo)<br>[gemm/experiments/changing_batch_check.mojo](../../gemm/experiments/changing_batch_check.mojo)<br>[gemm/experiments/native_build.py](../../gemm/experiments/native_build.py) |
+| `I01` | Attribute existing GEMM schedules | [experiments/performance_ideas/I01/manifest.json](../../experiments/performance_ideas/I01/manifest.json) | [gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo)<br>[gemm/experiments/profile_campaign.py](../../src/gemm/experiments/profile_campaign.py) |
+| `I02` | Bound session GEMM scratch retention | [experiments/performance_ideas/I02/manifest.json](../../experiments/performance_ideas/I02/manifest.json) | [gemm/experiments/bounded_workspace.mojo](../../src/gemm/experiments/bounded_workspace.mojo)<br>[gemm/experiments/bounded_workspace_check.mojo](../../src/gemm/experiments/bounded_workspace_check.mojo)<br>[gemm/experiments/native_build.py](../../src/gemm/experiments/native_build.py) |
+| `I03` | Batch independent products on separate grid jobs | [experiments/performance_ideas/I03/manifest.json](../../experiments/performance_ideas/I03/manifest.json) | [gemm/experiments/grouped_jobs.mojo](../../src/gemm/experiments/grouped_jobs.mojo)<br>[gemm/experiments/grouped_jobs_check.mojo](../../src/gemm/experiments/grouped_jobs_check.mojo)<br>[gemm/experiments/native_build.py](../../src/gemm/experiments/native_build.py) |
+| `I04` | Qualify a coherently shared opt-in 64-element IDENTICAL leaf version | [experiments/performance_ideas/I04/manifest.json](../../experiments/performance_ideas/I04/manifest.json) | [gemm/contract.mojo](../../src/gemm/contract.mojo)<br>[gemm/experiments/fold_profile_probe.mojo](../../src/gemm/experiments/fold_profile_probe.mojo)<br>[gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/experiments/profile_identity_check.mojo](../../src/gemm/experiments/profile_identity_check.mojo)<br>[gemm/experiments/native_build.py](../../src/gemm/experiments/native_build.py) |
+| `I05` | Fuse bias after the explicit rounded product seam | [experiments/performance_ideas/I05/manifest.json](../../experiments/performance_ideas/I05/manifest.json) | [gemm/experiments/rounded_epilogue.mojo](../../src/gemm/experiments/rounded_epilogue.mojo)<br>[gemm/experiments/rounded_epilogue_check.mojo](../../src/gemm/experiments/rounded_epilogue_check.mojo)<br>[gemm/experiments/native_build.py](../../src/gemm/experiments/native_build.py) |
+| `A01` | Isolate AMD smaller MFMA and band routing | [experiments/performance_ideas/A01/manifest.json](../../experiments/performance_ideas/A01/manifest.json) | [gemm/experiments/profile_campaign.py](../../src/gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo) |
+| `A02` | Compare production one/two-page staging and bounded one/two/four-plane resource controls | [experiments/performance_ideas/A02/manifest.json](../../experiments/performance_ideas/A02/manifest.json) | [gemm/experiments/profile_campaign.py](../../src/gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo)<br>[experiments/performance_ideas/A02/check.mojo](../../experiments/performance_ideas/A02/check.mojo)<br>[gemm/experiments/bounded_staging.mojo](../../src/gemm/experiments/bounded_staging.mojo)<br>[gemm/experiments/bounded_staging_check.mojo](../../src/gemm/experiments/bounded_staging_check.mojo) |
+| `A03` | Vary vector-aligned LDS operand strides | [experiments/performance_ideas/A03/manifest.json](../../experiments/performance_ideas/A03/manifest.json) | [gemm/experiments/profile_campaign.py](../../src/gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo) |
+| `A04` | Pair independent logical groups with supported XOR membership | [experiments/performance_ideas/A04/manifest.json](../../experiments/performance_ideas/A04/manifest.json) | [gemm/experiments/subwave_membership.mojo](../../src/gemm/experiments/subwave_membership.mojo)<br>[gemm/experiments/native_build.py](../../src/gemm/experiments/native_build.py) |
+| `A05` | Halve the packed body row accumulator live range | [experiments/performance_ideas/A05/manifest.json](../../experiments/performance_ideas/A05/manifest.json) | [gemm/experiments/profile_campaign.py](../../src/gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo) |
+| `N01` | Isolate packed64 body tiles and their interaction | [experiments/performance_ideas/N01/manifest.json](../../experiments/performance_ideas/N01/manifest.json) | [gemm/experiments/profile_campaign.py](../../src/gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo) |
+| `N02` | Prove and dispatch a two-level logical fold stack | [experiments/performance_ideas/N02/manifest.json](../../experiments/performance_ideas/N02/manifest.json) | [gemm/experiments/profile_campaign.py](../../src/gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo) |
+| `N03` | Pipeline supported asynchronous operand loads with explicit completion | [experiments/performance_ideas/N03/manifest.json](../../experiments/performance_ideas/N03/manifest.json) | [gemm/experiments/async_operand_pipeline.mojo](../../src/gemm/experiments/async_operand_pipeline.mojo)<br>[gemm/experiments/async_operand_pipeline_check.mojo](../../src/gemm/experiments/async_operand_pipeline_check.mojo)<br>[gemm/experiments/async_api_probe.mojo](../../src/gemm/experiments/async_api_probe.mojo)<br>[gemm/experiments/native_build.py](../../src/gemm/experiments/native_build.py) |
+| `N04` | Separate contiguous and gather staging with counted caller passes | [experiments/performance_ideas/N04/manifest.json](../../experiments/performance_ideas/N04/manifest.json) | [gemm/experiments/profile_campaign.py](../../src/gemm/experiments/profile_campaign.py)<br>[gemm/experiments/profile_check.mojo](../../src/gemm/experiments/profile_check.mojo)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo) |
+| `N05` | Batch compatible launches with fixed-address changing inputs | [experiments/performance_ideas/N05/manifest.json](../../experiments/performance_ideas/N05/manifest.json) | [gemm/experiments/grouped_jobs.mojo](../../src/gemm/experiments/grouped_jobs.mojo)<br>[gemm/experiments/changing_batch_check.mojo](../../src/gemm/experiments/changing_batch_check.mojo)<br>[gemm/experiments/native_build.py](../../src/gemm/experiments/native_build.py) |
 
 ## Existing runtime-toggle experiments
 
@@ -1135,22 +1135,22 @@ All names below are defined in [tools/neural_experiments.py](../../tools/neural_
 | `legacy_fresh_entry` | MOJOLEARN_TRANSFORMER_SESSION_FRESH=0 | [tools/neural_experiments.py](../../tools/neural_experiments.py)<br>[bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo) |
 | `legacy_everything` | MOJOLEARN_TRANSFORMER_LEGACY_SETUP=1; MOJOLEARN_MAMBA3_LEGACY_SETUP=1 | [tools/neural_experiments.py](../../tools/neural_experiments.py)<br>[bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo)<br>[bindings/_mojolearn_mamba.mojo](../../bindings/_mojolearn_mamba.mojo) |
 | `no_stage_reset` | MOJOLEARN_TRANSFORMER_STAGE_RESET=0 | [bindings/_mojolearn_transformer.mojo](../../bindings/_mojolearn_transformer.mojo) |
-| `speculative_attn` | MOJOLEARN_ATTN_SPECULATIVE=1 | [transformer/impl/llama/fused_attention.mojo](../../transformer/impl/llama/fused_attention.mojo) |
-| `swiglu_fused` | MOJOLEARN_SWIGLU_FUSED=1 | [transformer/impl/llama/modeling_llama.mojo](../../transformer/impl/llama/modeling_llama.mojo) |
-| `no_layer_sync` | MOJOLEARN_BYTE_LM_LAYER_SYNC=0 | [training/byte_lm.mojo](../../training/byte_lm.mojo) |
+| `speculative_attn` | MOJOLEARN_ATTN_SPECULATIVE=1 | [transformer/impl/llama/fused_attention.mojo](../../src/transformer/impl/llama/fused_attention.mojo) |
+| `swiglu_fused` | MOJOLEARN_SWIGLU_FUSED=1 | [transformer/impl/llama/modeling_llama.mojo](../../src/transformer/impl/llama/modeling_llama.mojo) |
+| `no_layer_sync` | MOJOLEARN_BYTE_LM_LAYER_SYNC=0 | [training/byte_lm.mojo](../../src/training/byte_lm.mojo) |
 | `mamba3_legacy` | MOJOLEARN_MAMBA3_LEGACY_SETUP=1 | [tools/neural_experiments.py](../../tools/neural_experiments.py)<br>[bindings/_mojolearn_mamba.mojo](../../bindings/_mojolearn_mamba.mojo) |
 | `mamba3_no_retain_stages` | MOJOLEARN_MAMBA3_RETAIN_STAGES=0 | [bindings/_mojolearn_mamba.mojo](../../bindings/_mojolearn_mamba.mojo) |
-| `norm_dw_own_ws` | MOJOLEARN_TRANSFORMER_NORM_DW_OWN_WS=1 | [transformer/checks/transformer_backward.mojo](../../transformer/checks/transformer_backward.mojo) |
-| `s16_naive` | MOJOLEARN_MAMBA3_S16_QK_ARM=naive | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
-| `s16_shared` | MOJOLEARN_MAMBA3_S16_QK_ARM=shared | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
-| `s16_regs` | MOJOLEARN_MAMBA3_S16_QK_ARM=regs | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
-| `s16_regs2` | MOJOLEARN_MAMBA3_S16_QK_ARM=regs2 | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
-| `s16_smem48` | MOJOLEARN_MAMBA3_S16_QK_ARM=smem48 | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
-| `s16_regs2h` | MOJOLEARN_MAMBA3_S16_QK_ARM=regs2h | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
-| `s16_regsh` | MOJOLEARN_MAMBA3_S16_QK_ARM=regsh | [mamba/impl/modules/mamba3_backward.mojo](../../mamba/impl/modules/mamba3_backward.mojo) |
+| `norm_dw_own_ws` | MOJOLEARN_TRANSFORMER_NORM_DW_OWN_WS=1 | [transformer/checks/transformer_backward.mojo](../../src/transformer/checks/transformer_backward.mojo) |
+| `s16_naive` | MOJOLEARN_MAMBA3_S16_QK_ARM=naive | [mamba/impl/modules/mamba3_backward.mojo](../../src/mamba/impl/modules/mamba3_backward.mojo) |
+| `s16_shared` | MOJOLEARN_MAMBA3_S16_QK_ARM=shared | [mamba/impl/modules/mamba3_backward.mojo](../../src/mamba/impl/modules/mamba3_backward.mojo) |
+| `s16_regs` | MOJOLEARN_MAMBA3_S16_QK_ARM=regs | [mamba/impl/modules/mamba3_backward.mojo](../../src/mamba/impl/modules/mamba3_backward.mojo) |
+| `s16_regs2` | MOJOLEARN_MAMBA3_S16_QK_ARM=regs2 | [mamba/impl/modules/mamba3_backward.mojo](../../src/mamba/impl/modules/mamba3_backward.mojo) |
+| `s16_smem48` | MOJOLEARN_MAMBA3_S16_QK_ARM=smem48 | [mamba/impl/modules/mamba3_backward.mojo](../../src/mamba/impl/modules/mamba3_backward.mojo) |
+| `s16_regs2h` | MOJOLEARN_MAMBA3_S16_QK_ARM=regs2h | [mamba/impl/modules/mamba3_backward.mojo](../../src/mamba/impl/modules/mamba3_backward.mojo) |
+| `s16_regsh` | MOJOLEARN_MAMBA3_S16_QK_ARM=regsh | [mamba/impl/modules/mamba3_backward.mojo](../../src/mamba/impl/modules/mamba3_backward.mojo) |
 | `opt_host` | MOJOLEARN_OPTIMIZER_RESIDENT=0; historical host-state control, not a new runtime-policy endorsement. | [bindings/mojolearn/_training_impl.py](../../bindings/mojolearn/_training_impl.py) |
 | `all_on` | MOJOLEARN_ATTN_SPECULATIVE=1; MOJOLEARN_SWIGLU_FUSED=1; MOJOLEARN_BYTE_LM_LAYER_SYNC=0; MOJOLEARN_TRANSFORMER_STAGE_RESET=0 | [tools/neural_experiments.py](../../tools/neural_experiments.py) |
-| `--gemm-arms` | MOJOLEARN_GEMM_ARM per requested arm (documented examples: shipped, tuned128, half, quarter, kpack); requires the corresponding supported trial configuration. | [tools/neural_experiments.py](../../tools/neural_experiments.py)<br>[gemm/checks/gemm_identical.mojo](../../gemm/checks/gemm_identical.mojo) |
+| `--gemm-arms` | MOJOLEARN_GEMM_ARM per requested arm (documented examples: shipped, tuned128, half, quarter, kpack); requires the corresponding supported trial configuration. | [tools/neural_experiments.py](../../tools/neural_experiments.py)<br>[gemm/checks/gemm_identical.mojo](../../src/gemm/checks/gemm_identical.mojo) |
 
 Existing runtime sets: `priority`, `s16`, `s16_apple`, `optimizer`, `default`, `nvidia`, and `amd`. They select combinations of the rows above; they are not additional kernels. GPU/vendor legality and current route effectiveness are not established by this inventory.
 
@@ -1159,8 +1159,8 @@ Existing runtime sets: `priority`, `s16`, `s16_apple`, `optimizer`, `default`, `
 | Existing A/B | Files | Scope and distinction |
 | --- | --- | --- |
 | Between-commit Apple neural A/B | [tools/apple_speed_neural/ab.sh](../../tools/apple_speed_neural/ab.sh)<br>[tools/apple_speed_neural/pyprof.py](../../tools/apple_speed_neural/pyprof.py)<br>[tools/lm_step_memory_probe.py](../../tools/lm_step_memory_probe.py) | Uses AB_VARIANTS label=commit worktrees, AB_BUILDS, AB_LANES and alternating repetitions. Script explicitly selects IDENTICAL; optional byte-LM shape and Samba-profile comparisons. Not run here. |
-| Byte-LM optimizer-pool rollback/replay | [tools/byte_lm_pool_ab_matrix.sh](../../tools/byte_lm_pool_ab_matrix.sh)<br>[tools/byte_lm_pool_ab_compare.py](../../tools/byte_lm_pool_ab_compare.py)<br>[tools/byte_lm_optimizer_pool_check.py](../../tools/byte_lm_optimizer_pool_check.py)<br>[training/byte_lm_optimizer_pool.mojo](../../training/byte_lm_optimizer_pool.mojo) | Baseline/candidate fault binaries, logical shard counts 2/3/5, exact state/recovery comparison. IDENTICAL correctness A/B, not Apple FAST timing qualification. |
-| Byte-LM one/two-device shard comparison | [tools/lm_shards_ab_matrix.sh](../../tools/lm_shards_ab_matrix.sh)<br>[tools/lm_shards_ab_compare.py](../../tools/lm_shards_ab_compare.py)<br>[tools/lm_shards_probe.py](../../tools/lm_shards_probe.py)<br>[training/byte_lm_parallel.mojo](../../training/byte_lm_parallel.mojo) | Baseline/candidate binaries on one and two devices with reversed second-round order and complete-state comparison. IDENTICAL; not a new Apple FAST experiment. |
+| Byte-LM optimizer-pool rollback/replay | [tools/byte_lm_pool_ab_matrix.sh](../../tools/byte_lm_pool_ab_matrix.sh)<br>[tools/byte_lm_pool_ab_compare.py](../../tools/byte_lm_pool_ab_compare.py)<br>[tools/byte_lm_optimizer_pool_check.py](../../tools/byte_lm_optimizer_pool_check.py)<br>[training/byte_lm_optimizer_pool.mojo](../../src/training/byte_lm_optimizer_pool.mojo) | Baseline/candidate fault binaries, logical shard counts 2/3/5, exact state/recovery comparison. IDENTICAL correctness A/B, not Apple FAST timing qualification. |
+| Byte-LM one/two-device shard comparison | [tools/lm_shards_ab_matrix.sh](../../tools/lm_shards_ab_matrix.sh)<br>[tools/lm_shards_ab_compare.py](../../tools/lm_shards_ab_compare.py)<br>[tools/lm_shards_probe.py](../../tools/lm_shards_probe.py)<br>[training/byte_lm_parallel.mojo](../../src/training/byte_lm_parallel.mojo) | Baseline/candidate binaries on one and two devices with reversed second-round order and complete-state comparison. IDENTICAL; not a new Apple FAST experiment. |
 | Embedding/CNN component A/B driver | [tools/afn_custom_time.py](../../tools/afn_custom_time.py)<br>[tools/afn_ab.sh](../../tools/afn_ab.sh) | Existing custom lane for Embedding forward/backward and Conv2d. It is not a full CNNClassifier fit or complete embedding-consumer dataset recipe. |
 | Frozen Apple caller pairs | [experiments/performance_ideas/apple_fast/build_pair.py](../../experiments/performance_ideas/apple_fast/build_pair.py)<br>[experiments/performance_ideas/apple_fast/pair.py](../../experiments/performance_ideas/apple_fast/pair.py)<br>[experiments/performance_ideas/apple_fast/lm_task.py](../../experiments/performance_ideas/apple_fast/lm_task.py) | Existing F-card build/caller orchestration, provenance and paired outputs; supports the historical manifest recipes above. It is not an executable AFN26 harness. |
 

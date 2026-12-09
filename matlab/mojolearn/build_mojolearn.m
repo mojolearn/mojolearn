@@ -6,7 +6,7 @@ function out = build_mojolearn(varargin)
 %   path = build_mojolearn(...) the path of the built MEX file
 %
 %   It reads, as the other Mojolearn adapters do:
-%     MOJOLEARN_CAPI_DIR         the directory of mojolearn_core.h (the repository's capi/; default: <repo>/capi)
+%     MOJOLEARN_CAPI_DIR         the directory of mojolearn_core.h (the repository's src/capi/; default: <repo>/src/capi)
 %     MOJOLEARN_LIB_DIR          the directory of libmojolearn_core (.so / .dylib; default: <repo>/build/capi)
 %     MOJOLEARN_RUNTIME_LIB_DIR  the directory of libKGENCompilerRTShared and libAsyncRTMojoBindings, which
 %                                libmojolearn_core loads by @rpath (default: <repo>/.pixi/envs/default/lib)
@@ -31,7 +31,7 @@ if ispc
     error('mojolearn:build', 'build_mojolearn: Linux and macOS only (the gateway loads the core library with dlopen)');
 end
 
-capi = env_dir('MOJOLEARN_CAPI_DIR', fullfile(repo, 'capi'));
+capi = env_dir('MOJOLEARN_CAPI_DIR', fullfile(repo, 'src', 'capi'));
 libdir = env_dir('MOJOLEARN_LIB_DIR', fullfile(repo, 'build', 'capi'));
 rtdir = env_dir('MOJOLEARN_RUNTIME_LIB_DIR', fullfile(repo, '.pixi', 'envs', 'default', 'lib'));
 if ~exist(fullfile(capi, 'mojolearn_core.h'), 'file')

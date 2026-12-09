@@ -94,7 +94,7 @@ bytes. Pickle retains the estimator state as before.
 
 The source audit
 pins nvForest v26.08.00 and its actual row/tree/grove GPU dispatch. The shared
-Mojo implementation is `ensemble/forest_inference.mojo`; declared deviations cover
+Mojo implementation is `src/ensemble/forest_inference.mojo`; declared deviations cover
 flat-array layout, fixed group topology and mode-specific arithmetic. It is not
 a claim of identical numerics or full layout/cache parity with nvForest.
 
@@ -197,8 +197,8 @@ Both engines are features of a saved forest, and each has a public CPU door.
 `HostForest.from_file` reads the engine from the archive's format tag and
 `host.inference_engine` answers it: a `mojolearn-randomforest-1` or
 `mojolearn-extratrees-1` archive runs the sequential walk above, and a
-`-parallel-groves-1` archive runs `ensemble/forest_host_groves.mojo`, the host
-restatement of the GPU grove kernels (`ensemble/forest_inference.mojo`): the same
+`-parallel-groves-1` archive runs `src/ensemble/forest_host_groves.mojo`, the host
+restatement of the GPU grove kernels (`src/ensemble/forest_inference.mojo`): the same
 32 fixed tree groups (lane `g` adds trees `g, g+32, ...` in increasing order,
 both operands and the result flushed), the same 16/8/4/2/1 fold, the same
 RF input flush, equality routing left, `identical_div` and the final flush.
@@ -231,7 +231,7 @@ predictions are kept under `verification/records/forest_host/`.
 ### Host threads (lane/infer-speed-trees, 2026-09-17)
 
 The sequential walk fans its rows out to host threads (DEVIATION 2900 in
-`ensemble/forest_host_predict.mojo`, DEVIATION 2901 in `gbdt/gbdt_host_predict.mojo`).
+`src/ensemble/forest_host_predict.mojo`, DEVIATION 2901 in `src/gbdt/gbdt_host_predict.mojo`).
 `MOJOLEARN_CPU_THREADS` sets the count; absent or `0` is one thread per
 physical core, `1` is the calling thread and no pool. Each thread owns a
 contiguous row range and every row's arithmetic is the reference loop

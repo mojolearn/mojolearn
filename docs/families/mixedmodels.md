@@ -21,7 +21,7 @@ Every result has `params`, `bse`, `tvalues`, `pvalues`, `cov_params()`, `conf_in
 
 CPU only (`device="gpu"` is refused by name). The plan's "Where it runs today" is CPU for all three, and the
 methods are sequential at the top: an iteration schedule or an optimizer whose every step reads the last. Inside
-each step the work is split by GROUP across every core (leaves of 32 groups, `mixedmodels/common.mojo`), and the
+each step the work is split by GROUP across every core (leaves of 32 groups, `src/mixedmodels/common.mojo`), and the
 linear mixed model's step costs O(groups q^3), independent of the rows (per-group sufficient statistics are
 computed once per fit). A batched GPU kernel (thousands of subjects at once) would be the next step for very many
 groups; it is not written (see the lane's RESULT).
@@ -73,8 +73,8 @@ that differ in a last bit they could stop one iteration apart, which is why ever
 
 ## Tests
 
-`mixedmodels/checks/mixedmodels_cases.mojo` (the wrapper `mixedmodels_check.mojo` goes to
-`checks/native_tests/`): the working-correlation bodies against dense inverses, an exact line under every
+`src/mixedmodels/checks/mixedmodels_cases.mojo` (the wrapper `mixedmodels_check.mojo` goes to
+`src/checks/native_tests/`): the working-correlation bodies against dense inverses, an exact line under every
 working correlation, Gaussian independence against least squares and the sandwich by hand, the logistic and Poisson
 score at the fit, the exchangeable moment, the layout order; the profiled ML and REML objectives and GLS
 coefficients against dense V_i, the balanced one-way ANOVA estimators and BLUP shrinkage; the Laplace term against a

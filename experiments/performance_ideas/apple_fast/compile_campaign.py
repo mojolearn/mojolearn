@@ -20,7 +20,7 @@ from pathlib import Path
 import subprocess
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import threading
-from support import ROOT, LIBRARY_MODE, LIBRARY_TARGET, card as load_card
+from support import ROOT, LIBRARY_MODE, LIBRARY_TARGET, card as load_card, source_path
 import capi_ab_arm
 
 
@@ -101,7 +101,7 @@ def main():
             binary=directory/'native-check'
             command=['pixi','run','mojo','build','-j','1',
                      *capi_ab_arm.column_flags(job['defines'],target=LIBRARY_TARGET,mode=job['numeric_mode'],cwd=worker),
-                     '-I','.',job['source'],'-o',str(binary)]
+                     '-I','.','-I','src',source_path(job['source'],worker),'-o',str(binary)]
             with log.open('x') as stream:
                 rc=subprocess.run(['bash',str(slot)]+command,cwd=worker,env=capi_ab_arm.build_env(job['numeric_mode']),
                                   stdout=stream,stderr=subprocess.STDOUT).returncode

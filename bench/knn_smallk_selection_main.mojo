@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Main-lane-only small-k selector bit gate and synchronized component timing.
 
-Author has not compiled/run this candidate. Build/run with IDENTICAL and -I .
+Author has not compiled/run this candidate. Build/run with IDENTICAL and -I . -I src
 Small cases compare legacy radix, runtime candidate, specialized candidate,
 and a host composite-key top-k.
 Every selected value/index is compared raw, including signed zeros, infinities,

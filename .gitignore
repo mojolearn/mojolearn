@@ -31,12 +31,12 @@ __pycache__/
 # The tokenizer's Unicode class table, generated at build time from Python's
 # unicodedata by tokenizer/tools/gen_unicode_table.sh (2026-09-15). No data
 # file is tracked; the pin is in tokenizer/impl/unicode_class.mojo.
-tokenizer/impl/unicode_table_generated.mojo
+src/tokenizer/impl/unicode_table_generated.mojo
 # models.Tokenizer's NFC tables (tokenizer/tools/gen_unicode_nfc.py, run by the same script; lane lm3b 2026-12-07)
-tokenizer/impl/unicode_nfc_generated.mojo
+src/tokenizer/impl/unicode_nfc_generated.mojo
 # repr(str)'s non-printable ranges (tokenizer/tools/gen_unicode_printable.py, the same script; lane lm1b 2026-12-07)
-core/unicode_printable_generated.mojo
-core/archive_unicode_names_generated.mojo
+src/core/unicode_printable_generated.mojo
+src/core/archive_unicode_names_generated.mojo
 
 # Agent worktrees: transient, and each is its own git repo
 .claude/worktrees/
@@ -209,14 +209,14 @@ box-out/
 
 # Fixture packs (tools/fixture_packs.py): each case is tracked as <case>.tar; the unpacked case directories are
 # recreated by `python3 tools/fixture_packs.py unpack` and are never tracked.
-/checks/native_tests/fixtures/*/
-!/checks/native_tests/fixtures/mamba/
-/checks/native_tests/fixtures/mamba/*/
-!/checks/native_tests/fixtures/mamba/mamba2/
-!/checks/native_tests/fixtures/mamba/mamba3/
-/checks/native_tests/fixtures/mamba/mamba2/*/
-/checks/native_tests/fixtures/mamba/mamba3/*/
-/checks/native_tests/fixtures/**/.*.pack-sha256
+/src/checks/native_tests/fixtures/*/
+!/src/checks/native_tests/fixtures/mamba/
+/src/checks/native_tests/fixtures/mamba/*/
+!/src/checks/native_tests/fixtures/mamba/mamba2/
+!/src/checks/native_tests/fixtures/mamba/mamba3/
+/src/checks/native_tests/fixtures/mamba/mamba2/*/
+/src/checks/native_tests/fixtures/mamba/mamba3/*/
+/src/checks/native_tests/fixtures/**/.*.pack-sha256
 /verification/records/classical_host/*/
 /verification/records/**/.*.pack-sha256
 

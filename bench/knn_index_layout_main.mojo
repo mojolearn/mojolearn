@@ -2,7 +2,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """Index-layout qualification and component timing; large prices are separate.
 
-Run IDENTICAL with -I .; imports transfer helpers from gemv_serial_layout_main.
+Run IDENTICAL with -I . -I src; imports transfer helpers from gemv_serial_layout_main.
 MOJOLEARN_KNN_LAYOUT_LARGE=1 enables rows32/index100000/features32 timing;
 override ROWS/COLS/D with the same prefix. SAMPLES defaults9, minimum7.
 Norms and selection use production kernels. Timing labels distinguish distance
