@@ -23,6 +23,7 @@ from checks.native_tests.parity_a_members_check_suite import run_checks as membe
 from checks.native_tests.parity_a_tail3_check_suite import run_checks as tail3_checks
 from checks.native_tests.parity_a_stats2_check_suite import run_checks as stats2_checks
 from checks.native_tests.parity_a_nn_check_suite import run_checks as nn_checks
+from checks.native_tests.parity_a_tail4_check_suite import run_checks as tail4_checks
 
 
 def test_device_boundary() raises:
@@ -95,6 +96,10 @@ def test_conformal_causal_mixed_models() raises:
 
 def test_embedding_and_nested_devices() raises:
     nn_checks()
+
+
+def test_long_tail_four() raises:
+    tail4_checks()
 
 
 def main() raises:

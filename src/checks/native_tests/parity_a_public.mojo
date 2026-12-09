@@ -23,14 +23,15 @@ every row, the old tests' one-split "member" search); a meta-estimator's handle-
 estimator_, best_estimator_) are read by the core's one body (core/seam_meta.mojo `seam_meta_admit_result`, the C
 mojolearn_estimator_result's) as NEW states owned here (`meta_state`, `meta_count`).
 """
-from mojo_api.member import Member, TreeValue, FoldPairs, f32_matrix, apply_float64
+from mojo_api.member import Member, TreeValue, FoldPairs, NamedOutputs, f32_matrix, apply_float64
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_ESTIMATOR_LIST
 from core.member_state_ops import member_state_nested_of
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT
+from core.member_abi import MemberMatrix, MemberCall, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_OP_PREDICT, MEMBER_FAMILY_QUERY
 from core.member_labels import MEMBER_CLASSES_GIVEN
+from core.member_host_door import member_host_call
 from core.seam_meta import seam_meta_admit_result
-from core.result_store import result_copy
+from core.result_store import ResultArray, result_copy
 
 
 def has(text: String, word: String) -> Bool:
@@ -461,3 +462,186 @@ def eliminate(estimator: String, keys: List[String], values: List[SchemaValue], 
             if not support[c]:
                 ranking[c] += 1
     return (support^, ranking^)
+
+
+# ---- run 4: arrays of any rank through an ADMIT method (a layer's forward / backward, a block's step)
+
+
+struct NdArg(Copyable, Movable):
+    """One array of an admit method's ARRAY BLOCK: its first element's address, its shape (any rank) and its dtype
+    word. `data` 0 with shape [0, 0]: an absent optional array (as mojo_api/member.mojo `_admit` passes
+    `MemberMatrix()`). The caller keeps the elements alive past the call (names them again, AGENTS.md part 6)."""
+
+    var data: Int
+    var shape: List[Int]
+    var dtype: Int
+
+    def __init__(out self, data: Int, var shape: List[Int], dtype: Int):
+        self.data = data
+        self.shape = shape^
+        self.dtype = dtype
+
+
+def nd_f32(values: List[Float32], shape: List[Int]) -> NdArg:
+    return NdArg(Int(values.unsafe_ptr()), shape.copy(), MEMBER_F32)
+
+
+def nd_i64(values: List[Int64], shape: List[Int]) -> NdArg:
+    return NdArg(Int(values.unsafe_ptr()), shape.copy(), MEMBER_I64)
+
+
+def nd_absent() -> NdArg:
+    var zero: List[Int] = [0, 0]
+    return NdArg(0, zero^, MEMBER_F32)
+
+
+def admit_nd(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+             args: List[NdArg], word_outputs: Int, mut words: List[Int64]) raises -> NamedOutputs:
+    """An ADMIT call (mojo_api/member.mojo `Member._admit`, the C entry's array block, capi `_block_into`) whose arrays
+    may be of any rank (`_admit` lays out ranks 1 and 2 only: a Conv2d's (n, c, h, w), a Mamba block's (b, l, d)):
+    pointers, int64 ranks, int64 dtype words and the addresses of int64 row-major shapes, each list built once and
+    named again after the call; `word_outputs` outputs of one int64 word each (a tensor id) written into `words`; the
+    RESULT's fields and the call's value returned, through the core's one body (core/member_host_door.mojo
+    `member_host_call`)."""
+    var call = MemberCall(m.entry[].plan.route, m.entry[].state)
+    call.flags = 0
+    if query >= 0:
+        call.flags = MEMBER_FAMILY_QUERY
+        call.block = query
+    var n = len(args)
+    var ptrs = List[Int](length=n + 1, fill=0)
+    var ranks = List[Int64](length=n + 1, fill=0)
+    var dtypes = List[Int64](length=n + 1, fill=0)
+    var extents = List[Int64]()
+    var starts = List[Int](length=n + 1, fill=0)
+    for k in range(n):  # small-loop(the method's arrays: a few)
+        ptrs[k] = args[k].data
+        ranks[k] = Int64(len(args[k].shape))
+        dtypes[k] = Int64(args[k].dtype)
+        starts[k] = len(extents)
+        for j in range(len(args[k].shape)):  # small-loop(the array's rank)
+            extents.append(Int64(args[k].shape[j]))
+    var one_at = len(extents)
+    extents.append(1)  # the one-element shape of a word output
+    # every address below is taken after `extents` is full (no growth afterwards)
+    var shapes = List[Int](length=n + 1, fill=0)
+    for k in range(n):  # small-loop(the method's arrays)
+        shapes[k] = Int(extents.unsafe_ptr()) + 8 * starts[k]
+    words = List[Int64](length=word_outputs + 1, fill=0)
+    var dsts = List[Int](length=word_outputs + 1, fill=0)
+    var dst_ranks = List[Int64](length=word_outputs + 1, fill=1)
+    var dst_dtypes = List[Int64](length=word_outputs + 1, fill=Int64(MEMBER_I64))
+    var dst_shapes = List[Int](length=word_outputs + 1, fill=0)
+    for k in range(word_outputs):  # small-loop(the method's word outputs)
+        dsts[k] = Int(words.unsafe_ptr()) + 8 * k
+        dst_shapes[k] = Int(extents.unsafe_ptr()) + 8 * one_at
+    if n > 0:
+        call.arrays = Int(ptrs.unsafe_ptr())
+        call.array_count = n
+        call.array_ranks = Int(ranks.unsafe_ptr())
+        call.array_shapes = Int(shapes.unsafe_ptr())
+        call.array_dtypes = Int(dtypes.unsafe_ptr())
+    if word_outputs > 0:
+        call.dsts = Int(dsts.unsafe_ptr())
+        call.dst_count = word_outputs
+        call.dst_ranks = Int(dst_ranks.unsafe_ptr())
+        call.dst_shapes = Int(dst_shapes.unsafe_ptr())
+        call.dst_dtypes = Int(dst_dtypes.unsafe_ptr())
+    var kept = List[ResultArray]()
+    member_host_call(m.entry[].plan, m.entry[].record, operation, call, keys, values, MemberMatrix(), kept)
+    # (read through their addresses during the call: named again, AGENTS.md part 6)
+    _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(starts) + len(shapes)
+    _ = len(dsts) + len(dst_ranks) + len(dst_dtypes) + len(dst_shapes) + len(words) + len(args)
+    return NamedOutputs(call.value, kept^)
+
+
+def admit_simple(mut m: Member, query: Int, args: List[NdArg]) raises -> NamedOutputs:
+    """`admit_nd` of a PREDICT-op method with no keywords and no word outputs (a layer's forward / backward)."""
+    var words = List[Int64]()
+    return admit_nd(m, MEMBER_OP_PREDICT, query, List[String](), List[SchemaValue](), args, 0, words)
+
+
+def admit_refusal(mut m: Member, query: Int, args: List[NdArg]) -> String:
+    """The refusal of `admit_simple`, "" when it answers."""
+    try:
+        var r = admit_simple(m, query, args)
+        _ = len(r.fields)
+    except problem:
+        return String(problem)
+    return String("")
+
+
+def fields_bytes(r: NamedOutputs) -> List[List[UInt8]]:
+    """Every RESULT field's bytes, in order (a repeat compare: same names, same bytes)."""
+    var out = List[List[UInt8]]()
+    for k in range(len(r.fields)):  # small-loop(the result's fields)
+        out.append(r.fields[k].data.copy())
+    return out^
+
+
+def same_byte_lists(a: List[List[UInt8]], b: List[List[UInt8]]) -> Bool:
+    if len(a) != len(b):
+        return False
+    for k in range(len(a)):  # small-loop(the compared arrays)
+        if not same_bytes(a[k], b[k]):
+            return False
+    return True
+
+
+def field_shape(r: NamedOutputs, name: String) -> List[Int]:
+    """The shape of field `name` ([] when absent): `shape` when the core wrote it, else (rows, cols) by rank."""
+    var k = r.index(name)
+    if k < 0:
+        return List[Int]()
+    if len(r.fields[k].shape) > 0:
+        return r.fields[k].shape.copy()
+    if r.fields[k].rank == 0:
+        return List[Int]()
+    if r.fields[k].rank == 1:
+        var one: List[Int] = [r.fields[k].rows]
+        return one^
+    var two: List[Int] = [r.fields[k].rows, r.fields[k].cols]
+    return two^
+
+
+def shape_is(got: List[Int], want: List[Int]) -> Bool:
+    if len(got) != len(want):
+        return False
+    for i in range(len(got)):  # small-loop(a rank)
+        if got[i] != want[i]:
+            return False
+    return True
+
+
+def ints2(a: Int, b: Int) -> List[Int]:
+    var out: List[Int] = [a, b]
+    return out^
+
+
+def ints3(a: Int, b: Int, c: Int) -> List[Int]:
+    var out: List[Int] = [a, b, c]
+    return out^
+
+
+def ints4(a: Int, b: Int, c: Int, d: Int) -> List[Int]:
+    var out: List[Int] = [a, b, c, d]
+    return out^
+
+
+def keys_of(a: String) -> List[String]:
+    var out: List[String] = [a]
+    return out^
+
+
+def kv_add(mut keys: List[String], mut values: List[SchemaValue], key: String, var value: SchemaValue):
+    keys.append(key)
+    values.append(value^)
+
+
+def text_bytes(text: String) -> List[UInt8]:
+    """`text`'s UTF-8 bytes (a fixture file's content)."""
+    var raw = text.as_bytes()
+    var out = List[UInt8](capacity=len(raw))
+    for i in range(len(raw)):  # small-loop(a small fixture text)
+        out.append(raw[i])
+    return out^
