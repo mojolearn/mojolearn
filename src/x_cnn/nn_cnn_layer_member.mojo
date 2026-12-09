@@ -87,7 +87,8 @@ from core.member_schema_types import (
 from sequence.nn_layer_member import nn_layer_member_v2
 from x_cnn.door_run import xcnn_size
 from x_cnn.nn_cnn_admit import (
-    NN_CNN_CONV2D, NN_CNN_CONV1D, NN_CNN_MAXPOOL2D, NN_CNN_AVGPOOL1D, NN_CNN_BATCHNORM2D, NN_CNN_BATCHNORM1D,
+    NN_CNN_CONV2D, NN_CNN_CONV1D, NN_CNN_MAXPOOL2D, NN_CNN_MAXPOOL1D, NN_CNN_AVGPOOL1D, NN_CNN_BATCHNORM2D,
+    NN_CNN_BATCHNORM1D,
     NN_CNN_DROPOUT2D, NN_CNN_ADAPTIVE_AVG, NN_CNN_ADAPTIVE_MAX, NN_CNN_BASIC_BLOCK, NN_CNN_LAST_KIND, NN_CNN_CONV_FIXED,
     NN_CNN_POOL_FIXED, NN_CNN_BN_FIXED, NN_CNN_DROPOUT_FIXED, NN_CNN_ADAPTIVE_FIXED, NN_CNN_BLOCK_FIXED, nn_cnn_seed_of,
     nn_cnn_py_error, nn_cnn_tail_count,
@@ -126,6 +127,10 @@ comptime NN_CNN_Q_EVAL = 12
 # lane nn-graph2: Conv2d / Conv1d given a DEVICE TENSOR (a session tensor id; autograd/session_tensor_io.mojo)
 comptime NN_CNN_Q_FORWARD_TENSOR = 13
 comptime NN_CNN_Q_BACKWARD_TENSOR = 14
+# lane fault-arms (2026-12-09; the old `MaxPool2d.indices_` setter, bindings/mojolearn/_cnn_layers.py :265 at
+# e8b04101e1^, op pool_indices_set): `set_indices(value)` of the max pools, the same body as an IMPORT of the
+# indices_ block (`_set_pool_indices`); a schema method so every adapter's `indices_ = v` reaches it
+comptime NN_CNN_Q_SET_INDICES = 15
 
 comptime _LAYOUT_COLUMN_MAJOR = 256
 comptime _CHUNK = 256
@@ -1346,6 +1351,18 @@ def _method(slot: _SlotP, call: _CallP) raises:
         _train(slot, _value_truthy(call, 0, True) if query == NN_CNN_Q_TRAIN else False)
     elif query == NN_CNN_Q_FORWARD_TENSOR or query == NN_CNN_Q_BACKWARD_TENSOR:
         _conv_tensor(slot, call, cls, query == NN_CNN_Q_BACKWARD_TENSOR)  # lane nn-graph2
+    elif query == NN_CNN_Q_SET_INDICES:
+        # lane fault-arms: `indices_ = v` of a max pool (one call, no loop of the layer's own)
+        if kind != NN_CNN_MAXPOOL2D and kind != NN_CNN_MAXPOOL1D and kind != NN_CNN_ADAPTIVE_MAX:
+            _no_method(cls, "set_indices")
+        if not _given(call, 0):
+            raise Error("TypeError: " + cls + ".set_indices() missing 1 required positional argument: 'value'")
+        var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[0]) if call[].array_dtypes != 0 else MEMBER_F32
+        var shape = _extents(call, 0)
+        if (word & _LAYOUT_COLUMN_MAJOR) != 0 and len(shape) > 1:
+            raise Error("TypeError: pool indices must be contiguous native int32")
+        _set_pool_indices(slot, _IP(unsafe_from_address=call[].arrays)[0], xcnn_size(shape),
+                          word & MEMBER_DTYPE_MASK)
     else:
         raise Error("member ABI: " + cls + " has no method query " + String(query))
 
@@ -1713,21 +1730,28 @@ def _import(slot: _SlotP, call: _CallP) raises:
         return
     # indices_ = v (the pools' setter): int32 winners of the last forward's output shape
     var is_pool = kind <= NN_CNN_AVGPOOL1D
-    var has = slot[].pool.has_idx if is_pool else slot[].adaptive.has_idx
     if none:
         if is_pool:
             slot[].pool.has_idx = False
         else:
             slot[].adaptive.has_idx = False
         return
+    _set_pool_indices(slot, src.data, src.rows * src.cols, src.dtype)
+
+
+def _set_pool_indices(slot: _SlotP, data: Int, count: Int, dtype: Int) raises:
+    """`indices_ = v` of a pool (lane fault-arms: the one body of the block IMPORT and of the set_indices query):
+    int32 winners of the last max forward's output shape, copied once; the host winners from now on (the old
+    setter's `_idx_dev = None`)."""
+    var is_pool = slot[].kind <= NN_CNN_AVGPOOL1D
+    var has = slot[].pool.has_idx if is_pool else slot[].adaptive.has_idx
     if not has:
         raise Error("ValueError: mojolearn core: indices_ takes the shape of a max forward's output; none ran")
     var n = xcnn_size(slot[].pool.idx_shape) if is_pool else xcnn_size(slot[].adaptive.idx_shape)
-    if src.dtype != MEMBER_I32 or src.rows * src.cols != n:
+    if dtype != MEMBER_I32 or count != n:
         raise Error("TypeError: pool indices must be contiguous native int32")
     var words = List[Int32](length=n, fill=Int32(0))
-    unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=src.data), count=n)
-    # the host winners from now on (the setter's `_idx_dev = None`)
+    unsafe_memcpy(dest=words.unsafe_ptr(), src=_I32P(unsafe_from_address=data), count=n)
     if is_pool:
         slot[].pool.set_indices(words^)
     else:

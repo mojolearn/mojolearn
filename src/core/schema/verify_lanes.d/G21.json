@@ -1,0 +1,15 @@
+{"source": "lane fault-arms (2026-12-09), fork F: the PROPERTY rows of the old verify checks that had no core lane (~/mojolearn-evidence/briefs-20261208/vic/map-G*.tsv status PROPERTY), each on the capability it needed, added in the core in the same lane",
+ "lanes": [
+  {"lane": "property.maxpool2d-set-indices", "old_case": "bindings/mojolearn/_verify_api_neural.py:MaxPool*.indices_ (get, set)", "profile": "identity",
+   "note": "MaxPool2d(2) forward on a 4 x 4 ramp map, then indices_ = [[5, 0, 10, 15]] (set_indices, the property setter: x_cnn/nn_cnn_layer_member.mojo NN_CNN_Q_SET_INDICES), then backward of [1, 2, 3, 4]: the gradient goes to the four SET positions (5, 0, 10, 15), not to the forward's winners (5, 7, 13, 15), so the digest holds the setter's words. Arm x_cnn/sabotage/fa_pool_set_indices_short.patch.",
+   "estimator": "MaxPool2d", "construct": {"kernel_size": 2}, "fit": false,
+   "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [1, 1, 4, 4], "fill": "ramp"}]},
+             {"method": "set_indices", "arrays": [{"key": "value", "dtype": "I32", "shape": [1, 4], "data": [5, 0, 10, 15]}]},
+             {"method": "backward", "tamper": true, "arrays": [{"key": "grad_out", "dtype": "F32", "shape": [1, 1, 2, 2], "data": [1.0, 2.0, 3.0, 4.0]}], "digest": true}]},
+  {"lane": "property.maxpool1d-set-indices", "old_case": "bindings/mojolearn/_verify_api_neural.py:MaxPool*.indices_ (get, set)", "profile": "identity",
+   "note": "MaxPool1d(2) forward on (1, 1, 6) ramp, indices_ = [[1, 2, 5]] (set_indices), backward of [1, 2, 3]: the gradient follows the set positions.",
+   "estimator": "MaxPool1d", "construct": {"kernel_size": 2}, "fit": false,
+   "calls": [{"method": "forward", "arrays": [{"name": "x", "shape": [1, 1, 6], "fill": "ramp"}]},
+             {"method": "set_indices", "arrays": [{"key": "value", "dtype": "I32", "shape": [1, 3], "data": [1, 2, 5]}]},
+             {"method": "backward", "tamper": true, "arrays": [{"key": "grad_out", "dtype": "F32", "shape": [1, 1, 3], "data": [1.0, 2.0, 3.0]}], "digest": true}]}
+ ]}
