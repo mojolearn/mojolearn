@@ -28,7 +28,7 @@ from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
 )
 from core.member_route_rows import member_route_row_device
-from naive_bayes.naive_bayes_member import naive_bayes_route_image_flags
+from naive_bayes.nb_route_rows import naive_bayes_route_image_flags  # lane untangle3: the kernel leaf (O7)
 from covariance.covariance_member import covariance_member_v2
 # the transport (x_prep/seam_prep.mojo: inlined in the single library, the prep unit's in a split build)
 from x_prep.seam_prep import seam_xp_transport_host, seam_xp_transport_device

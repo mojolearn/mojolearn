@@ -44,7 +44,7 @@ from x_prep.prep_classify_prog_run import (
 )
 # the program run: the prep stack's (seam 502, once per program run; lane untangle2-map)
 from x_prep.cls_run_seam import cls_borrowed_run
-from naive_bayes.discriminant_member import DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM
+from naive_bayes.da_mode_words import DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM  # lane untangle3: the leaf (O8)
 from covariance.words import (
     COV_OP_ROWS, COV_OP_BLOCK_SUM, COV_OP_SHRINK, COV_OP_SHRINK_APPLY, COV_OP_LOGLIK, COV_OP_ERROR,
     COV_ROWS_FOURTH, COV_ROWS_MAHALANOBIS, COV_KIND_EMPIRICAL, COV_KIND_SHRUNK, COV_KIND_LEDOIT_WOLF, COV_KIND_OAS,

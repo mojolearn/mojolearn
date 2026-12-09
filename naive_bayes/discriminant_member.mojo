@@ -91,11 +91,13 @@ from x_prep.prep_classify_prog_run import (
 )
 # the program run: the prep stack's (seam 502, once per program run; lane untangle2-map)
 from x_prep.cls_run_seam import cls_borrowed_run
-from naive_bayes.naive_bayes_member import (
+# lane untangle3 (O7): the route words and row plumbing from their kernel leaf; the fit views stay the NaiveBayes member's
+from naive_bayes.nb_route_rows import (
     NB_ROUTE_RANGES, NB_ROUTE_DEV_STORE, NB_ROUTE_PROBA64,
-    _Rows, _rows, _x_source, _plain, _copy_out, _fit_views, _fit_shape, _run_plan, _route_gathers,
+    _Rows, _rows, _x_source, _plain, _copy_out, _run_plan, _route_gathers,
     nb_wide_index,
 )
+from naive_bayes.naive_bayes_member import _fit_views, _fit_shape
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -352,25 +354,9 @@ def _family_capabilities(flags: Int) -> Int:
     return mask
 
 
-# THE IMAGE'S MODE WORDS, from this binary's compile-time switches (lane fam2-b, 2026-12-06; afam1-b need N30):
-# the values the Python door packed as NEW words 7-9 from the x_prep image's exports
-# (bindings/member_discriminant_boundary_door.mojo:145-147 `cls_da_mode`: `x_prep_idn_fam` bits 1 / 2 and
-# `x_prep_idn_fam2` whole, 0 unless the mode is identical, prep_classify_common_door.mojo:168-175 `_bits`). This
-# member is compiled into the same binary as those switches (the x_prep images publish it; the C library names it),
-# so a Python fit and a C fit on one column lay out the same programs: same bits by construction. The C schema
-# packs no value for words 7-9 (0: the serial statistics fold where Python's identical fit is blocked). The door's
-# `mode` is the ANSWERED process mode (bindings/mojolearn/_backend.py `select` / `set_default`: a `fast` that the
-# identical set answers is stored as 'identical'), so the door never packed 0 beside identical kernels: Python
-# bits are unchanged on every column and mode (audit afam2-b).
-# Words 7-9 are no longer read (the door still writes them: its removal is the Python pass's, AGENTS.md "The order").
-comptime _DA_IDENTICAL = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
-comptime DA_MODE_STATS_BLOCKED = _DA_IDENTICAL and IDN_STATS_BLOCKED
-comptime DA_MODE_CLASS_ONEPASS = _DA_IDENTICAL and IDN_CLASS_ONEPASS
-comptime DA_MODE_GRAM = (
-    ((1 if IDN_WDRAW else 0) | (2 if IDN_PERM_DRAW else 0) | (4 if IDN_WPICK else 0)
-     | (8 if IDN_PARTIAL_CODES else 0) | (16 if IDN_GRAM_BLOCKED else 0)
-     | (64 if IDN_LABEL_INV else 0) | (IDN_GRAM_ROWS << 16)) if _DA_IDENTICAL else 0
-)
+# THE IMAGE'S MODE WORDS (DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM and their note):
+# naive_bayes/da_mode_words.mojo (lane untangle3, moved unchanged), imported back
+from naive_bayes.da_mode_words import DA_MODE_STATS_BLOCKED, DA_MODE_CLASS_ONEPASS, DA_MODE_GRAM
 
 
 @always_inline
