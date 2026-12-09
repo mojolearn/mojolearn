@@ -8,9 +8,10 @@ from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM,
     SEAM_VERIFY_GENERATION, SEAM_VERIFY_CAUSAL_LM, split_int, split_unit_hello, split_put_text, split_put_plan,
-    split_put_function_route, split_put_result, split_unit_fail, split_with_kind, split_table_at, split_not_here,
+    split_put_result, split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_LMCAUSAL
+from core.split_unit_fn import split_put_function_route
 from core.member_route_rows_lm3 import lm3_route_serves, lm3_route, lm3_route_refusal
 from core.function_rows_lm3 import fn_lm3_route_serves, fn_lm3_route
 from core.verify_lm_capture import verify_generation, verify_causal_lm

@@ -16,10 +16,11 @@ from core.member_abi import MemberPlan
 from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE,
-    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_function_route, split_put_result,
+    split_int, split_unit_hello, split_put_text, split_put_plan, split_put_result,
     split_unit_fail,
 )
 from core.split_unit_map import SPLIT_UNIT_STATS
+from core.split_unit_fn import split_put_function_route
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_stats import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
 # the front's calls into this unit (lane split-seams-b: core/seam_ids_b.mojo), answered by the family modules
