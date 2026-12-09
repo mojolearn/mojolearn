@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src"  # the Mojo import root (2026-12-09): audit resolves modules against it
 NATIVE_ROOTS = (
     'core.cast_in', 'transformer.generation_metadata', 'autograd.program_io',
     'autograd.model', 'autograd.program_runtime', 'autograd.ops_api',
@@ -27,7 +28,7 @@ def imports(source):
     return [a or b for a, b in IMPORT.findall(source)]
 
 
-def audit(root=ROOT, roots=NATIVE_ROOTS):
+def audit(root=SRC, roots=NATIVE_ROOTS):
     root = Path(root)
     seen, pending, failures = set(), [(name, [name]) for name in roots], []
     while pending:

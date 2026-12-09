@@ -135,7 +135,7 @@ def _fast_routes():
     import re
     out = set()
     for m in FAST_MODULES:
-        with open(os.path.join(REPO, m)) as fh:
+        with open(os.path.join(REPO, "src", m)) as fh:  # import-root-relative, under src/ (2026-12-09)
             out |= {n for n in re.findall(r"^comptime ([A-Z][A-Z0-9_]*)\b", fh.read(), re.M)
                     if n not in FAST_MASTERS}
     return out
@@ -176,7 +176,7 @@ def test_every_fast_route_has_a_row_or_a_reason_why_not():
     assert not sorted(n for n in routes if n not in reasons and n not in comments), "a fast route with no row"
     for name in reasons - routes:
         assert name in FAST_EXTRA, "reason %s names no fast route" % name
-        with open(os.path.join(REPO, FAST_EXTRA[name])) as fh:
+        with open(os.path.join(REPO, "src", FAST_EXTRA[name])) as fh:
             assert name in fh.read(), (name, FAST_EXTRA[name])
 
 

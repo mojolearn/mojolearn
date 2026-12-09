@@ -4,7 +4,7 @@ from check_generation_native_boundary import ROOT, audit
 
 
 def read(name):
-    return (ROOT / name).read_text()
+    return (ROOT / "src" / name).read_text()  # import-root-relative, under src/ (2026-12-09)
 
 
 def test_native_dependencies_resolve_and_include_shared_numerical_owners():

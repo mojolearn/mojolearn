@@ -5,7 +5,7 @@ from check_generation_native_boundary import ROOT, audit
 
 
 def source(path):
-    return (ROOT / path).read_text()
+    return (ROOT / "src" / path).read_text()  # import-root-relative, under src/ (2026-12-09)
 
 
 def test_native_dependency_closure_has_no_missing_source():
