@@ -87,7 +87,9 @@ def macho(undefined=(), defined=(), dylibs=("/usr/lib/libSystem.B.dylib",)):
 # ---------------------------------------------------------------- the lists
 
 def test_the_math_list_covers_c99_and_apples_private_entry_points():
-    assert {"sin", "sinf", "sinl", "log10", "fmod", "pow", "__sincosf_stret", "__exp10"} <= hm.MATH_SYMBOLS
+    # glibc's fused sin+cos (the formats unit imported `sincos` at 6a304107b2) and Apple's private pairs
+    assert {"sin", "sinf", "sinl", "log10", "fmod", "pow", "sincos", "sincosf", "__sincosf_stret", "__sincos_stret",
+            "__exp10"} <= hm.MATH_SYMBOLS
     assert set(hm.NAMES) <= hm.MATH_SYMBOLS  # every rename is of a math import the audit would otherwise refuse
     assert all(v == "mojolearn_" + k for k, v in hm.NAMES.items())
 
