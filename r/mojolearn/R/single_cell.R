@@ -263,3 +263,284 @@ sce_variable_genes <- function(x, assay = "logcounts", name = "highly_variable",
   if (length(nbatches) > 0L) rd[["highly_variable_nbatches"]] <- as.vector(nbatches)
   SummarizedExperiment::`rowData<-`(x, value = rd)
 }
+
+# ---- 4. the single-cell plan: Scanpy's / Squidpy's functions on a SingleCellExperiment -------------------------------
+#
+# (audit of lane extras-into-core, 2026-12-09, section H: logic that more than one language's front-end needs is core.)
+# The SAME core plan the Python AnnData / MuData front-end asks (adapters_single_cell$single_cell_plan, the C function
+# adapters.single_cell.single_cell_plan; src/formats/single_cell_plan.mojo), with the container word "sce": every
+# default, inherited neighbors value, input choice, refusal (in this front-end's words: the sce table of
+# src/core/schema/adapters/single_cell_containers.json), output slot and key is the plan's. This code only DESCRIBES
+# the experiment (slot names and flags, no data), makes the READS the plan names, makes the ONE call it names, and
+# WRITES each result where it says. What is true only of a SingleCellExperiment stays here as container access:
+# assays are genes x cells (transposed once in and once out), colData factors are codes plus levels, colPairs are
+# sparse matrices, metadata is a nested list.
+#
+#   sce_pp$pca(x, n_comps = 30)           Scanpy's pp.pca on the logcounts assay, reducedDim(x, "PCA") written
+#   sce_tl$umap(x)                        tl.umap on the stored neighbors graph, reducedDim(x, "UMAP")
+#   sce_run(x, "gr.spatial_neighbors")    any row by its Scanpy / Squidpy name
+#
+# Arguments are Scanpy's names; a value that is no JSON value (a matrix, a model) is passed through untouched.
+
+.sce_json <- function() {
+  if (!requireNamespace("jsonlite", quietly = TRUE)) {
+    stop("the single-cell front-end needs the package 'jsonlite', which is not installed; install it with\n  install.packages(\"jsonlite\")", call. = FALSE)
+  }
+  invisible(NULL)
+}
+
+# An argument as JSON (a scalar or a vector of scalars as it is; anything else the marker {"@object": i}, the object
+# kept in `objects`). Returns list(value, objects).
+.sce_encode <- function(value, objects) {
+  if (is.null(value)) return(list(value = NULL, objects = objects))
+  if (is.atomic(value) && is.null(dim(value)) && !is.raw(value) && !inherits(value, "integer64")) {
+    v <- if (is.factor(value)) as.character(value) else value
+    return(list(value = if (length(v) == 1L) jsonlite::unbox(v) else v, objects = objects))
+  }
+  objects[[length(objects) + 1L]] <- value
+  list(value = list(`@object` = jsonlite::unbox(length(objects) - 1L),
+                    sparse = jsonlite::unbox(methods::is(value, "sparseMatrix"))), objects = objects)
+}
+
+# The scalar members of a metadata entry and of its list members (keys and values only, no data).
+.sce_meta_entry <- function(entry) {
+  out <- list()
+  for (k in names(entry)) {
+    m <- entry[[k]]
+    if (is.atomic(m) && length(m) == 1L) {
+      out[[k]] <- jsonlite::unbox(m)
+    } else if (is.list(m) && !is.null(names(m))) {
+      inner <- list()
+      for (j in names(m)) if (is.atomic(m[[j]]) && length(m[[j]]) == 1L) inner[[j]] <- jsonlite::unbox(m[[j]])
+      out[[k]] <- if (length(inner)) inner else structure(list(), names = character(0))
+    }
+  }
+  if (length(out)) out else structure(list(), names = character(0))
+}
+
+# What the experiment holds, under the sce table's slot names: names and flags only.
+.sce_describe <- function(x) {
+  cd <- SummarizedExperiment::colData(x)
+  pairs <- if (exists("colPairNames", envir = asNamespace("SingleCellExperiment"))) {
+    SingleCellExperiment::colPairNames(x)
+  } else character(0)
+  meta <- S4Vectors::metadata(x)
+  empty <- structure(list(), names = character(0))
+  list(reducedDims = I(SingleCellExperiment::reducedDimNames(x)),
+       # every colPair is a sparse graph (SelfHits, read with asSparse = TRUE)
+       colPairs = if (length(pairs)) lapply(stats::setNames(as.list(rep(TRUE, length(pairs))), pairs), jsonlite::unbox)
+                  else empty,
+       colData = if (ncol(cd)) lapply(stats::setNames(as.list(colnames(cd)), colnames(cd)),
+                                      function(c) jsonlite::unbox(is.factor(cd[[c]]))) else empty,
+       rowData = I(colnames(SummarizedExperiment::rowData(x))),
+       assays = I(SummarizedExperiment::assayNames(x)),
+       metadata = if (length(meta) && !is.null(names(meta))) {
+         lapply(meta, function(v) if (is.list(v) && !is.null(names(v))) .sce_meta_entry(v) else jsonlite::unbox(TRUE))
+       } else empty)
+}
+
+# slot[key] of the experiment, cells first (container access).
+.sce_slot_get <- function(x, slot, key) {
+  switch(slot,
+         assays = Matrix::t(SummarizedExperiment::assay(x, key, withDimnames = TRUE)),
+         reducedDims = SingleCellExperiment::reducedDim(x, key),
+         colPairs = SingleCellExperiment::colPair(x, key, asSparse = TRUE),
+         colData = SummarizedExperiment::colData(x)[[key]],
+         rowData = SummarizedExperiment::rowData(x)[[key]],
+         metadata = S4Vectors::metadata(x)[[key]],
+         stop(sprintf("the single-cell plan names a slot this front-end does not know: %s", slot), call. = FALSE))
+}
+
+# One READ the plan names (src/formats/single_cell_plan.mojo, THE PLAN).
+.sce_read <- function(x, op, objects) {
+  kind <- op[["@read"]]
+  if (kind %in% c("matrix", "embedding", "graph")) return(.sce_slot_get(x, op$slot, op$key))
+  if (kind == "rep") {
+    rep <- .sce_slot_get(x, op$slot, op$key)
+    return(if (is.null(op$columns)) rep else rep[, seq_len(op$columns), drop = FALSE])
+  }
+  if (kind == "structure") {
+    g <- methods::as(.sce_resolve(x, op$graph, objects), "CsparseMatrix")
+    return(list(g@p, g@i, nrow(g)))  # every edge weighs 1 (a symmetric graph: its columns are its rows)
+  }
+  if (kind == "codes") return(as.integer(.sce_slot_get(x, op$slot, op$key)) - 1L)  # a factor's codes from 0
+  if (kind == "columns") {
+    cd <- SummarizedExperiment::colData(x)
+    return(as.matrix(as.data.frame(cd[, unlist(op$keys), drop = FALSE])))
+  }
+  if (kind == "positions") {
+    index <- if (identical(op[["in"]], "features")) rownames(x) else levels(.sce_slot_get(x, op[["in"]]$slot, op[["in"]]$categories))
+    mask <- if (is.null(op$mask)) NULL else as.raw(as.logical(.sce_slot_get(x, op$mask$slot, op$mask$key)))
+    names <- if (is.null(op$names)) NULL else vapply(op$names, as.character, character(1))
+    at <- adapters_single_cell$name_positions(as.character(index), names = names, mask = mask, missing_text = op$text)
+    at <- as.integer(at)
+    return(if (isTRUE(op$one)) at[[1L]] else at)
+  }
+  stop(sprintf("the single-cell plan names a read this front-end does not know: %s", kind), call. = FALSE)
+}
+
+# A plan value as the call's value: a READ made, an @object marker as the caller's object, a JSON value as it is.
+.sce_resolve <- function(x, value, objects) {
+  if (is.list(value)) {
+    if (!is.null(value[["@object"]])) return(objects[[value[["@object"]] + 1L]])
+    if (!is.null(value[["@read"]])) return(.sce_read(x, value, objects))
+    return(lapply(value, function(v) .sce_resolve(x, v, objects)))
+  }
+  value
+}
+
+# A CSR record answered by the core (a sparse Matrix already, or indptr / indices / data / shape) as a sparse matrix.
+.sce_csr <- function(rec, shape = NULL) {
+  if (methods::is(rec, "sparseMatrix")) return(rec)
+  if (is.null(shape)) shape <- rec$shape
+  t(Matrix::sparseMatrix(i = rec$indices, p = rec$indptr, x = as.double(rec$data), dims = rev(as.integer(shape)),
+                         index1 = FALSE))
+}
+
+# One output's value: the plan's JSON answer, or the result in the container SingleCellExperiment stores.
+.sce_pack <- function(x, pack, model, result, objects) {
+  kind <- pack$kind
+  what <- pack$what
+  switch(kind,
+         json = .sce_resolve(x, pack$value, objects),
+         result = result,
+         attr = attribute(model, what),
+         `attr?` = tryCatch(attribute(model, what), error = function(e) NULL),
+         attr_T = t(attribute(model, what)),
+         mask = as.logical(attribute(model, what)),
+         label_values = factor(as.vector(attribute(model, "labels_"))),
+         labels = {
+           n <- as.integer(attribute(model, "n_communities_"))
+           factor(as.character(as.vector(attribute(model, "labels_"))), levels = as.character(seq_len(n) - 1L))
+         },
+         csr_item = .sce_csr(result[[what]], c(ncol(x), ncol(x))),
+         csr_result = .sce_csr(result),
+         csr_attr = .sce_csr(attribute(model, what)),
+         csr_result_item = .sce_csr(result[[what]]),
+         result_item = result[[what]],
+         dict_result = result,
+         attrs = stats::setNames(lapply(what, function(p) attribute(model, p[[2L]])), vapply(what, `[[`, character(1), 1L)),
+         rank_genes = c(list(params = pack$params), result),
+         ripley_frames = result,
+         autocorr_frame = {
+           keep <- setdiff(names(result), pack$drop)
+           for (p in unlist(pack$drop_prefixes)) keep <- keep[!startsWith(keep, p)]
+           out <- as.data.frame(result[keep])
+           rownames(out) <- rownames(x)[as.integer(result$genes) + 1L]
+           out
+         },
+         stop(sprintf("the single-cell plan names a pack this front-end does not know: %s", kind), call. = FALSE))
+}
+
+# One output written where the plan says (a metadata path's first part reset when the plan says so).
+.sce_write <- function(x, output, item) {
+  if (is.null(item)) return(x)
+  slot <- output$slot
+  key <- output$key
+  if (slot == "assays") {
+    value <- t(as.matrix(item))
+    dimnames(value) <- dimnames(x)
+    return(SummarizedExperiment::`assay<-`(x, key, value = value))
+  }
+  if (slot == "reducedDims") {
+    item <- as.matrix(item)
+    rownames(item) <- colnames(x)
+    return(SingleCellExperiment::`reducedDim<-`(x, key, value = item))
+  }
+  if (slot == "colPairs") return(SingleCellExperiment::`colPair<-`(x, key, value = item))
+  if (slot == "colData") {
+    cd <- SummarizedExperiment::colData(x)
+    cd[[key]] <- item
+    return(SummarizedExperiment::`colData<-`(x, value = cd))
+  }
+  if (slot == "rowData") {
+    rd <- SummarizedExperiment::rowData(x)
+    rd[[key]] <- item
+    return(SummarizedExperiment::`rowData<-`(x, value = rd))
+  }
+  if (slot == "metadata") {
+    meta <- S4Vectors::metadata(x)
+    path <- unlist(output$path)
+    if (isTRUE(output$reset)) meta[[path[[1L]]]] <- list()
+    meta[[path]] <- item  # a nested list path (R's [[ with a vector of names)
+    S4Vectors::metadata(x) <- meta
+    return(x)
+  }
+  stop(sprintf("the single-cell plan names a slot this front-end does not know: %s", slot), call. = FALSE)
+}
+
+# The public function `api` (a class or a function by its path) and ONE call of it (or its method).
+.sce_call <- function(plan, inputs, keywords, extra) {
+  api <- plan$api
+  if (!is.null(.ml_spec(api))) {
+    model <- .ml_model(api, keywords)
+    X <- if (length(inputs) >= 1L) inputs[[1L]] else NULL
+    y <- if (length(inputs) >= 2L) inputs[[2L]] else NULL
+    fitted <- do.call(.ml_fit, c(list(model, plan$method, X, y, NULL), extra))
+    return(list(model = fitted$model, result = if (identical(plan$method, "fit")) fitted$model else fitted$output))
+  }
+  path <- if (!is.null(.ml_fn_spec(api))) api else {
+    found <- names(.ml_functions)[endsWith(names(.ml_functions), paste0(".", api))]
+    if (length(found) != 1L) stop(sprintf("no public function %s", api), call. = FALSE)
+    found
+  }
+  arrays_named <- .ml_fn_spec(path)$arrays
+  arrays <- list()
+  for (k in seq_along(inputs)) arrays[[arrays_named[[k]]]] <- inputs[[k]]
+  values <- list()
+  for (n in names(c(keywords, extra))) {
+    v <- c(keywords, extra)[[n]]
+    if (n %in% arrays_named) arrays[[n]] <- v else values[[n]] <- v
+  }
+  list(model = NULL, result = .ml_function_outputs(path, arrays, values, list()))
+}
+
+#' Run a Scanpy / Squidpy function on a SingleCellExperiment
+#'
+#' `fn` is the function's Scanpy or Squidpy name ("pp.normalize_total", "pp.pca", "pp.neighbors", "tl.umap",
+#' "tl.leiden", "gr.spatial_neighbors", ...) and `...` its arguments by Scanpy's names. The core plans the call (its
+#' defaults, inputs, refusals and outputs, the same plan the Python AnnData front-end follows) and the experiment is
+#' returned with the results where Bioconductor reads them: the logcounts assay (another by layer =), reducedDims
+#' ("PCA", "UMAP", ...), colData, rowData, colPairs and metadata.
+sce_run <- function(x, fn, ...) {
+  .sce_check("sce_run", x, sce = TRUE)
+  .sce_json()
+  args <- list(...)
+  objects <- list()
+  encoded <- list()
+  for (n in names(args)) {
+    e <- .sce_encode(args[[n]], objects)
+    objects <- e$objects
+    encoded[n] <- list(e$value)
+  }
+  arguments <- jsonlite::toJSON(if (length(encoded)) encoded else structure(list(), names = character(0)),
+                                null = "null", na = "null", digits = NA, auto_unbox = FALSE)
+  contents <- jsonlite::toJSON(.sce_describe(x), null = "null", digits = NA, auto_unbox = FALSE)
+  plan <- adapters_single_cell$single_cell_plan(fn, as.character(arguments), as.character(contents), container = "sce")
+  if (is.character(plan)) plan <- jsonlite::fromJSON(plan, simplifyVector = FALSE)
+  keywords <- .sce_resolve(x, plan$keywords, objects)
+  extra <- .sce_resolve(x, plan$extra, objects)
+  inputs <- .sce_resolve(x, plan$inputs, objects)
+  called <- .sce_call(plan, inputs, keywords, extra)
+  for (output in plan$outputs) {
+    x <- .sce_write(x, output, .sce_pack(x, output$pack, called$model, called$result, objects))
+  }
+  x
+}
+
+# sce_pp$<name>(x, ...), sce_tl$<name>(x, ...), sce_gr$<name>(x, ...): sce_run(x, "<ns>.<name>", ...); the core
+# refuses a name it does not offer.
+.sce_namespace <- function(ns) structure(list(ns = ns), class = "mojolearn_sce_namespace")
+
+#' @export
+`$.mojolearn_sce_namespace` <- function(x, name) {
+  ns <- .subset2(x, "ns")
+  function(sce, ...) sce_run(sce, paste0(ns, ".", name), ...)
+}
+
+#' Scanpy's preprocessing functions on a SingleCellExperiment (sce_pp$pca(x), sce_pp$neighbors(x), ...)
+sce_pp <- .sce_namespace("pp")
+#' Scanpy's tools on a SingleCellExperiment (sce_tl$umap(x), sce_tl$leiden(x), ...)
+sce_tl <- .sce_namespace("tl")
+#' Squidpy's graph functions on a SingleCellExperiment (sce_gr$spatial_neighbors(x), ...)
+sce_gr <- .sce_namespace("gr")

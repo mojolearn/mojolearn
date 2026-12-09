@@ -86,6 +86,9 @@ n=$(grep -c . "$RES/planned.txt")
 # builds write them (bindings/merged_build.sh).
 $PY tools/generated_sources.py prepare --repo "$PWD" < /dev/null > "$RES/logs/generated-sources.log" 2>&1 \
     || { say "generated sources failed (logs/generated-sources.log)"; exit 2; }
+# the AnnData / MuData tables the planner embeds (gitignored; lane extras-into-core, audit 2026-12-09)
+$PY tools/ops/embed_framework_tables.py < /dev/null >> "$RES/logs/generated-sources.log" 2>&1 \
+    || { say "tools/ops/embed_framework_tables.py failed (logs/generated-sources.log)"; exit 2; }
 
 # Busy cores of total, sampled every 15 s while the build and the tasks run (part of this job, not a watcher), and
 # the allocation's cores and memory: tools/ops/box_cores_lib.sh (busy_sampler, busy_of, alloc_cores, alloc_mem_kb).

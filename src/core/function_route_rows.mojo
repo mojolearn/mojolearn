@@ -91,6 +91,11 @@ from recipe.function_rows_recipe import fn_recipe_route_serves, fn_recipe_route,
 from formats.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route, FN_MEDIMAGE_ROUTE_TABLES
 # lane hdf5 (W1, wired by genfix4): the .h5ad reader (core/function_rows_h5ad.mojo)
 from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route, FN_H5AD_ROUTE_TABLES
+# lane extras-into-core (2026-12-09): the AnnData / MuData planner and the name and layout functions
+# (formats/function_rows_single_cell.mojo)
+from formats.function_rows_single_cell import (
+    fn_single_cell_route_serves, fn_single_cell_route, FN_SINGLE_CELL_ROUTE_TABLES,
+)
 # lane wire6 (core-verify-commands W-VC1): the verify subcommands' table, its entry LATE-BOUND (the row imports no entry:
 # core/function_rows_verify_commands.mojo module note)
 from core.function_rows_verify_commands import (
@@ -184,6 +189,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_medimage_route(table)
     if fn_h5ad_route_serves(table):
         return fn_h5ad_route(table)
+    if fn_single_cell_route_serves(table):
+        return fn_single_cell_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -196,4 +203,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_MISC_B_ROUTE_TABLES
         + ", " + FN_MISCA_ROUTE_TABLES + ", " + FN_P1A_ROUTE_TABLES + ", " + FN_P1B_ROUTE_TABLES + ", "
         + FN_P1C_ROUTE_TABLES + ", " + FN_RECIPE_ROUTE_TABLES + ", " + FN_MEDIMAGE_ROUTE_TABLES + ", "
-        + FN_H5AD_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES)
+        + FN_H5AD_ROUTE_TABLES + ", " + FN_SINGLE_CELL_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES)

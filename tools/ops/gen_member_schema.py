@@ -727,6 +727,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # approximate_predict); a method the Python class does not have yet (GARCH.simulate: served in C, the
                # Python pass adds it): the signature check reads the def / skips the method
                "python_function", "python_pending",
+               # audit extras-into-core (2026-12-09): the public module python_function is placed in (else the
+               # estimator's modules) and the name of its first argument (else "estimator")
+               "python_function_module", "python_function_self",
                # lane wire-gen (docs/plans/WIRE_WAVE1_CONTRACT.md G1 / G2; the grammar C54 / C59 of
                # docs/plans/SCHEMA_READER_SPEC.md): a method run by a typed core admission (SchemaMethod.admit), its
                # array block, the caller's names for it, the refusal of an unknown name; C60 a sparse X rule (lane
@@ -2679,6 +2682,10 @@ def check_method(e, m, where):
     if "python_function" in m and (not isinstance(m["python_function"], str)
                                    or not re.match(r"^[a-z_][a-z0-9_]*$", m["python_function"])):
         problem(w, "python_function is the module-level def (taking the estimator first) Python spells this method as")
+    for key in ("python_function_module", "python_function_self"):
+        if key in m and ("python_function" not in m or not isinstance(m[key], str)
+                         or not re.match(r"^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)*$", m[key])):
+            problem(w, "%s names a module path / argument name, beside a python_function" % key)
     if "python_pending" in m and m["python_pending"] is not True:
         problem(w, "python_pending takes true (the Python class has no such method yet)")
     if "input_names" in m:
@@ -5932,7 +5939,8 @@ def manifest_method(m):
             positional.insert(positional.index(x_in) + 1, y_in)
     out = {"name": m["name"], "op": m["op"], "fit_output": m.get("fit_output"), "inputs": inputs, "output": output,
            "positional": positional}
-    for key in ("python_name", "nested_result", "python_function", "c_only"):  # (c_only: lane wire5-gen, W-LO13)
+    for key in ("python_name", "nested_result", "python_function", "python_function_module", "python_function_self",
+                "c_only"):  # (c_only: lane wire5-gen, W-LO13; the python_function_* pair: audit extras-into-core)
         if key in m:
             out[key] = m[key]
     if "python_unused" in m:
@@ -6269,7 +6277,33 @@ def manifest_framework_adapters():
         if not isinstance(doc, dict) or not isinstance(doc.get("adapter"), str):
             raise SchemaError("%s: a framework adapter table names its \"adapter\"" % path.relative_to(SRC))
         out[doc["adapter"]] = doc
+    if "mudata" in out and "anndata" in out:
+        # lane extras-into-core (2026-12-09): the MuData front-end's docstrings, assembled here from the AnnData rows'
+        # docs and mudata.json's doc_rule (the old mudata.py `_doc`), so no adapter assembles text
+        out["mudata"] = dict(out["mudata"], docs=mudata_docs(out["anndata"], out["mudata"]))
     return out
+
+
+def mudata_docs(anndata, mudata):
+    """{row name: the MuData function's docstring} for every exposed AnnData row (lane "main"): mudata.json's doc_rule
+    "assembly" (the old mojolearn.adapters.mudata `_doc`): the row's doc (inspect.cleandoc) split at its first line,
+    the joint or matrix "where" text after it, and its first 'adata : AnnData' replaced by 'mdata : MuData' and the
+    `mod` parameter's text (its joint words empty for a row that reads a modality's matrix)."""
+    import inspect
+    rule = mudata.get("doc_rule") or {}
+    joint_sources = set(mudata.get("joint_sources") or [])
+    docs = {}
+    for row in anndata.get("functions", []):
+        if row.get("lane") != "main":
+            continue
+        joint = row.get("source") in joint_sources
+        head, _, rest = inspect.cleandoc(row.get("doc", "")).partition("\n")
+        where = rule["where_joint"] if joint else rule["where_matrix"]
+        parameter = rule["mod_parameter"].format(joint=rule["joint"] if joint else "",
+                                                 joint_text=rule["joint_text"] if joint else "")
+        docs[row["name"]] = head + "\n\n" + where + "\n" + rest.replace("adata : AnnData", "mdata : MuData\n" + parameter,
+                                                                        1)
+    return docs
 
 
 #: lane wire5-gen (ABI 14, docs/plans/WIRE_MOVE_CONTRACT.md "wire5-gen half"): the header words every adapter runtime
@@ -8206,11 +8240,14 @@ def check_verify_lanes(estimators, functions=()):
             tv = x.get("tamper_value")
             if tv is not None:
                 # lane verify-in-core round 2: the value the tamper moves names a float / int / str value of the lane
+                # (audit extras-into-core, 2026-12-09: or a texts value, whose first digit moves in its item: core
+                # verify_run.mojo `_bump_value`)
                 vals = list(x.get("values", [])) + list((x.get("verify") or {}).get("values", []))
-                if not any(isinstance(v, dict) and v.get("key") == tv and v.get("kind") in ("float", "int", "str")
+                if not any(isinstance(v, dict) and v.get("key") == tv and v.get("kind") in ("float", "int", "str",
+                                                                                             "texts")
                            for v in vals):
-                    problem("%s %s" % (path.name, name), "tamper_value %r names no float, int or str value of the "
-                            "lane" % (tv,))
+                    problem("%s %s" % (path.name, name), "tamper_value %r names no float, int, str or texts value of "
+                            "the lane" % (tv,))
                     continue
             function_lanes.append({"name": name, "function": x["function"], "values": list(x.get("values", [])),
                                    "arrays": list(x.get("arrays", [])), "verify": dict(x.get("verify") or {}),

@@ -62,6 +62,9 @@ RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inve
                    # lane R-SCE (shared need A): the Bioconductor glue, R/single_cell.R (hand-written; its man pages
                    # man/sce_*.Rd are hand-written too, not in RUNTIME_DOCS)
                    "sce_normalize", "sce_variable_genes", "sce_reduce", "sce_cluster",
+                   # audit extras-into-core (section H): the single-cell plan on an SCE (R/single_cell.R sce_run and
+                   # the namespaces sce_pp / sce_tl / sce_gr, the same core plan as Python's AnnData front-end)
+                   "sce_run", "sce_pp", "sce_tl", "sce_gr",
                    # lane AUDIT-RFRAMES: the tidymodels engine's fit function, which parsnip calls by name
                    # (mojolearn::mojolearn_parsnip_fit; R/tidymodels.R)
                    "mojolearn_parsnip_fit",
@@ -80,7 +83,9 @@ S3 = [("fit", "mojolearn_model"), ("fit_predict", "mojolearn_model"), ("fit_tran
       ("predict_proba", "mojolearn_model"), ("score", "mojolearn_model"), ("partial_fit", "mojolearn_model"),
       ("print", "mojolearn_model"), ("print", "mojolearn_saved_state"),
       # lane wire-gen (C52): a session tensor's print
-      ("print", "mojolearn_tensor")]
+      ("print", "mojolearn_tensor"),
+      # audit extras-into-core (section H): sce_pp$pca(x) and its siblings (R/single_cell.R)
+      ("\"$\"", "mojolearn_sce_namespace")]
 # The methods the runtime (R/model.R) already defines a generic or an S3 method for; every other offered method
 # name gets a generated generic (lane SCHEMA-GEN, spec 3.2 step 5).
 RUNTIME_METHODS = {"fit", "fit_predict", "fit_transform", "predict", "transform", "inverse_transform",

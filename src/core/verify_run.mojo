@@ -3082,7 +3082,8 @@ def _element_width(dtype: Int) -> Int:
 def _bump_value(mut values: List[SchemaValue], keys: List[String], name: String, bump: Int, lane: String) raises:
     """lane verify-in-core round 2 (sub-lane P; VerifyLane.tamper_value): VERIFY_FLAG_TAMPER of the value named `name`: a
     FLOAT by `bump` float32 ULPs (its float32 word + bump, so a function that reads it as float32 sees it; a zero or
-    subnormal one set to `bump`), an INT by `bump`, a TEXT's first ASCII digit by `bump` within 0 .. 9.
+    subnormal one set to `bump`), an INT by `bump`, a TEXT's first ASCII digit by `bump` within 0 .. 9 (a TEXTS
+    value's: the first digit of its joined items, in the item that holds it).
     Refused in words for a name the lane does not give or a value of another kind. Once per tamper run."""
     for k in range(min(len(keys), len(values))):  # small-loop(the lane's values: a few)
         if keys[k] != name:
@@ -3117,6 +3118,17 @@ def _bump_value(mut values: List[SchemaValue], keys: List[String], name: String,
             var n = values[k].text.byte_length()
             values[k].text = (String(values[k].text[byte=0:at]) + chr(48 + moved)
                 + String(values[k].text[byte = at + 1 : n]))
+            if len(values[k].texts) > 0:
+                # audit extras-into-core (2026-12-09): a TEXTS value is lent from its ITEMS (`texts`; core/function_call
+                # .mojo reads them when present), so the moved digit goes into its item too: the items are read again
+                # from the joined text (the digit adds no separator). Before, a TEXTS tamper moved only the joined
+                # text, which the call never reads, and the lane MATCHED under tamper
+                var joined = values[k].text.copy()
+                var parts = joined.split(chr(31))
+                var items = List[String](capacity=len(parts))
+                for p in range(len(parts)):  # small-loop(the items of one light TEXTS value)
+                    items.append(String(parts[p]))
+                values[k].texts = items^
             return
         break
     raise Error("ValueError: " + _WORDS + lane + "'s tamper_value '" + name + "' names no float, int or ASCII text "

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE FORMATS FUNCTION UNIT of the split C library (lane split-build round 3, 2026-12-08: from the tools unit, split by
-rows file; core/split_unit.mojo): the import formats, medimage and h5ad function tables, with
+rows file; core/split_unit.mojo): the import formats, medimage, h5ad and single-cell function tables, with
 core/function_route_rows.mojo's statements for them. Exports `mjunit_formats_v1` only."""
 from core.native_descriptor_abi import NativeDescriptorError
 from core.split_unit import (
@@ -14,6 +14,7 @@ from core.split_unit_fn import split_put_function_route
 from formats.function_rows_formats import fn_formats_route_serves, fn_formats_route
 from formats.function_rows_medimage import fn_medimage_route_serves, fn_medimage_route
 from formats.function_rows_h5ad import fn_h5ad_route_serves, fn_h5ad_route
+from formats.function_rows_single_cell import fn_single_cell_route_serves, fn_single_cell_route
 
 
 def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
@@ -30,6 +31,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
             split_put_function_route(split_int(aa, na, 1), fn_medimage_route(table[]))
         elif fn_h5ad_route_serves(table[]):
             split_put_function_route(split_int(aa, na, 1), fn_h5ad_route(table[]))
+        elif fn_single_cell_route_serves(table[]):
+            split_put_function_route(split_int(aa, na, 1), fn_single_cell_route(table[]))
         else:
             raise split_not_here("formats", "the function entry table '" + table[] + "'")
         split_put_result(result, 1)

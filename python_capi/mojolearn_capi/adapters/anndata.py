@@ -1,21 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# Engineering notes (lane old-python-core, 2026-12-08: the old package's mojolearn.adapters.anndata,
-# bindings/mojolearn/adapters/anndata.py, last held at 78147d0095, moved onto the generated package).
+# Engineering notes (lane extras-into-core, 2026-12-09; Andrew: "The [torch] and [anndata] extras: these need to be put
+# into core"; before it lane old-python-core moved the old package's mojolearn.adapters.anndata onto the generated
+# package, and lane core-formats its table into core/schema/adapters/anndata.json).
 #
-# WHAT THIS IS. A front-end ("Framework adapters are the same API in another format"): it computes nothing. Each
-# function UNPACKS arrays from the AnnData object (X or a layer, an obsm array, an obsp graph, obs category codes or
-# columns), makes ONE call of a public Mojolearn estimator or function, and PACKS the returned arrays into the slots
-# Scanpy writes. NumPy only for zero-copy views, the record arrays of rank_genes_groups (a layout of the kernel's
-# rows), and the 0/1 -> bool column of HighlyVariableGenes; pandas only to wrap codes as categoricals; scipy.sparse
-# only as the CSR container of graph results. Loops run over the table's rows, parameters and output slots, never
-# over data.
+# WHAT THIS IS. A front-end ("Framework adapters are the same API in another format") that decides nothing. Each call
+# (1) admits the AnnData object (type, backed mode, view, copy: the table's words), (2) DESCRIBES it (the keys of its
+# slots, which obs columns are categorical, which graphs are sparse, the scalar metadata in uns) and writes the call's
+# arguments as JSON (an argument that is no JSON value travels as {"@object": i}), (3) asks the core for the PLAN
+# (adapters.single_cell.single_cell_plan with the container word "anndata" / "mudata": every default, inherited
+# neighbors parameter, rule, input choice, refusal, key and uns reset, decided in core/formats/single_cell_plan.mojo,
+# ONE plan for every container, from the core's tables), (4) makes the READS the plan names
 #
-# ONE TABLE, IN THE CORE. Every row (Scanpy name -> estimator, its input form, its parameters with Scanpy's names and
-# defaults, constant keywords, output slots), every refusal text and every slot rule is the core's table
-# (core/schema/adapters/anndata.json, through the manifest into _generated_adapters.FRAMEWORK_ADAPTERS). This file
-# implements the NAMED forms the table refers to ("sources", "reads", "rules", "packers"); it holds no default, no
-# rename and no refusal wording of its own. A row whose `lane` is not "main" is not exposed.
+# CONTAINER ACCESS that is true only of AnnData and stays here (the R front-end does its own for a
+# SingleCellExperiment): the admission (anndata's type, backed mode and views), describing pandas columns as
+# categorical or not, reading a categorical column as its codes and categories, a backed or sparse X as AnnData holds
+# it, writing pandas Categoricals, SciPy CSR graphs, NumPy record arrays and pandas frames into the slots.
+# (a matrix, an embedding's columns, a graph or its structure, a categorical column's codes, obs columns, and names'
+# positions through the core's name_positions), (5) makes the ONE estimator or function call the plan names, and (6)
+# writes each result where the plan says, wrapped in the container AnnData stores (a CSR matrix, a categorical, a
+# record array, a data frame; Ripley's long frames laid out by the core's long_frame).
+#
+# Loops here run over the call's arguments, the container's keys, the plan's reads and outputs and a result's named
+# fields, never over data. NumPy only for zero-copy views and the record arrays of rank_genes_groups (a layout of the
+# kernel's rows); pandas only to wrap codes as categoricals and results as frames; scipy.sparse only as the CSR
+# container of graph results.
 """Run Mojolearn on AnnData objects, with Scanpy's function and slot names.
 
 ``mojolearn.adapters.anndata`` gives an :class:`anndata.AnnData` the same Mojolearn estimators the rest of the
@@ -28,7 +37,11 @@ The functions modify ``adata`` in place and return None; with ``copy=True`` they
 Computation is float32, as everywhere in Mojolearn. Importing ``mojolearn`` never imports anndata; this module needs
 it (``pip install "mojolearn[anndata]"``). Scanpy is not needed.
 """
+import importlib as _importlib
 import inspect as _inspect
+import json as _json
+import numbers as _numbers
+from collections.abc import Mapping as _Mapping
 from types import SimpleNamespace as _Namespace
 
 from ._optional import refuse_missing as _refuse_missing
@@ -56,9 +69,6 @@ TABLE = _TABLES["anndata"]
 __doc__ = TABLE.get("doc", __doc__)
 __all__ = ["pp", "tl", "gr", "TABLE"]
 
-_READS = TABLE["reads"]
-_SOURCE_WORDS = TABLE["sources"]
-_RULES = TABLE["rules"]
 _ADMISSION = TABLE["admission"]
 
 
@@ -68,10 +78,22 @@ def _refuse(text, **names):
 
 
 def _value(v):
-    """A JSON default of the table as Python's ({"float": "inf"} for infinity; a list as a tuple stays a list)."""
+    """A JSON default of the table as Python's value ({"float": "inf"} for infinity): the signatures' defaults."""
     if isinstance(v, dict) and set(v) == {"float"}:
         return float(v["float"])
     return v
+
+
+_CORE = {}
+
+
+def _core(name):
+    """A function of the core's adapters.single_cell module (the generated package's), resolved once and kept."""
+    found = _CORE.get(name)
+    if found is None:
+        module = _importlib.import_module(__package__ + ".single_cell")
+        found = _CORE[name] = getattr(module, name)
+    return found
 
 
 # ---------------------------------------------------------------------------------------------------- admission
@@ -89,214 +111,125 @@ def _admit(adata, copy):
     return adata
 
 
-# ---------------------------------------------------------------------------------------------------- reads
+# ---------------------------------------------------------------------------------------------------- the description
 
-def _matrix(adata, args):
-    layer = args.get("layer")
-    return adata.X if layer is None else adata.layers[layer]
-
-
-def _neighbors_meta(adata, args):
-    key = args.get("neighbors_key") or "neighbors"
-    return adata.uns[key] if key in adata.uns else {}
-
-
-def _representation(adata, args):
-    use_rep, n_pcs = args.get("use_rep"), args.get("n_pcs")
-    if use_rep is None:
-        use_rep = "X_pca" if "X_pca" in adata.obsm else "X"
-    rep = adata.X if use_rep == "X" else adata.obsm[use_rep]
-    return rep if n_pcs is None else rep[:, :n_pcs]  # a column view, never a copy
+def _scalar(value):
+    """(True, the JSON scalar) of a metadata value (None, bool, str, a Python or NumPy number), else (False, None)."""
+    if value is None or isinstance(value, (bool, str)):
+        return True, value
+    if isinstance(value, (_np.bool_, _np.number)):
+        return True, value.item()
+    if isinstance(value, _numbers.Integral):
+        return True, int(value)
+    if isinstance(value, _numbers.Real):
+        return True, float(value)
+    return False, None
 
 
-def _graph(adata, args):
-    graph = args.get("adjacency")
-    if graph is None and args.get("obsp") is not None:
-        graph = adata.obsp[args["obsp"]]
-    if graph is None:
-        key = _neighbors_meta(adata, args).get("connectivities_key", "connectivities")
-        if key not in adata.obsp:
-            _refuse(_READS["graph"]["missing_text"], key=key)
-        graph = adata.obsp[key]
-    if args.get("use_weights", True):
-        return graph
-    if not hasattr(graph, "indptr"):
-        _refuse(_READS["graph"]["dense_unweighted_text"])
-    return (graph.indptr, graph.indices, graph.shape[0])  # every edge weighs 1: the (indptr, indices, n) form
+def _uns_entry(entry):
+    """An uns dict as the plan reads it: its scalar members, and the scalar members of its dict members."""
+    out = {}
+    for key, member in entry.items():  # over the entry's members (metadata, not data)
+        ok, value = _scalar(member)
+        if ok:
+            out[str(key)] = value
+        elif isinstance(member, _Mapping):
+            inner = {}
+            for k, m in member.items():  # over a dict member's members (metadata)
+                ok, value = _scalar(m)
+                if ok:
+                    inner[str(k)] = value
+            out[str(key)] = inner
+    return out
 
 
-def _knn(adata, args):
-    key = _neighbors_meta(adata, args).get("distances_key", "distances")
-    if key not in adata.obsp:
-        _refuse(_READS["knn"]["missing_text"], key=key)
-    return adata.obsp[key]
+def _describe(adata, modalities=None):
+    """What `adata` holds, as single_cell_plan reads it (its `contents`, under the anndata table's slot names): the
+    keys of obsm, obsp (each graph's sparseness),
+    layers, the obs columns (each one's categoricalness), the var columns, uns (its dicts' scalar metadata), and a
+    MuData object's modality names. Keys and flags only: no element of the data is read."""
+    obs = adata.obs
+    box = {"obsm": [str(k) for k in adata.obsm.keys()],
+           "obsp": {str(k): hasattr(g, "indptr") for k, g in adata.obsp.items()},
+           "obs": {str(c): isinstance(obs[c].dtype, _pandas.CategoricalDtype) for c in obs.columns},
+           "var": [str(c) for c in adata.var.columns],
+           "layers": [str(k) for k in adata.layers.keys()] if hasattr(adata, "layers") else [],
+           "uns": {str(k): _uns_entry(v) if isinstance(v, _Mapping) else True for k, v in adata.uns.items()}}
+    if modalities is not None:
+        box["modalities"] = [str(m) for m in modalities]
+    return box
 
 
-def _codes(adata, key):
-    words = _READS["codes"]
-    if key is None:
-        _refuse(words["none_text"])
-    if key not in adata.obs:
-        _refuse(words["missing_text"], key=key)
-    column = adata.obs[key]
-    if not isinstance(column.dtype, _pandas.CategoricalDtype):
-        _refuse(words["not_categorical_text"], key=key)
-    return column.cat.codes.to_numpy()
+def _encode(value, objects):
+    """An argument as JSON: a scalar or a list of scalars as it is; anything else as {"@object": i, "sparse": ...}, the
+    object kept in `objects` and handed back where the plan names it."""
+    ok, scalar = _scalar(value)
+    if ok:
+        return scalar
+    if isinstance(value, (list, tuple)):
+        items = [_scalar(v) for v in value]  # over the argument's items
+        if all(ok for ok, _ in items):
+            return [v for _, v in items]
+    objects.append(value)
+    return {"@object": len(objects) - 1, "sparse": hasattr(value, "indptr")}
 
 
-def _batches(adata, key):
-    if key is None or isinstance(key, str):
-        return _codes(adata, key)
-    return [_codes(adata, k) for k in key]  # over obs keys (Harmony's covariates)
+# ---------------------------------------------------------------------------------------------------- the reads
+
+def _slot_get(adata, slot, key):
+    """The container's slot (the plan's word: X, layers, obsm, obsp, obs, var, uns), or its member `key`."""
+    held = getattr(adata, slot)
+    return held if key is None else held[key]
 
 
-def _covariates(adata, keys):
-    if keys is None:
-        _refuse(_READS["covariates"]["none_text"])
-    return adata.obs[[keys] if isinstance(keys, str) else list(keys)].to_numpy()
+def _read(adata, op, objects):
+    """One READ the plan names (core/formats/single_cell_plan.mojo, THE PLAN): the container's slot, as it is. The
+    slot names are the plan's (the anndata / mudata table of core/schema/adapters/single_cell_containers.json)."""
+    kind = op["@read"]
+    if kind in ("matrix", "embedding", "graph"):
+        return _slot_get(adata, op["slot"], op["key"])
+    if kind == "rep":
+        rep = _slot_get(adata, op["slot"], op["key"])
+        return rep if op["columns"] is None else rep[:, :op["columns"]]  # a column view, never a copy
+    if kind == "structure":
+        graph = _resolve(adata, op["graph"], objects)
+        return (graph.indptr, graph.indices, graph.shape[0])  # every edge weighs 1
+    if kind == "codes":
+        # AnnData only: a categorical obs column's codes (pandas' own; their categories are the labels)
+        return _slot_get(adata, op["slot"], op["key"]).cat.codes.to_numpy()
+    if kind == "columns":
+        return getattr(adata, op["slot"])[list(op["keys"])].to_numpy()
+    if kind == "positions":
+        where = op["in"]
+        index = (adata.var_names if where == "features"
+                 else _slot_get(adata, where["slot"], where["categories"]).cat.categories)
+        mask = None
+        if op["mask"] is not None:
+            # the same bytes as 0 / 1
+            mask = _slot_get(adata, op["mask"]["slot"], op["mask"]["key"]).to_numpy(dtype=bool).view(_np.uint8)
+        names = op["names"]
+        positions = _core("name_positions")(index.astype(str).tolist(),
+                                            names=None if names is None else [str(n) for n in names],  # as texts
+                                            mask=mask, missing_text=op["text"])
+        positions = _np.asarray(positions)
+        return int(positions[0]) if op["one"] else positions.tolist()
+    raise AssertionError("the core's AnnData plan names a read this front-end does not know: %r" % (kind,))
 
 
-def _spatial_graph(adata, args):
-    return adata.obsp[args.get("connectivity_key") or "spatial_connectivities"]
-
-
-def _paga_groups(adata, args):
-    if args.get("use_rna_velocity"):
-        _refuse(_SOURCE_WORDS["knn+groups"]["paga_groups"]["refusals"][0]["text"])
-    if args.get("groups") is None:
-        args["groups"] = "leiden" if "leiden" in adata.obs else "louvain"
-    return _codes(adata, args["groups"])
-
-
-def _umap_inputs(adata, args):
-    key = _neighbors_meta(adata, args).get("connectivities_key", "connectivities")
-    if key not in adata.obsp:
-        return (_representation(adata, args),), {}
-    init = args.get("init_pos")
-    rows = _representation(adata, args) if isinstance(init, str) and init == "pca" else None
-    return (rows,), {"graph": adata.obsp[key]}
-
-
-def _spatial_nb_inputs(adata, args):
-    if args.get("library_key") is not None:
-        _refuse(_SOURCE_WORDS["spatial_nb"]["refusals"][0]["text"])
-    coord_type = args.get("coord_type")
-    if coord_type is None:
-        coord_type = args["coord_type"] = "grid" if "spatial" in adata.uns else "generic"
-    return (adata.obsm[args["spatial_key"]],), {"coord_type": coord_type}
-
-
-def _autocorr_inputs(adata, args):
-    refusals = _SOURCE_WORDS["autocorr"]["refusals"]
-    if args.get("attr", "X") != "X":
-        _refuse(refusals[0]["text"], attr=args["attr"])
-    if args.get("use_raw"):
-        _refuse(refusals[1]["text"])
-    genes = args.get("genes")
-    if genes is None and "highly_variable" in adata.var:
-        genes = adata.var_names[adata.var["highly_variable"].to_numpy(dtype=bool)]
-    columns = None
-    if genes is not None:
-        names = [genes] if isinstance(genes, str) else list(genes)
-        columns = adata.var_names.get_indexer(names)
-        unknown = [name for name, at in zip(names, columns) if at < 0]  # over the named genes (admission)
-        if unknown:
-            _refuse(refusals[2]["text"], unknown=unknown[:5])
-        columns = [int(at) for at in columns]  # over the named genes
-    args["_uns_key"] = "moranI" if args.get("mode") == "moran" else "gearyC"
-    return (_matrix(adata, args), adata.obsp[args["connectivity_key"]]), {"genes": columns}
-
-
-#: The table's input forms ("sources") -> the positional arguments of the one call.
-_SOURCES = {
-    "clusters+spatial_graph": lambda adata, args: (_codes(adata, args["cluster_key"]), _spatial_graph(adata, args)),
-    "spatial+clusters": lambda adata, args: (adata.obsm[args["spatial_key"]], _codes(adata, args["cluster_key"])),
-    "X": lambda adata, args: (_matrix(adata, args),),
-    "rep": lambda adata, args: (_representation(adata, args),),
-    "graph": lambda adata, args: (_graph(adata, args),),
-    "knn": lambda adata, args: (_knn(adata, args),),
-    "knn+groups": lambda adata, args: (_knn(adata, args), _paga_groups(adata, args)),
-    "X+groups": lambda adata, args: (_matrix(adata, args), _codes(adata, args["groupby"])),
-    "X+batch": lambda adata, args: ((_matrix(adata, args),) if args.get("batch_key") is None
-                                    else (_matrix(adata, args), _codes(adata, args["batch_key"]))),
-    "X+covariates": lambda adata, args: (_matrix(adata, args), _covariates(adata, args["keys"])),
-    "X+batch+labels": lambda adata, args: (
-        _matrix(adata, args),
-        None if args.get("batch_key") is None else _codes(adata, args["batch_key"]),
-        None if args.get("labels_key") is None else _codes(adata, args["labels_key"])),
-    "rep+batch": lambda adata, args: (adata.obsm[args["basis"]], _batches(adata, args["key"])),
-}
-#: The input forms that also give keywords: form -> (adata, args) -> (positional, keywords).
-_KEYWORD_SOURCES = {"umap": _umap_inputs, "spatial_nb": _spatial_nb_inputs, "autocorr": _autocorr_inputs}
-
-
-# ---------------------------------------------------------------------------------------------------- rules
-
-def _reference_code(adata, args, value):
-    if value == "rest":
-        return value
-    categories = adata.obs[args["groupby"]].cat.categories
-    if value not in categories:
-        _refuse(_RULES["reference_code"]["text"], value=value, groupby=args["groupby"])
-    return int(categories.get_loc(value))
-
-
-def _groups_codes(adata, args, value):
-    if isinstance(value, str) and value == "all":
-        return value
-    if isinstance(value, str):
-        value = [value]
-    return [_reference_code(adata, args, v) for v in value]  # over the named groups (admission)
-
-
-def _library_codes(adata, args, value):
-    return _codes(adata, value)
-
-
-def _objective_function(adata, args, value):
-    refusals = _RULES["objective_function"]["refusals"]
-    flavor = args.get("flavor")
-    if flavor not in (None, "leidenalg", "igraph"):
-        _refuse(refusals[0]["text"], flavor=flavor)
-    if flavor == "igraph" and args.get("partition_type") is not None:
-        _refuse(refusals[1]["text"])
-    if flavor == "igraph" and args.get("directed"):
-        _refuse(refusals[2]["text"])
-    if args.get("restrict_to") is not None:
-        _refuse(refusals[3]["text"])
-    given = args.get("partition_type")
-    if given is None:
-        return value
-    if value != "modularity":
-        _refuse(refusals[4]["text"])
-    return given
-
-
-def _init_pos(adata, args, value):
-    if isinstance(value, str) and value in adata.obsm:
-        return adata.obsm[value]
+def _resolve(adata, value, objects):
+    """A plan value as the call's value: a READ made, an @object marker as the caller's object, a JSON value as it is."""
+    if isinstance(value, dict):
+        if "@object" in value:
+            return objects[value["@object"]]
+        if "@read" in value:
+            return _read(adata, value, objects)
+        return {k: _resolve(adata, v, objects) for k, v in value.items()}  # over a JSON object's members
+    if isinstance(value, list):
+        return [_resolve(adata, v, objects) for v in value]  # over a JSON list's items
     return value
 
 
-_RULE_FUNCTIONS = {"reference_code": _reference_code, "groups_codes": _groups_codes,
-                   "library_codes": _library_codes, "objective_function": _objective_function,
-                   "init_pos": _init_pos}
-
-
-# ---------------------------------------------------------------------------------------------------- packers
-
-def _key(output, args):
-    template = output["key"] if output.get("added") is None or args.get("key_added") is None else output["added"]
-    return template.format(**args)
-
-
-def _args(args, names):
-    return {n: args.get(n) for n in names}  # over parameter names
-
-
-def _given(args, names):
-    return {n: args[n] for n in names if args.get(n) is not None}  # over parameter names
-
+# ---------------------------------------------------------------------------------------------------- the containers
 
 def _csr(buffers, shape):
     """A graph result (indptr, indices, data) as the SciPy CSR container AnnData stores (zero-copy views)."""
@@ -311,17 +244,18 @@ def _record(record):
     return (record.indptr, record.indices, record.data), record.shape
 
 
-def _rank_genes(adata, args, result, names):
-    categories = adata.obs[args["groupby"]].cat.categories
-    groups = list(_pandas.Categorical.from_codes(_np.asarray(result["groups"]), categories=categories).astype(str))
-    value = {"params": dict(_args(args, names), use_raw=False)}
+def _rank_genes(adata, pack, result):
+    """Scanpy's uns layout of rank_genes_groups: the record arrays named by the groups (the categories of obs[groupby]
+    at the result's codes), the pts frames; the params the core's plan gave."""
+    categories = adata.obs[pack["groupby"]].cat.categories
+    groups = list(categories.take(_np.asarray(result["groups"])).astype(str))
+    value = {"params": dict(pack["params"])}
     value["names"] = _np.rec.fromarrays(adata.var_names.to_numpy().take(_np.asarray(result["names"])), names=groups)
     for stat in ("scores", "pvals", "pvals_adj", "logfoldchanges"):  # over the four statistics
         if stat in result:
             value[stat] = _np.rec.fromarrays(_np.asarray(result[stat]), names=groups)
     if "pts" in result:
-        pts_groups = list(_pandas.Categorical.from_codes(_np.asarray(result["pts_groups"]),
-                                                         categories=categories).astype(str))
+        pts_groups = list(categories.take(_np.asarray(result["pts_groups"])).astype(str))
         for stat in ("pts", "pts_rest"):  # over the two frames
             if stat in result:
                 value[stat] = _pandas.DataFrame(_np.asarray(result[stat]).T, index=adata.var_names,
@@ -329,42 +263,32 @@ def _rank_genes(adata, args, result, names):
     return value
 
 
-def _ripley_frames(adata, args, result):
+def _ripley_frames(adata, pack, result):
+    """Squidpy's uns layout of gr.ripley: the long frames laid out by the core's long_frame (bins repeated per row, the
+    row index repeated per bin, the values in row order), the rows named by the clusters' categories."""
+    mode, cluster_key = pack["mode"], pack["cluster_key"]
     bins = _np.asarray(result["bins"])
-    names = adata.obs[args["cluster_key"]].cat.categories.take(_np.asarray(result["clusters"]))
+    names = adata.obs[cluster_key].cat.categories.take(_np.asarray(result["clusters"]))
+    long_frame = _core("long_frame")
 
-    def long(values, labels, var_name):
-        return _pandas.DataFrame({"bins": _np.tile(bins, len(labels)),
-                                  var_name: _pandas.Categorical(_np.repeat(_np.asarray(labels), len(bins))),
-                                  "stats": _np.asarray(values).reshape(-1)})
+    def frame(values, var_name, labels):
+        tiled, rows, flat = long_frame(_np.asarray(values), bins)
+        rows = _np.asarray(rows)
+        return _pandas.DataFrame({"bins": _np.asarray(tiled),
+                                  var_name: _pandas.Categorical(rows if labels is None else labels.take(rows)),
+                                  "stats": _np.asarray(flat)})
 
-    stat = _np.asarray(result[f"{args['mode']}_stat"])
-    sims = _np.asarray(result["sims_stat"])
-    return {f"{args['mode']}_stat": long(stat, names, args["cluster_key"]),
-            "sims_stat": long(sims, _np.arange(sims.shape[0]), "simulations"),
+    return {mode + "_stat": frame(result[mode + "_stat"], cluster_key, names),
+            "sims_stat": frame(result["sims_stat"], "simulations", None),
             "bins": bins, "pvalues": _np.asarray(result["pvalues"])}
 
 
-def _spatial_meta(args):
-    radius = args["radius"]
-    if isinstance(radius, (tuple, list)):
-        radius = list(radius)
-    if args["coord_type"] == "grid":
-        params = {"coord_type": "grid", "n_neighbors": args["n_neighs"], "n_rings": args["n_rings"],
-                  "delaunay": args["delaunay"], "transform": args["transform"]}
-    elif args["delaunay"]:
-        params = {"coord_type": "generic", "radius": radius if isinstance(radius, list) else None,
-                  "transform": args["transform"]}
-    elif radius is not None:
-        params = {"coord_type": "generic", "radius": radius, "transform": args["transform"]}
-    else:
-        params = {"coord_type": "generic", "n_neighbors": args["n_neighs"], "transform": args["transform"]}
-    return {"connectivities_key": args["key_added"] + "_connectivities",
-            "distances_key": args["key_added"] + "_distances", "params": params}
-
-
-def _pack(adata, args, model, result, value):
-    kind, what = value
+def _pack(adata, pack, model, result, objects):
+    """One output's value: the plan's JSON answer, or the result wrapped in the container AnnData stores."""
+    kind = pack["kind"]
+    what = pack.get("what")
+    if kind == "json":
+        return _resolve(adata, pack["value"], objects)
     if kind == "result":
         return result if hasattr(result, "indptr") else _np.asarray(result)
     if kind in ("attr", "attr?"):
@@ -385,59 +309,41 @@ def _pack(adata, args, model, result, value):
         return _csr(*_record(result))
     if kind == "csr_attr":
         return _csr(*_record(getattr(model, what)))
-    if kind == "args":
-        return _args(args, what)
-    if kind == "params":
-        names, constants = what
-        return dict(_given(args, names), **constants)
-    if kind == "attrs":
-        return {name: getattr(model, attr) for name, attr in what}  # over the named attributes
-    if kind == "args1":
-        return args.get(what)
-    if kind == "const":
-        return dict(what)
-    if kind == "key":
-        return _key({"key": what[0], "added": what[1]}, args)
-    if kind == "rank_genes":
-        return _rank_genes(adata, args, result, what)
     if kind == "csr_result_item":
         return _csr(*_record(result[what]))
     if kind == "result_item":
         return _np.asarray(result[what])
     if kind == "dict_result":
         return {name: _np.asarray(item) for name, item in result.items()}  # over the result's keys
+    if kind == "attrs":
+        return {name: getattr(model, attr) for name, attr in what}  # over the named attributes
+    if kind == "rank_genes":
+        return _rank_genes(adata, pack, result)
     if kind == "ripley_frames":
-        return _ripley_frames(adata, args, result)
-    if kind == "spatial_meta":
-        return _spatial_meta(args)
+        return _ripley_frames(adata, pack, result)
     if kind == "autocorr_frame":
+        drop, prefixes = set(pack["drop"]), tuple(pack["drop_prefixes"])
         index = adata.var_names.take(_np.asarray(result["genes"]))
         return _pandas.DataFrame({name: _np.asarray(item) for name, item in result.items()  # over the columns
-                                  if name != "genes" and not name.startswith(("pval_rand", "var_rand"))},
-                                 index=index)
-    raise AssertionError("the AnnData table names a packer this front-end does not know: %r" % (kind,))
+                                  if name not in drop and not name.startswith(prefixes)}, index=index)
+    raise AssertionError("the core's AnnData plan names a pack this front-end does not know: %r" % (kind,))
 
 
-def _write(adata, args, output, item, fresh):
+def _write(adata, output, item):
+    """One output written where the plan says (an uns path's first part reset when the plan says so)."""
     if item is None:
         return
     slot = output["slot"]
-    if slot == "X":
-        if args.get("layer") is None:
-            adata.X = item
-        else:
-            adata.layers[args["layer"]] = item
+    if output["key"] is None:
+        setattr(adata, slot, item)  # the slot itself (X)
         return
-    key = _key(output, args)
-    if slot != "uns":
-        getattr(adata, slot)[key] = item
+    path = output.get("path")
+    if path is None:
+        getattr(adata, slot)[output["key"]] = item
         return
-    path = key.split("/")
-    if path[0] not in fresh:  # each call replaces the uns entries it writes, as Scanpy does
-        if len(path) > 1:
-            adata.uns[path[0]] = {}
-        fresh.add(path[0])
-    node = adata.uns
+    node = getattr(adata, slot)  # the metadata role's slot (uns): a nested path
+    if output["reset"]:
+        node[path[0]] = {}
     for part in path[:-1]:  # over the path's parts
         node = node[part]
     node[path[-1]] = item
@@ -452,42 +358,39 @@ def _api(name):
     """The public class or function of the generated package, resolved on the first call of a row and kept."""
     found = _RESOLVED.get(name)
     if found is None:
-        import importlib
-        found = _RESOLVED[name] = getattr(importlib.import_module(__package__.rsplit(".", 1)[0]), name)
+        found = _RESOLVED[name] = getattr(_importlib.import_module(__package__.rsplit(".", 1)[0]), name)
     return found
 
 
-def _run(row, args, admit=_admit):
-    """One call of a row: admit, read the inputs, ONE estimator or function call, write the outputs. `admit`: the
-    MuData front-end passes its own."""
-    adata = admit(args["adata"], args.get("copy", False))
-    args["adata"] = adata
-    params = row["params"]
-    meta = _neighbors_meta(adata, args).get("params", {}) if any(p.get("inherit") for p in params) else {}
-    keywords = dict(row.get("fixed") or {})
-    for p in params:  # over the row's parameters
-        value = args[p["name"]]
-        if value is None and p.get("inherit"):
-            value = args[p["name"]] = meta.get(p["name"])
-        target = p.get("target")
-        if target is not None and not (value is None and p.get("inherit")):
-            rule = p.get("rule")
-            keywords[target] = value if rule is None or value is None else _RULE_FUNCTIONS[rule](adata, args, value)
-    extra = {}
-    if row["source"] in _KEYWORD_SOURCES:
-        inputs, extra = _KEYWORD_SOURCES[row["source"]](adata, args)
-    else:
-        inputs = _SOURCES[row["source"]](adata, args)
-    api = _api(row["api"])
-    if row.get("method") is None:
+def _run(row, args, adata=None, joint=False):
+    """One call of a row: admit, describe, the core's plan, its reads, ONE estimator or function call, its writes. The
+    MuData front-end passes its admitted object and `joint` (the plan then applies mudata.json's refusals and reads the
+    MuData object's own slots)."""
+    copy = args.get("copy", False)
+    if adata is None:
+        adata = _admit(args["adata"], copy)
+    objects = []
+    arguments = {name: _encode(value, objects) for name, value in args.items()  # over the call's arguments
+                 if name not in ("adata", "mdata")}
+    contents = _describe(adata, list(adata.mod) if joint else None)
+    plan = _core("single_cell_plan")(row["name"], _json.dumps(arguments), _json.dumps(contents),
+                                     container="mudata" if joint else "anndata")
+    if isinstance(plan, (str, bytes, bytearray)):
+        plan = _json.loads(plan)
+    # the reads in the old driver's order: the rules' (keywords), then the method keywords' (gr.spatial_autocorr's
+    # gene positions, refused before X or the graph is read), then the positional inputs
+    keywords = _resolve(adata, plan["keywords"], objects)
+    extra = _resolve(adata, plan["extra"], objects)
+    inputs = _resolve(adata, plan["inputs"], objects)
+    api = _api(plan["api"])
+    if plan["method"] is None:
         model, result = None, api(*inputs, **keywords, **extra)
     else:
         model = api(**keywords)
-        result = getattr(model, row["method"])(*inputs, **extra)
-    fresh = set()
-    for output in row["outputs"]:  # over the row's output slots
-        _write(adata, args, output, _pack(adata, args, model, result, output["value"]), fresh)
-    return adata if args.get("copy", False) else None
+        result = getattr(model, plan["method"])(*inputs, **extra)
+    for output in plan["outputs"]:  # over the plan's output slots
+        _write(adata, output, _pack(adata, output["pack"], model, result, objects))
+    return adata if copy else None
 
 
 def _signature(row):

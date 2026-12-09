@@ -164,6 +164,8 @@ fi
 if [ "$generate" = 1 ]; then
     sh src/tokenizer/tools/gen_unicode_table.sh || { echo "capi_build: src/tokenizer/tools/gen_unicode_table.sh failed"; exit 1; }
     python3 tools/ops/embed_model_catalog.py || { echo "capi_build: tools/ops/embed_model_catalog.py failed"; exit 1; }
+    # lane extras-into-core: the AnnData / MuData tables the core plans from (formats/framework_tables_data.mojo)
+    python3 tools/ops/embed_framework_tables.py || { echo "capi_build: tools/ops/embed_framework_tables.py failed"; exit 1; }
 fi
 if [ "$split" = 1 ]; then
     [ "$check" = 0 ] || { echo "capi_build: --split builds the libraries; the -O0 check is the single library's (--compile-check)" >&2; exit 2; }

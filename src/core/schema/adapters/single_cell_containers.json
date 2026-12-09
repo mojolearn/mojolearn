@@ -1,0 +1,46 @@
+{
+  "adapter": "single_cell_containers",
+  "module": "adapters.single_cell",
+  "source": "audit of lane extras-into-core (2026-12-09; orchestrator section H, Andrew's test: logic more than one language's front-end needs is core). The single-cell plan (formats/single_cell_plan.mojo, the C function adapters.single_cell.single_cell_plan) is ONE plan for every container: its defaults, inherited neighbors values, input choices, refusals and outputs are decided once, over ROLES; this table is each container's VOCABULARY as data: the slot that holds each role, the key names the plan chooses by default, and the refusal words its front-end has always raised. A front-end passes its container word ('anndata', 'mudata', 'sce'), describes its container under the container's own slot names, and makes the reads and writes the plan names under those names.",
+  "note": "ROLES (the rows' slot words of anndata.json, Scanpy's, are translated by `roles`): matrix (the data matrix the call reads and writes back), matrices (the other named matrices; the call's `layer`), embeddings (per-cell coordinates), feature_embeddings (per-feature loadings), graphs (cell x cell graphs), cell_columns (per-cell annotations), feature_columns (per-feature annotations), metadata (unstructured entries, nested). A container: `slots` (role -> its slot name), `matrix_key` (null: the matrix role is the slot itself; else the key of the matrix in its slot, as an SCE's 'logcounts' assay), `keys` (a key the plan chooses or a row writes -> the container's own name for it; a key not listed is used as it is), `reads` / `admission` (the refusal words, the anndata.json `reads` form; absent: anndata.json's), `joint` (true: mudata.json's joint refusals apply).",
+  "roles": {"X": "matrix", "layers": "matrices", "obsm": "embeddings", "varm": "feature_embeddings", "obsp": "graphs",
+            "obs": "cell_columns", "var": "feature_columns", "uns": "metadata"},
+  "containers": {
+    "anndata": {
+      "slots": {"matrix": "X", "matrices": "layers", "embeddings": "obsm", "feature_embeddings": "varm", "graphs": "obsp",
+                "cell_columns": "obs", "feature_columns": "var", "metadata": "uns"},
+      "matrix_key": null, "keys": {}, "joint": false
+    },
+    "mudata": {
+      "slots": {"matrix": "X", "matrices": "layers", "embeddings": "obsm", "feature_embeddings": "varm", "graphs": "obsp",
+                "cell_columns": "obs", "feature_columns": "var", "metadata": "uns"},
+      "matrix_key": null, "keys": {}, "joint": true
+    },
+    "sce": {
+      "note": "Bioconductor's SingleCellExperiment (r/mojolearn/R/single_cell.R): assays are genes x cells (the R front-end transposes them on the way in and out: container access); the matrix role is the assay 'logcounts' (scater's convention), another assay by layer=; reducedDims are named as scater names them (PCA, UMAP, TSNE).",
+      "slots": {"matrix": "assays", "matrices": "assays", "embeddings": "reducedDims", "feature_embeddings": "rowData",
+                "graphs": "colPairs", "cell_columns": "colData", "feature_columns": "rowData", "metadata": "metadata"},
+      "matrix_key": "logcounts",
+      "keys": {"X_pca": "PCA", "X_umap": "UMAP", "X_tsne": "TSNE", "X_diffmap": "DiffusionMap", "X_pca_harmony": "HARMONY"},
+      "joint": false,
+      "reads": {
+        "graph": {"missing_text": "ValueError: colPairs(x) has no {key!r} graph; build it with pp.neighbors or pass adjacency=",
+                  "dense_unweighted_text": "ValueError: use_weights=FALSE needs a sparse graph"},
+        "knn": {"missing_text": "ValueError: colPairs(x) has no {key!r} graph; build it with pp.neighbors"},
+        "codes": {"none_text": "ValueError: name the colData(x) column to use (groupby=, key=, batch_key= or groups=)",
+                  "missing_text": "ValueError: colData(x) has no column {key!r}",
+                  "not_categorical_text": "ValueError: colData(x)[[{key!r}]] must be a factor (colData(x)[[{key!r}]] <- factor(colData(x)[[{key!r}]]))"},
+        "covariates": {"none_text": "ValueError: pp.regress_out needs keys: the numeric colData(x) column or columns to regress out"}
+      },
+      "rules": {
+        "reference_code": {"text": "ValueError: reference {value!r} is not a level of colData(x)[[{groupby!r}]]"}
+      },
+      "sources": {
+        "autocorr": {"refusals": [{"text": "ValueError: attr={attr!r} is not offered; the genes of the logcounts assay (or layer=) are tested"},
+                                  {"text": "ValueError: use_raw=TRUE is not offered; pass layer= for another assay"},
+                                  {"text": "ValueError: genes not in rownames(x): {unknown!r}"}]}
+      }
+    }
+  },
+  "functions": []
+}
