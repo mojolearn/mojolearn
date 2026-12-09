@@ -20,7 +20,8 @@ from an affine (nibabel's Nifti1Header.set_qform: zooms the column lengths, qfac
 by the polar decomposition P Qs of its SVD, the quaternion nibabel's mat2quat) and an MGH header from an affine
 (MGHImage._affine2header: voxel_sizes, Mdc) use mi_zooms, mi_polar3 and mi_mat2quat here: the same Jacobi
 eigen-solver (`_jacobi`, n = 3 for the SVD, n = 4 for mat2quat's eigh) serves all of them."""
-from std.math import sqrt
+# lane mathlint (2026-12-09): the owned float64 sqrt (IEEE on the host, the same words), never std.math's raw call
+from core.d64_words import dsqrt64
 
 
 def _jacobi(mut a: List[Float64], mut v: List[Float64], n: Int):
@@ -39,10 +40,10 @@ def _jacobi(mut a: List[Float64], mut v: List[Float64], n: Int):
                 if apq == 0.0:
                     continue
                 var theta = (a[n * q + q] - a[n * p + p]) / (2.0 * apq)
-                var t = 1.0 / (abs(theta) + sqrt(theta * theta + 1.0))
+                var t = 1.0 / (abs(theta) + dsqrt64(theta * theta + 1.0))
                 if theta < 0.0:
                     t = -t
-                var c = 1.0 / sqrt(t * t + 1.0)
+                var c = 1.0 / dsqrt64(t * t + 1.0)
                 var s = t * c
                 # a <- P^T a P and v <- v P, P the identity with P[p][p] = P[q][q] = c, P[p][q] = s, P[q][p] = -s
                 var rot = List[Float64](length=n * n, fill=0.0)
@@ -85,7 +86,7 @@ def mi_zooms(affine: List[Float64]) -> List[Float64]:
         var norm = 0.0
         for i in range(3):  # small-loop(a column's three entries)
             norm += affine[4 * i + j] * affine[4 * i + j]
-        out[j] = sqrt(norm)
+        out[j] = dsqrt64(norm)
     return out^
 
 
@@ -109,7 +110,7 @@ def mi_polar3(rs: List[Float64], drop_small: Bool) -> List[Float64]:
     var s = List[Float64](length=3, fill=0.0)
     var smax = 0.0
     for k in range(3):  # small-loop(the three singular values)
-        s[k] = sqrt(max(a[3 * k + k], 0.0))
+        s[k] = dsqrt64(max(a[3 * k + k], 0.0))
         smax = max(smax, s[k])
     var tol = smax * 3.0 * 2.220446049250313e-16 if drop_small else 0.0
     # R = sum over the kept k of (RS v_k / s_k) v_k^T
@@ -202,7 +203,7 @@ def mi_io_orientation(affine: List[Float64]) -> List[Int]:
         var norm = 0.0
         for i in range(3):  # small-loop(a column's three entries)
             norm += affine[4 * i + j] * affine[4 * i + j]
-        var zoom = sqrt(norm)
+        var zoom = dsqrt64(norm)
         if zoom == 0.0:
             zoom = 1.0
         for i in range(3):  # small-loop(a column's three entries)
