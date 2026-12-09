@@ -20,6 +20,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strconv"
 
 	ml "mojolearn.org/go/mojolearn"
 )
@@ -138,6 +139,125 @@ func put(out, id, name string, v any, dtype string) error {
 	return os.WriteFile(filepath.Join(out, id+"."+name+".bin"), buf.Bytes(), 0o644)
 }
 
+// digestCase is one case of cases.json "digests" (lane thin3-g1): its id and its value as the tagged literal
+// ("digests_about": {"int": n}, {"float": x}, {"bool": b}, {"text": s}, {"none": null}, {"list": [...]},
+// {"tuple": [...]}, {"dict": [[key, value], ...]}).
+type digestCase struct {
+	ID    string          `json:"id"`
+	Value json.RawMessage `json:"value"`
+}
+
+func loadDigests(dir string) ([]digestCase, error) {
+	raw, err := os.ReadFile(filepath.Join(dir, "cases.json"))
+	if err != nil {
+		return nil, err
+	}
+	var doc struct {
+		Digests []digestCase `json:"digests"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		return nil, err
+	}
+	return doc.Digests, nil
+}
+
+// valueOf is a tagged node as the Go adapter's value: a number read from its own JSON text (exact), a text with its
+// NUL kept, the dict's keys in the given order (ValueDict), a tuple as ValueTuple. Layout only.
+func valueOf(node json.RawMessage) (ml.Value, error) {
+	var tagged map[string]json.RawMessage
+	if err := json.Unmarshal(node, &tagged); err != nil || len(tagged) != 1 {
+		return ml.Value{}, fmt.Errorf("xlang_go: a digest node is not one tagged value: %s", node)
+	}
+	for tag, x := range tagged {
+		switch tag {
+		case "int":
+			n, err := strconv.ParseInt(string(bytes.TrimSpace(x)), 10, 64)
+			return ml.Int(n), err
+		case "float":
+			f, err := strconv.ParseFloat(string(bytes.TrimSpace(x)), 64)
+			return ml.Float(f), err
+		case "bool":
+			var b bool
+			err := json.Unmarshal(x, &b)
+			return ml.Bool(b), err
+		case "text":
+			var s string
+			err := json.Unmarshal(x, &s)
+			return ml.Str(s), err
+		case "none":
+			return ml.None(), nil
+		case "list", "tuple":
+			var items []json.RawMessage
+			if err := json.Unmarshal(x, &items); err != nil {
+				return ml.Value{}, err
+			}
+			values := make([]ml.Value, len(items))
+			for i, it := range items {
+				v, err := valueOf(it)
+				if err != nil {
+					return ml.Value{}, err
+				}
+				values[i] = v
+			}
+			if tag == "tuple" {
+				return ml.ValueTuple(values...), nil
+			}
+			return ml.ValueList(values...), nil
+		case "dict":
+			var entries [][2]json.RawMessage
+			if err := json.Unmarshal(x, &entries); err != nil {
+				return ml.Value{}, err
+			}
+			keys := make([]string, len(entries))
+			values := make([]ml.Value, len(entries))
+			for i, e := range entries {
+				if err := json.Unmarshal(e[0], &keys[i]); err != nil {
+					return ml.Value{}, err
+				}
+				v, err := valueOf(e[1])
+				if err != nil {
+					return ml.Value{}, err
+				}
+				values[i] = v
+			}
+			return ml.ValueDict(keys, values), nil
+		default:
+			return ml.Value{}, fmt.Errorf("xlang_go: the unknown digest tag %q", tag)
+		}
+	}
+	return ml.Value{}, nil
+}
+
+// runDigest is digest(value) through the generated Go adapter (ONE TREE sent; the core writes the structure text and
+// hashes it); its 64 lower-case hex digits written as their ASCII bytes to <out>/<id>.digest.bin.
+func runDigest(c digestCase, out string) error {
+	v, err := valueOf(c.Value)
+	if err != nil {
+		return err
+	}
+	outs, err := ml.Digest(v)
+	if err != nil {
+		return err
+	}
+	o, ok := outs.Get("value")
+	if !ok {
+		return fmt.Errorf("xlang_go: %s: digest answered no value", c.ID)
+	}
+	text := ""
+	switch a := o.Array.(type) {
+	case ml.Labels:
+		if len(a) > 0 {
+			text = a[0]
+		}
+	case *ml.Matrix[uint8]:
+		text = string(bytes.TrimRight(a.Data, "\x00"))
+	}
+	if len(text) != 64 {
+		return fmt.Errorf("xlang_go: %s: digest answered %q, not 64 hex digits", c.ID, text)
+	}
+	return os.WriteFile(filepath.Join(out, c.ID+".digest.bin"), []byte(text), 0o644)
+}
+
 func main() {
 	if len(os.Args) != 3 {
 		fmt.Fprintln(os.Stderr, "usage: xlang_go <cases_dir> <out_dir>")
@@ -160,6 +280,24 @@ func main() {
 			os.Exit(2)
 		}
 		fmt.Printf("xlang_go: %s %s\n", c.id, word)
+	}
+	// lane thin3-g1: the digest(value) cases (cases.json "digests")
+	digests, err := loadDigests(os.Args[1])
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(2)
+	}
+	for _, c := range digests {
+		status, word := "ok", "ok"
+		if err := runDigest(c, os.Args[2]); err != nil {
+			status, word = err.Error(), "FAILED"
+			failures++
+		}
+		if err := os.WriteFile(filepath.Join(os.Args[2], c.ID+".status"), []byte(status), 0o644); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(2)
+		}
+		fmt.Printf("xlang_go: %s %s\n", c.ID, word)
 	}
 	if failures > 0 {
 		os.Exit(1)
