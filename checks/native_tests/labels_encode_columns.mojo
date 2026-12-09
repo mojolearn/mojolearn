@@ -10,12 +10,21 @@ each output's class count kept. Cases (independent, across the host cores by `ch
   3  a float64 y whose second column holds 2.5: refused in scikit-learn's "continuous" words
   4  a TEXT column (one output) holding the EMPTY label "" twice: classes "", "a", "b" in code-point order, no counts
   5  two TEXT columns: refused in words (TEXT labels are one column)
+
+`test_encode_columns_split` (audit labels-2d G; run from the top, outside `check_cases`, so the outputs split across
+the cores): a 65536 x 3 int64 y (above the grain, so it takes several threads where the host has them) encoded at the
+top and again inside a host task (the nested rule: one thread), the same codes and classes both times and the codes
+the fixture's own values; and a 65536 x 3 float64 y whose column 1 holds a NaN in its LAST row and column 2 a 2.5 in
+its first: column 1's refusal (the first refused output in column order), whichever task finishes first.
 """
 from std.memory import bitcast
+from std.math import nan
 from std.testing import TestSuite
 from core.member_abi import MemberMatrix, MEMBER_I32, MEMBER_I64, MEMBER_F64
 from core.member_labels import MemberLabels, member_labels_encode_columns, MEMBER_LABELS_TEXT
 from core.label_storage_impl import LABELS_CONTINUOUS_WORDS
+from core.admitted_refusals import admitted_finite_wording
+from core.host_parallel import host_parallelize
 from checks.native_tests.testsuite_cases import check_cases, require
 
 
@@ -158,6 +167,95 @@ def _case(unit: Int) raises:
 
 def test_encode_columns() raises:
     check_cases("encode_columns", ENCODE_COLUMNS_CASES, _case)
+
+
+comptime SPLIT_ROWS = 1 << 16  # x 3 outputs x 8: above twice the grain (core/host_predict_threads.mojo HOST_MIN_TASK_WORK)
+comptime SPLIT_OUTPUTS = 3
+
+
+def _split_value(i: Int, j: Int) -> Int64:
+    """The fixture's label of row i, output j: classes 0 .. 2 + j, each present, so a label is its own code."""
+    return Int64((i * 7 + j) % (3 + j))
+
+
+def test_encode_columns_split() raises:
+    # (1) the same answer whatever the worker count: at the top (several threads where the host has them), then inside
+    # a host task (the nested rule runs the outputs one after another on that task's thread)
+    var data = List[Int64](capacity=SPLIT_ROWS * SPLIT_OUTPUTS)
+    for i in range(SPLIT_ROWS):  # small-loop(the fixture's rows)
+        for j in range(SPLIT_OUTPUTS):  # small-loop(the fixture's outputs)
+            data.append(_split_value(i, j))
+    var y = MemberMatrix(Int(data.unsafe_ptr()), SPLIT_ROWS, SPLIT_OUTPUTS, MEMBER_I64)
+    var codes = List[Int32]()
+    var classes = List[MemberLabels]()
+    var counts = List[Int]()
+    member_labels_encode_columns(y, String("KNeighborsClassifier"), codes, classes, counts)
+    var nested_codes = List[Int32]()
+    var nested_classes = List[MemberLabels]()
+    var nested_counts = List[Int]()
+    var y_at = Int(UnsafePointer(to=y))
+    var nc_at = Int(UnsafePointer(to=nested_codes))
+    var nl_at = Int(UnsafePointer(to=nested_classes))
+    var nn_at = Int(UnsafePointer(to=nested_counts))
+    var said = List[String](length=2, fill=String(""))
+    var said_at = Int(said.unsafe_ptr())
+
+    def _nested(unit: Int) {imm y_at, imm nc_at, imm nl_at, imm nn_at, imm said_at}:
+        if unit != 0:
+            return
+        try:
+            member_labels_encode_columns(MutPointer[MemberMatrix, MutUntrackedOrigin](unsafe_from_address=y_at)[],
+                                         String("KNeighborsClassifier"),
+                                         MutPointer[List[Int32], MutUntrackedOrigin](unsafe_from_address=nc_at)[],
+                                         MutPointer[List[MemberLabels], MutUntrackedOrigin](unsafe_from_address=nl_at)[],
+                                         MutPointer[List[Int], MutUntrackedOrigin](unsafe_from_address=nn_at)[])
+        except problem:
+            MutPointer[String, MutUntrackedOrigin](unsafe_from_address=said_at)[0] = String(problem)
+
+    host_parallelize(_nested, 2)
+    _ = y  # read by the nested task through `y_at`
+    _ = len(data)  # read through `y` by both encodes
+    require(said[0].byte_length() == 0, "split: the nested encode refused: " + said[0])
+    require(len(classes) == SPLIT_OUTPUTS and len(counts) == SPLIT_OUTPUTS, "split: three outputs expected")
+    require(len(nested_classes) == SPLIT_OUTPUTS and len(nested_counts) == SPLIT_OUTPUTS,
+            "split: three nested outputs expected")
+    for j in range(SPLIT_OUTPUTS):  # small-loop(the outputs)
+        require(counts[j] == 3 + j and nested_counts[j] == counts[j], "split: output " + String(j) + " class count")
+        var want = List[Int64]()
+        for c in range(3 + j):  # small-loop(one output's classes)
+            want.append(Int64(c))
+        _same_int_classes(classes[j], want, "split top output " + String(j))
+        _same_int_classes(nested_classes[j], want, "split nested output " + String(j))
+    var expected = List[Int32](capacity=SPLIT_ROWS * SPLIT_OUTPUTS)
+    for i in range(SPLIT_ROWS):  # small-loop(the fixture's rows)
+        for j in range(SPLIT_OUTPUTS):  # small-loop(the fixture's outputs)
+            expected.append(Int32(_split_value(i, j)))
+    _same_codes(codes, expected, "split top")
+    _same_codes(nested_codes, codes, "split nested against top")
+    # (2) the first refused output in column order, whichever task ends first: column 1 a NaN in its last row (a long
+    # scan), column 2 a 2.5 in its first
+    var reals = List[Float64](capacity=SPLIT_ROWS * SPLIT_OUTPUTS)
+    for i in range(SPLIT_ROWS):  # small-loop(the fixture's rows)
+        for j in range(SPLIT_OUTPUTS):  # small-loop(the fixture's outputs)
+            var v = Float64(_split_value(i, j))
+            if j == 1 and i == SPLIT_ROWS - 1:
+                v = nan[DType.float64]()
+            if j == 2 and i == 0:
+                v = 2.5
+            reals.append(v)
+    var bad = MemberMatrix(Int(reals.unsafe_ptr()), SPLIT_ROWS, SPLIT_OUTPUTS, MEMBER_F64)
+    var refused = String("")
+    var c2 = List[Int32]()
+    var l2 = List[MemberLabels]()
+    var n2 = List[Int]()
+    try:
+        member_labels_encode_columns(bad, String("KNeighborsClassifier"), c2, l2, n2)
+    except problem:
+        refused = String(problem)
+    _ = len(reals)
+    var first = "ValueError: " + admitted_finite_wording(String("KNeighborsClassifier"), "y")
+    require(refused == first, "split: column 1's refusal expected ('" + first + "'), got '" + refused + "'")
+    require(len(l2) == 0 and len(n2) == 0, "split: nothing kept from a refused encode")
 
 
 def main() raises:
