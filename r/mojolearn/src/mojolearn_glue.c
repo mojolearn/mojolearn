@@ -1223,6 +1223,19 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
             if (TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: an int64 array is a bit64::integer64 vector", akeys[i]);
             adata[i] = (const void *)REAL(data);
             adtypes[i] = MOJOLEARN_DTYPE_I64 | layout;
+        } else if (!strcmp(form, "i64")) {
+            /* thin4-g2 (thin3-core row 31): an item of a RAGGED X given as ids (R/model.R `.ml_call_rich`): R's numbers
+             * (double or integer) as int64 words once, as `ml_int64_tagged` made the joined X before (R has no int64
+             * vector; the core takes a ragged X's items in int64 exactly, core/member_call_forms.mojo
+             * member_call_ragged). R_alloc'd for this .Call. */
+            if (TYPEOF(data) != INTSXP && TYPEOF(data) != REALSXP) Rf_error("mojolearn: %s: ids are a numeric vector", akeys[i]);
+            R_xlen_t m = XLENGTH(data);
+            int64_t *ids = (int64_t *)ml_alloc((int64_t)(m > 0 ? m : 1), sizeof(int64_t));
+            const double *rv = TYPEOF(data) == REALSXP ? REAL(data) : NULL;
+            const int *iv = rv == NULL ? INTEGER(data) : NULL;  /* taken once */
+            for (R_xlen_t k = 0; k < m; k++) ids[k] = rv != NULL ? (int64_t)rv[k] : (int64_t)iv[k];  /* one conversion */
+            adata[i] = ids;
+            adtypes[i] = MOJOLEARN_DTYPE_I64;
         } else if (form[0] != '\0') {
             /* ABI 11 (THE ONE dtype table; GEN's R glue need (d), lane AUDIT-W2-CAPI: the forms R/model.R
              * `.ml_function_array` tags reached the double / integer branches below, so a complex or raw array was
@@ -2027,8 +2040,8 @@ static SEXP ml_result_raw(int64_t result, const char *name) {
     return rv;
 }
 
-/* An X or y the caller tagged with an exact integer dtype (R/model.R: attr "mojolearn_dtype" "I64": token ids, a
- * ragged input's lengths): its values as int64 words, R_alloc'd once. NULL when not tagged so. */
+/* An X the caller tagged with an exact integer dtype (R/model.R: attr "mojolearn_dtype" "I64": token ids): its values
+ * as int64 words, R_alloc'd once. NULL when not tagged so. */
 static const int64_t *ml_int64_tagged(SEXP v) {
     SEXP tag = Rf_getAttrib(v, Rf_install("mojolearn_dtype"));
     if (!Rf_isString(tag) || XLENGTH(tag) != 1 || strcmp(CHAR(STRING_ELT(tag, 0)), "I64") != 0) return NULL;
@@ -2042,7 +2055,7 @@ static const int64_t *ml_int64_tagged(SEXP v) {
 
 /* One method through mojolearn_member_call_named with every ABI 13 block (R/model.R `.ml_call_rich`):
  *   X: NULL, a raw vector (x_dtype U8: 1 x n bytes, as given), an int64-tagged vector (x_dtype I64: 1 x n), or what
- *      ml_x takes (dense, sparse); y: NULL, an int64-tagged vector (d x 1 I64: a ragged input's lengths), or ml_y's;
+ *      ml_x takes (dense, sparse); y: NULL or ml_y's (a ragged X's items are array-block entries named "X");
  *   keywords: NULL or the 8-part named values (tensor ids as TENSORS, byte strings as BYTES: ml_handles_of);
  *   array_keys / arrays: the method's array block (ml_arrays_of), names in the declared order (a variadic list's key
  *      repeats; "arrays_named": the caller's names);
@@ -2077,18 +2090,10 @@ SEXP ml_call_rich(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keywo
     } else {
         xv = ml_x(X, &sp, &rows, &cols, &x_dtype);
     }
-    const void *yv = NULL;
-    const int64_t *yi = Rf_isNull(y) ? NULL : ml_int64_tagged(y);
-    if (yi != NULL) {
-        yv = yi;
-        ny = (int64_t)XLENGTH(y);
-        ycols = 1;
-        y_dtype = MOJOLEARN_DTYPE_I64;
-    } else {
-        yv = ml_y(y, &ny, &ycols, &y_dtype);
-        /* ABI 15 (lane forms-c item 2a): a fit's matrix y (a fit given keyword arrays) as ml_fit's */
-        if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
-    }
+    /* (thin4-g2: the int64-tagged y, a ragged X's lengths, is gone: the core takes the items as an array list) */
+    const void *yv = ml_y(y, &ny, &ycols, &y_dtype);
+    /* ABI 15 (lane forms-c item 2a): a fit's matrix y (a fit given keyword arrays) as ml_fit's */
+    if (yv != NULL && (op == MOJOLEARN_OP_FIT || op == MOJOLEARN_OP_PARTIAL_FIT)) y_dtype = ml_y_word(y, y_dtype);
     const void *w = ml_weights(weights, &nw);
     ml_named kw = {0, NULL, NULL, NULL, NULL, NULL, NULL, NULL};
     if (!Rf_isNull(keywords)) {

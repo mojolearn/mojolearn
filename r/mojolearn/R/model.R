@@ -825,17 +825,22 @@ tuple_texts <- function(tuples) {
   sample_weight <- given[["sample_weight"]]
   given[intersect(names(given), c("X", "y", "sample_weight"))] <- NULL
   steps <- 0
+  # thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4: a list of texts,
+  # byte strings or id vectors) is the array block's entries named "X", one vector per item (raw bytes "u8", or ids
+  # "i64": the glue makes R's numbers int64 once), no y; the core joins them once. (Deleted: the join here and the
+  # items' lengths sent as y.)
+  ragged <- list()
   if (!is.null(rich$ragged) && !is.null(X)) {
-    # lm1 G4 ("ragged": {"X": "y"}): a list of items laid out back to back, their lengths as y (int64)
     items <- if (is.list(X)) X else as.list(X)
-    if (identical(rich$x_dtype, "U8")) {
-      parts <- lapply(items, function(s) if (is.raw(s)) s else charToRaw(enc2utf8(as.character(s))))
-      X <- if (length(parts) > 0L) do.call(c, parts) else raw(0)
+    ragged <- if (identical(rich$x_dtype, "U8")) {
+      lapply(items, function(s) {
+        b <- if (is.raw(s)) s else charToRaw(enc2utf8(as.character(s)))
+        list(b, as.integer(length(b)), FALSE, "u8")
+      })
     } else {
-      parts <- lapply(items, as.double)
-      X <- structure(unlist(parts), mojolearn_dtype = "I64")
+      lapply(items, function(s) list(if (is.integer(s)) s else as.double(s), as.integer(length(s)), FALSE, "i64"))
     }
-    y <- structure(as.double(lengths(parts)), mojolearn_dtype = "I64")
+    X <- NULL
   } else if (identical(rich$x_dtype, "U8") && !is.null(X)) {
     X <- if (is.raw(X)) X else charToRaw(enc2utf8(as.character(X)))
   } else if (identical(rich$x_dtype, "I64") && !is.null(X)) {
@@ -845,12 +850,13 @@ tuple_texts <- function(tuples) {
     X <- x3$X
     steps <- x3$steps
   }
-  if (!is.null(y) && is.null(attr(y, "mojolearn_dtype"))) y <- .ml_y(y)
+  # (thin4-g2: no y is int64-tagged any more: the ragged X's lengths were the only one)
+  if (!is.null(y)) y <- .ml_y(y)
   if (!is.null(sample_weight)) sample_weight <- .check_vector(sample_weight, "sample_weight")
   # the array block: the declared arrays in order (an absent optional one is not given), a variadic list last; an
-  # "arrays_named" list keeps the caller's names
-  keys <- character(0)
-  arrays <- list()
+  # "arrays_named" list keeps the caller's names (a ragged X's items first, each keyed "X")
+  keys <- rep("X", length(ragged))
+  arrays <- ragged
   for (a in rich$arrays) {
     if (a$name %in% c(rich$held, held_names) && !is.null(model$held)) {
       # lane adapt2 (nn2b2 W1): the model's held arrays, in the declared place, written back after the call
