@@ -940,7 +940,6 @@ def _lane_54() raises -> VerifyLane:
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([4]), List[String]()))
     lane.call_method = String("predict_cov")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 
@@ -974,7 +973,6 @@ def _lane_55() raises -> VerifyLane:
     lane.refs.append(VerifyRef(String("kernel"), False, _ints([4]), List[String]()))
     lane.call_method = String("predict_cov")
     lane.call_input = 1
-    lane.batch = True
     return lane^
 
 

@@ -95,7 +95,7 @@ from core.member_route_resolve import member_route
 from ensemble.member_route_rows_meta import meta_route
 from core.member_schema_types import SchemaValue, SCHEMA_ESTIMATOR_CLASSIFIER
 from core.member_schema_table import schema_estimator
-from core.member_state_table import MemberStatePtr, member_state_find
+from core.member_state_table import MemberStatePtr, member_state_find, MEMBER_STATE_LIBRARY
 from core.native_resolve import native_resolve_word
 from core.native_unit_os_threads_run import native_unit_cores
 from ensemble.ensemble_member import meta_plan_mint_with, meta_plan_clone, meta_plan_adopt, meta_plan_release
@@ -254,8 +254,20 @@ def meta_nested_of_state(entry: MemberStatePtr, served_fit_words: Int = 0) raise
         plan = meta_route(family, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
     else:
         plan = member_route(family, entry[].record.kind, MEMBER_ROUTE_DEVICE_DEFAULT, MEMBER_ROUTE_MODE_DEFAULT, -1)
-    # THE NESTED CLONE IS THIS LIBRARY'S (module note): the state's member entry is this library's compile of it
-    if native_resolve_word(plan.member.entry.call) != native_resolve_word(entry[].plan.member.entry.call):
+    # THE NESTED CLONE IS THIS LIBRARY'S (module note): the state's member entry is this library's compile of it. A
+    # leaf's plan comes from `member_route`, which a split library answers from the family's unit (the address every
+    # state of that family was minted with, in whichever unit this runs); a nested META's from `meta_route`, which
+    # names THIS image's `ensemble_member_v2`: in a split library every unit that compiles this module (trees'
+    # explain, conformal, ...) has its own copy, so a META is told apart by the library word it was minted with
+    # (core/member_state_table.mojo MEMBER_STATE_LIBRARY, the same in every image of one library; audit of lane
+    # split-wiring, 2026-12-09). Every ENSEMBLE state but the IterativeImputer owner (refused above) is minted on
+    # ensemble_member_v2, so the single library refuses the same handles as before. Once per nested estimator.
+    var foreign = False
+    if family == MEMBER_FAMILY_ENSEMBLE:
+        foreign = entry[].library != MEMBER_STATE_LIBRARY
+    else:
+        foreign = native_resolve_word(plan.member.entry.call) != native_resolve_word(entry[].plan.member.entry.call)
+    if foreign:
         raise Error("ValueError: mojolearn core C API: the nested " + entry[].record.name + " was made by another "
             + "core library; a meta-estimator takes nested estimators made by its own library ("
             + member_route_column_name() + ")")
