@@ -205,7 +205,7 @@
     },
     {
       "name": "cite", "python": "mojolearn.cite",
-      "doc": "How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).",
+      "doc": "How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).",
       "signature": [],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],

@@ -14802,7 +14802,7 @@ check_verdict <- function(gpu = NULL, cpu = NULL, ...) .ml_function_call("check_
 # The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
 mode_policy_mask <- function(...) .ml_function_call("mode_policy_mask", list(), list(), list(...))
 
-# How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+# How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 cite <- function(...) .ml_function_call("cite", list(), list(), list(...))
 
 # Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.

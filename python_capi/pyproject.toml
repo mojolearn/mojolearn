@@ -54,7 +54,7 @@ Documentation = "https://docs.mojolearn.org"
 Repository = "https://github.com/mojolearn/mojolearn"
 Issues = "https://github.com/mojolearn/mojolearn/issues"
 DOI = "https://doi.org/10.5281/zenodo.22068632"
-Citation = "https://doi.org/10.5281/zenodo.23829035"
+Citation = "https://doi.org/10.5281/zenodo.23829034"
 
 [project.optional-dependencies]
 numpy = ["numpy>=1.26.4"]

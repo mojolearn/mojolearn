@@ -4225,7 +4225,7 @@ impl<'a> ModePolicyMask<'a> {
 
 static F_MODE_POLICY_MASK: FunctionCell = FunctionCell::new(c"mode_policy_mask");
 
-/// How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+/// How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 ///
 /// Its outputs: `value` (data). Optional arguments through [`Cite`].
 pub fn cite<'a>() -> Cite<'a> {

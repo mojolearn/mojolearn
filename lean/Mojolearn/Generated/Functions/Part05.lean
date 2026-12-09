@@ -286,7 +286,7 @@ def checkVerdict (gpu : Array NDArray) (cpu : Array NDArray) (kwargs : Kwargs :=
 def modePolicyMask (kwargs : Kwargs := #[]) : IO Value := do
   return Runtime.textForms #[("value", 32)] (← Runtime.function 459 "mode_policy_mask" (#[]) kwargs)
 
-/-- How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string). Python's `cite`; returns its output. -/
+/-- How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string). Python's `cite`; returns its output. -/
 def cite (kwargs : Kwargs := #[]) : IO Value := do
   return Runtime.textForms #[("value", 32)] (← Runtime.function 460 "cite" (#[]) kwargs)
 

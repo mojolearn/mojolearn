@@ -6228,7 +6228,7 @@
  */
 
 #define MOJOLEARN_FN_CITE "cite"
-/* cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+/* cite: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
  *   devices cpu, gpu, modes identical, fast
  *   output value                data   U8 [m]
  */

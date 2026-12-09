@@ -86,8 +86,11 @@ def test_the_core_words_carry_both_entries_and_the_version_mark():
     c = ct.load()
     text = ct.cite_text(c)
     assert "@misc{" in text and "@software{mojolearn_software," in text
-    assert text.count(ct.VERSION_MARK) == 3  # the note's two mentions and the version field
+    assert text.count(ct.VERSION_MARK) == 2  # the note's mention and the version field
     assert ct.doi_url(c["software_doi"]) in text and c["doi"] in text
+    # the software entry is complete as printed: the software concept DOI, nothing for the reader to fill in
+    assert "10.5281/zenodo.22068632" in text and "  doi       = {10.5281/zenodo.22068632}," in text
+    assert "PUT-THE" not in text and "PUT-THE" not in ct.core_words(c)
     words = ct.core_words(c)
     assert 'comptime CITATION_VERSION_MARK = "%s"' % ct.VERSION_MARK in words
     line = [x for x in words.splitlines() if x.startswith("comptime CITATION_TEXT = ")][0]

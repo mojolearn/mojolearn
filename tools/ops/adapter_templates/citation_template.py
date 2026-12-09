@@ -162,7 +162,7 @@ def paper_bibtex(c):
 
 def software_bibtex(c):
     """A software entry for the INSTALLED version: the version field is the library's own (VERSION_MARK, filled by
-    the core); the doi field is left for the release's Version DOI, which the concept DOI's page lists."""
+    the core); the doi field is the software concept DOI, which covers every release."""
     authors = " and ".join("%s, %s" % (a["family"], a["given"]) for a in c["authors"])
     return "\n".join([
         "@software{mojolearn_software,",
@@ -171,21 +171,20 @@ def software_bibtex(c):
         "  version   = {%s}," % VERSION_MARK,
         "  year      = {%s}," % c["year"],
         "  publisher = {%s}," % c["publisher"],
-        "  doi       = {PUT-THE-VERSION-DOI-HERE},",
-        "  url       = {%s}" % c["repository"],
+        "  doi       = {%s}," % c["software_doi"],
+        "  url       = {%s}" % doi_url(c["software_doi"]),
         "}"])
 
 
 def cite_text(c):
-    """What `cite` prints: the paper's entry, then the software entry with where to find its Version DOI."""
+    """What `cite` prints: the paper's entry, then the software entry with the software concept DOI."""
     return "\n".join([
         "To cite Mojolearn, cite the paper:",
         "",
         paper_bibtex(c),
         "",
-        "To cite the software release you ran (version %s), use this entry. Each release has its own" % VERSION_MARK,
-        "Version DOI: open %s, choose version %s in the list of" % (doi_url(c["software_doi"]), VERSION_MARK),
-        "versions, and put its DOI in the doi field.",
+        "To cite the software release you ran (version %s), use this entry. Its DOI covers every release;" % VERSION_MARK,
+        "the version field says which one you ran.",
         "",
         software_bibtex(c),
         ""])

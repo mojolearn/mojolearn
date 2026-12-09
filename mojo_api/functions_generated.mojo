@@ -999,7 +999,7 @@ comptime FN_ACTIVITY_END = "activity_end"
 comptime FN_CHECK_VERDICT = "check_verdict"
 #: The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
 comptime FN_MODE_POLICY_MASK = "mode_policy_mask"
-#: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+#: How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 comptime FN_CITE = "cite"
 #: Widen float16 values (or their uint16 bit patterns) of any rank to float32, exactly.
 comptime FN_MODELS_SAFETENSORS_WIDEN_F16 = "models.safetensors.widen_f16"

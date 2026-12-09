@@ -1,5 +1,5 @@
 function varargout = cite(varargin)
-%CITE  How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and where to find that release's Version DOI (as JSON text: a JSON string).
+%CITE  How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
 %   [value] = mojolearn.cite(, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %   Outputs, in this order: value
