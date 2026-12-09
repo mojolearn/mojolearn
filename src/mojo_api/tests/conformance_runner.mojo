@@ -8,8 +8,11 @@ and estimators_generated.mojo `run_split_conformance`, both deleted with their t
      expected output within its tolerance (0: the same bits) and the same call twice the same bits
   S  every split case: THE LIST FORM (a fit of several outputs answers one array per output, `Member.list_outputs`; its
      one-array form refused by the core; a fit of one output one part)
+  M  every MEMBER CASE (lane mrun-g3): the C interpreter capi/tests/member_cases_run.h's fixed interpreter through the
+     public `Member` (`replay_member`, its section below)
   E, V, F  not replayed by Mojo (SKIP_KINDS below: the Mojo smoke checks its estimators by hand; the verify lanes are
      the core verify's; F is the estimator cases' fixtures)
+  any other kind: an error naming it (a kind added to the case file later is never skipped silently)
 
 FORMAT (tools/ops/conformance_cases.py): one record per line, TAB-separated tokens, the kind then the JSON value in
 pre-order (n, t, f, i<int>, d<repr>, s<text>, a<n>, o<n> with k<key> before each entry's value). The runner prints
@@ -20,12 +23,21 @@ from std.os import getenv
 from std.math import inf, nan
 from core.member_schema_types import SchemaValue
 from core.member_abi import MemberMatrix, MEMBER_F64, MEMBER_OP_PREDICT_PROBA
+from core.member_abi import (
+    MEMBER_F32, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BF16, MEMBER_U32, MEMBER_I8, MEMBER_C64, MEMBER_C128,
+    MEMBER_F16, MEMBER_BOOL, MEMBER_I16, MEMBER_U16, MEMBER_U64, MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, member_dtype_bytes,
+)
 from core.member_labels import MEMBER_CLASSES_GIVEN
-from core.result_store import RESULT_DTYPE_TEXT
+from core.result_store import RESULT_DTYPE_TEXT, ResultArray, RESULT_NOTICES, RESULT_NOTICE_CATEGORIES
 from core.verify_scratch import verify_scratch_dir, verify_scratch_write
+from core.member_schema import schema_find
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_run import schema_method_find
+from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE
+from core.device_route import DEVICE_GPU, VENDOR_CUDA, VENDOR_HIP
 from mojo_api.member import (
     Member, f32_matrix, labels_matrix, apply_float64, list_float32, list_float64, named_int, named_float, named_bool,
-    named_text, named_none, named_numbers, named_texts, named_integers,
+    named_text, named_none, named_numbers, named_texts, named_integers, named_array, NamedOutputs, text_values,
 )
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
@@ -671,6 +683,1090 @@ def replay_split(r: CaseRecord) raises -> Int:
     return 1
 
 
+# ---- THE MEMBER CASES (kind M; lane mrun-g3, 2026-12-09): the C interpreter src/capi/tests/member_cases_run.h (its
+# function named beside each piece below) through the Mojo API's PUBLIC `Member`: made by name (mc_make), a method by
+# its schema words (mc_method: `fit` / `partial_fit`; a fit output kept as a RESULT `fit_result`, else written into the
+# core-sized dst `fit_output`; a method with an array block `call_admit_named`; any other `call_result`, every output
+# kept by the core), `attribute` (mc_attribute_field), `save` + `Member.format`, `Member.load`, `clone`, `set_params`,
+# `digest`. No per-case code (docs/plans/CONFORMANCE_MEMBER_CASES.md). Every expectation word the C implements is
+# implemented with its meaning; what this API cannot run is reported SKIPPED with the case's name, never passed:
+#   - `dtype` of an attribute: the Mojo API reads an attribute by name as its values (attribute_as_f64) and its raw
+#     bytes, never with its stored dtype (the generated accessors carry it); the check is skipped, the rest run;
+#   - a method taking X / y / sample_weight beside an array block, or a block array of rank above 2: the admit call
+#     (`call_admit_named`) takes no X and views of rank 1 or 2 (the rest of the case is skipped).
+# A failure prints `FAIL member case <lane>.<name> call <k> (<op>): ...`; the run raises after the counts when any case
+# failed. Serial by nature: one case's calls are one walk of its states (the cases are independent records).
+
+comptime MC_OK = 0
+comptime MC_REFUSED = 1
+comptime MC_BROKEN = 2
+#: the Mojo API's own argument refusal (mojo_api/member.mojo `mojo_api_error`): the runner's problem, never the core's
+comptime _MOJO_API_WORDS = "ValueError: mojolearn Mojo API: "
+
+
+struct MField(Copyable, Movable):
+    """One output read as data (mc_field): its dtype (MEMBER_* / RESULT_DTYPE_TEXT; -1 not answered: an attribute read
+    by name), extents, elements as float64 (a complex dtype's parts), its texts (a TEXT output; an attribute's bytes
+    read as NUL-ended text when they are UTF-8) and its raw bytes as stored (an input of a later call)."""
+
+    var name: String
+    var dtype: Int
+    var shape: List[Int]
+    var values: List[Float64]
+    var texts: List[String]
+    var is_text: Bool
+    var raw: List[UInt8]
+
+    def __init__(out self, var name: String):
+        self.name = name^
+        self.dtype = -1
+        self.shape = List[Int]()
+        self.values = List[Float64]()
+        self.texts = List[String]()
+        self.is_text = False
+        self.raw = List[UInt8]()
+
+
+struct MOut(Copyable, Movable):
+    """What a call answered (mc_slot's RESULT / FIELDS): its fields by name; a method's `*value`; a save's bytes."""
+
+    var fields: List[MField]
+    var value: Float64
+    var method: Bool
+    var bytes: List[UInt8]
+
+    def __init__(out self):
+        self.fields = List[MField]()
+        self.value = nan[DType.float64]()
+        self.method = False
+        self.bytes = List[UInt8]()
+
+
+struct MOutcome(Movable):
+    """A call's outcome: MC_OK (its answer, or `state` the index of the state it made), MC_REFUSED (the core's words) or
+    MC_BROKEN (the runner could not make the call: printed as a failure, never read as a refusal; MC_BROKEN in C)."""
+
+    var status: Int
+    var text: String
+    var answer: MOut  # (not `out`: an argument convention's word, AGENTS.md part 6)
+    var has_out: Bool
+    var state: Int
+
+    def __init__(out self, status: Int):
+        self.status = status
+        self.text = String("")
+        self.answer = MOut()
+        self.has_out = False
+        self.state = -1
+
+
+struct MCase(Movable):
+    """One case being run (mc_case): its named results (`names` -> kind 1 a state in `states`, 2 an answer in `outs`),
+    the input buffers kept to its end (the header's BORROWED INPUTS rule: GCNConv's forward reads x until its
+    backward), its failure and skip counts, and where it is."""
+
+    var lane: String
+    var name: String
+    var dir: String
+    var names: List[String]
+    var kinds: List[Int]
+    var slot_at: List[Int]
+    var states: List[Member]
+    var outs: List[MOut]
+    var keep: List[List[UInt8]]
+    var fails: Int
+    var skips: Int
+    var stop: Bool
+    var call: Int
+    var op: String
+
+    def __init__(out self, var lane: String, var name: String, var dir: String):
+        self.lane = lane^
+        self.name = name^
+        self.dir = dir^
+        self.names = List[String]()
+        self.kinds = List[Int]()
+        self.slot_at = List[Int]()
+        self.states = List[Member]()
+        self.outs = List[MOut]()
+        self.keep = List[List[UInt8]]()
+        self.fails = 0
+        self.skips = 0
+        self.stop = False
+        self.call = -1
+        self.op = String("make")
+
+
+def _mc_where(c: MCase) -> String:
+    if c.call < 0:
+        return "member case " + c.lane + "." + c.name + " (the make)"
+    return "member case " + c.lane + "." + c.name + " call " + String(c.call) + " (" + c.op + ")"
+
+
+def _mc_fail(mut c: MCase, text: String):
+    """mc_fail"""
+    print("FAIL " + _mc_where(c) + ": " + text)
+    c.fails += 1
+
+
+def _mc_skip(mut c: MCase, text: String):
+    """A word this API cannot run: SKIPPED with the case's name."""
+    print("SKIP " + _mc_where(c) + ": " + text)
+    c.skips += 1
+
+
+def _mc_slot(c: MCase, name: String) -> Int:
+    """mc_slot_named: the slot of `name`, -1 none."""
+    for k in range(len(c.names)):  # small-loop(the case's named results: a few)
+        if c.names[k] == name:
+            return k
+    return -1
+
+
+def _mc_state(c: MCase, name: String) -> Int:
+    """The index in `states` of the state named `name`, -1 none."""
+    var k = _mc_slot(c, name)
+    if k < 0 or c.kinds[k] != 1:
+        return -1
+    return c.slot_at[k]
+
+
+def _mc_name(mut c: MCase, name: String, kind: Int, at: Int):
+    if name.byte_length() > 0:
+        c.names.append(name.copy())
+        c.kinds.append(kind)
+        c.slot_at.append(at)
+
+
+def _mc_int(r: CaseRecord, node: Int) -> Int:
+    """cr_integer"""
+    var t = r.tag(node)
+    if t == ord("i"):
+        return Int(r.ints[node])
+    if t == ord("t"):
+        return 1
+    if t == ord("f") or t == ord("n"):
+        return 0
+    return Int(r.number(node))
+
+
+def _mc_column(word: String) -> Int:
+    """mc_column_matches: 1 this library's column, 0 another, -1 a word this runner does not know (the case fails)."""
+    var gpu = MEMBER_ROUTE_DEVICE == DEVICE_GPU
+    var fast = MEMBER_ROUTE_MODE == 0
+    var good = False
+    if word == "any":
+        good = True
+    elif word == "cpu":
+        good = not gpu
+    elif word == "gpu":
+        good = gpu
+    elif word == "identical":
+        good = not fast
+    elif word == "fast":
+        good = fast
+    elif word == "gpu_identical":
+        good = gpu and not fast
+    elif word == "gpu_fast":
+        good = gpu and fast
+    elif word == "gpu_fast_cuda_hip":
+        good = gpu and fast and (MEMBER_ROUTE_VENDOR == VENDOR_CUDA or MEMBER_ROUTE_VENDOR == VENDOR_HIP)
+    else:
+        return -1
+    return 1 if good else 0
+
+
+def _mc_column_here(mut c: MCase, word: String) -> Bool:
+    var here = _mc_column(word)
+    if here < 0:
+        _mc_fail(c, "a column word this runner does not know: " + word)
+        return False
+    return here == 1
+
+
+def _mc_case_dir() raises -> String:
+    """mc_case_dir: $MOJOLEARN_CASE_DIR, else this process's scratch directory (a writable directory the core reads the
+    case's files from by the path the case names)."""
+    var d = String(getenv("MOJOLEARN_CASE_DIR", ""))
+    if d.byte_length() > 0:
+        return d^
+    return verify_scratch_dir()
+
+
+def _mc_text(dir: String, text: String) raises -> String:
+    """mc_text: `text` with every "{case_dir}" replaced."""
+    return text.replace("{case_dir}", dir)
+
+
+def _mc_dtype_code(word: String) -> Int:
+    """mc_dtype_code (conformance_cases.py DTYPES)."""
+    if word == "F32":
+        return MEMBER_F32
+    if word == "F64":
+        return MEMBER_F64
+    if word == "I32":
+        return MEMBER_I32
+    if word == "I64":
+        return MEMBER_I64
+    if word == "U8":
+        return MEMBER_U8
+    if word == "BF16":
+        return MEMBER_BF16
+    if word == "U32":
+        return MEMBER_U32
+    if word == "I8":
+        return MEMBER_I8
+    if word == "C64":
+        return MEMBER_C64
+    if word == "C128":
+        return MEMBER_C128
+    if word == "TEXT":
+        return RESULT_DTYPE_TEXT
+    if word == "BOOL":
+        return MEMBER_BOOL
+    return -1
+
+
+def _mc_element(data: List[UInt8], dtype: Int, i: Int) -> Float64:
+    """mc_element: element (a complex dtype's part) `i` of bytes stored as `dtype`, as float64."""
+    var p = data.unsafe_ptr()
+    if dtype == MEMBER_F32 or dtype == MEMBER_C64:
+        return p.bitcast[Float32]()[i].cast[DType.float64]()
+    if dtype == MEMBER_F64 or dtype == MEMBER_C128:
+        return p.bitcast[Float64]()[i]
+    if dtype == MEMBER_I32:
+        return p.bitcast[Int32]()[i].cast[DType.float64]()
+    if dtype == MEMBER_U32:
+        return p.bitcast[UInt32]()[i].cast[DType.float64]()
+    if dtype == MEMBER_I64:
+        return p.bitcast[Int64]()[i].cast[DType.float64]()
+    if dtype == MEMBER_U64:
+        return p.bitcast[UInt64]()[i].cast[DType.float64]()
+    if dtype == MEMBER_U8 or dtype == MEMBER_BOOL:
+        return p[i].cast[DType.float64]()
+    if dtype == MEMBER_I8:
+        return p.bitcast[Int8]()[i].cast[DType.float64]()
+    if dtype == MEMBER_I16:
+        return p.bitcast[Int16]()[i].cast[DType.float64]()
+    if dtype == MEMBER_U16:
+        return p.bitcast[UInt16]()[i].cast[DType.float64]()
+    if dtype == MEMBER_F16:
+        return p.bitcast[Float16]()[i].cast[DType.float64]()
+    if dtype == MEMBER_BF16:
+        var bits = List[UInt32](length=1, fill=p.bitcast[UInt16]()[i].cast[DType.uint32]() << 16)
+        var v = bits.unsafe_ptr().bitcast[Float32]()[0].cast[DType.float64]()
+        _ = len(bits)
+        return v
+    return nan[DType.float64]()
+
+
+def _mc_bits(x: Float64) -> UInt64:
+    var tmp = List[Float64](length=1, fill=x)
+    var bits = tmp.unsafe_ptr().bitcast[UInt64]()[0]
+    _ = len(tmp)
+    return bits
+
+
+def _mc_close(got: Float64, want: Float64, tol: Float64, rtol: Float64, absolute: Bool) -> Bool:
+    """mc_close: NaN matches NaN; tolerance = rtol = 0: the same float64 bits; an infinite want exactly; else
+    |got - want| <= tolerance + rtol * |want| (abs: both taken sign-free first)."""
+    var g = abs(got) if absolute else got
+    var w = abs(want) if absolute else want
+    if w != w:
+        return g != g
+    if tol == 0.0 and rtol == 0.0:
+        return _mc_bits(g) == _mc_bits(w)
+    if w == inf[DType.float64]() or w == -inf[DType.float64]():
+        return g == w
+    return abs(g - w) <= tol + rtol * abs(w)
+
+
+def _mc_scalar(var name: String, value: Float64) -> MField:
+    """mc_scalar_field"""
+    var f = MField(name^)
+    f.dtype = MEMBER_F64
+    f.values.append(value)
+    var raw = List[Float64](length=1, fill=value)
+    var p = raw.unsafe_ptr().bitcast[UInt8]()
+    for k in range(8):  # small-loop(one float64's bytes)
+        f.raw.append(p[k])
+    _ = len(raw)
+    return f^
+
+
+def _mc_text_field(var name: String, text: String) -> MField:
+    """mc_text_field"""
+    var f = MField(name^)
+    f.dtype = RESULT_DTYPE_TEXT
+    f.is_text = True
+    f.texts.append(text.copy())
+    var b = text.as_bytes()
+    for k in range(len(b)):  # small-loop(one text's bytes)
+        f.raw.append(b[k])
+    f.raw.append(0)
+    return f^
+
+
+def _mc_result_field(f: ResultArray) raises -> MField:
+    """mc_result_field: a RESULT field as stored (its dtype, rank and extents, its bytes) and its elements as float64."""
+    var m = MField(f.name.copy())
+    m.dtype = f.dtype
+    if f.rank == 1:
+        m.shape.append(f.extent(0))
+    elif f.rank == 2:
+        m.shape.append(f.extent(0))
+        m.shape.append(f.extent(1))
+    elif f.rank > 2:
+        m.shape = f.shape.copy()
+    var nb = min(f.byte_count(), len(f.data))
+    for k in range(nb):  # small-loop(one field's bytes, once per read)
+        m.raw.append(f.data[k])
+    if f.dtype == RESULT_DTYPE_TEXT:
+        m.is_text = True
+        if len(f.data) > 0:
+            m.texts = text_values(m.raw)
+        return m^
+    var parts = 2 if (f.dtype == MEMBER_C64 or f.dtype == MEMBER_C128) else 1
+    for i in range(f.count() * parts):  # small-loop(one field's elements, once per read)
+        m.values.append(_mc_element(f.data, f.dtype, i))
+    return m^
+
+
+def _mc_take(mut o: MOut, answer: NamedOutputs) raises:
+    """A method's answer: its value and every public RESULT field (the reserved "@..." and notice fields left out, as
+    mojolearn_result_count counts only the public ones)."""
+    o.method = True
+    o.value = answer.value
+    for k in range(len(answer.fields)):  # small-loop(the result's fields)
+        var n = answer.fields[k].name.copy()
+        if n.startswith("@") or n == RESULT_NOTICES or n == RESULT_NOTICE_CATEGORIES:
+            continue
+        o.fields.append(_mc_result_field(answer.fields[k]))
+
+
+def _mc_out_read(o: MOut, of_name: String) raises -> MField:
+    """mc_read: output `of_name` of an answer ("" its one output: a method's one public field, or its value when it kept
+    none; "value" the field so named, else the call's value)."""
+    if o.method:
+        if of_name.byte_length() == 0:
+            if len(o.fields) == 0:
+                return _mc_scalar(String("value"), o.value)
+            if len(o.fields) != 1:
+                raise Error("the call answers " + String(len(o.fields)) + " outputs: the expectation names one (of)")
+            return o.fields[0].copy()
+        for k in range(len(o.fields)):  # small-loop(the answer's fields)
+            if o.fields[k].name == of_name:
+                return o.fields[k].copy()
+        if of_name == "value":
+            return _mc_scalar(String("value"), o.value)
+        raise Error("no output " + of_name)
+    for k in range(len(o.fields)):  # small-loop(the answer's fields)
+        if of_name.byte_length() == 0 or o.fields[k].name == of_name:
+            return o.fields[k].copy()
+    raise Error("holds no output " + of_name)
+
+
+def _mc_read_ref(c: MCase, path: String) raises -> MField:
+    """mc_read_ref: "$k" or "$k.field" of an earlier call."""
+    var dot = path.find(".")
+    var head = String(path[byte = 0 : dot]) if dot >= 0 else path.copy()
+    var field = String(path[byte = dot + 1 : path.byte_length()]) if dot >= 0 else String("")
+    var k = _mc_slot(c, head)
+    if k < 0 or c.kinds[k] != 2:
+        raise Error(path + ": no earlier result " + head + " (refused, or never made)")
+    return _mc_out_read(c.outs[c.slot_at[k]], field)
+
+
+def _mc_values(c: MCase, r: CaseRecord, node: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
+    """mc_values: a call's values (normalized: key, kind, number, integer, text, tuple, texts, integers, ref) by name; a
+    ref is the state made earlier (its estimator value)."""
+    for i in range(r.size(node)):  # small-loop(the call's values)
+        var v = r.at(node, i)
+        var key = r.text(r.get(v, "key"))
+        var kind = r.text(r.get(v, "kind"))
+        keys.append(key.copy())
+        if kind == "int":
+            values.append(named_int(_mc_int(r, r.get(v, "integer"))))
+        elif kind == "float":
+            values.append(named_float(r.number(r.get(v, "number"))))
+        elif kind == "bool":
+            values.append(named_bool(_mc_int(r, r.get(v, "integer")) != 0 or r.number(r.get(v, "number")) != 0.0))
+        elif kind == "str":
+            values.append(named_text(_mc_text(c.dir, r.text(r.get(v, "text")))))
+        elif kind == "None":
+            values.append(named_none())
+        elif kind == "numbers":
+            var t = r.get(v, "tuple")
+            var items = List[Float64]()
+            for k in range(r.size(t)):  # small-loop(the value's numbers)
+                items.append(r.number(r.at(t, k)))
+            values.append(named_numbers(items))
+        elif kind == "integers":
+            var t = r.get(v, "integers")
+            var items = List[Int64]()
+            for k in range(r.size(t)):  # small-loop(the value's integers)
+                items.append(Int64(_mc_int(r, r.at(t, k))))
+            values.append(named_integers(items, 0))
+        elif kind == "texts":
+            var t = r.get(v, "texts")
+            var items = List[String]()
+            for k in range(r.size(t)):  # small-loop(the value's texts)
+                items.append(_mc_text(c.dir, r.text(r.at(t, k))))
+            values.append(named_texts(items))
+        elif kind == "estimator":
+            var name = r.text(r.get(v, "ref"))
+            var s = _mc_state(c, name)
+            if s < 0:
+                raise Error("value " + key + ": " + name + " is no state of this case")
+            values.append(c.states[s].estimator_value())
+        else:
+            raise Error("a value of kind " + kind + " this runner does not know")
+
+
+def _mc_construct(c: MCase, r: CaseRecord, node: Int, mut keys: List[String], mut values: List[SchemaValue]) raises:
+    """cr_construct_values: construct values in the E records' form ({param, kind, value, cols})."""
+    for i in range(r.size(node)):  # small-loop(the construct values)
+        var e = r.at(node, i)
+        var kind = r.text(r.get(e, "kind"))
+        var v = r.get(e, "value")
+        keys.append(r.text(r.get(e, "param")))
+        if kind == "int":
+            values.append(named_int(_mc_int(r, v)))
+        elif kind == "float":
+            values.append(named_float(r.number(v)))
+        elif kind == "bool":
+            values.append(named_bool(r.flag(v, False)))
+        elif kind == "str":
+            values.append(named_text(_mc_text(c.dir, r.text(v))))
+        elif kind == "None":
+            values.append(named_none())
+        elif kind == "numbers":
+            var items = List[Float64]()
+            for k in range(r.size(v)):  # small-loop(the value's numbers)
+                items.append(r.number(r.at(v, k)))
+            values.append(named_numbers(items))
+        elif kind == "array":
+            var flat = List[Float64]()
+            for k in range(r.size(v)):  # small-loop(the value's rows)
+                var row = r.at(v, k)
+                for j in range(r.size(row)):  # small-loop(one row's numbers)
+                    flat.append(r.number(r.at(row, j)))
+            values.append(named_array(flat, _mc_int(r, r.get(e, "cols"))))
+        else:
+            raise Error("a construct value of kind " + kind + " this runner does not know")
+
+
+def _mc_bytes(r: CaseRecord, data: Int, dtype: Int) -> List[UInt8]:
+    """mc_arrays' literal data in `dtype` (BF16 data are its bits; C64 / C128 data are (re, im) parts)."""
+    var n = r.size(data)
+    var part = 1
+    if dtype == MEMBER_F32 or dtype == MEMBER_C64 or dtype == MEMBER_I32 or dtype == MEMBER_U32:
+        part = 4
+    elif dtype == MEMBER_F64 or dtype == MEMBER_C128 or dtype == MEMBER_I64:
+        part = 8
+    elif dtype == MEMBER_BF16:
+        part = 2
+    var buf = List[UInt8](length=max(n * part, 1), fill=0)
+    var p = buf.unsafe_ptr()
+    for i in range(n):  # small-loop(the array's elements)
+        var x = r.at(data, i)
+        if dtype == MEMBER_F32 or dtype == MEMBER_C64:
+            p.bitcast[Float32]()[i] = Float32(r.number(x))
+        elif dtype == MEMBER_F64 or dtype == MEMBER_C128:
+            p.bitcast[Float64]()[i] = r.number(x)
+        elif dtype == MEMBER_I32:
+            p.bitcast[Int32]()[i] = Int32(_mc_int(r, x))
+        elif dtype == MEMBER_U32:
+            p.bitcast[UInt32]()[i] = UInt32(_mc_int(r, x))
+        elif dtype == MEMBER_I64:
+            p.bitcast[Int64]()[i] = Int64(_mc_int(r, x))
+        elif dtype == MEMBER_BF16:
+            p.bitcast[UInt16]()[i] = UInt16(_mc_int(r, x))
+        elif dtype == MEMBER_I8:
+            p.bitcast[Int8]()[i] = Int8(_mc_int(r, x))
+        else:
+            p[i] = UInt8(_mc_int(r, x))
+    return buf^
+
+
+def _mc_texts_bytes(r: CaseRecord, data: Int) -> List[UInt8]:
+    """A TEXT array: its texts back to back, each NUL-ended."""
+    var out = List[UInt8]()
+    for k in range(r.size(data)):  # small-loop(the array's texts)
+        var t = r.text(r.at(data, k))
+        var b = t.as_bytes()
+        for j in range(len(b)):  # small-loop(one text's bytes)
+            out.append(b[j])
+        out.append(0)
+    return out^
+
+
+def _mc_array(mut c: MCase, r: CaseRecord, a: Int, to: String) raises -> MemberMatrix:
+    """mc_arrays: one input array as the view its place takes (x: rank 1 n x 1, rank 2 r x c, rank 3 n x t*f with t
+    steps; y: rank 1 n x 1, rank 2 r x c; weights: its count; the block: rank 1 (cols 0) or 2), its bytes kept by the
+    case to its end. A ref "$k.field" is that output's bytes as stored, its dtype and shape (an attribute's, whose
+    dtype the API does not answer: its float64 values). A raise starting "SKIP " is a form this API cannot take."""
+    var key = r.text(r.get(a, "key"))
+    var source = r.text(r.get(a, "ref"))
+    var dtype = -1
+    var shape = List[Int]()
+    var buf = List[UInt8]()
+    if source.byte_length() > 0:
+        var f = _mc_read_ref(c, source)
+        if f.is_text:
+            dtype = RESULT_DTYPE_TEXT
+            shape = List[Int](length=1, fill=len(f.texts))
+            buf = f.raw.copy()
+        elif f.dtype < 0:
+            dtype = MEMBER_F64
+            shape = f.shape.copy()
+            buf = List[UInt8](length=max(len(f.values) * 8, 1), fill=0)
+            var p = buf.unsafe_ptr()
+            for k in range(len(f.values)):  # small-loop(the attribute's values)
+                p.bitcast[Float64]()[k] = f.values[k]
+        else:
+            dtype = f.dtype
+            shape = f.shape.copy()
+            buf = f.raw.copy()
+    else:
+        var word = r.text(r.get(a, "dtype"))
+        dtype = _mc_dtype_code(word)
+        if dtype < 0:
+            raise Error("array " + key + ": a dtype this runner does not know (" + word + ")")
+        var sh = r.get(a, "shape")
+        for k in range(r.size(sh)):  # small-loop(the array's extents)
+            shape.append(_mc_int(r, r.at(sh, k)))
+        if dtype == RESULT_DTYPE_TEXT:
+            buf = _mc_texts_bytes(r, r.get(a, "data"))
+        else:
+            buf = _mc_bytes(r, r.get(a, "data"), dtype)
+    var rank = len(shape)
+    var count = 1
+    for k in range(rank):  # small-loop(the array's extents)
+        count *= shape[k]
+    var rows = shape[0] if rank > 0 else 1
+    var cols = 1
+    var steps = 0
+    if to == "block":
+        if rank > 2:
+            raise Error("SKIP array " + key + " of rank " + String(rank) + ": the Mojo admit call takes block views "
+                + "of rank 1 or 2")
+        cols = shape[1] if rank == 2 else 0
+    elif to == "weights":
+        rows = count
+    elif dtype != RESULT_DTYPE_TEXT and rank >= 2:
+        cols = shape[1]
+        if rank == 3 and to == "x":
+            cols = shape[1] * shape[2]
+            steps = shape[1]
+    var view = MemberMatrix(Int(buf.unsafe_ptr()) if len(buf) > 0 else 0, rows, cols, dtype)
+    if steps > 1:
+        view.steps = steps
+    c.keep.append(buf^)  # (the heap buffer the view points at does not move with the List value)
+    return view
+
+
+def _mc_error(mut c: MCase, text: String) -> MOutcome:
+    """A raise of the call: the Mojo API's own argument refusal is the runner's problem (MC_BROKEN, printed), any other
+    is the core's refusal."""
+    if text.startswith(_MOJO_API_WORDS):
+        _mc_fail(c, "the Mojo API could not make the call (not the core's refusal): " + text)
+        return MOutcome(MC_BROKEN)
+    var o = MOutcome(MC_REFUSED)
+    o.text = text.copy()
+    return o^
+
+
+def _mc_broken_or_skip(mut c: MCase, text: String) -> MOutcome:
+    """A runner-side problem: a "SKIP " form this API cannot take (the rest of the case is skipped), else a failure."""
+    if text.startswith("SKIP "):
+        _mc_skip(c, String(text[byte = 5 : text.byte_length()]) + " (the rest of the case is skipped)")
+        c.stop = True
+    else:
+        _mc_fail(c, text)
+    return MOutcome(MC_BROKEN)
+
+
+def _mc_method(mut c: MCase, r: CaseRecord, call: Int, k: Int, name: String) raises -> MOutcome:
+    """mc_method: the method's op, fit output and query from the core schema (the C's mojolearn_estimator_method; an
+    unknown method refused in that entry's AttributeError words), X / y / sample_weight to the call's views, the
+    method's declared arrays to its block."""
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    var x = MemberMatrix()
+    var y = MemberMatrix()
+    var w = MemberMatrix()
+    var blocks = List[MemberMatrix]()
+    var block_keys = List[String]()
+    try:
+        _mc_values(c, r, r.get(call, "values"), keys, values)
+        var arrays = r.get(call, "arrays")
+        for j in range(r.size(arrays)):  # small-loop(the call's arrays)
+            var a = r.at(arrays, j)
+            var to = r.text(r.get(a, "to"))
+            var view = _mc_array(c, r, a, to)
+            if to == "x":
+                x = view
+            elif to == "y":
+                y = view
+            elif to == "weights":
+                w = view
+            else:
+                blocks.append(view)
+                block_keys.append(r.text(r.get(a, "key")))
+    except err:
+        return _mc_broken_or_skip(c, String(err))
+    var classes = _mc_int(r, r.get(call, "classes"))
+    var cls = c.states[k].estimator()
+    var index = schema_find(cls)
+    if index < 0:
+        _mc_fail(c, "no estimator " + cls + " in the core schema")
+        return MOutcome(MC_BROKEN)
+    var op = -1
+    var fit_output = 0
+    var query = -1
+    var out_name = String("")
+    var class_name = String("")
+    ref e = schema_estimator_ref(index)[]  # (read in place, as mojo_api/member.mojo reads it)
+    class_name = e.name.copy()
+    var which = schema_method_find(e, name)
+    if which >= 0:
+        op = e.methods[which].op
+        fit_output = e.methods[which].fit_output
+        query = e.methods[which].query
+        if len(e.methods[which].out_names) > 0:
+            out_name = e.methods[which].out_names[0].copy()
+    if op < 0:
+        # (the C entry's refusal of an unknown method, capi mojolearn_estimator_method: Python's AttributeError words)
+        var refused = MOutcome(MC_REFUSED)
+        refused.text = "AttributeError: '" + class_name + "' object has no attribute '" + name + "'"
+        return refused^
+    if len(blocks) > 0 and (x.given() or y.given() or w.given()):
+        return _mc_broken_or_skip(c, "SKIP " + name + ": X / y / sample_weight beside an array block: the Mojo admit "
+            + "call takes no X")
+    var o = MOutcome(MC_OK)
+    o.has_out = True
+    o.answer.method = True
+    try:
+        if len(blocks) > 0:
+            var words = List[Int64]()
+            _mc_take(o.answer, c.states[k].call_admit_named(op, query, keys, values, blocks, block_keys, List[Bool](),
+                                                         words))
+        elif op == MEMBER_OP_PARTIAL_FIT:
+            c.states[k].partial_fit(x, y, w, classes, keys, values)
+        elif op == MEMBER_OP_FIT and fit_output == 0:
+            c.states[k].fit(x, y, w, classes, keys, values)
+        elif op == MEMBER_OP_FIT:
+            var as_result = True
+            try:
+                _mc_take(o.answer, c.states[k].fit_result(x, y, w, fit_output, keys, values))
+            except err:
+                if not String(err).startswith(_MOJO_API_WORDS):
+                    raise err^
+                as_result = False
+            if not as_result:
+                # a fit output the core writes into a dst (fit_transform of a fixed width): THE TWO-CALL PROTOCOL, the
+                # dst sized by the core for this input, then the fit writes it
+                var targets = 0
+                if y.given():
+                    targets = y.cols if y.cols > 0 else 1
+                var sized = c.states[k].fit_outputs(fit_output, x.rows, x.cols, targets)
+                var buf = List[UInt8](length=max(sized[0] * max(sized[1], 1) * member_dtype_bytes(sized[2]), 1),
+                                      fill=0)
+                var dst = MemberMatrix(Int(buf.unsafe_ptr()), sized[0], sized[1], sized[2])
+                c.states[k].fit_output(x, y, w, classes, fit_output, dst)
+                var f = MField(out_name.copy())
+                f.dtype = sized[2]
+                f.shape.append(sized[0])
+                if sized[1] > 0:
+                    f.shape.append(sized[1])
+                var n = sized[0] * max(sized[1], 1) * member_dtype_bytes(sized[2])
+                for b in range(n):  # small-loop(the output's bytes, once)
+                    f.raw.append(buf[b])
+                for i in range(sized[0] * max(sized[1], 1)):  # small-loop(the output's elements, once)
+                    f.values.append(_mc_element(buf, sized[2], i))
+                o.answer.fields.append(f^)
+        else:
+            _mc_take(o.answer, c.states[k].call_result(op, query, x, y, w, keys, values))
+    except err:
+        return _mc_error(c, String(err))
+    _ = len(c.keep)  # (the input buffers the views point at: kept to the case's end)
+    return o^
+
+
+def _mc_refusal_here(mut c: MCase, r: CaseRecord, node: Int) -> Int:
+    """mc_refusal_here: the first refusal whose column matches this library's, -1 none."""
+    for k in range(r.size(node)):  # small-loop(the refusals: one per column)
+        var e = r.at(node, k)
+        if _mc_column_here(c, r.text(r.get(e, "column"))):
+            return e
+    return -1
+
+
+def _mc_check_refusal(mut c: MCase, r: CaseRecord, o: MOutcome, e: Int):
+    """mc_check_refusal: refused, and the core's words match (text exact / prefix / contains / not_contains / any)."""
+    var how = r.text(r.get(e, "match"))
+    var want = r.text(r.get(e, "text"))
+    if o.status != MC_REFUSED:
+        _mc_fail(c, "was not refused (expected " + how + " \"" + want + "\")")
+        return
+    var good = False
+    if how == "text":
+        good = o.text == want
+    elif how == "prefix":
+        good = o.text.startswith(want)
+    elif how == "contains":
+        good = o.text.find(want) >= 0
+    elif how == "not_contains":
+        good = o.text.byte_length() > 0 and o.text.find(want) < 0
+    elif how == "any":
+        good = o.text.byte_length() > 0
+    if not good:
+        _mc_fail(c, "refused with\n  got:  " + o.text + "\n  want (" + how + "): " + want)
+
+
+def _mc_expect(mut c: MCase, r: CaseRecord, o: MOut, x: Int) raises:
+    """mc_expect: one expectation of a call's answer."""
+    if not _mc_column_here(c, r.text(r.get(x, "column"))):
+        return
+    var of_name = r.text(r.get(x, "of"))
+    var what = of_name.copy() if of_name.byte_length() > 0 else String("its output")
+    var tol = r.number(r.get(x, "tolerance"))
+    var rtol = r.number(r.get(x, "rtol"))
+    var absolute = r.flag(r.get(x, "abs"), False)
+    var f = MField(String(""))
+    try:
+        f = _mc_out_read(o, of_name)
+    except err:
+        _mc_fail(c, what + ": " + String(err))
+        return
+    var node = r.get(x, "dtype")
+    if r.tag(node) == ord("s"):
+        var want = r.text(node)
+        if f.dtype == -1:
+            _mc_skip(c, what + ": dtype " + want + ": the Mojo API reads an attribute by name as its values, not its "
+                + "stored dtype")
+        elif f.dtype != _mc_dtype_code(want):
+            _mc_fail(c, what + ": dtype " + String(f.dtype) + ", expected " + want)
+    node = r.get(x, "shape")
+    if r.tag(node) == ord("a"):
+        var same = len(f.shape) == r.size(node)
+        for k in range(min(len(f.shape), r.size(node))):  # small-loop(the extents)
+            if f.shape[k] != _mc_int(r, r.at(node, k)):
+                same = False
+        if not same:
+            var got = String("[")
+            for k in range(len(f.shape)):  # small-loop(the extents)
+                got += (String(", ") if k > 0 else String("")) + String(f.shape[k])
+            _mc_fail(c, what + ": shape " + got + "] differs from the expected shape")
+    node = r.get(x, "text")
+    if r.tag(node) == ord("s"):
+        var want = r.text(node)
+        if len(f.texts) == 0 or f.texts[0] != want:
+            var got = f.texts[0].copy() if len(f.texts) > 0 else String("(no text)")
+            _mc_fail(c, what + ": text\n  got:  " + got + "\n  want: " + want)
+    for neg in range(2):  # contains, then not_contains
+        var key = String("contains")
+        if neg == 1:
+            key = String("not_contains")
+        node = r.get(x, key)
+        if r.tag(node) != ord("a"):
+            continue
+        var joined = String("")
+        for k in range(len(f.texts)):  # small-loop(the output's texts)
+            if k > 0:
+                joined += "\n"
+            joined += f.texts[k]
+        for k in range(r.size(node)):  # small-loop(the phrases)
+            var phrase = r.text(r.at(node, k))
+            var has = len(f.texts) > 0 and joined.find(phrase) >= 0
+            if has == (neg == 1):
+                var verb = String("holds") if neg == 1 else String("lacks")
+                _mc_fail(c, what + ": the text " + verb + " \"" + phrase + "\"")
+    node = r.get(x, "values")
+    if r.tag(node) == ord("a"):
+        var n = r.size(node)
+        if len(f.values) != n:
+            _mc_fail(c, what + ": " + String(len(f.values)) + " elements, expected " + String(n))
+        for i in range(min(n, len(f.values))):  # small-loop(the expected values)
+            var want = r.number(r.at(node, i))
+            if not _mc_close(f.values[i], want, tol, rtol, absolute):
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(f.values[i]) + ", expected " + String(want)
+                    + " (tolerance " + String(tol) + ", rtol " + String(rtol)
+                    + (String(", sign-free") if absolute else String("")) + ")")
+    for differ in range(2):  # same_as, then differs_from
+        var key = String("same_as")
+        if differ == 1:
+            key = String("differs_from")
+        node = r.get(x, key)
+        if r.tag(node) != ord("s"):
+            continue
+        var path = r.text(node)
+        var g = MField(String(""))
+        try:
+            g = _mc_read_ref(c, path)
+        except err:
+            _mc_fail(c, String(err))
+            continue
+        var same = len(g.values) == len(f.values) and g.is_text == f.is_text
+        if same and f.is_text:
+            same = len(g.texts) == len(f.texts)
+            for k in range(min(len(g.texts), len(f.texts))):  # small-loop(the texts)
+                if g.texts[k] != f.texts[k]:
+                    same = False
+        elif same:
+            var t = Float64(0.0) if differ == 1 else tol
+            var rt = Float64(0.0) if differ == 1 else rtol
+            for k in range(len(f.values)):  # small-loop(the elements)
+                if same and not _mc_close(f.values[k], g.values[k], t, rt, absolute):
+                    same = False
+        if same == (differ == 1):
+            var verb = String("is the same as") if differ == 1 else String("differs from")
+            _mc_fail(c, what + " " + verb + " " + path)
+    if r.tag(r.get(x, "finite")) == ord("t"):
+        for i in range(len(f.values)):  # small-loop(the elements)
+            var v = f.values[i]
+            if v != v or v == inf[DType.float64]() or v == -inf[DType.float64]():
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(v) + " is not finite")
+                break
+    node = r.get(x, "range")
+    if r.tag(node) == ord("a"):
+        var lo = r.number(r.at(node, 0))
+        var hi = r.number(r.at(node, 1))
+        for i in range(len(f.values)):  # small-loop(the elements)
+            if not (f.values[i] >= lo and f.values[i] <= hi):
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(f.values[i]) + " is outside [" + String(lo) + ", "
+                    + String(hi) + "]")
+                break
+    node = r.get(x, "rows_sum")
+    if node >= 0 and r.tag(node) != ord("n"):
+        var want = r.number(node)
+        var rows = f.shape[0] if len(f.shape) == 2 else 1
+        var cols = len(f.values) // rows if rows > 0 and len(f.values) > 0 else 0
+        for i in range(rows):  # small-loop(the rows)
+            var total = Float64(0.0)
+            for j in range(cols):  # small-loop(one row's elements)
+                total += f.values[i * cols + j]
+            if not (abs(total - want) <= tol + rtol * abs(want)):
+                _mc_fail(c, what + " row " + String(i) + " sums to " + String(total) + ", expected " + String(want)
+                    + " (tolerance " + String(tol) + ", rtol " + String(rtol) + ")")
+    node = r.get(x, "monotone")
+    if r.tag(node) == ord("s"):
+        var up = r.text(node) == "up"
+        for i in range(1, len(f.values)):  # small-loop(the elements)
+            var bad = f.values[i] < f.values[i - 1] if up else f.values[i] > f.values[i - 1]
+            if bad:
+                _mc_fail(c, what + " is not monotone " + r.text(node) + " at " + String(i))
+                break
+    node = r.get(x, "in_set")
+    if r.tag(node) == ord("a"):
+        for i in range(len(f.values)):  # small-loop(the elements)
+            var found = False
+            for k in range(r.size(node)):  # small-loop(the set)
+                if not found and _mc_close(f.values[i], r.number(r.at(node, k)), tol, rtol, absolute):
+                    found = True
+            if not found:
+                _mc_fail(c, what + "[" + String(i) + "] = " + String(f.values[i]) + " is in none of the expected values")
+                break
+
+
+def _mc_call(mut c: MCase, r: CaseRecord, call: Int) raises:
+    """mc_call: one call of the case; its answer kept under `as` (a state it made: the case's, refused or not)."""
+    var op = r.text(r.get(call, "op"))
+    var name = r.text(r.get(call, "name"))
+    var on_name = r.text(r.get(call, "on"))
+    var as_name = r.text(r.get(call, "as"))
+    c.op = op.copy()
+    var k = _mc_state(c, on_name)
+    if op != "make" and op != "load" and k < 0:
+        _mc_fail(c, "on " + on_name + ": no such state (refused, or never made)")
+        return
+    var o = MOutcome(MC_OK)
+    if op == "method":
+        o = _mc_method(c, r, call, k, name)
+    elif op == "attribute":
+        try:
+            var raw = c.states[k].attribute(name)
+            var f = MField(name.copy())
+            f.raw = raw.copy()
+            try:
+                f.values = c.states[k].attribute_as_f64(name)
+            except:
+                pass  # (values only for a numeric attribute; a check on them reports the count)
+            try:
+                var s = c.states[k].attribute_shape(name)
+                for j in range(1, len(s)):  # small-loop(the extents)
+                    f.shape.append(s[j])
+            except:
+                pass
+            try:
+                var t = String(from_utf8=raw)
+                var parts = t.split(chr(0))
+                for j in range(len(parts)):  # small-loop(the texts)
+                    if j == len(parts) - 1 and String(parts[j]).byte_length() == 0:
+                        break
+                    f.texts.append(String(parts[j]))
+            except:
+                pass  # (bytes that are not UTF-8: no text)
+            o.has_out = True
+            o.answer.fields.append(f^)
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "digest":
+        try:
+            var d = c.states[k].digest()
+            o.has_out = True
+            o.answer.fields.append(_mc_text_field(String("digest"), d))
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "save":
+        try:
+            var bytes = c.states[k].save()
+            var tag = Member.format(bytes)
+            o.has_out = True
+            o.answer.fields.append(_mc_text_field(String("format"), tag))
+            o.answer.fields.append(_mc_scalar(String("length"), Float64(len(bytes))))
+            o.answer.bytes = bytes^
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "load":
+        var s = _mc_slot(c, on_name)
+        if s < 0 or c.kinds[s] != 2 or len(c.outs[c.slot_at[s]].bytes) == 0:
+            _mc_fail(c, "load " + on_name + ": no saved bytes (the save refused, or never made)")
+            return
+        try:
+            var made = Member.load(c.outs[c.slot_at[s]].bytes)
+            c.states.append(made^)
+            o.state = len(c.states) - 1
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "make":
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        try:
+            _mc_construct(c, r, r.get(call, "construct"), keys, values)
+        except err:
+            _mc_fail(c, String(err))
+            return
+        try:
+            var made = Member(name, keys^, values^)
+            c.states.append(made^)
+            o.state = len(c.states) - 1
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "clone":
+        try:
+            var made = c.states[k].clone()
+            c.states.append(made^)
+            o.state = len(c.states) - 1
+        except err:
+            o = _mc_error(c, String(err))
+    elif op == "set_params":
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        try:
+            _mc_values(c, r, r.get(call, "values"), keys, values)
+        except err:
+            _mc_fail(c, String(err))
+            return
+        try:
+            c.states[k].set_params(keys, values)
+        except err:
+            o = _mc_error(c, String(err))
+    else:
+        _mc_fail(c, "an op this runner does not know: " + op)
+        return
+    if o.status == MC_BROKEN:
+        return
+    var refusal = _mc_refusal_here(c, r, r.get(call, "refusal"))
+    if refusal >= 0:
+        _mc_check_refusal(c, r, o, refusal)
+    elif o.status == MC_REFUSED:
+        _mc_fail(c, (name.copy() if name.byte_length() > 0 else op.copy()) + " refused: " + o.text)
+    else:
+        var expects = r.get(call, "expect")
+        for j in range(r.size(expects)):  # small-loop(the call's expectations)
+            _mc_expect(c, r, o.answer, r.at(expects, j))
+    if o.status == MC_OK:
+        if o.state >= 0:
+            _mc_name(c, as_name, 1, o.state)
+        elif o.has_out and refusal < 0 and as_name.byte_length() > 0:
+            c.outs.append(o.answer.copy())
+            _mc_name(c, as_name, 2, len(c.outs) - 1)
+
+
+def _mc_make_self(mut c: MCase, r: CaseRecord) raises -> Bool:
+    """The case's $self (mc_run_case's make): True when its calls run."""
+    var est = r.get(0, "estimator")
+    if r.tag(est) != ord("s"):
+        return True
+    var cls = r.text(est)
+    var keys = List[String]()
+    var values = List[SchemaValue]()
+    try:
+        _mc_construct(c, r, r.get(0, "construct"), keys, values)
+    except err:
+        _mc_fail(c, String(err))
+        return False
+    var o = MOutcome(MC_OK)
+    try:
+        var made = Member(cls, keys^, values^)
+        c.states.append(made^)
+        o.state = len(c.states) - 1
+    except err:
+        o = _mc_error(c, String(err))
+    if o.status == MC_BROKEN:
+        return False
+    var refusal = _mc_refusal_here(c, r, r.get(0, "refusal"))
+    if refusal >= 0:
+        _mc_check_refusal(c, r, o, refusal)
+        return False
+    if o.status == MC_REFUSED:
+        _mc_fail(c, cls + " refused: " + o.text)
+        return False
+    _mc_name(c, String("$self"), 1, o.state)
+    return True
+
+
+def replay_member(r: CaseRecord) raises -> Int:
+    """One member record (kind M), mc_run_case: 1 replayed and passed, -1 failed (FAIL lines printed), 0 skipped
+    (another column, or a word this API cannot run: SKIP lines printed)."""
+    var c = MCase(r.text(r.get(0, "lane")), r.text(r.get(0, "name")), _mc_case_dir())
+    var column = r.text(r.get(0, "column"))
+    var here = _mc_column(column)
+    if here < 0:
+        _mc_fail(c, "a column word this runner does not know: " + column)
+        return -1
+    if here == 0:
+        print("SKIP member case " + c.lane + "." + c.name + ": another column")
+        return 0
+    try:
+        var files = r.get(0, "files")
+        for k in range(r.size(files)):  # small-loop(the case's files)
+            var entry = r.at(files, k)
+            with open(c.dir + "/" + r.text(r.get(entry, "name")), "w") as fh:
+                fh.write(r.text(r.get(entry, "text")))
+    except err:
+        _mc_fail(c, "the case's files could not be written: " + String(err))
+    if c.fails == 0:
+        try:
+            if _mc_make_self(c, r):
+                var calls = r.get(0, "calls")
+                for k in range(r.size(calls)):  # driver-loop: over the case's calls (one walk of its states)
+                    if c.stop:
+                        break
+                    c.call = k
+                    _mc_call(c, r, r.at(calls, k))
+        except err:
+            _mc_fail(c, "the runner stopped: " + String(err))
+    _ = len(c.keep)  # (every input buffer alive to the case's end; the states are freed with `c`)
+    if c.fails > 0:
+        return -1
+    if c.skips > 0:
+        return 0
+    return 1
+
+
 # ---- the run
 
 
@@ -686,6 +1782,8 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
     var tally = List[Int]()  # (thin-g3 audit: not `read`, a reserved word: AGENTS.md part 6)
     var replayed_x = 0
     var replayed_s = 0
+    var replayed_m = 0
+    var failed_m = 0
     var skipped = 0
     for i in range(len(f.records)):  # driver-loop: over the file's records
         ref rec = f.records[i]
@@ -704,10 +1802,23 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
             var done = replay_split(rec)
             replayed_s += done
             skipped += 1 - done
+        elif rec.kind == ord("M"):
+            var outcome = replay_member(rec)
+            if outcome > 0:
+                replayed_m += 1
+            elif outcome < 0:
+                failed_m += 1
+            else:
+                skipped += 1
         elif rec.kind == ord("E") or rec.kind == ord("V"):
             skipped += 1
+        elif rec.kind != ord("F"):
+            # (lane mrun-g3) a record kind this runner does not know: an error naming it, never skipped silently
+            raise Error("conformance cases: a record of kind " + chr(rec.kind) + " this runner does not know (the case "
+                + "file is newer than the runner)")
     print("cases X " + String(replayed_x))
     print("cases S " + String(replayed_s))
+    print("cases M " + String(replayed_m) + " (failed " + String(failed_m) + ")")
     print("skipped " + String(skipped) + " (E: " + String(SKIP_E) + "; V: " + String(SKIP_V) + ")")
     for c in range(len(f.count_kinds)):  # small-loop(the header's counts)
         var got = 0
@@ -717,4 +1828,6 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
         if got != f.count_values[c]:
             raise Error("conformance cases: read " + String(got) + " records of kind " + chr(f.count_kinds[c])
                 + ", the header counts " + String(f.count_values[c]))
-    return replayed_x + replayed_s
+    if failed_m > 0:
+        raise Error("conformance cases: " + String(failed_m) + " member case(s) failed (the FAIL lines above)")
+    return replayed_x + replayed_s + replayed_m
