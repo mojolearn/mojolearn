@@ -595,6 +595,21 @@ def member_result_text_value(field: ResultArray) raises -> ResultArray:
     return ResultArray(field.name.copy(), SCHEMA_DTYPE_TEXT, 0, 1, 0, text^)
 
 
+def member_result_text_join(field: ResultArray) raises -> ResultArray:
+    """A TEXT field of several values (NUL-ended, back to back) as ONE TEXT value (rank 0): the values joined with no
+    separator (lane thin3-core, thin3-g3 NEEDS 2: a "utf8" / "json" output the member writes in pieces; was Lean's
+    `ml_text_form` join). The NULs between values are dropped; one NUL ends the joined text. Once per such output."""
+    var n = len(field.data)
+    var src = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(field.data.unsafe_ptr()))
+    var text = List[UInt8](capacity=n + 1)
+    for i in range(n):  # native data loop (the text's bytes, once per output)
+        if src[i] != 0:
+            text.append(src[i])
+    text.append(UInt8(0))
+    _ = len(field.data)  # read through `src` above
+    return ResultArray(field.name.copy(), SCHEMA_DTYPE_TEXT, 0, 1, 0, text^)
+
+
 def member_result_state_rows(handles: ResultArray, families: ResultArray) raises -> ResultArray:
     """Rows 16-17 (a function output of state handles with its "state_family" output: cross_validate's estimator under
     return_estimator): the handles answered as int64 rows (family, handle), n x 2, named as the handles' output, the

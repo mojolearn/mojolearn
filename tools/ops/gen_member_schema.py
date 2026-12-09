@@ -5358,8 +5358,11 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.fold_pairs = True" % k)
     # lane thin2-core (row 32): the U8 outputs the core answers in their "text" form (SchemaMethod.out_text_string /
     # out_text_bool: one TEXT value for "utf8" / "json", BOOL for "bool"; "uint8" and a TEXT output as stored)
+    # (lane thin3-core, thin3-g3 NEEDS 2: a TEXT output marked "utf8" / "json" too: its several values joined by the core
+    # into ONE TEXT value, was Lean's ml_text_form join)
     texted = [(j, o.get("text")) for j, o in enumerate(m.get("outputs") or [])
-              if isinstance(o, dict) and o.get("dtype") == "U8" and o.get("text") in ("utf8", "json", "bool")]
+              if isinstance(o, dict) and ((o.get("dtype") == "U8" and o.get("text") in ("utf8", "json", "bool"))
+                                          or (o.get("dtype") == "TEXT" and o.get("text") in ("utf8", "json")))]
     string_bits = sum(1 << j for j, t in texted if t in ("utf8", "json"))
     bool_bits = sum(1 << j for j, t in texted if t == "bool")
     if string_bits:
