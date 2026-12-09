@@ -43,7 +43,7 @@ from core.member_host_door import member_host_grid
 from core.seam_meta import seam_meta_admit_result
 from core.member_container_result import member_container_result
 from core.member_host_params import member_host_estimator_value
-from core.archive_member_entry import archive_model_save, archive_model_load
+from core.member_meta_archive import meta_model_file_bytes, meta_model_load, meta_model_load_as
 from core.device_route import DEVICE_INSTALL
 from core.member_used import member_used
 from core.member_host_params import member_host_set_params, member_host_param_value
@@ -653,19 +653,58 @@ def pb_call_sparse(handle: Int, method: String, mut x: Sparse) raises -> List[Re
     return kept^
 
 
+def pb_call_y_codes(handle: Int, method: String, codes: List[Int32]) raises -> List[ResultArray]:
+    """`method` on an int32 y alone (LabelEncoder.inverse_transform's codes: the schema's y:I32codes)."""
+    var ym = MemberMatrix(Int(codes.unsafe_ptr()), len(codes), 1, MEMBER_I32)
+    var got = _call(handle, method, List[Float32](), 0, 0, ym, Kw())
+    _ = len(codes)
+    return got^
+
+
+def pb_partial_fit_labels(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], kw: Kw) raises:
+    """partial_fit on NUMERIC labels as given (MEMBER_CLASSES_LABELS); `kw` the method's keywords (classes=)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), len(y), 1, MEMBER_F32)
+    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_PARTIAL_FIT, kw)
+    _ = len(y)
+
+
+def pb_fit_labels_kw(handle: Int, x: List[Float32], rows: Int, cols: Int, y: List[Float32], kw: Kw) raises:
+    """A fit on NUMERIC labels as given with the fit's keywords; X may be absent (rows 0: a y-only fit)."""
+    var ym = MemberMatrix(Int(y.unsafe_ptr()), len(y), 1, MEMBER_F32)
+    _fit_call(handle, x, rows, cols, ym, MEMBER_CLASSES_LABELS, MemberMatrix(), MEMBER_OP_FIT, kw)
+    _ = len(y)
+
+
 def pb_save(handle: Int) raises -> List[UInt8]:
     """The model file's bytes of a fitted state made by name (core/archive_member_entry.mojo `archive_model_save`, the
     C API's mojolearn_model_save)."""
     var entry = member_state_find(handle)
-    return archive_model_save(entry[].plan, entry[].record, entry[].state)
+    return meta_model_file_bytes(entry[].plan, entry[].record, entry[].state)
 
 
 def pb_load(bytes: List[UInt8]) raises -> Int:
-    """A fitted state from a model file's bytes on the library's column (`archive_model_load` with the install's
-    device, then minted: the C API's mojolearn_model_load). Freed by `pb_free`."""
-    var made = archive_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL)
+    """A fitted state from a model file's bytes on the library's column (core/member_meta_archive.mojo
+    `meta_model_load` with the install's device, then minted: the C API's mojolearn_model_load, META states
+    included). Freed by `pb_free`."""
+    var made = meta_model_load(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL)
     _ = len(bytes)  # read by the load above (AGENTS.md part 6)
     return member_state_mint_made(made^)
+
+
+def pb_load_as_refusal(bytes: List[UInt8], expected: String) raises -> String:
+    """mojolearn_model_load_as (`meta_model_load_as`): a model file of another class than `expected` refused; the
+    words, "" when it loaded (the state then freed)."""
+    var handle = 0
+    try:
+        var made = meta_model_load_as(Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0, len(bytes), DEVICE_INSTALL,
+                                      expected)
+        handle = member_state_mint_made(made^)
+    except error:
+        _ = len(bytes)
+        return String(error)
+    _ = len(bytes)
+    pb_free(handle)
+    return String("")
 
 
 def pb_load_refusal(bytes: List[UInt8]) raises -> String:
