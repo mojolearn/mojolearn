@@ -12,7 +12,7 @@ from core.cast_in import CastIn
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
-from autograd.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
+from core.scvi_types import ScviConfig, ScviFitOptions, ScviInferOptions, ScviFitResult, ScviCounts
 from autograd.scvi_model import scvi_fit, scvi_infer
 
 

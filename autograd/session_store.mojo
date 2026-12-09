@@ -6,9 +6,9 @@ imports them back), so a layer that reads a session tensor (autograd/session_ten
 NnGenerator, once per call) resolves the handle without compiling the session member. A LEAF: no tape, no executor."""
 from std.sys.info import size_of
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from autograd.batch_source import BatchSourceSpec
+from core.batch_source_spec import BatchSourceSpec  # lane untangle-nn: the spec's words only, not the reader
 from autograd.program_array_position import ProgramArrayPosition
-from autograd.owned_program_member import ProgramExport  # rt4r2-rest: SessionSlot.exported (merged with the split)
+from autograd.program_export_words import ProgramExport  # rt4r2-rest: SessionSlot.exported (untangle-nn: the words only)
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216

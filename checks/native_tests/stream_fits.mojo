@@ -50,16 +50,18 @@ from sequence.exec_trait import Exec
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.ops import FP, OPT_ADAM, CELL_GRU
-from sequence.recurrent import Net, OptConfig, RnnOptions, TASK_MSE, TASK_CE, rnn_fit_stream
+from sequence.recurrent import Net, OptConfig, RnnOptions, TASK_MSE, TASK_CE
+from sequence.rnn_fit import rnn_fit_stream  # lane untangle-nn: the fit loops moved unchanged
 from autograd.rules_recurrent import AutogradRnnStep
 from autograd.model import FIT_STATE_WORDS, FS_SOURCE, IP64, LAYER_FLATTEN, LOSS_MSE, TARGET_DENSE, parse_model
 from autograd.model_blocks import LAYER_RECURRENT
 from autograd.model_execution import model_fit_source_native, model_float_words
 from autograd.batch_source import (
-    BatchSource, BatchSourceSpec, BS_FIELD_STEPS, BS_FIELD_TARGETS, SOURCE_PART_WORDS, batch_source_open,
+    BatchSource, BS_FIELD_STEPS, BS_FIELD_TARGETS, SOURCE_PART_WORDS, batch_source_open,
     batch_source_seal, batch_source_fit_words, source_part_load, batch_source_class_counts, BatchSourcePtr,
     RNN_STREAM_MONITOR_WORDS, RNN_STREAM_POSITION_WORDS,
 )
+from core.batch_source_spec import BatchSourceSpec
 from training.byte_checkpoint_native_run import byte_file_write, ByteCheckpointWriteFailure
 from core.cast_in import CastIn
 from checks.native_tests.training_sequential_common import SeqModel, L_DROPOUT

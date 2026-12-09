@@ -115,10 +115,11 @@ from autograd.ops_block_frontend import (
 )
 from autograd.block_step_ops import OPS_ATTN_STEP
 from autograd.batch_source import (
-    BatchSource, BatchSourceSpec, BATCH_SOURCE_FORMAT, BS_FIELD_TARGETS, batch_source_open, batch_source_field,
+    BatchSource, BATCH_SOURCE_FORMAT, BS_FIELD_TARGETS, batch_source_open, batch_source_field,
     batch_source_field_name, batch_source_seal, ProgramTrainingSource, program_training_source_refuse,
     batch_source_part_of,
 )
+from core.batch_source_spec import BatchSourceSpec  # the defining module (lane untangle-nn moved it out of batch_source)
 from sequence.ops import CELL_LSTM, CELL_GRU, CELL_RNN_TANH
 from autograd.autograd_ops_frontend_run import (
     _append, _SOP_CLOSE, _SOP_RESET, _SOP_FREE, _SOP_GRADIENT_REPORT, _SOP_EXECUTION_PROFILE_BEGIN,
@@ -139,10 +140,11 @@ from autograd.owned_program_member import (
 )
 # rt4r2-rest (2026-12-08): the program states' by-name export blocks (graph words, parameters, optimizer state)
 from autograd.owned_program_member import (
-    ProgramExport, program_export_serves, program_graph_block, program_graph_view, program_tensor_shape,
+    program_export_serves, program_graph_block, program_graph_view, program_tensor_shape,
     program_tensor_view, owned_export, PROGRAM_BLOCK_TENSORS,
 )
 from core.member_abi import MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS
+from autograd.program_export_words import ProgramExport  # the defining module (lane untangle-nn)
 # lane nn2b2: the parameter-group operations (param_group_optimizer, optimizer_state_dict, load_optimizer_state_dict)
 from autograd.nn_pg import pg_admit_key
 from sequence.ops import OPT_SGD, OPT_LION, OPT_RMSPROP, OPT_ADAGRAD
