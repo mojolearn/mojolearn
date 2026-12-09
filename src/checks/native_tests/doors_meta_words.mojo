@@ -18,6 +18,9 @@ checked on the core function every public call reaches, in a process with no ada
     test_kfold_sides          RidgeCV's integer cv split path (P4; x_linear/xlinear_member.mojo `_kfold_sides`): 7
                               rows, 3 folds -> test blocks [0,1,2], [3,4], [5,6], train the rest in order.
                               Fail-proof: give every fold n // k rows.
+    test_lpo_unrank           LeavePOut.split_window's order (H; model_selection/split_member.mojo `_lpo_unrank`,
+                              `_lpo_next`): n 4, p 2 in itertools.combinations' order, by rank and by succession.
+                              Fail-proof: start `x` at 1 in `_lpo_unrank`.
     test_scorer_spec          make_scorer's resolution (P2, D9; model_selection/msel_scorer_spec.mojo): f1_score with
                               pos_label=0 is the binary F row with the given label; an unknown keyword, a bad k and
                               bad kappa weights are refusals per score (never raised); zero_division=0.5 is refused in
@@ -44,6 +47,7 @@ from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_FLOAT,
 )
 from x_linear.xlinear_member import _kfold_sides
+from model_selection.split_member import _lpo_unrank, _lpo_next  # audit doors-meta H
 from model_selection.msel_scorer_spec import MselScorerSpec, msel_scorer_spec_resolve
 
 
@@ -131,6 +135,22 @@ def test_kfold_sides() raises:
     require(len(sides.test[1]) == 2 and sides.test[1][0] == 3, "fold 1 tests rows 3..4")
     require(len(sides.test[2]) == 2 and sides.test[2][1] == 6, "fold 2 tests rows 5..6")
     require(len(sides.train[1]) == 5 and sides.train[1][2] == 2 and sides.train[1][3] == 5, "fold 1 trains the rest")
+
+
+def test_lpo_unrank() raises:
+    # audit doors-meta H: LeavePOut's windowed splits in itertools.combinations' order (n 4, p 2: (0,1) (0,2) (0,3)
+    # (1,2) (1,3) (2,3)), each rank unranked on its own and the successor walk agreeing with it
+    var want: List[Int] = [0, 1, 0, 2, 0, 3, 1, 2, 1, 3, 2, 3]
+    var held = List[Int](length=2, fill=0)
+    var comb = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))
+    for r in range(6):
+        _lpo_unrank(4, 2, r, comb)
+        require(comb[0] == want[2 * r] and comb[1] == want[2 * r + 1], "rank " + String(r) + " unranked")
+    _lpo_unrank(4, 2, 0, comb)
+    for r in range(1, 6):
+        _lpo_next(4, 2, comb)
+        require(comb[0] == want[2 * r] and comb[1] == want[2 * r + 1], "rank " + String(r) + " by succession")
+    _ = len(held)
 
 
 def _spec(metric: String) -> MselScorerSpec:

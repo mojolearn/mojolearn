@@ -1111,26 +1111,153 @@ def _comb(n: Int, k: Int, name: String) raises -> Int:
     return c
 
 
-def _lpo_split_check(words: List[Float64], n: Int) raises:
+def _lpo_p(words: List[Float64], n: Int) raises -> Int:
     """LeavePOut.split's reading of a p Python stored as given (bindings/msel_split_door.mojo `msel_lpo_split`
-    :767-772: `n <= p` with p as stored, then int(p)), after X's row count, in its words; then the C form's own bound:
-    every split held at once (Python yields them lazily) must have its rows addressable in int64 words."""
+    :767-772: `n <= p` with p as stored, then int(p)), after X's row count, in its words; the p read. One body for
+    `split` and `split_window` (audit doors-meta H)."""
     var bad = Int(words[SPLIT_W_K_BAD])
     if bad == _BAD_TEXT:
         raise Error("TypeError: '<=' not supported between instances of 'int' and 'str'")
     if bad == _BAD_NONE:
         raise Error("TypeError: '<=' not supported between instances of 'int' and 'NoneType'")
-    var p = Int(words[SPLIT_W_K])
     if bad == _BAD_FLOAT and Float64(n) <= words[SPLIT_W_K]:
         raise Error("p=" + schema_float_repr(words[SPLIT_W_K]) + " must be strictly less than the number of samples="
                     + String(n))
+    return Int(words[SPLIT_W_K])
+
+
+def _lpo_split_check(words: List[Float64], n: Int) raises:
+    """`_lpo_p`, then the C form's own bound for `split`: every split held at once must have its rows addressable in
+    int64 words. Past it `split_window` serves the same splits a window at a time (every adapter's `split` iterates
+    those windows lazily, as Python yields them: audit doors-meta H)."""
+    var p = _lpo_p(words, n)
     if p < 1 or p >= n:
         return  # the plan's own refusals and its one split (msel_plan_leave_p_out)
     var count = _comb_exact(n, p)
     if count < 0 or count > _INT64_MAX // max(n, 1):
         raise Error("OverflowError: mojolearn core C API: LeavePOut(p=" + String(p) + ").split of " + String(n)
-                    + " rows makes more splits than the C form holds (their rows pass 2**63 - 1 int64 words); Python "
-                    + "yields them one at a time (a lazy C form is c_pending)")
+                    + " rows makes more splits than one answer holds (their rows pass 2**63 - 1 int64 words); "
+                    + "LeavePOut.split_window(X, start, count) answers them a window at a time")
+
+
+#: LeavePOut's windowed split (audit doors-meta H; core/schema/split.json `split_window`): its TRANSFORM query word.
+comptime SPLIT_QUERY_WINDOW = 1
+
+
+def _lpo_unrank(n: Int, p: Int, rank: Int, comb: _IntP):
+    """The `rank`-th p-subset of range(n) in lexicographic order (itertools.combinations' order) into `comb`
+    (ascending). A binomial past 2**63 - 1 (`_comb_exact` -1) is above every int64 rank. O(n) binomials of p factors
+    each; no allocation."""
+    var r = rank
+    var x = 0
+    for i in range(p):  # small-loop(the subset's p positions)
+        while True:  # small-loop(the candidates for position i: at most n)
+            var c = _comb_exact(n - x - 1, p - i - 1)
+            if c < 0 or r < c:
+                comb[i] = x
+                x += 1
+                break
+            r -= c
+            x += 1
+
+
+def _lpo_next(n: Int, p: Int, comb: _IntP):
+    """The next p-subset in lexicographic order (the caller stops before the last one)."""
+    var i = p - 1
+    while i >= 0 and comb[i] == n - p + i:  # small-loop(the subset's positions from the right)
+        i -= 1
+    if i < 0:
+        return
+    comb[i] = comb[i] + 1
+    for j in range(i + 1, p):  # small-loop(the positions after the one moved)
+        comb[j] = comb[j - 1] + 1
+
+
+def _lpo_window(slot: _SlotPtr, call: _CallPtr) raises:
+    """`LeavePOut.split_window(X, start, count)` (audit doors-meta H; D9's lazy LeavePOut splits): the splits
+    [start, start + count) of `split(X)` in its order (scikit-learn's LeavePOut._iter_test_indices: each test the
+    next combination of range(n) of p rows, itertools' lexicographic order; its train every other row ascending), as
+    the same four RESULT blocks; a window that passes the last split is cut there (none past it). Every adapter's
+    `split` of this class iterates these windows (core/schema/split.json "iterated"), so no call holds more than one
+    window's rows, as Python yields them one at a time. Each window split is unranked on its own (`_lpo_unrank`) at
+    the start of its task's block and advanced from there (`_lpo_next`): the splits run across the host's workers."""
+    if not call[].x.given():
+        raise Error(_X_MISSING)
+    var n = call[].x.rows
+    if call[].params == 0 or call[].param_count < 2:
+        raise Error("member ABI: LeavePOut.split_window reads start and count (two call words)")
+    var given = _F64P(unsafe_from_address=call[].params)
+    var start = Int(given[0])
+    var count = Int(given[1])
+    if start < 0:
+        raise Error("ValueError: start must be a nonnegative integer, got " + String(start))
+    if count < 1:
+        raise Error("ValueError: count must be a positive integer, got " + String(count))
+    slot[].notices = List[Float64]()
+    var p = _lpo_p(slot[].words, n)
+    if p < 1 or p >= n:
+        # the plan's own refusals and its one split (msel_plan_leave_p_out): the whole form, then its window
+        var sides = msel_spec_sides(slot[].spec, n, 0, 0, MselGroupCodes())
+        var kept_train = List[List[Int64]]()
+        var kept_test = List[List[Int64]]()
+        for s in range(start, min(sides.splits(), start + count)):  # small-loop(at most one split)
+            kept_train.append(sides.train[s].copy())
+            kept_test.append(sides.test[s].copy())
+        _flatten(kept_train, slot[].train, slot[].train_ends)
+        _flatten(kept_test, slot[].test, slot[].test_ends)
+        return
+    var total = _comb_exact(n, p)
+    if count > _INT64_MAX // max(n, 1):
+        raise Error("OverflowError: mojolearn core C API: LeavePOut.split_window(count=" + String(count) + ") of "
+                    + String(n) + " rows passes 2**63 - 1 int64 words; ask a smaller window")
+    var stop = start + count if start <= _INT64_MAX - count else _INT64_MAX
+    if total >= 0:
+        stop = min(stop, total)
+    var m = max(stop - start, 0)
+    var q = n - p
+    slot[].train = List[Int64](length=m * q, fill=Int64(0))
+    slot[].test = List[Int64](length=m * p, fill=Int64(0))
+    slot[].train_ends = List[Int64](length=m, fill=Int64(0))
+    slot[].test_ends = List[Int64](length=m, fill=Int64(0))
+    if m == 0:
+        return
+    var train_at = Int(slot[].train.unsafe_ptr())
+    var test_at = Int(slot[].test.unsafe_ptr())
+    var train_ends_at = Int(slot[].train_ends.unsafe_ptr())
+    var test_ends_at = Int(slot[].test_ends.unsafe_ptr())
+    var tasks = host_predict_task_count_work(m, m * n)
+    var chunk = host_predict_chunk(m, tasks)
+
+    def block(t: Int) {imm train_at, imm test_at, imm train_ends_at, imm test_ends_at, imm chunk, imm m, imm n,
+                       imm p, imm q, imm start}:
+        var lo = t * chunk
+        var hi = min(lo + chunk, m)
+        if lo >= hi:
+            return
+        var held = List[Int](length=max(p, 1), fill=0)
+        var comb = _IntP(unsafe_from_address=Int(held.unsafe_ptr()))
+        _lpo_unrank(n, p, start + lo, comb)
+        var tr = _I64P(unsafe_from_address=train_at)
+        var te = _I64P(unsafe_from_address=test_at)
+        var tr_end = _I64P(unsafe_from_address=train_ends_at)
+        var te_end = _I64P(unsafe_from_address=test_ends_at)
+        for s in range(lo, hi):  # this task's splits, in order
+            if s > lo:
+                _lpo_next(n, p, comb)
+            var j = 0
+            var a = s * q
+            for x in range(n):  # one split's rows: the combination's in test, every other in train
+                if j < p and comb[j] == x:
+                    te[s * p + j] = Int64(x)
+                    j += 1
+                else:
+                    tr[a] = Int64(x)
+                    a += 1
+            tr_end[s] = Int64((s + 1) * q)
+            te_end[s] = Int64((s + 1) * p)
+        _ = len(held)  # read through `comb` above
+
+    host_parallelize(block, tasks)
 
 
 def _lpgo_split_check(words: List[Float64], groups: MselGroupCodes, classes_text: String, n: Int) raises:
@@ -1347,6 +1474,9 @@ def _split_member(operation: Int, address: Int) raises -> Int:
         _export(slot, call)
     elif operation == MEMBER_OP_TRANSFORM and split_is_splitter(kind):
         if (call[].flags & MEMBER_FAMILY_QUERY) != 0:
+            if kind == MSEL_SPEC_LPO and call[].block == SPLIT_QUERY_WINDOW:
+                _lpo_window(slot, call)  # LeavePOut.split_window (audit doors-meta H)
+                return 0
             member_unsupported(split_kind_name(kind), operation)
         _split(slot, call)
     elif operation == MEMBER_OP_TRANSFORM and _is_grid(kind):

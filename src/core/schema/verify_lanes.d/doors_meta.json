@@ -58,6 +58,10 @@
   {"lane": "identity.doors.meta-nested-rfe-fit-option", "old_case": "e8b04101e1^ bindings/member_rfe_boundary_door.mojo (a nested estimator's own fit options)", "profile": "identity",
    "note": "audit doors-meta G (P3 a), the select kind: RFE(RandomForestClassifier(class_weight='balanced', n_estimators=2, max_depth=2, random_state=0), n_features_to_select=2) on the square fixture (codes 0, 0, 1: imbalanced): every round's fit and the final fit get the forest's class_weight fit option word (x_prep/prep_select_run.mojo rfe_member_fit; was refused as c_pending); the fitted state digested.",
    "estimator": "RFE", "make": [{"estimator": "RandomForestClassifier", "construct": {"class_weight": "balanced", "n_estimators": 2, "max_depth": 2, "random_state": 0}}],
-   "refs": {"estimator": 0}, "construct": {"n_features_to_select": 2}, "fixture": "square"}
+   "refs": {"estimator": 0}, "construct": {"n_features_to_select": 2}, "fixture": "square"},
+  {"lane": "identity.doors.leavepout-split-window", "old_case": "e8b04101e1^ bindings/msel_split_door.mojo msel_lpo_split (Python yields the combinations lazily)", "profile": "identity",
+   "note": "audit doors-meta H: LeavePOut(p=2).split_window(X, start=60, count=10) on the shared fixture (12 rows: 66 splits): the window cut at the last split, splits 60 .. 65 in itertools.combinations' order, each test its combination and its train the other rows (model_selection/split_member.mojo _lpo_window, unranked per split); the four RESULT fields digested.",
+   "estimator": "LeavePOut", "construct": {"p": 2},
+   "call": {"method": "split_window", "input": "x", "keywords": {"start": 60, "count": 10}}, "batch": false}
  ]
 }

@@ -2140,6 +2140,15 @@ def class_lines(e):
         if isinstance(tp, dict) and tp.get("count"):
             renamed[id(m)] = "_%s_at" % def_name(m)
             tuple_props.append((def_name(m), "_%s_at" % def_name(m), tp["count"]))
+    # audit doors-meta H: a method whose answer is ITERATED a window at a time (manifest "iterated": {"window",
+    # "total", "chunk"}: LeavePOut.split over split_window): the whole-answer def private, the public def a generator
+    # over the window method's calls (each window's (train, test) pairs as it answers them); nothing computed here
+    iterated = []
+    for m in e["offered_methods"]:
+        it = m.get("iterated")
+        if isinstance(it, dict) and it.get("window") and id(m) not in renamed:
+            renamed[id(m)] = "_%s_all" % def_name(m)
+            iterated.append((def_name(m), it["window"], it["total"], int(it["chunk"])))
     # genfix3 G3-2: a method Python exposes as a READ-ONLY PROPERTY of its name (manifest "python_property": true,
     # Sequential.layers): the method's def private, the property calls it (no callable method of that name)
     read_props = []
@@ -2167,6 +2176,21 @@ def class_lines(e):
         out += ["", "    @property", "    def %s(self):" % pname,
                 '        """Python\'s tuple of the items (one per index below %s)."""' % count,
                 "        return tuple(self._read_result(%r))" % pname.encode("utf-8")]
+    for pname, window, total, chunk in iterated:
+        # audit doors-meta H: Python's lazy form, generated: the count once, then one window call per `chunk` splits
+        out += ["", "    def %s(self, *args, **kwargs):" % pname,
+                '        """Python\'s %s, lazily: generator of (train, test), %d splits read from the core at a time '
+                '(%s)."""' % (pname, chunk, window),
+                "        count = self.%s(*args, **kwargs)" % total,
+                "        total = int(count[0]) if hasattr(count, '__len__') else int(count)",
+                "        X = args[0] if args else kwargs.get('X')",
+                "",
+                "        def windows():",
+                "            start = 0",
+                "            while start < total:",
+                "                yield from self.%s(X, start, %d)" % (window, chunk),
+                "                start += %d" % chunk,
+                "        return windows()"]
     for pname, private in read_props:
         out += ["", "    %s = property(%s)" % (pname, private)]
     if e["model_file_stated"] is False and any(m["name"] == "state_dict" for m in e["offered_methods"]) and any(
