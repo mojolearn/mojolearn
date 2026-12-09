@@ -27,7 +27,7 @@ from tsa.tsa_entry_table import (
     TSA_OP_FLAGS, TSA_OP_HW_FIT, TSA_OP_HW_FORECAST, TSA_OP_HW_QUERY_RESIDENT, TSA_OP_HW_RESIDENT_PREPARE,
     TSA_OPERATION_COUNT, TSA_TABLE_FORECAST, TSA_TABLE_TSA, tsa_ops_check_spans,
 )
-from core.tsa_hw_run import (
+from holtwinters.tsa_hw_run import (
     tsa_hw_fit_run, tsa_hw_forecast_run, tsa_hw_predict_run, tsa_hw_resident_count_run,
     tsa_hw_resident_prepare_run, tsa_hw_query_resident_run, tsa_hw_route_fits, tsa_hw_route_resident,
     tsa_hw_route_resolve,

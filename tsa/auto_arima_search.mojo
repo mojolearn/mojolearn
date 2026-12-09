@@ -71,7 +71,7 @@ from arima.arima_run import (
     arima_order_search_device_run, arima_ic_run,
 )
 from arima.arima_entry_table import ARIMA_SWITCH_ORDER_BATCH, ARIMA_SWITCH_SEARCH_REUSE
-from core.tsa_hw_run import tsa_select_d_run
+from holtwinters.tsa_hw_run import tsa_select_d_run
 from core.hotpath_impl import ic_running_min_f32_host, ic_running_min_f64_host
 from tsa.ic_min_device import device_ic_running_min
 from core.neural_context import process_ctx
