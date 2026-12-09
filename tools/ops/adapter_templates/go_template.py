@@ -867,6 +867,15 @@ def method_go(t, m, var, call_options, record=None):
         lines.append("func (e *%s) %s(opts ...CallOption) (Labels, error) {" % (t, go))
         lines.append("\treturn e.base().names(%s, opts)" % var)
         lines.append("}")
+    elif m["call_form"] == "result" and m.get("pairs"):
+        # thin4-g1 (THE PAIRS FORM, manifest "pairs": every splitter's split and split_window): the core answers the
+        # list of (train, test) pairs, read by splitPairs (nothing cut here; was: Outputs of train / train_ends / test /
+        # test_ends)
+        lines.append("// %s returns the Python method %s%s: its (train, test) splits in Python's order, each "
+                     "[2]Array{train, test} of int64 row indices.%s%s" % (go, m["public"], on, y_doc, opts))
+        lines.append("func (e *%s) %s(%sopts ...CallOption) ([][2]Array, error) {" % (t, go, formals))
+        lines.append("\treturn splitPairs(e.base().callResult(%s, %s, %s, opts))" % (var, x_arg, y_arg))
+        lines.append("}")
     elif m["call_form"] == "result":
         what = ", ".join(x["name"] for x in m.get("outputs", [])) or m["name"]
         verb = ("fits the model%s and returns" % on) if m["op"] == "FIT" else ("returns the Python method %s%s:" % (

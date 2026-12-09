@@ -743,9 +743,13 @@ func TestASplittersFolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	test, ok := folds.Get("test")
-	if !ok || len(floats(t, test.Array)) != x.Rows {
-		t.Errorf("split's test field %v; want the %d rows, each once", test.Array, x.Rows)
+	// thin4-g1: the core answers the (train, test) pairs
+	seen := 0
+	for _, p := range folds {
+		seen += len(floats(t, p[1]))
+	}
+	if len(folds) != 3 || seen != x.Rows {
+		t.Errorf("split's %d pairs hold %d test rows; want 3 pairs and the %d rows, each once", len(folds), seen, x.Rows)
 	}
 	n, err := kf.GetNSplits(nil, nil)
 	if err != nil {
