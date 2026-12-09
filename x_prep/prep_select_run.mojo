@@ -47,10 +47,10 @@ refusal of a kind with none (lanes mf-shaprfe, mf-gbdt5, mf-rfe7). Since lane mf
 held-out X restricted to the round's columns, the round's column ids at `columns`).
 """
 from std.memory import unsafe_memcpy
-from core.preprocessing_program import prep_program_stage
-from core.prep_encode_prog_run import EncProgram, enc_col_stats, enc_floats_of
-from core.prep_encode_cats_run import CatBlock, cat_codes_stage, cat_i2f_stage
-from core.prep_classify_prog_run import (
+from x_prep.preprocessing_program import prep_program_stage
+from x_prep.prep_encode_prog_run import EncProgram, enc_col_stats, enc_floats_of
+from x_prep.prep_encode_cats_run import CatBlock, cat_codes_stage, cat_i2f_stage
+from x_prep.prep_classify_prog_run import (
     ClsProgram, CLS_IN_BUFFER, CLS_IN_CONST_F, ClsRunPlan, ClsBorrowed, ClsBorrowedDone, cls_borrowed_run,
 )
 from core.member_abi import (

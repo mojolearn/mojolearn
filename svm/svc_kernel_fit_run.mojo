@@ -21,7 +21,7 @@ from core.scale_gamma_exact import scale_gamma_from_limbs
 from svm.operation_metadata import SvcOperationSettings
 from svm.svc_kernel_native_run import SVC_KERNEL_PRECOMPUTED, SVC_GLUE_GATHER
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.prep_entry_table import xp_transport_call
+from x_prep.prep_entry_table import xp_transport_call
 from core.fold_x_device import fold_x_slot, fold_x_word
 from core.host_parallel import host_parallelize, host_widen_index_i64
 from x_prep.transport_abi import XP_DEV_TAKE_ROWS, XP_DEV_FREE

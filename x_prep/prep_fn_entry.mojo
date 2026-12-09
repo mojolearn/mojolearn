@@ -79,7 +79,7 @@ from std.math import isnan
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray, result_mint
-from core.host_zero_arena import HostZeroArena
+from x_prep.host_zero_arena import HostZeroArena
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
@@ -100,19 +100,19 @@ from core.member_state_table import member_state_find
 from core.member_families import MEMBER_FAMILY_LOGISTIC
 from core.member_notice_text import MemberNoticeTexts, member_notices_render
 from core.result_store import result_notices_append
-from core.rank_logreg_rows import rank_tested_rows, rank_csr_dense, rank_rows_sorted
+from x_prep.rank_logreg_rows import rank_tested_rows, rank_csr_dense, rank_rows_sorted
 from core.admitted_rows_gather import admitted_gather_rows_f32
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
-from core.code_counts import codes_first_small_group_of
-from core.prep_encode_prog_run import EncProgram, enc_input
-from core.x_prep_native_owner_run import xprep_r3
-from core.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_of_indices, mi_columns
-from core.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
-from core.prep_scprep_run import SpInput
+from x_prep.code_counts import codes_first_small_group_of
+from x_prep.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.x_prep_native_owner_run import xprep_r3
+from x_prep.prep_select_run import mi_check_neighbors, mi_check_shape, mi_mask_of_indices, mi_columns
+from x_prep.prep_rankdata_run import rankdata_stages, RD_PROPAGATE, RD_OMIT, RD_RAISE
+from x_prep.prep_scprep_run import SpInput
 from core.member_families import MEMBER_FAMILY_SELECT
-from core.member_route_rows_fam2f import (
+from x_prep.member_route_rows_fam2f import (
     fam2f_route_words, FAM2F_IDN_FAM, FAM2F_LABEL_PACKED, FAM2F_LABEL_FALLBACK,
 )
 from core.select_member import (

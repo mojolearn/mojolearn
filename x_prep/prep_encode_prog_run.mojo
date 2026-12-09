@@ -12,8 +12,8 @@ the door (bindings/prep_encode_native_door.mojo `EncProg`) keeps alive.
 The run is the x_prep owner's typed run (bindings/x_prep_native_owner_run.mojo
 `xprep_execute`) on `stage_words()`. No Python import
 (tools/python_free_dirs.sh)."""
-from core.x_prep_native_owner_run import XprepInput
-from core.preprocessing_program import prep_program_stage
+from x_prep.x_prep_native_owner_run import XprepInput
+from x_prep.preprocessing_program import prep_program_stage
 
 # `_Prog.output`: below this many words the output is plain arena words.
 comptime OUT_MIN_WORDS = 134217728

@@ -36,7 +36,7 @@ keeps them in a per-call result state where the door did not (core/ensemble_memb
 `meta_iterimp_keep_result`). A handed `MetaIterImpOut` is the caller's to free (`free`).
 """
 from core.member_abi import MemberPlan, MemberCall, member_output_dtype, MEMBER_OP_PREDICT, MEMBER_I32
-from core.prep_encode_prog_run import OUT_MARK
+from x_prep.prep_encode_prog_run import OUT_MARK
 from x_prep.iterimp_run import (
     IterImpFit, IterImpFitted, IterImpApply, IterImpApplied, IterImpMember, IterImpMemberFit, IterImpHeldStep,
     iterimp_fit, iterimp_prepare, iterimp_initial_only, iterimp_member_rounds,

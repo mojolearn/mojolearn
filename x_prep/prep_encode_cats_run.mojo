@@ -16,8 +16,8 @@ as the door's former builders, so the bits do not move. No Python import
 (tools/python_free_dirs.sh)."""
 from std.math import ceil
 from std.memory import bitcast
-from core.prep_encode_prog_run import EncProgram, enc_input, enc_label_chunk, enc_floats_of
-from core.preprocessing_program import prep_program_stage
+from x_prep.prep_encode_prog_run import EncProgram, enc_input, enc_label_chunk, enc_floats_of
+from x_prep.preprocessing_program import prep_program_stage
 
 comptime CAT_NONE = -1
 # x_prep stage codes (_expansion_prep._OPS).

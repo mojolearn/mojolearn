@@ -19,7 +19,7 @@ member each wrote their own copy before.
     maxabs_apply_program(program, plan)     its one affine stage
     maxabs_apply_large(n, d)                whether the output is large enough for the image's output region
 """
-from core.preprocessing_program import prep_program_stage as _stage
+from x_prep.preprocessing_program import prep_program_stage as _stage
 from core.scaler_fit_impl import scaler_refuse_infinite
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

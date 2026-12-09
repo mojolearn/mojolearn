@@ -20,8 +20,8 @@ from checks.native_tests.testsuite_cases import check_cases, require
 from checks.native_tests.oracle_fixture import (
     OracleCase, OracleFile, oracle_read, oracle_index, oracle_check_out, oracle_refused, oracle_answered, widen,
 )
-from core.prep_encode_prog_run import EncProgram
-from core.prep_scprep_run import (
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_scprep_run import (
     SpInput, RowTotalFit, RowTotalApply, rowtotal_fit_stage, rowtotal_apply_stage, log1p_stage, asinh_stage,
 )
 from checks.native_tests.prep_enc_host import enc_host_run

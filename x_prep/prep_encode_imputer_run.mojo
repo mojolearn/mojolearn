@@ -11,9 +11,9 @@ result read back from the arena). No builder reads a field, a mode or an
 entry table. The same allocations and stages in the same order as the door's
 former builders, so the bits do not move. No Python import
 (tools/python_free_dirs.sh)."""
-from core.prep_encode_prog_run import EncProgram, enc_input, enc_col_stats, enc_mark_missing, enc_floats_of
-from core.x_prep_native_owner_run import xprep_r3
-from core.preprocessing_program import prep_program_stage
+from x_prep.prep_encode_prog_run import EncProgram, enc_input, enc_col_stats, enc_mark_missing, enc_floats_of
+from x_prep.x_prep_native_owner_run import xprep_r3
+from x_prep.preprocessing_program import prep_program_stage
 
 comptime IMP_NONE = -1
 # x_prep stage codes (_expansion_prep._OPS).

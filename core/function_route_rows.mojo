@@ -29,7 +29,7 @@ from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route, F
 # lane F1 / F1b: the metrics function table (46 ops; its own cluster / R2 companions)
 from metrics.function_rows_f1 import fn_f1_route_serves, fn_f1_route, FN_F1_ROUTE_TABLES
 # lane F2a: stats, preprocessing functions
-from core.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
+from x_prep.function_rows_f2a import fn_f2a_route_serves, fn_f2a_route, FN_F2A_ROUTE_TABLES
 # lane F2b: survival functions, scorecard
 from core.function_rows_f2b import fn_f2b_route_serves, fn_f2b_route, FN_F2B_ROUTE_TABLES
 # lane F3a: linalg, linalg_fast

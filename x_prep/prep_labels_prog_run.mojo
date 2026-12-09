@@ -15,8 +15,8 @@ image, the class kind) is a plain value of its request.
 Each builder makes the allocations and the stages its door function made, in
 the same order with the same operands, so the bits do not move. No Python
 import (tools/python_free_dirs.sh)."""
-from core.prep_encode_prog_run import EncProgram, enc_label_load, enc_label_chunk, enc_input
-from core.preprocessing_program import prep_program_stage
+from x_prep.prep_encode_prog_run import EncProgram, enc_label_load, enc_label_chunk, enc_input
+from x_prep.preprocessing_program import prep_program_stage
 
 comptime LAB_NONE = -1
 # x_prep stage codes (_expansion_prep._OPS).

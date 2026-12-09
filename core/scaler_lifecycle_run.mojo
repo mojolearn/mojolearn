@@ -23,7 +23,7 @@ of whole columns: serial at this level (the kernels and programs it calls
 are the parallel part).
 """
 from std.memory import unsafe_memcpy
-from core.preprocessing_program import prep_program_stage as _stage
+from x_prep.preprocessing_program import prep_program_stage as _stage
 from core.scaler_core import (
     ScalerCalls, ScalerStandardFit, scaler_standard_fit_core,
     SCALER_SEEN_INT, SCALER_SEEN_FLOAT, SCALER_SEEN_INT_ROW, SCALER_SEEN_FLOAT_ROW,

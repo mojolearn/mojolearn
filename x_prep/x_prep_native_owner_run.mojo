@@ -7,7 +7,7 @@ import the arena runner; it now calls `_merge_pairs` in the Python-free
 bindings/arena_prog_run.mojo."""
 from std.memory import unsafe_memcpy
 from core.entry_table import EntryRef
-from core.prep_entry_table import xp_transport_call
+from x_prep.prep_entry_table import xp_transport_call
 from x_prep.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
 from core.arena_prog_run import _merge_pairs
 from core.env_switches import xprep_r3_off_text

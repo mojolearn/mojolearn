@@ -14,10 +14,10 @@ same allocations and stages in the same order as the door's former
 builders, so the bits do not move. The per-bucket pass and the gather are
 the only device route (their off-arms were deleted on 2026-11-21). No
 Python import (tools/python_free_dirs.sh)."""
-from core.prep_encode_prog_run import EncProgram, enc_input, enc_floats_of
-from core.prep_encode_kbins_run import enc_seed_words
-from core.prep_encode_cats_run import CatBlock, cat_codes_stage, cat_i2f_stage
-from core.preprocessing_program import prep_program_stage
+from x_prep.prep_encode_prog_run import EncProgram, enc_input, enc_floats_of
+from x_prep.prep_encode_kbins_run import enc_seed_words
+from x_prep.prep_encode_cats_run import CatBlock, cat_codes_stage, cat_i2f_stage
+from x_prep.preprocessing_program import prep_program_stage
 
 comptime TE_NONE = -1
 # x_prep stage codes (_expansion_prep._OPS).

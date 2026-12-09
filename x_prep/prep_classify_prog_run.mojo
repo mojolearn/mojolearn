@@ -21,8 +21,8 @@ and releases the GIL around this call. No bit moves.
 """
 from std.memory import unsafe_memcpy, ArcPointer
 from core.entry_table import EntryRef
-from core.host_zero_arena import HostZeroArena
-from core.prep_entry_table import xp_transport_call
+from x_prep.host_zero_arena import HostZeroArena
+from x_prep.prep_entry_table import xp_transport_call
 from x_prep.transport_abi import XP_RUN, XP_RUN_SCRATCH, XP_RUN_OUT, XP_RUN_RANGES, XP_DEV_PUT, XP_DEV_FREE, XP_DEV_TAKE_ROWS
 from core.arena_prog_run import _add_input, _merge_pairs, _pad
 from core.entry_table import entry_ref_unresolved

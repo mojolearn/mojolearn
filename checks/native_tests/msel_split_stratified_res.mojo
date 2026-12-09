@@ -64,7 +64,7 @@ from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR
 from x_prep.transport_abi import XP_DEV_LIVE
 from x_prep.transport_device import publish_x_prep_transport_device
 from core.store_transport_device import publish_store_transport_device
-from core.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
+from x_prep.prep_entry_table import PrepEntryKey, xp_transport_ref, xp_transport_call
 from core.native_descriptor_call import native_descriptor_call
 from core.msel_split_plan_run import (
     MSEL_LABELS_SORTED, MselCodes, MselSeed, MselSplitPlan, MselSplitRoute, msel_plan_stratified,

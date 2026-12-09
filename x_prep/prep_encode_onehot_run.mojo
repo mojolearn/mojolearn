@@ -12,12 +12,12 @@ here on the typed `EncProgram`, then the typed run, then PACK. No builder
 reads a field, a mode or an entry table. The same allocations and stages in
 the same order as the door's former builders, so the bits do not move. No
 Python import (tools/python_free_dirs.sh)."""
-from core.prep_encode_prog_run import EncProgram, enc_floats_of, enc_bad_rows_stages
-from core.prep_encode_kbins_run import enc_prefix
-from core.prep_encode_cats_run import (
+from x_prep.prep_encode_prog_run import EncProgram, enc_floats_of, enc_bad_rows_stages
+from x_prep.prep_encode_kbins_run import enc_prefix
+from x_prep.prep_encode_cats_run import (
     CatBlock, CatCodes, cat_codes_stage, cat_held_codes_stage, cat_gather_stage, cat_grouping_table,
     cat_remap_stage, cat_list_max)
-from core.preprocessing_program import prep_program_stage
+from x_prep.preprocessing_program import prep_program_stage
 
 comptime OH_NONE = -1
 # x_prep stage codes (_expansion_prep._OPS).

@@ -2,9 +2,9 @@
 """RUN of `rankdata` (lane flowsom-1, 2026-11-29): the stages of one x_prep program that rank B slices of L values
 (x_prep/sc_prep.mojo THE RANKDATA, on THE RANK's sorted chunks). Typed values only; no Python import
 (tools/python_free_dirs.sh)."""
-from core.preprocessing_program import prep_program_stage
-from core.prep_encode_prog_run import EncProgram
-from core.prep_scprep_run import sp_sorted_pairs, OP_TRANSPOSE, _blocks
+from x_prep.preprocessing_program import prep_program_stage
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.prep_scprep_run import sp_sorted_pairs, OP_TRANSPOSE, _blocks
 from x_prep.sc_prep import (
     SP_GROUP_START, SP_RANKDATA, SP_RANKDATA_DENSE, SP_RD_DENSE, SP_ZERO, SP_SCAN_PART, SP_SCAN_TOP, SP_SCAN_FILL,
 )

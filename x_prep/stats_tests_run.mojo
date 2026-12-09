@@ -8,10 +8,10 @@ table; no Python import (tools/python_free_dirs.sh). Every stage's units are the
 thread each; staging is a handful of words per stage, and the operands go to the device once.
 """
 from std.memory import bitcast
-from core.preprocessing_program import prep_program_stage
+from x_prep.preprocessing_program import prep_program_stage
 from core.host_parallel import host_parallelize
 from core.tails64 import normal_p, student_p, ratio_p, student_ppf, inf64
-from core.prep_encode_prog_run import EncProgram, enc_input
+from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.stats_tests import (
     ST_GATHER2, ST_GATHER1, ST_SEG_SORT, ST_STATS, ST_RANKSUM, ST_ANY, ST_RS_SCORE, ST_SIGNED_RANK, ST_SR_SCORE,
     ST_TRIM_STATS, ST_T_SCORE, ST_RANK_BLOCKS, ST_T_BLOCKS,

@@ -13,9 +13,9 @@ the program's host arena size (`_enc_arena_words`) and one program run through t
 (`_execute`, `_execute_ranges`, `_execute_at`)."""
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_rows_range_refusal
-from core.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
-from core.prep_encode_prog_run import EncProgram
-from core.host_zero_arena import HostZeroArena
+from x_prep.x_prep_native_owner_run import XprepRunInput, XprepRoute, xprep_execute, xprep_release
+from x_prep.prep_encode_prog_run import EncProgram
+from x_prep.host_zero_arena import HostZeroArena
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_I64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk

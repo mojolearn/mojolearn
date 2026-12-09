@@ -72,7 +72,7 @@ from metrics.metrics_cluster_table import CLUSTER_OPERATION_COUNT
 from metrics.host.cluster_entry_host import metrics_cluster_host_v1
 from metrics.cluster_entry_device import metrics_cluster_device_v1
 # the x_prep transport (the RFE rounds' programs)
-from core.prep_classify_prog_run import ClsRunPlan
+from x_prep.prep_classify_prog_run import ClsRunPlan
 from x_prep.transport_abi import XP_OP_COUNT
 from x_prep.transport_host import x_prep_transport_host_v1
 from x_prep.transport_device import x_prep_transport_device_v1

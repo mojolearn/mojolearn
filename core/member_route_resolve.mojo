@@ -96,7 +96,7 @@ from core.member_route_rows_fam2d import (
 from core.member_route_rows_fam2e import (
     fam2e_route_serves, fam2e_route_refusal, fam2e_route_kind, fam2e_route_needs_kind, fam2e_route_words,
 )
-from core.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
+from x_prep.member_route_rows_fam2f import fam2f_route_serves, fam2f_route, fam2f_route_words
 from core.member_route_rows_fam2g import fam2g_route_serves, fam2g_route
 # The META family ENSEMBLE (lane E0's route row, wired by lane P3-W1: E0 W-1): its plan's six NEW words come only from
 # a kind's admission (core/meta_admit.mojo `meta_admit_plan`), so a construction from raw words names no plan store
