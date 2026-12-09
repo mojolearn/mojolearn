@@ -685,7 +685,9 @@
         {"name": "epochs_run_", "block": "SCALARS", "at": 4, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Epochs executed by the last fit (with validation_data and restore_best_weights it can exceed n_iter_)."},
         {"name": "best_epoch_", "block": "SCALARS", "at": 5, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "The best absolute epoch of the last validated fit (-1: none)."},
         {"name": "validation_loss_curve_", "block": "FAMILY+8", "shape": "[k]", "dtype": "F32", "doc": "Every validation loss of the last validated fit."},
-        {"name": "grad_scaler_state_", "block": "FAMILY+9", "shape": "[5]", "dtype": "F64", "doc": "With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker."}
+        {"name": "grad_scaler_state_", "block": "FAMILY+9", "shape": "[5]", "dtype": "F64", "doc": "With grad_scaler: GradScaler.state_dict()'s values after the last fit or step: scale, growth_factor, backoff_factor, growth_interval and the growth tracker."},
+        {"name": "layers_", "block": "FAMILY+7", "shape": "[l,10]", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): the layer program predict builds (sequence/sequential_member.mojo `_program` -> seq_program(desc), _BLOCK_LAYERS, the `layers` method's block), hashed by digest_ (before: a change of the layers could not move the digest)", "doc": "The layers in order, ten float64 words each: the kind code, two integer arguments, the float argument and six argument words."},
+        {"name": "fit_form_", "block": "FAMILY+10", "shape": "[k]", "dtype": "F64", "note": "rt4r2-walk (2026-12-08): sequence/sequential_member.mojo _BLOCK_FIT_FORM: the compiled loss (predict answers labels or values, and the width: `_predict` / `_outputs`), whether X is ranked and the per-sample shape (the program predict builds), hashed by digest_", "doc": "The fitted form: the loss code the model was fitted with, 1 when X is ranked (else 0), the per-sample rank, then the per-sample dimensions."}
       ]
     },
     {
