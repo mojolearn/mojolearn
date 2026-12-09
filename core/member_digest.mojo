@@ -586,25 +586,23 @@ def _attributes(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: Sch
             # COUNT is fixed by the schema (`list_count`: UMAP graph_'s three CSR blocks) answers its count without
             # asking the state, so a state that does not have it (a loaded UMAP: no graph record) answers
             # AttributeError at its first ITEM; the whole attribute is then absent, as for a count the state refuses.
-            # Was: the item read raised out of the digest (the model-file check's loaded side). One try per item
-            var listed = List[NativeArchiveMember]()
+            # Was: the item read raised out of the digest (the model-file check's loaded side). One try per item.
+            # smoke-rest audit: the items go straight into `members` (no side list and no two moves per item); an
+            # absent item drops the ones this attribute appended (only on that path)
+            var start = len(members)
             var absent = False
             for i in range(items):  # driver-loop: over one list attribute's items (per layer / feature)
                 try:
                     var item = schema_attribute_item(plan, record, state, e, which, i)
-                    listed.append(_member(a.name + "[" + String(i) + "]", 2, item, e.name))
+                    members.append(_member(a.name + "[" + String(i) + "]", 2, item, e.name))
                 except error:
                     if _absent(error):
                         absent = True
                         break
                     raise error^
             if absent:
-                continue
-            var backward = List[NativeArchiveMember]()
-            while len(listed) > 0:  # small-loop(the items, moved out from the end: the members are Movable only)
-                backward.append(listed.pop())
-            while len(backward) > 0:  # small-loop(back in item order)
-                members.append(backward.pop())
+                while len(members) > start:  # small-loop(this attribute's items appended before the absent one)
+                    _ = members.pop()
             continue
         var attr = SchemaAttributeRead(0)
         try:
