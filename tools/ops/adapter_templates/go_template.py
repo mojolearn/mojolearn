@@ -928,7 +928,8 @@ def method_go(t, m, var, call_options, record=None):
         ylab = " y holds the labels to transform (numbers, or Labels)." if y is not None else ""
         # lane adapters-thin (THE LIST FORM, plan `list_form`; Go's return type is one Matrix): a list-form method keeps
         # its one-Matrix form (the core refuses its dst call for a fit of several outputs, in its words) and gains
-        # <Method>Outputs, the RESULT call answering one Matrix per output (callList). Nothing is read after the call.
+        # <Method>Outputs, answering one Matrix per output (callList; lane thin3-g1: one dst per output, written by the
+        # core, mojolearn_member_list_counts giving the columns: no RESULT, no copy in the runtime).
         sb = plan.list_form(m)
         if sb and not rt.startswith("*Matrix["):
             raise ValueError("go_template: %s.%s answers a list of outputs (list_form) but answers %s, not a Matrix"
@@ -947,7 +948,7 @@ def method_go(t, m, var, call_options, record=None):
             lines.append("\treturn out.(%s), nil" % rt)
         lines.append("}")
         if sb:
-            # the companion: ONE RESULT call, the core's cut read as one Matrix per output (runtime.go callList)
+            # the companion: one dst per output, the core's cut written straight into each Matrix (runtime.go callList)
             lines.append("")
             lines.append("// %s returns the Python method %s's output%s as one Matrix per output of the fit. %s" % (
                 split, m["name"], on, plan.split_doc(sb, None, "parts")))

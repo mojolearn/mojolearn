@@ -2313,6 +2313,26 @@ func xStrided(xv arrayView, pin *runtime.Pinner) arrayView {
 // the core answers the output in a RESULT field (TEXT labels: MOJOLEARN_CALL_FORM_RESULT), nothing allocated. The
 // caller holds m.mu. (Deleted: the generated dtype and the labels dtype rule, labelsOf's map through classes_.)
 func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView) (Array, arrayView, bool, error) {
+	form, err := m.presentedForm(op, flags, xv, yv)
+	if err != nil {
+		return nil, arrayView{}, false, err
+	}
+	if form[7] == C.MOJOLEARN_CALL_FORM_RESULT {
+		return nil, arrayView{}, true, nil
+	}
+	if form[3] >= 3 {
+		a, v, err := newTensorOf(DType(form[2]), []int{int(form[4]), int(form[5]), int(form[6])})
+		v.rank = int64(form[3])
+		return a, v, false, err
+	}
+	a, v, err := newMatrixOf(DType(form[2]), int64(form[0]), int64(form[1]))
+	v.rank = int64(form[3])
+	return a, v, false, err
+}
+
+// presentedForm is the ask of `output` alone (mojolearn_member_output_form's eight words: rows, cols, dtype, rank,
+// three extents, call form), nothing allocated (lane thin3-g1: the list form sizes its own parts). The caller holds m.mu.
+func (m *Model) presentedForm(op int64, flags C.int64_t, xv, yv arrayView) ([8]C.int64_t, error) {
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
 	rows, features, targets := C.int64_t(xv.rows), C.int64_t(xv.cols), C.int64_t(0)
@@ -2340,20 +2360,7 @@ func (m *Model) output(op int64, flags C.int64_t, xv, yv arrayView) (Array, arra
 		return C.mojolearn_member_output_form(family, state, C.int64_t(op), flags, rows, features, targets, yword,
 			&form[0])
 	})
-	if err != nil {
-		return nil, arrayView{}, false, err
-	}
-	if form[7] == C.MOJOLEARN_CALL_FORM_RESULT {
-		return nil, arrayView{}, true, nil
-	}
-	if form[3] >= 3 {
-		a, v, err := newTensorOf(DType(form[2]), []int{int(form[4]), int(form[5]), int(form[6])})
-		v.rank = int64(form[3])
-		return a, v, false, err
-	}
-	a, v, err := newMatrixOf(DType(form[2]), int64(form[0]), int64(form[1]))
-	v.rank = int64(form[3])
-	return a, v, false, err
+	return form, err
 }
 
 // resultOutput is an output the core answers in a RESULT field (TEXT labels): mojolearn_member_call_named with no dst,
@@ -2503,33 +2510,49 @@ func (m *Model) score(md *methodInfo, x, y Array, opts []CallOption) (float64, e
 // holds m.mu.
 func (m *Model) callNamed(op int64, xv, yv, wv arrayView, keys []string, values []Value,
 	dv *arrayView, rank C.int64_t, flags C.int64_t, value *C.double, keep *C.int64_t) error {
+	var dvs []arrayView
+	if dv != nil {
+		dvs = unsafe.Slice(dv, 1) // (the caller's one view, no copy)
+	}
+	return m.callNamedDsts(op, xv, yv, wv, keys, values, dvs, rank, flags, value, keep)
+}
+
+// callNamedDsts is callNamed with one dst per view in dvs (lane thin3-g1: the list form's one dst per output,
+// capi/mojolearn_core.h "THE LIST FORM IN PLACE"), each at `rank`. The caller holds m.mu.
+func (m *Model) callNamedDsts(op int64, xv, yv, wv arrayView, keys []string, values []Value,
+	dvs []arrayView, rank C.int64_t, flags C.int64_t, value *C.double, keep *C.int64_t) error {
 	p, err := pack(keys, values)
 	if err != nil {
 		return err
 	}
 	defer p.free()
-	nDst := C.int64_t(0)
+	nDst := C.int64_t(len(dvs))
 	var dsts []unsafe.Pointer
 	var ranks, dtypes []C.int64_t
 	var shapes []*C.int64_t
-	if dv != nil {
-		nDst = 1
-		// the dst at the rank the core presented (mojolearn_member_output_form; 2 when none is said): rows x cols
-		extents := []C.int64_t{C.int64_t(dv.rows), C.int64_t(dv.cols)}
+	if nDst > 0 {
+		// each dst at the rank the core presented (mojolearn_member_output_form; 2 when none is said): rows x cols
 		if rank <= 0 || rank > 2 {
 			rank = 2 // (a rank-3 output is n rows of t * f, row-major: its Tensor's memory)
 		}
-		if rank == 1 {
-			extents = extents[:1]
-		}
+		extents := make([]C.int64_t, 2*len(dvs))
+		dsts = make([]unsafe.Pointer, len(dvs))
+		ranks = make([]C.int64_t, len(dvs))
+		dtypes = make([]C.int64_t, len(dvs))
+		shapes = make([]*C.int64_t, len(dvs))
 		p.pin.Pin(&extents[0])
-		if dv.ptr != nil {
-			p.pin.Pin(dv.ptr)
+		// driver-loop: over the call's dsts (one, or the fit's outputs)
+		for j := range dvs {
+			dv := &dvs[j]
+			extents[2*j], extents[2*j+1] = C.int64_t(dv.rows), C.int64_t(dv.cols)
+			if dv.ptr != nil {
+				p.pin.Pin(dv.ptr)
+			}
+			dsts[j] = dv.ptr
+			ranks[j] = rank
+			dtypes[j] = C.int64_t(dv.dtype)
+			shapes[j] = &extents[2*j]
 		}
-		dsts = []unsafe.Pointer{dv.ptr}
-		ranks = []C.int64_t{rank}
-		dtypes = []C.int64_t{C.int64_t(dv.dtype)}
-		shapes = []*C.int64_t{&extents[0]}
 	}
 	family := C.int64_t(m.family)
 	state := C.int64_t(m.state.Load())
@@ -3249,11 +3272,13 @@ func (m *Model) attribute(name string) (Array, error) {
 	return out, nil
 }
 
-// callList is THE LIST FORM's typed companion (lane adapters-thin, K2: capi/mojolearn_core.h MOJOLEARN_CALL_FORM_LIST;
-// the generated `<Method>Outputs`): ONE RESULT call (callKeep, n_dst 0), whose answer the core cut: one *Matrix[T] per
-// output (the public fields "<output>.0" .. "<output>.<t-1>"), or the one field of a one-output fit (a list of one).
-// Each field copied once, converted to T by the core (dst dtype). Nothing is read after the call. (Deleted:
-// splitCounts / splitRefuse / splitColumns, the counts read and the column cut.)
+// callList is THE LIST FORM's typed companion (the generated `<Method>Outputs`; lane thin3-g1: capi/mojolearn_core.h
+// "THE LIST FORM IN PLACE"): the call's form asked once (rows, dtype) and the fit's per-output columns
+// (mojolearn_member_list_counts); t 0 (a fit on one output): the plain call into one *Matrix[T], a list of one (the core
+// converts to T); else ONE mojolearn_member_call_named with one dst per output, part j rows x counts[j] in the method's
+// output dtype, written by the core straight from its answer (one copy, no RESULT, nothing copied here). T must then be
+// that dtype's element type (the generated one); another T is refused in words. (Deleted: the RESULT call and its
+// per-field copy; before them splitCounts / splitRefuse / splitColumns.)
 func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([]*Matrix[T], error) {
 	if m == nil {
 		return nil, nilModel()
@@ -3263,50 +3288,67 @@ func callList[T Number](m *Model, md *methodInfo, x Array, opts []CallOption) ([
 	if err := m.live(); err != nil {
 		return nil, err
 	}
-	result, err := m.callKeep(md, x, nil, opts)
-	if err != nil || result == 0 {
+	xv, err := viewOf(x)
+	if err != nil {
 		return nil, err
 	}
-	defer C.mojolearn_result_free(result)
-	var form [4]C.int64_t
-	if err := ccall("result_form", func() C.int64_t { return C.mojolearn_result_form(result, &form[0]) }); err != nil {
+	weight, keys, values := splitCall(opts)
+	wv, err := yViewOf(weight)
+	if err != nil {
 		return nil, err
 	}
-	want := dtypeOf[T]()
-	parts := make([]*Matrix[T], 0, int(form[1]))
-	// driver-loop: over the fit's outputs (t fields)
-	for i := C.int64_t(0); i < form[1]; i++ {
-		name, err := textOut("result_name", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
-			return C.mojolearn_result_name(result, i, buf, capacity, length)
-		})
-		if err != nil {
-			return nil, err
-		}
-		cn := keyCString(name)
-		var rows, cols, dt C.int64_t
-		if err := ccall("result_get", func() C.int64_t {
-			return C.mojolearn_result_get(result, cn, nil, 0, -1, &rows, &cols, &dt)
-		}); err != nil {
-			return nil, err
-		}
-		width := int(cols)
+	var pin runtime.Pinner
+	defer pin.Unpin()
+	pinViews(&pin, xv, wv)
+	family := C.int64_t(m.family)
+	state := C.int64_t(m.state.Load())
+	flags := md.queryFlags()
+	const listCap = 64 // the header's limit of dsts per call
+	var counts [listCap]C.int64_t
+	var t C.int64_t
+	if err := m.do("member_list_counts", func() C.int64_t {
+		return C.mojolearn_member_list_counts(family, state, C.int64_t(md.op), flags, &counts[0], listCap, &t)
+	}); err != nil {
+		return nil, err
+	}
+	noY := arrayView{absent: true}
+	form, err := m.presentedForm(md.op, flags, xv, noY)
+	if err != nil {
+		return nil, err
+	}
+	rows, want := int(form[0]), dtypeOf[T]()
+	var parts []*Matrix[T]
+	rank := C.int64_t(2)
+	if t == 0 {
+		width := int(form[1])
 		if width <= 0 {
 			width = 1
 		}
-		p := NewMatrix[T](int(rows), width)
-		if len(p.Data) > 0 {
-			ptr := unsafe.Pointer(unsafe.SliceData(p.Data))
-			bytes := C.int64_t(int64(len(p.Data)) * elemSize(int64(want)))
-			if err := ccall("result_get", func() C.int64_t {
-				return C.mojolearn_result_get(result, cn, ptr, bytes, C.int64_t(want), &rows, &cols, &dt)
-			}); err != nil {
-				return nil, err
-			}
+		parts = []*Matrix[T]{NewMatrix[T](rows, width)}
+		rank = form[3] // (the plain call's dst at the presented rank, as Model.call passes it)
+	} else {
+		if t > listCap {
+			return nil, newError("ValueError", fmt.Sprintf("mojolearn: %s: this fit has %d outputs; one call writes at "+
+				"most %d", md.name, int64(t), listCap))
 		}
-		parts = append(parts, p)
+		if C.int64_t(want) != form[2] {
+			return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s: this output has dtype %d: ask its parts in "+
+				"that element type", md.name, int64(form[2])))
+		}
+		parts = make([]*Matrix[T], int(t))
+		// driver-loop: over the fit's outputs (t dsts)
+		for j := range parts {
+			parts[j] = NewMatrix[T](rows, int(counts[j]))
+		}
 	}
-	if ws, err := resultNotices(result); err == nil && len(ws) > 0 {
-		m.warnings = ws // the RESULT's warnings kept as the model's last (Model.Warnings)
+	views := make([]arrayView, len(parts))
+	for j, p := range parts {
+		if views[j], err = p.view(); err != nil {
+			return nil, err
+		}
+	}
+	if err := m.callNamedDsts(md.op, xv, noY, wv, keys, values, views, rank, flags, nil, nil); err != nil {
+		return nil, err
 	}
 	return parts, nil
 }
