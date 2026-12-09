@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu gpu
+"""Native checks of lane dev-cpu (2026-12-09; decided item 8: device='cpu' asked of a GPU library is served): the words
+and the decisions the C root forwards by (core/column_forward.mojo, core/member_route_rule.mojo).
+
+  - THE ROUTE'S WORDS: on the CPU column device='cpu' is served ("") and device='gpu' is refused in
+    DEVICE_GPU_ABSENT_TEXT (unchanged); on a GPU column device='cpu' answers MEMBER_ROUTE_CPU_FORWARD_TEXT, which holds
+    MEMBER_ROUTE_CPU_FORWARD_MARK (the words the C root catches to forward: the two constants must agree, or a GPU
+    library would refuse device='cpu' again).
+  - THE OWNER: a library never forwards its own states (`column_forward_owned(MEMBER_STATE_LIBRARY)` is False on
+    every column); a GPU library forwards exactly the CPU column's states; the CPU library forwards nothing.
+  - THE NAMED DEVICE: a call's named values asking device='cpu' are seen by a GPU library only
+    (`column_forward_named_cpu`); 'gpu', another key and positional values are not.
+  - A forwarded entry number out of range is refused in words, before any library is opened.
+
+The forward itself (two libraries in one process, the state made by the CPU library and called through the GPU one)
+is the C smoke's to show on a box with both libraries installed side by side (RUN OWED, the orchestrator's): a native
+check binary has no CPU library beside it. Light: a few single calls; nothing to split.
+"""
+from std.testing import TestSuite
+from core.device_route import DEVICE_CPU, DEVICE_GPU, DEVICE_GPU_ABSENT_TEXT
+from core.member_route_rule import (
+    MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_CPU_FORWARD_TEXT, MEMBER_ROUTE_CPU_FORWARD_MARK,
+    member_route_device_refusal,
+)
+from core.member_state_table import MEMBER_STATE_LIBRARY
+from core.column_forward import (
+    COLUMN_FORWARD_CPU_LIBRARY, COLUMN_FORWARD_SLOTS, column_forward_owned, column_forward_named_cpu,
+    column_forward_entry,
+)
+from checks.native_tests.testsuite_cases import require as _require
+
+
+def _c(text: String) -> List[UInt8]:
+    """`text` as NUL-ended bytes (a C string the scan reads)."""
+    var bytes = List[UInt8]()
+    var raw = text.as_bytes()
+    for i in range(len(raw)):  # small-loop(the bytes of one short key)
+        bytes.append(raw[i])
+    bytes.append(UInt8(0))
+    return bytes^
+
+
+def test_marker_inside_text() raises:
+    _require(String(MEMBER_ROUTE_CPU_FORWARD_TEXT).find(String(MEMBER_ROUTE_CPU_FORWARD_MARK)) >= 0,
+             "the C root's forward marker is part of the route's words")
+    _require(String(MEMBER_ROUTE_CPU_FORWARD_TEXT).startswith("ValueError: "), "a ValueError, as every device word")
+
+
+def test_route_device_words() raises:
+    var cpu = member_route_device_refusal(DEVICE_CPU)
+    var gpu = member_route_device_refusal(DEVICE_GPU)
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _require(cpu.byte_length() == 0, "the CPU column serves device='cpu': " + cpu)
+        _require(gpu == String(DEVICE_GPU_ABSENT_TEXT), "the CPU column refuses device='gpu': " + gpu)
+    else:
+        _require(cpu.find(String(MEMBER_ROUTE_CPU_FORWARD_MARK)) >= 0,
+                 "a GPU column's route answers device='cpu' with the forward words: " + cpu)
+        _require(gpu.byte_length() == 0, "a GPU column serves device='gpu': " + gpu)
+
+
+def test_owner() raises:
+    _require(not column_forward_owned(MEMBER_STATE_LIBRARY), "a library never forwards its own states")
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _require(MEMBER_STATE_LIBRARY == COLUMN_FORWARD_CPU_LIBRARY, "the CPU library's word is the forward word")
+        _require(not column_forward_owned(COLUMN_FORWARD_CPU_LIBRARY), "the CPU library forwards nothing")
+    else:
+        _require(column_forward_owned(COLUMN_FORWARD_CPU_LIBRARY), "a GPU library forwards a CPU state")
+        _require(not column_forward_owned(-1), "an unknown word is not forwarded")
+
+
+def test_named_device() raises:
+    var k_n = _c(String("n_estimators"))
+    var k_device = _c(String("device"))
+    var t_cpu = _c(String("cpu"))
+    var t_gpu = _c(String("gpu"))
+    var keys: List[Int] = [Int(k_n.unsafe_ptr()), Int(k_device.unsafe_ptr())]
+    var kinds: List[Int64] = [Int64(0), Int64(3)]  # INT, TEXT
+    var cpu_texts: List[Int] = [0, Int(t_cpu.unsafe_ptr())]
+    var gpu_texts: List[Int] = [0, Int(t_gpu.unsafe_ptr())]
+    var asks_cpu = column_forward_named_cpu(2, Int(keys.unsafe_ptr()), Int(kinds.unsafe_ptr()),
+                                            Int(cpu_texts.unsafe_ptr()))
+    var asks_gpu = column_forward_named_cpu(2, Int(keys.unsafe_ptr()), Int(kinds.unsafe_ptr()),
+                                            Int(gpu_texts.unsafe_ptr()))
+    var positional = column_forward_named_cpu(2, 0, Int(kinds.unsafe_ptr()), Int(cpu_texts.unsafe_ptr()))
+    _ = k_n
+    _ = k_device
+    _ = t_cpu
+    _ = t_gpu
+    _ = keys
+    _ = kinds
+    _ = cpu_texts
+    _ = gpu_texts
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        _require(not asks_cpu, "the CPU library never forwards a named device")
+    else:
+        _require(asks_cpu, "a GPU library sees device='cpu' among the named values")
+    _require(not asks_gpu, "device='gpu' is not forwarded")
+    _require(not positional, "positional values (keys NULL) are not scanned")
+
+
+def test_entry_number_refused() raises:
+    var refused = String("")
+    try:
+        _ = column_forward_entry(COLUMN_FORWARD_SLOTS, "mojolearn_member_new", 0)
+    except problem:
+        refused = String(problem)
+    _require(refused.find("no forwarded entry") >= 0, "an entry number out of range is refused: " + refused)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()
