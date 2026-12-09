@@ -35,7 +35,7 @@ from xtrees.glue_calls import xt_ref
 from xtrees.dart_calls import xd_ref
 from xtrees.trees_forest_run import forest_export_counts
 from xtrees.trees_boost_run import rte_fit_run, rte_numbering_run, rte_transform_run, _dart_thr
-from core.trees_dart_rounds_run import DartWords, DartMemberShape, dart_member_config, DART_M_WORDS, DART_M_OFF_START
+from gbdt.trees_dart_rounds_run import DartWords, DartMemberShape, dart_member_config, DART_M_WORDS, DART_M_OFF_START
 from std.memory import bitcast
 from core.entry_table import EntryRef
 from core.device_route import DeviceRoute, DEVICE_CPU

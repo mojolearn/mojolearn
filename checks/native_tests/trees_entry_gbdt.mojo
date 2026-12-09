@@ -24,7 +24,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from xtrees.trees_entry_table import TreesEntryKey
 from gbdt.fit_request import GbdtFitArgs, GbdtFitOutcome, GBDT_ARG_NO_INT, GBDT_ARG_NO_FLOAT, GBDT_ENTRY_ABI, XG_OP_COUNT
 from gbdt.gbdt_entry import GbdtImage, gbdt_entry_dispatch, gbdt_entry_publish
-from core.gbdt_entry_table import gbdt_table_entry
+from gbdt.gbdt_entry_table import gbdt_table_entry
 from gbdt.fit_calls import xg_ref, xg_row_major, xg_numeric_mode, xg_model_dim, xg_fit
 from core.fit_loop_clock import FitLoop
 

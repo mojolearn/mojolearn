@@ -124,7 +124,7 @@ from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.entry_table import EntryRef, entry_ref_gil_free, entry_ref_vendor
-from core.gbdt_entry_table import gbdt_vendor_word
+from gbdt.gbdt_entry_table import gbdt_vendor_word
 from gbdt.fit_request import GbdtFitArgs, gbdt_string_at
 from gbdt.fit_calls import (
     xg_row_major, xg_model_dim, xg_fit, xg_fit_words, xg_resident, xg_resident_prepare, xg_resident_predict, xg_predict,
@@ -174,7 +174,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
-from core.trees_gbdt_metadata import gbdt_tree_metadata
+from gbdt.trees_gbdt_metadata import gbdt_tree_metadata
 from core.member_families import MEMBER_FAMILY_GBDT
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call

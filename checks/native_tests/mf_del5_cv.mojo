@@ -46,7 +46,7 @@ from core.msel_split_spec_run import (
     MSEL_SPEC_KFOLD, MSEL_SPEC_STRATIFIED_KFOLD,
 )
 from xtrees.trees_calibrated_fit_run import cal_cv_check, CAL_LOO_WORDS
-from core.gbdt_cat_words import gbdt_cat_outside_words
+from gbdt.gbdt_cat_words import gbdt_cat_outside_words
 
 comptime CASES = 5
 

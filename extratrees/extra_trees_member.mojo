@@ -11,7 +11,7 @@ classifier, kind 1 the regressor.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.forest_member_run import fm_member, fm_store_address
-from core.gbdt_entry_table import gbdt_vendor_word
+from gbdt.gbdt_entry_table import gbdt_vendor_word
 from core.member_abi import member_publish, member_call_from_spans
 from core.member_families import MEMBER_FAMILY_EXTRA_TREES
 from core.native_descriptor_abi import NativeDescriptorError

@@ -105,7 +105,7 @@ from ensemble.member_route_rows_meta import meta_route_serves, meta_route, meta_
 # ---- the wave-1 member lanes' rows files (W1 / W2 add one import and their dispatch lines per
 #      core/member_route_rows_<lane>.mojo; wired by W1C-CAPI, 2026-12-06)
 # lane M-GBDT: Gbdt (16) on both columns (moved out of fam2c with the GBDT GPU guard)
-from core.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
+from gbdt.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3gbdt_route_refusal
 # lane N-SPLIT: the splitters (57)
 from core.member_route_rows_split import split_route_serves, split_route, split_route_refusal
 # lane M-TREES: the Forest row's x_trees glue (`third`: apply, staged_predict, predict_with_leaves) is in

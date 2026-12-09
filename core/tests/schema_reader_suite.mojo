@@ -20,7 +20,7 @@ from core.member_schema_types import (
     SCHEMA_COND_BELOW_ROWS, SCHEMA_COND_CODES,
     SCHEMA_ACCEPT_SPELLING, SCHEMA_ACCEPT_NUMBER, SCHEMA_FORM_WORD_CODE, SCHEMA_FORM_WORD_VALUE,
 )
-from core.trees_dart_words import dart_schema_finish
+from gbdt.trees_dart_words import dart_schema_finish
 from core.member_score import member_score_accuracy, member_score_r2, member_score_r2_weighted
 from core.member_schema_text import schema_float_repr, schema_float32_repr, schema_float_fixed, schema_parse_float
 from core.cluster_member_words import member_words_take_f32

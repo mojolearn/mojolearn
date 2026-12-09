@@ -17,7 +17,7 @@ samples columns); the staged path refuses an invalid seed at construction (the c
 passes False there. Cost: once per member construction (about 75 words), never per fit, row or predict.
 """
 from std.memory import bitcast
-from core.trees_dart_rounds_run import DartMemberShape, dart_member_config
+from gbdt.trees_dart_rounds_run import DartMemberShape, dart_member_config
 from xtrees.trees_boost_run import _dart_thr
 
 #: gbdt/dart_member.mojo `_HEAD`: the words ahead of the members' parameter slots
