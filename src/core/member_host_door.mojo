@@ -118,6 +118,7 @@ from core.member_result import member_result_negative  # lane runtime-decisions 
 from core.member_result import member_result_list_by, member_result_list_sizes  # audit runtime-decisions ("list_by")
 from core.member_result import member_result_pairs  # lane thin2-core: THE PAIRS FORM (a window method's "pairs")
 from core.member_result import member_result_list_into  # lane thin2-core: the list form into the caller's dsts
+from core.member_result import member_result_list_dsts_ready  # lane thin3-core: its dsts checked before the call
 from core.member_result import member_result_text_value  # lane thin2-core (row 32): a U8 output's text form
 from core.member_abi import MEMBER_BOOL  # lane thin2-core (row 32): a "bool" U8 output's dtype
 from core.result_store import ResultNesting  # audit runtime-decisions: the list form's "@nesting" fields
@@ -2764,7 +2765,9 @@ def member_host_call_list_dsts(plan: MemberPlan, record: MemberSchemaRecord, ope
     """THE LIST FORM INTO THE CALLER'S DSTS (lane thin2-core, item 3): the call runs as the RESULT call does (the member
     writes the whole answer once into a core buffer, `member_host_call_result` with no cut), then output j's columns
     go straight into dst j (core/member_result.mojo `member_result_list_into`): one copy, no RESULT kept. Once per
-    such call."""
+    such call. Lane thin3-core: the dst count, homes and columns are checked BEFORE the member runs
+    (`member_result_list_dsts_ready`): a wrong dst costs no work and nothing is written."""
+    member_result_list_dsts_ready(sizes, dsts)
     var kept = List[ResultArray]()
     member_host_call_result(plan, record, operation, call, keys, values, kept, False)
     if len(kept) == 0:

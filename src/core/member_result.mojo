@@ -482,6 +482,26 @@ def member_result_list_by(mut result: List[ResultArray], at: Int, sizes: List[In
     nesting.as_list(name, len(sizes))
 
 
+def member_result_list_dsts_ready(sizes: List[Int], dsts: List[MemberMatrix]) raises:
+    """The checks of `member_result_list_into` that need no answer (lane thin3-core, audit of thin2-core item 3): the
+    dst count, each dst a host array with data and sizes[j] columns. Run BEFORE the member is called, so a wrong dst
+    costs no fit work and nothing is written; the answer's rows and dtype are checked by `member_result_list_into`
+    before its first write. One compare per output."""
+    var t = len(sizes)
+    if len(dsts) != t:
+        raise Error("ValueError: mojolearn core C API: this fit has " + String(t) + " outputs: give " + String(t)
+            + " dsts (one per output), got " + String(len(dsts)))
+    for j in range(t):  # small-loop(the fit's outputs: one check of each dst)
+        ref d = dsts[j]
+        var d_cols = d.cols if d.cols > 0 else 1
+        if d.home != MEMBER_HOME_HOST or d.data == 0 or d_cols != sizes[j]:
+            raise Error("ValueError: mojolearn core C API: dst " + String(j) + " holds output " + String(j)
+                + ": a host array of " + String(sizes[j]) + " columns (mojolearn_member_list_counts gives the "
+                + "counts), got " + String(d.rows) + " x " + String(d.cols)
+                + (String(" in device memory") if d.home != MEMBER_HOME_HOST else String(""))
+                + (String(" with no data") if d.data == 0 else String("")))
+
+
 def member_result_list_into(whole: ResultArray, sizes: List[Int], dsts: List[MemberMatrix]) raises:
     """THE LIST FORM INTO THE CALLER'S DSTS (lane thin2-core, 2026-12-09; the dst form of the RESULT list above): the
     answer `whole` (rows x sum(sizes), as the member wrote it once) cut BY COLUMNS straight into dst j, rows x sizes[j]
