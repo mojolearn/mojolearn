@@ -84,7 +84,7 @@ from core.experiment_guards_trees import TREES_GUARDS_OK
 from core.process_setup import process_setup  # lane lost-mechanisms: the AMD memory-manager bound, at the handshake
 from core.member_abi import (
     MemberCall, MemberMatrix, MemberPlan, member_call,
-    MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
+    MEMBER_OP_CAPABILITIES, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_PREDICT_PROBA, MEMBER_OP_DECISION, MEMBER_OP_SCORE, MEMBER_OP_OUTPUTS, MEMBER_OP_TRANSFORM,
     MEMBER_OP_INVERSE_TRANSFORM, MEMBER_OP_PREDICT_STD, MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_EXPORT,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_BLOCK_BY_INDEX, MEMBER_F32, MEMBER_F64, MEMBER_OP_IMPORT,
@@ -97,7 +97,7 @@ from core.index_base import index_base_add as _add_base  # the body moved unchan
 from core.member_host_surface import member_host_defaults, member_host_shape, member_host_shape_from_fit
 from core.member_host_door import (
     member_host_apply, member_host_outputs_sized, member_host_labels_restore,
-    member_host_named_refusal, member_host_record, MemberNamed,
+    member_host_named_refusal, MemberNamed,
     member_host_call, member_host_nested, member_host_grid, member_host_folds, member_host_no_method,
 )
 from core.member_digest import member_digest_hex, member_training_digest_hex
@@ -105,9 +105,10 @@ from core.member_digest import member_digest_hex, member_training_digest_hex
 # of a RESULT and the core verify
 from core.member_state_ops import (
     member_state_mint_made, member_state_fit, member_state_free, member_state_new_named, member_state_nested_of,
-    member_state_publish_late, member_state_construction_notices, member_state_complex_notices,
+    member_state_construction_notices, member_state_complex_notices,
     member_state_y_column, member_state_y_column_notice,  # lane old-python-core r3 MY: a RESULT fit's column y
     member_state_fit_result,  # lane thin3-core: the RESULT fit's one body (the Mojo API's Member calls it too)
+    member_state_new, member_state_clone,  # lane thin4-core: the raw NEW and the clone, one body with the Mojo API
 )
 from core.member_digest import result_digest_hex
 from core.core_verify import (
@@ -140,7 +141,7 @@ from core.member_lent import LENT_MIN_ELEMENTS, lent_view, lent_len, lent_f64_pt
 from core.member_lent import lent_view_f32, lent_owned  # lane parity-wiring (PW-4: float32 views)
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_route_resolve import (
-    member_route, member_route_refusal, member_route_serves, member_route_new_kind, MEMBER_ROUTE_KIND_ANY,
+    member_route, member_route_refusal, member_route_serves, MEMBER_ROUTE_KIND_ANY,
 )
 from core.member_state_table import (
     MemberStatePtr, member_state_mint, member_state_at, member_state_find, MEMBER_STATE_LIBRARY,
@@ -157,9 +158,8 @@ from core.member_route_rule import (
     MEMBER_ROUTE_MODE_DEFAULT, member_route_devices_mask, member_route_modes_mask,
 )
 from core.member_families import (
-    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CAUSAL, MEMBER_FAMILY_PARALLEL, MEMBER_FAMILY_CONFORMAL,
-    MEMBER_FAMILY_EXPLAIN,
-)
+    MEMBER_FAMILY_ENSEMBLE, MEMBER_FAMILY_SPLIT, MEMBER_FAMILY_CONFORMAL,
+)  # (lane thin4-core: CAUSAL / PARALLEL / EXPLAIN went with the clone's body to core/member_state_ops.mojo)
 # lane untangle-front (2026-12-09): the conformal held models and CausalLM.blocks through core/seam_capi_results.mojo
 # (inlined direct calls in the single library; the family's unit in a split build), their words core/seam_front_words
 from core.seam_capi_results import seam_conformal_held_result, seam_causal_blocks_result
@@ -276,7 +276,7 @@ from core.member_present_entry import member_present_output, member_present_outp
 from core.member_result import member_result_form, member_result_text_labels
 # lane core-state (rows 15, 19, 21, 28, 29, 31): the state blob, the class-checked load, clone, the one-call
 # construction, CausalLM.blocks, the settings a restore carries
-from core.member_meta_archive import meta_state_save_into, meta_state_load, meta_model_load_as, meta_clone
+from core.member_meta_archive import meta_state_save_into, meta_state_load, meta_model_load_as
 from core.member_construct_steps import (
     member_construct_steps, member_construct_fit, member_construct_settings_keys, member_construct_settings_values,
 )
@@ -626,31 +626,9 @@ def mojolearn_member_new(family: Int, params: Int, n_params: Int, device: Int, s
         return _arguments("mojolearn_member_new: params is NULL with " + String(n_params) + " words")
     try:
         # the device the caller names (or MOJOLEARN_DEVICE_DEFAULT, the library's) is admitted against this library's
-        # column once, here; every later call of the state runs on that column (ABI 7). The route of the kind NEW
-        # word 0 names (a kind-dependent family), resolved ONCE and kept with the state (core/member_state_table.mojo)
-        member_state_publish_late(family)  # lane wire-core2: the late-bound entries (two compares for other families)
-        var plan = member_route(family, member_route_new_kind(family, params, n_params), device,
-                                MEMBER_ROUTE_MODE_DEFAULT, -1)
-        var call = MemberCall(plan.route)
-        call.params = params
-        call.param_count = n_params
-        _ = member_call(plan.member, MEMBER_OP_NEW, call)
-        var made = call.state
-        var handle = 0
-        try:
-            # the state's record (its kind-exact mask and class name: one metadata call, once here; every later
-            # call read the mask again before, lane CAPI-STATE), kept in the entry with the plan
-            var record = member_host_record(plan, made)
-            handle = member_state_mint(plan.copy(), made, record^)
-        except error:
-            # the mask or the table refused (full): the NEW state goes first, the words are returned
-            var free = MemberCall(plan.route, made)
-            try:
-                _ = member_call(plan.member, MEMBER_OP_FREE, free)
-            except:
-                pass
-            raise error^
-        _put(state, handle)
+        # column once, here; every later call of the state runs on that column (ABI 7). Lane thin4-core: the body is
+        # core/member_state_ops.mojo `member_state_new` (moved; the Mojo API's Member(family, params) calls it too)
+        _put(state, member_state_new(family, params, n_params, device))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -1880,6 +1858,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # (HighlyVariableGenes.fit_transform) is the member's CSR RESULT. One test for every other fit
                 # (lane thin3-core: the one core body, core/member_state_ops.mojo `member_state_fit_result`, which the
                 # Mojo API's Member calls too)
+                if call.y.given():
+                    call.classes = MEMBER_CLASSES_GIVEN  # lane thin4-core: routed by the core, as every other fit
                 var sparse_y_column = member_state_fit_result(entry, call, query, True, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if sparse_y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -1899,6 +1879,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # lane old-python-core r3 MY: y's rank and the column-vector y (ravel + DataConversionWarning), the
                 # steps `member_state_fit` takes for every other fit; lane thin3-core: the one core body
                 # (core/member_state_ops.mojo `member_state_fit_result`, which the Mojo API's Member calls too)
+                if call.y.given():
+                    call.classes = MEMBER_CLASSES_GIVEN  # lane thin4-core: routed by the core, as every other fit
                 var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -4025,27 +4007,10 @@ def mojolearn_estimator_clone(state: Int, family: Int, clone: Int) abi("C") -> I
         return _arguments("mojolearn_estimator_clone: state, family and clone must not be 0 / NULL")
     try:
         var entry = _entry_here(state, "mojolearn_estimator_clone")
-        if not entry[].record.named():
-            raise Error("ValueError: mojolearn core C API: clone reads the schema: the state was made by "
-                + "mojolearn_member_new, not by name")
-        var fam = entry[].plan.family
-        # lane wire6: a conformal class / explainer too (its record names the caller's estimators, which the clone
-        # must hold as the original does: core/member_state_ops.mojo `member_state_hold_callers`)
-        if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
-                or fam == MEMBER_FAMILY_EXPLAIN):
-            # lane causal (W5) and lane P1b (D8), applied by lane wire-core: these classes are made only through their
-            # admission (causal) or attach hook (PARALLEL), so the clone is the construction by name again from the
-            # record's named values (core/member_state_ops.mojo `member_state_new_named`); one compare otherwise
-            var cloned = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
-            _put(family, fam)
-            _put(clone, cloned)
-            return CAPI_OK
-        # interface version 14 (lane core-state W-CS5, row 19): a META state, or one holding a grid or folds, is cloned
-        # through the settings hand-over (core/member_meta_archive.mojo `meta_clone`); every other state as before
-        # (`member_host_clone`, one family compare and three length tests more)
-        var made = meta_clone(entry[].plan, entry[].record, entry[].state)
-        var made_family = made.plan.family
-        var handle = _mint(made^)
+        # lane thin4-core: the body is core/member_state_ops.mojo `member_state_clone` (moved; the Mojo API's
+        # Member.clone calls it too, META and causal / parallel / conformal / explainer states included)
+        var made_family = 0
+        var handle = member_state_clone(entry, made_family)
         _put(family, made_family)
         _put(clone, handle)
         return CAPI_OK

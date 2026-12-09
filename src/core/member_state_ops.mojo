@@ -29,6 +29,11 @@ Serial by nature: one state per call; the member's own RUN is parallel inside as
 from core.member_abi import MemberCall, member_call, MEMBER_OP_FREE, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_FIT
 from core.member_host_door import member_host_fit, member_host_partial_fit, MemberNamed
 from core.member_host_door import member_host_fit_result, member_host_fit_sparse_result  # lane thin3-core
+# lane thin4-core (thin4-g3 NEEDS FROM CORE 2): the raw NEW and the clone, lifted from the C root
+from core.member_abi import MEMBER_OP_NEW
+from core.member_route_resolve import member_route_new_kind
+from core.member_host_door import member_host_record
+from core.member_meta_archive import meta_clone
 from core.member_abi import MemberMatrix  # lane thin3-core: member_state_fit_result's no-dst call
 from core.member_schema_state import MemberSchemaRecord, MemberFitKept
 from core.member_schema_types import (
@@ -258,6 +263,59 @@ def _mint_lifted(var made: MemberNamed, minted: List[Int]) raises -> Int:
     except error:
         member_host_free_minted(minted)
         raise error^
+
+
+def member_state_new(family: Int, params: Int, n_params: Int, device: Int) raises -> Int:
+    """A NEW state of `family` from its raw construction words (`params`, `n_params` of them), on `device` (lane
+    thin4-core, thin4-g3 NEEDS FROM CORE 2: the body of capi/mojolearn_core_capi.mojo `mojolearn_member_new`, moved
+    statement for statement, so the C root and the Mojo API's Member(family, params) run ONE body): the late-bound
+    entries published, the route of the kind NEW word 0 names resolved ONCE (a kind-dependent family) and kept with the
+    state, the state's record read once, then minted into the table; a refused mint frees the NEW state first. Answers
+    the handle. Once per construction."""
+    member_state_publish_late(family)  # lane wire-core2: the late-bound entries (two compares for other families)
+    var plan = member_route(family, member_route_new_kind(family, params, n_params), device,
+                            MEMBER_ROUTE_MODE_DEFAULT, -1)
+    var call = MemberCall(plan.route)
+    call.params = params
+    call.param_count = n_params
+    _ = member_call(plan.member, MEMBER_OP_NEW, call)
+    var made = call.state
+    try:
+        # the state's record (its kind-exact mask and class name: one metadata call, once here), kept in the entry
+        var record = member_host_record(plan, made)
+        return member_state_mint(plan.copy(), made, record^)
+    except error:
+        # the mask or the table refused (full): the NEW state goes first, the words are returned
+        var free = MemberCall(plan.route, made)
+        try:
+            _ = member_call(plan.member, MEMBER_OP_FREE, free)
+        except:
+            pass
+        raise error^
+
+
+def member_state_clone(entry: MemberStatePtr, mut family: Int) raises -> Int:
+    """scikit-learn's clone of the state at `entry` (lane thin4-core, thin4-g3 NEEDS FROM CORE 2: the body of
+    capi/mojolearn_core_capi.mojo `mojolearn_estimator_clone`, moved, so the C root and the Mojo API's Member.clone run
+    ONE body): a NEW UNFITTED state with the state's parameters. A causal / parallel / conformal / explainer class is
+    made by name again from the record's named values (its admission or attach hook, holding the caller's estimators
+    as the original does); every other state, META ones included, through the settings hand-over
+    (core/member_meta_archive.mojo `meta_clone`). Sets `family` to the clone's family; answers its handle. Refused in
+    words for a state not made by name. Once per clone."""
+    if not entry[].record.named():
+        raise Error("ValueError: mojolearn core C API: clone reads the schema: the state was made by "
+            + "mojolearn_member_new, not by name")
+    var fam = entry[].plan.family
+    if (fam == MEMBER_FAMILY_CAUSAL or fam == MEMBER_FAMILY_PARALLEL or fam == MEMBER_FAMILY_CONFORMAL
+            or fam == MEMBER_FAMILY_EXPLAIN):
+        var cloned = member_state_new_named(entry[].record.index, entry[].record.keys, entry[].record.values)
+        family = fam
+        return cloned
+    var made = meta_clone(entry[].plan, entry[].record, entry[].state)
+    var made_family = made.plan.family
+    var handle = member_state_mint_made(made^)
+    family = made_family
+    return handle
 
 
 def member_state_new_named(index: Int, keys: List[String], values: List[SchemaValue]) raises -> Int:
@@ -825,11 +883,23 @@ def member_state_fit_result(entry: MemberStatePtr, mut call: MemberCall, query: 
     names (its own steps, unchanged)."""
     call.fit_output = query
     call.dst = MemberMatrix()
+    # lane thin4-core (thin4-g3 NEEDS FROM CORE 1; the C root's RESULT fit skipped both, as the Mojo API's Member kept
+    # them locally): a set_params whose fit could not be carried left a replacement WAITING, which takes the state's
+    # place now, and y is ROUTED by the fit method's inputs, the two steps `member_state_fit` takes for every other
+    # fit. One compare each for a fit that needs neither
+    if entry[].record.pending != 0:
+        member_host_apply_pending(entry[].plan, entry[].state, entry[].record, False)
+        call.state = entry[].state
+        call.route = entry[].plan.route
+        member_state_hold_callers(entry)
     var y_matrix = member_present_take_y_matrix(call.y)
     var y_word = (call.y.dtype & 255) if call.y.supplied() else -1
     var y_column = member_state_y_column(entry[].record, entry[].plan, y_matrix, call, MEMBER_OP_FIT)
     if y_column:
         y_matrix = False
+    if call.classes == MEMBER_CLASSES_GIVEN:
+        call.classes = member_state_route_y(entry[].record, entry[].plan.family, MEMBER_OP_FIT, call.fit_output,
+                                            call.y.supplied())
     var fitted = MemberFitKept()
     try:
         if sparse:
