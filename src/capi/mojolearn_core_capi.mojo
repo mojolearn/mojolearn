@@ -2091,6 +2091,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                                  arrays, ranks, shapes, array_dtypes, n_dst, dsts, dst_ranks, dst_shapes, dst_dtypes,
                                  flags, value, result)
         lock = ProcessLockHold(entry[].process_lock, entry[].record.mask)  # the caller gives it back
+        if family == MEMBER_FAMILY_LM_CAUSAL and op == MEMBER_OP_PREDICT and query == CAUSAL_CHECK_QUERY + 1:
+            # lane thin7-core item 3 (wired by lane capi-root2): CausalLM.check is the core check of this state
+            # (`_causal_check_call`, the check function's route row). One compare for every other state
+            return _causal_check_call(state, n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles,
+                                      n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, result)
         var method_query =(query if op == MEMBER_OP_FIT else (query - 1 if query > 0 else -1))
         # interface version 14 (lane wire5-core; core-state W-CS2, core-params W7, core-admission W-ADM7): a method with
         # a CALL FORM the core decides (a settings param, block keywords, lifted param groups, an input alias, a
@@ -6698,12 +6703,24 @@ def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents
         return _refused(String(error))
 
 
-from recipe.check_entry import check_state_text as _thin7_check_state_text, CHECK_ADDRESSES as _THIN7_CHECK_ADDRESSES
-from recipe.check_entry import CHECK_INTS as _THIN7_CHECK_INTS, CHECK_NONE as _THIN7_CHECK_NONE
+# lane capi-root2 (item 2, layering rule a): the check body is reached through ITS ROUTE ROW (the function table
+# "mojolearn.check.v1", recipe/function_rows_misc_b.mojo, dispatched by core/function_route_rows.mojo as every
+# function's), never by importing recipe/ (a family module) into the C root. The request words are the check entry's
+# (recipe/check_entry.mojo THE REQUEST), restated here as numbers because that module is not imported.
+from core.function_route_rows import function_rows_route as _check_route_of
+from core.entry_table import entry_ref_call as _check_entry_call
 from core.member_result import member_result_text_value as _thin7_text_value
 
 #: CausalLM's "check" method (core/schema/lm_causal.json query 15; transformer/causal_member.mojo LM_M_CHECK)
 comptime CAUSAL_CHECK_QUERY = 15
+#: the check function's entry table and its request (recipe/check_entry.mojo CHECK_ABI, CHECK_OP_CHECK,
+#: CHECK_ADDRESSES, CHECK_INTS, CHECK_NONE) and the bound of its one output (core/schema/functions/check.json "bound")
+comptime _CHECK_TABLE = "mojolearn.check.v1"
+comptime _CHECK_OP = 0
+comptime _CHECK_ADDRESSES = 5
+comptime _CHECK_INTS = 11
+comptime _CHECK_NONE = -9223372036854775808
+comptime _CHECK_BOUND = 65536
 
 
 def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, numbers: Int, integers: Int,
@@ -6742,27 +6759,29 @@ def _causal_check_call(state: Int, n_keywords: Int, keywords: Int, kinds: Int, n
         var ext = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=extents)
         if rank < 1 or rank > 2 or extents == 0:
             raise Error("ValueError: CausalLM.check: ids is rank 1 or 2, got rank " + String(rank))
-        var words_a = List[Int](length=_THIN7_CHECK_ADDRESSES, fill=0)
-        var words_q = List[Int](length=_THIN7_CHECK_INTS, fill=0)
+        var route = _check_route_of(String(_CHECK_TABLE))  # the route row (once per check: a few compares)
+        if not route.served:
+            raise Error(route.refusal)
+        var bytes = List[UInt8](length=_CHECK_BOUND, fill=0)  # the answer's bytes (the entry writes them here)
+        var words_a = List[Int](length=_CHECK_ADDRESSES, fill=0)
+        var words_q = List[Int](length=_CHECK_INTS, fill=0)
+        words_a[0] = Int(bytes.unsafe_ptr())
         words_a[1] = Int(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=arrays)[0])
         words_a[2] = Int(method.unsafe_ptr()) if given_method else 0
+        words_q[0] = _CHECK_BOUND
         words_q[1] = Int(ext[0])
         words_q[2] = Int(ext[1]) if rank == 2 else 1
         words_q[3] = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=array_dtypes)[0])
         words_q[4] = rank
         words_q[5] = method.byte_length()
         words_q[7] = state
-        words_q[9] = _THIN7_CHECK_NONE
-        var text = _thin7_check_state_text(MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(
-            words_a.unsafe_ptr())), MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=Int(words_q.unsafe_ptr())))
+        words_q[9] = _CHECK_NONE
+        var floats = List[Float64]()
+        var n = _check_entry_call(route.entry, _CHECK_OP, words_a, words_q, floats)  # the answer's length
         _ = len(words_a)  # read through their addresses by the check above
         _ = len(words_q)
         _ = method.byte_length()  # its bytes lent through words_a[2]
-        var bytes = List[UInt8]()
-        var view = text.as_bytes()
-        for b in range(len(view)):  # once per check: the answer's bytes into its RESULT field
-            bytes.append(view[b])
-        var n = len(bytes)
+        bytes.resize(n, UInt8(0))  # the answer's bytes, its length (the entry refused an answer over the bound)
         var fields = List[ResultArray]()
         fields.append(_thin7_text_value(ResultArray(String("value"), MEMBER_U8, 1, n, 0, bytes^)))
         _put(result, result_mint(-1, fields^))
