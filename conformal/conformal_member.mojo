@@ -89,7 +89,7 @@ from conformal.classify import CLASS_LAC, CLASS_RAPS, LAST_FALSE, LAST_TRUE, LAS
 from conformal.request import (
     ConfReq, CR_SPLIT, CR_SORTED_IV, CR_CLASS, CR_CLASS_SETS, CR_FOLDS, CR_CROSS_IV, CR_AGGREGATE, CR_CQR, CR_CQR_IV,
 )
-from core.conformal_schema import (
+from conformal.conformal_schema import (
     CONF_W_KIND, CONF_W_EST, CONF_W_EST2, CONF_W_EST3, CONF_W_SCORE, CONF_W_PREFIT, CONF_W_SEED_GIVEN, CONF_W_SEED,
     CONF_W_KREG_GIVEN, CONF_W_KREG, CONF_W_LAMBDA, CONF_W_METHOD, CONF_W_CV, CONF_W_LEVELS, CONF_W_FORM, CONF_HEAD,
     CONF_FORM_SCALAR,

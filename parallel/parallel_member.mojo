@@ -83,17 +83,17 @@ from core.member_schema_cache import schema_estimator_ref, schema_find_cached
 from core.member_state_table import MemberStatePtr, member_state_hold, member_state_unhold
 from core.member_labels import member_labels_decode_rows, member_labels_decode_columns
 from core.member_convert import member_convert
-from core.parallel_plan_run import plan_indices_admit
-from core.parallel_shard_common_run import shard_bounds
-from core.parallel_shard_native_run import (
+from parallel.parallel_plan_run import plan_indices_admit
+from parallel.parallel_shard_common_run import shard_bounds
+from parallel.parallel_shard_native_run import (
     reference_algorithm_admit, reference_k_admit, reference_cell_limit, reference_width, reference_block_k,
     reference_merge_admit, reference_block_bytes, shard_features_admit, ivf_parts_count, ivf_part_start, ivf_offsets_admit, ivf_queries_admit,
     ivf_features_admit, ivf_merge_admit, ivf_cosine_finalize,
 )
 from core.result_store import ResultArray
 from core.host_parallel import host_parallelize
-from core.array_helpers_run import shard_topk_merge_f32_host_run
-from core.ivf_entry_table import (
+from parallel.array_helpers_run import shard_topk_merge_f32_host_run
+from ivf.ivf_entry_table import (
     IvfIndexWords, IvfIndexSpans, ivf_index_prepare_call, ivf_index_search_call, ivf_index_release_call,
 )
 from ivf.index_arrays_impl import ivf_shard_plan_host, ivf_merge_shards_host, ivf_finalize_distances_host

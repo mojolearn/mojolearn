@@ -26,7 +26,7 @@ same ids come back, so the cache keys and hashes are the host column's. What is 
 is serial by nature: one SHA-256 chain per file, one file write, and a
 handful of manifest members.
 """
-from core.lm_corpus_files_run import (
+from tokenizer.lm_corpus_files_run import (
     corpus_run_atomic_abort, corpus_run_atomic_begin, corpus_run_atomic_commit, corpus_run_hash_file,
     corpus_run_is_file, corpus_run_join, corpus_run_parent, corpus_run_read, corpus_run_seconds,
     corpus_run_write, corpus_run_write_bytes,
@@ -44,7 +44,7 @@ from tokenizer.impl.tokenizer_host_shell_impl import (
 from tokenizer.impl.vocab_build import ranks_text
 from tokenizer.train.bpe_train import BPE_TRAINER_SABOTAGE, TrainedVocabulary, trained_vocab_from_pairs
 from core.entry_table import EntryRef, entry_ref_call, entry_ref_unresolved
-from core.tokenizer_gpu_entry_table import TOK_GPU_OP_CORPUS_ENCODE, TOK_GPU_OP_CORPUS_TRAIN
+from tokenizer.tokenizer_gpu_entry_table import TOK_GPU_OP_CORPUS_ENCODE, TOK_GPU_OP_CORPUS_TRAIN
 from tokenizer.train.emit import render_ranks
 
 comptime TOKENS_SCHEMA = "mojolearn.byte-lm.tokens.v1"

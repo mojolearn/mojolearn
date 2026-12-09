@@ -149,29 +149,29 @@ error_score rule applies as scikit-learn's scorer error would.
 """
 from std.memory import bitcast
 from core.arena_prog_run import MetricRoute
-from core.metrics_reg_run import (
+from metrics.metrics_reg_run import (
     reg_metric_run, reg_metric_options_run, reg_metric_caller, reg_metric_d2, reg_metric_takes_multioutput,
     reg_metric_takes_variance, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE,
     REG_EXPLAINED_VARIANCE, REG_MAX_ERROR, REG_POISSON, REG_GAMMA, REG_D2_ABSOLUTE, REG_PINBALL, REG_TWEEDIE,
     REG_D2_TWEEDIE, REG_D2_PINBALL, REG_MO_UNIFORM,
 )
-from core.mcls_classify_run import (
+from metrics.mcls_classify_run import (
     label_metric_run, label_binary_run, label_metric_options_run, label_binary_options_run, log_loss_run, LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL, LBL_F1, LBL_MCC,
     LBL_MICRO, LBL_MACRO, LBL_WEIGHTED, label_count_run, CNT_LOSS, CNT_COUNT, CNT_CORRECT, log_loss_options_run,
     kappa_run, clr_run,
 )
-from core.mcls_ranking_run import (
+from metrics.mcls_ranking_run import (
     roc_auc_run, roc_auc_options_run, ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED, ROC_OVR_MICRO,
     ROC_OVR_NONE,
 )
-from core.metrics_exp_curve_run import average_precision_run, top_k_run, top_k_options_run, AP_MACRO, AP_NONE
-from core.metrics_exp_rank_run import brier_run, brier_options_run, hinge_run, d2_proba_run
-from core.metrics_exp_common_run import cluster_mi_run
+from metrics.metrics_exp_curve_run import average_precision_run, top_k_run, top_k_options_run, AP_MACRO, AP_NONE
+from metrics.metrics_exp_rank_run import brier_run, brier_options_run, hinge_run, d2_proba_run
+from metrics.metrics_exp_common_run import cluster_mi_run
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.metrics_entry_table import MR_R2, MR_MSE, MR_MAE, MR_RMSE
+from metrics.metrics_entry_table import MR_R2, MR_MSE, MR_MAE, MR_RMSE
 from core.native_descriptor_call import native_descriptor_call
 from core.host_finite_scan import host_all_finite_f32
-from core.metrics_cluster_table import (
+from metrics.metrics_cluster_table import (
     cluster_pair_run, cluster_union_codes, CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO,
     CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
 )

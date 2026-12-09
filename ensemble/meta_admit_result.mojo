@@ -102,7 +102,7 @@ from ensemble.ensemble_member import (
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
 )
-from core.meta_iterimp_owner import MetaIterImpSteps, meta_iterimp_steps
+from x_prep.meta_iterimp_owner import MetaIterImpSteps, meta_iterimp_steps
 from xtrees.trees_boost_run import _sub_seed
 
 comptime _PENDING = "NotImplementedError: mojolearn core C API: "

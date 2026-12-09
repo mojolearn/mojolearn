@@ -220,7 +220,7 @@ from core.seed_u64 import seed_of_word
 from core.host_parallel import host_parallelize
 from core.member_convert import member_convert  # a hard vote's transform codes as float32 (lane care-members)
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
-from core.ensemble_meta_run import meta_f64_zero
+from ensemble.ensemble_meta_run import meta_f64_zero
 from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.device_route import DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_gil_free
@@ -228,10 +228,10 @@ from core.forest_calls import (
     xf_stage_input, xf_unstage_input, xf_dt_default_bins, xf_caps, xf_session_open, xf_session_close,
     xf_export_sizes, xf_export_into, xf_export_release,
 )
-from core.forest_fit_request import XF_CAP_SESSION, XF_CAP_ADA
+from ensemble.forest_fit_request import XF_CAP_SESSION, XF_CAP_ADA
 from core.arena_prog_run import MetricRoute
-from core.prep_classify_prog_run import ClsRunPlan
-from core.prep_select_run import (
+from x_prep.prep_classify_prog_run import ClsRunPlan
+from x_prep.prep_select_run import (
     RfeFitPlan, RfeFitResult, rfe_fit_run, rfe_select_count, rfe_step_count, rfe_final_plan,
 )
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
@@ -261,15 +261,15 @@ from core.member_families import MEMBER_FAMILY_GBDT  # old-python-core r2 F13: R
 from core.member_abi import MEMBER_IGNORES_Y
 from core.member_notices import member_notices_take
 from core.host_finite_scan import host_all_finite_f32
-from core.member_unit_classes import member_unit_recode_rows
+from ensemble.member_unit_classes import member_unit_recode_rows
 from core.array_helpers_impl import class_ratio_f64
 from core.class_weight_plan import ClassWeightInputs, class_weight_rows_plan
-from core.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
+from ensemble.bag_draws import BagWeights, bag_weights, bag_rows_count, bag_draw_units, bag_counts_units
 from core.label_weights_native_api import (
     LabelWeightsDriver, LabelWeightsRequest, LABEL_WEIGHTS_COUNTS, LABEL_WEIGHTS_ROWS,
 )
 from core.label_weights_native import label_weights_native_v1
-from core.forest_class_weight import forest_class_rows
+from ensemble.forest_class_weight import forest_class_rows
 from core.member_notices import member_notice_add, MEMBER_NOTICE_SPLIT_LEAST, MEMBER_NOTICE_BAG_NO_BOOTSTRAP, MEMBER_NOTICE_FOLD_LACKING
 from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselSides, MSEL_SPEC_NONE, MSEL_SPEC_LOO, MSEL_SPEC_STRATIFIED_SHUFFLE, msel_spec_sides, msel_sides_i32,
@@ -284,12 +284,12 @@ from core.member_set_run import (
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from core.trees_entry_table import TreesEntryKey
+from xtrees.trees_entry_table import TreesEntryKey
 from xtrees.glue_calls import (
     xt_ref, xt_device_folds, xt_gather_f32, xt_scatter, xt_indicator_codes, xt_binary_proba, xt_argmax_rows,
     xt_unseen_rows, xt_transpose_f32, xt_exact_sum, xt_iota_i32,
 )
-from core.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
+from xtrees.trees_meta_ridge_run import RidgeMultiFit, ridge_multi_fit_run
 from core.arena_cache_run import arena_scope_store_hold, arena_cache_unhold, arena_store_take_rows, arena_cache_free
 from xtrees.trees_ada_fit_run import (
     ADA_MEMBER_SEED_WORD, AdaFitPlan, AdaFitResult, ada_fit_run, ada_release_handles, ada_release_members,
@@ -297,18 +297,18 @@ from xtrees.trees_ada_fit_run import (
 )
 from xtrees.trees_forest_run import forest_export_counts
 from core.forest_member_run import FM_HEAD, FM_WORD_SLOTS
-from core.forest_config_run import (
+from ensemble.forest_config_run import (
     FOREST_RF_SLOT_BINS, FOREST_RF_SLOT_MAX_SAMPLES, ForestConfig, forest_target_need, forest_target_check,
     FOREST_TARGET_ANY, FOREST_TARGET_POISSON,
 )
-from core.trees_public_inputs_run import TREES_NONFINITE
+from xtrees.trees_public_inputs_run import TREES_NONFINITE
 from xtrees.trees_boost_run import _sub_seed, boost_count_check, boost_weight_flags_check
 from xtrees.trees_calibrated_fit_run import (
     CalFitPlan, CalFitOut, calibrated_fit_run, cal_fold_place, cal_cv_check, CAL_ALL_ANSWERED, CAL_FIT_FAILED,
 )
 from xtrees.trees_meta_run import meta_binary_column_check
 # Lane ENS2 (wave 6): THE ITERATIVEIMPUTER KIND's boxes and RUN (a leaf: it imports no member store).
-from core.meta_iterimp_run import (
+from x_prep.meta_iterimp_run import (
     MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX, meta_iterimp_fit, meta_iterimp_transform,
 )
 from x_prep.iterimp_run import IterImpHeldStep

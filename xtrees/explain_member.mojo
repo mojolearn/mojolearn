@@ -82,7 +82,7 @@ from xtrees.import_member import import_member_model
 from xtrees.agnostic_values_run import (
     AgnMember, AgnRequest, agn_expected_run, agn_kernel_values_run, agn_permutation_values_run,
 )
-from core.trees_dart_rounds_run import (
+from gbdt.trees_dart_rounds_run import (
     DART_M_OFF_START, DART_M_OFF_N, DART_M_NODE_START, DART_M_NODES, DART_M_VAL_START, DART_M_VAL_N, DART_M_WORDS,
 )
 

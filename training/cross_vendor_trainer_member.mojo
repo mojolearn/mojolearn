@@ -87,9 +87,9 @@ from core.member_state_table import member_state_at
 from core.result_store import ResultArray
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from core.parallel_entry_table import PB_OPERATION_COUNT
-from core.parallel_base_entry_host import parallel_base_host_v1
-from core.parallel_base_entry_device import parallel_base_device_v1
+from parallel.parallel_entry_table import PB_OPERATION_COUNT
+from parallel.parallel_base_entry_host import parallel_base_host_v1
+from parallel.parallel_base_entry_device import parallel_base_device_v1
 from core.device_work_lock import device_work_at, DeviceWorkHold
 from core.neural_descriptor_run import NeuralDescriptorRecord
 from core.native_json_value import (
@@ -98,8 +98,8 @@ from core.native_json_value import (
 )
 from core.native_transport_run import transport_clock, transport_hostname
 from core.native_posix_transport_run import posix_close, posix_errno, posix_failure
-from core.byte_checkpoint_native_run import ByteCheckpointWriteFailure, byte_file_read
-from core.lm_corpus_files_run import corpus_run_file_size
+from training.byte_checkpoint_native_run import ByteCheckpointWriteFailure, byte_file_read
+from tokenizer.lm_corpus_files_run import corpus_run_file_size
 from tokenizer.lm_batch_run import lm_batch_dims, lm_batch_steps_run
 from parallel.parallel_byte_native_run import (
     ParallelByteSession, PARALLEL_SCHEDULE_ABI_NAME, PARALLEL_SCHEDULE_OPERATIONS,

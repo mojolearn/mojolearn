@@ -74,8 +74,8 @@ from training.cross_vendor_member import cross_vendor_slot
 from training.cross_vendor_trainer_member import CROSS_KIND_TRAINER, cross_trainer, cross_trainer_open
 from parallel.parallel_byte_native_run import parallel_session_export
 from training.cross_vendor_trainer_member import _classed
-from core.ordered_gradient_sum_host import ordered_gradient_sum_cpu, _ogs_refuse_nonfinite
-from core.parallel_mlp_native_run import mlp_registry_extent, mlp_shards_admit, mlp_fold_admit, mlp_tensor_count_admit
+from training.ordered_gradient_sum_host import ordered_gradient_sum_cpu, _ogs_refuse_nonfinite
+from parallel.parallel_mlp_native_run import mlp_registry_extent, mlp_shards_admit, mlp_fold_admit, mlp_tensor_count_admit
 
 comptime CV_FN_ABI = "mojolearn.cross_vendor.functions.v1"
 comptime CV_FN_ORDERED_FOLD = 0

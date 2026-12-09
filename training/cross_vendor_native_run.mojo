@@ -20,7 +20,7 @@ a fixed order, serial by definition.
 from std.ffi import c_int, external_call
 from std.math import isfinite
 from std.memory import unsafe_memcpy, bitcast
-from core.parallel_entry_table import ParallelEntryKey, parallel_ref, parallel_ordered_fold_f32, PARALLEL_TABLE_BASE
+from parallel.parallel_entry_table import ParallelEntryKey, parallel_ref, parallel_ordered_fold_f32, PARALLEL_TABLE_BASE
 from core.entry_table import EntryRef
 from core.sha256 import Sha256, sha256_hex_addr, sha256_sliced8_hex, _hex32
 from core.transport_header import (

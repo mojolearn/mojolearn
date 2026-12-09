@@ -62,12 +62,12 @@ from model_selection.msel_helpers_calls import (
 )
 # The host-only passes linked into the splitters' unit (lane calltable-msel).
 from core.hotpath_impl_rows import group_fold_assign_i32, strat_alloc_i64, strat_group_plan_i32
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from core.native_descriptor_call import native_descriptor_call
 from x_metrics.descriptor_schema import MP_MODE, MP_VENDOR
 from x_prep.transport_abi import XP_DEV_PUT, XP_DEV_FREE
-from core.prep_entry_table import xp_transport_call
+from x_prep.prep_entry_table import xp_transport_call
 from core.store_entry_table import xp_store_ref
 from model_selection.msel_split_run import (
     MSEL_SPLIT_GOLDEN, MSEL_SPLIT_NONE, MselCounterRng, MselFoldRows, msel_fold_rows_fits, msel_split_mix64,

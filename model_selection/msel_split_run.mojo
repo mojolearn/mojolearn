@@ -18,7 +18,7 @@ offset.
 
 No Python object is read, built or called here.
 """
-from core.metrics_program_plan import MetricProgramPlan
+from metrics.metrics_program_plan import MetricProgramPlan
 
 #: `_expansion_metrics._FOLD_ROWS_BOUND`: the largest K-fold row table.
 comptime MSEL_SPLIT_FOLD_ROWS_BOUND = 1 << 27

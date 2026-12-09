@@ -39,8 +39,8 @@ from std.memory import unsafe_memcpy, alloc
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
 from core.par_twin_cache import _CachedTwin, ParTwinCache, _TWIN_CACHE, _cache_lock  # lane split-seams-a (moved unchanged)
 from core.device_plan import device_plan_enter, device_plan_exit, DEVICE_PLAN_WORKER
-from core.parallel_plan_run import plan_indices_admit, plan_vendor_admit, PLAN_DEVICES_REFUSAL
-from core.parallel_shard_common_run import shard_bounds, shard_width_admit, shard_read_shift
+from parallel.parallel_plan_run import plan_indices_admit, plan_vendor_admit, PLAN_DEVICES_REFUSAL
+from parallel.parallel_shard_common_run import shard_bounds, shard_width_admit, shard_read_shift
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST, MEMBER_ROUTE_VENDOR
 from core.device_route import VENDOR_METAL, VENDOR_CUDA, VENDOR_HIP
 from core.member_state_table import member_state_find, MemberStatePtr, MEMBER_STATE_LIBRARY
