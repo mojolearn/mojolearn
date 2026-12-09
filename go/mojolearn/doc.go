@@ -7,11 +7,12 @@
 //
 // # Estimators
 //
-// Every estimator is a type with a constructor and one option per parameter, named after the Python class and its
-// parameters. Only the options you give are sent; every other parameter takes its usual default.
+// Every estimator is a type with a constructor that takes one struct of its parameters (<Name>Params, one field per
+// parameter of the Python class, each Opt[T]), named after the Python class and its parameters. Only the fields you
+// give (Some(v), or NoneOf[T]() for Python's None) are sent; every other parameter takes its usual default.
 //
 //	x := mojolearn.NewMatrix[float32](100, 3) // fill x.Data, row after row
-//	km, err := mojolearn.NewKMeans(mojolearn.KMeansNClusters(3), mojolearn.KMeansRandomState(0))
+//	km, err := mojolearn.NewKMeans(mojolearn.KMeansParams{NClusters: mojolearn.Some(3), RandomState: mojolearn.Some(0)})
 //	if err != nil {
 //		log.Fatal(err)
 //	}
