@@ -2515,7 +2515,8 @@ static mxArray *ml_result_raw(int64_t result, const char *name) {
  * out_classes, want_result, raw_fields -> [dsts (cell row), value, field_names, field_values, notice_texts,
  * notice_categories]. ONE METHOD OF THE RICH FORM (C54 array block, C55 outputs, C59 admit) through
  * mojolearn_member_call_named: X a uint8 row (x_dtype U8: bytes as given), an int64 row (x_dtype I64: ids), or what
- * ml_x_of takes; y an int64 vector (I64 d x 1: a ragged input's lengths) or what ml_y_of takes; the array block in the
+ * ml_x_of takes; y an int64 vector (I64 d x 1: ids; thin4-g2: no longer a ragged X's lengths, which the core takes
+ * from the array list) or what ml_y_of takes; the array block in the
  * method's declared order (ml_farray_of: a key per array, a variadic list's key repeated); out_kinds per output 0 (not a
  * dst), 1 (one int64: a tensor id, an int), 3 (two int64: a NEW state's family and handle, answered as
  * {ml_states, families, classes} for Model.m to adopt at once); want_result: the RESULT's fields (raw_fields read as

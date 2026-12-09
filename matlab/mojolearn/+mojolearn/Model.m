@@ -2032,23 +2032,25 @@ classdef Model < handle
             if isKey(given, 'y'), y = given('y'); remove(given, 'y'); end
             if isKey(given, 'sample_weight'), w = given('sample_weight'); remove(given, 'sample_weight'); end
             if r.ragged && ~isempty(X)
-                % lm1 G4: the items back to back as X (uint8 bytes or int64 ids), their lengths as y (int64)
+                % thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4) is
+                % the array block's entries named 'X', one row vector per item (uint8 bytes, a text's UTF-8 bytes, or
+                % int64 ids), no y; the core joins them once. (Deleted: the join here and the lengths sent as y.)
                 items = X;
                 if ~iscell(items), items = cellstr(items); end
-                parts = cell(1, numel(items));
                 for k = 1:numel(items)
                     if strcmp(r.x_dtype, 'U8')
                         if ischar(items{k}) || mojolearn.Model.is_string(items{k})
-                            parts{k} = unicode2native(char(items{k}), 'UTF-8');
+                            part = unicode2native(char(items{k}), 'UTF-8');
                         else
-                            parts{k} = uint8(items{k}(:).');
+                            part = uint8(items{k}(:).');
                         end
                     else
-                        parts{k} = int64(items{k}(:).');
+                        part = int64(items{k}(:).');
                     end
+                    keys{end + 1} = 'X'; %#ok<AGROW>
+                    arrays{end + 1} = reshape(part, 1, []); %#ok<AGROW>
                 end
-                y = int64(cellfun(@numel, parts)).';
-                X = [parts{:}];
+                X = [];
             elseif strcmp(r.x_dtype, 'U8') && ~isempty(X) && (ischar(X) || mojolearn.Model.is_string(X))
                 X = unicode2native(char(X), 'UTF-8');
             elseif strcmp(r.x_dtype, 'I64') && ~isempty(X)
