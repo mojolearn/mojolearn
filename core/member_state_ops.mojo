@@ -66,10 +66,10 @@ from nlme.nmtran_entry import nmtran_text
 from nlme.nmtran_values import nmtran_settings
 from core.member_abi import MemberPlan
 from core.member_families import MEMBER_FAMILY_LM_TOKENIZER, MEMBER_FAMILY_PARALLEL
-from core.parallel_member import parallel_member_attach, parallel_member_v1
+from parallel.parallel_member import parallel_member_attach, parallel_member_v1
 # audit-par: the multi-GPU drivers' device copies of a freed state are released at its free (core/parallel_member.mojo
 # already imports core/parallel_drive.mojo, which imports nothing of this file: no new cycle)
-from core.parallel_drive import par_twin_release_handle
+from parallel.parallel_drive import par_twin_release_handle
 # lane wire-core2: the late-bound member entries (core/member_late_entry.mojo) are published from here
 from core.member_late_entry import member_late_publish
 from core.member_families import MEMBER_FAMILY_NN_SCVI
@@ -82,8 +82,8 @@ from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN
 # lane integ2 (lm3c (2)): a state output of another family takes that family's route (the door imports it too)
 from core.member_route_resolve import member_route
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
-from core.conformal_member import conformal_member_v1
-from core.explain_member import explain_member_v1
+from conformal.conformal_member import conformal_member_v1
+from xtrees.explain_member import explain_member_v1
 from core.member_schema_table import SCHEMA_ESTIMATOR_COUNT
 from core.seam_lm_tok import seam_tok_state_mint  # lane split-build round 2 (tokenizer/corpus_entry.mojo)
 from core.member_host_params import member_host_named_state, member_host_spec_nested_fit, member_host_lend_specs
@@ -110,9 +110,9 @@ from core.member_notice_text import (
     member_notices_render, MEMBER_NOTICE_CATEGORY_DATA_CONVERSION, MEMBER_NOTICE_COLUMN_Y_TEXT,
 )
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
-from core.ensemble_member import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT
-from core.meta_admit import meta_admit_release, MetaAdmitFit
-from core.meta_admit_named import meta_admit_renews, meta_admit_renew
+from ensemble.ensemble_member import META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_PARAM_COUNT
+from ensemble.meta_admit import meta_admit_release, MetaAdmitFit
+from ensemble.meta_admit_named import meta_admit_renews, meta_admit_renew
 
 
 def member_state_mint_made(var made: MemberNamed) raises -> Int:

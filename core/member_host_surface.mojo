@@ -87,8 +87,8 @@ from core.forest_member_run import FM_HEAD
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_COLUMN_HOST
 from core.admitted_refusals import admitted_entry_nonfinite
 from core.forest_calls import xf_caps
-from core.forest_fit_request import XF_CAP_DEVICE_SCAN
-from core.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
+from ensemble.forest_fit_request import XF_CAP_DEVICE_SCAN
+from ensemble.forest_predict_run import forest_route, FOREST_ROUTE_RESIDENT
 from core.iforest_entry import if_entry_caps, IF_CAP_DEVICE_SCAN
 from core.trees_member_admit import TREES_IFOREST_NONFINITE
 from core.device_plan import device_plan_current, device_plan_size

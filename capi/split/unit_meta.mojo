@@ -25,8 +25,8 @@ from core.function_rows_p1a import fn_p1a_route_serves, fn_p1a_route
 from core.function_rows_p1b import fn_p1b_route_serves, fn_p1b_route
 from core.function_rows_p1c import fn_p1c_route_serves, fn_p1c_route
 # the late-bound members (core/member_late_entry.mojo)
-from core.parallel_member import parallel_member_v1
-from core.conformal_member import conformal_member_v1
+from parallel.parallel_member import parallel_member_v1
+from conformal.conformal_member import conformal_member_v1
 # the front's calls into this unit (core/seam_meta.mojo: SPLIT_OP_SEAM, ids core/seam_ids_a.mojo), answered with the
 # direct calls that module makes in the single library (lane split-seams-a)
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
@@ -45,15 +45,15 @@ from core.member_schema_types import SchemaValue, SchemaEstimator
 from core.member_state_table import MemberStatePtr
 from core.result_store import ResultArray
 from core.meta_words import MetaNested, MetaAdmitFit, MetaStateView
-from core.cross_vendor_member import cross_vendor_port_word
-from core.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
-from core.meta_admit import meta_admit_release
-from core.meta_admit_causal import meta_admit_causal_release
-from core.meta_admit_result import meta_fitted_clone
+from training.cross_vendor_member import cross_vendor_port_word
+from ensemble.meta_admit_named import meta_admit_named, meta_admit_renew, meta_admit_result
+from ensemble.meta_admit import meta_admit_release
+from causal.meta_admit_causal import meta_admit_causal_release
+from ensemble.meta_admit_result import meta_fitted_clone
 from core.meta_admit_search import meta_search_notices_keep
-from core.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
-from core.parallel_member import parallel_member_attach
-from core.parallel_drive import par_twin_release_handle
+from ensemble.ensemble_member import meta_state_view, meta_state_nested_plan, meta_state_nested_words
+from parallel.parallel_member import parallel_member_attach
+from parallel.parallel_drive import par_twin_release_handle
 
 
 comptime _IntAt = MutPointer[Int, MutUntrackedOrigin]

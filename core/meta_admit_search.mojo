@@ -106,15 +106,15 @@ from core.member_state_table import member_state_release  # lane lack-a3 (scorer
 # A META base re-admitted per grid candidate (audit-p3-e0b): the kind admissions themselves, NOT
 # core/meta_admit_named.mojo's dispatch (which imports this file: a call back into it would be mutual recursion across
 # admission helpers, AGENTS.md part 6). None of these three imports this file.
-from core.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
-from core.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
-from core.meta_admit_select import meta_admit_select_serves, meta_admit_select
+from ensemble.meta_admit_vote import meta_admit_vote_serves, meta_admit_vote
+from ensemble.meta_admit_boost import meta_admit_boost_serves, meta_admit_boost
+from model_selection.meta_admit_select import meta_admit_select_serves, meta_admit_select
 from core.member_labels import MEMBER_CLASSES_LABELS, MemberLabels, member_labels_encode
 from core.member_notices import MEMBER_NOTICE_WORDS, MEMBER_NOTICE_SCORE_FAILED
 from core.member_notice_text import (
     MemberNoticeTexts, member_notice_texts, MEMBER_NOTICE_CATEGORY_USER, MEMBER_NOTICE_CATEGORY_RUNTIME,
 )
-from core.meta_admit import (
+from ensemble.meta_admit import (
     MetaNested, meta_nested_of_handle, meta_nested_of_plan, meta_nested_release, meta_nested_serves,
     meta_admit_cap, meta_admit_plan, meta_admit_handle, meta_admit_release, META_NESTED_OPTIONS, META_NESTED_AUX,
     meta_nested_options_refused,
@@ -122,7 +122,7 @@ from core.meta_admit import (
     MetaAdmitFit, meta_admit_encode, meta_admit_folds, meta_admit_groups,
 )
 from core.meta_words import meta_admit_search_serves, meta_search_renews  # lane split-seams-a (moved unchanged)
-from core.ensemble_member import (
+from ensemble.ensemble_member import (
     META_SEARCH_CLASSIFIER, META_SEARCH_REGRESSOR, META_PARAM_COUNT, META_PARAM_SERVING, META_BLOCK_SEARCH,
     META_SEARCH_HEAD, META_BLOCK_NESTED, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     meta_plan_split, meta_plan_metric, meta_plan_metric_kernels, meta_plan_search_labels, meta_plan_refuse,
@@ -132,24 +132,24 @@ from core.ensemble_member import (
     meta_state_notices_read, meta_state_search_failures_read,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved
-from core.msel_scorer_run import (
+from model_selection.msel_scorer_run import (
     MselScorerOptions, msel_scorer_code, msel_scorer_row, msel_scorer_group_words, msel_scorer_positive_kind,
     msel_scorer_cluster, msel_scorer_cluster_entry, msel_scorer_regression, msel_scorer_float_labels,
     msel_scorer_float_proba, msel_scorer_ap, msel_scorer_positive,
     SCORER_ACCURACY, SCORER_POSITIVE_LABEL_ONE, SCORER_POSITIVE_MARKS, SCORER_POSITIVE_ABSENT, SCORER_POSITIVE_KIND,
     SCORER_POSITIVE_MIXED, SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD,
 )
-from core.metrics_exp_rank_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE
+from metrics.metrics_exp_rank_run import BRIER_MARK_ZERO, BRIER_MARK_ONE, BRIER_MARK_MINUS_ONE
 # a make_scorer specification as `scoring` (lane F8, core/msel_scorer_spec.mojo; audit-p3-f8 MERGE NOTE, applied by
 # audit-p3-e0b: DEPENDS on lane/audit-p3-f8 being merged, which adds that file)
-from core.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
-from core.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
-from core.msel_search_run import (
+from model_selection.msel_scorer_spec import msel_scorer_spec_of_handle, msel_scorer_spec_resolve
+from model_selection.msel_scorer_spec import msel_named_scorer, msel_scorer_spec_values  # lane lack-a3 (scorer_)
+from model_selection.msel_search_run import (
     SEARCH_REFUSED_SHIFT, msel_all_fits_failed_words, msel_score_failed_words, msel_some_fits_failed_words,
 )
-from core.msel_refusal_words import MSEL_NO_FITS_WORDS, MSEL_REFIT_CALLBACK_WORDS, msel_empty_scoring_words, msel_kfold_words
-from core.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
-from core.msel_split_plan_run import msel_seed_refusal
+from model_selection.msel_refusal_words import MSEL_NO_FITS_WORDS, MSEL_REFIT_CALLBACK_WORDS, msel_empty_scoring_words, msel_kfold_words
+from model_selection.msel_split_spec_run import MselSplitSpec, MSEL_SPEC_NONE, msel_spec_grouped
+from model_selection.msel_split_plan_run import msel_seed_refusal
 from core.result_store import ResultArray
 # the SPLIT family's contract (lane N-SPLIT, core/split_member.mojo module note "THE CONTRACT FOR OTHER LANES", at
 # 90c5a5d3fb): a cv given as a SPLIT state handle as the Python door's strict reader writes its spec (the route set,
@@ -157,11 +157,11 @@ from core.result_store import ResultArray
 # (audit p3-e1c: this file imported a guessed `split_member_spec` and drew the sampler's permutation itself)
 from core.split_member import split_spec_of_handle, split_sampler_order
 # the grid's expansion (audit-p3-n-split MERGE NOTE A: one body with the SPLIT family's ParameterGrid)
-from core.split_grid import SplitGridLayout, split_grid_layout, split_grid_expand
+from model_selection.split_grid import SplitGridLayout, split_grid_layout, split_grid_expand
 # best_estimator_ as a state of the C state table (audit p3-e1c): made by name as every C state is, its fitted blocks
 # copied in from the search's refitted member: the one clone body of every handle attribute (lane p3-e0b)
-from core.meta_admit_result import meta_fitted_clone
-from core.meta_admit_result import meta_named_state  # lane lack-a3 (scorer_)
+from ensemble.meta_admit_result import meta_fitted_clone
+from ensemble.meta_admit_result import meta_named_state  # lane lack-a3 (scorer_)
 from core.member_meta_archive import meta_fitted_meta_clone  # lane parity-large-c (G17): a META base's best
 from core.member_param_tree import tree_nested_of  # lane parity-large-c (G17): a nested key's new handle resolved
 from core.device_route import DEVICE_CPU

@@ -34,10 +34,10 @@ contract is the same bits on every column, so the host body gives the door's val
 Cost: one program run per score call (the door's own), never per row of a fit. The programs split their passes over
 the host's cores themselves.
 """
-from core.gp_native_score import gpr_score_program, gp_r2_value
+from gaussian_process.gp_native_score import gpr_score_program, gp_r2_value
 from core.arena_prog_run import MetricRoute, metric_inputs_run
 from core.labels_accuracy_plan import label_accuracy_plan
-from core.metrics_reg_run import reg_metric_options_run, REG_R2, REG_MO_UNIFORM
+from metrics.metrics_reg_run import reg_metric_options_run, REG_R2, REG_MO_UNIFORM
 # the metric program entry and the whole R^2 values (x_prep/seam_prep.mojo: inlined in the single library, the prep
 # unit's in a split build; once per score call)
 from x_prep.seam_prep import seam_metrics_program_host, seam_metrics_r2_value, seam_metrics_r2_weighted_value

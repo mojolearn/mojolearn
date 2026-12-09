@@ -21,14 +21,14 @@ from core.member_route_rows_p3gbdt import p3gbdt_route_serves, p3gbdt_route, p3g
 from core.member_route_rows_explain import explain_route_serves, explain_route_kind
 from core.function_rows_p3gbdt import fn_p3gbdt_route_serves, fn_p3gbdt_route
 # Explain's member (late-bound: core/member_late_entry.mojo)
-from core.explain_member import explain_member_v1
+from xtrees.explain_member import explain_member_v1
 # the front's calls into this unit (SPLIT_OP_SEAM, lane split-seams-a): this unit's schema hooks (SEAM_SCHEMA_HOOK,
 # core/split_hooks_trees.mojo, generated into the split stage by tools/ops/capi_split.py from the map's hook_modules)
 from core.split_unit import SPLIT_OP_SEAM, SEAM_SCHEMA_HOOK
 from core.split_hooks_trees import split_hooks_answer
 # core/seam_dart.mojo (ids core/seam_ids_a.mojo), answered with the direct call it makes in the single library
 from core.seam_ids_a import SEAM_DART_SCHEMA_FINISH
-from core.trees_dart_new_words import dart_schema_finish_words
+from gbdt.trees_dart_new_words import dart_schema_finish_words
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
