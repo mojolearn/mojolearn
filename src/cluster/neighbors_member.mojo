@@ -1407,7 +1407,10 @@ def _radius_tables(slot: _SlotPtr, call: _CallPtr, imported: Bool = False) raise
         for j in range(outputs):  # driver-loop: over the outputs
             var col = Int(slot[].outlier_given[2 * j])
             var classes = slot[].class_off[j + 1] - slot[].class_off[j]
-            if imported and (col < 0 or col >= classes):
+            # lane doors-meta D4: column -1 with the code `classes` is a label that is no class (its outlier rows'
+            # probabilities zero, the code decoded by the core to the label: core/outlier_label_decode.mojo)
+            var outside = col == -1 and Int(slot[].outlier_given[2 * j + 1]) == classes
+            if imported and not outside and (col < 0 or col >= classes):
                 raise Error("ValueError: mojolearn: the model bytes name outlier class column " + String(col)
                     + " of output " + String(j) + ", which has " + String(classes) + " classes")
             slot[].outlier_cols[j] = col

@@ -209,6 +209,7 @@ from core.member_schema_types import (
     SCHEMA_INPUT_X,  # lane doors-meta P5: a plain method's optional X (`_x_optional`)
 )
 from core.class_weight_plan import class_weight_dict_refused, class_weight_absent_words
+from core.outlier_label_decode import outlier_label_given, outlier_decode_labels  # lane doors-meta D4 (a leaf)
 from core.member_schema_text import schema_float_repr
 from core.member_schema_table import schema_estimator, SCHEMA_ESTIMATOR_COUNT
 # lane wire-core3 (lack-b3 W-SEQ-*): a recurrent classifier's steps in the label and score paths (a leaf over
@@ -1945,7 +1946,12 @@ def _apply(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut cal
     # StandardScaler(copy=False) (core/schema/scaler.json FILE FIX "in_place"): the caller passes its X as the
     # transform's dst (an explicit output; an elementwise transform may alias X), so the core never writes the
     # caller's const X (lane AUDIT-READER: the write into x is gone; capi/mojolearn_core.h mojolearn_member_call)
-    _out_close(sink, record.labels)  # read only when the predict was decoded to labels
+    if sink.labels and _outlier_decoded(plan, record, operation):
+        # lane doors-meta D4: a RadiusNeighborsClassifier given an outlier_label that is no class decodes its outlier
+        # rows' code `count` to that label (core/outlier_label_decode.mojo); two compares for every other call
+        _out_close(sink, outlier_decode_labels(record))
+    else:
+        _out_close(sink, record.labels)  # read only when the predict was decoded to labels
     member_host_sparse_dst_close(sp_held)  # a SAME output's values and structure (lane sparse; one Bool otherwise)
     if second_convert:
         var column_major = (second.dtype & MEMBER_LAYOUT_COLUMN_MAJOR) != 0 and second.rows > 1 and second.cols > 1
@@ -2496,7 +2502,12 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     member_host_call(plan, record, operation, call, keys, values, second, unused)
     var name0 = method.out_names[0].copy() if len(method.out_names) > 0 else method.name.copy()
     var rank0 = method.out_ranks[0] if len(method.out_ranks) > 0 else (1 if cols == 1 else 2)
-    if text_coded:
+    if text_coded and _outlier_decoded(plan, record, operation):
+        # lane doors-meta D4: TEXT labels with a given outlier_label that is no class (core/outlier_label_decode.mojo)
+        kept.append(member_result_text_labels(name0^, outlier_decode_labels(record), Int(first.unsafe_ptr()),
+                                              MEMBER_I32, rows, cols))
+        _ = len(first)  # read through its address above
+    elif text_coded:
         kept.append(member_result_text_labels(name0^, record.labels, Int(first.unsafe_ptr()), MEMBER_I32, rows, cols))
         _ = len(first)  # read through its address above
     elif rank0 == 1 and cols == 1:
@@ -2995,6 +3006,13 @@ def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int
             and len(record.labels) > 0):
         answer[1] = record.labels[0].output_dtype()  # a label transformer's inverse answers its labels (lane M-PREP)
     return answer^
+
+
+def _outlier_decoded(plan: MemberPlan, record: MemberSchemaRecord, operation: Int) -> Bool:
+    """Lane doors-meta D4: a PREDICT of a RadiusNeighborsClassifier made with a given outlier_label, whose outlier
+    rows may carry the code one past the classes (core/outlier_label_decode.mojo). Family and op compares first."""
+    return (plan.family == MEMBER_FAMILY_NEIGHBORS and operation == MEMBER_OP_PREDICT
+            and record.name == "RadiusNeighborsClassifier" and outlier_label_given(record))
 
 
 def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
