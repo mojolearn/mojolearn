@@ -5745,19 +5745,19 @@ class _Estimator:
         return {slot.output_key: out} if slot.output_key else out
 
     def _grid_candidates(self, fields):
-        """Each candidate of a grid as {key: value} (scikit-learn's ParameterGrid form, keys sorted): the core answers
-        positions (its dict, and per grid entry the position of its value, -1 for another dict's entry), mapped here
-        onto the candidate lists the caller gave (an index lookup per entry; the values stay the caller's)."""
+        """Each candidate of a grid as {key: value} (scikit-learn's ParameterGrid form): the core answers positions
+        (per grid entry the position of its value, -1 for another dict's entry; "choices" rank 2 for one candidate
+        too) and the entries' key order ("order": each dict in order, its keys sorted), mapped here onto the candidate
+        lists the caller gave (an index lookup per entry; the values stay the caller's). (lane py-thin, core10 M11: the
+        key sort and the rank guess deleted.)"""
         entries = self.__dict__.get("_grid_entries") or []
         choices = fields.get("choices")
+        order = fields.get("order")
         rows = choices.tolist() if choices is not None else []
-        if rows and not isinstance(rows[0], list):
-            rows = [rows]
+        order = order.tolist() if order is not None else []
         out = []
-        for row in rows:
-            pairs = [(entries[j][0], entries[j][1][p]) for j, p in enumerate(row) if p >= 0 and j < len(entries)]
-            pairs.sort(key=lambda kv: kv[0])
-            out.append(dict(pairs))
+        for row in rows:  # driver-loop: over the candidates the caller iterates (a dict built per candidate)
+            out.append({entries[j][0]: entries[j][1][row[j]] for j in order if row[j] >= 0})
         return out
 
     def _call(self, slot, h, x, ya, wa, named, dst, rows, cols, code, value, vector=False, block=None):
