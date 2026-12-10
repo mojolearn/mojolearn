@@ -1915,6 +1915,32 @@ def function_output_tail(plan: FunctionPlan, which: Int, view_of: List[Int], arr
     return shape^
 
 
+def _takes_no_dst(lay: FunctionLayout, which: Int) -> Bool:
+    """Output `which` is kept in the RESULT, never written into a caller's dst (lane final-core): a data-sized output
+    (kind DATA: its count is known after the call; a TEXT one), an entry-made one (`by_entry`, `from_result`, an
+    ANY-rank output not `shape_of` an input), a per-item output, an entry's list output, a "split_by" output and the
+    sizes output that cuts one, or a field of a result object. A scan of the outputs only for the sizes test (a
+    handful), once per given dst."""
+    ref o = lay.outputs[which]
+    if (o.kind == FUNCTION_OUTPUT_DATA or o.by_entry or o.from_result or o.per_item >= 0 or o.list_items
+            or o.split_by >= 0 or lay.result_object or (o.rank > FUNCTION_RANK_MAX and o.shape_of < 0)):
+        return True
+    for j in range(len(lay.outputs)):  # small-loop(the function's outputs: is `which` the sizes that cut another)
+        if lay.outputs[j].split_by == which:
+            return True
+    return False
+
+
+def _dst_flat(dst: FunctionView) -> Bool:
+    """A given dst whose elements lie in row-major order (lane final-core, del2 doubt 1; C++ took it by its count
+    check): a row-major dst, or a column-major one of rank <= 2 with ONE column or ONE row (an n x 1 Fortran matrix
+    for a vector output: the same words in memory). The write follows the OUTPUT's shape (column-major only when the
+    output has rows > 1 and cols > 1), so a one-column dst of a vector output gets the vector's words in order. Once
+    per given dst."""
+    return dst.data != 0 and ((dst.dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+                              or (dst.rank <= 2 and (dst.rows <= 1 or dst.cols <= 1)))
+
+
 def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], words: List[Float64],
                 view_of: List[Int], arrays: List[FunctionView]) raises:
     """The caller's dsts: at most one per visible output, given only for an ARRAY output that exists in this call
@@ -1929,6 +1955,12 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
         if not dsts[k].given():
             continue
         ref o = lay.outputs[plan.visible[k]]
+        if _takes_no_dst(lay, plan.visible[k]):
+            # lane final-core (del2 doubt 2; was Go's own refusal "takes no out= array" while C++ / Rust / Julia left
+            # such an out= unwritten): ONE rule, here, for every language: an out= for an output the core keeps in
+            # the RESULT is refused in these words. Once per given dst, never per element
+            raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name + "' is sized by its"
+                + " data or made by the entry: it takes no out= array (it is read from the result); pass NULL for it")
         if o.kind != FUNCTION_OUTPUT_ARRAY or lay.result_object or o.by_entry:
             raise Error("ValueError: mojolearn core C API: " + lay.name + "() output '" + o.name
                 + "' is not written into a dst (a scalar goes to values, a data-sized output or a result object's"
@@ -1973,7 +2005,7 @@ def _check_dsts(plan: FunctionPlan, dims: List[Int], dsts: List[FunctionView], w
         # an (a, b) output) takes the same row-major words, as those adapters' count-only check took it. One product
         # and one compare per given dst, once per call
         var out_count = shape[0] * (shape[1] if shape[1] > 0 else 1)
-        var flat = dsts[k].data != 0 and (dsts[k].dtype & FUNCTION_LAYOUT_COLUMN_MAJOR) == 0
+        var flat = _dst_flat(dsts[k])
         var same_shape = dsts[k].rows == shape[0] and dsts[k].cols == shape[1]
         if o.rank > 2:
             # lane RECONCILE (ABI 9 ranks): a rank > 2 output's dst gives the same rank and every extent, row-major
