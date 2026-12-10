@@ -1847,6 +1847,14 @@ for k = 1:numel(list)
 end
 end
 
+function t = mc_words_only(t)
+% A refusal text without its "\n@<name>: <value>" field lines (core/refusal_fields.mojo): the words before them.
+at = strfind(t, sprintf('\n@'));
+if ~isempty(at)
+    t = t(1:at(1) - 1);
+end
+end
+
 function mc_check_refusal(c, err, r)
 % [mc_check_refusal] the error against refusal `r` (match text / prefix / contains / not_contains / any). Only the
 % core's refusal (an error of identifier mojolearn:<class word>) counts; any other is the runner's or MATLAB's, a FAIL.
@@ -1861,15 +1869,13 @@ if ~strncmp(err.identifier, 'mojolearn:', 10)
     return;
 end
 got = err.message;
-% (a refusal's "\n@<name>: <value>" field lines are a mojolearn.Error's Fields: the message is compared)
-at = strfind(want, sprintf('\n@'));
-message = want;
-if ~isempty(at)
-    message = want(1:at(1) - 1);
-end
+% (a refusal's "\n@<name>: <value>" field lines are a mojolearn.Error's Fields under MATLAB, the message the words
+% before them; audit matlab-mojo: under GNU Octave, which has no MException to extend, the gateway keeps them in the
+% message. Both sides are compared as the words before their field lines, so one case text holds on both)
+message = mc_words_only(want);
 switch match
     case 'text'
-        good = strcmp(got, want) || (~isempty(at) && strcmp(got, message));
+        good = strcmp(got, want) || strcmp(mc_words_only(got), message);
     case 'prefix'
         good = strncmp(got, want, numel(want));
     case 'contains'
