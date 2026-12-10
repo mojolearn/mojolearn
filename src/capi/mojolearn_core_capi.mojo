@@ -1549,6 +1549,35 @@ def _method_order(record: MemberSchemaRecord, operation: Int, query: Int) raises
 comptime _Y_READ_BITS = 2 | 4 | 16 | 2048 | 8192 | 32768
 
 
+def _result_in_output_order(entry: MemberStatePtr, op: Int, method_query: Int, mut kept: List[ResultArray]):
+    """THE RESULT IN THE MANIFEST'S OUTPUT ORDER (lane core8; thin6-g2b J6: Julia `_shape_result`'s sort, MATLAB
+    result_value's reorder): a method call's RESULT fields are moved, stably, so each output the schema lists comes in
+    the method's outputs order (an output's own field, then its split / dotted fields "<name>.<...>" in their order);
+    every other field (form fields, notices, a member's extra field) follows in the order it was kept. Moves only, no
+    copy of a field's bytes. A state not made by name or a method not found keeps the order as kept. Once per call that
+    keeps a RESULT of two or more fields; a few names over a few fields."""
+    if not entry[].record.named():
+        return
+    var m = -1
+    try:
+        m = _method_index(entry[].record, op, method_query)
+    except:
+        return
+    if m < 0:
+        return
+    ref names = schema_estimator_ref(entry[].record.index)[].methods[m].out_names
+    var placed = 0
+    for i in range(len(names)):  # small-loop(the method's outputs)
+        var dotted = names[i] + "."
+        for j in range(placed, len(kept)):  # small-loop(the RESULT's fields)
+            if kept[j].name == names[i] or kept[j].name.startswith(dotted):
+                var k = j
+                while k > placed:  # small-loop(one field moved forward past the unplaced ones, their order kept)
+                    kept.swap_elements(k - 1, k)
+                    k -= 1
+                placed += 1
+
+
 def _y_unread(record: MemberSchemaRecord, operation: Int, query: Int) -> Bool:
     """Lane capi-root2 (thin6-g2b J1): whether the state's method of `operation` / `query` reads NO y (scikit-learn's
     `fit(X, y=None)` of an unsupervised estimator, `transform(X)`): a y given to it is ignored, as Python ignores it, so
@@ -2307,6 +2336,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # lane thin4-core (D1 a): the answer in X's terms (a scalar for one value of a vector X, X's shape for an
             # elementwise x_lead_rows / x_any_rank answer); one compare for every other RESULT call
             _x_answer_result(kept, x, x_form)
+        if result != 0 and len(kept) > 1:
+            _result_in_output_order(entry, op, method_query, kept)  # lane core8 (g2b J6)
         # the method's data-sized outputs, copied once by the core into the one result store (spec 9.1 D9)
         var handle = result_mint(-1, kept^)
         if result != 0:
