@@ -866,8 +866,13 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_FREE:
         var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         try:
-            _release_resident(held, call)
-            _drop_rows_slot(held)
+            # (audit store-rollout) the fitted-rows slot is freed even when the resident release raises: the old
+            # store left rows_slot in the freed cell and the next state minted there freed it at its first fit; a
+            # fresh state starts at -1, so a slot skipped here would be held for the process's life
+            try:
+                _release_resident(held, call)
+            finally:
+                _drop_rows_slot(held)
         finally:
             _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
