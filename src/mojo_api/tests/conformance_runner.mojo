@@ -1005,10 +1005,9 @@ def _case_fit(r: CaseRecord, fixtures: CaseRecord, name: String) raises -> CaseF
     elif y_form == 3:
         f.y = MemberMatrix(Int(f.pairs.unsafe_ptr()), y_rows, y_cols, MEMBER_F32)
     # the X-less first stage by its method name (the C smoke runs its op): a case that states one names it
+    # (`replay_estimator` fails a case that states a first stage and names no method, before this)
     if r.tag(r.get(0, "before_fit")) == ord("s"):
         f.before = r.text(r.get(0, "before_fit_method"))
-        if f.before.byte_length() == 0:
-            raise Error("its first stage names no method (`before_fit_method`): the case file is older than the runner")
     _case_values(r, r.get(0, "fit_keywords"), String(""), f.keys, f.values)
     return f^
 
@@ -1102,6 +1101,9 @@ def replay_estimator(r: CaseRecord, fixtures: CaseRecord, cpu_column: Bool, fast
         raise Error(name + ": made with its defaults, refused: " + String(error))
     if skip == "spec":
         return 1  # a SPEC estimator's case is its construction by name with its construct values
+    if r.tag(r.get(0, "before_fit")) == ord("s") and r.text(r.get(0, "before_fit_method")).byte_length() == 0:
+        raise Error(name + ": the case states a first stage and names no method (`before_fit_method`): the case file is "
+            + "older than the runner")
     var f = CaseFit()
     try:
         f = _case_fit(r, fixtures, name)
