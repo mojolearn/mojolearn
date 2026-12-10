@@ -640,14 +640,14 @@ def method_text(m, fit_params, tables=False):
     plan `text_x`: its family reads a table's text and categorical columns) with the method plan's `x_table` gives each
     form a TABLE overload (`table_variant`: X a `Table`); every other estimator's table X goes through `Member` with
     `Table.matrix()` (its columns can only be numbers, which the list form already takes)."""
-    # (a label-sets method takes no X: no table form)
+    # (a label-sets method takes no X: no table form; lane mlb-fix: the plan's `label_sets`, never "python_ragged")
     return _with_tables(_method_blocks(m, fit_params), bool(tables and m.get("x_table")
-                                                           and "y" not in (m.get("python_ragged") or {})))
+                                                           and not m.get("label_sets")))
 
 
 def label_sets_blocks(m):
-    """Lane mojo-fix (core8 FOR THE LANGUAGE LANES): a method whose Python y is its samples' LABEL SETS (the manifest's
-    "python_ragged" {"y": {"counts", "values"}}: MultiLabelBinarizer fit / transform / fit_transform) takes them as
+    """Lane mojo-fix (core8 FOR THE LANGUAGE LANES): a method whose Python y is its samples' LABEL SETS (the plan's
+    `label_sets`, its one variadic array "y": MultiLabelBinarizer fit / transform / fit_transform) takes them as
     Python does, one list of labels per sample (numbers, or texts), sent as the array list of entries named "y"
     (Member.call_label_sets); the core counts and joins them (core/member_call_forms.mojo `member_call_label_sets`).
     These forms replace the counts-and-values forms (X the per-sample counts, y the flattened labels: the caller's
@@ -672,7 +672,7 @@ def label_sets_blocks(m):
 
 def _method_blocks(m, fit_params):
     """The method's forms as separate blocks (`method_text`)."""
-    if "y" in (m.get("python_ragged") or {}):
+    if m.get("label_sets"):
         return label_sets_blocks(m)
     takes_weights = any(i["name"] == "sample_weight" for i in m["inputs"])
     takes_labels = any(i["name"] == "y" and i.get("labels") for i in m["inputs"])
@@ -1560,6 +1560,11 @@ def mojo_offered(plans):
                     left.append((e["name"], m["name"], "the constructor's fit: %s" % why))
                 else:
                     e["construct_fit"] = m
+                continue
+            if m["label_sets"]:
+                # lane mlb-fix: THE LABEL SETS (plan `label_sets`; no X, one variadic array "y"): the method forms of
+                # Member.call_label_sets (label_sets_blocks), never the X-less named form below
+                keep.append(m)
                 continue
             named = named_reason(m) is None and (m["call_form"] in ("names", "result") and
                                                  m["output_form"] in ("result", "scalar", "rows") or
