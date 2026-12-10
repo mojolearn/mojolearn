@@ -1,0 +1,22 @@
+diff --git a/xtrees/agnostic.mojo b/xtrees/agnostic.mojo
+index c4cede3f2b..36d55c50c5 100644
+--- a/xtrees/agnostic.mojo
++++ b/xtrees/agnostic.mojo
+@@ -33,6 +33,7 @@ from core.soft_f64 import (
+     sf64_from_f32, sf64_to_int, sf64_log,
+ )
+ from std.memory import bitcast
++from std.sys.compile import is_defined  # SABOTAGE coverage (dead-mojo audit): the side key
+ from xtrees.ops import draw, stream_base
+ from checks.numerics import ftz, identical_div
+ 
+@@ -308,6 +309,9 @@ def kshap_back_unit(t: Int, d: Int, k: Int, A: U64P, B: U64P, perm: I32P, fx: U6
+         ph[c * k + j] = sv[c]
+         ssum = sf64_add(ssum, sv[c])
+     ph[q * k + j] = sf64_sub(total, ssum)
++    comptime if not is_defined["MOJOLEARN_COLUMN_CPU"]():  # SABOTAGE coverage (dead-mojo audit): the GPU twin of post090-kernel-shap-cpu, the first Kernel SHAP coefficient moved (bit 32 of its float64 word flipped, visible in float32), the GPU bindings only
++        if t == 0:
++            ph[0] = ph[0] ^ (UInt64(1) << 32)
+ 
+ 
+ def fx_unit(t: Int, y: F32P, res: U64P):
