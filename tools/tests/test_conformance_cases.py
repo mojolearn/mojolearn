@@ -120,8 +120,51 @@ def test_save_load_refusal_column_and_files():
     assert rec["files"] == [{"name": "c_file.txt", "text": "x"}]
     assert [c["op"] for c in rec["calls"]] == ["save", "load", "attribute", "method"]
     assert rec["calls"][1]["on"] == "$f"
+    # an exact text or a prefix without a class word is compared with the C library's default-classed record (core9)
     assert rec["calls"][3]["refusal"] == [{"match": "contains", "text": "a", "column": "cpu"},
-                                          {"match": "prefix", "text": "b", "column": "gpu"}]
+                                          {"match": "prefix", "text": "ValueError: b", "column": "gpu"}]
+
+
+def test_refusal_texts_take_the_default_class_word():
+    case = _case(calls=[{"method": "predict", "arrays": [X], "refusal": [{"text": "alpha must be in [1,2]", "column": "cpu"},
+                                                                         {"text": "TypeError: no", "column": "gpu"},
+                                                                         {"contains": "must be", "column": "fast"},
+                                                                         {"prefix": "ValueError", "column": "identical"},
+                                                                         {"prefix": "n_rows", "column": "gpu_fast"}]}])
+    got = [r["text"] for r in _records(case)[0]["calls"][0]["refusal"]]
+    assert got == ["ValueError: alpha must be in [1,2]", "TypeError: no", "must be", "ValueError", "ValueError: n_rows"]
+
+
+def test_a_label_set_method_takes_its_samples_as_block_entries_y():
+    # MultiLabelBinarizer's form (adapter_templates/plan.py method_plan: no inputs, one variadic block array y), though
+    # the raw manifest still lists X / y as inputs (lane cases-fix, mlb-fix FOR cases2)
+    manifest = copy.deepcopy(MANIFEST)
+    manifest["estimators"].append(
+        {"name": "MLB", "params": [], "attributes": [],
+         "methods": [{"name": "fit_transform", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y"}],
+                      "python_ragged": cc.LABEL_SETS_RAGGED}]})
+    case = {"name": "c", "fixture": "f", "estimator": "MLB",
+            "calls": [{"method": "fit_transform",
+                       "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [1, 2]},
+                                  {"key": "y", "dtype": "TEXT", "shape": [1], "data": ["c"]},
+                                  {"key": "y", "dtype": "F32", "rows": 0, "cols": 0, "data": []}]}]}
+    call = _records(case, manifest=manifest)[0]["calls"][0]
+    assert [a["to"] for a in call["arrays"]] == ["block"] * 3 and call["arrays"][2]["shape"] == [0]
+    assert call["classes"] == 0
+    with pytest.raises(cc.MemberCaseError, match="array X"):
+        bad = copy.deepcopy(case)
+        bad["calls"][0]["arrays"].append(X)
+        _records(bad, manifest=manifest)
+
+
+def test_a_dict_construct_value_takes_its_items_under_dict():
+    # section 8.1: {"param", "kind": "dict", "dict": {...}, "numeric_keys"?}, as a call value's (lane cases-fix)
+    case = _case(construct=[{"param": "alpha", "kind": "dict", "dict": {"0": 1.0, "1": 2.0}, "numeric_keys": True}])
+    (n,) = _records(case)[0]["construct"]
+    assert n["kind"] == "dict" and n["dict_keys"] == ["0", "1"] and n["dict_numbers"] == [1.0, 2.0]
+    assert n["numeric_keys"] is True and n["value"] is None
+    with pytest.raises(cc.MemberCaseError, match="kind: dict, dict"):
+        _records(_case(construct=[{"param": "alpha", "kind": "dict", "value": {"a": 1.0}}]))
 
 
 @pytest.mark.parametrize("change, words", [
@@ -231,7 +274,7 @@ def test_construct_refs_dict_vector_and_lists():
     case = {"name": "c", "fixture": "f", "estimator": "Meta",
             "construct": [{"param": "weights", "kind": "array", "value": [1, 2, 3]},
                           {"param": "cats", "kind": "integers", "value": [0, 2]},
-                          {"param": "options", "kind": "dict", "value": {"tol": 1e-3, "method": "lbfgs", "disp": True}}],
+                          {"param": "options", "kind": "dict", "dict": {"tol": 1e-3, "method": "lbfgs", "disp": True}}],
             "calls": [{"make": {"estimator": "Reg"}, "as": "$r"},
                       {"make": {"estimator": "Meta", "construct": [{"param": "estimator", "ref": "$r"},
                                                                    {"param": "estimators", "refs": ["$r", "drop"],
@@ -291,6 +334,18 @@ def test_function_call_states_result_and_relations():
     assert fn["expect"][2]["ref_apply"] == "sum" and fn["expect"][3]["ref_at"] == [-1]
     assert {"function", "states", "result", "training_digest", "get_param", "absent", "ref_apply", "ref_scale",
             "less_than", "at", "ref_at", "reshape"} <= set(rec["words"])
+
+
+def test_a_taken_state_s_arrays_go_to_the_block():
+    # a state taken by `states` has the core's class: its calls are not checked by name, and every array but X / y /
+    # sample_weight is a block array (lane cases-fix: Program.run's arrays, DistributedProgram.fit's targets)
+    case = {"name": "c", "fixture": "f", "estimator": "Meta",
+            "calls": [{"method": "spawn", "states": [{"of": "child", "as": "$child"}]},
+                      {"method": "run", "on": "$child",
+                       "arrays": [{"key": "arrays", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]},
+                                  {"key": "X", "dtype": "F32", "rows": 1, "cols": 2, "data": [1, 2]}]}]}
+    run = _v2(case)["calls"][1]
+    assert [a["to"] for a in run["arrays"]] == ["block", "x"]
 
 
 def test_make_of_a_named_constructor_takes_its_class_and_make_only():

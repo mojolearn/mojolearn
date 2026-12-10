@@ -198,18 +198,26 @@
      ]},
 
     {"name": "p3prep_multilabel",
-     "fixture": "capi/tests/smoke_p3prep.h:197-223 p3prep_multilabel (_prep_encode.py:982): fit_transform [[1, 2], [3], [2, 3]] as X the counts [2, 1, 2] (int64) and y the labels [1, 2, 3, 2, 3] -> [[1, 1, 0], [0, 0, 1], [0, 1, 1]]; an unseen label ignored ([[4, 1]] -> [[1, 0, 0]]); counts that do not add up to y's labels refused",
+     "fixture": "capi/tests/smoke_p3prep.h:197-223 p3prep_multilabel (_prep_encode.py:982): fit_transform [[1, 2], [3], [2, 3]] -> [[1, 1, 0], [0, 0, 1], [0, 1, 1]]; an unseen label ignored ([[4, 1]] -> [[1, 0, 0]]). Label-set form (lane cases-fix, mlb-fix FOR cases2): each sample's labels one block entry keyed y (int64), no X; the C's counts-mismatch refusal belongs to the retired counts form: its place is the label-set form's own refusal, a sample given as a matrix of two rows (core/member_call_forms.mojo member_call_label_sets)",
      "estimator": "MultiLabelBinarizer",
      "calls": [
-       {"method": "fit_transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 3, "cols": 0, "data": [2, 1, 2]},
-                                              {"key": "y", "dtype": "I64", "rows": 5, "cols": 0, "data": [1, 2, 3, 2, 3]}],
+       {"method": "fit_transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [1, 2]},
+                                              {"key": "y", "dtype": "I64", "rows": 1, "cols": 0, "data": [3]},
+                                              {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [2, 3]}],
         "expect": [{"values": [1, 1, 0, 0, 0, 1, 0, 1, 1]}]},
-       {"method": "transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 0, "data": [2]},
-                                          {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 1]}],
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 1]}],
         "expect": [{"values": [1, 0, 0]}]},
-       {"method": "transform", "arrays": [{"key": "X", "dtype": "I64", "rows": 1, "cols": 0, "data": [3]},
-                                          {"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [4, 1]}],
-        "refusal": {"any": true}}
+       {"method": "transform", "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 2, "data": [4, 1, 2, 3]}],
+        "refusal": {"contains": "sample 0's labels have rank 2 (one vector of labels per sample)"}}
+     ]},
+    {"name": "p3prep_multilabel_text",
+     "fixture": "mlb-fix-RESULT.md FOR cases2 item 3 (lane cases-fix): MultiLabelBinarizer fit_transform of the text label sets [['a', 'b'], ['c'], ['b', 'c']] (each sample one TEXT block entry keyed y) -> [[1, 1, 0], [0, 0, 1], [0, 1, 1]] (classes_ a, b, c sorted, as scikit-learn's MultiLabelBinarizer)",
+     "estimator": "MultiLabelBinarizer",
+     "calls": [
+       {"method": "fit_transform", "arrays": [{"key": "y", "dtype": "TEXT", "shape": [2], "data": ["a", "b"]},
+                                              {"key": "y", "dtype": "TEXT", "shape": [1], "data": ["c"]},
+                                              {"key": "y", "dtype": "TEXT", "shape": [2], "data": ["b", "c"]}],
+        "expect": [{"values": [1, 1, 0, 0, 0, 1, 0, 1, 1]}]}
      ]},
 
     {"name": "p3prep_target_encoder",

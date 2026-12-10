@@ -32,7 +32,14 @@ product code; the work is a few hundred small records).
 import json
 import math
 import re
+import sys
 from pathlib import Path
+
+try:
+    from adapter_templates.plan import LABEL_SETS_RAGGED
+except ImportError:  # loaded by path (gen_function_schema.py's spec loader): its sibling package by path too
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from adapter_templates.plan import LABEL_SETS_RAGGED
 
 KINDS = ("F", "E", "S", "V", "X", "M")
 
@@ -208,7 +215,9 @@ REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
 VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
               "refs", "names", "dict", "numeric_keys", "cols", "from"}
 ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill"}
-CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "numeric_keys"}
+#: "dict" (with "numeric_keys"): a dict construct value's items, as a call value gives them (section 8.1:
+#: `{"key" | "param", "kind": "dict", "dict": {...}}`; lane cases-fix, 2026-12-09: the construct side lacked the word)
+CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "dict", "numeric_keys"}
 FILE_ENTRY_KEYS = {"name", "text", "hex"}
 NAME_RE = re.compile(r"^[a-z0-9_]+$")
 STATE_RE = re.compile(r"^\$[A-Za-z0-9_]+$")
@@ -396,12 +405,15 @@ def _construct(case, items, params, lenient, call=None):
         if kind not in CONSTRUCT_KINDS:
             case.fail("a construct value is {param, kind (%s), value, cols}" % " / ".join(CONSTRUCT_KINDS), call)
         if kind == "dict":
+            # section 8.1: the items under "dict", as a call value's (never under "value")
+            if set(c) - {"param", "kind", "dict", "numeric_keys"}:
+                case.fail("construct %s is {param, kind: dict, dict, numeric_keys}" % c["param"], call)
             n = {"param": c["param"], "kind": "dict", "value": None, "cols": 0}
-            n.update(_dict(case, value, c.get("numeric_keys", False), "construct " + c["param"], call))
+            n.update(_dict(case, c.get("dict"), c.get("numeric_keys", False), "construct " + c["param"], call))
             out.append(n)
             continue
-        if ("names" in c or "numeric_keys" in c) and kind != "dict":
-            case.fail("construct %s: names / numeric_keys belong to refs / a dict" % c["param"], call)
+        if ("names" in c or "numeric_keys" in c or "dict" in c) and kind != "dict":
+            case.fail("construct %s: names / dict / numeric_keys belong to refs / a dict" % c["param"], call)
         cols = c.get("cols", 0)
         if kind == "array" and (cols == 0 or "cols" not in c):
             # version 2: a 1-D construct array (cols 0): `value` the flat list (cr_construct_values' vector form)
@@ -602,6 +614,11 @@ def _arrays(case, items, method, call, lenient=False, function=None):
         case.fail("arrays is a list", call)
     declared = _names((method or {}).get("arrays"))
     inputs = _names((method or {}).get("inputs"))
+    if method is not None and method.get("python_ragged") == LABEL_SETS_RAGGED:
+        # a label-set method (MultiLabelBinarizer's fit / transform / fit_transform): no inputs, one variadic block
+        # array "y", each sample's labels one entry keyed "y" (adapter_templates/plan.py `method_plan`: the plan every
+        # adapter is generated from; the manifest's raw inputs still list X / y). Lane cases-fix (mlb-fix FOR cases2).
+        declared, inputs = {"y"}, set()
     out = []
     for a in items:
         _check_keys(case, a, ARRAY_KEYS, "an array", call)
@@ -617,7 +634,10 @@ def _arrays(case, items, method, call, lenient=False, function=None):
             to = "block"
         elif key in DIRECT and (method is None or key in inputs):
             to = DIRECT[key]
-        elif lenient:
+        elif lenient or method is None:
+            # method None: a state whose class is the core's answer (taken by `states`), whose calls are not checked
+            # by name (lane cases-fix, 2026-12-09: Program.run's `arrays`, DistributedProgram.fit's `targets`); every
+            # array but X / y / sample_weight is a block array, as the manifest would declare it
             to = "block"
         else:
             case.fail("array %s is neither an array the method declares (%s) nor one of its inputs X / y / "
@@ -888,6 +908,34 @@ def _expect(case, items, outputs, call, positions=frozenset()):
     return out
 
 
+_CLASSED = []
+
+
+def _classed(text):
+    """tools/ops/gen_member_schema.py `classed` (THE one rule of the default class word), loaded once."""
+    if not _CLASSED:
+        try:
+            from gen_member_schema import classed
+        except ImportError:  # loaded by path: its sibling by path too
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from gen_member_schema import classed
+        _CLASSED.append(classed)
+    return _CLASSED[0](text)
+
+
+CLASS_WORD_ALONE_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_]{0,63}):? ?$")
+
+
+def _class_word_prefix(text):
+    """A refusal prefix that is one class word alone ("ValueError", "TypeError:", "IndexError: "), as
+    gen_member_schema.CLASS_WORDS lists them."""
+    found = CLASS_WORD_ALONE_RE.match(text)
+    if found is None:
+        return False
+    _classed("")  # loads gen_member_schema once
+    return found.group(1) in sys.modules[_CLASSED[0].__module__].CLASS_WORDS
+
+
 def _refusal(case, given, call=None):
     """A refusal (one object, or a list of them for several columns), normalized: [{match, text, column}]."""
     if given is None:
@@ -915,6 +963,11 @@ def _refusal(case, given, call=None):
             text = r[match]
             if not isinstance(text, str) or not text:
                 case.fail("a refusal's %s is a text" % match, call)
+            if match == "text" or (match == "prefix" and not _class_word_prefix(text)):
+                # lane core9 (FOR cases2): the C library records a refusal without a class word under the default
+                # one ("ValueError: "); an exact text or a prefix is compared with what it records (a prefix that is
+                # a class word alone, "ValueError" / "TypeError:", already names the class)
+                text = _classed(text)
         column = r.get("column", "any")
         if column not in COLUMNS:
             case.fail("a refusal's column is %s" % " / ".join(COLUMNS), call)

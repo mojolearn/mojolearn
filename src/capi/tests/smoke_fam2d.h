@@ -27,7 +27,7 @@
  * (fam2d_*; C recoverable at 5962180d95).
  * Not served: none left. HDBSCAN is served since lane M-HDB (capi/tests/smoke_p3hdb.h, wired by W2-CAPI).
  * LabelPropagation / LabelSpreading are served since lane M-XNB (their cases, with the
- * unlabeled -1, are capi/tests/smoke_p3xnb.h); RadiusNeighbors* and IVFIndex since lane M-NBR (smoke_p3nbr.h). KernelPCA is
+ * unlabeled -1, are member cases p3xnb_*); RadiusNeighbors* and IVFIndex since lane M-NBR (smoke_p3nbr.h). KernelPCA is
  * served since lane afam2-d (its eigensolver route in core/member_route_rows_fam2d.mojo).
  * The refusal texts with a float were traced (lane afam2-d): MeanShift's bandwidth prints format(v, 'f')
  * (bindings/member_xcluster_boundary_door.mojo:222-224; the schema's {fixed6}, core/member_schema.mojo:171
@@ -341,7 +341,7 @@ static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     if (state) OK(mojolearn_member_free(family, state));
     /* LocalOutlierFactor(n_neighbors=3): fit, fit_predict (novelty=False); predict, decision_function and
      * score_samples exist only with novelty=True (scikit-learn's available_if: refused in Python's AttributeError
-     * words, lane M-XNB; their novelty=True case is capi/tests/smoke_p3xnb.h) */
+     * words, lane M-XNB; their novelty=True case is member case p3xnb_*) */
     fam2d_params lof = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
     fam2d_run("LocalOutlierFactor", &lof, fx, "predict,decision_function,score_samples", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
@@ -504,7 +504,7 @@ static void smoke_fam2d(void) {
     smoke_fam2d_mixture_density(fx);
     smoke_fam2d_hierarchy_spectral(fx);
     /* No c_pending class is left in these families (lane W2-CAPI, 2026-12-06): LabelPropagation / LabelSpreading are
-       smoke_p3xnb.h's, RadiusNeighbors* and IVFIndex smoke_p3nbr.h's (lane M-NBR), HDBSCAN smoke_p3hdb.h's (lane M-HDB,
+       member cases p3xnb_*, RadiusNeighbors* and IVFIndex smoke_p3nbr.h's (lane M-NBR), HDBSCAN smoke_p3hdb.h's (lane M-HDB,
        wired by W2-CAPI). HDBSCAN's bare make: member case fam2d_hdbscan_bare_make (lane conv-a). */
 }
 
