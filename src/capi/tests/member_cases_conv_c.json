@@ -46381,7 +46381,7 @@
   },
   {
    "name": "py153_language_model_refusals_without_parameters",
-   "fixture": "test_parity_language_model.py:15-19, 70-79 (archive) test_refusals, the rows that need no parameter vector: LanguageModel(ByteLanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2, vocab_size=32)) with betas=0.9 ValueError; with parameters of 3 values ValueError; with no parameters, evaluate ValueError (no parameters yet). The old ids were a numpy draw: lcg ids in [0, 32) here. The dict config (TypeError) is the Python adapter's; a dict of named parameters and the next_tokens length rows need a parameter vector of config.n_total values: RUN OWED in the lane RESULT (checks-a missing-python 153)",
+   "fixture": "test_parity_language_model.py:15-19, 70-79 (archive) test_refusals, the rows that need no parameter vector: LanguageModel(ByteLanguageModelConfig(batch=4, length=8, d_model=16, n_heads=2, n_kv=1, head_dim=8, intermediate=32, n_layers=2, vocab_size=32)) with betas=0.9 ValueError; with parameters of 3 values ValueError (lane fix-convc: in C the vector travels by load_registry, the construction's second call, its DICT naming 'parameters': the schema's delivered form; the array at the make is refused by design); with no parameters, evaluate ValueError (no parameters yet). The old ids were a numpy draw: lcg ids in [0, 32) here. The dict config (TypeError) is the Python adapter's; a dict of named parameters and the next_tokens length rows need a parameter vector of config.n_total values: RUN OWED in the lane RESULT (checks-a missing-python 153)",
    "calls": [
     {
      "make": {
@@ -46466,16 +46466,19 @@
        },
        {
         "param": "parameters",
-        "kind": "array",
-        "value": [
-         0.0,
-         0.0,
-         0.0
-        ]
+        "kind": "dict",
+        "dict": {
+         "parameters": 3
+        }
        }
       ]
      },
-     "as": "$p",
+     "as": "$p"
+    },
+    {
+     "method": "load_registry",
+     "on": "$p",
+     "arrays": [{"key": "parameters", "dtype": "F32", "shape": [3], "data": [0.0, 0.0, 0.0]}],
      "refusal": {
       "prefix": "ValueError"
      }

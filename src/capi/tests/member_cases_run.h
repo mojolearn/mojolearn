@@ -1010,8 +1010,11 @@ static int64_t mc_make(mc_case *c, const char *cls, int64_t construct, int64_t f
         }
         s->family = family;
         s->state = state;
-        s->cls = (framework >= 0 || cls == NULL || strchr(cls, '.') != NULL) ? mc_class(c, state, cls ? cls : "")
-                                                                              : cls;
+        /* lane fix-convc: the state's own class, always (the case's name as the fallback): a NAMED CONSTRUCTOR's state
+           is the class it constructs (LanguageModel(config) is a Sequential, core/member_host_door.mojo C56), whose
+           methods a later call names; the case's name found none ("'LanguageModel' object has no attribute
+           'evaluate'") */
+        s->cls = mc_class(c, state, cls ? cls : "");
         *made = s;
     }
     return rc;
