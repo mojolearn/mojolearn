@@ -1402,18 +1402,21 @@ static int64_t ml_value_rows(const mxArray *v, const int64_t *shaped, const char
 
 /* lane thin8-g2 (mrun-g2's MATLAB gap: an ARRAY / INTEGERS matrix value was transposed here into a row-major copy): a
  * MATRIX value AS MATLAB HOLDS IT, one column-major mojolearn_strided (`ml_strided_col`, the gateway's one describer)
- * with MOJOLEARN_VALUE_STRIDED or-ed into its kind; the core admits and converts it once. 1 when described; 0 for a
- * vector, one row or one column (their one order: the encodings below) or a class with no descriptor dtype. The
- * descriptor is mxMalloc'd for this command (no MEX value is lent). */
+ * with MOJOLEARN_VALUE_STRIDED or-ed into its kind; the core admits and converts it once. Lane del-g2 (core12: a
+ * NUMBERS value may carry MOJOLEARN_VALUE_STRIDED, and an INTEGERS value given float64 is read element by element as
+ * whole numbers): a VECTOR, one row or one column is described too, rank 1 of its elements (a shaped 1 x n matrix rank
+ * 2), so no value of a numeric class is converted here. 1 when described; 0 for a logical value or a class with no
+ * descriptor dtype (the encodings below). The descriptor is mxMalloc'd for this command (no MEX value is lent). */
 static int ml_value_described(const mxArray *v, const int64_t *shaped, const char *key, int64_t kind, ml_named *out,
                               int64_t i) {
     int64_t cols = 0;
     int64_t m = ml_value_rows(v, shaped, key, &cols);
     int64_t dt = ml_class_dtype(mxGetClassID(v));
-    if (cols <= 1 || m <= 1 || dt < 0 || mxIsLogical(v)) return 0;
+    if (dt < 0 || mxIsLogical(v)) return 0;
     mojolearn_strided *st = (mojolearn_strided *)mxMalloc(sizeof *st);
-    int64_t ext[2] = {m, cols};
-    ml_strided_col(st, mxGetData(v), dt, 2, ext, mxGetElementSize(v));
+    int matrix = cols > 0;
+    int64_t ext[2] = {matrix ? m : (int64_t)mxGetNumberOfElements(v), cols};
+    ml_strided_col(st, mxGetData(v), dt, matrix ? 2 : 1, ext, mxGetElementSize(v));
     out->kinds[i] = kind | MOJOLEARN_VALUE_STRIDED;
     out->tuples[i] = (const double *)(const void *)st;
     out->numbers[i] = (double)cols;
@@ -2002,23 +2005,16 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
             return;
         }
         if (ml_type_has(types, "dict")) {
-            /* a DICT: its field names joined by the unit separator, one number per field */
-            int n = mxGetNumberOfFields(v);
-            char **parts = (char **)mxMalloc(sizeof(char *) * (n > 0 ? (size_t)n : 1));
-            double *vals = (double *)mxMalloc(sizeof(double) * (n > 0 ? (size_t)n : 1));
-            for (int k = 0; k < n; k++) {
-                const mxArray *e = mxGetFieldByNumber(v, 0, k);
-                if (e == NULL || mxGetNumberOfElements(e) != 1 || (!mxIsNumeric(e) && !mxIsLogical(e))) {
-                    ml_fail("%s: a dict is a struct of single numbers", key);
-                }
-                double *one = ml_as_double(e);
-                vals[k] = one[0];
-                parts[k] = (char *)mxGetFieldNameByNumber(v, k);
-            }
-            out->kinds[i] = MOJOLEARN_VALUE_DICT;
-            out->texts[i] = ml_join(parts, (size_t)n, key);
-            out->tuples[i] = vals;
-            out->integers[i] = n;
+            /* a DICT: the struct as ONE TREE whose root is a dict node (ml_tree_node: each field name a key node, then
+             * its value node); the core reads it as the DICT value and refuses a value that is no number in its words
+             * (lane core12; lane del-g2 deleted the "struct of single numbers" refusal and the joined-keys packing) */
+            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+            ml_tree_node(&t, v, key);
+            out->kinds[i] = MOJOLEARN_VALUE_TREE;
+            out->integers[i] = t.n;
+            out->handles[i] = t.words;
+            out->tuples[i] = t.numbers;
+            out->texts[i] = t.texts;
             return;
         }
         ml_fail("%s: a struct is a value only where the parameter takes a dict", key);
@@ -2061,12 +2057,13 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         }
         if (!ml_is_cellstr(v)) {
             /* ABI 15 (lane adapters-thin, K7 rows 7, 8): any other cell (a nested value; explicit folds {{train, test},
-             * ...}) is ONE TREE value (ml_tree_node), marked MOJOLEARN_VALUE_BASE1 (MATLAB's rows count from 1); the
-             * core recognises explicit folds and shifts their rows once. (Deleted: Model.m `is_fold_pairs` /
-             * `fold_pairs` and the FOLD_PAIRS words branch here.) */
+             * ...}) is ONE TREE value (ml_tree_node), sent as given (MATLAB's rows count from 1); the core recognises
+             * explicit folds and shifts their rows once by the CALL's base (lane core12: the state's base 1, or the
+             * construction's / function's "__index_base__" 1). (Deleted: Model.m `is_fold_pairs` / `fold_pairs` and
+             * the FOLD_PAIRS words branch here; lane del-g2: the MOJOLEARN_VALUE_BASE1 mark on the TREE.) */
             ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
             ml_tree_node(&t, v, key);
-            out->kinds[i] = MOJOLEARN_VALUE_TREE | MOJOLEARN_VALUE_BASE1;
+            out->kinds[i] = MOJOLEARN_VALUE_TREE;
             out->integers[i] = t.n;
             out->handles[i] = t.words;
             out->tuples[i] = t.numbers;
@@ -2133,7 +2130,8 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
     }
     if ((ml_is_integer_class(cls) && (listy || ml_type_has(types, "integers"))) ||
         (ml_type_has(types, "integers") && !listy)) {
-        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_INTEGERS, out, i)) return;  /* (a matrix: thin8-g2) */
+        /* (every numeric class described, a double one read as whole numbers by the core: thin8-g2, del-g2) */
+        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_INTEGERS, out, i)) return;
         int64_t cols = 0;
         out->kinds[i] = MOJOLEARN_VALUE_INTEGERS;
         out->tuples[i] = (const double *)(const void *)ml_row_major_int64(v, shaped, key, &cols);
@@ -2142,7 +2140,7 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         return;
     }
     if (ml_type_has(types, "array")) {
-        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_ARRAY, out, i)) return;  /* (a matrix: thin8-g2) */
+        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_ARRAY, out, i)) return;  /* (thin8-g2, del-g2) */
         int64_t cols = 0;
         out->kinds[i] = MOJOLEARN_VALUE_ARRAY;
         out->tuples[i] = ml_row_major_doubles(v, shaped, key, &cols);
@@ -2151,6 +2149,9 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
         return;
     }
     if (ml_type_has(types, "tuple") || ml_type_has(types, "list")) {
+        /* (lane del-g2, core12: a NUMBERS value described as MATLAB holds it; the row-major double copy only for a
+         * logical value) */
+        if (ml_value_described(v, shaped, key, MOJOLEARN_VALUE_NUMBERS, out, i)) return;
         int64_t cols = 0;
         out->kinds[i] = MOJOLEARN_VALUE_NUMBERS;
         out->tuples[i] = ml_row_major_doubles(v, shaped, key, &cols);
