@@ -350,7 +350,8 @@ def stated_value(kind, value):
 
 def stated_case_value(key, kind, value):
     """A stated value as a function case value {key, kind, integer | number | text | tuple} (the form of
-    capi/tests/function_conformance.json `cases[].values`), or (None, reason) as `stated_value`."""
+    the function cases' `cases[].values`, the X records of capi/tests/conformance.cases), or (None, reason) as
+    `stated_value`."""
     v, why = stated_value(kind, value)
     if why:
         return None, why

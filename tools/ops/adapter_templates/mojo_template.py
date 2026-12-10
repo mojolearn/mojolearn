@@ -1681,9 +1681,9 @@ def op_names(estimators):
 
 
 def construct_left(estimators, conformance):
-    """The offered estimators whose conformance construct values (capi/tests/conformance.json "construct", spec C29;
-    lane cfix-shared) the generated constructor has no argument for: the generic case cannot be made from Mojo
-    (header lines)."""
+    """The offered estimators whose conformance construct values (the E records' "construct" of
+    capi/tests/conformance.cases, spec C29; lane cfix-shared) the generated constructor has no argument for: the
+    generic case cannot be made from Mojo (header lines)."""
     left = []
     by_name = {e["name"]: e for e in estimators}
     for entry in (conformance or {}).get("estimators", []):
@@ -1865,8 +1865,9 @@ def mojo_string(text):
 
 
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py (read
-    # by the plans only; lane adapters-thin: its cases are replayed from the one case file, conformance_runner.mojo)
+    # `function_conformance` (lane P3-W1B): the X records of capi/tests/conformance.cases, handed over by
+    # gen_adapters.py (read by the plans only; lane adapters-thin: its cases are replayed from the one case file,
+    # conformance_runner.mojo)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)
     conformance, function_conformance = plans["conformance"], plans["function_conformance"]
