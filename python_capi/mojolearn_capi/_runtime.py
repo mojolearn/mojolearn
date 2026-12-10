@@ -52,6 +52,7 @@ import collections.abc
 import ctypes
 import datetime as _datetime
 import json as _json
+import math
 import os
 import re
 import struct as _struct
@@ -1474,22 +1475,16 @@ class Array:
             # C-order array of that shape (an int or a tuple of ints); the three-argument form above is the internal one
             shape = (buf,) if isinstance(buf, int) else tuple(buf)
             typestr = _array_typestr(typestr)
-            n = _ITEM[_CODE_OF_TYPESTR[typestr]]
-            for s in shape:  # driver-loop: over the shape's dimensions
-                if not isinstance(s, int) or isinstance(s, bool) or s < 0:
-                    raise ValueError("Array: shape must be non-negative integers, got %r" % (shape,))
-                n *= s
-            buf = bytearray(max(n, 1))
+            if not all(isinstance(s, int) and not isinstance(s, bool) and s >= 0 for s in shape):
+                raise ValueError("Array: shape must be non-negative integers, got %r" % (shape,))
+            buf = bytearray(max(_ITEM[_CODE_OF_TYPESTR[typestr]] * math.prod(shape), 1))
         raw = buf if type(buf) is bytearray else memoryview(buf).cast("B")
         self._buf = buf
         self._c = (ctypes.c_char * len(raw)).from_buffer(raw)
         self.typestr = typestr
         self.shape = tuple(shape)
         code = _CODE_OF_TYPESTR[typestr]
-        n = _ITEM[code]
-        for s in self.shape:
-            n *= s
-        self._view = memoryview(raw)[:n].cast(_FORMAT[code], self.shape)
+        self._view = memoryview(raw)[:_ITEM[code] * math.prod(self.shape)].cast(_FORMAT[code], self.shape)
 
     # ---- construction and inspection without numpy (lane old-python-core r2 F3; the old package's
     # bindings/mojolearn/_array.py:175). Layout and small reductions over a returned array, for callers without numpy:
@@ -1682,10 +1677,7 @@ class Array:
 
     @property
     def size(self):
-        n = 1
-        for s in self.shape:
-            n *= s
-        return n
+        return math.prod(self.shape)
 
     # lane api-fix (api-parity2-a rows 3-6; the old _array.py:215-217, :533): the layout attributes an Array had. An
     # Array is always C order (the core writes C order; from_buffer copies any other into it)
@@ -1922,9 +1914,7 @@ def _empty(code, shape):
     if _np is not None:
         out = _np.empty(shape, dtype=_TYPESTR[code])
         return out, out.__array_interface__["data"][0]
-    n = _ITEM[code]
-    for s in shape:
-        n *= s
+    n = _ITEM[code] * math.prod(shape)
     if code in (DTYPE_C64, DTYPE_C128):
         # no complex memoryview format: the (re, im) parts as a last axis of 2 (the same bytes)
         out = Array(bytearray(max(n, 1)), _TYPESTR[DTYPE_F32 if code == DTYPE_C64 else DTYPE_F64], tuple(shape) + (2,))
@@ -2218,20 +2208,19 @@ def _pack_dict(named, key, x):
     numeric keys: the keys, then the values."""
     ks = list(x.keys())
     vals = list(x.values())
-    if not all(_is_real(v) or _is_int(v) for v in vals):
-        # ABI 14 (core-params W9): any other dict (settings of mixed values, {index: name}, nested values) is ONE TREE
-        # value; the core reads it and refuses what the parameter does not take, in its words
-        _pack_tree(named, key, x)
-        return
-    if all(isinstance(k, str) for k in ks):
+    numbers = all(_is_real(v) or _is_int(v) for v in vals)
+    if numbers and all(isinstance(k, str) for k in ks):
         _check_joined(key, ks, "a key of the dict")
         named.push(key, _VALUE["dict"], integer=len(ks), text="\x1f".join(ks).encode("utf-8"),
                    tuple_addr=_doubles(named, [float(v) for v in vals]))
-    elif all(_is_real(k) or _is_int(k) for k in ks):
+    elif numbers and all(_is_real(k) or _is_int(k) for k in ks):
         named.push(key, _VALUE["dict"], integer=len(ks),
                    tuple_addr=_doubles(named, [float(k) for k in ks] + [float(v) for v in vals]))
     else:
-        raise TypeError("%s: a dict parameter's keys are all str or all numbers" % key.decode())
+        # ABI 14 (core-params W9): any other dict (settings of mixed values, {index: name}, nested values, mixed keys)
+        # is ONE TREE value; the core reads it and refuses what the parameter does not take, in its words (lane
+        # py-thin: a dict of mixed keys was refused here)
+        _pack_tree(named, key, x)
 
 
 def _check_joined(key, names, what):
