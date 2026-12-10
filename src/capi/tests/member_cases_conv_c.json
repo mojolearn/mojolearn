@@ -832,6 +832,46 @@
        {"make": {"estimator": "Ridge", "construct": [{"param": "device", "kind": "str", "value": "gpu"}]}, "as": "$r"},
        {"function": "cross_val_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}],
         "refusal": {"contains": "cross_val_score was given device='cpu' but its estimator Ridge was constructed with device='gpu'"}}
+     ]},
+    {"name": "fn972_bpe_unknown_device_in_the_shared_words", "fixture": "test_parity_device_words.py:509-545 (archive) test_bpe_unknown_device_is_refused_in_the_shared_words (identical libraries): BpeTokenizer(MISSING_FILE), BpeTokenizer.from_ranks_file(MISSING_FILE), BpeTokenizer.from_files(MISSING_FILE, MISSING_FILE) and BpeVocabularyTrainer(vocab_size=300) with device 'tpu' / 0 refused 'device must be ..., got ' (the from_token_bytes and trained.tokenizer arms pass a list of 256 byte strings: FORM NEEDED in the lane RESULT) (checks-fn 972)",
+     "column": "identical",
+     "calls": [
+       {"make": {"estimator": "BpeTokenizer", "construct": [{"param": "ranks_file", "kind": "str", "value": "vdf-parallel-no-such-checkpoint.ckpt"}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$a", "refusal": {"contains": "device must be 'gpu', 'cpu' or None, got "}},
+       {"make": {"estimator": "BpeTokenizer", "construct": [{"param": "ranks_file", "kind": "str", "value": "vdf-parallel-no-such-checkpoint.ckpt"}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$b", "refusal": {"contains": "device must be 'gpu', 'cpu' or None, got "}},
+       {"make": {"estimator": "BpeTokenizer.from_ranks_file", "construct": [{"param": "path", "kind": "str", "value": "vdf-parallel-no-such-checkpoint.ckpt"}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$c", "refusal": {"contains": "device must be 'gpu', 'cpu' or None, got "}},
+       {"make": {"estimator": "BpeTokenizer.from_ranks_file", "construct": [{"param": "path", "kind": "str", "value": "vdf-parallel-no-such-checkpoint.ckpt"}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$d", "refusal": {"contains": "device must be 'gpu', 'cpu' or None, got "}},
+       {"make": {"estimator": "BpeTokenizer.from_files", "construct": [{"param": "encoder_json", "kind": "str", "value": "vdf-parallel-no-such-checkpoint.ckpt"}, {"param": "vocab_bpe", "kind": "str", "value": "vdf-parallel-no-such-checkpoint.ckpt"}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$e", "refusal": {"contains": "device must be 'gpu', 'cpu' or None, got "}},
+       {"make": {"estimator": "BpeTokenizer.from_files", "construct": [{"param": "encoder_json", "kind": "str", "value": "vdf-parallel-no-such-checkpoint.ckpt"}, {"param": "vocab_bpe", "kind": "str", "value": "vdf-parallel-no-such-checkpoint.ckpt"}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$f", "refusal": {"contains": "device must be 'gpu', 'cpu' or None, got "}},
+       {"make": {"estimator": "BpeVocabularyTrainer", "construct": [{"param": "vocab_size", "kind": "int", "value": 300}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$g", "refusal": {"contains": "device must be 'gpu', 'cpu' or None, got "}},
+       {"make": {"estimator": "BpeVocabularyTrainer", "construct": [{"param": "vocab_size", "kind": "int", "value": 300}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$h", "refusal": {"contains": "device must be 'gpu', 'cpu' or None, got "}}
+     ]},
+    {"name": "fn970_bpe_trainer_gpu_on_cpu_only", "fixture": "test_parity_device_words.py:548-553 (archive) test_bpe_gpu_side on a CPU-only identical library: BpeVocabularyTrainer(vocab_size=300, device='gpu') refused in the GPU-absent words (the from_token_bytes arm: FORM NEEDED) (checks-fn 970)",
+     "column": "cpu",
+     "calls": [
+       {"make": {"estimator": "BpeVocabularyTrainer", "construct": [{"param": "vocab_size", "kind": "int", "value": 300}, {"param": "device", "kind": "str", "value": "gpu"}]}, "as": "$t",
+        "refusal": [{"any": true, "column": "fast", "or_served": true}, {"contains": "device='gpu' needs a GPU build of mojolearn"}]}
+     ]},
+    {"name": "fn973_bpe_trainer_gpu_trains", "fixture": "test_parity_device_words.py:554-564 (archive) test_bpe_gpu_side on a GPU identical library: BpeVocabularyTrainer(vocab_size=260 and 50000, device='gpu').train(['abab abab', 'ab']) answers a TrainedBpeVocabulary (the documents as their bytes back to back with their lengths, the ragged form the manifest declares) (checks-fn 973; the from_token_bytes arms: FORM NEEDED)",
+     "column": "gpu_identical",
+     "calls": [
+       {"make": {"estimator": "BpeVocabularyTrainer", "construct": [{"param": "vocab_size", "kind": "int", "value": 260}, {"param": "device", "kind": "str", "value": "gpu"}]}, "as": "$t"},
+       {"method": "train", "on": "$t", "arrays": [{"key": "X", "dtype": "U8", "shape": [1, 11], "data": [97, 98, 97, 98, 32, 97, 98, 97, 98, 97, 98]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [9, 2]}],
+        "states": [{"of": "vocabulary", "as": "$v"}]},
+       {"make": {"estimator": "BpeVocabularyTrainer", "construct": [{"param": "vocab_size", "kind": "int", "value": 50000}, {"param": "device", "kind": "str", "value": "gpu"}]}, "as": "$u"},
+       {"method": "train", "on": "$u", "arrays": [{"key": "X", "dtype": "U8", "shape": [1, 11], "data": [97, 98, 97, 98, 32, 97, 98, 97, 98, 97, 98]}, {"key": "y", "dtype": "F32", "shape": [2, 1], "data": [9, 2]}],
+        "states": [{"of": "vocabulary", "as": "$w"}]}
+     ]},
+    {"name": "fn969_bpe_trainer_cpu_identical", "fixture": "test_parity_device_words.py:577-581 (archive) test_bpe_cpu_runs_the_host_code_in_identical_mode: BpeVocabularyTrainer(vocab_size=257, device='cpu').train(['abab']) answers a TrainedBpeVocabulary (the from_token_bytes encode / decode half: FORM NEEDED) (checks-fn 969)",
+     "column": "identical",
+     "calls": [
+       {"make": {"estimator": "BpeVocabularyTrainer", "construct": [{"param": "vocab_size", "kind": "int", "value": 257}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$t"},
+       {"method": "train", "on": "$t", "arrays": [{"key": "X", "dtype": "U8", "shape": [1, 4], "data": [97, 98, 97, 98]}, {"key": "y", "dtype": "F32", "shape": [1, 1], "data": [4]}],
+        "states": [{"of": "vocabulary", "as": "$v"}]}
+     ]},
+    {"name": "fn968_bpe_trainer_cpu_in_apple_fast_refused", "fixture": "test_parity_device_words.py:584-590 (archive) test_bpe_cpu_in_fast_mode_is_refused (the Apple fast column only): BpeVocabularyTrainer(vocab_size=300, device='cpu') refused \"device='cpu' runs in identical mode only\"; the CUDA / HIP fast and every other column are not checked by the old test (checks-fn 968; the from_token_bytes arm: FORM NEEDED)",
+     "calls": [
+       {"make": {"estimator": "BpeVocabularyTrainer", "construct": [{"param": "vocab_size", "kind": "int", "value": 300}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$t",
+        "refusal": [{"any": true, "column": "gpu_fast_cuda_hip", "or_served": true}, {"contains": "device='cpu' runs in identical mode only", "column": "gpu_fast"}, {"any": true, "column": "any", "or_served": true}]}
      ]}
   ]
 }
