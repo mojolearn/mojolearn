@@ -303,6 +303,7 @@ class _Case:
         self.elements = 0
         self.generated = 0  # elements made by fill rules (version 2)
         self.words = set()  # the version-2 words the case uses (the record's "words")
+        self.member_names = set()  # the names of the case's estimator lists' members (keys of set_params / get_param)
 
     def fail(self, words, call=None):
         raise MemberCaseError("%s%s: %s" % (self.where, "" if call is None else " call %d" % call, words))
@@ -326,6 +327,7 @@ def _refs(case, refs, names, what, call):
     if not isinstance(names, list) or (names and len(names) != len(refs)) or not all(isinstance(n, str) for n in names):
         case.fail("%s's names are one text per ref (or absent: a plain list)" % what, call)
     case.words.add("refs")
+    case.member_names.update(names)  # a named member is a set_params / get_param key (scikit-learn's get_params)
     return list(refs), list(names)
 
 
@@ -998,7 +1000,8 @@ def _call(case, c, index, man):
         name = c["get_param"]
         if not isinstance(name, str) or not name:
             case.fail("get_param names the parameter", index)
-        if e is not None and "__" not in name and name not in _names(e.get("params")) and not lenient:
+        if e is not None and "__" not in name and name not in _names(e.get("params")) | case.member_names \
+                and not lenient:
             case.fail("%s has no parameter %s" % (cls, name), index)
         n["name"] = name
         outputs = {"kind", "number", "integer", "handle", "text"}
@@ -1073,7 +1076,11 @@ def _call(case, c, index, man):
         if c["clone"] is not True:
             case.fail("clone is true", index)
     elif op == "set_params":
-        n["values"] = _values(case, c["set_params"], _names(e.get("params")) if e else None, lenient, index)
+        # a nested key ("lr__C") or a named member ("nb") is scikit-learn's set_params too
+        nested = {v.get("key") for v in c["set_params"] if isinstance(v, dict) and "__" in str(v.get("key"))} \
+            if isinstance(c["set_params"], list) else set()
+        allowed = (_names(e.get("params")) | case.member_names | nested) if e else None
+        n["values"] = _values(case, c["set_params"], allowed, lenient, index)
     elif op == "digest":
         if c["digest"] is not True:
             case.fail("digest is true", index)
