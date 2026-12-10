@@ -193,6 +193,7 @@
     },
     {
       "name": "spatial_autocorr",
+      "python_result": "dict",
       "doc": "Global spatial autocorrelation of every feature, Moran's I or Geary's C (Squidpy's gr.spatial_autocorr), with normal, randomisation and permutation p-values.",
       "signature": ["X", "connectivities", "*", "genes", "mode", "transformation", "n_perms", "two_tailed", "corr_method", "seed", "alternative", "n_jobs", "backend", "show_progress_bar", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -242,6 +243,7 @@
     },
     {
       "name": "ripley",
+      "python_result": "dict",
       "doc": "Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's gr.ripley; spatstat's Kest corrections).",
       "signature": ["coords", "clusters", "*", "mode", "metric", "n_neigh", "n_simulations", "n_observations", "max_dist", "n_steps", "seed", "support", "area", "edge_correction", "window", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

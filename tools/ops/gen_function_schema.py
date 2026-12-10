@@ -144,7 +144,16 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  "python_class",
                  # lane api-fix (via core10, its FOR orchestrator 3; manifest only): the record class Python answers
                  # (functions/lowbit.json)
-                 "python_record_class"}
+                 "python_record_class",
+                 # lane owed-py (manifest only; the old package's lu_factor -> lu_solve chain, _decomp_linalg.py:41 at
+                 # e8b04101e1^): {"name": <class>, "tuple": [outputs]}: Python's answer is a tuple of these outputs
+                 # (lu, piv) that KEEPS the call's RESULT handle until it dies, the other outputs its attributes; given
+                 # back as a value it is that handle (lu_solve's lu_and_piv: the refinement / device solve)
+                 "python_kept",
+                 # lane owed-py (manifest only): {"param": <a value param>, "arrays": [arrays]}: a plain Python tuple or
+                 # list given as that param is its items as those arrays, the param then None (lu_solve((lu, piv), b):
+                 # scipy's plain pair, no refinement)
+                 "python_unpack"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -338,7 +347,16 @@ OUTPUT_KEYS = {"name", "kind", "dtype", "shape", "pack", "result", "capacity", "
                # lane wiring-core (G18 W4): the member family (a MEMBER_FAMILY_ suffix) of the state handle a scalar I64
                # output answers (check_cv's splitter, get_scorer's specification): the adapter answers its object (0:
                # None); with given_param, the caller's own object when the handle is the one it gave
-               "handle_of"} | STATE_OUTPUT_KEYS
+               "handle_of",
+               # lane owed-py (audit fix-py-conf: zf, pts_rest, lu_factor's a): true on an entry output of an
+               # entry_result function that the ENTRY writes for some calls only (whether it does is known only after
+               # the entry ran: zi given, pts against 'rest', a refinement pair). The core marks it absent in the
+               # RESULT's "@present" when the entry's RESULT holds no such field (FunctionOutputSpec.entry_may_omit);
+               # any other output the RESULT lacks is a core omission the adapters refuse, never read as absent
+               "entry_omits",
+               # lane owed-py (manifest only): true: Python's answer leaves this output out (solve's singular: numpy's
+               # solve returns x; the singular matrix is the call's RuntimeWarning, its RESULT notice)
+               "python_hidden"} | STATE_OUTPUT_KEYS
 #: lane thin2-core (row 32; core/function_call.mojo FUNCTION_TEXT_*): a U8 output's "text" form the core answers itself:
 #: one TEXT value (its trailing NULs dropped) or the bytes as BOOL; "uint8" stays the bytes
 TEXT_FORM_CODES = {"utf8": 1, "json": 1, "json_tuple": 1, "bool": 2}
@@ -622,6 +640,25 @@ def check_function(gen, f):
         if (not isinstance(pz, list) or len(pz) < 2 or not all(x in visible for x in pz)
                 or "python_result" in f):
             gen.problem(where, "python_zip lists two or more visible outputs (no python_result with it)")
+    if "python_kept" in f:
+        # lane owed-py: the kept RESULT's tuple (lu_factor's pair)
+        visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+        pk = f["python_kept"]
+        if (not isinstance(pk, dict) or set(pk) != {"name", "tuple"} or not isinstance(pk["name"], str)
+                or not pk["name"].isidentifier() or not isinstance(pk["tuple"], list) or not pk["tuple"]
+                or not all(x in visible for x in pk["tuple"]) or f.get("entry_result") is not True
+                or any(k in f for k in ("python_result", "python_bunch", "python_zip", "python_class"))):
+            gen.problem(where, "python_kept is {\"name\": <class>, \"tuple\": [visible outputs]}, on an entry_result "
+                               "function (no other Python result form with it)")
+    if "python_unpack" in f:
+        # lane owed-py: a plain tuple given as a value param is its items as these arrays (lu_solve's lu_and_piv)
+        pu = f["python_unpack"]
+        arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
+        params = [p.get("name") for p in f["params"] if isinstance(p, dict)]
+        if (not isinstance(pu, dict) or set(pu) != {"param", "arrays"} or pu.get("param") not in params
+                or not isinstance(pu["arrays"], list) or len(pu["arrays"]) < 2
+                or not all(x in arrays for x in pu["arrays"])):
+            gen.problem(where, "python_unpack is {\"param\": <a param>, \"arrays\": [two or more arrays]}")
     if "python_pair" in f:
         # lack-b2 W7 (lane wire-gen2): {python name: [lower, upper]}, two arrays of the function each
         arrays = [a.get("name") for a in f["arrays"] if isinstance(a, dict)]
@@ -796,6 +833,8 @@ def check_function(gen, f):
                 gen.problem(w, "none_when_result (an int) goes with result_word (another output: the word)")
             if "optional" in o and o["optional"] is not True:
                 gen.problem(w, "optional takes true")
+            if "python_hidden" in o and o["python_hidden"] is not True:
+                gen.problem(w, "python_hidden takes true")  # lane owed-py
             if "digest" in o and (o.get("dtype") != "TEXT" or not isinstance(o["digest"], list) or not o["digest"]
                                   or not all(isinstance(x, str) and x in outs and x != o.get("name")
                                              for x in o["digest"])
@@ -1310,6 +1349,11 @@ def check_output(gen, f, o, w, req, outs):
                     "count_axis"):
             if key in o:
                 gen.problem(w, "an entry output has no %s (the entry sizes and mints the field)" % key)
+    if "entry_omits" in o and (o["entry_omits"] is not True or entry is not True or f.get("entry_result") is not True
+                               or o.get("list") or o.get("sparse") or "per_item" in o):
+        # lane owed-py: the presence of a field of the entry's own RESULT (FunctionOutputSpec.entry_may_omit)
+        gen.problem(w, "entry_omits takes true, on a plain entry output of an entry_result function (a field the entry "
+                       "writes for some calls only)")
     for key in ("list", "sparse", "positions"):
         if key in o and o[key] is not True:
             gen.problem(w, "%s takes true" % key)
@@ -2088,9 +2132,15 @@ def manifest_function(gen, f):
     if "python_pair" in f:
         out["python_pair"] = {k: list(v) for k, v in f["python_pair"].items()}  # lack-b2 W7 (lane wire-gen2)
     for key in ("python_kwargs_to", "returns_param", "python_result", "python_zip", "undefined_returns",
-                "python_kwargs_ignored", "python_dict_data", "python_bunch", "python_class", "python_record_class"):
+                "python_kwargs_ignored", "python_dict_data", "python_bunch", "python_class", "python_record_class",
+                "python_kept", "python_unpack"):  # (lane owed-py: the last two)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
+    if f.get("unknown_text"):
+        # lane owed-py (audit fix-py-conf: clip_grad_norm_'s bogus= was refused in Python's words): the core refuses
+        # an unknown keyword of this function in its own words, so an adapter whose language refuses unknown keywords
+        # itself sends them to the core instead (Python: **kwargs passed on as named values)
+        out["core_unknown"] = True
     if "." in f["name"]:
         out["method_of"] = f["name"].split(".")[0]
     return out
@@ -2100,7 +2150,10 @@ def manifest_output(gen, f, o):
     """An output's manifest entry (W2-GEN: the entry / list / per-item / sparse / count-axis / shape-of / positions
     marks the adapters read; rank "any" when the call decides it)."""
     out = {"name": o["name"], "kind": o["kind"], "dtype": o["dtype"], "shape": o.get("shape"),
-           "rank": output_rank(o), "conditional": "when" in o}
+           "rank": output_rank(o), "conditional": "when" in o or o.get("entry_omits") is True}
+    if o.get("entry_omits") is True:
+        # lane owed-py: an adapter reads "@present" for it (the entry decides it; the sizing cannot)
+        out["entry_omits"] = True
     if "text" in o:
         out["text"] = o["text"]  # lane P3-F9 SN 5: how an adapter decodes a U8 output's bytes ("json")
     for key in ("entry", "list", "sparse", "positions"):
@@ -2126,6 +2179,7 @@ def manifest_output(gen, f, o):
                 # lane wiring-core (manifest only)
                 "split_ends", "state_family", "python_in", "python_fields", "none_when_result", "result_word",
                 "optional", "given_param", "python_nested", "python_namedtuple",
+                "python_hidden",  # lane owed-py
                 # lane core11: how the core answers it (no adapter decides it; documentation for the templates)
                 "one_item_itself", "digest"):
         if key in o:
@@ -2491,6 +2545,9 @@ def layout_lines(gen, i, f, abi, texts):
             # this value: absent ("@present" 0, NaN in values), as a `when_slot` output is
             out.append("    %s.none_when_word = True" % v)
             out.append("    %s.none_value = %d" % (v, int(o["none_when_result"])))
+        if o.get("entry_omits") is True:
+            # lane owed-py: absent ("@present" 0) when the entry's RESULT holds no field of this name
+            out.append("    %s.entry_may_omit = True" % v)
         if "digest" in o:
             # lane core11 (api-fix FOR core10 2): the core writes this TEXT output after the call, the digest of these
             # outputs' values (FunctionOutputSpec.digest_of; core/function_digest.mojo)
@@ -2621,6 +2678,8 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.entry_result = True")
     if any(isinstance(o, dict) and "none_when_result" in o for o in f.get("outputs", [])):
         out.append("    lay.has_none_word = True")  # lane core10 (mechanism 12): the presence scan after the entry
+    if any(isinstance(o, dict) and o.get("entry_omits") is True for o in f.get("outputs", [])):
+        out.append("    lay.has_entry_omit = True")  # lane owed-py: the entry RESULT's fields scanned for presence
     if any(isinstance(o, dict) and "digest" in o for o in f.get("outputs", [])):
         out.append("    lay.has_digest = True")  # lane core11: the digest outputs written after the call
     if f.get("process_state"):

@@ -8,3 +8,6 @@ comptime SEAM_META_ITERIMP_STEPS = 450
 #: core/seam_verify.mojo `seam_cross_socket_open`: addresses [host String, timeout Float64, answer Int]; ints [port,
 #: listening 0 / 1].
 comptime SEAM_CROSS_SOCKET_OPEN = 451
+#: core/seam_verify.mojo `seam_meta_iterimp_nested_plan` (lane iterimp-save): addresses [answer MemberPlan]; ints
+#: [state].
+comptime SEAM_META_ITERIMP_NESTED_PLAN = 452

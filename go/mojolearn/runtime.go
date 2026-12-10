@@ -5411,7 +5411,11 @@ func (f *function) call(arrays []fnArray, opts []Option) (Outputs, error) {
 		if len(f.byKey) > 0 && f.isByKey(f.names[k]) && !hasDst {
 			continue // its fields are read from the RESULT after the call (adapters4, genfix4 G4-1)
 		}
-		if sdtypes[k] < 0 {
+		// an output that does not exist for these values is the sizing's rank 0 with dtype -1 (core/function_route.mojo
+		// `_function_sizes_of`); rank -1 with dtype -1 is an ENTRY-TYPED output ("dtype": "entry": accuracy_score's
+		// score, the confusion matrices) that exists and is read from the RESULT below (audit owed-py: was absent here,
+		// as Python's reader was). An entry-omitted one ("entry_omits") is absent by the RESULT's "@present", below
+		if sdtypes[k] < 0 && sranks[k] >= 0 {
 			out[k].Absent = true
 			if !hasDst {
 				continue

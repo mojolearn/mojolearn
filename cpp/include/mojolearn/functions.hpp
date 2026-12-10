@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(50314080706619741LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(627429629696485615LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -2374,7 +2374,7 @@ struct lu_factor_params {
 };
 
 /// LU factorization of a square matrix with partial pivoting (scipy.linalg.lu_factor): lu holds the unit lower-triangular L (diagonal not stored) and U, piv the 0-based row interchanges. A zero pivot is kept; its diagonal number is the field singular (Python warns). The RESULT is Python's pair: pass its handle to lu_solve as lu_and_piv (it keeps what Python's pair keeps for lu_solve's refinement or device solve).
-/// Python: lu_factor(a, *, numeric_mode=None, device=None). Returns the outputs by name: lu (data), piv (data), singular (data), pair (data), a (data).
+/// Python: lu_factor(a, *, numeric_mode=None, device=None). Returns the outputs by name: lu (data), piv (data), singular (data), pair (data), a (data, when given).
 inline Outputs lu_factor(const Input &a, const lu_factor_params &params = lu_factor_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("lu_factor");  // found once per process
     static const char *const names[] = {"a"};
@@ -10692,7 +10692,7 @@ struct rank_genes_groups_params {
 };
 
 /// Marker genes: each group tested against the rest or a reference group (Scanpy's tl.rank_genes_groups), on a dense cells x genes matrix.
-/// Python: rank_genes_groups(X, groupby, *, method='t-test', reference='rest', tie_correct=False, corr_method='benjamini-hochberg', device=None, n_genes=None, rankby_abs=False, pts=False, groups='all', estimator=None). Returns the outputs by name: groups (data), names (data), scores (data), pvals (data), pvals_adj (data), logfoldchanges (data), pts (data), pts_groups (data), pts_rest (data).
+/// Python: rank_genes_groups(X, groupby, *, method='t-test', reference='rest', tie_correct=False, corr_method='benjamini-hochberg', device=None, n_genes=None, rankby_abs=False, pts=False, groups='all', estimator=None). Returns the outputs by name: groups (data), names (data), scores (data), pvals (data), pvals_adj (data), logfoldchanges (data), pts (data, when given), pts_groups (data, when given), pts_rest (data, when given).
 inline Outputs rank_genes_groups(const Input &X, const Input &groupby, const rank_genes_groups_params &params = rank_genes_groups_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("rank_genes_groups");  // found once per process
     static const char *const names[] = {"X", "groupby"};
@@ -11557,7 +11557,7 @@ struct lfilter_params {
 };
 
 /// Filter data along one axis with an IIR or FIR filter (scipy.signal.lfilter).
-/// Python: lfilter(b, a, x, axis=-1, zi=None, *, device=None). Returns the outputs by name: y (data), zf (data).
+/// Python: lfilter(b, a, x, axis=-1, zi=None, *, device=None). Returns the outputs by name: y (data), zf (data, when given).
 inline Outputs lfilter(const Input &b, const Input &a, const Input &x, const Input &zi = Input(), const lfilter_params &params = lfilter_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.lfilter");  // found once per process
     static const char *const names[] = {"b", "a", "x", "zi"};
@@ -11580,7 +11580,7 @@ struct sosfilt_params {
 };
 
 /// Filter data along one axis with cascaded second-order sections (scipy.signal.sosfilt).
-/// Python: sosfilt(sos, x, axis=-1, zi=None, *, device=None). Returns the outputs by name: y (data), zf (data).
+/// Python: sosfilt(sos, x, axis=-1, zi=None, *, device=None). Returns the outputs by name: y (data), zf (data, when given).
 inline Outputs sosfilt(const Input &sos, const Input &x, const Input &zi = Input(), const sosfilt_params &params = sosfilt_params(), const Keywords &keywords = Keywords()) {
     static const detail::FunctionTable table("signal.sosfilt");  // found once per process
     static const char *const names[] = {"sos", "x", "zi"};

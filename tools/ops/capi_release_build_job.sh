@@ -134,8 +134,12 @@ run_unit() {
         rc=$?
         # the library leaves the box with the results, at once
         [ "$rc" = 0 ] && { cp -p "build/capi/$(libname "$t" "$m")" "$RES/libs/" || rc=3; }
+        # its verify reuse keys travel with it (audit cicd-eval: capi_build.sh writes them; core_verify_column.sh
+        # --reuse-unchanged takes a verdict only through them); a missing file only makes the library not reusable
+        [ "$rc" = 0 ] && [ -f "build/capi/$(libname "$t" "$m" | sed 's/\.so$//').unit-keys.json" ] \
+            && cp -p "build/capi/$(libname "$t" "$m" | sed 's/\.so$//').unit-keys.json" "$RES/libs/"
         echo $rc > "$RES/rc/$name"
-    ) > "$RES/logs/$name.log" 2>&1 < /dev/null 8>&- 9>&- &
+    ) > "$RES/logs/$name.log" 2>&1 < /dev/null 7>&- 8>&- 9>&- &
     UNIT_PID=$!
 }
 . "$TOOLS/tools/ops/box_mem_sched.sh"
@@ -143,7 +147,28 @@ SCHED_HOME=$BASE; SCHED_TAG=$TAG; BUSY_FILE="$RES/busy_cores.txt"
 SAMPLER=$(busy_sampler "$BUSY_FILE" 60)
 say "PARALLEL PLAN: ${#QUEUE[@]} libraries, one compiler thread each, side by side as memory admits (estimates per unit" \
     "from this box's peaks.tsv, else 100 GiB) within $(( BUDGET_KB / GIB )) GiB; $CORES cores; then pack, audit, smoke"
+# ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval, 2026-12-10): `mojo build` segfaulted (rc=139) on different units
+# in two builds that ran beside other build jobs on cpc1 and not in a build alone (WAITING_ON 0e). Every job that
+# compiles the library or its checks takes $BASE/build.lock for its compile stage (this job, cpu_box_checks_job.sh's
+# build-cpu, compile_round_job.sh); a second job waits here, its wait in the log. Inside this job the libraries still
+# run side by side as memory admits. (Audit cicd-eval: tools/ops/build_lock_lib.sh: a dead holder cannot leave the
+# lock behind, flock(2); a live holder that never ends is logged every minute and given up on after BUILD_LOCK_WAIT,
+# so this job ends red naming it instead of waiting forever.)
+. "$TOOLS/tools/ops/build_lock_lib.sh"
+BUILD_LOCK="$BASE/build.lock"; BUILD_LOCK_WHO="capi_release_build_job $TAG"
+LOCK_T=$(date +%s)
+if ! build_lock_take 7 2>> "$RES/logs/build-lock.log"; then
+    say "no build lock after $(( $(date +%s) - LOCK_T ))s: $(tail -n 1 "$RES/logs/build-lock.log")"
+    kill "$SAMPLER" 2> /dev/null
+    { echo "# CPU box checks $SHA suite capi-release-build"; echo
+      echo "libraries: ${#UNITS[@]} built: 0 failed: 0 not run: ${#UNITS[@]}"
+      echo "result: red: no build lock ($(tail -n 1 "$RES/logs/build-lock.log" | cut -c1-200))"; } > "$RES/SUMMARY.md"
+    printf '%s\n' 'logs/build-lock.log' >> "$RES/persist-keep.txt"
+    exit 75
+fi
+say "build lock taken after $(( $(date +%s) - LOCK_T ))s"
 sched_loop
+build_lock_release 7
 kill "$SAMPLER" 2> /dev/null
 
 for t in "$RES"/time/*.txt; do
@@ -205,6 +230,23 @@ if [ "$PACK" = 1 ]; then
         else PACK_RESULT="red: pack: $(tail -n 3 "$RES/logs/pack.log" | tr '\n' ' ' | cut -c1-200)"; fi
     fi
 fi
+# THE ADAPTERS' OWN TESTS over the CPU library this job built (lane cicd-eval, 2026-12-10: no gate ran them; seven of
+# nine failed on first contact): tools/ops/adapter_tests_job.sh, every adapter at once, results under adapters/.
+# CAPI_ADAPTER_TESTS=0 skips them. They REPORT: their verdict is its own SUMMARY line and does not change this job's
+# result until CAPI_ADAPTER_BLOCKING=1 (passed as AT_BLOCKING; the script's header says when that flips).
+ADAPTER_RESULT="not run (CAPI_ADAPTER_TESTS=0)"
+if [ "${CAPI_ADAPTER_TESTS:-1}" = 1 ]; then
+    if [ "$(cat "$RES/rc/capi-host-identical" 2> /dev/null)" = 0 ]; then
+        MOJOLEARN_RESULTS_DIR="$RES/adapters" AT_LIB_DIR="$PWD/build/capi" AT_RUNTIME_LIB_DIR="$ENV_DIR/lib" \
+            AT_BLOCKING="${CAPI_ADAPTER_BLOCKING:-0}" bash tools/ops/adapter_tests_job.sh > "$RES/logs/adapter-tests.log" 2>&1
+        arc=$?
+        ADAPTER_RESULT="$(sed -n 3p "$RES/adapters/SUMMARY.md" 2> /dev/null); $(sed -n 4p "$RES/adapters/SUMMARY.md" 2> /dev/null) (rc $arc; adapters/SUMMARY.md)"
+        [ "${CAPI_ADAPTER_BLOCKING:-0}" = 1 ] && [ "$arc" != 0 ] && { FAILED=$(( FAILED + 1 )); LINES+=("- adapter tests: $ADAPTER_RESULT"); }
+    else
+        ADAPTER_RESULT="not run: the CPU library (capi-host-identical) was not built"
+    fi
+fi
+printf '%s\n' 'adapters/SUMMARY.md' 'adapters/logs/*' >> "$RES/persist-keep.txt"
 WALL=$(( $(date +%s) - START ))
 BUSY=$(busy_of "$RES/busy_cores.txt")
 RESULT=green
@@ -219,6 +261,7 @@ case "$PACK_RESULT" in red:*) RESULT="red: $PACK_RESULT" ;; esac
     if [ "$FAILED" = 0 ] && [ "$NOTRUN" = 0 ]; then echo "verdict compile: green ($BUILT)"
     else echo "verdict compile: red: $FAILED failed, $NOTRUN not run of ${#UNITS[@]}"; fi
     echo "wheels: $PACK_RESULT"
+    echo "adapter tests: $ADAPTER_RESULT"
     echo
     printf '%s\n' "${LINES[@]}"
     echo

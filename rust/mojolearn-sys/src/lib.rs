@@ -1139,7 +1139,7 @@ pub const MOJOLEARN_VERIFY_OUTCOME_UNSTABLE: i64 = 5;
 /// `#define MOJOLEARN_ESTIMATOR_COUNT` of the header.
 pub const MOJOLEARN_ESTIMATOR_COUNT: i64 = 435;
 /// the schema hash (mojolearn_core_schema_hash() of a library built from the same schema)
-pub const MOJOLEARN_SCHEMA_HASH: i64 = 50314080706619741;
+pub const MOJOLEARN_SCHEMA_HASH: i64 = 627429629696485615;
 /// the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
 /// [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
 /// .mojo, the Python door's words)
@@ -7204,7 +7204,14 @@ extern "C" {
     /// The size of each visible output for these values and array shapes, BEFORE a call (to allocate the dsts): per
     /// output k, dst_ranks[k], dst_dtypes[k] and its MOJOLEARN_FUNCTION_RANK_MAX extents at dst_shapes[8k .. 8k+7] (the
     /// unused ones 0). A data-sized output answers a first extent of -1 (read it from the RESULT after the call); an output
-    /// that does not exist for these values answers rank 0 and dtype -1. No data is read.
+    /// that does not exist for these values answers rank 0 and dtype -1. An output the ENTRY makes answers rank -1 (its rank
+    /// and extents known after the call) with its dtype, which is -1 when the entry also decides the dtype per call (the
+    /// schema's "dtype": "entry": accuracy_score's score, the confusion matrices): rank -1 with dtype -1 EXISTS and is read
+    /// from the RESULT; only rank >= 0 with dtype -1 is absent. An entry output the entry writes for some calls only (the
+    /// schema's and the manifest's "entry_omits": lfilter / sosfilt zf without zi, rank_genes_groups pts_rest, lu_factor's a
+    /// for a plain pair) cannot be told absent before the call: it is sized rank -1 and, when the entry left it out, is 0 in
+    /// the RESULT's "@present" (mojolearn_function_call); every adapter reads it absent there, as the language's
+    /// None / nil / missing. No data is read.
     pub fn mojolearn_function_outputs(function: i64, n: i64, keys: *const *const c_char, kinds: *const i64, numbers: *const f64, integers: *const i64, texts: *const *const c_char, tuples: *const *const f64, handles: *const *const i64, n_arrays: i64, array_keys: *const *const c_char, ranks: *const i64, shapes: *const *const i64, dst_ranks: *mut i64, dst_shapes: *mut i64, dst_dtypes: *mut i64) -> i64;
     /// THE DTYPE AN OUTPUT FOLLOWS (lane thin2-core): mojolearn_function_outputs sizes from the shapes alone; then this
     /// call, given the arrays' keys and their dtype words (as mojolearn_function_call takes them), sets dst_dtypes[k] of

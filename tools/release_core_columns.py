@@ -99,14 +99,15 @@ def read_json(path):
 
 
 # ---------------------------------------------------------------------------------------------------- the ledger
-#: the next action of a row by its status, in the old ledger's words (tools/release_report.py reads them)
+#: the next action of a row by its status, in the old ledger's words (its old readers, tools/release_report.py and
+#: tools/release_requirements.py, are deleted; tools/release_capi.py and tools/release_evidence_set.py read the rows)
 ACTIONS = {"passed": "none", "failed": "repair", "missing-execution": "run",
            "blocked-provenance": "complete-provenance"}
 
 
 def row(status, reasons=(), evidence=(), **extra):
-    """One requirement row in the old ledger's shape (release_requirements.gate_rows reads status/required/stage/
-    reasons; tools/release_report.py reads action and evidence paths)."""
+    """One requirement row in the old ledger's shape (status / required / stage / reasons, action and evidence paths;
+    the old ledger's readers, release_requirements.gate_rows and tools/release_report.py, are deleted)."""
     return dict(extra, status=status, required=True, stage="pre", action=ACTIONS[status], reasons=list(reasons),
                 evidence=[dict(path=str(e)) for e in evidence])
 

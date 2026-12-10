@@ -1,7 +1,8 @@
 name: Native checks
 
-# The native Mojo checks (TestSuite files: checks/native_tests/<name>.mojo and checks/<name>.mojo whose second line is
-# `# native-check: <columns>`, docs/plans/TESTSUITE_CONVERSION.md) compiled
+# The native Mojo checks (TestSuite files: src/checks/native_tests/<name>.mojo, src/checks/<name>.mojo and
+# tests/native/<name>.mojo whose second line is `# native-check: <columns>`, docs/plans/TESTSUITE_CONVERSION.md; the
+# src/ layout of 2026-12-09, read by the checked-out ref's tools/ops/native_checks_report.py TESTSUITE_DIRS) compiled
 # and run on the free GitHub Linux runners for every measurement build's commit and the release's frozen commit,
 # dispatched and read by the step native-checks of tools/release_capi.py (tools/release_native_checks.py poll: once,
 # then one look per rerun); a release does not publish with a failing native check (AGENTS.md "Correctness nets").

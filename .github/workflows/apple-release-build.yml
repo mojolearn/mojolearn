@@ -126,10 +126,15 @@ jobs:
           MODE: ${{ matrix.mode }}
         run: |
           set -o pipefail
+          # THE SPLIT LIBRARY (lane cicd-eval, 2026-12-10): the split build has landed (26 units, 2026-12-10), as the
+          # MEMORY note above planned: one front and family units, each a -j 1 compile admitted by the runner's memory
+          # (tools/ops/capi_split.py). The single library (73 GB on the laptop, 2026-12-06) never fits a 7 GB runner.
+          # The units are libmojolearn_unit_*.dylib beside the front, uploaded by the *.dylib pattern below; pack
+          # takes them as the front's closure (tools/ops/capi_wheel.py units_of)
           if [ "$TARGET" = host ]; then
-            pixi run -e default bash tools/ops/capi_build.sh --target host --out-dir out/lib 2>&1 | tee out/build.log
+            pixi run -e default bash tools/ops/capi_build.sh --split --target host --out-dir out/lib 2>&1 | tee out/build.log
           else
-            pixi run -e default bash tools/ops/capi_build.sh --target "$TARGET" --mode "$MODE" --out-dir out/lib 2>&1 | tee out/build.log
+            pixi run -e default bash tools/ops/capi_build.sh --split --target "$TARGET" --mode "$MODE" --out-dir out/lib 2>&1 | tee out/build.log
           fi
           ls -l out/lib
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 50314080706619741
+comptime FUNCTION_SCHEMA_HASH = 627429629696485615
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -29789,10 +29789,12 @@ def _layout_95() -> FunctionLayout:
     lay.outputs.append(o3^)
     var o4 = FunctionOutputSpec(String("a"), 2, 0, FUNCTION_RANK_ANY, -1)
     o4.by_entry = True
+    o4.entry_may_omit = True
     lay.outputs.append(o4^)
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -71193,12 +71195,22 @@ def _layout_442() -> FunctionLayout:
     lay.outputs.append(o5^)
     var o6 = FunctionOutputSpec(String("pts"), 2, 0, FUNCTION_RANK_ANY, -1)
     o6.by_entry = True
+    o6.when_slot = 9
+    o6.when_value = 0
+    o6.when_equal = False
     lay.outputs.append(o6^)
     var o7 = FunctionOutputSpec(String("pts_groups"), 2, 1, FUNCTION_RANK_ANY, -1)
     o7.by_entry = True
+    o7.when_slot = 9
+    o7.when_value = 0
+    o7.when_equal = False
     lay.outputs.append(o7^)
     var o8 = FunctionOutputSpec(String("pts_rest"), 2, 0, FUNCTION_RANK_ANY, -1)
     o8.by_entry = True
+    o8.entry_may_omit = True
+    o8.when_slot = 9
+    o8.when_value = 0
+    o8.when_equal = False
     lay.outputs.append(o8^)
     lay.result_object = True
     lay.devices = 3
@@ -71209,6 +71221,7 @@ def _layout_442() -> FunctionLayout:
     lay.aux_count_index.append(5)
     lay.aux_count_slot.append(11)
     lay.entry_result = True
+    lay.has_entry_omit = True
     lay.aux_exact_index.append(5)
     lay.aux_exact_slot.append(17)
     return lay^
@@ -75125,10 +75138,12 @@ def _layout_482() -> FunctionLayout:
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("zf"), 2, 0, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.entry_may_omit = True
     lay.outputs.append(o1^)
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
@@ -75195,10 +75210,12 @@ def _layout_483() -> FunctionLayout:
     lay.outputs.append(o0^)
     var o1 = FunctionOutputSpec(String("zf"), 2, 0, FUNCTION_RANK_ANY, -1)
     o1.by_entry = True
+    o1.entry_may_omit = True
     lay.outputs.append(o1^)
     lay.devices = 3
     lay.modes = 3
     lay.entry_result = True
+    lay.has_entry_omit = True
     return lay^
 
 
