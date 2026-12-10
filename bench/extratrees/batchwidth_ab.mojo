@@ -1,32 +1,32 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""DEVIATION 211's A/B: the merged-frontier forest against the per-tree loop.
+"""DEVIATION 213's A/B: the merged frontier's batch bound, swept in-process.
 
-    pixi run mojo run -I . extratrees/bench/batched_ab.mojo \
+    pixi run mojo run -I . -I src bench/extratrees/batchwidth_ab.mojo \
         <data_dir> <name> <n_rows> <n_features> <n_classes> <trees> <depth> \
         [reps] [regression] [mf_spec]
 
-BOTH ARMS LIVE IN ONE BINARY, so this alternates INSIDE one process -- the
-discipline DEVIATION 208 paid to learn (its first, wrong, number came from
-two windows). Arm A is the per-tree loop the fit used to be: the dataset
-resident once, then one-tree calls of the forest trainer, each with its own
-workspace and row buffer, exactly the old `fit_*_device` body. Arm B is one
-merged call. The trees are bit-identical between the arms
-(`device_batched_check` holds that with no tolerance), so the ratio is pure
-schedule: launches, readbacks and synchronize points divided by the trees in
-flight, against the same kernels doing the same work.
+cuML pops at `max_batch_size = 4096` -- a bound tuned for ONE tree's
+frontier on their allocator. DEVIATION 211 merged every tree's frontier into
+the same queue cycle, so at sklearn's default 100 trees a deep level holds
+tens of thousands of nodes and the 4096 bound splits it into dozens of
+batches, each paying its own staging, launches, readback and synchronize.
+The batch width is a SCHEDULING parameter contracted not to change the tree
+(`NodeQueue.pop`; `device_batched_check` gates it), so widening it for the
+merged forest removes fixed costs outright -- the lever class that has paid
+in this lane -- at the price of a workspace that scales with the bound.
 
-WHAT IS TIMED: the forest build only. Upload, quantization and the digest
-are outside the timed region on both arms; the DIGEST is computed on both
-arms' forests and asserted equal, so a run whose arms diverged cannot
-publish a ratio.
+Arms: 4096 (cuML's default, the shipping value), 16384, 32768 -- alternated
+inside one process, three reps, digests asserted identical across ALL arms
+and reps, which also live-tests the batch-width contract at full covtype
+scale. Whatever this file says decides the merged trainer's default.
 """
 
 from max.gpu.host import DeviceContext
 from std.sys import argv
 from std.time import perf_counter_ns
 
-from extratrees.bench.bench_data import (
+from bench.extratrees.bench_data import (
     all_digits,
     count_to_ratio,
     dense_class_ids,
@@ -69,41 +69,18 @@ def forest_digest(trees: List[TreeMetaDataNode[DType.float32]]) -> UInt64:
     return h
 
 
-def serial_arm(
+def run_arm(
     ctx: DeviceContext,
     mut dev: DeviceDataset,
-    params: DecisionTreeParams,
+    base: DecisionTreeParams,
+    batch: Int,
     n_trees: Int,
     seed: UInt64,
     regression: Bool,
     scale: Float64,
 ) raises -> List[TreeMetaDataNode[DType.float32]]:
-    var out = List[TreeMetaDataNode[DType.float32]]()
-    for t in range(n_trees):
-        var one = List[Int32]()
-        one.append(Int32(t))
-        if regression:
-            var built = train_forest_regression_device(
-                ctx, dev, scale, params, one, seed
-            )
-            out.append(built[0].copy())
-        else:
-            var built = train_forest_classification_device(
-                ctx, dev, params, one, seed
-            )
-            out.append(built[0].copy())
-    return out^
-
-
-def merged_arm(
-    ctx: DeviceContext,
-    mut dev: DeviceDataset,
-    params: DecisionTreeParams,
-    n_trees: Int,
-    seed: UInt64,
-    regression: Bool,
-    scale: Float64,
-) raises -> List[TreeMetaDataNode[DType.float32]]:
+    var params = base
+    params.max_batch_size = Int32(batch)
     var ids = List[Int32]()
     for t in range(n_trees):
         ids.append(Int32(t))
@@ -118,7 +95,7 @@ def main() raises:
     var args = argv()
     if len(args) < 8:
         raise Error(
-            "usage: mojo run -I . extratrees/bench/batched_ab.mojo"
+            "usage: mojo run -I . -I src bench/extratrees/batchwidth_ab.mojo"
             " <data_dir> <name> <n_rows> <n_features> <n_classes> <trees>"
             " <depth> [reps] [regression] [mf_spec]"
         )
@@ -147,12 +124,11 @@ def main() raises:
     if n_rows > total_rows:
         raise Error("label file has only " + String(total_rows) + " rows")
 
-    var seed = UInt64(0x211AB)
+    var seed = UInt64(0x213AB)
     var scale = Float64(1.0)
     var dev: DeviceDataset
     var n_feat = n_features
     if regression:
-        # Column 0 is the target, as in bench/extratrees_sklearn_interleaved.mojo.
         n_feat = n_features - 1
         var x = read_column_prefix(
             data_dir + "/" + name + "_Xcol.f32", total_rows, n_rows, n_features
@@ -182,17 +158,19 @@ def main() raises:
             ctx, x, ids, Int32(n_rows), Int32(n_feat), Int32(n_classes)
         )
 
-    var params = DecisionTreeParams()
-    params.max_depth = Int32(depth)
+    var base = DecisionTreeParams()
+    base.max_depth = Int32(depth)
     if regression:
-        params.split_criterion = CRITERION_MSE
-    params.max_features = count_to_ratio(
+        base.split_criterion = CRITERION_MSE
+    base.max_features = count_to_ratio(
         resolve_max_features(max_features_code(mf_spec, n_feat), 0.0, n_feat),
         n_feat,
     )
 
+    var widths = [4096, 16384, 32768]
+
     print(
-        "[ab]",
+        "[widthab]",
         ctx.name(),
         "--",
         name,
@@ -208,38 +186,50 @@ def main() raises:
         ", regression" if regression else ", classification",
     )
     print(
-        "[ab] serial = one-tree forest calls (the old fit body);"
-        " merged = DEVIATION 211. Alternated in ONE process,",
+        "[widthab] max_batch_size arms:",
+        widths[0],
+        widths[1],
+        widths[2],
+        "-- alternated in ONE process,",
         reps,
-        "reps. Digests asserted equal.",
+        "reps. Digests asserted equal (the batch-width contract, live).",
     )
 
     var digest0 = UInt64(0)
     for rep in range(reps):
-        var t0 = perf_counter_ns()
-        var a = serial_arm(ctx, dev, params, trees, seed, regression, scale)
-        var t1 = perf_counter_ns()
-        var b = merged_arm(ctx, dev, params, trees, seed, regression, scale)
-        var t2 = perf_counter_ns()
-        var da = forest_digest(a)
-        var db = forest_digest(b)
-        if da != db:
-            raise Error("the arms diverged; no ratio may be published")
+        var ms = List[Float64]()
+        var d = List[UInt64]()
+        for w in range(len(widths)):
+            var t0 = perf_counter_ns()
+            var f = run_arm(
+                ctx, dev, base, widths[w], trees, seed, regression, scale
+            )
+            var t1 = perf_counter_ns()
+            ms.append(Float64(t1 - t0) / 1e6)
+            d.append(forest_digest(f))
+        for w in range(1, len(widths)):
+            if d[w] != d[0]:
+                raise Error(
+                    "batch width moved the forest -- the scheduling"
+                    " contract is broken and no ratio may be published"
+                )
         if rep == 0:
-            digest0 = da
-        elif da != digest0:
+            digest0 = d[0]
+        elif d[0] != digest0:
             raise Error("a rep diverged from rep 0; the run is not sound")
-        var ms_serial = Float64(t1 - t0) / 1e6
-        var ms_merged = Float64(t2 - t1) / 1e6
         print(
             "  rep",
             rep,
-            ": serial",
-            ms_serial,
-            "ms, merged",
-            ms_merged,
-            "ms, ratio",
-            ms_serial / ms_merged,
-            "x",
+            ": 4096",
+            ms[0],
+            "ms, 16384",
+            ms[1],
+            "ms (",
+            ms[0] / ms[1],
+            "x ), 32768",
+            ms[2],
+            "ms (",
+            ms[0] / ms[2],
+            "x )",
         )
-    print("[ab] digest", hex(digest0), "identical on every rep and both arms")
+    print("[widthab] digest", hex(digest0), "identical across all arms")

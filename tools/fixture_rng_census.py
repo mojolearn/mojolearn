@@ -49,8 +49,8 @@ FAMILY_SUFFIXES = ("_splitmix64", "_mix64", "_u01", "_hashed")
 # Definitions with a family name that are NOT fixture RNGs (2026-09-27
 # inventory). Each is (file, name). They are left alone and not gated.
 NOT_RNG = {
-    ("extratrees/bench/batched_ab.mojo", "mix"),        # FNV-1a digest step (nested)
-    ("extratrees/bench/batchwidth_ab.mojo", "mix"),     # FNV-1a digest step (nested)
+    ("bench/extratrees/batched_ab.mojo", "mix"),        # FNV-1a digest step (nested)
+    ("bench/extratrees/batchwidth_ab.mojo", "mix"),     # FNV-1a digest step (nested)
     ("tools/umap_sparse_build_bench.mojo", "mix"),      # FNV-1a digest step
     ("bench/host_rms_cpu_price_main.mojo", "_mix"),     # FNV-1a over a Float32's bytes
     ("bench/speed/classical_ladder_main.mojo", "_hashed"),  # hash + count formatter

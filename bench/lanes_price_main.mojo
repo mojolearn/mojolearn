@@ -60,7 +60,7 @@ exists to answer had never been asked of them:
                                                (oblivious) boosting, Logloss
     rf     ensemble/bench/rf_bench.mojo:319    `fit_forest[ClsObj]`, the
                                                random forest
-    et     extratrees/bench/fit_once.mojo:153  `train_forest_classification_device`,
+    et     bench/extratrees/fit_once.mojo:153  `train_forest_classification_device`,
                                                extremely randomized trees
 
 These three DIFFER FROM EVERY LANE ABOVE IN ONE WAY THAT MATTERS TO THE SIZE
@@ -1800,7 +1800,7 @@ def run_rf(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
 
 
 def run_et(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
-    """`extratrees/bench/fit_once.mojo:153-155`'s fit:
+    """`bench/extratrees/fit_once.mojo:153-155`'s fit:
     `train_forest_classification_device` on a `DeviceDataset` uploaded ONCE
     before the loop (DEVIATION 184 is the reason that upload is a separate
     entry at all), `max_features` sqrt, seed 0x0F17, depth 12, 28 columns, two
@@ -1860,7 +1860,7 @@ def run_et(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
     var params = EtTreeParams()
     params.max_depth = Int32(depth)
     # `fit_once.mojo:122-125`, with `max_features_code("sqrt", n_feat)` folded
-    # to the constant it returns (`extratrees/bench/bench_data.mojo:153-154`)
+    # to the constant it returns (`bench/extratrees/bench_data.mojo:153-154`)
     # so this file does not import a helper whose only job is parsing an
     # argv string. The ratio, not the count, is what the struct holds, and
     # `count_to_ratio` is what lands it in the middle of the bucket that
@@ -1903,7 +1903,7 @@ def run_et(ctx: DeviceContext, smoke: Bool, rounds: Int) raises:
         #
         # This lane's node type has NO `train_time`, so the rf lane's
         # exclusion has nothing to exclude here; the field list is otherwise
-        # identical and is `extratrees/bench/batched_ab.mojo:52-68`'s
+        # identical and is `bench/extratrees/batched_ab.mojo:52-68`'s
         # `forest_digest` plus the metric.
         var h = FNV_OFFSET
         for t in range(len(forest)):
