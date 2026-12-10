@@ -84,6 +84,31 @@ def test_block_arrays_and_outputs_of_an_admit_method():
     assert rec["calls"][1]["arrays"][0]["ref"] == "$y.y"
 
 
+def test_position_outputs_are_marked_from_the_manifest():
+    # lane core8 (mrun-g2): an output / attribute the manifest marks "positions" gets `"positions": true`
+    manifest = copy.deepcopy(MANIFEST)
+    nn = {"name": "NN", "params": [],
+          "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}]},
+                      {"name": "kneighbors", "op": "PREDICT", "inputs": [{"name": "X"}],
+                       "outputs": [{"name": "distances"}, {"name": "indices", "positions": True}]}],
+          "attributes": [{"name": "rows_", "positions": True}, {"name": "scale_"}]}
+    manifest["estimators"].append(nn)
+    case = {"name": "c", "fixture": "f", "estimator": "NN",
+            "calls": [{"method": "fit", "arrays": [X]},
+                      {"method": "kneighbors", "arrays": [X],
+                       "expect": [{"of": "indices", "values": [0, 1]}, {"of": "distances", "values": [0, 0]}]},
+                      {"attribute": "rows_", "expect": [{"values": [0, 1]}]},
+                      {"attribute": "scale_", "expect": [{"values": [1]}]}]}
+    calls = _records(case, manifest=manifest)[0]["calls"]
+    assert calls[1]["expect"][0].get("positions") is True and "positions" not in calls[1]["expect"][1]
+    assert calls[2]["expect"][0].get("positions") is True
+    assert "positions" not in calls[3]["expect"][0]
+    with pytest.raises(cc.MemberCaseError):
+        bad = copy.deepcopy(case)
+        bad["calls"][2]["expect"][0]["positions"] = True  # never written by a case author
+        _records(bad, manifest=manifest)
+
+
 def test_save_load_refusal_column_and_files():
     case = _case(files=[{"name": "c_file.txt", "text": "x"}],
                  calls=[{"save": True, "as": "$f", "expect": [{"of": "format", "text": "fmt"}]},
