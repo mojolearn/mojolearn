@@ -780,6 +780,20 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             var waiting = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
             _wait(record, waiting^, words^, len(grid_keys) > 0, cv_given)
             return
+        # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal). Audit
+        # iterimp-save: done BEFORE the old state lets go of its nested states, so a raise here hands them back from the
+        # new state before it is freed (one owner, the old state, which keeps its fit); was after the release, where a
+        # raise left the new state (never freed) the only owner of what the caller's old state still transforms with
+        try:
+            made.record.labels = record.labels.copy()
+            made.record.fitted_shape = record.fitted_shape.copy()
+            made.record.call_refusal = record.call_refusal.copy()
+            made.record.fitted = True
+            _keep_available(made.record, record)
+        except error:
+            _carry_release(plan, state, made.plan, made.state)
+            _free_made(made)
+            raise error^
         if plan.family == MEMBER_FAMILY_ENSEMBLE and plan.kind != META_ITERIMP:
             # the carried nested states are the new state's now: the old state lets go of them (META_EXPORT_RELEASE,
             # THE NESTED ADOPTION) so its FREE below does not free them (lane META-SAVE)
@@ -798,12 +812,6 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
             release.flags = META_EXPORT_RELEASE
             release.classes = -1
             _ = member_call(plan.member, MEMBER_OP_EXPORT, release)
-        # what the fit kept beside the blocks: its labels and fitted shape (and its call-stage refusal)
-        made.record.labels = record.labels.copy()
-        made.record.fitted_shape = record.fitted_shape.copy()
-        made.record.call_refusal = record.call_refusal.copy()
-        made.record.fitted = True
-        _keep_available(made.record, record)
     # the old member state goes (its META plan store entry with it), the new one takes the owner's place: the caller's
     # handle and its holders stay
     var old = MemberCall(plan.route, state)
