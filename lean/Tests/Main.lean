@@ -1095,6 +1095,18 @@ partial def mcLookup (v : Value) (path : String) : Option Value :=
       match path.splitOn "." with
       | head :: rest@(_ :: _) => (fs.find? (·.1 == head)).bind fun (_, x) => mcLookup x (".".intercalate rest)
       | _ => Option.none
+  -- a list's / tuple's item by its 0-based number (CONFORMANCE_MEMBER_CASES.md section 5, "Names of nested outputs":
+  -- a method's list output "<output>.<j>", a RESULT read of a list "<j>")
+  | .list items | .tuple items =>
+    match path.splitOn "." with
+    | head :: rest =>
+      match head.toNat? with
+      | some j =>
+        match items[j]? with
+        | some x => if rest.isEmpty then some x else mcLookup x (".".intercalate rest)
+        | Option.none => Option.none
+      | Option.none => Option.none
+    | [] => Option.none
   | _ => Option.none
 
 /-- mc_read: output `of` of a slot ("" its one output). A method's answer of one output answers itself whatever its
@@ -1112,7 +1124,17 @@ def mcRead (s : MSlot) (outName : String) : Except String Value :=
         (match mcLookup v outName with
          | some x => .ok x
          | Option.none => .error s!"no output {outName} (the call answers {fs.map (·.1)})")
-    | other => .ok other
+    | other =>
+      -- one output answered as itself: "<output>.<j>" walks its items, "<j>..." (a RESULT read of a list) its root
+      let parts := outName.splitOn "."
+      let rest := match parts with
+        | head :: tl => if head.toNat?.isSome then parts else tl
+        | [] => []
+      if rest.isEmpty then .ok other
+      else
+        match mcLookup other (".".intercalate rest) with
+        | some x => .ok x
+        | Option.none => .ok other
   | .named fs _ =>
     if outName.isEmpty then
       (match fs[0]? with
