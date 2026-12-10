@@ -1033,8 +1033,8 @@ def _has_buffer(obj):
     Python `__buffer__` method (Python 3.12+) is not asked: memoryview() would run the caller's Python (lane fix-py,
     AGENTS.md "No calls back into Python"; round5 test_the_tokenizer_refuses_an_input_with_protocol_hooks). One
     class attribute read per probe."""
-    if type(getattr(type(obj), "__buffer__", None)) is types.FunctionType:
-        return False
+    if type(getattr(type(obj), "__buffer__", None)) is types.FunctionType and not issubclass(type(obj), Array):
+        return False  # (this package's own Array exports its memoryview through a Python __buffer__: it is read)
     try:
         memoryview(obj)
         return True
@@ -1677,7 +1677,12 @@ class Array:
         self.typestr = typestr
         self.shape = tuple(shape)
         code = _CODE_OF_TYPESTR[typestr]
-        self._view = memoryview(raw)[:_ITEM[code] * math.prod(self.shape)].cast(_FORMAT[code], self.shape)
+        count = math.prod(self.shape)
+        # (lane fix-py, round5 test_empty_arrays_convert_and_numpy_writes_through: memoryview.cast refuses a shape
+        # holding a zero; an empty Array's view is the empty one-dimensional view of its format, its shape kept in
+        # `shape`, which __array_interface__ answers)
+        self._view = (memoryview(raw)[:_ITEM[code] * count].cast(_FORMAT[code], self.shape) if count else
+                      memoryview(raw)[:0].cast(_FORMAT[code]))
 
     # ---- construction and inspection without numpy (lane old-python-core r2 F3; the old package's
     # bindings/mojolearn/_array.py:175). Layout and small reductions over a returned array, for callers without numpy:
