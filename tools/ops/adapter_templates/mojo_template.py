@@ -873,8 +873,12 @@ def mojo_arg(name, taken):
 
 
 def method_ident(m):
-    """A method's Mojo name: its protocol's (MOJO_PROTOCOL), else mojo_name of its PUBLIC name (MCMC's fit is run)."""
-    return MOJO_PROTOCOL.get(m.get("protocol")) or mojo_name(m["public"], "method")
+    """A method's Mojo name: its protocol's (MOJO_PROTOCOL), else mojo_name of its PUBLIC name (MCMC's fit is run).
+    Lane matlab-mojo (plan `public_taken`, the names rule as C++ / Rust / Go / Julia): Python's ONE name for two core
+    methods (Conv2d's forward on arrays, forward_tensor on a tape tensor id) is the core name (was: `forward` twice, an
+    overload by argument types)."""
+    public = m["name"] if m.get("public_taken") else m["public"]
+    return MOJO_PROTOCOL.get(m.get("protocol")) or mojo_name(public, "method")
 
 
 def fn_constant(path, suffix=""):

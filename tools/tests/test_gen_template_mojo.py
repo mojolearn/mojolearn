@@ -509,6 +509,15 @@ def test_struct_helpers_are_renamed_and_a_clash_fails():
         raise AssertionError("a core method named as a struct helper was generated")
 
 
+def test_public_taken_method_keeps_its_core_name():
+    # lane matlab-mojo (plan `public_taken`): Python's one name `forward` for two core methods: the second is its core
+    # name forward_tensor (was a second `forward`)
+    fwd = method("forward", "PREDICT", "rows")
+    tensor = method("forward_tensor", "PREDICT", "rows", python_name="forward")
+    text = render(manifest([estimator(methods=[method(), fwd, tensor])]))[OUT]
+    assert "    def forward_tensor(" in text
+
+
 def test_dict_arrays_params_are_offered_as_the_dict_keys_and_values():
     # lane matlab-mojo (fix-cpp-args audit, owed): fit_conformalize's fit_params / predict_params (manifest
     # "dict_arrays") are offered as `<name>_keys` / `<name>_values` and sent as the DICT naming the block's entries
