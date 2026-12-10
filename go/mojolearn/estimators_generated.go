@@ -472,7 +472,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 643875555217278287
+const schemaHash int64 = 968229814308663088
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -5260,15 +5260,13 @@ type ExtraTreesClassifier struct {
 	cloner[ExtraTreesClassifier]
 	fitXY
 	predictor[Array]
-	probaPredictor[*Matrix[float64]]
 	scorerXY
 	nFeaturesInScalar[int64]
 	fitLoopAttr
-	nClassesScalar[int64]
 }
 
 func (e *ExtraTreesClassifier) bind(m *Model) {
-	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, fitXY{m, extraTreesClassifierFitMethod}, predictor[Array]{m, extraTreesClassifierPredictMethod}, probaPredictor[*Matrix[float64]]{m, extraTreesClassifierPredictProbaMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}, nClassesScalar[int64]{m}}
+	*e = ExtraTreesClassifier{m, cloner[ExtraTreesClassifier]{m}, fitXY{m, extraTreesClassifierFitMethod}, predictor[Array]{m, extraTreesClassifierPredictMethod}, scorerXY{m, extraTreesClassifierScoreMethod}, nFeaturesInScalar[int64]{m}, fitLoopAttr{m}}
 }
 
 var NewExtraTreesClassifier = newOf[ExtraTreesClassifier](extraTreesClassifierInfo)
@@ -5277,6 +5275,18 @@ var LoadExtraTreesClassifier = loadOf[ExtraTreesClassifier](extraTreesClassifier
 var LoadExtraTreesClassifierFile = loadFileOf[ExtraTreesClassifier](extraTreesClassifierInfo)
 
 var ExtraTreesClassifierParams = ParamTable{{"n_estimators", ParamInt, "100", "Number of trees."}, {"criterion", ParamStr, "'gini'", "Split criterion; 'log_loss' is an alias of 'entropy'. One of 'gini', 'entropy', 'log_loss'."}, {"max_depth", ParamInt, "None", "Maximum tree depth; None means unlimited."}, {"min_samples_split", ParamInt, "2", "Minimum rows needed to split a node."}, {"min_samples_leaf", ParamInt, "1", "Minimum rows in a leaf."}, {"min_weight_fraction_leaf", ParamFloat, "0.0", "Minimum fraction of the total sample weight (of all rows when no sample_weight is given) required in each leaf, in [0.0, 0.5]."}, {"max_features", ParamValue, "'sqrt'", "Features drawn per split: a name, a count, a fraction, or None for all features."}, {"max_leaf_nodes", ParamInt, "None", "scikit-learn's best-first growth: an int grows each tree to exactly that many leaves; None keeps depth-wise growth."}, {"min_impurity_decrease", ParamFloat, "0.0", "Minimum impurity decrease required to split."}, {"bootstrap", ParamBool, "False", "Sample rows with replacement for each tree."}, {"oob_score", ParamBool, "False", "Only False is accepted; out-of-bag scoring is not implemented."}, {"n_jobs", ParamValue, "None", "Only None is accepted."}, {"random_state", ParamInt, "None", "Seed; None means seed 0."}, {"verbose", ParamInt, "0", "Only 0 is accepted."}, {"warm_start", ParamBool, "False", "Only False is accepted; there is no incremental fit."}, {"class_weight", ParamValue, "None", "Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). One of 'balanced'."}, {"ccp_alpha", ParamFloat, "0.0", "Only 0.0 is accepted; cost-complexity pruning is not implemented."}, {"max_samples", ParamValue, "None", "Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1)."}, {"monotonic_cst", ParamValue, "None", "Only None is accepted."}, {"device", ParamStr, "None", "Where the model is fitted and predicts. One of 'gpu', 'cpu'."}, {"inference_engine", ParamStr, "'auto'", "How `predict` reduces over trees. One of 'auto', 'sequential', 'parallel_groves'."}, {"numeric_mode", ParamStr, "None", "Numeric mode for this estimator. One of 'fast', 'identical'."}}
+
+var extraTreesClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
+
+// PredictProba returns the Python method predict_proba's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `PredictProbaOutputs`, which answers one array per output.
+func (e *ExtraTreesClassifier) PredictProba(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](e.base().call(extraTreesClassifierPredictProbaMethod, x, nil, opts))
+}
+
+// PredictProbaOutputs returns the Python method predict_proba's output on X as one Matrix per output of the fit. One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer.
+func (e *ExtraTreesClassifier) PredictProbaOutputs(x Array, opts ...CallOption) ([]*Matrix[float64], error) {
+	return callList[float64](e.base(), extraTreesClassifierPredictProbaMethod, x, opts)
+}
 
 var extraTreesClassifierApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 76, takesY: false, noX: false, result: false}
 
@@ -5334,17 +5344,26 @@ func (e *ExtraTreesClassifier) Leaves() (*Matrix[float32], error) {
 	return attributeAs[float32](e.base(), "_leaves")
 }
 
+// NClasses returns the fitted attribute n_classes_: Number of classes (a list, one count per output, for a fit on a 2-D `y`).
+func (e *ExtraTreesClassifier) NClasses() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_")
+}
+
 // Classes returns the fitted attribute classes_: Class labels in sorted order (numbers by value, strings by code point). Python's list as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *ExtraTreesClassifier) Classes() (Output, error) {
 	return attributeNested(e.base(), "classes_")
 }
 
+// NClassesPerOutput returns the fitted attribute n_classes_per_output_: The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`).
+func (e *ExtraTreesClassifier) NClassesPerOutput() ([]int64, error) {
+	return attributeVector[int64](e.base(), "n_classes_per_output_")
+}
+
 var extraTreesClassifierFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 var extraTreesClassifierPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var extraTreesClassifierPredictProbaMethod = &methodInfo{name: "predict_proba", op: opPredictProba, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var extraTreesClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: ExtraTreesClassifierParams, wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_"}}
+var extraTreesClassifierInfo = &estimatorInfo{name: "ExtraTreesClassifier", params: ExtraTreesClassifierParams, wrap: wrapAs[ExtraTreesClassifier], fit: extraTreesClassifierFitMethod, methods: []*methodInfo{extraTreesClassifierFitMethod, extraTreesClassifierPredictMethod, extraTreesClassifierPredictProbaMethod, extraTreesClassifierScoreMethod, extraTreesClassifierApplyMethod, extraTreesClassifierStagedPredictMethod, extraTreesClassifierPredictWithLeavesMethod}, attributes: []string{"_offsets", "_colid", "_quesval", "_left_child", "_leaves", "n_features_in_", "fit_loop_", "inference_engine_", "n_classes_", "classes_", "n_classes_per_output_"}}
 
 // ExtraTreesRegressor is Extra-trees regressor with scikit-learn's defaults.
 //

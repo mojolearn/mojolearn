@@ -4025,7 +4025,7 @@ s.param_types = {'int', 'str', 'int|None', 'int', 'int', 'float', 'str|int|float
     'str|None'};
 s.readings = {'', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', ''};
 s.attributes = {'_offsets', '_colid', '_quesval', '_left_child', '_leaves', 'n_features_in_', 'fit_loop_', 'inference_engine_', ...
-    'n_classes_', 'classes_'};
+    'n_classes_', 'classes_', 'n_classes_per_output_'};
 s.states = cell(1, 0);
 s.as_names = cell(1, 0);
 s.as_dtypes = zeros(1, 0);

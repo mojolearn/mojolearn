@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 643875555217278287LL
+#define MOJOLEARN_SCHEMA_HASH 968229814308663088LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -2246,8 +2246,9 @@
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   fit_loop_              MOJOLEARN_BLOCK_FAMILY+10 [2] F64
  *   inference_engine_      MOJOLEARN_BLOCK_FAMILY+11 scalar text
- *   n_classes_             mojolearn_member_shape classes scalar I64
+ *   n_classes_             MOJOLEARN_BLOCK_FAMILY+24 [o] I64
  *   classes_               the fit's numeric labels (core/member_labels.mojo) [c] labels
+ *   n_classes_per_output_  MOJOLEARN_BLOCK_FAMILY+23 [o] I64
  */
 
 #define MOJOLEARN_EST_EXTRATREESREGRESSOR "ExtraTreesRegressor"

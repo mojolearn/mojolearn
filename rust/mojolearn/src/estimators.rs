@@ -212,7 +212,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 643875555217278287;
+pub const SCHEMA_HASH: i64 = 968229814308663088;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -4183,8 +4183,9 @@ impl ExtraTreesClassifier {
         #[doc = " `fit` of the Python class: `X`, `y`, `sample_weight` (optional) -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_EXTRATREESCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_EXTRATREESCLASSIFIER__FIT.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_EXTRATREESCLASSIFIER__PREDICT.get()?, x.into(), None);
-        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_EXTRATREESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
-        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`.\n\n When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_EXTRATREESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation.\n When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_EXTRATREESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `predict_proba` of the Python class: `X` -> `F64[n,c]`.\n\n One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."] ro predict_proba_outputs['a](x: impl Into<View<'a>>) -> Vec<Matrix<f64>> = call_list(M_EXTRATREESCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_EXTRATREESCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_EXTRATREESCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `apply` of the Python class: `X` -> `I32[n,t]`."] ro apply['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_EXTRATREESCLASSIFIER__APPLY.get()?, x.into(), None);
@@ -4200,8 +4201,9 @@ impl ExtraTreesClassifier {
         #[doc = " Number of features seen in `fit` (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " The number of trees the last fit's loop built and the time in milliseconds the loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
         #[doc = " The engine predict runs: 'sequential' or 'parallel_groves' (`scalar`, text)."] ro inference_engine_() -> Vec<String> = attribute_text(c"inference_engine_");
-        #[doc = " Number of classes (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
+        #[doc = " Number of classes (a list, one count per output, for a fit on a 2-D `y`) (`[o]`, I64)."] ro n_classes_() -> Matrix<i64> = attribute_matrix(c"n_classes_");
         #[doc = " Class labels in sorted order (numbers by value, strings by code point) (`[c]`, labels).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro classes_() -> FunctionOutput = attribute_nested(c"classes_");
+        #[doc = " The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (`[o]`, I64)."] ro n_classes_per_output_() -> Matrix<i64> = attribute_matrix(c"n_classes_per_output_");
     }
 
     crate::runtime::estimator_members!("ExtraTreesClassifier", ["cpu", "gpu"], ["identical", "fast"]);
@@ -28265,10 +28267,11 @@ pub mod registry {
     /// Every list-form method the types offer, by (estimator, method).
     pub static SPLITS: &[SplitCall] = &[
         SplitCall { estimator: "MultiOutputClassifier", method: "predict_proba", call: split_0 },
-        SplitCall { estimator: "RandomForestClassifier", method: "predict_proba", call: split_12 },
-        SplitCall { estimator: "KNeighborsClassifier", method: "predict_proba", call: split_24 },
-        SplitCall { estimator: "RadiusNeighborsClassifier", method: "predict_proba", call: split_36 },
-        SplitCall { estimator: "DecisionTreeClassifier", method: "predict_proba", call: split_48 },
+        SplitCall { estimator: "ExtraTreesClassifier", method: "predict_proba", call: split_12 },
+        SplitCall { estimator: "RandomForestClassifier", method: "predict_proba", call: split_24 },
+        SplitCall { estimator: "KNeighborsClassifier", method: "predict_proba", call: split_36 },
+        SplitCall { estimator: "RadiusNeighborsClassifier", method: "predict_proba", call: split_48 },
+        SplitCall { estimator: "DecisionTreeClassifier", method: "predict_proba", call: split_60 },
     ];
 
     fn split_0(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
@@ -28284,7 +28287,7 @@ pub mod registry {
     }
 
     fn split_12(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
-        let mut builder = super::RandomForestClassifier::builder();
+        let mut builder = super::ExtraTreesClassifier::builder();
         for (key, value) in params {
             builder = builder.set(key, value.clone());
         }
@@ -28296,7 +28299,7 @@ pub mod registry {
     }
 
     fn split_24(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
-        let mut builder = super::KNeighborsClassifier::builder();
+        let mut builder = super::RandomForestClassifier::builder();
         for (key, value) in params {
             builder = builder.set(key, value.clone());
         }
@@ -28308,6 +28311,18 @@ pub mod registry {
     }
 
     fn split_36(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
+        let mut builder = super::KNeighborsClassifier::builder();
+        for (key, value) in params {
+            builder = builder.set(key, value.clone());
+        }
+        let mut m = builder.build()?;
+        m.fit(x, y)?;
+        let parts = m.predict_proba_outputs(x)?;
+        let refused = m.predict_proba(x).is_err();
+        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))
+    }
+
+    fn split_48(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
         let mut builder = super::RadiusNeighborsClassifier::builder();
         for (key, value) in params {
             builder = builder.set(key, value.clone());
@@ -28319,7 +28334,7 @@ pub mod registry {
         Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))
     }
 
-    fn split_48(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
+    fn split_60(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) -> Result<(Vec<(usize, usize)>, bool)> {
         let mut builder = super::DecisionTreeClassifier::builder();
         for (key, value) in params {
             builder = builder.set(key, value.clone());

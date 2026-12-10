@@ -2820,10 +2820,24 @@ struct SplitCall {
                                const mojolearn::Input &y, bool &refused);
 };
 
-inline const std::array<SplitCall, 5> splits = {{
+inline const std::array<SplitCall, 6> splits = {{
     SplitCall{"MultiOutputClassifier", "predict_proba",
               [](const mojolearn::Keywords &params, const mojolearn::Input &X, const mojolearn::Input &y, bool &refused) {
                   mojolearn::MultiOutputClassifier m(mojolearn::detail::made_by_name("MultiOutputClassifier", params));
+                  m.fit(X, y);
+                  std::vector<Shape> shapes;
+                  for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());
+                  refused = false;
+                  try {
+                      (void)m.predict_proba(X);
+                  } catch (const mojolearn::Error &) {
+                      refused = true;
+                  }
+                  return shapes;
+              }},
+    SplitCall{"ExtraTreesClassifier", "predict_proba",
+              [](const mojolearn::Keywords &params, const mojolearn::Input &X, const mojolearn::Input &y, bool &refused) {
+                  mojolearn::ExtraTreesClassifier m(mojolearn::detail::made_by_name("ExtraTreesClassifier", params));
                   m.fit(X, y);
                   std::vector<Shape> shapes;
                   for (const auto &p : m.predict_proba_outputs(X)) shapes.emplace_back(p.rows(), p.cols());

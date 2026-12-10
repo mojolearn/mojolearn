@@ -2675,8 +2675,6 @@ def _lane_188() raises -> VerifyLane:
     lane.estimator = String("LassoCV")
     lane.keys.append(String("alphas"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(8), String("")))
-    lane.keys.append(String("cv"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     lane.refs.append(VerifyRef(String("cv"), False, _ints([0]), List[String]()))
     return lane^
 
@@ -2691,8 +2689,6 @@ def _lane_189() raises -> VerifyLane:
     lane.makes.append(make_0^)
     lane.estimator = String("LogisticRegressionCV")
     lane.keys.append(String("Cs"))
-    lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
-    lane.keys.append(String("cv"))
     lane.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(3), String("")))
     lane.refs.append(VerifyRef(String("cv"), False, _ints([0]), List[String]()))
     return lane^

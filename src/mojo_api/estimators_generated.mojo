@@ -927,7 +927,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 643875555217278287
+comptime MOJO_API_SCHEMA_HASH = 968229814308663088
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -9668,8 +9668,12 @@ struct ExtraTreesClassifier(Movable):
         return self.member.predict_text(MEMBER_OP_PREDICT, f32_matrix(x, rows, cols, "X"))
 
     def predict_proba(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
-        """`predict_proba`: X -> F64[n,c]."""
+        """`predict_proba`: X -> F64[n,c]. When the fitted `n_classes_per_output_` is not None (a fit on several outputs) this method refuses and names `predict_proba_outputs`, which answers one array per output."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
+
+    def predict_proba_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[Float64]]:
+        """`predict_proba` per output: One array per output of the fit, output j's having `n_classes_per_output_[j]` columns; when the fitted `n_classes_per_output_` is None (a fit on one output), one array, the whole answer."""
+        return list_float64(self.member, MEMBER_OP_PREDICT_PROBA, x, rows, cols)
 
     def score(mut self, x: List[Float32], y: List[Int32], rows: Int, cols: Int, classes: Int) raises -> Float64:
         """`score`: X, y -> F64."""
@@ -9742,9 +9746,9 @@ struct ExtraTreesClassifier(Movable):
         """The engine predict runs: 'sequential' or 'parallel_groves' (UTF-8 text)."""
         return self.member.attribute_text(String("inference_engine_"))
 
-    def n_classes_(self) raises -> Int:
-        """Number of classes (shape scalar, I64)."""
-        return self.member.attribute_int(String("n_classes_"))
+    def n_classes_(self) raises -> List[Float64]:
+        """Number of classes (a list, one count per output, for a fit on a 2-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_"))
 
     def classes_(self) raises -> List[Float64]:
         """Class labels in sorted order (numbers by value, strings by code point) (Python's list of float)."""
@@ -9754,6 +9758,10 @@ struct ExtraTreesClassifier(Movable):
         for k in range(n):  # small-loop(the container's items)
             out.append(r.f64_at(String(k)))
         return out^
+
+    def n_classes_per_output_(self) raises -> List[Float64]:
+        """The number of classes of each output column of a fit on a 2-D `y` (None for a 1-D `y`) (shape [o], I64)."""
+        return self.member.attribute_as_f64(String("n_classes_per_output_"))
 
     @staticmethod
     def load(bytes: List[UInt8]) raises -> Self:

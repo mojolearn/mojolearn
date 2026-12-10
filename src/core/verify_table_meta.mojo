@@ -3817,6 +3817,7 @@ def _lane_148() raises -> VerifyLane:
     lane.call_method = String("predict_proba")
     lane.call_input = 1
     lane.batch = True
+    lane.expect_refusal = String("is not a mojolearn DecisionTree*, RandomForest* or ExtraTrees* estimator")
     return lane^
 
 
@@ -3868,11 +3869,11 @@ def _lane_151() raises -> VerifyLane:
 
 def _lane_152() raises -> VerifyLane:
     var lane = VerifyLane(String("identity.nested-meta.iterimp-class-weight-dict"), VERIFY_KIND_ESTIMATOR, String(""), False)
-    lane.fixture = 0
+    lane.fixture = 1
     lane.fit_form = 0
     var make_0 = VerifyMake(String("DecisionTreeClassifier"))
     make_0.keys.append(String("class_weight"))
-    make_0.values.append(_dict_value(List[String](), _f64([10.0, 3.0]), List[String]()))
+    make_0.values.append(_dict_value(List[String](), _f64([3.0, 3.0]), List[String]()))
     make_0.keys.append(String("max_depth"))
     make_0.values.append(SchemaValue(SCHEMA_VALUE_INT, 0.0, Int64(2), String("")))
     lane.makes.append(make_0^)
