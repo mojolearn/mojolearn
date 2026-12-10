@@ -453,6 +453,17 @@ opaque attr (e : @& Estimator) (name : @& String) (result : UInt8) : IO Value
 @[extern "ml_lean_set_params"]
 opaque setParams (e : @& Estimator) (values : @& Kwargs) : IO Unit
 
+/-- Lane thin9-g3: assigns fitted attribute `name` (mojolearn_estimator_set_attribute): the array is described as every
+array argument is; the core takes only an attribute its schema declares assignable, at its current shape, in Python's
+words, and copies the values. -/
+@[extern "ml_lean_set_attribute"]
+opaque setAttr (e : @& Estimator) (name : @& String) (a : @& NDArray) : IO Unit
+
+/-- Lane thin9-g3: a model made from another framework's model description (mojolearn_estimator_new_framework:
+`framework` "parsnip", its `model` and `mode`, the values in that framework's words); the core chooses the estimator. -/
+@[extern "ml_lean_new_framework"]
+opaque newFramework (framework model mode : @& String) (values : @& Kwargs) : IO Estimator
+
 @[extern "ml_lean_get_param"]
 opaque getParam (e : @& Estimator) (key : @& String) : IO Value
 
@@ -758,6 +769,11 @@ construction's named arrays, `block`): the dynamic form of the generated constru
 def make (name : String) (args : Kwargs := #[]) (block : Array (String × NDArray) := #[]) : IO Estimator :=
   Runtime.constructWith name args Option.none block .none "" 0
 
+/-- Makes the model another framework describes (`framework` "parsnip": its model name, its mode and its arguments by
+that framework's names, `set_engine()`'s by the estimator's): the core chooses the estimator and converts the values. -/
+def makeFramework (framework model mode : String) (args : Kwargs := #[]) : IO Estimator :=
+  Runtime.newFramework framework model mode args
+
 /-- Fits on `X` (and `y`, `sampleWeight` where the estimator takes them): the dynamic form of the generated `fit`.
 `classes`: `y` given as class codes `0 .. classes-1` with their count (the C library's form); 0 (the default) for `y`
 as you hold it. -/
@@ -775,6 +791,11 @@ def call (e : Estimator) (method : String) (X : Option NDArray := Option.none) (
 search's `cv_results_`). -/
 def attr (e : Estimator) (name : String) (result : Bool := false) : IO Value :=
   Runtime.attr e name (if result then 1 else 0)
+
+/-- Assigns fitted attribute `name` (Python's `est.components_ = A`): taken for an attribute the estimator declares
+assignable, at its current shape (IncrementalPCA's `components_`, KernelPCA's `eigenvectors_`, ...); the next call uses
+it. Any other is refused in Python's words. The values are copied. -/
+def setAttr (e : Estimator) (name : String) (a : NDArray) : IO Unit := Runtime.setAttr e name a
 
 /-- scikit-learn's `set_params`: the named values replace the model's own (`a__b` keys reach a nested estimator). -/
 def setParams (e : Estimator) (kwargs : Kwargs) : IO Unit := Runtime.setParams e kwargs
@@ -850,7 +871,7 @@ line each writes them, with the names, signatures and docs the template wrote on
 
 open Lean in
 /-- `mojolearn_common E "Name"` (inside `namespace E`): `setParams`, `getParam`, `getParams`, `clone`, `digest`,
-`trainingDigest`, `numericModeUsed`, `vendorUsed`, `saveState` and `loadState` of the generated class `E` whose Python
+`trainingDigest`, `numericModeUsed`, `vendorUsed`, `setAttr`, `saveState` and `loadState` of the generated class `E` whose Python
 name is "Name". -/
 macro "mojolearn_common " E:ident name:str : command => do
   let params := mkIdent `Params
@@ -872,6 +893,8 @@ macro "mojolearn_common " E:ident name:str : command => do
   def $(mkIdent `numericModeUsed) (m : $E) : IO String := m.model.numericModeUsed
   /-- 'cpu', 'metal', 'cuda' or 'hip': the vendor the model runs on. -/
   def $(mkIdent `vendorUsed) (m : $E) : IO String := m.model.vendorUsed
+  /-- Assigns a fitted attribute by Python name (one the estimator declares assignable, at its current shape). -/
+  def $(mkIdent `setAttr) (m : $E) (name : String) (a : NDArray) : IO Unit := m.model.setAttr name a
   /-- The model's whole state (fitted or not) as bytes, for `loadState`. -/
   def $(mkIdent `saveState) (m : $E) : IO ByteArray := m.model.saveState
   /-- A model of this class from `saveState`'s bytes (refused for another class). -/

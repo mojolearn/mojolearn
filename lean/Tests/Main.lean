@@ -622,9 +622,9 @@ No per-case code: each record is read by this one fixed interpreter (docs/plans/
 expectation word the C implements is implemented with its meaning; what Lean cannot read is reported SKIPPED with the
 case's name (never passed silently):
   - `dtype` (and `bits`) of a rank-0 answer: the adapter answers a rank-0 output as a Lean number (Value.int /
-    .float), its stored dtype and words are not kept (the check is skipped, the case's other checks run);
-  - `framework` (a make through mojolearn_estimator_new_framework): the Lean adapter has no entry for it (the rest of
-    the case is skipped; FOR the Lean adapter lane in mrun2-g3-RESULT.md).
+    .float), its stored dtype and words are not kept (the check is skipped, the case's other checks run).
+(Lane thin9-g3: a `framework` make runs through `Estimator.makeFramework`, mojolearn_estimator_new_framework; its skip
+is gone.)
 (Lane mrun2-g3: a fit's positive `classes` word is passed as the C `classes` word, `Estimator.call (classes := n)`;
 the former skip of it is gone, thin8-g3 closed the adapter gap.)
 VERSION 2 (lane mrun2-g3; the form's section 8, the C reference's version-2 functions named beside each piece below):
@@ -1277,7 +1277,7 @@ def mcParamFields (v : Value) : Array (String × Value) :=
     ("handle", .float (Float.ofInt handle)), ("text", .text text)]
 
 /-- mc_call's forms: method, attribute, digest, save, load, make, clone, set_params; version 2: function, result,
-training_digest, get_param, a framework make (skipped: no Lean entry) and a named constructor's make (ctor: the class
+training_digest, get_param, a framework make (`Estimator.makeFramework`) and a named constructor's make (ctor: the class
 is the core's answer, which `Estimator.make` keeps). -/
 def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) (onSlot : Option MSlot) :
     IO MOutcome := do
@@ -1306,16 +1306,19 @@ def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) 
       mcFail c "load: no saved bytes (the save refused, or never made)"
       return .broken
   | "make", _ =>
-    if !(call.get "framework").isNull then
-      -- version 2 `framework` (mc_make: mojolearn_estimator_new_framework): the Lean adapter has no entry for it
-      mcSkip c "framework: a make through mojolearn_estimator_new_framework, which the Lean adapter has no entry for (the rest of the case is skipped)"
-      c.stop.set true
-      return .broken
     match ← mcConstruct c (call.get "construct") with
     | .error why =>
       mcFail c why
       return .broken
-    | .ok kw => mcTry c (do return some (.state (← Estimator.make name kw)))
+    | .ok kw =>
+      let fw := call.get "framework"
+      if !fw.isNull then
+        -- version 2 `framework` (mc_make: mojolearn_estimator_new_framework; lane thin9-g3: Estimator.makeFramework,
+        -- the skip deleted): the framework's model description with the construct values, the class the core's
+        mcTry c (do return some (.state (← Estimator.makeFramework (fw.get "framework").text (fw.get "model").text
+          (fw.get "mode").text kw)))
+      else
+        mcTry c (do return some (.state (← Estimator.make name kw)))
   | "clone", some e => mcTry c (do return some (.state (← e.clone)))
   | "set_params", some e =>
     let some kw ← mcOrFail c (← mcValues c (call.get "values")) | return .broken
@@ -1748,8 +1751,7 @@ def mcMakeSelf (c : MCase) (r : J) : IO Bool := do
       mcFail c s!"{cls}: no state"
       return false
 
-/-- mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS, every one;
-`framework` is reached and reported SKIPPED with its reason, never passed). -/
+/-- mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS, every one). -/
 def mcWordsKnown : Array String :=
   #["ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape",
     "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",

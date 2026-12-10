@@ -125,7 +125,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(function_output) X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count)           \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(function_output_dtypes) X(member_list_counts)    \
-    X(estimator_get_param_tree)
+    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -3269,6 +3269,57 @@ LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg v
     ml_sfree(&sc);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* lane thin9-g3 (api-fix "FOR THE LANGUAGE LANES": the assignable attributes): ASSIGN A FITTED ATTRIBUTE
+ * (mojolearn_estimator_set_attribute, Python's `est.components_ = A`): the NDArray described as every array argument
+ * is (its strided descriptor, MOJOLEARN_LAYOUT_STRIDED: the core reads rows / cols from it); the core checks that the
+ * schema declares the attribute assignable, the shape and the dtype, in Python's words, converts once and copies (the
+ * array is not kept). Once per assignment, under the state's mutex. */
+LEAN_EXPORT lean_obj_res ml_lean_set_attribute(b_lean_obj_arg est, b_lean_obj_arg name, b_lean_obj_arg nd,
+                                               lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    ml_input v = {0};
+    const char *why = ml_nd_read(nd, &v.a, lean_string_cstr(name));
+    if (why == NULL && (v.a.sparse || v.a.dtype == MOJOLEARN_DTYPE_TEXT))
+        why = ml_fail("%s: an assigned attribute is a dense NDArray of numbers", lean_string_cstr(name));
+    if (why != NULL) return ml_io_error_text(why);
+    v.given = 1;
+    ml_input_set(&v);
+    ml_enter(e);
+    int64_t rc = ml_estimator_set_attribute(e->cls, e->state, lean_string_cstr(name), v.ptr, v.rows, v.cols, v.dtype);
+    if (rc != 0) why = ml_core_text("mojolearn_estimator_set_attribute", rc);
+    ml_leave(e);
+    if (why) return ml_io_error_text(why);
+    return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* lane thin9-g3 (mrun2-g3 "FOR the Lean adapter lane"): A STATE FROM ANOTHER FRAMEWORK'S MODEL DESCRIPTION
+ * (mojolearn_estimator_new_framework: `framework` "parsnip", its `model` and `mode`, the named values in that
+ * framework's words): the core chooses the estimator and converts the values; the values are packed as a
+ * construction's (lent arrays kept by the object) and the state wrapped as ml_lean_adopt wraps one. Once per make. */
+LEAN_EXPORT lean_obj_res ml_lean_new_framework(b_lean_obj_arg framework, b_lean_obj_arg model, b_lean_obj_arg mode,
+                                               b_lean_obj_arg values, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_scratch sc = {0};
+    ml_pack pk;
+    lean_object *est = NULL;
+    const char *why = ml_pack_values(&pk, values, 1, 0, NULL, NULL, &sc);
+    if (why == NULL) {
+        int64_t family = 0, state = 0;
+        int64_t rc = ml_estimator_new_framework(lean_string_cstr(framework), lean_string_cstr(model),
+                                                lean_string_cstr(mode), pk.n, pk.keys, pk.kinds, pk.numbers,
+                                                pk.integers, pk.texts, pk.tuples, pk.handles, &family, &state);
+        if (rc != 0) why = ml_core_text("mojolearn_estimator_new_framework", rc);
+        else if ((est = ml_est_wrap(family, state, pk.lent, pk.nlent)) == NULL) why = t_err;
+    }
+    ml_pack_fresh_done(&pk, est != NULL ? ml_est_of(est) : NULL);
+    ml_sfree(&sc);
+    if (why) return ml_io_error_text(why);
+    return lean_io_result_mk_ok(est);
 }
 
 /* An estimator value among `v` (a model, a list of models, a nested value) whose state is `h` (a new reference), or
