@@ -25,7 +25,18 @@ fit output or score takes its array arguments in Python's positional order (X, y
 sample_weight)). A name the order holds that the method does not take as an input (Python's ignored y=None of a fit
 without y) is an UNNAMED parameter with a default: accepted as Python accepts it, never passed. A rows method (predict,
 transform, ...) takes X only (plus its Output overload): its optional y is Python's ignored y and a second Input
-parameter would make `transform(X, out)` ambiguous with the Output form.
+parameter would make `transform(X, out)` ambiguous with the Output form. Lane left-cpp (2026-12-10, `slots`): one argument per name in Python's
+order (a keyword Python takes by position, a keyword input or a tuple argument's keywords a `const Value &`; a name
+Python takes and never reads an unnamed Input), then the data inputs the order leaves out (Python's keyword-only X /
+sample_weight) as optional Inputs.
+
+NAMES THE RUNTIME MODEL HOLDS (lane left-cpp, HIDDEN_MODEL_MEMBERS): a generated member function of the name of a
+user-facing Model member (reset, save, family, estimator, vendor_used, numeric_mode_used; a constructor `load`) is
+Python's own and hides the runtime's in its class (Model::<name> reaches it), its docs saying so; a method of the name
+`std` or `mojolearn` is offered (a name before `::` is looked up among namespaces and types only). A method whose Python
+name another method of the class holds as its core name (plan `public_taken`: Conv2d.forward_tensor, Python's forward on
+a tensor id) is offered by its core name. Python's `key in obj` (protocol "contains") is `bool contains(key)`; a rows
+output of a dtype no Matrix element holds (C64) is AnyArray in the core's dtype.
 
 OUTPUT SIZES are the core's (mojolearn_member_outputs, the two-call protocol): nothing here writes a width or a rows
 rule; a query method (predict_log_proba) and a fit output (KMeans.fit_transform) are offered and the core answers their

@@ -3214,6 +3214,11 @@ struct AdmitResult {
 /// `has_model_file` (does the core serve its MODEL FILE, mojolearn_model_save / _load?) and `file_format` (its format
 /// tag, or nullptr); and `explicit C(detail::Adopted)`, a model of a state the core made for the caller (clone<C>(),
 /// mojolearn::load<C>), checked to be of this class.
+///
+/// A class whose Python class has its own member of the name of one of this class's user-facing members (Sobol.reset,
+/// Program.save, CausalLM.vendor_used, ModelPlan.family, HostForest.estimator, ...) offers Python's, which hides this
+/// one in that class, as Python's own method wins over the base's: call this one as `model.Model::reset()` (the
+/// generated member's docs say which it hides).
 class Model {
     // a nested-estimator value shares the buffers this model lent (ABI 11, decision (q))
     friend class Value;
