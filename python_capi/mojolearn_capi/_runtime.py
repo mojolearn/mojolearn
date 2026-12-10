@@ -356,7 +356,8 @@ def _declare(lib, abi):
 
 _C = _declare(_LIB, _library_abi(_LIB))
 # (lane py-thin: the entries nothing here calls are not bound: core_abi_version (read by `_library_abi`), model_load,
-# estimator_attribute_info, estimator_model_format, estimator_new_framework; `_C` keeps them declared)
+# estimator_attribute_info, estimator_model_format; `_C` keeps them declared; estimator_new_framework is bound beside
+# `from_framework`, lane final-adapt)
 _schema_hash = _C["mojolearn_core_schema_hash"]
 _core_version = _C["mojolearn_core_version"]
 _member_used = _C["mojolearn_member_used"]
@@ -6024,6 +6025,50 @@ def load_model(source, *, device=None):
         with open(_fs_path(source, "source"), "rb") as f:  # (lane thin6-core, item 3: no caller hook invoked)
             data = f.read()
     return _Estimator.load_bytes(data, device=device)
+
+
+# lane final-adapt (mrun2-py's `framework` SKIP; the common form of the other eight adapters: C++ / Rust
+# Estimator::from_framework, Go NewFramework, Julia from_framework, MATLAB Model.from_framework, Lean
+# Estimator.makeFramework, Mojo Member.framework, R's parsnip door): ONE call of mojolearn_estimator_new_framework
+_new_framework = _C["mojolearn_estimator_new_framework"]
+
+
+def from_framework(framework, model, mode, **params):
+    """Make an estimator from another framework's model description: the estimator the core chooses for it, with
+    the arguments converted by the core.
+
+    Parameters
+    ----------
+    framework : str
+        The framework whose description is given (``"parsnip"``: tidymodels).
+    model : str
+        The framework's model name (``"logistic_reg"``).
+    mode : str
+        The framework's mode (``"classification"``, ``"regression"``).
+    **params
+        The framework's arguments by its own names, and the engine's by the estimator's.
+
+    Returns
+    -------
+    estimator
+        A new, unfitted estimator of the class the core chose.
+
+    Examples
+    --------
+    >>> import mojolearn_capi as ml
+    >>> m = ml.from_framework("parsnip", "logistic_reg", "classification", penalty=0.1)
+    """
+    named = _Named()
+    for key, v in params.items():
+        _pack_value(named, key.encode("utf-8"), v, None)
+    family, state = c_int64(-1), c_int64(0)
+    n, keys, kinds, numbers, integers, texts, tuples, handles, keep = named.c()
+    rc = _new_framework(str(framework).encode("utf-8"), str(model).encode("utf-8"), str(mode).encode("utf-8"), n,
+                        keys, kinds, numbers, integers, texts, tuples, handles, byref(family), byref(state))
+    del keep
+    if rc:
+        _raise("estimator_new_framework", rc)
+    return _wrap_state(family.value, state.value, None, fitted=False)
 
 
 def model_format(source):

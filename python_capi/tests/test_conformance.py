@@ -902,8 +902,8 @@ def test_function_cases(entry):
 # A refusal is the exception the call raises, read as the core's text (`core_text`: "<Class>: <message>"). A word this
 # runner cannot run is SKIPPED with the case's name (never passed silently): a fit's stated `classes` count when y does
 # not hold every code 0 .. count-1 (Python passes labels, the core encodes them: with every code present that is the
-# same fit), a BF16 array without ml_dtypes, a make by name of a class Python does not offer with construct values,
-# and a framework make (Python offers no framework constructor). A call that USES a state or an output a skipped call
+# same fit), a BF16 array without ml_dtypes, and a make by name of a class Python does not offer with construct values
+# (lane final-adapt: a framework make runs, through `from_framework`). A call that USES a state or an output a skipped call
 # would have made is skipped with it. A failing check names the lane, the case, the call index and its op, as mc_fail
 # does.
 #
@@ -1705,13 +1705,12 @@ class _MemberCase:
     def make(self, cls_name, construct, framework=None):
         """mc_make: the estimator made by name, as the user makes it (its generated class), or through the core by
         name when Python offers no class of that name (its refusal is then the core's). Version 2: "Class.maker" is
-        the class's named constructor (`ctor`: SCVI.load); a framework make is SKIPPED (Python offers no framework
-        constructor: mojolearn_estimator_new_framework is the parsnip / tidymodels form, R's)."""
-        if framework:
-            raise _Skipped("a framework make (%s %s %s): Python offers no framework constructor "
-                           "(mojolearn_estimator_new_framework serves R's parsnip form)"
-                           % (framework.get("framework"), framework.get("model"), framework.get("mode")))
+        the class's named constructor (`ctor`: SCVI.load); a framework make is `mojolearn_capi.from_framework`
+        (mojolearn_estimator_new_framework; lane final-adapt: was SKIPPED, Python offered no framework constructor)."""
         params = self.construct_values(construct)
+        if framework:
+            return ml.from_framework(framework.get("framework"), framework.get("model"), framework.get("mode"),
+                                     **params)
         if cls_name and "." in cls_name:
             owner, _dot, maker = cls_name.partition(".")
             cls = getattr(gen, owner, None)
