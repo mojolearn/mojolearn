@@ -449,6 +449,7 @@ struct Case {
     bool gpu_only = false;  // its fit is refused on a CPU library (needs a GPU)
     bool x3 = false;        // its fit takes X of rank 3: the fixture as n x cols x 1
     Keywords fit_keywords;  // passed on every fit of the case
+    std::string before_fit; // the X-less stage every fit runs first, by name (empty: none)
 };
 
 ColumnCase column_case(const Node &entry, const char *side) {
@@ -516,10 +517,14 @@ bool member_case(const Node &e, const std::vector<Fixture> &fixtures, Case &c, s
         return false;
     }
     if (e.get("before_fit").truthy()) {
-        // an X-less PARTIAL_FIT before the fit: no C++ form passes it (mojolearn_member_call_named refuses PARTIAL_FIT
-        // and the generic Estimator has no X-less partial fit), and a replay without it would fit another model
-        left = name + ": its before_fit (an X-less partial fit first), which the C++ Estimator cannot call";
-        return false;
+        // lane last-g1 (core11: the entry names the stage, "before_fit_method"): the X-less, keyword-free stage every
+        // fit of the case runs first (AutoARIMA's search), called by its name through Estimator::call_member (a
+        // PARTIAL_FIT answers no outputs). Was LEFT ("the C++ Estimator cannot call" it).
+        c.before_fit = e.get("before_fit_method").text();
+        if (c.before_fit.empty()) {
+            left = name + ": its before_fit names no method (the case file predates before_fit_method)";
+            return false;
+        }
     }
     mojolearn::detail::Method fit{};
     try {
@@ -616,7 +621,15 @@ const std::vector<float> &ones_of(const Case &c) {
 /// core encodes them: the same classes, in the same order), a regressor's y the fixture's targets, else no y. The fit's
 /// form: y only (no X: a label transformer's labels; a forecaster's series, one row of targets as capi_smoke.c passes
 /// it), or the label counts of a column of ones.
+/// The case's before-fit stage, when it names one (capi_smoke.c `case_fit_call` runs it before every fit).
+void before_fit(Estimator &m, const Case &c) {
+    if (c.before_fit.empty()) return;
+    double value = 0.0;
+    (void)m.call_member(c.before_fit.c_str(), Input(), Input(), Input(), Keywords(), value);
+}
+
 void fit_case(Estimator &m, const Case &c, const Keywords &extra = Keywords()) {
+    before_fit(m, c);
     // the case's fit_keywords on EVERY fit (capi_smoke.c's FK values), then the call's own
     Keywords keywords = c.fit_keywords;
     for (const auto &item : extra.items()) keywords.set(item.first, item.second);
@@ -742,6 +755,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                 std::vector<double> labels;
                 for (std::int32_t code : fx.y_codes) labels.push_back(10.0 * code);
                 Estimator m(est, c.construct);
+                before_fit(m, c);
                 m.fit(X, labels, Input(), c.fit_keywords);
                 const mojolearn::Matrix<double> classes = m.attribute<double>("classes_");
                 CHECK(classes.size() == 2 && classes[0] == 0.0 && classes[1] == 10.0);
@@ -775,6 +789,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                 for (std::int32_t code : fx.y_codes) labels.push_back(code == 0 ? "beta" : "Alpha");
                 const mojolearn::TextLabels packed(labels);
                 Estimator m(est, c.construct);
+                before_fit(m, c);
                 m.fit(X, packed, Input(), c.fit_keywords);
                 CHECK(m.classes_text() == (std::vector<std::string>{"Alpha", "beta"}));
                 const std::vector<std::string> p = m.call_text("predict", X);
@@ -814,6 +829,7 @@ void one_case(const Case &c, const mojolearn::Column &col) {
                     Y[static_cast<std::size_t>(2 * i + 1)] = 2.0 * fx.y[static_cast<std::size_t>(i)];
                 }
                 Estimator m(est, c.construct);
+                before_fit(m, c);
                 m.fit(X, Input(Y.data(), n, 2), Input(), c.fit_keywords);
                 if (method_served(est, "predict") == Served::served) {
                     const mojolearn::Matrix<double> p = m.call<double>("predict", X);
