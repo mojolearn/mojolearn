@@ -99,6 +99,13 @@ class TemplateError(ValueError):
     """An item the Rust template cannot express (rule zero: refused in words, never dropped)."""
 
 
+class NameClash(RuntimeError):
+    """A core name meets a runtime helper's name (RUNTIME_HELPERS, MODEL_FILE_HELPERS, BUILDER_HELPERS): generation
+    FAILS, naming both sides (orchestrator's decision, audit left-rust, 2026-12-10). Never a silent rename, never a
+    LEFT line: the runtime helper is renamed (it is the adapter's own word), the core keeps its name. Not a
+    TemplateError, so no caller turns it into a LEFT line."""
+
+
 # ---- Rust's words ----------------------------------------------------------------------------------------------
 
 # Rust's strict and reserved keywords: the one table of them is names.RESERVED["rust"] (lane adapter-names)
@@ -120,29 +127,58 @@ RUNTIME_NAMES = {"ArrayData", "ArrayElement", "DateTimes", "PACKAGE_VERSION", "S
                  "DictValue",
                  # lane forms-c: THE TABLE X (runtime.rs; exported at the crate root by src/lib.rs)
                  "Table", "TableColumn", "CodeElement"}
-#: the methods every generated estimator struct has (a manifest method or attribute may not take one)
-STRUCT_RESERVED = {"builder", "digest", "warnings", "as_estimator", "as_estimator_mut", "into_estimator", "close",
-                   "devices", "modes", "save_state", "restore_state",
-                   # pass 3 wave 1 (W1C-GEN reserved them; lane A3-RUST gives them): the ABI 10 entries' methods
-                   "training_digest", "numeric_mode_used", "vendor_used", "save", "save_to", "load", "load_from",
-                   "clone", "clone_unfitted", "attribute_shape", "result",
+#: THE NAMES RULE OF A GENERATED STRUCT (orchestrator's decision, audit left-rust, 2026-12-10), stated once here and in
+#: the generated file's header (HEADER_NAMING):
+#: 1. a generated member keeps the CORE's name (a method its public name, an attribute its name, a named constructor
+#:    its method name), lower case through the one name rule;
+#: 2. the runtime's own members (RUNTIME_HELPERS, written by runtime.rs `estimator_type!` / `estimator_members!`;
+#:    MODEL_FILE_HELPERS, `model_file_members!`; BUILDER_HELPERS, the builder's) are named so that no core name meets
+#:    them; a core name that does FAILS generation (NameClash, both sides named): rename the runtime helper, never
+#:    the core's member;
+#: 3. two core names of one class that give one Rust name (a method whose Python name is another method's core name,
+#:    Conv2d's forward_tensor beside forward; a method and an attribute of one name) are told apart by the CORE name
+#:    (the method whose Python name is another's core name takes its own core name, method_wanted), else the later
+#:    one in the manifest's order takes the rename suffix `_` (Names.take `core`), its doc saying so (fallback_doc);
+#: 4. the words Rust itself gives every type and the runtime cannot rename (LANGUAGE_WORDS: Clone's `clone`) take the
+#:    rename suffix `_` as in 3.
+#: the members every generated estimator struct has from the runtime (estimator_type!, estimator_members!)
+RUNTIME_HELPERS = {"builder", "digest", "warnings", "as_estimator", "as_estimator_mut", "into_estimator", "release",
+                   "kernel_devices", "kernel_modes", "to_saved_state", "restore_state", "training_digest",
+                   "runtime_numeric_mode", "runtime_vendor", "clone_unfitted",
                    # W2-GEN T-CR (ABI 11): the model-file words of each struct
                    "MODEL_FORMAT", "HAS_MODEL_FILE"}
 #: the model file's members (runtime.rs `model_file_members!`): a struct has them only when the core's model file serves
-#: its class (manifest "model_file" not false), so only such a struct reserves them (lane left-rust: SCVI's and
-#: Program's own `save`, CausalLM's `load` constructor were refused for names their structs do not have)
-MODEL_FILE_MEMBERS = {"save", "save_to", "load", "load_from"}
+#: its class (manifest "model_file" not false), so only such a struct holds them (lane left-rust)
+MODEL_FILE_HELPERS = {"save_bytes", "save_to", "load_bytes", "load_from"}
+#: the methods every builder has (estimator_type!)
+BUILDER_HELPERS = {"set", "build"}
+#: rule 4: Rust's own word on every type (Clone::clone); not the runtime's to rename. (Deleted, audit left-rust:
+#: "attribute_shape" and "result", reserved by W1C-GEN, which no struct member is named.)
+LANGUAGE_WORDS = {"clone"}
 
 
-def struct_reserved(e):
-    """The names one estimator's struct holds before its manifest members (STRUCT_RESERVED; the model file's members
-    only where model_file_members! is written, estimator_rs)."""
-    return STRUCT_RESERVED - MODEL_FILE_MEMBERS if e.get("model_file") is False else set(STRUCT_RESERVED)
+def struct_helpers(e):
+    """The runtime helpers one estimator's struct holds before its manifest members (rule 2: RUNTIME_HELPERS; the model
+    file's members only where model_file_members! is written, estimator_rs)."""
+    return set(RUNTIME_HELPERS) | (set() if e.get("model_file") is False else MODEL_FILE_HELPERS)
 
 
-#: every emitted struct's names (estimator_rs fills it): a named constructor (`impl <Class>` of estimators_text) takes
+#: the docs the generated estimators file opens with: the names rule above, in the user's words
+HEADER_NAMING = [
+    "//! NAMES: a generated member keeps the core's name (Python's method, attribute or constructor name, in lower",
+    "//! case). The runtime's own members (`release`, `runtime_vendor`, `runtime_numeric_mode`, `to_saved_state`,",
+    "//! `restore_state`, `kernel_devices`, `kernel_modes`, `save_bytes`, `load_bytes`, ...) are named so that no core",
+    "//! name meets them. Two core names of one class that give one Rust name are told apart by the core name (Conv2d's",
+    "//! `forward_tensor`, Python's second `forward`), else the later one takes a trailing `_`, as does a core name that",
+    "//! is Rust's own `clone`; its doc says so."]
+
+
+#: every emitted struct's Names (estimator_rs fills it): a named constructor (`impl <Class>` of estimators_text) takes
 #: a name none of its class's members has, since two inherent impls of one type may not define one name twice
 STRUCT_NAMES = {}
+#: (core class, core method) -> (the method's Rust name, its `_outputs` companion's) of every list-form method written
+#: (method_rs_lines fills it; registry_rs reads it, so its split call names what was written)
+SPLIT_NAMES = {}
 
 #: Python's protocol methods (the manifest's "protocol") in Rust's idiom: __len__ -> len (and is_empty, which clippy
 #: asks beside a len), __iter__ -> items, __getitem__ -> get, __call__ -> call (W2-GEN T-CR)
@@ -150,8 +186,6 @@ PROTOCOL = {"len": "len", "iter": "items", "getitem": "get", "call": "call",
             # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit) as Rust's `set` naming (no
             # IndexMut over a core-held value): a named method, its keywords through the options
             "setitem": "set_item"}
-#: the methods every builder has
-BUILDER_RESERVED = {"set", "build"}
 #: the methods every function call builder has
 CALL_RESERVED = {"keyword", "call"}
 
@@ -1115,23 +1149,30 @@ def keywords_doc(m, indent):
 class Names:
     """The identifiers of one Rust scope: a second use of a name is refused in words."""
 
-    def __init__(self, where, reserved=()):
+    def __init__(self, where, reserved=(), helpers=()):
+        """`reserved`: names taken in the scope (rule 4's LANGUAGE_WORDS, or another impl's members); `helpers`: the
+        runtime's own members in the scope (rule 2): a core name meeting one fails generation (NameClash)."""
         self.where = where
-        self.used = set(reserved)
+        self.helpers = set(helpers)
+        self.used = set(reserved) | self.helpers
 
     def take(self, name, what, python=None, core=None):
         """`python`: the Python name `name` was made from by lower-casing it. NAMING RULE (the orchestrator's kpss_test
         rule, made one rule for every Rust scope by lane FIX-TEMPLATES): two Python names that differ only in letter
         case give one Rust name; the one with capitals takes the suffix `_upper` (d, d_upper).
-        `core`: the core name of a method, accessor or constructor. NAMING RULE, step 2 (lane left-rust, 2026-12-10):
-        such a name that is taken (by a member every struct has: close, save_state, vendor_used, devices, the model
-        file's load; or by another method: Conv2d's forward_tensor is Python's `forward`, beside `forward`) takes its
-        CORE name when that differs (forward_tensor), else the rename suffix `_` (names.RENAME_SUFFIX, as a keyword's:
-        close_), so the struct's own member keeps its name and the class's method is served beside it
-        (`fallback_doc` gives its doc line). Any other collision is refused in words (the caller leaves the item out
-        with a LEFT line where it can)."""
+        A name that is one of the scope's runtime helpers FAILS generation (NameClash, both sides named; rule 2 of the
+        names rule above RUNTIME_HELPERS: the helper is renamed, the core keeps its name).
+        `core`: the core name of a method, accessor or constructor. Rule 3 (lane left-rust; audit left-rust): such a
+        name taken by another core name of the class (Conv2d's forward_tensor is Python's `forward`, beside `forward`)
+        or by a LANGUAGE_WORDS word takes its CORE name when that differs and is free (forward_tensor), else the rename
+        suffix `_` (names.RENAME_SUFFIX, as a keyword's), `fallback_doc` giving its doc line. Any other collision is
+        refused in words (the caller leaves the item out with a LEFT line where it can)."""
         if name in self.used and python is not None and python != python.lower():
             name += "_upper"
+        if name in self.helpers:
+            raise NameClash("%s: %s (core name %s) gives the Rust name %s, which is the runtime's own member %s "
+                            "(rust/mojolearn/src/runtime.rs): rename the runtime's member, the core keeps its name "
+                            "(rust_template RUNTIME_HELPERS)" % (self.where, what, core or python or name, name, name))
         if name in self.used and core is not None:
             for alt in (rust_ident(core, self.where), name + "_"):
                 if alt not in self.used:
@@ -1157,12 +1198,13 @@ def method_wanted(e, m, where):
 
 
 def fallback_doc(public, wanted, name, pad="    "):
-    """The doc lines of a definition the naming rule's step 2 named (Names.take with `core`): `wanted` (the Rust name
-    of Python's `public`) was taken, so it is `name`. [] when it kept its name."""
+    """The doc lines of a definition rule 3 / 4 of the names rule (above RUNTIME_HELPERS; Names.take with `core`)
+    named: `wanted` (the Rust name of Python's `public`) is another core member's of this type, or Rust's own word, so
+    it is `name`. [] when it kept its name."""
     if name == wanted:
         return []
-    return ["%s///" % pad, "%s/// Python's `%s`: the Rust name `%s` is taken in this type (the naming rule's step 2), so "
-            "this is `%s`." % (pad, public, wanted, name)]
+    return ["%s///" % pad, "%s/// Python's `%s`: the Rust name `%s` is another member's of this type (the crate's "
+            "names rule), so this is `%s`." % (pad, public, wanted, name)]
 
 
 # ---- the identifiers this template emits (lane adapter-names; tools/ops/check_adapter_names.py) ----------------------
@@ -1227,8 +1269,8 @@ def admit_rs(e, m, cell, names):
     method has one output, else [`AdmitResult`]."""
     public = m["public"]
     where = "%s.%s" % (e["name"], m["name"])
-    # (lane left-rust: a taken name takes the naming rule's step 2, Names.take `core`: HFConfig's __getitem__ beside
-    # its own `get` is `getitem`; Session's close beside the struct's close is `close_`)
+    # (lane left-rust; audit left-rust: rule 3 of the names rule, Names.take `core`: HFConfig's __getitem__ beside
+    # its own `get` is `getitem`; Session's close is `close`, the runtime's helper being `release`)
     if m.get("protocol") in PROTOCOL:
         wanted = PROTOCOL[m["protocol"]]
         name = names.take(wanted, "method %s" % m["name"], core=m["name"])
@@ -1419,7 +1461,7 @@ def x_optional(m):
 
 
 def method_rs_lines(e, m, kind, detail, cell, names):
-    """The method's forms; a method the naming rule's step 2 renamed (Names.take `core`) carries `fallback_doc`'s line
+    """The method's forms; a method rule 3 of the names rule renamed (Names.take `core`) carries `fallback_doc`'s line
     in the doc of its first form (lane left-rust)."""
     if kind == "admit":
         return admit_rs(e, m, cell, names)
@@ -1449,7 +1491,8 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
     where = "%s.%s" % (e["name"], m["name"])
     protocol = m.get("protocol")
     public = m["public"]
-    # (lane left-rust: a taken name takes the naming rule's step 2, Names.take `core`, its doc saying so)
+    # (lane left-rust: a name another core member took takes rule 3 of the names rule, Names.take `core`, its doc
+    # saying so; a runtime helper's name fails generation, NameClash)
     if protocol in PROTOCOL:
         wanted = PROTOCOL[protocol]
         name = names.take(wanted, "method %s (protocol %s)" % (m["name"], protocol), core=m["name"])
@@ -1550,6 +1593,8 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         if not rust_split_offered(m, kind, detail):
             raise TemplateError("%s answers a list of outputs (list_form) but has no Rust companion form" % where)
         split = names.take(name + "_outputs", "method %s" % m["name"])
+        # (audit left-rust: the registry's split call uses the names written here, rule 3 included)
+        SPLIT_NAMES[(e["name"], m["name"])] = (name, split)
     if protocol == "len":
         # __len__: one number, the Python int (exact: a count the core answers as a float64 word)
         is_empty = names.take("is_empty", "method %s (protocol len)" % m["name"])
@@ -1755,8 +1800,8 @@ def object_structs(e):
 
 def attribute_rs(e, a, typed, names):
     ret, call = typed
-    # (lane left-rust: a taken name takes the naming rule's step 2, Names.take `core`: DistributedIVFIndex's `devices`
-    # beside the struct's devices() is `devices_`; renamed_doc below gives its core name)
+    # (lane left-rust; audit left-rust: rule 3 of the names rule, Names.take `core`, against another core member of
+    # the class; DistributedIVFIndex's `devices` is `devices`, the runtime's helper being kernel_devices)
     ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"],
                        core=a["name"])
     served = a.get("as") or a.get("dtype")
@@ -1835,7 +1880,7 @@ def estimator_rs(e):
         struct_doc += ["///", "/// The X of %s may be a `Table` (numbers, texts and categorical columns, "
                        "MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call."
                        % ", ".join("`%s`" % t for t in table)]
-    setters = Names("%sBuilder" % name, BUILDER_RESERVED)
+    setters = Names("%sBuilder" % name, (), BUILDER_HELPERS)  # (a parameter named set / build: NameClash, rule 2)
     none_only = [p["name"] for p in e["params"] if value_type(p) is None]
     builder_doc = ["/// The builder of [`%s`]: one setter per parameter of the Python class `%s`." % (name, core)]
     if none_only:
@@ -1880,9 +1925,9 @@ def estimator_rs(e):
             continue
         ty, expr = typed
         try:
+            # (audit left-rust: a parameter named as the builder's own `set` / `build` fails generation, NameClash;
+            # was a silent `set_` / `build_`, which no manifest parameter took)
             stem = rust_ident(p["name"], "%s(%s)" % (name, p["name"]))
-            while stem in BUILDER_RESERVED:
-                stem += "_"  # the argument rule (function_rs; lane adapter-fix): `set_`, `build_`, as a keyword's
             ident = setters.take(stem, "parameter %s" % p["name"], p["name"])
         except TemplateError as why:
             # lane FIX-TEMPLATES: no setter of its own (the builder's `set(name, value)` still takes it by name)
@@ -2002,8 +2047,8 @@ def estimator_rs(e):
         out.append("static %s: MethodCell = MethodCell::new(%s, %s);" % (cell, c_lit(core), c_lit(m["name"])))
     if cells:
         out.append("")
-    names = Names(name, struct_reserved(e))
-    STRUCT_NAMES[core] = names.used  # (the named constructors' impl, estimators_text, avoids every one of them)
+    names = Names(name, LANGUAGE_WORDS, struct_helpers(e))
+    STRUCT_NAMES[core] = names  # (the named constructors' impl, estimators_text, avoids every one of them)
     out += ["impl %s {" % name]
     body = []
     if held_types:
@@ -2110,7 +2155,7 @@ def estimators_text(plans):
            "//! the Python class's parameters, with one method per method and one accessor per fitted attribute",
            "//! (read by name: the core knows where each is stored). Regenerate with",
            "//! `python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang rust`.",
-           "//!"]
+           "//!"] + HEADER_NAMING + ["//!"]
     out += plan.header_lines(left, "//!")
     out += ["#![forbid(unsafe_code)]",
             "// the naming rule keeps a Python class name as it is (PCA, TSNE)",
@@ -2139,6 +2184,7 @@ def estimators_text(plans):
     estimators = [e for e in estimators if not e["constructs"]]
     OFFERED_TYPES.clear()
     STRUCT_NAMES.clear()
+    SPLIT_NAMES.clear()
     # (lane adapt2: a type that borrows held arrays, plan "held", is not made from a bare state: Estimator there)
     OFFERED_TYPES.update((e["name"], rust_type(e["name"], e["name"])) for e in estimators
                          if not e["held"] and not e["constructs"])
@@ -2172,10 +2218,12 @@ def estimators_text(plans):
         by_class.setdefault(cls, []).append((e, method))
     for cls, items in by_class.items():
         out.append("impl %s {" % structs[cls])
-        # (lane left-rust: the class's own names, its model file's members only where its struct has them
-        # (struct_reserved), and every member its struct took: a name defined twice across the type's impls is a Rust
-        # error; a taken one takes the naming rule's step 2: Sequential.load beside the model file's load is `load_`)
-        names = Names("%s (constructors)" % structs[cls], STRUCT_NAMES.get(cls, STRUCT_RESERVED))
+        # (lane left-rust; audit left-rust: every member its struct took, a name defined twice across the type's impls
+        # being a Rust error; its runtime helpers stay helpers (rule 2: a constructor meeting one fails generation);
+        # one meeting another core member takes rule 3. Sequential.load is `load` beside the model file's load_bytes)
+        struct_names = STRUCT_NAMES[cls]
+        names = Names("%s (constructors)" % structs[cls], struct_names.used - struct_names.helpers,
+                      struct_names.helpers)
         for e, method in items:
             wanted = rust_ident(method, e["name"])
             try:
@@ -2218,10 +2266,14 @@ def registry_rs(emitted):
         fit_y = next((i for i in (fit or {}).get("inputs", []) if i["name"] == "y"), None)
         if fit_y is None or fit_y.get("optional"):
             continue
+        if any(i["name"] == "X" for i in fit.get("inputs", [])) and "X" not in (fit.get("positional") or []):
+            continue  # (audit left-rust: a keyword-only X's fit is fit(y, x), not the (x, y) this call makes)
         for m, kind, detail in e["rust_methods"]:
             if not rust_split_offered(m, kind, detail):
                 continue
-            one = rust_ident(m["public"], "method %s" % m["public"])
+            if (e["name"], m["name"]) not in SPLIT_NAMES:
+                continue  # (no companion written: the method LEFT inside its type)
+            one, split = SPLIT_NAMES[(e["name"], m["name"])]  # (audit left-rust: the names written, rule 3 included)
             # (lane left-rust: an optional X's forms take Option<View>)
             xa = "Some(x.into())" if x_optional(m) else "x"
             fn = "split_%d" % len(fns)
@@ -2230,13 +2282,13 @@ def registry_rs(emitted):
             fns += ["",
                     "    fn %s(params: &[(&str, Value)], x: MatrixView<'_, f64>, y: MatrixView<'_, f64>) "
                     "-> Result<(Vec<(usize, usize)>, bool)> {" % fn,
-                    "        let mut builder = super::%s::builder();" % OFFERED_TYPES.get(e["name"], e["name"]),
+                    "        let mut builder = super::%s::builder();" % rust_type(e["name"], e["name"]),
                     "        for (key, value) in params {",
                     "            builder = builder.set(key, value.clone());",
                     "        }",
                     "        let mut m = builder.build()?;",
                     "        m.fit(x, y)?;",
-                    "        let parts = m.%s_outputs(%s)?;" % (one, xa),
+                    "        let parts = m.%s(%s)?;" % (split, xa),
                     "        let refused = m.%s(%s).is_err();" % (one, xa),
                     "        Ok((parts.iter().map(|p| (p.rows(), p.cols())).collect(), refused))",
                     "    }"]
