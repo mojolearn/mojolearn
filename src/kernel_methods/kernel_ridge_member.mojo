@@ -469,7 +469,10 @@ def _resident(slot: _Slot, call: _Call) raises -> Int:
 
 def _predict(slot: _Slot, call: _Call) raises:
     if not slot[].fitted:
-        raise Error("NotFittedError: this KernelRidge member is not fitted yet")
+        # lane fix-convc: the old door's words and class (e8b04101e1^ bindings/member_kernel_ridge_boundary_door.mojo
+        # :537 "mojolearn KernelRidge: call fit before predict", a ValueError; archived test_parity_kernel_methods.py
+        # test_refusals); the refusal path only
+        raise Error("ValueError: mojolearn KernelRidge: call fit before predict")
     var rows_fold = call[].x.home == MEMBER_HOME_DEVICE
     if rows_fold:
         _rows_admit(slot, call)
