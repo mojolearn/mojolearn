@@ -188,6 +188,7 @@ from core.member_families import (
 from core.seam_capi_results import seam_conformal_held_result, seam_causal_blocks_result
 from core.seam_front_words import conformal_held_names, CAUSAL_BLOCKS_NAME
 from core.member_schema import schema_find
+from core.member_schema import _tree_dict  # lane core-audit3: a flat dict TREE decoded as the DICT value
 from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SchemaNested, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_INT, SCHEMA_VALUE_NUMBERS,
     SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE, SCHEMA_VALUE_ESTIMATOR, SCHEMA_VALUE_ESTIMATOR_LIST,
@@ -4040,6 +4041,18 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     return _Named.refused_whole(String(error))
                 if kept_tree:
                     values.append(tree^)
+                    continue
+            if (Int(tree.exact[0]) & 255) == TREE_DICT:
+                # lane core-audit3 (del-g3 FOR core; the dict-tree conversion for EVERY dict reader): a dict of flat
+                # number / bool values under all-text or all-number keys given as ONE TREE (Julia, R, MATLAB, Lean:
+                # their one generic packer) is decoded as the DICT value Python's packer sends for the same dict, so
+                # every reader (the schema reader, a method keyword or function value read by name, the class_weight
+                # reads of core/member_host_door.mojo) meets one form. A dict of text values, mixed keys or nested
+                # values stays a TREE (the schema reader converts or refuses it where a param takes a DICT:
+                # core/member_schema.mojo `_kind_phase`). One compare for every other TREE; the entries once
+                var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+                if (_tree_dict(tree, named[i], as_dict).byte_length() == 0 and len(as_dict.texts) == 0):
+                    values.append(as_dict^)
                     continue
             var tree_folds = List[Float64]()
             try:
