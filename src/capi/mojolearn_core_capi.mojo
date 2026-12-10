@@ -3526,10 +3526,17 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # untyped (core/member_untyped.mojo UNTYPED_MARK); the schema reader decides int or float by the param's
             # value type. One compare for every other value
             kind &= ~CAPI_VALUE_UNTYPED
+            # lane core10 (thin8-g2 FOR core, R and MATLAB): a POSITION given as a double scalar is UNTYPED | BASE1 |
+            # FLOAT: the base word is taken off first and the value shifted with the others after the loop (was:
+            # refused here beside UNTYPED in R, and read 0-based in MATLAB, which skipped the mark). One bit test
+            var untyped_base1 = (kind & CAPI_VALUE_BASE1) != 0
+            kind &= ~CAPI_VALUE_BASE1
             if kind != SCHEMA_VALUE_FLOAT:
                 return _Named.refused(what + ": " + named[i] + " is UNTYPED (MOJOLEARN_VALUE_UNTYPED) with kind "
                     + String(kind) + "; the flag marks a FLOAT value only")
             values.append(SchemaValue(SCHEMA_VALUE_FLOAT, number_words[i], UNTYPED_MARK, String("")))
+            if untyped_base1:
+                base1_at.append(i)
             continue
         # lane wiring-core (coordinator's rule: no adapter shifts an index): MOJOLEARN_VALUE_BASE1 or-ed into a kind
         # says the value's positions count from 1 (Julia, R): a TREE's explicit folds' rows (`tree_fold_words`), or an INT /
@@ -6351,6 +6358,11 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
         var handle = 0
         var base = _take_index_base(named)  # lane wiring-core: the reserved "__index_base__" value (0 none given)
         try:
+            if base != 0:
+                # lane core10 (thin8-g2 FOR core): the function's POSITION params (the schema's "positions" mark on a
+                # param, as a construction's) taken from the caller's base, as a construction given "__index_base__"
+                # takes them, so no language marks a value MOJOLEARN_VALUE_BASE1. Only a call given a base pays the scan
+                _positions_from_base(function_plan_at(function)[].params, named, base)
             var given = _c_views(n_arrays, array_keys, arrays, ranks, shapes, dtypes, "mojolearn_function_call array")
             var outs = _c_views(n_dst, 0, dsts, dst_ranks, dst_shapes, dst_dtypes, "mojolearn_function_call dst")
             # lane core8 (mojo-audit FOR capi-root2 2): a RESULT asked keeps which visible outputs exist ("@present"),
