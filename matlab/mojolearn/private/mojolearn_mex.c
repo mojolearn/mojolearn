@@ -1437,37 +1437,19 @@ static double *ml_row_major_doubles(const mxArray *v, const int64_t *shaped, con
     return r;
 }
 
-/* An integer array's elements ROW-MAJOR as exact int64 (the INTEGERS encoding); a double one must hold whole
- * numbers. *cols and `shaped` as above. */
+/* A logical or int64 array's elements ROW-MAJOR as exact int64 (the INTEGERS encoding of a mask's 0 / 1, and a
+ * datetime's int64 nanoseconds). *cols and `shaped` as above. Lane final-adapt (last-g2 doubt): every other numeric
+ * class is DESCRIBED (`ml_value_described`: a uint64 list goes as MOJOLEARN_DTYPE_U64, its words as given, never
+ * narrowed or reinterpreted here; the core decides a value beyond int64), so this reader's other classes were dead and
+ * are deleted with their refusals (the uint64-beyond-int64 one, the whole-number ones of double / single). */
 static int64_t *ml_row_major_int64(const mxArray *v, const int64_t *shaped, const char *key, int64_t *cols) {
     size_t n = mxGetNumberOfElements(v);
     int64_t *w = (int64_t *)mxMalloc(sizeof(int64_t) * (n ? n : 1));
     const void *p = mxGetData(v);
     const mxClassID cls = mxGetClassID(v);  /* read once (lane adapters-cost: was a call per element) */
+    if (cls != mxINT64_CLASS && cls != mxLOGICAL_CLASS) ml_fail("%s is not a logical or int64 array", key);
     for (size_t i = 0; i < n; i++) {  /* one widening of the parameter's list */
-        switch (cls) {
-            case mxINT64_CLASS: w[i] = ((const int64_t *)p)[i]; break;
-            case mxUINT64_CLASS:
-                if (((const uint64_t *)p)[i] > (uint64_t)INT64_MAX) ml_fail("%s holds a value beyond int64", key);
-                w[i] = (int64_t)((const uint64_t *)p)[i];
-                break;
-            case mxINT32_CLASS: w[i] = ((const int32_t *)p)[i]; break;
-            case mxUINT32_CLASS: w[i] = ((const uint32_t *)p)[i]; break;
-            case mxINT16_CLASS: w[i] = ((const int16_t *)p)[i]; break;
-            case mxUINT16_CLASS: w[i] = ((const uint16_t *)p)[i]; break;
-            case mxINT8_CLASS: w[i] = ((const int8_t *)p)[i]; break;
-            case mxUINT8_CLASS: w[i] = ((const uint8_t *)p)[i]; break;
-            case mxLOGICAL_CLASS: w[i] = ((const mxLogical *)p)[i] ? 1 : 0; break;
-            case mxDOUBLE_CLASS:
-                if (!ml_whole(((const double *)p)[i], &w[i])) ml_fail("%s holds a value that is not a whole number", key);
-                break;
-            case mxSINGLE_CLASS:
-                if (!ml_whole((double)((const float *)p)[i], &w[i])) {
-                    ml_fail("%s holds a value that is not a whole number", key);
-                }
-                break;
-            default: ml_fail("%s is not numeric", key);
-        }
+        w[i] = cls == mxINT64_CLASS ? ((const int64_t *)p)[i] : (((const mxLogical *)p)[i] ? 1 : 0);
     }
     int64_t m = ml_value_rows(v, shaped, key, cols);
     if (*cols == 0 || m <= 1 || *cols == 1) return w;  /* a vector, one row or one column: the same order */
