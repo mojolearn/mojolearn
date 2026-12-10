@@ -1270,7 +1270,10 @@ def _cells_piece(cells, n, feature, keep):
                 else:
                     reals[r] = float(whole)
                     tag = _CELL_WIDE
-            elif t.__name__ == "NAType" and t.__module__.startswith("pandas"):
+            elif _library_of(t) == "pandas" and _TYPE_QUALNAME(t) == "NAType":
+                # (audit owed-py: pandas' own NAType by exact type identity, read through type's slots; was its
+                # declared names read through the class, which a caller's metaclass answers. One cached lookup per
+                # cell of a type numpy does not know, as before)
                 tag = _CELL_NA
         if text is not None:
             chunks.append(text)
@@ -3490,7 +3493,7 @@ def _torch_answer(value, tensors, torch=None):
         torch = _torch_admitted()
 
     def one(a):
-        if a is None or type(a).__module__ == "torch":
+        if a is None or _library_of(type(a)) == "torch":  # (audit owed-py: exact type, not the declared module)
             return a
         if _np is not None:
             return torch.from_numpy(_np.ascontiguousarray(a))
