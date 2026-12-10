@@ -570,6 +570,18 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     var kind = slot[].kind
     if operation == MEMBER_OP_OUTPUTS:
+        if not slot[].fitted and kind == BIOMED_KIND_COMBAT and call[].x.cols > 0 and len(slot[].params) >= (
+                BIOMED_PARAM_COUNT):
+            # lane fix-csmoke (round 1: csmoke_a.biomed_combat_walk, cases2_biomed_combat_row_alone: fit_transform
+            # refused "a ComBat member has no operation 8"): THE FIT OUTPUT's width before the fit, from the NEW words
+            # and the coming table's columns: every column but the batch column and the covariate columns
+            # (combat/combat.mojo `_layout`: the features, in table order), float32. A layout the fit refuses (no
+            # feature column, a column given two roles) keeps its words at the fit
+            var width = call[].x.cols - 1 - Int(slot[].params[7]) - Int(slot[].params[8])
+            if width > 0:
+                call[].out_cols = width
+                call[].out_dtype = MEMBER_F32
+                return 0
         if not slot[].fitted:
             member_unsupported(_name(kind), operation)
         call[].out_cols = 1 if kind == BIOMED_KIND_COX_TV else Int(slot[].blocks[0][0])
