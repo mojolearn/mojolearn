@@ -1392,6 +1392,26 @@
      "estimator": "KernelDensity", "construct": [{"param": "bandwidth", "kind": "float", "value": 0.75}, {"param": "numeric_mode", "kind": "str", "value": "identical"}, {"param": "metric_params", "kind": "dict", "value": {"p": 3.0}}],
      "calls": [
        {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 2], "data": [1, 2, 3, 4, 5, 6]}], "refusal": {"contains": ["NotImplementedError", "Minkowski p=3"]}}
+     ]},
+    {"name": "py277_rfe_keyword_and_predict_proba_refusals", "fixture": "test_parity_prepselect.py:19-24, 73-83 (archive): RFE(LinearDiscriminantAnalysis()).fit(X, y, sample_weight=ones) TypeError \"unexpected keyword argument 'sample_weight'\"; RFE(Ridge(), n_features_to_select=2) fitted on X, X[:, 0] has no predict_proba (AttributeError 'predict_proba'). The old 150 x 6 rows were a numpy draw: lcg rows, labels in {0, 1, 2} (checks-a missing-python 277)",
+     "calls": [
+       {"make": {"estimator": "LinearDiscriminantAnalysis"}, "as": "$lda"},
+       {"make": {"estimator": "RFE", "construct": [{"param": "estimator", "ref": "$lda"}]}, "as": "$r1"},
+       {"method": "fit", "on": "$r1", "arrays": [{"key": "X", "dtype": "F32", "shape": [150, 6], "fill": {"rule": "lcg", "seed": 13, "lo": -2, "hi": 2}}, {"key": "y", "dtype": "I64", "shape": [150], "fill": {"rule": "lcg", "seed": 17, "lo": 0, "hi": 2}}, {"key": "sample_weight", "dtype": "F32", "shape": [150], "fill": {"rule": "tile", "values": [1]}}],
+        "refusal": {"contains": ["TypeError", "unexpected keyword argument 'sample_weight'"]}},
+       {"make": {"estimator": "Ridge"}, "as": "$ridge"},
+       {"make": {"estimator": "RFE", "construct": [{"param": "estimator", "ref": "$ridge"}, {"param": "n_features_to_select", "kind": "int", "value": 2}]}, "as": "$r2"},
+       {"method": "fit", "on": "$r2", "arrays": [{"key": "X", "dtype": "F32", "shape": [150, 6], "fill": {"rule": "lcg", "seed": 13, "lo": -2, "hi": 2}}, {"key": "y", "dtype": "F32", "shape": [150], "fill": {"rule": "lcg", "seed": 19, "lo": -2, "hi": 2}}]},
+       {"method": "predict_proba", "on": "$r2", "arrays": [{"key": "X", "dtype": "F32", "shape": [150, 6], "fill": {"rule": "lcg", "seed": 13, "lo": -2, "hi": 2}}], "refusal": {"contains": "predict_proba"}}
+     ]},
+    {"name": "py279_rfe_passes_a_forests_fit_keywords", "fixture": "test_parity_prepselect.py:125-129 (archive) test_rfe_passes_a_forests_fit_keywords: RFE(RandomForestClassifier(n_estimators=3, max_depth=3), n_features_to_select=2).fit(X 48 x 4, y, sample_weight=ones, feature_importances=True): estimator_.feature_importances_ is (2,). The old rows were a numpy draw: lcg rows, labels in {0, 1, 2} (checks-a missing-python 279)",
+     "calls": [
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "max_depth", "kind": "int", "value": 3}]}, "as": "$rf"},
+       {"make": {"estimator": "RFE", "construct": [{"param": "estimator", "ref": "$rf"}, {"param": "n_features_to_select", "kind": "int", "value": 2}]}, "as": "$sel"},
+       {"method": "fit", "on": "$sel", "values": [{"key": "feature_importances", "kind": "bool", "integer": 1}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [48, 4], "fill": {"rule": "lcg", "seed": 13, "lo": -2, "hi": 2}}, {"key": "y", "dtype": "I64", "shape": [48], "fill": {"rule": "lcg", "seed": 17, "lo": 0, "hi": 2}}, {"key": "sample_weight", "dtype": "F32", "shape": [48], "fill": {"rule": "tile", "values": [1]}}]},
+       {"result": "estimator_", "on": "$sel", "states": [{"of": "estimator_", "as": "$est"}]},
+       {"attribute": "feature_importances_", "on": "$est", "expect": [{"shape": [2]}]}
      ]}
   ]
 }
