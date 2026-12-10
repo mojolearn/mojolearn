@@ -927,7 +927,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 412184536852664278
+comptime MOJO_API_SCHEMA_HASH = 813563313753702391
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -17358,7 +17358,7 @@ struct SmallByteLanguageModelTrainer(Movable):
         return self.member.attribute_f32(String("parameters_"))
 
     def data_schedule(self) raises -> String:
-        """A copy of the data_schedule descriptor, as its canonical JSON text (UTF-8 text)."""
+        """A copy of the data_schedule descriptor (a dict), as checkpoints keep it (its JSON text)."""
         return self.member.attribute_text(String("data_schedule"))
 
     def clone(self) raises -> Self:
@@ -17542,7 +17542,7 @@ struct LanguageModelTrainer(Movable):
         return self.member.attribute_f32(String("parameters_"))
 
     def data_schedule(self) raises -> String:
-        """A copy of the data_schedule descriptor, as its canonical JSON text (UTF-8 text)."""
+        """A copy of the data_schedule descriptor (a dict), as checkpoints keep it (its JSON text)."""
         return self.member.attribute_text(String("data_schedule"))
 
     def clone(self) raises -> Self:
@@ -18066,11 +18066,14 @@ struct ParallelCausalLM(Movable):
 
     var member: Member
 
-    def __init__(out self, *, layer_devices: List[Float64]) raises:
+    def __init__(out self, *, layer_devices: List[Float64], weight_format: String = "float32", max_positions: Optional[Int] = None, numeric_profile: Optional[String] = None) raises:
         """Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim) (the Python class's parameters, names, order and defaults)."""
         var keys = List[String]()
         var values = List[SchemaValue]()
         put(keys, values, "layer_devices", named_numbers(layer_devices))
+        put(keys, values, "weight_format", named_text(weight_format))
+        put(keys, values, "max_positions", named_opt_int(max_positions))
+        put(keys, values, "numeric_profile", named_opt_text(numeric_profile))
         self.member = Member(String("ParallelCausalLM"), keys^, values^)
 
     def __init__(out self, *, var wrapped: Member):
@@ -31083,6 +31086,19 @@ struct Adafactor(Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
+    def set_state(mut self, array_keys_: List[String], *, which: Optional[Int] = None) raises -> NamedOutputs:
+        """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        if which:
+            keys.append(String("which"))
+            values.append(named_int(which.value()))
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit_named(MEMBER_OP_PREDICT, 15, keys, values, arrays_, array_keys_, flags_, words_)
 
     def state_dict(mut self) raises -> NamedOutputs:
         """`state_dict` (the Python method state_dict): a typed core admission. Outputs: none."""

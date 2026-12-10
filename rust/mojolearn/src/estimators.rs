@@ -207,7 +207,7 @@ use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 412184536852664278;
+pub const SCHEMA_HASH: i64 = 813563313753702391;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -2119,8 +2119,8 @@ static M_BATCHFEED__CALL: MethodCell = MethodCell::new(c"BatchFeed", c"call");
 
 impl BatchFeed {
     crate::runtime::members! {
-        #[doc = " `__call__` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`)."] ro call() -> Outputs = call_result(M_BATCHFEED__CALL.get()?, View::none(), None, None);
-        #[doc = " [`Self::call`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `step` (int, default `None`): The absolute training step.\n - `shard` (int, default `None`): The logical shard."] ro call_with['a](options: &Options<'a>) -> Outputs = call_result(M_BATCHFEED__CALL.get()?, View::none(), None, Some(options));
+        #[doc = " `__call__` of the Python class: no input -> its named outputs ([`Outputs`]: `batch`). `step`, `shard` by name in [`Options`]."] ro call() -> Outputs = call_result(M_BATCHFEED__CALL.get()?, View::none(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `step` by name, `shard` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `step` (int, default `None`): The absolute training step.\n - `shard` (int, default `None`): The logical shard."] ro call_with['a](options: &Options<'a>) -> Outputs = call_result(M_BATCHFEED__CALL.get()?, View::none(), None, Some(options));
     }
 
     crate::runtime::estimator_members!("BatchFeed", ["cpu", "gpu"], ["identical", "fast"]);
@@ -2147,8 +2147,8 @@ static M_LEARNINGRATETABLE__CALL: MethodCell = MethodCell::new(c"LearningRateTab
 
 impl LearningRateTable {
     crate::runtime::members! {
-        #[doc = " `__call__` of the Python class: no input -> its named outputs ([`Outputs`]: `rate`)."] ro call() -> Outputs = call_result(M_LEARNINGRATETABLE__CALL.get()?, View::none(), None, None);
-        #[doc = " [`Self::call`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `step` (int, default `None`): The absolute training step."] ro call_with['a](options: &Options<'a>) -> Outputs = call_result(M_LEARNINGRATETABLE__CALL.get()?, View::none(), None, Some(options));
+        #[doc = " `__call__` of the Python class: no input -> its named outputs ([`Outputs`]: `rate`). `step` by name in [`Options`]."] ro call() -> Outputs = call_result(M_LEARNINGRATETABLE__CALL.get()?, View::none(), None, None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords, `step` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `step` (int, default `None`): The absolute training step."] ro call_with['a](options: &Options<'a>) -> Outputs = call_result(M_LEARNINGRATETABLE__CALL.get()?, View::none(), None, Some(options));
     }
 
     crate::runtime::estimator_members!("LearningRateTable", ["cpu", "gpu"], ["identical", "fast"]);
@@ -6762,11 +6762,11 @@ impl HDBSCAN {
         #[doc = " `fit_predict` of the Python class: `X`, `y` (optional) -> `I32[n]` (cluster numbers from 0)."] rw fit_predict['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> Matrix<i32> = fit_rows(M_HDBSCAN__FIT_PREDICT.get()?, x.into(), y, None);
         #[doc = " `approximate_predict` of the Python class: `X` -> `I32[n]`."] ro approximate_predict['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_HDBSCAN__APPROXIMATE_PREDICT.get()?, x.into(), None, None);
         #[doc = " [`Self::approximate_predict`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `device` (str|None, default `None`): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."] ro approximate_predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_HDBSCAN__APPROXIMATE_PREDICT.get()?, x.into(), None, Some(options));
-        #[doc = " `membership_vector` of the Python class: `X` -> `F32[n,c]`."] ro membership_vector['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), None);
-        #[doc = " [`Self::membership_vector`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `4096`): Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive.\n - `device` (str|None, default `None`): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."] ro membership_vector_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), Some(options));
+        #[doc = " `membership_vector` of the Python class: `X` -> `F32[n,c]`. `batch_size` by name in [`Options`]."] ro membership_vector['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), None);
+        #[doc = " [`Self::membership_vector`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `4096`): Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive.\n - `device` (str|None, default `None`): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."] ro membership_vector_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), Some(options));
         #[doc = " [`Self::membership_vector`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro membership_vector_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_HDBSCAN__MEMBERSHIP_VECTOR.get()?, x.into(), dst, None);
-        #[doc = " `all_points_membership_vectors` of the Python class: no input -> `F32[s,c]`."] ro all_points_membership_vectors() -> Outputs = call_result(M_HDBSCAN__ALL_POINTS_MEMBERSHIP_VECTORS.get()?, View::none(), None, None);
-        #[doc = " [`Self::all_points_membership_vectors`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `4096`): Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive.\n - `device` (str|None, default `None`): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."] ro all_points_membership_vectors_with['a](options: &Options<'a>) -> Outputs = call_result(M_HDBSCAN__ALL_POINTS_MEMBERSHIP_VECTORS.get()?, View::none(), None, Some(options));
+        #[doc = " `all_points_membership_vectors` of the Python class: no input -> `F32[s,c]`. `batch_size` by name in [`Options`]."] ro all_points_membership_vectors() -> Outputs = call_result(M_HDBSCAN__ALL_POINTS_MEMBERSHIP_VECTORS.get()?, View::none(), None, None);
+        #[doc = " [`Self::all_points_membership_vectors`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `4096`): Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive.\n - `device` (str|None, default `None`): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side."] ro all_points_membership_vectors_with['a](options: &Options<'a>) -> Outputs = call_result(M_HDBSCAN__ALL_POINTS_MEMBERSHIP_VECTORS.get()?, View::none(), None, Some(options));
         #[doc = " Cluster of each training point, or -1 for noise (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
         #[doc = " Distance from each point to its min_samples-th nearest neighbor (`[n]`, F32)."] ro core_distances_() -> Matrix<f32> = attribute_matrix(c"core_distances_");
         #[doc = " Strength of each point's membership in its cluster, 0 for noise (`[n]`, F32)."] ro probabilities_() -> Matrix<f32> = attribute_matrix(c"probabilities_");
@@ -7636,7 +7636,14 @@ impl SmallByteLanguageModelTrainer {
     crate::runtime::members! {
         #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
-        #[doc = " A copy of the data_schedule descriptor, as its canonical JSON text (`scalar`, text)."] ro data_schedule() -> Vec<String> = attribute_text(c"data_schedule");
+    }
+
+    /// A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).
+    ///
+    /// A (the core's bytes, decoded once). JSON document's text
+    pub fn data_schedule(&self) -> Result<String> {
+        let bytes = self.inner.attribute_bytes(c"data_schedule")?;
+        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
     }
 
     crate::runtime::estimator_members!("SmallByteLanguageModelTrainer", ["cpu", "gpu"], ["identical", "fast"]);
@@ -7756,7 +7763,14 @@ impl LanguageModelTrainer {
     crate::runtime::members! {
         #[doc = " Number of completed training steps (`scalar`, I64)."] ro step_() -> i64 = attribute_i64(c"step_");
         #[doc = " A copy of the current flat float32 parameters (an open session downloads them) (`[p]`, F32)."] ro parameters_() -> Matrix<f32> = attribute_matrix(c"parameters_");
-        #[doc = " A copy of the data_schedule descriptor, as its canonical JSON text (`scalar`, text)."] ro data_schedule() -> Vec<String> = attribute_text(c"data_schedule");
+    }
+
+    /// A copy of the data_schedule descriptor (a dict), as checkpoints keep it (`scalar`, text).
+    ///
+    /// A (the core's bytes, decoded once). JSON document's text
+    pub fn data_schedule(&self) -> Result<String> {
+        let bytes = self.inner.attribute_bytes(c"data_schedule")?;
+        String::from_utf8(bytes).map_err(|_| Error::adapter("UnicodeDecodeError", "mojolearn core answered text that is not UTF-8"))
     }
 
     crate::runtime::estimator_members!("LanguageModelTrainer", ["cpu", "gpu"], ["identical", "fast"]);
@@ -8061,6 +8075,9 @@ impl ParallelCausalLMBuilder {
     crate::runtime::setters! {
         #[doc = " What the model assembles from. Python default: `None`; required."] plan(impl Into<Value>) c"plan" => |value| value.into();
         #[doc = " One device index per checkpoint layer. Python default: `None`; required."] layer_devices(&[f64]) c"layer_devices" => |value| Value::Numbers(value.to_vec());
+        #[doc = " 'float32', 'bfloat16' or 'int8'. Python default: `'float32'`."] weight_format(&str) c"weight_format" => |value| Value::Text(value.to_owned());
+        #[doc = " As CausalLM's. Python default: `None`."] max_positions(Option<i64>) c"max_positions" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
+        #[doc = " As CausalLM's (a preset name or a per-part dict). Python default: `None`."] numeric_profile(impl Into<Value>) c"numeric_profile" => |value| value.into();
     }
 
     /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
@@ -14656,6 +14673,7 @@ static M_ADAFACTOR__STEP: MethodCell = MethodCell::new(c"Adafactor", c"step");
 static M_ADAFACTOR__SET_LR: MethodCell = MethodCell::new(c"Adafactor", c"set_lr");
 static M_ADAFACTOR__SET_LR_SCHEDULE: MethodCell = MethodCell::new(c"Adafactor", c"set_lr_schedule");
 static M_ADAFACTOR__SET_T: MethodCell = MethodCell::new(c"Adafactor", c"set_t");
+static M_ADAFACTOR__SET_STATE: MethodCell = MethodCell::new(c"Adafactor", c"set_state");
 static M_ADAFACTOR__STATE_DICT: MethodCell = MethodCell::new(c"Adafactor", c"state_dict");
 static M_ADAFACTOR__STATE_ITEMS: MethodCell = MethodCell::new(c"Adafactor", c"state_items");
 static M_ADAFACTOR__STEP_ALL_REDUCE: MethodCell = MethodCell::new(c"Adafactor", c"step_all_reduce");
@@ -14714,6 +14732,15 @@ impl<'p> Adafactor<'p> {
     pub fn set_t(&self, options: &Options<'_>) -> Result<()> {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_ADAFACTOR__SET_T.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// `set_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn set_state(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_ADAFACTOR__SET_STATE.get()?, &arrays_, None, &["none"], Some(options))?;
         Ok(())
     }
 
@@ -27049,6 +27076,7 @@ impl KernelPCA {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_KERNELPCA__FIT.get()?, x.into(), None, None);
         #[doc = " `fit_transform` of the Python class: `X` -> `F32[n,c]`."] rw fit_transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = fit_rows(M_KERNELPCA__FIT_TRANSFORM.get()?, x.into(), None, None);
+        #[doc = " [`Self::fit_transform`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `params` (dict|None, default `None`): Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters)."] rw fit_transform_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = fit_rows(M_KERNELPCA__FIT_TRANSFORM.get()?, x.into(), None, Some(options));
         #[doc = " `transform` of the Python class: `X` -> `F32[n,c]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_KERNELPCA__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_KERNELPCA__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);

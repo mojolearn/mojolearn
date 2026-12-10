@@ -213,7 +213,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 412184536852664278LL;
+inline constexpr std::int64_t schema_hash = 813563313753702391LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -1607,7 +1607,7 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit BatchFeed(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    Outputs operator()(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< __call__(): answers, every output by name, in the outputs' order (Outputs: batch I32). Keywords (by name): step (int, required): The absolute training step.; shard (int, required): The logical shard..
+    Outputs operator()(const Value &step = Value(), const Value &shard = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"step", &step}, {"shard", &shard}}); }  ///< __call__(step, shard, step, shard): answers, every output by name, in the outputs' order (Outputs: batch I32). Keywords (by name): step (int, required): The absolute training step.; shard (int, required): The logical shard..
 };
 
 /// Own positive float32 learning rates indexed by absolute training step.
@@ -1626,7 +1626,7 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit LearningRateTable(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    Outputs operator()(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< __call__(): answers, every output by name, in the outputs' order (Outputs: rate F64). Keywords (by name): step (int, required): The absolute training step..
+    Outputs operator()(const Value &step = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 0, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords, {{"step", &step}}); }  ///< __call__(step, step): answers, every output by name, in the outputs' order (Outputs: rate F64). Keywords (by name): step (int, required): The absolute training step..
 };
 
 /// Accepts `workers` connections, then drives `steps` lockstep steps; run() returns one row per step: the step number, every shard's loss, the agreed state hash and each worker's hash. Refuses, naming what differs, on a bad split, a different starting state or a disagreement after any step.
@@ -4943,9 +4943,8 @@ public:
     HDBSCAN &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
     template <class T = std::int32_t> Matrix<T> fit_predict(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_PREDICT, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_CLUSTER_LABELS, 2}, X, y, Input(), keywords); }  ///< fit_predict(X, y): fits the model in place and returns the training rows' predict (I32 [n], sized by the core before the fit; T: the element type wanted).
     Outputs approximate_predict(const Input &X, const Keywords &keywords = Keywords()) { return call_pair(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 1}, X, Input(), keywords, "labels", MOJOLEARN_DTYPE_I32, "probabilities", MOJOLEARN_DTYPE_F32, true); }  ///< approximate_predict(X): two outputs by name (Outputs): labels (I32 [n]), sized by the core for the call, and probabilities (F32 [n]), written straight into the arrays returned. Keywords (by name): device (str or None, default None): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side..
-    template <class T = float> Matrix<T> membership_vector(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 105, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< membership_vector(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view. Keywords (by name): batch_size (int, default 4096): Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive.; device (str or None, default None): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side..
-    void membership_vector(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 105, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
-    Outputs all_points_membership_vectors(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, 106, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords); }  ///< all_points_membership_vectors(): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): batch_size (int, default 4096): Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive.; device (str or None, default None): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side..
+    template <class T = float> Matrix<T> membership_vector(const Input &X, const Value &batch_size = Value(), const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 105, MOJOLEARN_ROLE_VALUES, 2}, X, keywords, Input(), {{"batch_size", &batch_size}}); }  ///< membership_vector(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view. Keywords (by name): batch_size (int, default 4096): Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive.; device (str or None, default None): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side..
+    Outputs all_points_membership_vectors(const Value &batch_size = Value(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_ROWS, 106, MOJOLEARN_ROLE_VALUES, 2}, Input(), Input(), Input(), keywords, {{"batch_size", &batch_size}}); }  ///< all_points_membership_vectors(batch_size, batch_size): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields). Keywords (by name): batch_size (int, default 4096): Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive.; device (str or None, default None): Where the computation runs: None where the clusterer runs; 'gpu' or 'cpu' must name that same side..
     template <class T = std::int32_t> Matrix<T> labels_() { return attribute<T>("labels_"); }  ///< labels_: Cluster of each training point, or -1 for noise.
     template <class T = float> Matrix<T> core_distances_() { return attribute<T>("core_distances_"); }  ///< core_distances_: Distance from each point to its min_samples-th nearest neighbor.
     template <class T = float> Matrix<T> probabilities_() { return attribute<T>("probabilities_"); }  ///< probabilities_: Strength of each point's membership in its cluster, 0 for noise.
@@ -5579,7 +5578,7 @@ public:
     Outputs export_checkpoint_binary(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "export_checkpoint_binary"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< export_checkpoint_binary: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: sha256 (data).
     std::int64_t step_() { return integer_attribute("step_"); }  ///< step_: Number of completed training steps.
     template <class T = float> Matrix<T> parameters_() { return attribute<T>("parameters_"); }  ///< parameters_: A copy of the current flat float32 parameters (an open session downloads them).
-    std::string data_schedule() { return text_attribute("data_schedule"); }  ///< data_schedule: A copy of the data_schedule descriptor, as its canonical JSON text.
+    std::string data_schedule() { const Matrix<std::uint8_t> b = bytes_attribute("data_schedule"); return std::string(reinterpret_cast<const char *>(b.data()), b.size()); }  ///< data_schedule: A copy of the data_schedule descriptor (a dict), as checkpoints keep it. A JSON document's text (the core's bytes).
 };
 
 /// FP32 decoder language model trainer (the same class as SmallByteLanguageModelTrainer).
@@ -5655,7 +5654,7 @@ public:
     Outputs export_checkpoint_binary(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "export_checkpoint_binary"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< export_checkpoint_binary: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: sha256 (data).
     std::int64_t step_() { return integer_attribute("step_"); }  ///< step_: Number of completed training steps.
     template <class T = float> Matrix<T> parameters_() { return attribute<T>("parameters_"); }  ///< parameters_: A copy of the current flat float32 parameters (an open session downloads them).
-    std::string data_schedule() { return text_attribute("data_schedule"); }  ///< data_schedule: A copy of the data_schedule descriptor, as its canonical JSON text.
+    std::string data_schedule() { const Matrix<std::uint8_t> b = bytes_attribute("data_schedule"); return std::string(reinterpret_cast<const char *>(b.data()), b.size()); }  ///< data_schedule: A copy of the data_schedule descriptor (a dict), as checkpoints keep it. A JSON document's text (the core's bytes).
 };
 
 /// Run a trained decoder language model on the CPU, with no GPU.
@@ -5833,7 +5832,10 @@ public:
     struct Params {
         std::optional<Value> plan;  ///< estimator, required: What the model assembles from.
         std::optional<Value> layer_devices;  ///< list of numbers, required: One device index per checkpoint layer.
-        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"plan", &Params::plan}, {"layer_devices", &Params::layer_devices}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
+        std::optional<Value> weight_format;  ///< str, default 'float32': 'float32', 'bfloat16' or 'int8'.
+        std::optional<Value> max_positions;  ///< int or None, default None: As CausalLM's.
+        std::optional<Value> numeric_profile;  ///< str or dict or None, default None: As CausalLM's (a preset name or a per-part dict).
+        detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"plan", &Params::plan}, {"layer_devices", &Params::layer_devices}, {"weight_format", &Params::weight_format}, {"max_positions", &Params::max_positions}, {"numeric_profile", &Params::numeric_profile}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     static constexpr const char *python_class = "ParallelCausalLM"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
     std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class (Python has no save): save() gives the block form only.
@@ -10370,6 +10372,13 @@ public:
     /// set_t: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
     Adafactor &set_t(const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_t");
+        std::vector<Input> arrays_;
+        call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
+        return *this;
+    }
+    /// set_state: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: none (none).
+    Adafactor &set_state(const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "set_state");
         std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
@@ -17958,7 +17967,7 @@ public:
     SavedModel save() { return Model::save(); }
     explicit KernelPCA(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     KernelPCA &fit(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, Input(), Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
-    template <class T = float> Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords); }  ///< fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted).
+    template <class T = float> Matrix<T> fit_transform(const Input &X, const Input & /* y: ignored, as Python ignores it */ = Input(), const Keywords &keywords = Keywords()) { return fit_output<T>(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, Input(), Input(), keywords); }  ///< fit_transform(X, y): fits the model in place and returns the training rows' transform (F32 [n,c], sized by the core before the fit; T: the element type wanted). Keywords (by name): params (dict or None, default None): Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters)..
     template <class T = float> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void transform(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     std::vector<std::string> get_feature_names_out(const Value &input_features = Value(), const Keywords &keywords = Keywords()) { return call_names(input_features, keywords); }  ///< get_feature_names_out(input_features): the output feature names (the core answers them; input_features: Value::texts, a text, or None).

@@ -2620,7 +2620,7 @@ end Lion
 
 /-- Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d.
 
-Make it with `Adafactor.new`. Methods: `step`, `setLr`, `setLrSchedule`, `setT`, `stateDict`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
+Make it with `Adafactor.new`. Methods: `step`, `setLr`, `setLrSchedule`, `setT`, `setState`, `stateDict`, `stepAllReduce`, `join`, `leave`. Fitted attributes: `t`, `lr`, `stepState_`, `resident_`, `state`, `lrSchedule`. -/
 mojolearn_model Adafactor
 
 namespace Adafactor
@@ -2671,23 +2671,27 @@ def setLrSchedule (m : Adafactor) (value : Arg := .unset) (kwargs : Kwargs := #[
 def setT (m : Adafactor) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   Runtime.callRich m.model 976 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
+/-- Python's `Adafactor.set_state`: the core runs it and returns its output. -/
+def setState (m : Adafactor) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
+  Runtime.callRich m.model 977 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+
 /-- Python's `Adafactor.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : Adafactor) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 977 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state_dict", 0)]
+  Runtime.callRich m.model 978 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state_dict", 0)]
 
 /-- Python's `Adafactor.step_all_reduce`: the core runs it and returns its output. -/
 def stepAllReduce (m : Adafactor) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 978 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 979 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Python's `Adafactor.join`: the core runs it and returns its output. -/
 def join (m : Adafactor) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 979 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 980 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- Python's `Adafactor.leave`: the core runs it and returns its output. -/
 def leave (m : Adafactor) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 980 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 981 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : Adafactor) : IO Value := Runtime.attr m.model "t" 0
@@ -2756,49 +2760,49 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO LAMB := do
 /-- Python's `LAMB.step`: the core runs it and returns its output. -/
 def step (m : LAMB) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 981 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 982 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Python's `LAMB.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : LAMB) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 982 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 983 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Python's `LAMB.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : LAMB) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 983 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 984 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `LAMB.set_lr`: the core runs it and returns its output. -/
 def setLr (m : LAMB) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 984 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 985 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `LAMB.set_lr_schedule`: the core runs it and returns its output. -/
 def setLrSchedule (m : LAMB) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 985 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 986 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `LAMB.set_t`: the core runs it and returns its output. -/
 def setT (m : LAMB) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 986 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 987 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `LAMB.set_flags`: the core runs it and returns its output. -/
 def setFlags (m : LAMB) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 987 "set_flags" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 988 "set_flags" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `LAMB.set_state`: the core runs it and returns its output. -/
 def setState (m : LAMB) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 988 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 989 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `LAMB.step_all_reduce`: the core runs it and returns its output. -/
 def stepAllReduce (m : LAMB) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 989 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 990 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Python's `LAMB.join`: the core runs it and returns its output. -/
 def join (m : LAMB) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 990 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 991 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- Python's `LAMB.leave`: the core runs it and returns its output. -/
 def leave (m : LAMB) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 991 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 992 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : LAMB) : IO Value := Runtime.attr m.model "t" 0
@@ -2860,45 +2864,45 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO Adamax := do
 /-- Python's `Adamax.step`: the core runs it and returns its output. -/
 def step (m : Adamax) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 992 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 993 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Python's `Adamax.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : Adamax) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 993 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 994 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Python's `Adamax.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : Adamax) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 994 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 995 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `Adamax.set_lr`: the core runs it and returns its output. -/
 def setLr (m : Adamax) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 995 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 996 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `Adamax.set_lr_schedule`: the core runs it and returns its output. -/
 def setLrSchedule (m : Adamax) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 996 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 997 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `Adamax.set_t`: the core runs it and returns its output. -/
 def setT (m : Adamax) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 997 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 998 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `Adamax.set_state`: the core runs it and returns its output. -/
 def setState (m : Adamax) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 998 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 999 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `Adamax.step_all_reduce`: the core runs it and returns its output. -/
 def stepAllReduce (m : Adamax) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 999 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 1000 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Python's `Adamax.join`: the core runs it and returns its output. -/
 def join (m : Adamax) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1000 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 1001 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- Python's `Adamax.leave`: the core runs it and returns its output. -/
 def leave (m : Adamax) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1001 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 1002 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : Adamax) : IO Value := Runtime.attr m.model "t" 0
@@ -2961,45 +2965,45 @@ def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO NAdam := do
 /-- Python's `NAdam.step`: the core runs it and returns its output. -/
 def step (m : NAdam) (grads : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1002 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
+  Runtime.callRich m.model 1003 "step" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "params" held_ ++ Runtime.blockMany "grads" grads) #[("self", 6)]
 
 /-- Python's `NAdam.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : NAdam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1003 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 1004 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Python's `NAdam.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : NAdam) (sd : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1004 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
+  Runtime.callRich m.model 1005 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("sd", sd)] kwargs) (#[]) #[("self", 6)]
 
 /-- Python's `NAdam.set_lr`: the core runs it and returns its output. -/
 def setLr (m : NAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1005 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1006 "set_lr" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `NAdam.set_lr_schedule`: the core runs it and returns its output. -/
 def setLrSchedule (m : NAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1006 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1007 "set_lr_schedule" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `NAdam.set_t`: the core runs it and returns its output. -/
 def setT (m : NAdam) (value : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1007 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1008 "set_t" Option.none Option.none Option.none 0 #[] (Runtime.given #[("value", value)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `NAdam.set_state`: the core runs it and returns its output. -/
 def setState (m : NAdam) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1008 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1009 "set_state" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `NAdam.step_all_reduce`: the core runs it and returns its output. -/
 def stepAllReduce (m : NAdam) (replicaGrads : Array NDArray := #[]) (maxNorm : Arg := .unset) (worldSize : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1009 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
+  Runtime.callRich m.model 1010 "step_all_reduce" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("world_size", worldSize)] kwargs) (Runtime.blockMany "params" held_ ++ Runtime.blockMany "replica_grads" replicaGrads) #[("self", 6)]
 
 /-- Python's `NAdam.join`: the core runs it and returns its output. -/
 def join (m : NAdam) (address : Arg := .unset) (ranks : Arg := .unset) (worldSize : Arg := .unset) (name : Arg := .unset) (connectTimeout : Arg := .unset) (timeout : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let held_ ← Runtime.held m.model
-  Runtime.callRich m.model 1010 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
+  Runtime.callRich m.model 1011 "join" Option.none Option.none Option.none 0 #[] (Runtime.given #[("address", address), ("ranks", ranks), ("world_size", worldSize), ("name", name), ("connect_timeout", connectTimeout), ("timeout", timeout)] kwargs) (Runtime.blockMany "params" held_) #[("self", 6)]
 
 /-- Python's `NAdam.leave`: the core runs it and returns its output. -/
 def leave (m : NAdam) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1011 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
+  Runtime.callRich m.model 1012 "leave" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("rounds", 0)]
 
 /-- Number of steps taken. (Python's `t`, shape scalar.) -/
 def t (m : NAdam) : IO Value := Runtime.attr m.model "t" 0
@@ -3055,60 +3059,60 @@ mojolearn_new GradScaler "GradScaler"
 
 /-- Python's `GradScaler.scale`: the core runs it and returns its output. -/
 def scale (m : GradScaler) (outputs : Array NDArray := #[]) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1012 "scale" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "outputs" outputs) #[("scaled", 0)]
+  Runtime.callRich m.model 1013 "scale" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "outputs" outputs) #[("scaled", 0)]
 
 /-- Python's `GradScaler.unscale_`: the core runs it and returns its output. -/
 def unscale_ (m : GradScaler) (grads : Array NDArray := #[]) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1013 "unscale_" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (Runtime.blockMany "grads" grads) #[("none", 7)]
+  Runtime.callRich m.model 1014 "unscale_" Option.none Option.none Option.none 0 #[] (Runtime.given #[("optimizer", optimizer)] kwargs) (Runtime.blockMany "grads" grads) #[("none", 7)]
 
 /-- Python's `GradScaler.step`: the core runs it and returns its output. -/
 def step (m : GradScaler) (grads : Array NDArray := #[]) (maxNorm : Arg := .unset) (optimizer : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
   let heldByOptimizer_ ← Runtime.heldOf optimizer
-  Runtime.callRich m.model 1014 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("optimizer", optimizer)] kwargs) (Runtime.blockMany "params" heldByOptimizer_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
+  Runtime.callRich m.model 1015 "step" Option.none Option.none Option.none 0 #[] (Runtime.given #[("max_norm", maxNorm), ("optimizer", optimizer)] kwargs) (Runtime.blockMany "params" heldByOptimizer_ ++ Runtime.blockMany "grads" grads) #[("total_norm", 16)]
 
 /-- Python's `GradScaler.update`: the core runs it and returns its output. -/
 def update (m : GradScaler) (newScale : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1015 "update" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_scale", newScale)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1016 "update" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_scale", newScale)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `GradScaler.get_scale`: the core runs it and returns its output. -/
 def getScale (m : GradScaler) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1016 "get_scale" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1017 "get_scale" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `GradScaler.get_growth_factor`: the core runs it and returns its output. -/
 def getGrowthFactor (m : GradScaler) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1017 "get_growth_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1018 "get_growth_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `GradScaler.get_backoff_factor`: the core runs it and returns its output. -/
 def getBackoffFactor (m : GradScaler) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1018 "get_backoff_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1019 "get_backoff_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `GradScaler.get_growth_interval`: the core runs it and returns its output. -/
 def getGrowthInterval (m : GradScaler) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1019 "get_growth_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1020 "get_growth_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `GradScaler.is_enabled`: the core runs it and returns its output. -/
 def isEnabled (m : GradScaler) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1020 "is_enabled" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
+  Runtime.callRich m.model 1021 "is_enabled" Option.none Option.none Option.none 0 #[] (Runtime.given #[("which", which)] kwargs) (#[]) #[("value", 0)]
 
 /-- Python's `GradScaler.set_growth_factor`: the core runs it and returns its output. -/
 def setGrowthFactor (m : GradScaler) (newFactor : Arg := .unset) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1021 "set_growth_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_factor", newFactor), ("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1022 "set_growth_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_factor", newFactor), ("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `GradScaler.set_backoff_factor`: the core runs it and returns its output. -/
 def setBackoffFactor (m : GradScaler) (newFactor : Arg := .unset) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1022 "set_backoff_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_factor", newFactor), ("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1023 "set_backoff_factor" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_factor", newFactor), ("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `GradScaler.set_growth_interval`: the core runs it and returns its output. -/
 def setGrowthInterval (m : GradScaler) (newInterval : Arg := .unset) (which : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1023 "set_growth_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_interval", newInterval), ("which", which)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1024 "set_growth_interval" Option.none Option.none Option.none 0 #[] (Runtime.given #[("new_interval", newInterval), ("which", which)] kwargs) (#[]) #[("none", 7)]
 
 /-- Python's `GradScaler.state_dict`: the core runs it and returns its output. -/
 def stateDict (m : GradScaler) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1024 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
+  Runtime.callRich m.model 1025 "state_dict" Option.none Option.none Option.none 0 #[] kwargs (#[]) #[("state", 0)]
 
 /-- Python's `GradScaler.load_state_dict`: the core runs it and returns its output. -/
 def loadStateDict (m : GradScaler) (state : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value := do
-  Runtime.callRich m.model 1025 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
+  Runtime.callRich m.model 1026 "load_state_dict" Option.none Option.none Option.none 0 #[] (Runtime.given #[("state", state)] kwargs) (#[]) #[("none", 7)]
 
 /-- The current scale (get_scale()). (Python's `_scale`, shape scalar.) -/
 def _scale (m : GradScaler) : IO Value := Runtime.attr m.model "_scale" 0
@@ -3208,19 +3212,19 @@ mojolearn_new StepLR "StepLR"
 
 /-- Python's `StepLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : StepLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1026 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1027 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `StepLR.lr_values`: the core runs it and returns its output. -/
 def lrValues (m : StepLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1027 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1028 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- Python's `StepLR.bits_at`: the core runs it and returns its output. -/
 def bitsAt (m : StepLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1028 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1029 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `StepLR.lrs`: the core runs it and returns its output. -/
 def lrs (m : StepLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1029 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1030 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The rate of steps 1 .. step_size, as stored (float32-rounded). (Python's `base_lr`, shape scalar.) -/
 def baseLr (m : StepLR) : IO Value := Runtime.attr m.model "base_lr" 0
@@ -3262,19 +3266,19 @@ mojolearn_new ExponentialLR "ExponentialLR"
 
 /-- Python's `ExponentialLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : ExponentialLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1030 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1031 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `ExponentialLR.lr_values`: the core runs it and returns its output. -/
 def lrValues (m : ExponentialLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1031 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1032 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- Python's `ExponentialLR.bits_at`: the core runs it and returns its output. -/
 def bitsAt (m : ExponentialLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1032 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1033 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `ExponentialLR.lrs`: the core runs it and returns its output. -/
 def lrs (m : ExponentialLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1033 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1034 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- The rate of step 1, as stored (float32-rounded). (Python's `base_lr`, shape scalar.) -/
 def baseLr (m : ExponentialLR) : IO Value := Runtime.attr m.model "base_lr" 0
@@ -3323,19 +3327,19 @@ mojolearn_new OneCycleLR "OneCycleLR"
 
 /-- Python's `OneCycleLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : OneCycleLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1034 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1035 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `OneCycleLR.lr_values`: the core runs it and returns its output. -/
 def lrValues (m : OneCycleLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1035 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1036 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- Python's `OneCycleLR.bits_at`: the core runs it and returns its output. -/
 def bitsAt (m : OneCycleLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1036 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1037 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `OneCycleLR.lrs`: the core runs it and returns its output. -/
 def lrs (m : OneCycleLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1037 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1038 "lrs" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- Peak rate, as stored. (Python's `max_lr`, shape scalar.) -/
 def maxLr (m : OneCycleLR) : IO Value := Runtime.attr m.model "max_lr" 0
@@ -3393,19 +3397,19 @@ mojolearn_new ConstantLR "ConstantLR"
 
 /-- Python's `ConstantLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : ConstantLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1038 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1039 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `ConstantLR.lr_values`: the core runs it and returns its output. -/
 def lrValues (m : ConstantLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1039 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1040 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- Python's `ConstantLR.bits_at`: the core runs it and returns its output. -/
 def bitsAt (m : ConstantLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1040 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1041 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `ConstantLR.config`: the core runs it and returns its output. -/
 def config (m : ConstantLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1041 "config" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 1042 "config" Option.none Option.none Option.none kwargs
 
 /-- As stored (float32-rounded). (Python's `peak_lr`, shape scalar.) -/
 def peakLr (m : ConstantLR) : IO Value := Runtime.attr m.model "peak_lr" 0
@@ -3457,19 +3461,19 @@ mojolearn_new WarmupLinearLR "WarmupLinearLR"
 
 /-- Python's `WarmupLinearLR.lr_at`: the core runs it and returns its output. -/
 def lrAt (m : WarmupLinearLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1042 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1043 "lr_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `WarmupLinearLR.lr_values`: the core runs it and returns its output. -/
 def lrValues (m : WarmupLinearLR) (n : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1043 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
+  Runtime.call m.model 1044 "lr_values" Option.none Option.none Option.none (Runtime.given #[("n", n)] kwargs)
 
 /-- Python's `WarmupLinearLR.bits_at`: the core runs it and returns its output. -/
 def bitsAt (m : WarmupLinearLR) (t : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1044 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
+  Runtime.call m.model 1045 "bits_at" Option.none Option.none Option.none (Runtime.given #[("t", t)] kwargs)
 
 /-- Python's `WarmupLinearLR.config`: the core runs it and returns its output. -/
 def config (m : WarmupLinearLR) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1045 "config" Option.none Option.none Option.none kwargs
+  Runtime.call m.model 1046 "config" Option.none Option.none Option.none kwargs
 
 /-- As stored (float32-rounded). (Python's `peak_lr`, shape scalar.) -/
 def peakLr (m : WarmupLinearLR) : IO Value := Runtime.attr m.model "peak_lr" 0

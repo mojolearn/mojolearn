@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 412184536852664278
+comptime FUNCTION_SCHEMA_HASH = 813563313753702391
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -27824,6 +27824,7 @@ def _params_74() -> SchemaEstimator:
     p3.kind_texts[7] = String(SCHEMA_TEXT_FNCHEMMAXMINPICK_FIRST_PICKS_KIND7)
     p3.pack = SCHEMA_PACK_AUX
     p3.index = 1
+    p3.positions = True
     p3.length = -1
     p3.stage = SCHEMA_STAGE_CONSTRUCT
     p3.value_stage = SCHEMA_STAGE_CONSTRUCT

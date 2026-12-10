@@ -4,12 +4,15 @@
 \title{Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim)}
 \description{Explicit layer ownership: a CausalLM whose layers are each owned by a device (one index per layer; repeated indices allowed; Metal requires every index to be 0). Output and state mathematics are the ordinary CausalLM path; hidden activations cross owners through host memory (sequential model parallelism, not tensor parallelism or a throughput claim). The estimator ParallelCausalLM of the mojolearn core.}
 \usage{
-parallel_causal_lm(plan, weights, ..., layer_devices)
+parallel_causal_lm(plan, weights, ..., layer_devices, weight_format = "float32", max_positions = NULL, numeric_profile = NULL)
 }
 \arguments{
 \item{plan}{What the model assembles from (required).}
 \item{weights}{The weights by checkpoint name, as CausalLM's (required).}
 \item{layer_devices}{One device index per checkpoint layer (required).}
+\item{weight_format}{'float32', 'bfloat16' or 'int8' (default "float32").}
+\item{max_positions}{As CausalLM's (default NULL).}
+\item{numeric_profile}{As CausalLM's (a preset name or a per-part dict) (default NULL).}
 \item{...}{nothing positional: the parameters after it are given by name.}
 }
 \value{an unfitted model; fit() returns the fitted one.}

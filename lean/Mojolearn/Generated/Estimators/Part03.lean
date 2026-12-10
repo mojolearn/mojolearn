@@ -1635,7 +1635,7 @@ def step_ (m : SmallByteLanguageModelTrainer) : IO Value := Runtime.attr m.model
 /-- A copy of the current flat float32 parameters (an open session downloads them). (Python's `parameters_`, shape [p].) -/
 def parameters_ (m : SmallByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "parameters_" 0
 
-/-- A copy of the data_schedule descriptor, as its canonical JSON text. (Python's `data_schedule`, shape scalar.) -/
+/-- A copy of the data_schedule descriptor (a dict), as checkpoints keep it. (Python's `data_schedule`, shape scalar.) -/
 def dataSchedule (m : SmallByteLanguageModelTrainer) : IO Value := Runtime.attr m.model "data_schedule" 0
 
 mojolearn_common SmallByteLanguageModelTrainer "SmallByteLanguageModelTrainer"
@@ -1743,7 +1743,7 @@ def step_ (m : LanguageModelTrainer) : IO Value := Runtime.attr m.model "step_" 
 /-- A copy of the current flat float32 parameters (an open session downloads them). (Python's `parameters_`, shape [p].) -/
 def parameters_ (m : LanguageModelTrainer) : IO Value := Runtime.attr m.model "parameters_" 0
 
-/-- A copy of the data_schedule descriptor, as its canonical JSON text. (Python's `data_schedule`, shape scalar.) -/
+/-- A copy of the data_schedule descriptor (a dict), as checkpoints keep it. (Python's `data_schedule`, shape scalar.) -/
 def dataSchedule (m : LanguageModelTrainer) : IO Value := Runtime.attr m.model "data_schedule" 0
 
 mojolearn_common LanguageModelTrainer "LanguageModelTrainer"
@@ -1965,10 +1965,16 @@ structure Params where
   weights : Array (String × NDArray) := #[]
   /-- One device index per checkpoint layer. Required. -/
   layerDevices : Arg := .unset
+  /-- 'float32', 'bfloat16' or 'int8'. Default: `"float32"`. -/
+  weightFormat : Arg := .unset
+  /-- As CausalLM's. Default: `none`. -/
+  maxPositions : Arg := .unset
+  /-- As CausalLM's (a preset name or a per-part dict). Default: `none`. -/
+  numericProfile : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("plan", p.plan), ("layer_devices", p.layerDevices)]
+  #[("plan", p.plan), ("layer_devices", p.layerDevices), ("weight_format", p.weightFormat), ("max_positions", p.maxPositions), ("numeric_profile", p.numericProfile)]
 
 /-- A new `ParallelCausalLM` from its parameters (and `kwargs`, by Python name). -/
 def new (p : Params := {}) (kwargs : Kwargs := #[]) : IO ParallelCausalLM := do

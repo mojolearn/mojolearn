@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 412184536852664278,
+  "schema_hash": 813563313753702391,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -8910,7 +8910,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major."
+              "doc": "Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major.",
+              "default_python": "()"
             },
             {
               "name": "random_state",
@@ -8969,7 +8970,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "Parameters to use in place of the copula's own."
+              "doc": "Parameters to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9011,7 +9013,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "Parameters to use in place of the copula's own."
+              "doc": "Parameters to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9180,7 +9183,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major."
+              "doc": "Parameters to use in place of the copula's own: (corr,) or (corr, df), corr one number or k_dim * k_dim numbers row-major.",
+              "default_python": "()"
             },
             {
               "name": "random_state",
@@ -9239,7 +9243,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "Parameters to use in place of the copula's own."
+              "doc": "Parameters to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9281,7 +9286,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "Parameters to use in place of the copula's own."
+              "doc": "Parameters to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9434,7 +9440,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             },
             {
               "name": "random_state",
@@ -9493,7 +9500,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9535,7 +9543,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9577,7 +9586,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9738,7 +9748,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             },
             {
               "name": "random_state",
@@ -9797,7 +9808,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9839,7 +9851,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -9881,7 +9894,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -10042,7 +10056,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             },
             {
               "name": "random_state",
@@ -10101,7 +10116,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -10143,7 +10159,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -10185,7 +10202,8 @@
               "default": [],
               "keyword_only": false,
               "stage": "call",
-              "doc": "(theta,) to use in place of the copula's own."
+              "doc": "(theta,) to use in place of the copula's own.",
+              "default_python": "()"
             }
           ]
         },
@@ -11351,15 +11369,22 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "step",
+            "shard"
+          ],
           "python_name": "__call__",
+          "python_positional": [
+            "step",
+            "shard"
+          ],
           "query": 0,
           "params": [
             {
               "name": "step",
               "value": "int",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The absolute training step.",
               "required": true
@@ -11368,7 +11393,7 @@
               "name": "shard",
               "value": "int",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The logical shard.",
               "required": true
@@ -11441,15 +11466,20 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "step"
+          ],
           "python_name": "__call__",
+          "python_positional": [
+            "step"
+          ],
           "query": 0,
           "params": [
             {
               "name": "step",
               "value": "int",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "The absolute training step.",
               "required": true
@@ -39114,6 +39144,10 @@
             "X"
           ],
           "python_function": "approximate_predict",
+          "python_function_self": "clusterer",
+          "input_names": {
+            "X": "points_to_predict"
+          },
           "params": [
             {
               "name": "device",
@@ -39166,16 +39200,24 @@
             "role": "values"
           },
           "positional": [
-            "X"
+            "X",
+            "batch_size"
           ],
           "python_function": "membership_vector",
+          "python_function_self": "clusterer",
+          "input_names": {
+            "X": "points_to_predict"
+          },
+          "python_positional": [
+            "batch_size"
+          ],
           "query": 105,
           "params": [
             {
               "name": "batch_size",
               "value": "int",
               "default": 4096,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Maximum number of points computed per call; rows are independent, so it does not change the result. Must be positive."
             },
@@ -39204,15 +39246,21 @@
             "shape": "[s,c]",
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "batch_size"
+          ],
           "python_function": "all_points_membership_vectors",
+          "python_function_self": "clusterer",
+          "python_positional": [
+            "batch_size"
+          ],
           "query": 106,
           "params": [
             {
               "name": "batch_size",
               "value": "int",
               "default": 4096,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "Maximum number of training rows computed per call; rows are independent, so it does not change the result. Must be positive."
             },
@@ -44554,7 +44602,8 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "text",
-          "doc": "A copy of the data_schedule descriptor, as its canonical JSON text."
+          "doc": "A copy of the data_schedule descriptor (a dict), as checkpoints keep it.",
+          "text": "json"
         }
       ],
       "modules": [
@@ -45447,7 +45496,8 @@
           "shape": "scalar",
           "rank": 0,
           "dtype": "text",
-          "doc": "A copy of the data_schedule descriptor, as its canonical JSON text."
+          "doc": "A copy of the data_schedule descriptor (a dict), as checkpoints keep it.",
+          "text": "json"
         }
       ],
       "alias_of": "SmallByteLanguageModelTrainer",
@@ -47486,6 +47536,30 @@
           "stage": "construct",
           "doc": "One device index per checkpoint layer.",
           "required": true
+        },
+        {
+          "name": "weight_format",
+          "value": "str",
+          "default": "float32",
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "'float32', 'bfloat16' or 'int8'."
+        },
+        {
+          "name": "max_positions",
+          "value": "int|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "As CausalLM's."
+        },
+        {
+          "name": "numeric_profile",
+          "value": "str|dict|None",
+          "default": null,
+          "keyword_only": true,
+          "stage": "construct",
+          "doc": "As CausalLM's (a preset name or a per-part dict)."
         }
       ],
       "methods": [
@@ -56557,7 +56631,8 @@
           ],
           "keyword_only": false,
           "stage": "fit_xy",
-          "doc": "Width of each hidden layer; every width must be > 0."
+          "doc": "Width of each hidden layer; every width must be > 0.",
+          "default_python": "(100,)"
         },
         {
           "name": "activation",
@@ -57043,7 +57118,8 @@
           ],
           "keyword_only": false,
           "stage": "fit_xy",
-          "doc": "Width of each hidden layer; every width must be > 0."
+          "doc": "Width of each hidden layer; every width must be > 0.",
+          "default_python": "(100,)"
         },
         {
           "name": "activation",
@@ -64728,14 +64804,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "device",
+            "dtype"
+          ],
+          "python_positional": [
+            "device",
+            "dtype"
+          ],
           "query": 7,
           "params": [
             {
               "name": "device",
               "value": "str|None",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "This library's device keeps the block; another device is served by the library of that column.",
               "choices": [
@@ -64747,7 +64830,7 @@
               "name": "dtype",
               "value": "str|None",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "float32 only.",
               "choices": [
@@ -65504,14 +65587,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "device",
+            "dtype"
+          ],
+          "python_positional": [
+            "device",
+            "dtype"
+          ],
           "query": 7,
           "params": [
             {
               "name": "device",
               "value": "str|None",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "This library's device keeps the block.",
               "choices": [
@@ -65523,7 +65613,7 @@
               "name": "dtype",
               "value": "str|None",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "float32 only.",
               "choices": [
@@ -66262,14 +66352,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "device",
+            "dtype"
+          ],
+          "python_positional": [
+            "device",
+            "dtype"
+          ],
           "query": 7,
           "params": [
             {
               "name": "device",
               "value": "str|None",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "This library's device keeps the block.",
               "choices": [
@@ -66281,7 +66378,7 @@
               "name": "dtype",
               "value": "str|None",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "float32 only.",
               "choices": [
@@ -67541,14 +67638,21 @@
             "shape": null,
             "role": "values"
           },
-          "positional": [],
+          "positional": [
+            "device",
+            "dtype"
+          ],
+          "python_positional": [
+            "device",
+            "dtype"
+          ],
           "query": 7,
           "params": [
             {
               "name": "device",
               "value": "str|None",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "This library's device keeps the block.",
               "choices": [
@@ -67560,7 +67664,7 @@
               "name": "dtype",
               "value": "str|None",
               "default": null,
-              "keyword_only": true,
+              "keyword_only": false,
               "stage": "call",
               "doc": "float32 only.",
               "choices": [
@@ -87019,6 +87123,46 @@
           "python_property_setter": "t"
         },
         {
+          "name": "set_state",
+          "op": "PREDICT",
+          "fit_output": null,
+          "inputs": [],
+          "call": "admit",
+          "output": {
+            "form": "result",
+            "dtype": null,
+            "shape": null,
+            "role": "values"
+          },
+          "positional": [
+            "which"
+          ],
+          "query": 15,
+          "params": [
+            {
+              "name": "which",
+              "value": "int",
+              "default": 0,
+              "keyword_only": false,
+              "stage": "call",
+              "doc": "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them).",
+              "python_hidden": true
+            }
+          ],
+          "outputs": [
+            {
+              "name": "none",
+              "kind": "none",
+              "dtype": null,
+              "shape": null,
+              "role": "values"
+            }
+          ],
+          "python_property_setter": "state",
+          "arrays": [],
+          "arrays_named": true
+        },
+        {
           "name": "state_dict",
           "op": "PREDICT",
           "fit_output": null,
@@ -100253,6 +100397,7 @@
           "positional": [
             "kind"
           ],
+          "python_layer_args": "kind",
           "python_positional": [
             "kind"
           ],
@@ -119791,6 +119936,13 @@
               "role": "values"
             }
           ],
+          "python_block_keywords": [
+            {
+              "name": "targets",
+              "flag": "targets",
+              "doc": "The targets array (None for loss='output'), appended after the inputs; the param targets says whether it is given (lane api-fix, api-parity2-c row 4: as Program.fit's; was sent as a bool alone, the array never reached the core)."
+            }
+          ],
           "arrays": [
             {
               "name": "arrays",
@@ -121760,6 +121912,13 @@
               "dtype": "I64",
               "shape": null,
               "role": "values"
+            }
+          ],
+          "python_block_keywords": [
+            {
+              "name": "targets",
+              "flag": "targets",
+              "doc": "The targets array (None for loss='output'), appended after the inputs; the param targets says whether it is given (lane api-fix, api-parity2-c row 4: as Program.fit's; was sent as a bool alone, the array never reached the core)."
             }
           ],
           "arrays": [
@@ -134368,7 +134527,8 @@
       ],
       "model_file": false,
       "model_format": null,
-      "python_def": "make_scorer"
+      "python_def": "make_scorer",
+      "python_call_function": "model_selection.scorer_call"
     },
     {
       "name": "VarianceThreshold",
@@ -172644,6 +172804,17 @@
             "X",
             "y"
           ],
+          "params": [
+            {
+              "name": "params",
+              "value": "dict|None",
+              "default": null,
+              "keyword_only": true,
+              "stage": "fit",
+              "doc": "Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters).",
+              "python_var_kwargs": true
+            }
+          ],
           "sparse": {
             "rule": "densify",
             "output": "dense"
@@ -189044,7 +189215,8 @@
           "default": null,
           "keyword_only": true,
           "stage": "construct",
-          "doc": "Indices picked first, in this order; each must be a whole number."
+          "doc": "Indices picked first, in this order; each must be a whole number.",
+          "positions": true
         },
         {
           "name": "seed",
@@ -204277,7 +204449,13 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_record_class": {
+        "constants": {
+          "format": "bfloat16"
+        },
+        "repr": "repr"
+      }
     },
     {
       "name": "Int8Weight",
@@ -204398,7 +204576,13 @@
       "takes_estimator": false,
       "result_object": true,
       "entry_result": true,
-      "fixture": null
+      "fixture": null,
+      "python_record_class": {
+        "constants": {
+          "format": "int8"
+        },
+        "repr": "repr"
+      }
     },
     {
       "name": "spectral_embedding",
@@ -211993,7 +212177,8 @@
           ],
           "keyword_only": false,
           "stage": "fit_x",
-          "doc": "The pyramid's shrink factor per level (1 to 8 levels)."
+          "doc": "The pyramid's shrink factor per level (1 to 8 levels).",
+          "default_python": "(4, 2, 1)"
         },
         {
           "name": "smoothing_sigmas",
@@ -212005,7 +212190,8 @@
           ],
           "keyword_only": false,
           "stage": "fit_x",
-          "doc": "The Gaussian sigma per level."
+          "doc": "The Gaussian sigma per level.",
+          "default_python": "(2.0, 1.0, 0.0)"
         },
         {
           "name": "numeric_mode",
@@ -212206,7 +212392,8 @@
           ],
           "keyword_only": false,
           "stage": "fit_x",
-          "doc": "The pyramid's shrink factor per level (1 to 8 levels)."
+          "doc": "The pyramid's shrink factor per level (1 to 8 levels).",
+          "default_python": "(4, 2, 1)"
         },
         {
           "name": "smoothing_sigmas",
@@ -212218,7 +212405,8 @@
           ],
           "keyword_only": false,
           "stage": "fit_x",
-          "doc": "The Gaussian sigma per level."
+          "doc": "The Gaussian sigma per level.",
+          "default_python": "(2.0, 1.0, 0.0)"
         },
         {
           "name": "numeric_mode",
@@ -226104,6 +226292,7 @@
           "keyword_only": true,
           "stage": "construct",
           "doc": "Integers (an INTEGERS value) are absolute row counts; floats are fractions of the first fold's training rows, as Python reads an int list and a float list.",
+          "default_python": "(0.1, 0.325, 0.55, 0.775, 1.0)",
           "ints_exact": true
         },
         {
@@ -265005,47 +265194,57 @@
       "name": "FAMILIES",
       "value": {
         "llama": [
+          null,
           "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)",
           "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"
         ],
         "smollm": [
+          null,
           "bytelevel-bpe",
           "alias of llama; SmolLM ships model_type llama"
         ],
         "mistral": [
+          null,
           "sentencepiece (refused) or bytelevel-bpe (v3 tekken)",
           "sliding_window -> window"
         ],
         "qwen2": [
+          null,
           "bytelevel-bpe (Qwen 2 pattern)",
           "qkv_bias True"
         ],
         "qwen3": [
+          null,
           "bytelevel-bpe (Qwen 2 pattern)",
           "qk_norm True"
         ],
         "gemma": [
+          null,
           "sentencepiece (refused)",
           "REFUSED: GeGLU, (1+w) norm, embedding scale"
         ],
         "gemma2": [
+          null,
           "sentencepiece (refused)",
           "REFUSED: softcapping and the rest of gemma"
         ],
         "phi3": [
+          null,
           "sentencepiece (refused)",
           "fused qkv_proj / gate_up_proj split by rows"
         ],
         "mamba": [
+          null,
           "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)",
           "profile constants checked"
         ],
         "mamba2": [
+          null,
           "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)",
           "profile constants checked"
         ]
       },
-      "doc": "model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families.",
+      "doc": "model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config).",
       "also_modules": [
         "models.config"
       ]

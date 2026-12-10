@@ -6,7 +6,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 412184536852664278
+const SCHEMA_HASH = 813563313753702391
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768,)
@@ -242,8 +242,8 @@ export LmCorpus
 module Models
 import ..Mojolearn
 
-"""model_type -> (tokenizer family, one-line note) of the supported Hugging Face model families."""
-const FAMILIES = Dict("llama" => ["bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)", "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"], "smollm" => ["bytelevel-bpe", "alias of llama; SmolLM ships model_type llama"], "mistral" => ["sentencepiece (refused) or bytelevel-bpe (v3 tekken)", "sliding_window -> window"], "qwen2" => ["bytelevel-bpe (Qwen 2 pattern)", "qkv_bias True"], "qwen3" => ["bytelevel-bpe (Qwen 2 pattern)", "qk_norm True"], "gemma" => ["sentencepiece (refused)", "REFUSED: GeGLU, (1+w) norm, embedding scale"], "gemma2" => ["sentencepiece (refused)", "REFUSED: softcapping and the rest of gemma"], "phi3" => ["sentencepiece (refused)", "fused qkv_proj / gate_up_proj split by rows"], "mamba" => ["bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"], "mamba2" => ["bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"])
+"""model_type -> (None, tokenizer family, one-line note) of the supported Hugging Face model families (the first item, once the plan function, is None: models.plan_for plans a config)."""
+const FAMILIES = Dict("llama" => [nothing, "bytelevel-bpe (Llama 3) or sentencepiece (Llama 2, refused)", "Llama 2/3, TinyLlama, SmolLM, SmolLM2 (model_type llama)"], "smollm" => [nothing, "bytelevel-bpe", "alias of llama; SmolLM ships model_type llama"], "mistral" => [nothing, "sentencepiece (refused) or bytelevel-bpe (v3 tekken)", "sliding_window -> window"], "qwen2" => [nothing, "bytelevel-bpe (Qwen 2 pattern)", "qkv_bias True"], "qwen3" => [nothing, "bytelevel-bpe (Qwen 2 pattern)", "qk_norm True"], "gemma" => [nothing, "sentencepiece (refused)", "REFUSED: GeGLU, (1+w) norm, embedding scale"], "gemma2" => [nothing, "sentencepiece (refused)", "REFUSED: softcapping and the rest of gemma"], "phi3" => [nothing, "sentencepiece (refused)", "fused qkv_proj / gate_up_proj split by rows"], "mamba" => [nothing, "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"], "mamba2" => [nothing, "bytelevel-bpe (GPT-NeoX pattern = GPT-2's)", "profile constants checked"])
 
 """Pre-tokenization pattern name -> the regex spellings that name it (the first is canonical)."""
 const PATTERNS = Dict("gpt2" => ["'(?:[sdmt]|ll|ve|re)| ?\\p{L}++| ?\\p{N}++| ?[^\\s\\p{L}\\p{N}]++|\\s++\$|\\s+(?!\\S)|\\s", "'s|'t|'re|'ve|'m|'ll|'d| ?\\p{L}+| ?\\p{N}+| ?[^\\s\\p{L}\\p{N}]+|\\s+(?!\\S)|\\s+"], "llama3" => ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}{1,3}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"], "qwen2" => ["(?i:'s|'t|'re|'ve|'m|'ll|'d)|[^\\r\\n\\p{L}\\p{N}]?\\p{L}+|\\p{N}| ?[^\\s\\p{L}\\p{N}]+[\\r\\n]*|\\s*[\\r\\n]+|\\s+(?!\\S)|\\s+"])

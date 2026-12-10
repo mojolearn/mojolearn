@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 435
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 412184536852664278LL
+#define MOJOLEARN_SCHEMA_HASH 813563313753702391LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -7521,6 +7521,7 @@
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_lr_schedule    MOJOLEARN_OP_PREDICT query 13 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> ()
  *   state_items        MOJOLEARN_OP_PREDICT query 17 admit () -> (state F32)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
@@ -13276,7 +13277,7 @@
  *   device                     device                 construct default null
  * KernelPCA methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d]) -> self
- *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d]) -> F32[n,c]
+ *   fit_transform      MOJOLEARN_OP_FIT fit_output TRANSFORM (X:F32[n,d], *, params=null) -> F32[n,c]
  *   transform          MOJOLEARN_OP_TRANSFORM (X:F32[n,d]) -> F32[n,c]
  *   get_feature_names_out names of eigenvalues_ axis 0 (*, input_features=null) -> RESULT text "names"
  * KernelPCA attributes:

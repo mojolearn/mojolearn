@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 412184536852664278
+comptime SCHEMA_HASH = 813563313753702391
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -15595,6 +15595,9 @@ comptime SCHEMA_TEXT_ADAFACTOR_SET_LR_SCHEDULE_VALUE_KIND7: StaticString = "Type
 comptime SCHEMA_TEXT_ADAFACTOR_SET_T_VALUE_KIND5: StaticString = "TypeError: {estimator}: value takes int, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAFACTOR_SET_T_VALUE_KIND6: StaticString = "TypeError: {estimator}: value takes int, not an array"
 comptime SCHEMA_TEXT_ADAFACTOR_SET_T_VALUE_KIND7: StaticString = "TypeError: {estimator}: value takes int, not a dict"
+comptime SCHEMA_TEXT_ADAFACTOR_SET_STATE_WHICH_KIND5: StaticString = "TypeError: {estimator}: which takes int, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_ADAFACTOR_SET_STATE_WHICH_KIND6: StaticString = "TypeError: {estimator}: which takes int, not an array"
+comptime SCHEMA_TEXT_ADAFACTOR_SET_STATE_WHICH_KIND7: StaticString = "TypeError: {estimator}: which takes int, not a dict"
 comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND5: StaticString = "TypeError: {estimator}: max_norm takes None, not a tuple of numbers; got {repr}"
 comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND6: StaticString = "TypeError: {estimator}: max_norm takes None, not an array"
 comptime SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND7: StaticString = "TypeError: {estimator}: max_norm takes None, not a dict"
@@ -30827,6 +30830,8 @@ comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND5: StaticString = "TypeError: {estimat
 comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND6: StaticString = "TypeError: {estimator}: device takes str or None, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_DEVICE_KIND7: StaticString = "TypeError: {estimator}: device takes str or None, not a dict"
 comptime SCHEMA_TEXT_KERNELPCA_DEVICE_ENUM: StaticString = "ValueError: device must be 'gpu', 'cpu' or None, got {repr}"
+comptime SCHEMA_TEXT_KERNELPCA_FIT_TRANSFORM_PARAMS_KIND5: StaticString = "TypeError: {estimator}: params takes dict or None, not a tuple of numbers; got {repr}"
+comptime SCHEMA_TEXT_KERNELPCA_FIT_TRANSFORM_PARAMS_KIND6: StaticString = "TypeError: {estimator}: params takes dict or None, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND6: StaticString = "TypeError: {estimator}: input_features takes list or None, not an array"
 comptime SCHEMA_TEXT_KERNELPCA_GET_FEATURE_NAMES_OUT_INPUT_FEATURES_KIND7: StaticString = "TypeError: {estimator}: input_features takes list or None, not a dict"
 comptime SCHEMA_TEXT_POLYNOMIALCOUNTSKETCH_GAMMA_KIND3: StaticString = "ValueError: could not convert string to float: {repr}"
@@ -87110,8 +87115,10 @@ def _estimator_215() -> SchemaEstimator:
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("grad_weight_", 0, 66, 0, 2, 0)
     a2.shape_block = 116
+    a2.assignable = True
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("grad_bias_", 0, 67, 0, 1, 0)
+    a3.assignable = True
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("in_channels", 2, 4, 0, 0, 1)
     e.attributes.append(a4^)
@@ -87571,8 +87578,10 @@ def _estimator_216() -> SchemaEstimator:
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("grad_weight_", 0, 66, 0, 2, 0)
     a3.shape_block = 116
+    a3.assignable = True
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("grad_bias_", 0, 67, 0, 1, 0)
+    a4.assignable = True
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("in_channels", 2, 4, 0, 0, 1)
     e.attributes.append(a5^)
@@ -89099,12 +89108,16 @@ def _estimator_221() -> SchemaEstimator:
     var a1 = SchemaAttribute("bias_", 0, 65, 0, 1, 0)
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("running_mean_", 0, 66, 0, 1, 0)
+    a2.assignable = True
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("running_var_", 0, 67, 0, 1, 0)
+    a3.assignable = True
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("grad_weight_", 0, 68, 0, 1, 0)
+    a4.assignable = True
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("grad_bias_", 0, 69, 0, 1, 0)
+    a5.assignable = True
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("num_features", 2, 4, 0, 0, 1)
     e.attributes.append(a6^)
@@ -89474,12 +89487,16 @@ def _estimator_222() -> SchemaEstimator:
     var a1 = SchemaAttribute("bias_", 0, 65, 0, 1, 0)
     e.attributes.append(a1^)
     var a2 = SchemaAttribute("running_mean_", 0, 66, 0, 1, 0)
+    a2.assignable = True
     e.attributes.append(a2^)
     var a3 = SchemaAttribute("running_var_", 0, 67, 0, 1, 0)
+    a3.assignable = True
     e.attributes.append(a3^)
     var a4 = SchemaAttribute("grad_weight_", 0, 68, 0, 1, 0)
+    a4.assignable = True
     e.attributes.append(a4^)
     var a5 = SchemaAttribute("grad_bias_", 0, 69, 0, 1, 0)
+    a5.assignable = True
     e.attributes.append(a5^)
     var a6 = SchemaAttribute("num_features", 2, 4, 0, 0, 1)
     e.attributes.append(a6^)
@@ -89759,6 +89776,7 @@ def _estimator_223() -> SchemaEstimator:
     e.methods.append(m7^)
     var a0 = SchemaAttribute("mask_", 0, 64, 0, 2, 0)
     a0.shape_block = 114
+    a0.assignable = True
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("p", 2, 4, 0, 0, 1)
     e.attributes.append(a1^)
@@ -98013,59 +98031,48 @@ def _estimator_245() -> SchemaEstimator:
     m4.out_when.append(-1)
     m4.size_rule = -1
     e.methods.append(m4^)
-    var m5 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
-    m5.query = 4
+    var m5 = SchemaMethod("set_state", 4, 0, 256, 3, 0, 0)
+    m5.query = 15
+    m5.options = 0
+    # set_state.which
+    var m5_p0 = SchemaParam("which", SCHEMA_IGNORED)
+    m5_p0.default_value = SchemaValue(SCHEMA_VALUE_INT, 0.0, String(""))
+    m5_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_SET_STATE_WHICH_KIND5)
+    m5_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_SET_STATE_WHICH_KIND6)
+    m5_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_SET_STATE_WHICH_KIND7)
+    m5_p0.untyped_rule = 1
+    m5_p0.stage = SCHEMA_STAGE_CALL
+    m5_p0.value_stage = SCHEMA_STAGE_CALL
+    m5.params.append(m5_p0^)
+    m5.out_names.append("none")
+    m5.out_dtypes.append(-1)
+    m5.out_ranks.append(0)
+    m5.out_blocks.append(-1)
+    m5.out_roles.append(0)
     m5.admit = True
+    m5.arrays_named = True
+    m5.out_kinds.append(8)
+    m5.out_state_index.append(-1)
+    m5.out_state_family.append(-1)
+    m5.out_holds.append(0)
+    m5.out_hold_params.append("")
+    m5.out_when.append(-1)
     m5.size_rule = -1
     e.methods.append(m5^)
-    var m6 = SchemaMethod("state_items", 4, 0, 256, 3, 0, 0)
-    m6.query = 17
-    m6.out_names.append("state")
-    m6.out_dtypes.append(0)
-    m6.out_ranks.append(-3)
-    m6.out_blocks.append(-1)
-    m6.out_roles.append(0)
+    var m6 = SchemaMethod("state_dict", 4, 0, 256, 3, 0, 0)
+    m6.query = 4
     m6.admit = True
-    m6.out_kinds.append(4)
-    m6.out_state_index.append(-1)
-    m6.out_state_family.append(-1)
-    m6.out_holds.append(0)
-    m6.out_hold_params.append("")
-    m6.out_when.append(-1)
     m6.size_rule = -1
     e.methods.append(m6^)
-    var m7 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
-    m7.query = 31
-    m7.options = 0
-    # step_all_reduce.max_norm
-    var m7_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
-    m7_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m7_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND5)
-    m7_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND6)
-    m7_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND7)
-    m7_p0.untyped_rule = 0
-    m7_p0.stage = SCHEMA_STAGE_CALL
-    m7_p0.value_stage = SCHEMA_STAGE_CALL
-    m7.params.append(m7_p0^)
-    # step_all_reduce.world_size
-    var m7_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
-    m7_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m7_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
-    m7_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
-    m7_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
-    m7_p1.untyped_rule = 1
-    m7_p1.stage = SCHEMA_STAGE_CALL
-    m7_p1.value_stage = SCHEMA_STAGE_CALL
-    m7.params.append(m7_p1^)
-    m7.out_names.append("self")
-    m7.out_dtypes.append(-1)
-    m7.out_ranks.append(0)
+    var m7 = SchemaMethod("state_items", 4, 0, 256, 3, 0, 0)
+    m7.query = 17
+    m7.out_names.append("state")
+    m7.out_dtypes.append(0)
+    m7.out_ranks.append(-3)
     m7.out_blocks.append(-1)
     m7.out_roles.append(0)
     m7.admit = True
-    m7.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
-    m7.arrays.append(SchemaArray("replica_grads", 0, 1, 1, 2, False, True))
-    m7.out_kinds.append(7)
+    m7.out_kinds.append(4)
     m7.out_state_index.append(-1)
     m7.out_state_family.append(-1)
     m7.out_holds.append(0)
@@ -98073,71 +98080,29 @@ def _estimator_245() -> SchemaEstimator:
     m7.out_when.append(-1)
     m7.size_rule = -1
     e.methods.append(m7^)
-    var m8 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
-    m8.query = 32
+    var m8 = SchemaMethod("step_all_reduce", 4, 0, 256, 3, 0, 0)
+    m8.query = 31
     m8.options = 0
-    # join.address
-    var m8_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    # step_all_reduce.max_norm
+    var m8_p0 = SchemaParam("max_norm", SCHEMA_IGNORED)
     m8_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND5)
-    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND6)
-    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND7)
+    m8_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND5)
+    m8_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND6)
+    m8_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_MAX_NORM_KIND7)
     m8_p0.untyped_rule = 0
-    m8_p0.required = True
     m8_p0.stage = SCHEMA_STAGE_CALL
     m8_p0.value_stage = SCHEMA_STAGE_CALL
     m8.params.append(m8_p0^)
-    # join.ranks
-    var m8_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    # step_all_reduce.world_size
+    var m8_p1 = SchemaParam("world_size", SCHEMA_IGNORED)
     m8_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_RANKS_KIND6)
-    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_RANKS_KIND7)
+    m8_p1.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND5)
+    m8_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND6)
+    m8_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_STEP_ALL_REDUCE_WORLD_SIZE_KIND7)
     m8_p1.untyped_rule = 1
-    m8_p1.required = True
     m8_p1.stage = SCHEMA_STAGE_CALL
     m8_p1.value_stage = SCHEMA_STAGE_CALL
     m8.params.append(m8_p1^)
-    # join.world_size
-    var m8_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
-    m8_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m8_p2.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND5)
-    m8_p2.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND6)
-    m8_p2.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND7)
-    m8_p2.untyped_rule = 1
-    m8_p2.required = True
-    m8_p2.stage = SCHEMA_STAGE_CALL
-    m8_p2.value_stage = SCHEMA_STAGE_CALL
-    m8.params.append(m8_p2^)
-    # join.name
-    var m8_p3 = SchemaParam("name", SCHEMA_IGNORED)
-    m8_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
-    m8_p3.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND5)
-    m8_p3.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND6)
-    m8_p3.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND7)
-    m8_p3.untyped_rule = 0
-    m8_p3.stage = SCHEMA_STAGE_CALL
-    m8_p3.value_stage = SCHEMA_STAGE_CALL
-    m8.params.append(m8_p3^)
-    # join.connect_timeout
-    var m8_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
-    m8_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
-    m8_p4.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND5)
-    m8_p4.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND6)
-    m8_p4.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND7)
-    m8_p4.untyped_rule = 0
-    m8_p4.stage = SCHEMA_STAGE_CALL
-    m8_p4.value_stage = SCHEMA_STAGE_CALL
-    m8.params.append(m8_p4^)
-    # join.timeout
-    var m8_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
-    m8_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
-    m8_p5.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND5)
-    m8_p5.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND6)
-    m8_p5.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND7)
-    m8_p5.untyped_rule = 0
-    m8_p5.stage = SCHEMA_STAGE_CALL
-    m8_p5.value_stage = SCHEMA_STAGE_CALL
-    m8.params.append(m8_p5^)
     m8.out_names.append("self")
     m8.out_dtypes.append(-1)
     m8.out_ranks.append(0)
@@ -98145,6 +98110,7 @@ def _estimator_245() -> SchemaEstimator:
     m8.out_roles.append(0)
     m8.admit = True
     m8.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
+    m8.arrays.append(SchemaArray("replica_grads", 0, 1, 1, 2, False, True))
     m8.out_kinds.append(7)
     m8.out_state_index.append(-1)
     m8.out_state_family.append(-1)
@@ -98153,15 +98119,79 @@ def _estimator_245() -> SchemaEstimator:
     m8.out_when.append(-1)
     m8.size_rule = -1
     e.methods.append(m8^)
-    var m9 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
-    m9.query = 33
-    m9.out_names.append("rounds")
-    m9.out_dtypes.append(3)
+    var m9 = SchemaMethod("join", 4, 0, 256, 3, 0, 0)
+    m9.query = 32
+    m9.options = 0
+    # join.address
+    var m9_p0 = SchemaParam("address", SCHEMA_IGNORED)
+    m9_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p0.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND5)
+    m9_p0.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND6)
+    m9_p0.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_ADDRESS_KIND7)
+    m9_p0.untyped_rule = 0
+    m9_p0.required = True
+    m9_p0.stage = SCHEMA_STAGE_CALL
+    m9_p0.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p0^)
+    # join.ranks
+    var m9_p1 = SchemaParam("ranks", SCHEMA_IGNORED)
+    m9_p1.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p1.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_RANKS_KIND6)
+    m9_p1.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_RANKS_KIND7)
+    m9_p1.untyped_rule = 1
+    m9_p1.required = True
+    m9_p1.stage = SCHEMA_STAGE_CALL
+    m9_p1.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p1^)
+    # join.world_size
+    var m9_p2 = SchemaParam("world_size", SCHEMA_IGNORED)
+    m9_p2.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p2.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND5)
+    m9_p2.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND6)
+    m9_p2.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_WORLD_SIZE_KIND7)
+    m9_p2.untyped_rule = 1
+    m9_p2.required = True
+    m9_p2.stage = SCHEMA_STAGE_CALL
+    m9_p2.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p2^)
+    # join.name
+    var m9_p3 = SchemaParam("name", SCHEMA_IGNORED)
+    m9_p3.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m9_p3.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND5)
+    m9_p3.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND6)
+    m9_p3.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_NAME_KIND7)
+    m9_p3.untyped_rule = 0
+    m9_p3.stage = SCHEMA_STAGE_CALL
+    m9_p3.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p3^)
+    # join.connect_timeout
+    var m9_p4 = SchemaParam("connect_timeout", SCHEMA_IGNORED)
+    m9_p4.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 60.0, String(""))
+    m9_p4.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND5)
+    m9_p4.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND6)
+    m9_p4.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_CONNECT_TIMEOUT_KIND7)
+    m9_p4.untyped_rule = 0
+    m9_p4.stage = SCHEMA_STAGE_CALL
+    m9_p4.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p4^)
+    # join.timeout
+    var m9_p5 = SchemaParam("timeout", SCHEMA_IGNORED)
+    m9_p5.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, 120.0, String(""))
+    m9_p5.kind_texts[5] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND5)
+    m9_p5.kind_texts[6] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND6)
+    m9_p5.kind_texts[7] = String(SCHEMA_TEXT_ADAFACTOR_JOIN_TIMEOUT_KIND7)
+    m9_p5.untyped_rule = 0
+    m9_p5.stage = SCHEMA_STAGE_CALL
+    m9_p5.value_stage = SCHEMA_STAGE_CALL
+    m9.params.append(m9_p5^)
+    m9.out_names.append("self")
+    m9.out_dtypes.append(-1)
     m9.out_ranks.append(0)
     m9.out_blocks.append(-1)
     m9.out_roles.append(0)
     m9.admit = True
-    m9.out_kinds.append(4)
+    m9.arrays.append(SchemaArray("params", 2, 1, 1, 2, False, True))
+    m9.out_kinds.append(7)
     m9.out_state_index.append(-1)
     m9.out_state_family.append(-1)
     m9.out_holds.append(0)
@@ -98169,6 +98199,22 @@ def _estimator_245() -> SchemaEstimator:
     m9.out_when.append(-1)
     m9.size_rule = -1
     e.methods.append(m9^)
+    var m10 = SchemaMethod("leave", 4, 0, 256, 3, 0, 0)
+    m10.query = 33
+    m10.out_names.append("rounds")
+    m10.out_dtypes.append(3)
+    m10.out_ranks.append(0)
+    m10.out_blocks.append(-1)
+    m10.out_roles.append(0)
+    m10.admit = True
+    m10.out_kinds.append(4)
+    m10.out_state_index.append(-1)
+    m10.out_state_family.append(-1)
+    m10.out_holds.append(0)
+    m10.out_hold_params.append("")
+    m10.out_when.append(-1)
+    m10.size_rule = -1
+    e.methods.append(m10^)
     var a0 = SchemaAttribute("t", 0, 64, 0, 0, 3)
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("lr", 0, 65, 0, 0, 1)
@@ -122751,6 +122797,9 @@ def _estimator_268() -> SchemaEstimator:
     m10.out_roles.append(0)
     m10.out_roles.append(0)
     m10.out_roles.append(0)
+    m10.block_items.append("targets")
+    m10.block_flags.append("targets")
+    m10.block_counts.append("")
     m10.admit = True
     m10.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m10.out_kinds.append(7)
@@ -124326,6 +124375,9 @@ def _estimator_269() -> SchemaEstimator:
     m14.out_roles.append(0)
     m14.out_roles.append(0)
     m14.out_roles.append(0)
+    m14.block_items.append("targets")
+    m14.block_flags.append("targets")
+    m14.block_counts.append("")
     m14.admit = True
     m14.arrays.append(SchemaArray("arrays", 0, 1631, 0, 8, False, True))
     m14.out_kinds.append(7)
@@ -157759,6 +157811,7 @@ def _estimator_392() -> SchemaEstimator:
     m4.names_attribute = 2
     e.methods.append(m4^)
     var a0 = SchemaAttribute("components_", 0, 64, 0, 2, 0)
+    a0.assignable = True
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("inverse_components_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
@@ -157952,6 +158005,7 @@ def _estimator_393() -> SchemaEstimator:
     m4.names_attribute = 2
     e.methods.append(m4^)
     var a0 = SchemaAttribute("components_", 0, 64, 0, 2, 0)
+    a0.assignable = True
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("inverse_components_", 0, 65, 0, 2, 0)
     e.attributes.append(a1^)
@@ -166151,6 +166205,16 @@ def _estimator_427() -> SchemaEstimator:
     m0.sparse_rule = 3
     e.methods.append(m0^)
     var m1 = SchemaMethod("fit_transform", 3, 9, 4097, 1, 0, 0)
+    m1.options = 0
+    # fit_transform.params
+    var m1_p0 = SchemaParam("params", SCHEMA_IGNORED)
+    m1_p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    m1_p0.kind_texts[5] = String(SCHEMA_TEXT_KERNELPCA_FIT_TRANSFORM_PARAMS_KIND5)
+    m1_p0.kind_texts[6] = String(SCHEMA_TEXT_KERNELPCA_FIT_TRANSFORM_PARAMS_KIND6)
+    m1_p0.untyped_rule = 0
+    m1_p0.stage = SCHEMA_STAGE_FIT
+    m1_p0.value_stage = SCHEMA_STAGE_FIT
+    m1.params.append(m1_p0^)
     m1.shape_form = 2
     m1.sparse_rule = 3
     e.methods.append(m1^)
@@ -166579,6 +166643,7 @@ def _estimator_430() -> SchemaEstimator:
     m3.names_attribute = 1
     e.methods.append(m3^)
     var a0 = SchemaAttribute("random_weights_", 0, 64, 0, 2, 0)
+    a0.assignable = True
     e.attributes.append(a0^)
     var a1 = SchemaAttribute("random_offset_", 0, 65, 0, 1, 0)
     e.attributes.append(a1^)

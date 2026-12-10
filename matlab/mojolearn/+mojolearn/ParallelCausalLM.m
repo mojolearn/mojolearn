@@ -8,6 +8,9 @@ classdef ParallelCausalLM < mojolearn.Model
 %     plan: What the model assembles from (estimator, required).
 %     weights: The weights by checkpoint name, as CausalLM's (dict, required).
 %     layer_devices: One device index per checkpoint layer (list, required).
+%     weight_format: 'float32', 'bfloat16' or 'int8' (str, default "float32").
+%     max_positions: As CausalLM's (int|None, default null).
+%     numeric_profile: As CausalLM's (a preset name or a per-part dict) (str|dict|None, default null).
 %   Methods: forward, step, allocate_state, reset_state, generate, stream, generate_text, stream_text, resume_generation, state_dict, parameters, named_parameters, load_state_dict, blocks
 %   Fitted attributes (properties): kind, model_type, numeric_profile, device, weight_format, digest_, plan, d_model, vocab_size, n_layers, max_positions, norm_eps, unused_names, config
 %

@@ -24,7 +24,7 @@ classdef SmallByteLanguageModelTrainer < mojolearn.Model
     properties (Dependent)
         step_  % Number of completed training steps.
         parameters_  % A copy of the current flat float32 parameters (an open session downloads them).
-        data_schedule  % A copy of the data_schedule descriptor, as its canonical JSON text.
+        data_schedule  % A copy of the data_schedule descriptor (a dict), as checkpoints keep it.
     end
 
     methods

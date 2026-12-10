@@ -530,7 +530,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 412184536852664278
+const schemaHash int64 = 813563313753702391
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -10126,7 +10126,7 @@ func NewParallelCausalLM(weights map[string]Array, plan Estimator, layerDevices 
 
 var RestoreParallelCausalLM = restoreOf[ParallelCausalLM](parallelCausalLMInfo)
 
-var ParallelCausalLMParams = ParamTable{}
+var ParallelCausalLMParams = ParamTable{{"weight_format", ParamStr, "'float32'", "'float32', 'bfloat16' or 'int8'."}, {"max_positions", ParamInt, "None", "As CausalLM's."}, {"numeric_profile", ParamValue, "None", "As CausalLM's (a preset name or a per-part dict)."}}
 
 var parallelCausalLMForwardMethod = &methodInfo{name: "forward", op: opPredict, fitOutput: 0, query: 0, takesY: false, noX: true, result: false, keywords: ParallelCausalLMForwardKeywords}
 
@@ -18861,6 +18861,17 @@ func (e *Adafactor) SetT(value int, opts ...CallOption) error {
 
 var AdafactorSetTKeywords = ParamTable{{"value", ParamInt, "", "The number of steps taken, which the next step continues from. Required."}}
 
+var adafactorSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, keywords: AdafactorSetStateKeywords}
+
+// SetState runs the Python method set_state (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of AdafactorSetStateKeywords.
+func (e *Adafactor) SetState(opts ...CallOption) error {
+	arrs_, keys_ := []Array{}, []string(nil)
+	_, err := e.base().callAdmit(adafactorSetStateMethod, arrs_, keys_, []admitOut{{kind: "none"}}, opts)
+	return err
+}
+
+var AdafactorSetStateKeywords = ParamTable{{"which", ParamInt, "0", "Which buffers are set: 0, the whole state (its buffers by name, as the state attribute lists them)."}}
+
 var adafactorStateDictMethod = &methodInfo{name: "state_dict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: true, result: false}
 
 // StateDict runs the Python method state_dict (a typed core admission: the values in Python's order, checked by the core).
@@ -18940,7 +18951,7 @@ func (e *Adafactor) StepState() ([]float32, error) {
 // State returns the fitted attribute state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Adafactor) State() (Output, error) { return attributeNested(e.base(), "state") }
 
-var adafactorInfo = &estimatorInfo{name: "Adafactor", params: AdafactorParams, wrap: wrapAs[Adafactor], fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
+var adafactorInfo = &estimatorInfo{name: "Adafactor", params: AdafactorParams, wrap: wrapAs[Adafactor], fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorSetLrMethod, adafactorSetLrScheduleMethod, adafactorSetTMethod, adafactorSetStateMethod, adafactorStateDictMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state", "lr_schedule"}}
 
 // LAMB is LAMB (You et al. 2019), as timm's Lamb, over float32 arrays updated in place.
 //
@@ -34028,7 +34039,7 @@ var oneClassSVMInfo = &estimatorInfo{name: "OneClassSVM", params: OneClassSVMPar
 
 // KernelPCA is Kernel principal component analysis.
 //
-// Make it with NewKernelPCA; its parameters are the rows of KernelPCAParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKernelPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKernelPCA makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KernelPCA (no LoadKernelPCA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Arg(name, v): GetFeatureNamesOut's by the rows of KernelPCAGetFeatureNamesOutKeywords.
+// Make it with NewKernelPCA; its parameters are the rows of KernelPCAParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewKernelPCA checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreKernelPCA makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve KernelPCA (no LoadKernelPCA): its MarshalBinary and WriteFile are refused in the core's words. Its methods' keywords are given with Arg(name, v): FitTransform's by the rows of KernelPCAFitTransformKeywords; GetFeatureNamesOut's by the rows of KernelPCAGetFeatureNamesOutKeywords.
 //
 // The X of Fit, FitTransform, Transform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type KernelPCA struct {
@@ -34049,6 +34060,8 @@ var NewKernelPCA = newOf[KernelPCA](kernelPCAInfo)
 var RestoreKernelPCA = restoreOf[KernelPCA](kernelPCAInfo)
 
 var KernelPCAParams = ParamTable{{"n_components", ParamInt, "None", "Number of components; None keeps every non-zero one."}, {"kernel", ParamStr, "'linear'", "Kernel, by name, or 'precomputed'. One of 'linear', 'poly', 'polynomial', 'rbf', 'sigmoid', 'laplacian', 'cosine', 'chi2', 'additive_chi2', 'precomputed'."}, {"gamma", ParamFloat, "None", "Kernel coefficient; None uses 1 / n_features."}, {"degree", ParamInt, "3", "Degree of the 'poly' kernel."}, {"coef0", ParamFloat, "1", "Independent term of the 'poly' and 'sigmoid' kernels."}, {"kernel_params", ParamValue, "None", "Must be None (or empty)."}, {"alpha", ParamFloat, "1.0", "Ridge of the pre-image map; not read (fit_inverse_transform is refused)."}, {"fit_inverse_transform", ParamBool, "False", "Must be False."}, {"eigen_solver", ParamStr, "'auto'", "'auto' picks the solver; any other name runs the dense one. One of 'auto'."}, {"tol", ParamFloat, "0", "Accepted for scikit-learn compatibility; ignored."}, {"max_iter", ParamInt, "None", "Accepted for scikit-learn compatibility; ignored."}, {"iterated_power", ParamValue, "'auto'", "Accepted for scikit-learn compatibility; ignored."}, {"remove_zero_eig", ParamBool, "False", "Drop components with zero eigenvalue."}, {"random_state", ParamInt, "None", "Accepted for scikit-learn compatibility; the solve is deterministic."}, {"copy_X", ParamBool, "True", "Accepted for scikit-learn compatibility; X is never modified."}, {"n_jobs", ParamInt, "None", "Accepted for scikit-learn compatibility; ignored."}, {"numeric_mode", ParamStr, "None", "Numeric mode for this estimator. One of 'fast', 'identical'."}, {"device", ParamStr, "None", "Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. One of 'gpu', 'cpu'."}}
+
+var KernelPCAFitTransformKeywords = ParamTable{{"params", ParamValue, "None", "Ignored (scikit-learn's KernelPCA.fit_transform(X, y=None, **params): a pipeline's fit parameters)."}}
 
 var KernelPCAGetFeatureNamesOutKeywords = ParamTable{{"input_features", ParamTexts, "None", "Accepted for scikit-learn compatibility; not used."}}
 
@@ -34078,7 +34091,7 @@ func (e *KernelPCA) KFitAll() (float32, error) {
 }
 
 var kernelPCAFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
-var kernelPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false}
+var kernelPCAFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: false, result: false, keywords: KernelPCAFitTransformKeywords}
 var kernelPCATransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var kernelPCAGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, keywords: KernelPCAGetFeatureNamesOutKeywords}
 

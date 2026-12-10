@@ -5086,7 +5086,7 @@ def widen_bf16(bits, *, device=_FD_F_lowbit_widen_bf16[0]):
 _F_lowbit_BF16Weight = _Function('lowbit.BF16Weight', {}, result_object=True, dtypes={'bits': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 
 
-def BF16Weight(bits):
+def _BF16Weight_make(bits):
     """A 2-D weight stored as bfloat16 bits: the constructor's checks and the object's fields (bits, shape, format
     'bfloat16', repr).
 
@@ -5100,10 +5100,13 @@ def BF16Weight(bits):
     """
     return _function_call(_F_lowbit_BF16Weight, (('bits', bits),), ())
 
+
+BF16Weight = _record_type('BF16Weight', _BF16Weight_make, {'format': 'bfloat16'}, 'repr', _BF16Weight_make.__doc__)
+
 _F_lowbit_Int8Weight = _Function('lowbit.Int8Weight', {}, result_object=True, dtypes={'codes': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8'), 'exponents': ('F32', 'F64', 'I32', 'I64', 'BF16', 'I8')})
 
 
-def Int8Weight(codes, exponents):
+def _Int8Weight_make(codes, exponents):
     """A 2-D weight stored as int8 codes with one int32 exponent per row: the constructor's checks and the object's
     fields (codes, exponents, shape, format 'int8', repr).
 
@@ -5117,6 +5120,9 @@ def Int8Weight(codes, exponents):
     one result object with the attributes codes, exponents, shape, format, repr
     """
     return _function_call(_F_lowbit_Int8Weight, (('codes', codes), ('exponents', exponents)), ())
+
+
+Int8Weight = _record_type('Int8Weight', _Int8Weight_make, {'format': 'int8'}, 'repr', _Int8Weight_make.__doc__)
 
 _F_manifold_spectral_embedding = _Function('manifold.spectral_embedding', {}, dtypes={'A': ('F32', 'F64')})
 _FD_F_manifold_spectral_embedding = (8, 'nearest_neighbors', None, None, True, True, None)
@@ -6438,7 +6444,7 @@ def binary_closing(input, structure=None, iterations=_FD_F_medimg_binary_closing
     return _function_call(_F_medimg_binary_closing, (('input', input), ('structure', structure)), (('iterations', iterations, _FD_F_medimg_binary_closing[0]), ('output', output, _FD_F_medimg_binary_closing[1]), ('origin', origin, _FD_F_medimg_binary_closing[2]), ('mask', mask, _FD_F_medimg_binary_closing[3]), ('border_value', border_value, _FD_F_medimg_binary_closing[4]), ('brute_force', brute_force, _FD_F_medimg_binary_closing[5]), ('numeric_mode', numeric_mode, _FD_F_medimg_binary_closing[6]), ('device', device, _FD_F_medimg_binary_closing[7])))
 
 _F_medimg_register_rigid = _Function('medimg.register_rigid', {'shrink_factors': 'int|list|tuple', 'smoothing_sigmas': 'int|float|list|tuple'}, dtypes={'fixed': ('F32',), 'moving': ('F32',)})
-_FD_F_medimg_register_rigid = ('mean_squares', 1.0, 100, [4, 2, 1], [2.0, 1.0, 0.0], None, None)
+_FD_F_medimg_register_rigid = ('mean_squares', 1.0, 100, (4, 2, 1), (2.0, 1.0, 0.0), None, None)
 
 
 def register_rigid(fixed, moving, metric=_FD_F_medimg_register_rigid[0], learning_rate=_FD_F_medimg_register_rigid[1], number_of_iterations=_FD_F_medimg_register_rigid[2], shrink_factors=_FD_F_medimg_register_rigid[3], smoothing_sigmas=_FD_F_medimg_register_rigid[4], *, numeric_mode=_FD_F_medimg_register_rigid[5], device=_FD_F_medimg_register_rigid[6]):
@@ -6471,7 +6477,7 @@ def register_rigid(fixed, moving, metric=_FD_F_medimg_register_rigid[0], learnin
     return _function_call(_F_medimg_register_rigid, (('fixed', fixed), ('moving', moving)), (('metric', metric, _FD_F_medimg_register_rigid[0]), ('learning_rate', learning_rate, _FD_F_medimg_register_rigid[1]), ('number_of_iterations', number_of_iterations, _FD_F_medimg_register_rigid[2]), ('shrink_factors', shrink_factors, _FD_F_medimg_register_rigid[3]), ('smoothing_sigmas', smoothing_sigmas, _FD_F_medimg_register_rigid[4]), ('numeric_mode', numeric_mode, _FD_F_medimg_register_rigid[5]), ('device', device, _FD_F_medimg_register_rigid[6])))
 
 _F_medimg_register_affine = _Function('medimg.register_affine', {'shrink_factors': 'int|list|tuple', 'smoothing_sigmas': 'int|float|list|tuple'}, dtypes={'fixed': ('F32',), 'moving': ('F32',)})
-_FD_F_medimg_register_affine = ('mean_squares', 1.0, 100, [4, 2, 1], [2.0, 1.0, 0.0], None, None)
+_FD_F_medimg_register_affine = ('mean_squares', 1.0, 100, (4, 2, 1), (2.0, 1.0, 0.0), None, None)
 
 
 def register_affine(fixed, moving, metric=_FD_F_medimg_register_affine[0], learning_rate=_FD_F_medimg_register_affine[1], number_of_iterations=_FD_F_medimg_register_affine[2], shrink_factors=_FD_F_medimg_register_affine[3], smoothing_sigmas=_FD_F_medimg_register_affine[4], *, numeric_mode=_FD_F_medimg_register_affine[5], device=_FD_F_medimg_register_affine[6]):
@@ -8712,7 +8718,7 @@ def validation_curve(estimator, X, y, *, param_name, param_range, groups=None, c
     return _function_call(_F_model_selection_validation_curve, (('X', X), ('y', y), ('groups', groups)), (('estimator', estimator, _REQUIRED), ('param_name', param_name, _REQUIRED), ('param_range', param_range, _REQUIRED), ('cv', cv, _FD_F_model_selection_validation_curve[0]), ('scoring', scoring, _FD_F_model_selection_validation_curve[1]), ('n_jobs', n_jobs, _FD_F_model_selection_validation_curve[2]), ('error_score', error_score, _FD_F_model_selection_validation_curve[3]), ('device', device, _FD_F_model_selection_validation_curve[4])))
 
 _F_model_selection_learning_curve = _Function('model_selection.learning_curve', {'train_sizes': 'list|tuple|array'}, dtypes={'X': ('F32',), 'y': ('labels',), 'groups': ('F32', 'F64', 'I32', 'I64')}, ints_exact=('train_sizes',))
-_FD_F_model_selection_learning_curve = ([0.1, 0.325, 0.55, 0.775, 1.0], None, None, None, False, None, (float('nan')), False, None)
+_FD_F_model_selection_learning_curve = ((0.1, 0.325, 0.55, 0.775, 1.0), None, None, None, False, None, (float('nan')), False, None)
 
 
 def learning_curve(estimator, X, y, *, groups=None, train_sizes=_FD_F_model_selection_learning_curve[0], cv=_FD_F_model_selection_learning_curve[1], scoring=_FD_F_model_selection_learning_curve[2], n_jobs=_FD_F_model_selection_learning_curve[3], shuffle=_FD_F_model_selection_learning_curve[4], random_state=_FD_F_model_selection_learning_curve[5], error_score=_FD_F_model_selection_learning_curve[6], return_times=_FD_F_model_selection_learning_curve[7], device=_FD_F_model_selection_learning_curve[8]):

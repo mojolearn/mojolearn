@@ -119,7 +119,7 @@ const _F_chem_morgan_fingerprint = _Function("chem.morgan_fingerprint", _NO_TYPE
 const _F_chem_path_fingerprint = _Function("chem.path_fingerprint", _NO_TYPES)
 const _F_chem_molecular_descriptors = _Function("chem.molecular_descriptors", _NO_TYPES)
 const _F_chem_butina_clustering = _Function("chem.butina_clustering", _NO_TYPES; positions = String["members"], nested = String["members"], sizes = String["offsets"])
-const _F_chem_maxmin_pick = _Function("chem.maxmin_pick", Dict{String,String}("first_picks" => "list|tuple|None"); positions = String["picks"])
+const _F_chem_maxmin_pick = _Function("chem.maxmin_pick", Dict{String,String}("first_picks" => "list|tuple|None"); positions = String["picks"], position_params = String["first_picks"])
 const _F_conformal_split_conformal_interval = _Function("conformal.split_conformal_interval", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
 const _F_conformal_split_conformal_set = _Function("conformal.split_conformal_set", Dict{String,String}("confidence_level" => "float|int|bool|list|tuple|array"))
 const _F_conformal_regression_coverage_score = _Function("conformal.regression_coverage_score", _NO_TYPES)
