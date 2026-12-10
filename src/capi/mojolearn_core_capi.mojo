@@ -591,6 +591,18 @@ def _w_view(weights: Int, weights_len: Int, weights_dtype: Int) -> MemberMatrix:
     return _view(weights, weights_len, 1, weights_dtype)
 
 
+#: the core's words for a fit's sparse y / weights (core/member_host_door.mojo, lane thin7-core), one text for every op
+comptime _SPARSE_YW_TEXT = "ValueError: y and sample_weight are dense arrays (a sparse matrix is taken as X)"
+
+
+def _sparse_yw(y: Int, y_dtype: Int, weights: Int, weights_dtype: Int) -> Bool:
+    """Lane core9 (thin6-core (i), thin8-g3 FOR core9 3): a y or sample_weight given in the sparse layout
+    (MOJOLEARN_LAYOUT_SPARSE), which only X takes, to a call that is not a fit (a fit's is the core's own refusal):
+    refused in the core's words, never read as a dense buffer. Two bit tests per call."""
+    return ((y != 0 and (y_dtype & MEMBER_LAYOUT_SPARSE) != 0)
+            or (weights != 0 and (weights_dtype & MEMBER_LAYOUT_SPARSE) != 0))
+
+
 def _weights_word_bad(weights_len: Int, weights_dtype: Int) -> Bool:
     """The weights' dtype word is neither float32, float64 nor a strided descriptor's (one compare chain per call)."""
     return (weights_len > 0 and weights_dtype != MEMBER_F32 and weights_dtype != MEMBER_F64
@@ -1408,6 +1420,8 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         bad = _bad_matrix("dst", dst, dst_rows, dst_cols)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call: " + bad)
+    if _sparse_yw(y, y_dtype, weights, weights_dtype):
+        return _refused(_SPARSE_YW_TEXT)  # lane core9: only X takes the sparse layout
     # ABI 8: the caller's fields of `flags`: bits 0-15 the query field (spec C24: k + 1 for the method's query k,
     # mojolearn_estimator_method's *query; 0 none), bits 16-47 X's step count (lane PASS2-WIRE: 0 a matrix, t a
     # rank-3 X); every other bit is refused in words (the core sets the rest; spec Q18)
@@ -1916,6 +1930,9 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         bad = _text_y_refusal(op, y_rows, y_cols, y_dtype)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
+    if op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT and _sparse_yw(y, y_dtype, weights, weights_dtype):
+        # lane core9: only X takes the sparse layout (a fit's is the core's own refusal, member_host_door's fit)
+        return _refused(_SPARSE_YW_TEXT)
     # lane wire6: CAPI_CALL_NOTICES (the caller reads the call's warnings: CAPI_NOTICED) taken out first, one bit test
     var notices_word = (flags & CAPI_CALL_NOTICES) if flags >= 0 else 0
     var query = (flags & ~CAPI_CALL_NOTICES) & CAPI_QUERY_MASK
