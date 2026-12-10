@@ -1816,7 +1816,7 @@
      ]},
 
     {"name": "p3nbr_ivf_pq_index",
-     "fixture": "capi/tests/smoke_p3nbr.h:488-508 nbr_index_case: IVFPQIndex(n_lists=1, n_probes=1, n_neighbors=2, pq_dim=1, pq_bits=2): codes_ 6 x 1 (pq_dim 1); pq_dim=2 of one feature refused at fit",
+     "fixture": "capi/tests/smoke_p3nbr.h:488-508 nbr_index_case: IVFPQIndex(n_lists=1, n_probes=1, n_neighbors=2, pq_dim=1, pq_bits=2): codes_ 6 x 1 (pq_dim 1); pq_dim=2 of one feature refused at fit, in the neighbors lifecycle's words for a one-column fit (e8b04101e1^ bindings/neighbors_public_lifecycle_pyapi_door.mojo:395-430 `neighbors_public_refusal`, restored by core/fit_refusal_words.mojo `fit_lifecycle_refusal`; lane fix-csmoke: the case kept the C member's bare words)",
      "estimator": "IVFPQIndex",
      "construct": [{"param": "n_lists", "kind": "int", "value": 1}, {"param": "n_probes", "kind": "int", "value": 1}, {"param": "n_neighbors", "kind": "int", "value": 2},
                    {"param": "pq_dim", "kind": "int", "value": 1}, {"param": "pq_bits", "kind": "int", "value": 2}],
@@ -1826,7 +1826,7 @@
        {"make": {"estimator": "IVFPQIndex", "construct": [{"param": "n_lists", "kind": "int", "value": 1}, {"param": "n_probes", "kind": "int", "value": 1}, {"param": "n_neighbors", "kind": "int", "value": 2},
                                                           {"param": "pq_dim", "kind": "int", "value": 2}, {"param": "pq_bits", "kind": "int", "value": 2}]}, "as": "$wide"},
        {"method": "fit", "on": "$wide", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0.0, 1.0, 3.0, 7.0, 8.0, 20.0]}],
-        "refusal": {"text": "mojolearn IVFPQIndex: pq_dim must be in [1, 1], got 2"}}
+        "refusal": {"text": "ValueError: IVFPQIndex cannot be fit on n_features=1: mojolearn IVFPQIndex: pq_dim must be in [1, 1], got 2"}}
      ]},
 
     {"name": "p3nbr_cagra_index",
