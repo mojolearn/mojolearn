@@ -656,6 +656,182 @@
        {"function": "vario_estimate", "values": [{"key": "device", "kind": "str", "text": "tpu"}],
         "arrays": [{"key": "pos", "dtype": "F64", "shape": [1, 3], "data": [0.0, 1.0, 2.0]}, {"key": "field", "dtype": "F64", "shape": [3], "data": [0.0, 1.0, 2.0]}, {"key": "bin_edges", "dtype": "F64", "shape": [2], "data": [0.5, 1.5]}],
         "refusal": {"contains": "device"}}
+     ]},
+    {"name": "fn962_kfold_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS KFold(2): device 'tpu' / 0 refused at construction in the shared words; device 'cpu' stored and answered by get_params (the None arm, clone and pickle halves are the Python adapter's) (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "KFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "KFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "KFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_stratifiedkfold_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS StratifiedKFold(2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "StratifiedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "StratifiedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "StratifiedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_groupkfold_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS GroupKFold(2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "GroupKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "GroupKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "GroupKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_stratifiedgroupkfold_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS StratifiedGroupKFold(2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "StratifiedGroupKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "StratifiedGroupKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "StratifiedGroupKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_timeseriessplit_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS TimeSeriesSplit(2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "TimeSeriesSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "TimeSeriesSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "TimeSeriesSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_leaveoneout_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS LeaveOneOut() device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "LeaveOneOut", "construct": [{"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeaveOneOut", "construct": [{"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeaveOneOut", "construct": [{"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_leavepout_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS LeavePOut(2) device words, stored device, and LeavePOut(None, device='tpu') refused for the device before its p (checks-fn 962 963 965)",
+     "calls": [
+       {"make": {"estimator": "LeavePOut", "construct": [{"param": "p", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeavePOut", "construct": [{"param": "p", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeavePOut", "construct": [{"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$n", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeavePOut", "construct": [{"param": "p", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_leaveonegroupout_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS LeaveOneGroupOut() device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "LeaveOneGroupOut", "construct": [{"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeaveOneGroupOut", "construct": [{"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeaveOneGroupOut", "construct": [{"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_leavepgroupsout_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS LeavePGroupsOut(2) device words, stored device, and LeavePGroupsOut(None, device='tpu') refused for the device before its n_groups (checks-fn 962 963 965)",
+     "calls": [
+       {"make": {"estimator": "LeavePGroupsOut", "construct": [{"param": "n_groups", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeavePGroupsOut", "construct": [{"param": "n_groups", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeavePGroupsOut", "construct": [{"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$n", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "LeavePGroupsOut", "construct": [{"param": "n_groups", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_repeatedkfold_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS RepeatedKFold(n_splits=2, n_repeats=2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "RepeatedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "RepeatedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "RepeatedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_repeatedstratifiedkfold_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS RepeatedStratifiedKFold(n_splits=2, n_repeats=2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "RepeatedStratifiedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "RepeatedStratifiedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "RepeatedStratifiedKFold", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "n_repeats", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_shufflesplit_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS ShuffleSplit(2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "ShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "ShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "ShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_groupshufflesplit_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS GroupShuffleSplit(2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "GroupShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "GroupShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "GroupShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_stratifiedshufflesplit_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS StratifiedShuffleSplit(2) device words and stored device (checks-fn 962 965)",
+     "calls": [
+       {"make": {"estimator": "StratifiedShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "StratifiedShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "StratifiedShuffleSplit", "construct": [{"param": "n_splits", "kind": "int", "value": 2}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn962_predefinedsplit_device_words", "fixture": "test_parity_device_words.py:418-470 (archive) MS_SPLITTERS PredefinedSplit([0, 1, 0, 1]) device words, stored device, and PredefinedSplit(None, device='tpu') refused for the device before its test_fold (checks-fn 962 963 965)",
+     "calls": [
+       {"make": {"estimator": "PredefinedSplit", "construct": [{"param": "test_fold", "kind": "array", "value": [0, 1, 0, 1]}, {"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$t", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "PredefinedSplit", "construct": [{"param": "test_fold", "kind": "array", "value": [0, 1, 0, 1]}, {"param": "device", "kind": "int", "value": 0}]}, "as": "$z", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "PredefinedSplit", "construct": [{"param": "device", "kind": "str", "value": "tpu"}]}, "as": "$n", "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"make": {"estimator": "PredefinedSplit", "construct": [{"param": "test_fold", "kind": "array", "value": [0, 1, 0, 1]}, {"param": "device", "kind": "str", "value": "cpu"}]}, "as": "$c"},
+       {"get_param": "device", "on": "$c", "expect": [{"of": "text", "text": "cpu"}]}
+     ]},
+    {"name": "fn958_cross_val_score_device_words", "fixture": "test_parity_device_words.py:400-417, 442-480 (archive) MS_FUNCTIONS cross_val_score(Ridge(), MS_X arange(40).reshape(20, 2) float32, MS_Y arange(20) float32, cv=2): device 'tpu' / 0 refused in the shared words; 'gpu' refused on a CPU-only library (not checked on a GPU library) (checks-fn 958 960)",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"function": "cross_val_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "cross_val_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "cross_val_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn958_cross_validate_device_words", "fixture": "test_parity_device_words.py:400-480 (archive) MS_FUNCTIONS model_selection.cross_validate(Ridge(), MS_X, MS_Y, cv=2) device words (checks-fn 958 960)",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"function": "model_selection.cross_validate", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.cross_validate", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.cross_validate", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn958_cross_val_predict_device_words", "fixture": "test_parity_device_words.py:400-480 (archive) MS_FUNCTIONS model_selection.cross_val_predict(Ridge(), MS_X, MS_Y, cv=2) device words (checks-fn 958 960)",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"function": "model_selection.cross_val_predict", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.cross_val_predict", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.cross_val_predict", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn958_learning_curve_device_words", "fixture": "test_parity_device_words.py:400-480 (archive) MS_FUNCTIONS model_selection.learning_curve(Ridge(), MS_X, MS_Y, cv=2, train_sizes=[1.0]) device words (checks-fn 958 960)",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"function": "model_selection.learning_curve", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "train_sizes", "kind": "numbers", "tuple": [1.0]}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.learning_curve", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "train_sizes", "kind": "numbers", "tuple": [1.0]}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.learning_curve", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "train_sizes", "kind": "numbers", "tuple": [1.0]}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn958_validation_curve_device_words", "fixture": "test_parity_device_words.py:400-480 (archive) MS_FUNCTIONS model_selection.validation_curve(Ridge(), MS_X, MS_Y, param_name='alpha', param_range=[1.0], cv=2) device words (checks-fn 958 960)",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"function": "model_selection.validation_curve", "values": [{"key": "estimator", "ref": "$r"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [1.0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.validation_curve", "values": [{"key": "estimator", "ref": "$r"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [1.0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.validation_curve", "values": [{"key": "estimator", "ref": "$r"}, {"key": "param_name", "kind": "str", "text": "alpha"}, {"key": "param_range", "kind": "numbers", "tuple": [1.0]}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn958_permutation_test_score_device_words", "fixture": "test_parity_device_words.py:400-480 (archive) MS_FUNCTIONS model_selection.permutation_test_score(Ridge(), MS_X, MS_Y, cv=2, n_permutations=2) device words (checks-fn 958 960)",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"function": "model_selection.permutation_test_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "n_permutations", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.permutation_test_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "n_permutations", "kind": "int", "integer": 2}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.permutation_test_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "n_permutations", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn958_check_cv_device_words", "fixture": "test_parity_device_words.py:400-480 (archive) MS_FUNCTIONS model_selection.check_cv(2, MS_LABELS [0, 1] x10 int64, classifier=True) device words (checks-fn 958 960)",
+     "calls": [
+       {"function": "model_selection.check_cv", "values": [{"key": "cv", "kind": "int", "integer": 2}, {"key": "classifier", "kind": "bool", "integer": 1}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "y", "dtype": "I64", "shape": [20], "fill": {"rule": "tile", "values": [0, 1]}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.check_cv", "values": [{"key": "cv", "kind": "int", "integer": 2}, {"key": "classifier", "kind": "bool", "integer": 1}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "y", "dtype": "I64", "shape": [20], "fill": {"rule": "tile", "values": [0, 1]}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.check_cv", "values": [{"key": "cv", "kind": "int", "integer": 2}, {"key": "classifier", "kind": "bool", "integer": 1}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "y", "dtype": "I64", "shape": [20], "fill": {"rule": "tile", "values": [0, 1]}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn958_split_descriptor_device_words", "fixture": "test_parity_device_words.py:400-480 (archive) MS_FUNCTIONS model_selection.split_descriptor(MS_X, MS_Y, estimator=Ridge(), cv=2) device words (checks-fn 958 960)",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"function": "model_selection.split_descriptor", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.split_descriptor", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.split_descriptor", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn958_default_folds_device_words", "fixture": "test_parity_device_words.py:400-480 (archive) MS_FUNCTIONS model_selection.default_folds(MS_LABELS, 2, classifier=True) device words (checks-fn 958 960)",
+     "calls": [
+       {"function": "model_selection.default_folds", "values": [{"key": "n_splits", "kind": "int", "integer": 2}, {"key": "classifier", "kind": "bool", "integer": 1}, {"key": "device", "kind": "str", "text": "tpu"}], "arrays": [{"key": "y", "dtype": "I64", "shape": [20], "fill": {"rule": "tile", "values": [0, 1]}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.default_folds", "values": [{"key": "n_splits", "kind": "int", "integer": 2}, {"key": "classifier", "kind": "bool", "integer": 1}, {"key": "device", "kind": "int", "integer": 0}], "arrays": [{"key": "y", "dtype": "I64", "shape": [20], "fill": {"rule": "tile", "values": [0, 1]}}], "refusal": {"contains": "device must be 'gpu', 'cpu' or None"}},
+       {"function": "model_selection.default_folds", "values": [{"key": "n_splits", "kind": "int", "integer": 2}, {"key": "classifier", "kind": "bool", "integer": 1}, {"key": "device", "kind": "str", "text": "gpu"}], "arrays": [{"key": "y", "dtype": "I64", "shape": [20], "fill": {"rule": "tile", "values": [0, 1]}}], "refusal": [{"contains": "needs a GPU build of mojolearn", "column": "cpu"}, {"any": true, "column": "gpu", "or_served": true}]}
+     ]},
+    {"name": "fn961_cross_val_score_member_with_another_device", "fixture": "test_parity_device_words.py:482-487 (archive) test_msel_member_with_another_device_is_refused (GPU libraries): cross_val_score(Ridge(device='gpu'), MS_X, MS_Y, cv=2, device='cpu') refused naming the tool and the member (checks-fn 961)",
+     "column": "gpu",
+     "calls": [
+       {"make": {"estimator": "Ridge", "construct": [{"param": "device", "kind": "str", "value": "gpu"}]}, "as": "$r"},
+       {"function": "cross_val_score", "values": [{"key": "estimator", "ref": "$r"}, {"key": "cv", "kind": "int", "integer": 2}, {"key": "device", "kind": "str", "text": "cpu"}], "arrays": [{"key": "X", "dtype": "F32", "shape": [20, 2], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "y", "dtype": "F32", "shape": [20], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+        "refusal": {"contains": "cross_val_score was given device='cpu' but its estimator Ridge was constructed with device='gpu'"}}
      ]}
   ]
 }
