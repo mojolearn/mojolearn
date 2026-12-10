@@ -1596,6 +1596,18 @@
        {"attribute": "eigenvalues_", "expect": [{"at": [0], "values": [1.0], "tolerance": 1e-4}]},
        {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 3}],
         "expect": [{"at": [0], "values": [0]}]}
+     ]},
+    {"name": "p3surv_competing_fine_gray_columns",
+     "fixture": "capi/tests/smoke_p3surv.h:579-610 (5962180d95) p3sv_competing: FineGrayFitter() on the docstring's data (survx.py:227-230: x [0.1, 0.7, 0.3, 0.9, 0.5, 0.2], durations 2 .. 7, event_observed [1, 2, 1, 0, 1, 2], event_of_interest 1.0): predict_cumulative_incidence(x) is n_times x 6 and each column a nondecreasing probability (lane conv-b, version 2 col, shape_any; CauseSpecificCoxFitter's two causes summing to at most one at every time stays C: halves of an output of unknown height)",
+     "estimator": "FineGrayFitter",
+     "calls": [
+       {"method": "fit", "values": [{"key": "event_observed", "kind": "numbers", "tuple": [1, 2, 1, 0, 1, 2]}, {"key": "event_of_interest", "kind": "float", "number": 1.0}],
+        "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}, {"key": "y", "dtype": "F64", "rows": 6, "cols": 0, "data": [2, 3, 4, 5, 6, 7]}]},
+       {"method": "predict_cumulative_incidence", "arrays": [{"key": "X", "dtype": "F64", "rows": 6, "cols": 1, "data": [0.1, 0.7, 0.3, 0.9, 0.5, 0.2]}],
+        "expect": [{"of": "incidence", "shape": [-1, 6]}, {"of": "incidence", "range": [0, 1]},
+                   {"of": "incidence", "col": 0, "monotone": "up"}, {"of": "incidence", "col": 1, "monotone": "up"},
+                   {"of": "incidence", "col": 2, "monotone": "up"}, {"of": "incidence", "col": 3, "monotone": "up"},
+                   {"of": "incidence", "col": 4, "monotone": "up"}, {"of": "incidence", "col": 5, "monotone": "up"}]}
      ]}
   ]
 }
