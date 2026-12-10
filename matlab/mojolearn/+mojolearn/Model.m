@@ -300,9 +300,8 @@ classdef Model < handle
             v = struct();
             mex = @mojolearn.internal.mojolearn_mex;  % (resolved once, outside the loop)
             for k = 1:numel(s.param_names)
-                if any(strcmp(s.readings{k}, {'param_grid'}))
-                    continue;  % (a grid is handed to the core entry by entry, not a value it holds)
-                end
+                % (lane thin8-g2, core8 g2 #6: a grid is read back whole too, mojolearn_estimator_get_param_tree;
+                % deleted: its skip here)
                 v.(mojolearn.Model.field_name(s.param_names{k})) = obj.param_value(mex('get_param', h, s.param_names{k}));
             end
         end
@@ -1261,23 +1260,9 @@ classdef Model < handle
                 v = struct('ml_tensors', int64(cellfun(@(t) t.Id, v(:).')));
             elseif iscell(v) && ~isempty(v) && all(cellfun(@(e) isa(e, 'uint8'), v))
                 v = struct('ml_bytes', {v});
-            elseif iscell(v) && ~isempty(v) && all(cellfun(@iscell, v))
-                % lane adapt2 (nn1b W4, offer.tuple_texts): a cell of tuples (cells), each one text of its fields
-                % joined by the unit separator (a whole number in decimal)
-                v = cellfun(@(t) strjoin(cellfun(@mojolearn.Model.tuple_field, t, 'UniformOutput', false), ...
-                                         char(31)), v, 'UniformOutput', false);
             end
-        end
-
-        function t = tuple_field(f)
-            % one field of a tuple text: a text as it is, a number in decimal (integers without a point)
-            if ischar(f) || mojolearn.Model.is_string(f)
-                t = char(f);
-            elseif isnumeric(f) && f == round(f)
-                t = sprintf('%d', int64(f));
-            else
-                t = sprintf('%.17g', double(f));
-            end
+            % (lane thin8-g2, core8 g2 #5: a cell of tuples (cells) is a nested value, ONE TREE packed by the gateway,
+            % which the core decodes; deleted: the "\x1f"-joined tuple texts and `tuple_field`)
         end
 
         % (thin4-g2, D3: `digest_tree`, `digest_tree_node` and `tree_put`, the second value-tree packer, are deleted:
@@ -1332,8 +1317,8 @@ classdef Model < handle
         end
 
         function out = result_value(names, values, mi, n, meta)
-            % A RESULT's fields as the method's outputs: in Python's tuple order (the manifest's outputs) when the
-            % method has several, else the one nested reading of the RESULT (`read_result`: VALUE its one field,
+            % A RESULT's fields as the method's outputs: in Python's tuple order (the core's) when the method has
+            % several, else the one nested reading of the RESULT (`read_result`: VALUE its one field,
             % FIELDS a struct, dotted names nested: a nested_result method's "a.b" is s.a.b); new states adopted as
             % models. A cell of n outputs. (lane adapters-thin K1 / K6: the "one field -> the value" rule of its own and
             % the "a__b" nesting deleted)
@@ -1343,14 +1328,11 @@ classdef Model < handle
             values = cellfun(@(v) mojolearn.Model.adopt_field(v), values, 'UniformOutput', false);
             out = cell(1, n);
             if numel(mi.outputs) > 1
-                order = [mi.outputs, setdiff(names, mi.outputs, 'stable')];
-                for k = 1:n
-                    if k <= numel(order)
-                        j = find(strcmp(names, order{k}), 1);
-                        if ~isempty(j)
-                            out{k} = values{j};
-                        end
-                    end
+                % (lane thin8-g2, core8 g2b J6: the fields arrive in Python's tuple order, the core's
+                % `_result_in_output_order`, an output absent for these keywords left out as Python leaves it out;
+                % deleted: the reorder by the manifest's outputs)
+                for k = 1:min(n, numel(values))
+                    out{k} = values{k};
                 end
                 % (thin-g2 audit: one output asked of a method of several is its FIRST output, as at ff270fa293; only
                 % a nested result (dotted names: a nested_result method, which mi.nested marked before) is its struct)
@@ -2203,7 +2185,28 @@ classdef Model < handle
             % A parameter as the gateway read it, in MATLAB's form: a nested estimator as the model given at
             % construction (matched by its handle), a list of them as a cell ({name, model} rows when named), a dict
             % as a struct.
+            if iscell(v) && ~iscellstr(v)
+                % lane thin8-g2 (core8 g2 #6): a nested value's list (the gateway's `ml_tree_out`): each item read so
+                v = cellfun(@(e) obj.param_value(e), v, 'UniformOutput', false);
+                return;
+            end
             if ~isstruct(v)
+                return;
+            end
+            if isfield(v, 'ml_tree_keys')
+                % lane thin8-g2 (core8 g2 #6): a nested value's dict (a param_grid's, as the core holds it): a struct of
+                % its keys' field names (a key that is no name kept as {key, value} rows), each value read so
+                keys = v.ml_tree_keys;
+                vals = cellfun(@(e) obj.param_value(e), v.ml_tree_values, 'UniformOutput', false);
+                if all(cellfun(@ischar, keys))
+                    s = struct();
+                    for k = 1:numel(keys)  % driver-loop: over the dict's entries
+                        s.(mojolearn.Model.field_name(keys{k})) = vals{k};
+                    end
+                    v = s;
+                else
+                    v = [keys(:), vals(:)];
+                end
                 return;
             end
             if isfield(v, 'ml_estimator')
