@@ -1009,6 +1009,53 @@ struct SchemaParam(Copyable, Movable):
         self.positions = False
         self.numbers_tuple = False
 
+    def __init__(out self, var name: String, reads: Int, stage: Int, value_stage: Int):
+        """A param with its stages (lane schema-compact: the generated tables write every param's stage and
+        value_stage, so they come with the constructor instead of two lines per param)."""
+        self = Self(name^, reads)
+        self.stage = stage
+        self.value_stage = value_stage
+
+
+# THE KIND-TEXT ROW (lane schema-compact, 2026-12-10). The generated tables (tools/ops/gen_member_schema.py `Texts`)
+# keep ONE pool of distinct texts (`_T<n>`) and write a param's kind texts as one call of `schema_kind_texts`. A pool
+# entry may hold the two slots below, filled here with the param's own name and its estimator's (or function's) name;
+# the generator proves, for every text, that this fill gives back the old text byte for byte (`Texts.prove`). Called
+# while a table entry is BUILT (once per estimator per binary, core/member_schema_cache.mojo; once per function,
+# core/function_route.mojo `function_plan_at`), never per call or per row.
+comptime SCHEMA_PARAM_SLOT = "{@P}"
+comptime SCHEMA_OWNER_SLOT = "{@E}"
+
+
+@always_inline
+def _schema_kind_text(mut p: SchemaParam, owner: String, k: Int, text: StaticString):
+    """Kind text `k` of `p` from its pool entry ("": none, the list keeps its "")."""
+    if text.byte_length() == 0:
+        return
+    if SCHEMA_PARAM_SLOT in text or SCHEMA_OWNER_SLOT in text:
+        var filled = String(text).replace(SCHEMA_OWNER_SLOT, owner).replace(SCHEMA_PARAM_SLOT, p.name)
+        p.kind_texts[k] = filled^
+    else:
+        p.kind_texts[k] = String(text)
+
+
+@no_inline
+def schema_kind_texts(mut p: SchemaParam, owner: String, t0: StaticString, t1: StaticString, t2: StaticString,
+                      t3: StaticString, t4: StaticString, t5: StaticString, t6: StaticString, t7: StaticString,
+                      t8: StaticString, t9: StaticString):
+    """The SCHEMA_VALUE_KINDS (10) kind texts of `p` in SCHEMA_VALUE_* order ("": no text); `owner` the estimator's
+    (or function's) name the `{@E}` slot stands for, `p.name` the `{@P}` slot's (module note above)."""
+    _schema_kind_text(p, owner, 0, t0)
+    _schema_kind_text(p, owner, 1, t1)
+    _schema_kind_text(p, owner, 2, t2)
+    _schema_kind_text(p, owner, 3, t3)
+    _schema_kind_text(p, owner, 4, t4)
+    _schema_kind_text(p, owner, 5, t5)
+    _schema_kind_text(p, owner, 6, t6)
+    _schema_kind_text(p, owner, 7, t7)
+    _schema_kind_text(p, owner, 8, t8)
+    _schema_kind_text(p, owner, 9, t9)
+
 
 struct SchemaCheck(Copyable, Movable):
     """The CHECK-ONLY part of a parameter a union form (SchemaForm.check) or a "when" entry (SchemaGate.check)
