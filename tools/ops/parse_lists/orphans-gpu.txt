@@ -89,7 +89,7 @@ autograd/checks/gpu_arguments.mojo
 extratrees/checks/stage_upload_bytes_check.mojo
 neighbors/checks/fused_slot_merge_check.mojo
 transformer/checks/attention_zdot_routing_check.mojo
-training/checks/dbscan_parallel_check.mojo
+dbscan/checks/dbscan_parallel_check.mojo
 autograd/checks/gemm_gpu.mojo
 autograd/checks/view_gpu.mojo
 autograd/checks/pass1_gpu.mojo
