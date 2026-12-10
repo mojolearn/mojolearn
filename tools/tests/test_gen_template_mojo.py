@@ -300,6 +300,24 @@ def test_function_split_and_parts_lines():
     assert "prep.bin_edges's molecules may be given as its record's parts, each an array by its name: atom_ptr." in text
 
 
+def test_core11_one_item_itself_and_digest_outputs():
+    # lane last-g3 (core11's output keys): resample's one unnamed item is the output itself, several a list; a digest
+    # output is the core's text of the outputs it lists
+    f = {"name": "resample", "module": "utils", "path": "utils.resample", "doc": "R.", "c_pending": None,
+         "arrays": [{"name": "arrays", "rank": 2, "dtypes": ["F64"], "list": True}], "params": [],
+         "outputs": [{"name": "resampled", "kind": "array", "per_item": "arrays", "one_item_itself": True}]}
+    g = {"name": "linprog", "module": "optimize", "path": "optimize.linprog", "doc": "L.", "c_pending": None,
+         "arrays": [], "params": [],
+         "outputs": [{"name": "x", "kind": "array"}, {"name": "fun", "kind": "scalar"},
+                     {"name": "digest_", "kind": "scalar", "dtype": "TEXT", "digest": ["x", "fun"]}]}
+    text = render(manifest(functions=[f, g]))[mojo_template.FUNCTIONS_OUT]
+    assert ("utils.resample's resampled: one array given answers that array itself (FunctionOutputs.get(\"resampled\"))"
+            in text)
+    assert 'FunctionOutputs.list("resampled")' in text
+    assert ("optimize.linprog's digest_ is the digest text of x, fun, written by the core: "
+            'FunctionOutputs.text("digest_")') in text
+
+
 def test_round2_function_output_keys():
     # lane forms-b round 2: bool_outputs, state_family, handle_family + given_param, split_ends (true / "offsets")
     f = {"name": "cross_validate", "module": "model_selection", "path": "model_selection.cross_validate", "doc": "CV.",

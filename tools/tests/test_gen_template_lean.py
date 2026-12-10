@@ -316,6 +316,22 @@ def test_core_containers_are_read_as_any_attribute():
     assert "Runtime.contain " not in text
 
 
+def test_core11_one_item_itself_and_digest_outputs():
+    # lane last-g3 (core11's output keys): the docs say what the core answers; the call is the generic one
+    f = {"path": "utils.resample", "name": "resample", "module": "utils", "doc": "R.",
+         "signature": [{"name": "arrays", "array": True}],
+         "arrays": [{"name": "arrays", "dtypes": ["F64"], "list": True}], "params": [],
+         "outputs": [{"name": "resampled", "kind": "data", "per_item": "arrays", "one_item_itself": True},
+                     {"name": "digest_", "kind": "scalar", "dtype": "TEXT", "digest": ["resampled"]}]}
+    m = manifest([], functions=[f])
+    functions, left = ln.lean_functions(m, ln.module_namespaces(m, []), [])
+    assert not left
+    text = "\n".join(ln.function_text(functions[0], 0))
+    assert "`resampled`: one array given, that array itself; several, a `Value.list` of arrays." in text
+    assert "`digest_`: the digest text (`Value.text`) of resampled." in text
+    assert 'arrays.map (fun a => ("arrays", Option.some a))' in text
+
+
 def test_round2_function_output_keys():
     # lane forms-b round 2: bool_outputs, state_family, handle_family + given_param, split_ends (true / "offsets")
     f = {"path": "model_selection.cross_validate", "name": "cross_validate", "module": "model_selection", "doc": "CV.",

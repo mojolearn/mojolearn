@@ -1739,9 +1739,19 @@ def function_forms_lines(f):
     lines = []
     base = fn_constant(f["path"])[len("FN_"):]   # (lane adapter-names: the path's plain form, fn_constant)
     for o in f.get("outputs") or []:
-        if o.get("nested") and (o.get("split_by") or o.get("item_list")):
+        if o.get("nested") and (o.get("split_by") or o.get("item_list")) and o.get("one_item_itself"):
+            # lane last-g3 (core11, FunctionOutputSpec.one_item_itself: resample(*arrays)): the core answers ONE unnamed
+            # item as the output itself, several as the list
+            lines.append("#: %s's %s: one array given answers that array itself (FunctionOutputs.get(%s)); several, "
+                         "Python's list of arrays: FunctionOutputs.list(%s)." % (
+                             f["path"], o["name"], json.dumps(o["name"]), json.dumps(o["name"])))
+        elif o.get("nested") and (o.get("split_by") or o.get("item_list")):
             lines.append("#: %s's %s is Python's list of arrays: FunctionOutputs.list(%s)." % (
                 f["path"], o["name"], json.dumps(o["name"])))
+        elif o.get("digest"):
+            # lane last-g3 (core11, FunctionOutputSpec.digest_of): a TEXT output the core writes from the listed outputs
+            lines.append("#: %s's %s is the digest text of %s, written by the core: FunctionOutputs.text(%s)." % (
+                f["path"], o["name"], ", ".join(o["digest"]), json.dumps(o["name"])))
         elif o.get("container") in ("tuple", "list") and set(o.get("item_types") or []) == {"int"}:
             lines.append("#: %s's %s is Python's %s of ints: FunctionOutputs.ints(%s)." % (
                 f["path"], o["name"], o["container"], json.dumps(o["name"])))
