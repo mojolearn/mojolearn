@@ -2509,6 +2509,12 @@ def _run_method_body(target: Int, method_name: String, var keys: List[String], v
     var exog_held = List[Float32]()
     if (method.inputs & SCHEMA_INPUT_EXOG) != 0 and len(keys) > 0:
         member_call_exog(e, method.op, method.query, method.op == MEMBER_OP_FIT, call, keys, values, exog_held)
+        if call.x.rows > 0 and len(exog_held) > 0:
+            # lane fix-verify (round 1: identity.arima-exog-named-1d / -2d / -3d-batch refused "an ARIMA member writes
+            # ARIMA.forecast (series x width) into a dense host float32 view"): the regressors are X of the C form,
+            # so the call's output is sized and kept by the core (`member_host_call_result`, below), as capi
+            # `_call_named_body` sizes a forecast given exog; was `member_host_call` with no dst. One compare per call
+            xy = True
     call.flags = 0
     if method.query >= 0:
         call.flags = MEMBER_FAMILY_QUERY
