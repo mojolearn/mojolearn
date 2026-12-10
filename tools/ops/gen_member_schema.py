@@ -817,6 +817,10 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # scalar (G10 W3 copulas); a rank-1 X (or a number) is n x 1 and the answer comes back in X's rank (G11 W1
                # Cholesky.solve, KaplanMeierFitter)
                "x_vector_row", "x_vector_column",
+               # lane core8 (capi-root2 NOT DONE; thin7-core g2 #2): X is NOT in the fitted feature space (Cholesky's
+               # solve takes right-hand sides B): its column names are never matched to the fit's
+               # (SchemaMethod.x_not_features; the C root's `_feature_names_x`)
+               "x_not_features",
                # lane wiring-core (G16 W4; manifest only): X of any rank as one column, the answer in X's shape
                "x_any_rank",
                # lane wiring-core (G14 W9; manifest only): a structured y (event, time) as n x 2 rows, event first
@@ -3158,6 +3162,10 @@ def check_wave1_method(e, m, w):
                                 if f in m) > 1):
             # (lane thin4-core: one x form per method: SchemaMethod.x_vector holds one)
             problem(w, "%s takes true, on a method taking X (one x form per method)" % key)
+    if "x_not_features" in m and (m["x_not_features"] is not True or m.get("op") == "FIT" or not any(
+            isinstance(s, str) and s.startswith("X:") for s in m.get("inputs", []))):
+        # lane core8: a non-fit method taking X whose X is not in the fitted feature space
+        problem(w, "x_not_features takes true, on a method other than a fit that takes X")
     if "fit_keywords_of" in m:
         fk = m["fit_keywords_of"]
         est_params = {p.get("name"): p for p in e.get("params", []) if isinstance(p, dict)}
@@ -5467,6 +5475,9 @@ def method_pass3_lines(e, m, k, texts):
         out.append("    m%d.out_text_bool = %d" % (k, bool_bits))
     # lane thin2-core (row 23): the rank-1 X the core admits for this method (SchemaMethod.x_vector: 1 one row, 2 one
     # column), was Python's `_row_of` / `_column_of` and R's / MATLAB's rank rules
+    if m.get("x_not_features"):
+        # lane core8: X's column names are not matched to the fit's (the C root's `_feature_names_x`)
+        out.append("    m%d.x_not_features = True" % k)
     if m.get("x_vector_row"):
         out.append("    m%d.x_vector = 1" % k)
     elif m.get("x_vector_column"):

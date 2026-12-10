@@ -1737,6 +1737,16 @@ def _feature_names_x(entry: MemberStatePtr, mut call: MemberCall, names: List[St
         # lane capi-root2 (thin7-core FOR 6, g2 #2): inverse_transform's X is in the OUTPUT space, not the fitted
         # features (scikit-learn validates no feature names there): its names are not matched. One compare
         return
+    if entry[].record.named():
+        # lane core8 (capi-root2 NOT DONE): a method whose X is not in the fitted feature space (Cholesky's solve: its
+        # right-hand sides B; schema "x_not_features") matches no names. One method scan, only for a call given names
+        var xm = -1
+        try:
+            xm = _method_index(entry[].record, op, method_query)
+        except:
+            xm = -1  # (no such method: the names are matched as before; the call's own refusal stands)
+        if xm >= 0 and schema_estimator_ref(entry[].record.index)[].methods[xm].x_not_features:
+            return
     var method = _method_name_of(entry, op, method_query)
     var order = feature_names_order(entry[].record.feature_names, names, entry[].record.name, method,
                                     entry[].record.feature_names_mode)
