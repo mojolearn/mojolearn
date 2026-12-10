@@ -59,7 +59,6 @@ from core.member_schema_types import (
     SchemaValue, SchemaEstimator, SCHEMA_VALUE_ESTIMATOR, SCHEMA_ESTIMATOR_SPEC, SCHEMA_STAGE_CONSTRUCT,
 )
 from core.member_schema import schema_check_on
-from core.member_schema import schema_check_fitted_set  # lane fix-convc: a fitted state's set_params
 from core.member_schema_state import MemberSchemaRecord
 from core.member_schema_cache import schema_estimator_ref
 from core.member_families import (
@@ -765,12 +764,6 @@ def _set_plain(mut plan: MemberPlan, mut state: Int, mut record: MemberSchemaRec
         else:
             merged_keys.append(given_keys[i].copy())
             merged_values.append(given_values[i].copy())
-    if fitted:
-        # lane fix-convc: a fitted state's fit is carried into (or waits on) the new values, which no fit then checks;
-        # the changed fit-stage parameters are checked now, before any state is made (core/member_schema.mojo
-        # `schema_check_fitted_set`: the old forest door's set_params refusing numeric_mode='typo' /
-        # inference_engine='bad'). Once per set_params of a fitted state
-        schema_check_fitted_set(schema, merged_keys, merged_values, given_keys, True)
     var made = _made_with_grids(record.index, merged_keys, merged_values, grid_keys, grid_values)
     if fitted:
         # the fit goes with the state: the new state imports every fitted block of the old one. Where the member refuses

@@ -2678,34 +2678,6 @@ def schema_check_given(e: SchemaEstimator, readv: SchemaGiven, stage: Int, c_pat
                 _ = _param(e, k, finals[k], finals, at, sink, True, c_path, _PHASE_TRUNC, True)
 
 
-def schema_check_fitted_set(e: SchemaEstimator, keys: List[String], values: List[SchemaValue],
-                            changed: List[String], c_path: Bool) raises:
-    """set_params of a FITTED state (lane fix-convc): each CHANGED parameter whose checks belong to the fit stages that
-    read no data (SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_XY) checked now, both phases, with no data known (every data
-    comparison is guarded by a known extent), the state's merged values (`keys` / `values`) read by its conds. The fit
-    is carried into the new values (or waits on them), so a value its fit stage would refuse would otherwise govern
-    the fitted model unchecked: the old forest door's set_params ran the constructor checks it ran at fit (origin/main
-    bindings/mojolearn/_forest_protocol.py `set_params` -> trees_public_forest_set_params, its `_refresh_config`), and
-    the old test refused numeric_mode='typo' and inference_engine='bad' there (test_parity_forest.py:54-67, 154-165).
-    Once per set_params of a fitted state; nothing for a parameter of the construct or data stages."""
-    if len(changed) == 0:
-        return
-    var readv = schema_given(e, keys, values)
-    var sink = _layout(e)
-    sink.check_only = True
-    var at = SchemaAt()
-    for j in range(len(e.params)):  # small-loop(the estimator's parameters, in the door's order)
-        ref p = e.params[j]
-        if readv.given[j] < 0 or (p.stage != SCHEMA_STAGE_FIT and p.stage != SCHEMA_STAGE_FIT_XY):
-            continue
-        var is_changed = False
-        for k in range(len(changed)):  # small-loop(the parameters the set_params names)
-            if changed[k] == p.name:
-                is_changed = True
-        if is_changed:
-            _ = _param(e, j, readv.finals[j], readv.finals, at, sink, True, c_path, _PHASE_ALL, True)
-
-
 def schema_check_on(e: SchemaEstimator, keys: List[String], values: List[SchemaValue], stage: Int,
                     c_path: Bool, n_features: Int = -1) raises:
     """`schema_check_at` with only X's width known (`n_features`, -1: not known yet): the form every caller before

@@ -21578,7 +21578,7 @@
   },
   {
    "name": "py99_random_forest_classifier_refused_settings_keep_the_fit",
-   "fixture": "test_parity_forest.py:54-67, 250-262, 317-325 (archive) test_refused_settings_leave_the_fit_in_place / test_constructor_checks_at_fit [RandomForestClassifier]: fitted (n_estimators=2, max_depth=3, random_state=0) on 40 x 4 rows: set_params(unknown=1) ValueError; device='invalid' ValueError 'device' and numeric_mode='typo' ValueError 'numeric_mode', each leaving the same predictions; set_params(max_depth=2) kept; n_jobs=2 NotImplementedError 'n_jobs' and inference_engine='typo' refused in the enum's words (the old Python class refused them at fit; the core's schema stage for both is construct, so the make refuses: core/schema/forest.json, extra_trees.json). The old rows were a numpy draw: lcg rows here, labels in {0, 1} (checks-a missing-python 99 100)",
+   "fixture": "test_parity_forest.py:54-67, 250-262, 317-325 (archive) test_refused_settings_leave_the_fit_in_place / test_constructor_checks_at_fit [RandomForestClassifier]: fitted (n_estimators=2, max_depth=3, random_state=0) on 40 x 4 rows: set_params(unknown=1) ValueError; device='invalid' ValueError 'device' (the old set_params admitted the device where given); numeric_mode='typo' stored by set_params (the old package's set_params checked values at the fit: e8b04101e1^ bindings/trees_public_lifecycle_native_door.mojo `_set_params`, bindings/mojolearn/tests/test_forest_protocol.py:51-60 'The parameter checks run at fit ... as in scikit-learn'), the same predictions after both, and the next fit refused with ValueError 'numeric_mode' (the last call); set_params(max_depth=2) kept; n_jobs=2 NotImplementedError 'n_jobs' and inference_engine='typo' refused in the enum's words (the old Python class refused them at fit; the core's schema stage for both is construct, so the make refuses: core/schema/forest.json, extra_trees.json). The old rows were a numpy draw: lcg rows here, labels in {0, 1} (checks-a missing-python 99 100)",
    "estimator": "RandomForestClassifier",
    "construct": [
     {
@@ -21684,13 +21684,7 @@
        "kind": "str",
        "text": "typo"
       }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "numeric_mode"
-      ]
-     }
+     ]
     },
     {
      "method": "predict",
@@ -21785,6 +21779,17 @@
                 {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+     }
+    },
+    {
+     "method": "fit",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
+     "refusal": {
+      "contains": [
+       "ValueError",
+       "numeric_mode"
+      ]
      }
     }
    ]
@@ -21897,13 +21902,7 @@
        "kind": "str",
        "text": "typo"
       }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "numeric_mode"
-      ]
-     }
+     ]
     },
     {
      "method": "predict",
@@ -21998,6 +21997,17 @@
                 {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+     }
+    },
+    {
+     "method": "fit",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
+     "refusal": {
+      "contains": [
+       "ValueError",
+       "numeric_mode"
+      ]
      }
     }
    ]
@@ -22110,13 +22120,7 @@
        "kind": "str",
        "text": "typo"
       }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "numeric_mode"
-      ]
-     }
+     ]
     },
     {
      "method": "predict",
@@ -22217,6 +22221,17 @@
                 {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+     }
+    },
+    {
+     "method": "fit",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
+     "refusal": {
+      "contains": [
+       "ValueError",
+       "numeric_mode"
+      ]
      }
     }
    ]
@@ -22329,13 +22344,7 @@
        "kind": "str",
        "text": "typo"
       }
-     ],
-     "refusal": {
-      "contains": [
-       "ValueError",
-       "numeric_mode"
-      ]
-     }
+     ]
     },
     {
      "method": "predict",
@@ -22436,6 +22445,17 @@
                 {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"
+     }
+    },
+    {
+     "method": "fit",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
+     "refusal": {
+      "contains": [
+       "ValueError",
+       "numeric_mode"
+      ]
      }
     }
    ]
@@ -42256,7 +42276,7 @@
   },
   {
    "name": "py95_random_forest_classifier_engine_reported_and_revalidated",
-   "fixture": "test_parity_forest.py:54-67, 154-165 (archive) test_engine_reported_and_revalidated[RandomForestClassifier]: (n_estimators=4, max_depth=3, random_state=0, inference_engine='parallel_groves') fitted on 40 x 4 rows: the parameter and inference_engine_ read 'parallel_groves'; with 'sequential' inference_engine_ is 'sequential'; inference_engine 'bad' is refused naming it (the old Python attribute assignment was checked at predict; set_params here, the stage the core's schema gives it); inference_engine=False refused naming it. The old rows were a numpy draw: lcg rows here (checks-a missing-python 95)",
+   "fixture": "test_parity_forest.py:54-67, 154-165 (archive) test_engine_reported_and_revalidated[RandomForestClassifier]: (n_estimators=4, max_depth=3, random_state=0, inference_engine='parallel_groves') fitted on 40 x 4 rows: the parameter and inference_engine_ read 'parallel_groves'; with 'sequential' inference_engine_ is 'sequential'; inference_engine 'bad' is stored by set_params and refused naming it at the next fit (the old Python attribute assignment was checked at the next use; the old package's set_params stored values and checked them at fit, e8b04101e1^ bindings/trees_public_lifecycle_native_door.mojo `_set_params` 'value checks stay at fit', bindings/mojolearn/tests/test_forest_protocol.py:51-60); inference_engine=False refused naming it. The old rows were a numpy draw: lcg rows here (checks-a missing-python 95)",
    "calls": [
     {
      "make": {
@@ -42416,7 +42436,13 @@
        "text": "bad"
       }
      ],
+     "on": "$m"
+    },
+    {
+     "method": "fit",
      "on": "$m",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "inference_engine"
      }
@@ -42607,7 +42633,13 @@
        "text": "bad"
       }
      ],
+     "on": "$m"
+    },
+    {
+     "method": "fit",
      "on": "$m",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": "inference_engine"
      }
@@ -42798,7 +42830,13 @@
        "text": "bad"
       }
      ],
+     "on": "$m"
+    },
+    {
+     "method": "fit",
      "on": "$m",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}],
      "refusal": {
       "contains": "inference_engine"
      }
@@ -42989,7 +43027,13 @@
        "text": "bad"
       }
      ],
+     "on": "$m"
+    },
+    {
+     "method": "fit",
      "on": "$m",
+     "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}},
+                {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}],
      "refusal": {
       "contains": "inference_engine"
      }
