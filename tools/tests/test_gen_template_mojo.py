@@ -538,6 +538,15 @@ def test_dict_arrays_params_are_offered_as_the_dict_keys_and_values():
     assert '        if fit_params_keys:\n            keys.append(String("fit_params"))' in text
     assert "values.append(named_dict(predict_params_keys.value(), predict_params_values.value()))" in text
     assert "return self.member.call_admit_named(MEMBER_OP_PREDICT, 2, keys, values, arrays_, array_keys_," in text
+    # audit matlab-mojo: the declared arrays go under their CORE names, written by the generated body; the caller names
+    # only the variadic list's entries, one name per array
+    assert ("    def fit_conformalize(mut self, X: MemberMatrix, y: MemberMatrix, params_arrays: List[MemberMatrix], "
+            "params_arrays_keys: List[String], *, ") in text
+    assert '        arrays_.append(X)\n        array_keys_.append(String("X"))' in text
+    assert '        arrays_.append(y)\n        array_keys_.append(String("y"))' in text
+    assert "        if len(params_arrays_keys) != len(params_arrays):" in text
+    assert "            array_keys_.append(params_arrays_keys[k_])" in text
+    assert "array_keys_: List[String]" not in text.split("def fit_conformalize(")[1].split("\n")[0]
 
 
 def test_an_unused_parameter_fails_generation():

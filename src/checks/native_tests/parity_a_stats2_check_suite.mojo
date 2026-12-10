@@ -204,11 +204,6 @@ struct HeldCcr(Movable):
         self.ccr = CrossConformalRegressor(wrapped=Member(String("CrossConformalRegressor"), keys, values))
 
 
-def _xy_keys() -> List[String]:
-    var k: List[String] = ["X", "y"]
-    return k^
-
-
 def _cross_regressor() raises:
     var data = _cv_data(60)
     var head = List[Float32]()
@@ -223,7 +218,9 @@ def _cross_regressor() raises:
     var levels: List[Float64] = [0.8, 0.9]
     var held = HeldCcr(levels)
     ref ccr = held.ccr
-    _ = ccr.fit_conformalize(_xy_keys(), f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"), List[MemberMatrix]())
+    # (audit matlab-mojo: the generated method names its declared arrays X / y itself; the empty list's names last)
+    _ = ccr.fit_conformalize(f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"), List[MemberMatrix](),
+                             List[String]())
     require(len(ccr.folds_()) == 50 and len(ccr.conformity_scores_()) == 50, "folds_ / conformity_scores_ are not 50 long")
     var answer = ccr.predict_interval(f32_matrix(tail, 10, 2, "X"))
     var y_pred = answer.f64(answer.name_at(0))
@@ -238,8 +235,8 @@ def _cross_regressor() raises:
                                     _views1(f32_matrix(tail, 10, 2, "X")), _flags(2), med_words)
     require(same_f64(med.f64(med.name_at(1)), iv), "aggregate_predictions='median' moved the plus intervals")
     var again = HeldCcr(levels)
-    _ = again.ccr.fit_conformalize(_xy_keys(), f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"),
-                                   List[MemberMatrix]())
+    _ = again.ccr.fit_conformalize(f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"), List[MemberMatrix](),
+                                   List[String]())
     require(same_f64(again.ccr.folds_(), ccr.folds_()), "a second fit draws other folds_")
     _ = len(head)
     _ = len(tail)
@@ -285,30 +282,30 @@ def _digests() raises:
     except:
         before = String("")
     require(before.byte_length() == 0, "SplitConformalRegressor has a digest before its fit")
-    var fk: List[String] = ["X_train", "y_train"]
-    var ck: List[String] = ["X_conformalize", "y_conformalize"]
-    _ = scr.fit(fk, f32_matrix(x, 10, 2, "X"), f32_matrix(y, 10, 1, "y"), List[MemberMatrix]())
+    # (audit matlab-mojo: the generated fit / conformalize name X_train / y_train / X_conformalize / y_conformalize
+    # themselves; the params list's names last)
+    _ = scr.fit(f32_matrix(x, 10, 2, "X"), f32_matrix(y, 10, 1, "y"), List[MemberMatrix](), List[String]())
     var xc = List[Float32]()
     var yc = List[Float32]()
     for i in range(20, 40):  # small-loop(rows 10-19)
         xc.append(x[i])
     for i in range(10, 20):  # small-loop(rows 10-19)
         yc.append(y[i])
-    _ = scr.conformalize(ck, f32_matrix(xc, 10, 2, "X"), f32_matrix(yc, 10, 1, "y"), List[MemberMatrix]())
+    _ = scr.conformalize(f32_matrix(xc, 10, 2, "X"), f32_matrix(yc, 10, 1, "y"), List[MemberMatrix](), List[String]())
     var first = scr.digest()
     require(first.byte_length() == 64, "the digest is not 64 hex digits")
     _ = scr.predict_interval(f32_matrix(x, 3, 2, "X"))
     _ = scr.predict(f32_matrix(x, 3, 2, "X"))
     require(scr.digest() == first, "a read-only call moved the digest")
     var other = SplitConformalRegressor(wrapped=Member(String("SplitConformalRegressor"), keys, values))
-    _ = other.fit(fk, f32_matrix(x, 10, 2, "X"), f32_matrix(y, 10, 1, "y"), List[MemberMatrix]())
+    _ = other.fit(f32_matrix(x, 10, 2, "X"), f32_matrix(y, 10, 1, "y"), List[MemberMatrix](), List[String]())
     var xo = List[Float32]()
     var yo = List[Float32]()
     for i in range(24, 40):  # small-loop(rows 12-19)
         xo.append(x[i])
     for i in range(12, 20):  # small-loop(rows 12-19)
         yo.append(y[i])
-    _ = other.conformalize(ck, f32_matrix(xo, 8, 2, "X"), f32_matrix(yo, 8, 1, "y"), List[MemberMatrix]())
+    _ = other.conformalize(f32_matrix(xo, 8, 2, "X"), f32_matrix(yo, 8, 1, "y"), List[MemberMatrix](), List[String]())
     require(other.digest() != first, "another conformalize set gives the same digest")
     var lr2 = plain(String("LinearRegression"))
     var kk: List[String] = ["estimator", "confidence_level", "cv", "random_state"]
@@ -318,7 +315,7 @@ def _digests() raises:
     kv.append(named_int(3))
     kv.append(named_int(1))
     var ccr = CrossConformalRegressor(wrapped=Member(String("CrossConformalRegressor"), kk, kv))
-    _ = ccr.fit_conformalize(_xy_keys(), f32_matrix(x, 20, 2, "X"), f32_matrix(y, 20, 1, "y"), List[MemberMatrix]())
+    _ = ccr.fit_conformalize(f32_matrix(x, 20, 2, "X"), f32_matrix(y, 20, 1, "y"), List[MemberMatrix](), List[String]())
     var cd = ccr.digest()
     _ = ccr.predict_interval(f32_matrix(x, 4, 2, "X"))
     require(cd.byte_length() == 64 and ccr.digest() == cd, "CrossConformalRegressor's digest moved with a read")
@@ -344,18 +341,16 @@ def _prefit() raises:
     values.append(est.estimator_value())
     values.append(named_float(0.9))
     var scr = SplitConformalRegressor(wrapped=Member(String("SplitConformalRegressor"), keys, values))
-    var ck: List[String] = ["X_conformalize", "y_conformalize"]
     var xc = List[Float32]()
     var yc = List[Float32]()
     for i in range(60, 100):  # small-loop(rows 30-49)
         xc.append(data[0][i])
     for i in range(30, 50):  # small-loop(rows 30-49)
         yc.append(data[1][i])
-    _ = scr.conformalize(ck, f32_matrix(xc, 20, 2, "X"), f32_matrix(yc, 20, 1, "y"), List[MemberMatrix]())
+    _ = scr.conformalize(f32_matrix(xc, 20, 2, "X"), f32_matrix(yc, 20, 1, "y"), List[MemberMatrix](), List[String]())
     var problem = String("")
     try:
-        var fk: List[String] = ["X_train", "y_train"]
-        _ = scr.fit(fk, f32_matrix(xc, 20, 2, "X"), f32_matrix(yc, 20, 1, "y"), List[MemberMatrix]())
+        _ = scr.fit(f32_matrix(xc, 20, 2, "X"), f32_matrix(yc, 20, 1, "y"), List[MemberMatrix](), List[String]())
     except e:
         problem = String(e)
     expect_words(problem, "prefit", "SplitConformalRegressor(prefit=True).fit")
@@ -391,10 +386,9 @@ def _classifier() raises:
     values.append(named_text("aps"))
     values.append(named_int(3))
     var scc = SplitConformalClassifier(wrapped=Member(String("SplitConformalClassifier"), keys, values))
-    var fk: List[String] = ["X_train", "y_train"]
-    var ck: List[String] = ["X_conformalize", "y_conformalize"]
-    _ = scc.fit(fk, f32_matrix(even_x, 30, 2, "X"), f32_matrix(even_y, 30, 1, "y"), List[MemberMatrix]())
-    _ = scc.conformalize(ck, f32_matrix(odd_x, 30, 2, "X"), f32_matrix(odd_y, 30, 1, "y"), List[MemberMatrix]())
+    _ = scc.fit(f32_matrix(even_x, 30, 2, "X"), f32_matrix(even_y, 30, 1, "y"), List[MemberMatrix](), List[String]())
+    _ = scc.conformalize(f32_matrix(odd_x, 30, 2, "X"), f32_matrix(odd_y, 30, 1, "y"), List[MemberMatrix](),
+                         List[String]())
     var sets = scc.predict_set(f32_matrix(data[0], 5, 2, "X"))
     require(len(sets.f64(sets.name_at(1))) == 10, "predict_set's sets are not (5, 2, 1)")
     var kd: List[String] = ["k"]
@@ -420,7 +414,8 @@ def _classifier() raises:
     var unknown: List[Float32] = [0.0, 1.0, 2.0, 0.0]
     var words = String("")
     try:
-        _ = pre.conformalize(ck, f32_matrix(data[0], 4, 2, "X"), f32_matrix(unknown, 4, 1, "y"), List[MemberMatrix]())
+        _ = pre.conformalize(f32_matrix(data[0], 4, 2, "X"), f32_matrix(unknown, 4, 1, "y"), List[MemberMatrix](),
+                             List[String]())
     except e:
         words = String(e)
     expect_words(words, "classes_", "conformalize with a label outside classes_")

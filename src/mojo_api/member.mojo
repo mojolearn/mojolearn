@@ -105,6 +105,15 @@ def mojo_api_error(text: String) -> Error:
     return Error(_ARGS + text)
 
 
+def _check_array_names(arrays: List[MemberMatrix], array_keys: List[String]) raises:
+    """A named array block's names: none (the declared order) or one per array (audit matlab-mojo: the C entry reads
+    one name per array of the block, so a shorter list was read past its end; once per call, before the block is laid
+    out)."""
+    if len(array_keys) != 0 and len(array_keys) != len(arrays):
+        raise mojo_api_error(String(len(array_keys)) + " array names for " + String(len(arrays))
+                             + " arrays: give one name per array, or none for the declared order")
+
+
 def host_matrix(data: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises -> MemberMatrix:
     """A dense row-major host view of `rows` x `cols` elements of `dtype` at address `data` (no copy): the
     zero-copy door for a caller holding its own memory (a pointer from a MAX host buffer, an UnsafePointer). Rows
@@ -2165,6 +2174,7 @@ struct Member(Movable):
                          mut words: List[Int64]) raises -> NamedOutputs:
         """The admit call with the caller's NAMES for its array block (`array_keys[k]` names `arrays[k]`: a
         state_dict's names)."""
+        _check_array_names(arrays, array_keys)
         var made = List[Int]()
         return self._admit(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
                            CArrays(arrays, array_keys), word_outputs, List[String](), False, words, made)
@@ -2175,6 +2185,7 @@ struct Member(Movable):
                          mut words: List[Int64]) raises -> NamedOutputs:
         """`call_admit_named` of a method that takes X (and y, sample_weight: `MemberMatrix()` none) BESIDE its declared
         arrays, as the C entry does (lane mojo-fix: the admit call took no X). X may be a rank-3 view (`x.steps`)."""
+        _check_array_names(arrays, array_keys)
         var made = List[Int]()
         return self._admit(operation, query, x, y, weights, keys, values, CArrays(arrays, array_keys), word_outputs,
                            List[String](), False, words, made)

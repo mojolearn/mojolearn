@@ -1389,9 +1389,22 @@ def admit_method_text(m):
     name = method_ident(m)
     if m["hidden"]:
         name = "_" + name  # lane adapt2 (nn2b2 W2): the core's construction step (Member.with_block), private by name
-    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_", "state_names_"}
+    taken = {"keys", "values", "arrays_", "words_", "flags_", "result_", "states_", "state_names_", "array_keys_"}
     args, body = [], ["        var keys = List[String]()", "        var values = List[SchemaValue]()",
                       "        var arrays_ = List[MemberMatrix]()"]
+    # audit matlab-mojo (fix-cpp-args audit, as C++ / Rust / Go and Python's _dict_of_block): a NAMED block that has
+    # declared arrays (the conformal X_train / y_train / X_conformalize / y_conformalize, MoEBlock.set_weights' router
+    # ...) sends each declared array under its CORE name, written here; the caller names only a variadic list's
+    # entries (`<list>_keys`, one per array: a dict param's array entries). Was: the caller gave one `array_keys_` for
+    # the whole block and retyped the declared names, a wrong or short list naming the wrong array (or fewer names
+    # than arrays). A block of only caller-named lists (a state dict) keeps its one `array_keys_`. Not on the states
+    # path (call_admit_states sends no names) nor beside held arrays (their names are the core's own order).
+    arrays_of = m.get("arrays") or []
+    declared_named = (bool(m.get("arrays_named")) and "state" not in [o.get("kind") for o in m.get("outputs") or []]
+                      and any(not a.get("variadic") for a in arrays_of)
+                      and all(not a.get("held") and not a.get("held_by") for a in arrays_of))
+    if declared_named:
+        body.append("        var array_keys_ = List[String]()")
     # adapters5 (core-asks CA-3; genfix4 G4-2 "held_by"): an estimator param whose held arrays the block passes
     # (GradScaler.step's optimizer) is the caller's Member, first in Python's order: its held arrays go in the declared
     # place and it travels as its ESTIMATOR value (Member.estimator_value: registered once, unregistered at its free)
@@ -1415,13 +1428,26 @@ def admit_method_text(m):
             continue
         arg = mojo_arg(a["name"], taken)
         taken.add(arg)
-        if a.get("variadic"):
+        if a.get("variadic") and declared_named:
+            # (audit matlab-mojo: the list's entries under the caller's names, one name per array, checked once)
+            akeys = mojo_arg(a["name"] + "_keys", taken)
+            taken.add(akeys)
+            args += ["%s: List[MemberMatrix]" % arg, "%s: List[String]" % akeys]
+            body += ["        if len(%s) != len(%s):" % (akeys, arg),
+                     "            raise Error(\"ValueError: %s: \" + String(len(%s)) + \" names for \" + String(len(%s)) "
+                     "+ \" arrays\")" % (a["name"], akeys, arg),
+                     "        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
+                     "            arrays_.append(%s[k_])" % arg,
+                     "            array_keys_.append(%s[k_])" % akeys]
+        elif a.get("variadic"):
             args.append("%s: List[MemberMatrix]" % arg)
             body += ["        for k_ in range(len(%s)):  # driver-loop: over the caller's arrays" % arg,
                      "            arrays_.append(%s[k_])" % arg]
         else:
             args.append("%s: MemberMatrix" % arg)
             body.append("        arrays_.append(%s)" % arg)
+            if declared_named:
+                body.append("        array_keys_.append(String(%s))" % json.dumps(a["name"]))
     kw = []
     for q in m.get("params", []):
         key = json.dumps(q["name"])
@@ -1444,8 +1470,9 @@ def admit_method_text(m):
             # lane matlab-mojo (fix-cpp-args audit, owed): a dict whose array entries travel in the method's named block
             # (the conformal fit_params / predict_params, manifest "dict_arrays"; the block's variadic list "dict_of"
             # it): the DICT naming its entries, as the C++ / Rust / Go keywords and Python's `_dict_of_value` send it.
-            # `<arg>_keys` the entries' names: an ARRAY entry is given in the block under its key (array_keys_ names
-            # it), a NUMBER entry is `<arg>_values[k]` (absent: every entry is an array entry). The core
+            # `<arg>_keys` the entries' names: an ARRAY entry is given in the block under its key (the variadic list's
+            # `<list>_keys` names it: declared_named), a NUMBER entry is `<arg>_values[k]` (absent: every entry is an
+            # array entry). The core
             # (conformal_member.mojo `_keywords`) takes each named key from the block, else the DICT's number; a method
             # with two dicts (fit_conformalize) needs this to place an entry (the core refused it in words without it).
             # Was: not offered (fit_keyword_form has no dict form), so a Mojo caller could not give it.
@@ -1522,8 +1549,9 @@ def admit_method_text(m):
         sig = "".join(", " + a for a in args)
         return ["    def %s(mut self%s) raises -> Member:" % (name, sig), doc] + body
     named_block = bool(m.get("arrays_named"))
-    if named_block:
-        # lane wire-gen2 (C54 "named": true): the caller names the arrays (a state_dict's names)
+    if named_block and not declared_named:
+        # lane wire-gen2 (C54 "named": true): the caller names the arrays (a state_dict's names); a block with declared
+        # arrays names them itself (declared_named, above)
         args = ["array_keys_: List[String]"] + args
     body.append("        var flags_ = List[Bool]()")
     for k in kinds:
