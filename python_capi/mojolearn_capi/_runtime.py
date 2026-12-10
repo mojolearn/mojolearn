@@ -638,14 +638,21 @@ def column():
 
 def core_version():
     """The version of the package the loaded core library was generated with (mojolearn_core_version)."""
+    return _text_answer(_core_version, "core_version")
+
+
+def _text_answer(fn, what, lead=(), tail=()):
+    """THE TEXT ANSWER of an entry of the length-first protocol (capi/mojolearn_core.h: a NULL buffer answers the
+    length, then the bytes are copied): fn(*lead, buffer, capacity, &length, *tail) twice, a refusal raised in the
+    core's words; the UTF-8 text. Once per read. (lane py-thin: one reader for the eight copies of this protocol.)"""
     length = c_int64(0)
-    rc = _core_version(None, 0, byref(length))
+    rc = fn(*lead, None, 0, byref(length), *tail)
     if rc:
-        _raise("core_version", rc)
+        _raise(what, rc)
     buf = ctypes.create_string_buffer(length.value + 1)
-    rc = _core_version(ctypes.addressof(buf), length.value + 1, byref(length))
+    rc = fn(*lead, ctypes.addressof(buf), length.value + 1, byref(length), *tail)
     if rc:
-        _raise("core_version", rc)
+        _raise(what, rc)
     return buf.raw[:length.value].decode("utf-8")
 
 
@@ -3639,15 +3646,7 @@ def _free(family, handle, lent=None):
 def _class_name(state):
     """The Python class name of a state (ABI 11 mojolearn_estimator_class, the text buffer protocol: the length
     first)."""
-    length = c_int64(0)
-    rc = _estimator_class(state, None, 0, byref(length))
-    if rc:
-        _raise("estimator_class", rc)
-    buf = ctypes.create_string_buffer(length.value + 1)
-    rc = _estimator_class(state, ctypes.addressof(buf), length.value + 1, byref(length))
-    if rc:
-        _raise("estimator_class", rc)
-    return buf.raw[:length.value].decode("utf-8")
+    return _text_answer(_estimator_class, "estimator_class", (state,))
 
 
 def _class_for(name):
@@ -4711,18 +4710,10 @@ class _Estimator:
 
     def _param_keys(self, deep):
         """mojolearn_estimator_param_names: the core's parameter keys (the text buffer protocol, joined by \\x1f)."""
-        length, count = c_int64(0), c_int64(0)
+        count = c_int64(0)
         with self._lock:
-            h = self._live()
-            rc = _param_names(h, 1 if deep else 0, None, 0, byref(length), byref(count))
-            if rc:
-                _raise("estimator_param_names", rc)
-            buf = ctypes.create_string_buffer(length.value + 1)
-            rc = _param_names(h, 1 if deep else 0, ctypes.addressof(buf), length.value + 1, byref(length),
-                              byref(count))
-            if rc:
-                _raise("estimator_param_names", rc)
-        text = buf.raw[:length.value].decode("utf-8")
+            text = _text_answer(_param_names, "estimator_param_names", (self._live(), 1 if deep else 0),
+                                (byref(count),))
         return text.split("\x1f") if text else []
 
     def set_params(self, **params):
@@ -5132,17 +5123,10 @@ class _Estimator:
         if rc:
             _raise("estimator_notice", rc)
         found = []
-        for i in range(count.value):
-            length, category = c_int64(), c_int64()
-            rc = _notice(d["_family"], h, i, None, 0, byref(length), byref(category), None)
-            if rc:
-                _raise("estimator_notice", rc)
-            buf = ctypes.create_string_buffer(length.value + 1)
-            rc = _notice(d["_family"], h, i, ctypes.addressof(buf), length.value + 1, byref(length), byref(category),
-                         None)
-            if rc:
-                _raise("estimator_notice", rc)
-            found.append((buf.raw[:length.value].decode("utf-8"), _warning_class(category.value)))
+        for i in range(count.value):  # driver-loop: over the fit's notices (a few)
+            category = c_int64()
+            text = _text_answer(_notice, "estimator_notice", (d["_family"], h, i), (byref(category), None))
+            found.append((text, _warning_class(category.value)))
         return found
 
     def _call_y(self, slot, y):
@@ -6207,16 +6191,8 @@ def model_format(source):
     else:
         with open(_fs_path(source, "source"), "rb") as f:
             data = f.read()
-    length = c_int64(0)
     src = data if data else None  # bytes go to the void* by pointer (ctypes), no copy; NULL only with length 0
-    rc = _model_format(src, len(data), None, 0, byref(length))
-    if rc:
-        _raise("model_format", rc)
-    buf = ctypes.create_string_buffer(length.value + 1)
-    rc = _model_format(src, len(data), ctypes.addressof(buf), length.value + 1, byref(length))
-    if rc:
-        _raise("model_format", rc)
-    return buf.raw[:length.value].decode("utf-8")
+    return _text_answer(_model_format, "model_format", (src, len(data)))
 
 
 def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
@@ -6270,16 +6246,8 @@ def _warning_class(category):
 
 def estimator_names():
     """Every estimator name the loaded library describes (mojolearn_estimator_count / _name)."""
-    out = []
-    for i in range(_estimator_count()):
-        length = c_int64(0)
-        _estimator_name(i, None, 0, byref(length))
-        buf = ctypes.create_string_buffer(length.value + 1)
-        rc = _estimator_name(i, ctypes.addressof(buf), length.value + 1, byref(length))
-        if rc:
-            _raise("estimator_name", rc)
-        out.append(buf.raw[:length.value].decode("utf-8"))
-    return out
+    return [_text_answer(_estimator_name, "estimator_name", (i,))
+            for i in range(_estimator_count())]  # driver-loop: over the library's estimator names
 
 
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
@@ -7025,16 +6993,8 @@ def _result_names(result, count=None):
             _raise("result_count", rc)
         count = n.value
     names = []
-    for i in range(count):
-        length = c_int64(0)
-        rc = _result_name(result, i, None, 0, byref(length))
-        if rc:
-            _raise("result_name", rc)
-        buf = ctypes.create_string_buffer(length.value + 1)
-        rc = _result_name(result, i, ctypes.addressof(buf), length.value + 1, byref(length))
-        if rc:
-            _raise("result_name", rc)
-        names.append(buf.raw[:length.value].decode("utf-8"))
+    for i in range(count):  # driver-loop: over the RESULT's fields
+        names.append(_text_answer(_result_name, "result_name", (result, i)))
     return names
 
 
