@@ -11,10 +11,18 @@ loaded through this image, keyed by monotonic handles. Only this image's
 entries write it (load, release) and read it (predict); the GPU image
 (xtrees/tree_import_device.mojo) holds its own registry under another slot
 name, and a handle is always used with the table whose load returned it (the
-door keeps the entries it loaded with), so two copies are safe."""
+door keeps the entries it loaded with), so two copies are safe.
+
+THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): the registry has its own lock, held for ONE
+registry step (an insert, a pop, the copy of a lease); the parse, the predict walk and the free run outside it, on the
+lease (an ArcPointer copy of the entry's forest: a release on another thread drops only the registry's reference).
+Before: no lock (the GIL, then the core's process lock), and a predict held `entries[i]` by reference across its walk
+while another thread's load could grow the list under it."""
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
+from core.registry_lock import RegistryLock, RegistryHold
+from std.memory import ArcPointer
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_ARGMAX, IMP_OBJ_IDENTITY, IMP_FORMAT_LIGHTGBM
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
 from xtrees.tree_import_kinds import IMP_KIND_MARGIN, IMP_KIND_OUTPUT, IMP_KIND_LEAF, imp_check_range
@@ -33,63 +41,75 @@ def _tasks_over[FuncType: def(Int) -> None](ref func: FuncType, units: Int, work
         host_parallelize(_run, tasks)
 
 
-struct _HostEntry(Movable):
-    var id: Int
-    var f: ImportedForest
-
-    def __init__(out self, id: Int, var f: ImportedForest):
-        self.id = id
-        self.f = f^
-
-
 struct _ImportHostRegistry(Defaultable, Movable):
-    var entries: List[_HostEntry]
+    var lock: RegistryLock
+    var entries: Dict[Int, ArcPointer[ImportedForest]]
     var next_id: Int
 
     def __init__(out self):
-        self.entries = List[_HostEntry]()
+        self.lock = RegistryLock()
+        self.entries = Dict[Int, ArcPointer[ImportedForest]]()
         self.next_id = 1
 
-    def find(self, handle: Int) raises -> Int:
-        for i in range(len(self.entries)):  # small-loop(entries: live imported models): registry lookup, not data
-            if self.entries[i].id == handle:
-                return i
+
+# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
+comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV2", 2]
+
+
+def import_lease(handle: Int) raises -> ArcPointer[ImportedForest]:
+    """One locked step: a counted copy of `handle`'s forest (the caller works on it outside the lock and names it
+    again after its last read)."""
+    var state = _IMPORT_HOST.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
         raise Error("unknown or released imported tree model handle")
-
-
-comptime _IMPORT_HOST = SharedSlot[_ImportHostRegistry, "MojolearnTreesImportHostV1"]
+    var lease = state[].entries[handle].copy()
+    hold.give()
+    return lease^
 
 
 def import_load(source: String, is_path: Bool, format: Int, meta_out: Int) raises -> Int:
     """Parse the model, keep it under a new handle, write its meta words."""
     var f = imported_forest_read(source, is_path, format)
     f.meta_words(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=meta_out))
+    var lease = ArcPointer[ImportedForest](f^)
     var state = _IMPORT_HOST.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
     if state[].next_id == 9223372036854775807:
+        hold.give()
         raise Error("imported tree model handle space exhausted")
     var handle = state[].next_id
     state[].next_id += 1
-    state[].entries.append(_HostEntry(handle, f^))
+    state[].entries[handle] = lease^
+    hold.give()
     return handle
 
 
 def import_objective(handle: Int) raises -> String:
-    var state = _IMPORT_HOST.get_or_create_ptr()
-    var i = state[].find(handle)
-    return state[].entries[i].f.objective_name
+    var lease = import_lease(handle)
+    var name = lease[].objective_name
+    _ = lease^
+    return name^
 
 
 def import_feature_names(handle: Int) raises -> List[String]:
     """The feature names the model file stores (lane gbdt-gaps-1); empty when it stores none."""
-    var state = _IMPORT_HOST.get_or_create_ptr()
-    var i = state[].find(handle)
-    return state[].entries[i].f.feature_names.copy()
+    var lease = import_lease(handle)
+    var names = lease[].feature_names.copy()
+    _ = lease^
+    return names^
 
 
 def import_release(handle: Int) raises:
     var state = _IMPORT_HOST.get_or_create_ptr()
-    var i = state[].find(handle)
-    var released = state[].entries.pop(i)
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
+        raise Error("unknown or released imported tree model handle")
+    var released = state[].entries.pop(handle)
+    hold.give()
+    # the forest is freed here, after the registry step, when the last lease drops
     _ = released^
 
 
@@ -97,9 +117,9 @@ def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind
                    missing: Float32, missing_set: Bool) raises:
     """kind IMP_KIND_MARGIN: dst = n x k margins; IMP_KIND_OUTPUT: n x k
     transformed (n for ARGMAX); IMP_KIND_LEAF: Int32 n x (t1 - t0) leaf ids."""
-    var state = _IMPORT_HOST.get_or_create_ptr()
-    var i = state[].find(handle)
-    _predict_on(state[].entries[i].f, x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set)
+    var lease = import_lease(handle)
+    _predict_on(lease[], x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set)
+    _ = lease^  # the forest lives through the walk
 
 
 def _predict_on(mut f: ImportedForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,

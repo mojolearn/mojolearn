@@ -14,11 +14,18 @@ DeviceContext `X_TREES_IMPORT_CONTEXT` (a SharedSlot, the shap_device
 pattern: one context per process). Only this image writes them; the host
 image (xtrees/tree_import_host.mojo) keeps its own registry under another
 name, and a handle is only ever passed back to the table that returned it,
-so the two copies never meet."""
+so the two copies never meet.
+
+THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): `_IMPORT_DEVICE` has its own lock, held for
+ONE registry step (an insert, a pop, the copy of a lease); the parse, the upload, the launches, the synchronizes and the
+device frees run outside it, on the lease (an ArcPointer copy of the entry). The context is published once and used
+only under the device-work lock (the member's `member_call` holds it on a GPU route; the TreeExplainer member's too)."""
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.registry_lock import RegistryLock, RegistryHold
+from std.memory import ArcPointer
 from core.shared_slot import shared_slot_published, shared_slot_publish, SHARED_SLOT_PUBLISHED
 from xtrees.tree_import import ImportedForest, imported_forest_read, IMP_OBJ_IDENTITY, IMP_OBJ_ARGMAX, IMP_FORMAT_LIGHTGBM
 from xtrees.tree_import_units import F32P, I32P, U32P, imp_margin_unit, imp_margin_ff_unit, imp_margin_ff_linear_unit, imp_transform_unit, imp_leaf_unit
@@ -223,21 +230,31 @@ struct _DeviceForest(Movable):
 
 
 struct _ImportDeviceRegistry(Defaultable, Movable):
-    var entries: List[_DeviceForest]
+    var lock: RegistryLock
+    var entries: Dict[Int, ArcPointer[_DeviceForest]]
     var next_id: Int
 
     def __init__(out self):
-        self.entries = List[_DeviceForest]()
+        self.lock = RegistryLock()
+        self.entries = Dict[Int, ArcPointer[_DeviceForest]]()
         self.next_id = 1
 
-    def find(self, handle: Int) raises -> Int:
-        for i in range(len(self.entries)):  # small-loop(entries: live imported models): registry lookup, not data
-            if self.entries[i].id == handle:
-                return i
+
+# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
+comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV2", 2]
+
+
+def import_device_lease(handle: Int) raises -> ArcPointer[_DeviceForest]:
+    """One locked step: a counted copy of `handle`'s device forest (the caller launches on it outside the lock and
+    names it again after its last synchronize)."""
+    var state = _IMPORT_DEVICE.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
         raise Error("unknown or released imported tree model handle")
-
-
-comptime _IMPORT_DEVICE = SharedSlot[_ImportDeviceRegistry, "MojolearnTreesImportDeviceV1"]
+    var lease = state[].entries[handle].copy()
+    hold.give()
+    return lease^
 
 
 def import_load(source: String, is_path: Bool, format: Int, meta_out: Int) raises -> Int:
@@ -245,39 +262,52 @@ def import_load(source: String, is_path: Bool, format: Int, meta_out: Int) raise
     handle, write its meta words."""
     var f = imported_forest_read(source, is_path, format)
     f.meta_words(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=meta_out))
-    var state = _IMPORT_DEVICE.get_or_create_ptr()
-    if state[].next_id == 9223372036854775807:
-        raise Error("imported tree model handle space exhausted")
-    var handle = state[].next_id
     var ctx = _ctx()
-    var fo = _DeviceForest(ctx, handle, f)
+    # the id is written in the registry step below (the upload runs outside the lock)
+    var fo = _DeviceForest(ctx, 0, f)
     # the uploads read `f`'s lists: finish them before `f` is freed
     ctx.synchronize()
     swap(fo.cover, f.cover)
     _ = f^
+    var lease = ArcPointer[_DeviceForest](fo^)
+    var state = _IMPORT_DEVICE.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if state[].next_id == 9223372036854775807:
+        hold.give()
+        raise Error("imported tree model handle space exhausted")
+    var handle = state[].next_id
     state[].next_id += 1
-    state[].entries.append(fo^)
+    lease[].id = handle
+    state[].entries[handle] = lease^
+    hold.give()
     return handle
 
 
 def import_objective(handle: Int) raises -> String:
-    var state = _IMPORT_DEVICE.get_or_create_ptr()
-    var i = state[].find(handle)
-    return state[].entries[i].objective_name
+    var lease = import_device_lease(handle)
+    var name = lease[].objective_name
+    _ = lease^
+    return name^
 
 
 def import_feature_names(handle: Int) raises -> List[String]:
     """The feature names the model file stores (lane gbdt-gaps-1); empty when it stores none."""
-    var state = _IMPORT_DEVICE.get_or_create_ptr()
-    var i = state[].find(handle)
-    return state[].entries[i].feature_names.copy()
+    var lease = import_device_lease(handle)
+    var names = lease[].feature_names.copy()
+    _ = lease^
+    return names^
 
 
 def import_release(handle: Int) raises:
     var state = _IMPORT_DEVICE.get_or_create_ptr()
-    var i = state[].find(handle)
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
+        raise Error("unknown or released imported tree model handle")
+    var released = state[].entries.pop(handle)
+    hold.give()
+    # outside the registry step: the pending work finishes, then the last lease frees the buffers
     _ctx().synchronize()
-    var released = state[].entries.pop(i)
     _ = released^
 
 
@@ -285,9 +315,9 @@ def import_predict(handle: Int, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind
                    missing: Float32, missing_set: Bool) raises:
     """xtrees/tree_import_host.mojo `import_predict` on the device: the same
     units, the same outputs."""
-    var state = _IMPORT_DEVICE.get_or_create_ptr()
-    var i = state[].find(handle)
-    _predict_on(state[].entries[i], x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set)
+    var lease = import_device_lease(handle)
+    _predict_on(lease[], x_addr, dst_addr, n, d, kind, t0, t1, missing, missing_set)
+    _ = lease^  # the buffers live through the launches and the result's copy
 
 
 def _predict_on(mut fo: _DeviceForest, x_addr: Int, dst_addr: Int, n: Int, d: Int, kind: Int, t0: Int, t1: Int,

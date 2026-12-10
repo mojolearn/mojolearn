@@ -13,12 +13,18 @@ xtrees/tree_import_host.mojo's registry (looked up at every call, so a closed
 model is refused, never read). Only this image's entries write and read it;
 the GPU image keeps its own under another slot name, and the door passes a
 handle only to entries of the module that returned it (the model's own), so
-the two copies never meet."""
+the two copies never meet.
+
+THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): as xtrees/tree_import_host.mojo's registry,
+this one has its own lock for ONE registry step; the prepare and the runs work on leases (ArcPointer copies of the
+explainer and of its model, `import_lease`), outside every lock. The two registry locks are never held together."""
 from core.host_lanes import host_row_tasks
 from core.host_parallel import host_parallelize
 from core.shared_slot import SharedSlot
+from core.registry_lock import RegistryLock, RegistryHold
+from std.memory import ArcPointer
 from xtrees.tree_import import ImportedForest
-from xtrees.tree_import_host import _IMPORT_HOST, _tasks_over
+from xtrees.tree_import_host import import_lease, _tasks_over
 from xtrees.tree_import_units import U32P
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_DEPTH, SHAP_META_SLOTS, SHAP_META_WORDS, shap_depth_unit, shap_slot_unit,
@@ -66,21 +72,42 @@ struct _ImpShap(Movable):
 
 
 struct _ImpShapRegistry(Defaultable, Movable):
-    var entries: List[_ImpShap]
+    var lock: RegistryLock
+    var entries: Dict[Int, ArcPointer[_ImpShap]]
     var next_id: Int
 
     def __init__(out self):
-        self.entries = List[_ImpShap]()
+        self.lock = RegistryLock()
+        self.entries = Dict[Int, ArcPointer[_ImpShap]]()
         self.next_id = 1
 
-    def find(self, handle: Int) raises -> Int:
-        for i in range(len(self.entries)):  # small-loop(entries: live explainers): registry lookup, not data
-            if self.entries[i].id == handle:
-                return i
+
+# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
+comptime _IMPORT_SHAP_HOST = SharedSlot[_ImpShapRegistry, "MojolearnTreesImportShapHostV2", 2]
+
+
+def _shap_lease(handle: Int) raises -> ArcPointer[_ImpShap]:
+    """One locked step: a counted copy of explainer `handle` (worked on outside the lock)."""
+    var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
         raise Error("unknown or released TreeExplainer handle of an imported model")
+    var lease = state[].entries[handle].copy()
+    hold.give()
+    return lease^
 
 
-comptime _IMPORT_SHAP_HOST = SharedSlot[_ImpShapRegistry, "MojolearnTreesImportShapHostV1"]
+def _shap_pop(handle: Int) raises -> ArcPointer[_ImpShap]:
+    """One locked step: explainer `handle` taken out of the registry (freed by the caller, outside the lock)."""
+    var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
+        raise Error("unknown or released TreeExplainer handle of an imported model")
+    var released = state[].entries.pop(handle)
+    hold.give()
+    return released^
 
 
 def _nan_check(mut f: ImportedForest, x: Int, n: Int, d: Int) raises:
@@ -197,16 +224,20 @@ def import_shap_prepare(model: Int, bg: Int, nb: Int, d: Int, ev_out: Int, meta_
     0) or the model's own (nb == 0); ev_out (Float32 n_outputs) = the
     expected value; meta_out (Int32 3) = [widest slot count, deepest leaf
     depth, 0]. Returns the explainer handle."""
-    var reg = _IMPORT_HOST.get_or_create_ptr()
-    var mi = reg[].find(model)
-    var e = _prepare_on(reg[].entries[mi].f, model, bg, nb, d, ev_out, meta_out)
+    var model_lease = import_lease(model)
+    var e = _prepare_on(model_lease[], model, bg, nb, d, ev_out, meta_out)
+    _ = model_lease^  # the forest lives through the prepare
+    var lease = ArcPointer[_ImpShap](e^)
     var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
     if state[].next_id == 9223372036854775807:
+        hold.give()
         raise Error("TreeExplainer handle space exhausted")
-    e.id = state[].next_id
+    var handle = state[].next_id
     state[].next_id += 1
-    var handle = e.id
-    state[].entries.append(e^)
+    lease[].id = handle
+    state[].entries[handle] = lease^
+    hold.give()
     return handle
 
 
@@ -310,13 +341,13 @@ def _run_on(mut f: ImportedForest, mut e: _ImpShap, x: Int, dst: Int, n: Int, sl
 
 
 def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool, own: Bool = False) raises:
-    var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
-    var i = state[].find(handle)
-    var reg = _IMPORT_HOST.get_or_create_ptr()
-    var mi = reg[].find(state[].entries[i].model)
+    var lease = _shap_lease(handle)
+    var model_lease = import_lease(lease[].model)
     if n == 0:
         return
-    _run_on(reg[].entries[mi].f, state[].entries[i], x, dst, n, slots, width, inter, own)
+    _run_on(model_lease[], lease[], x, dst, n, slots, width, inter, own)
+    _ = model_lease^  # the forest and the explainer live through the run
+    _ = lease^
 
 
 def import_shap_contribs(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool) raises:
@@ -337,9 +368,7 @@ def import_shap_interactions(handle: Int, x: Int, dst: Int, n: Int, slots: Int, 
 
 
 def import_shap_release(handle: Int) raises:
-    var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
-    var i = state[].find(handle)
-    var released = state[].entries.pop(i)
+    var released = _shap_pop(handle)
     _ = released^
 
 
@@ -348,9 +377,7 @@ def import_shap_release_model(handle: Int) raises:
     this image's import registry (lane shap-gbdt-1: TreeExplainer over a
     GradientBoosting model loads the model's converted forest itself and
     owns it, so one release frees both)."""
-    var state = _IMPORT_SHAP_HOST.get_or_create_ptr()
-    var i = state[].find(handle)
-    var released = state[].entries.pop(i)
-    var model = released.model
+    var released = _shap_pop(handle)
+    var model = released[].model
     _ = released^
     import_release(model)

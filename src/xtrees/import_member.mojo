@@ -37,7 +37,7 @@ from std.sys.info import size_of
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES,
     MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_CAN_PREDICT,
-    MEMBER_CAN_EXPORT, MEMBER_GIL_DOOR, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
+    MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY,
     MEMBER_BLOCK_BY_INDEX, member_call_from_spans, member_unsupported,
 )
 from core.entry_table import EntryRef, entry_ref_unresolved
@@ -533,7 +533,12 @@ def _new(call: _Call) raises:
 def _import_member(operation: Int, address: Int) raises -> Int:
     var call = _Call(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was MEMBER_GIL_DOOR):
+        # every process-wide state its operations reach has its own lock: the store (lock word), the four glue
+        # registries (xtrees/tree_import_{host,device,shap_host,shap_device}.mojo: RegistryLock + ArcPointer leases,
+        # V2), the import context (published once; used only under the device-work lock on a GPU route). So its C
+        # calls take no process lock.
+        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

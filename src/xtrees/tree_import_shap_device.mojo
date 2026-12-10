@@ -23,12 +23,18 @@ monotonic handles, each naming its model's handle in `_IMPORT_DEVICE`, looked
 up at every call). Only this image writes it; the host image keeps its own
 (xtrees/tree_import_shap_host.mojo) under another name, and a handle only
 returns to the module that issued it. The launches use the import image's
-one DeviceContext (`X_TREES_IMPORT_CONTEXT`), the one the forest lives on."""
+one DeviceContext (`X_TREES_IMPORT_CONTEXT`), the one the forest lives on.
+
+THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): as `_IMPORT_DEVICE`, this registry has its
+own lock for ONE registry step; the prepare and the runs launch on leases (ArcPointer copies of the explainer and of its
+model, `import_device_lease`) outside every lock. The two registry locks are never held together."""
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
 from core.shared_slot import SharedSlot
-from xtrees.tree_import_device import _IMPORT_DEVICE, _DeviceForest, _ctx
+from core.registry_lock import RegistryLock, RegistryHold
+from std.memory import ArcPointer
+from xtrees.tree_import_device import import_device_lease, _DeviceForest, _ctx
 from xtrees.tree_import_units import U32P
 from xtrees.shap import (
     F32P, I32P, SHAP_META_BAD, SHAP_META_WORDS, shap_group_fold_unit,
@@ -202,21 +208,43 @@ struct _ImpShapDevice(Movable):
 
 
 struct _ImpShapDeviceRegistry(Defaultable, Movable):
-    var entries: List[_ImpShapDevice]
+    var lock: RegistryLock
+    var entries: Dict[Int, ArcPointer[_ImpShapDevice]]
     var next_id: Int
 
     def __init__(out self):
-        self.entries = List[_ImpShapDevice]()
+        self.lock = RegistryLock()
+        self.entries = Dict[Int, ArcPointer[_ImpShapDevice]]()
         self.next_id = 1
 
-    def find(self, handle: Int) raises -> Int:
-        for i in range(len(self.entries)):  # small-loop(entries: live explainers): registry lookup, not data
-            if self.entries[i].id == handle:
-                return i
+
+# V2 (lane lock-device): the lock and the ArcPointer entries; name and version move together.
+comptime _IMPORT_SHAP_DEVICE = SharedSlot[_ImpShapDeviceRegistry, "MojolearnTreesImportShapDeviceV2", 2]
+
+
+def _shap_lease(handle: Int) raises -> ArcPointer[_ImpShapDevice]:
+    """One locked step: a counted copy of explainer `handle` (launched on outside the lock)."""
+    var state = _IMPORT_SHAP_DEVICE.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
         raise Error("unknown or released TreeExplainer handle of an imported model")
+    var lease = state[].entries[handle].copy()
+    hold.give()
+    return lease^
 
 
-comptime _IMPORT_SHAP_DEVICE = SharedSlot[_ImpShapDeviceRegistry, "MojolearnTreesImportShapDeviceV1"]
+def _shap_pop(handle: Int) raises -> ArcPointer[_ImpShapDevice]:
+    """One locked step: explainer `handle` taken out of the registry (synchronized and freed by the caller, outside
+    the lock)."""
+    var state = _IMPORT_SHAP_DEVICE.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
+    if handle not in state[].entries:
+        hold.give()
+        raise Error("unknown or released TreeExplainer handle of an imported model")
+    var released = state[].entries.pop(handle)
+    hold.give()
+    return released^
 
 
 def _check_meta(ctx: DeviceContext, meta: DeviceBuffer[DType.int32], out_addr: Int) raises:
@@ -251,17 +279,21 @@ def _nan_enqueue(ctx: DeviceContext, mut e: _ImpShapDevice, mut x: DeviceBuffer[
 
 def import_shap_prepare(model: Int, bg: Int, nb: Int, d: Int, ev_out: Int, meta_out: Int) raises -> Int:
     """xtrees/tree_import_shap_host.mojo `import_shap_prepare` on the device."""
-    var reg = _IMPORT_DEVICE.get_or_create_ptr()
-    var mi = reg[].find(model)
+    var model_lease = import_device_lease(model)
     var ctx = _ctx()
-    var e = _prepare_nodes(ctx, reg[].entries[mi], model, bg, nb, d, ev_out, meta_out)
+    var e = _prepare_nodes(ctx, model_lease[], model, bg, nb, d, ev_out, meta_out)
+    _ = model_lease^  # the forest's buffers live through the prepare's launches
+    var lease = ArcPointer[_ImpShapDevice](e^)
     var state = _IMPORT_SHAP_DEVICE.get_or_create_ptr()
+    var hold = RegistryHold(state[].lock.at())
     if state[].next_id == 9223372036854775807:
+        hold.give()
         raise Error("TreeExplainer handle space exhausted")
-    e.id = state[].next_id
+    var handle = state[].next_id
     state[].next_id += 1
-    var handle = e.id
-    state[].entries.append(e^)
+    lease[].id = handle
+    state[].entries[handle] = lease^
+    hold.give()
     return handle
 
 
@@ -439,13 +471,13 @@ def _run_on(ctx: DeviceContext, mut fo: _DeviceForest, mut e: _ImpShapDevice, x:
 
 
 def _run(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool, own: Bool = False) raises:
-    var state = _IMPORT_SHAP_DEVICE.get_or_create_ptr()
-    var i = state[].find(handle)
-    var reg = _IMPORT_DEVICE.get_or_create_ptr()
-    var mi = reg[].find(state[].entries[i].model)
+    var lease = _shap_lease(handle)
+    var model_lease = import_device_lease(lease[].model)
     if n == 0:
         return
-    _run_on(_ctx(), reg[].entries[mi], state[].entries[i], x, dst, n, slots, width, inter, own)
+    _run_on(_ctx(), model_lease[], lease[], x, dst, n, slots, width, inter, own)
+    _ = model_lease^  # the buffers live through the launches and the result's copy
+    _ = lease^
 
 
 def import_shap_contribs(handle: Int, x: Int, dst: Int, n: Int, slots: Int, width: Int, inter: Bool) raises:
@@ -462,10 +494,8 @@ def import_shap_interactions(handle: Int, x: Int, dst: Int, n: Int, slots: Int, 
 
 
 def import_shap_release(handle: Int) raises:
-    var state = _IMPORT_SHAP_DEVICE.get_or_create_ptr()
-    var i = state[].find(handle)
+    var released = _shap_pop(handle)
     _ctx().synchronize()
-    var released = state[].entries.pop(i)
     _ = released^
 
 
@@ -474,10 +504,8 @@ def import_shap_release_model(handle: Int) raises:
     this image's import registry (lane shap-gbdt-1: TreeExplainer over a
     GradientBoosting model loads the model's converted forest itself and
     owns it, so one release frees both)."""
-    var state = _IMPORT_SHAP_DEVICE.get_or_create_ptr()
-    var i = state[].find(handle)
+    var released = _shap_pop(handle)
     _ctx().synchronize()
-    var released = state[].entries.pop(i)
-    var model = released.model
+    var model = released[].model
     _ = released^
     import_release(model)
