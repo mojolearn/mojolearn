@@ -170,7 +170,7 @@
    "note": "STACK UNIT (round 3, sub-lane split-stack-linalg): x_decomp's coarse entries (a whole fit / transform / solve)"},
   {"unit": "prep", "root": "capi/split/unit_prep.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "STACK UNIT (round 3, sub-lane split-stack-prep): x_prep / metrics / x_metrics coarse entries"},
+   "note": "STACK UNIT (round 3, sub-lane split-stack-prep): x_prep / metrics / x_metrics coarse entries; a unit of layering family prep with prepsel and metricsfn since lane layer-rest (2026-12-10)"},
   {"unit": "nbr", "root": "capi/split/unit_nbr.mojo", "member_rows": [], "function_rows": [],
    "families": [], "kind_families": [], "words_families": [],
    "note": "STACK UNIT (round 3, sub-lane split-stack-nbr): the neighbor search's coarse entries (an index build, a whole query)"}
