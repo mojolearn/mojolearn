@@ -1471,6 +1471,9 @@ def lane_lines(k, lane):
         out += ["    lane.fixture = %d" % lane["fixture"], "    lane.fit_form = %d" % lane["fit_form"]]
         if lane["before_fit"]:
             out.append("    lane.before_fit = True")
+    if lane.get("cpu_column"):
+        # audit verify-cover2: it runs a class served on the CPU only (core VerifyLane.cpu_column; `coverage_lanes`)
+        out.append("    lane.cpu_column = True")
     out += lane["lines"]
     out += ["    return lane^", "", ""]
     return out
@@ -1685,6 +1688,8 @@ def lane_arms(lane):
             arms.append(word)
     if lane["gpu_only"]:
         arms.append("gpu")
+    if lane.get("cpu_column"):
+        arms.append("cpu")  # audit verify-cover2: the CPU column's lane (`coverage_lanes`)
     return arms
 
 
@@ -1695,12 +1700,26 @@ def lane_refuses(lane):
 
 def coverage_lanes(manifest, lanes):
     """Per coverage row (manifest order: estimators, then functions, as `coverage_rows`): (the lanes that execute it,
-    the lanes that only expect its refusal), as lane numbers in lane order."""
+    the lanes that only expect its refusal), as lane numbers in lane order.
+
+    audit verify-cover2 (2026-12-10): from the same read, each lane that runs a class the manifest serves on the CPU
+    only ("devices" without "gpu": LanguageModelInference, HostGBDT and their named constructors) is marked
+    lane["cpu_column"] (those classes): a GPU library's own route refuses them by design (core/member_route_rule.mojo
+    MEMBER_ROUTE_CPU_FORWARD_TEXT; its C entries forward such a call to the CPU column's library beside it, which the
+    core verify inside the GPU library does not pass through), so the lane is the CPU column's (core VerifyLane.cpu_column:
+    NOT_ON_COLUMN on a GPU column, never a REFUSED, never a pass) and the CPU column's verify compares it. A lane that is
+    also gpu_only can run on no column: refused here."""
     est_rows = {e["name"]: e for e in manifest.get("estimators", [])}
     fn_rows = {f["path"]: f for f in manifest.get("functions", [])}
     by_row = {}
     for k, lane in enumerate(lanes):
         est, fns = lane_executes(lane, est_rows, fn_rows)
+        host_only = sorted(c for c in est if "gpu" not in (est_rows[c].get("devices") or ["cpu", "gpu"]))
+        if host_only:
+            if lane["gpu_only"]:
+                raise TableError("lane %s runs %s (served on the CPU only) and is gpu_only: no column runs it" % (
+                    lane["name"], ", ".join(host_only)))
+            lane["cpu_column"] = host_only
         slot = 1 if lane_refuses(lane) else 0
         for name in est:
             by_row.setdefault((0, name), ([], []))[slot].append(k)

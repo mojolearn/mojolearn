@@ -3641,6 +3641,12 @@ def _is_gpu_only_here(lane: VerifyLane) -> Bool:
     return lane.gpu_only and MEMBER_ROUTE_DEVICE == DEVICE_CPU
 
 
+def _is_cpu_column_here(lane: VerifyLane) -> Bool:
+    """audit verify-cover2 (VerifyLane.cpu_column): a lane of a class served on the CPU only, on a GPU column (one Bool
+    and one compile-time compare a lane)."""
+    return lane.cpu_column and MEMBER_ROUTE_DEVICE != DEVICE_CPU
+
+
 def _needs_float64_here(lane: VerifyLane) -> Bool:
     """genfix5: a float64 lane (VerifyLane.needs_float64) on the Apple GPU column, which has no float64 (one compile-time
     compare and one Bool a lane)."""
@@ -3733,6 +3739,13 @@ def _outcome_run(lane: VerifyLane, tamper: Bool, made: Int) -> VerifyOutcome:
         _free_made(lane, pending)
         return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
                              String("its kernels exist on a GPU column only, and this library is the CPU column"))
+    if _is_cpu_column_here(lane):
+        # audit verify-cover2: a GPU library's C entries forward this class to the CPU column's library; the CPU
+        # column's verify compares the lane
+        _free_made(lane, pending)
+        return VerifyOutcome(VERIFY_OUTCOME_NOT_ON_COLUMN, String(""), lane.expected.copy(),
+                             String("it runs a class served on the CPU only (a GPU library forwards it to the CPU "
+                                    + "column's library), and this library is a GPU column"))
     if lane.refusal_cpu_only and MEMBER_ROUTE_DEVICE != DEVICE_CPU:
         # lane verify-in-core round 2 (VerifyLane.refusal_cpu_only): the CPU library's refusal; a GPU column serves it
         _free_made(lane, pending)
@@ -3789,8 +3802,8 @@ def _pool_outcome(lane: VerifyLane, which: Int, tamper: Bool, mut deferred: Bool
     deferred = True
     kept = 0
     try:
-        if (lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or _needs_float64_here(lane)
-                or lane.builds()):
+        if (lane.kind != VERIFY_KIND_ESTIMATOR or _is_gpu_only_here(lane) or _is_cpu_column_here(lane)
+                or _needs_float64_here(lane) or lane.builds()):
             # lane VERIFY-COVER: a lane that makes other states first (or gives a grid) runs on the calling thread
             return VerifyOutcome()
         var index = _class_index(_lane_index(lane))
