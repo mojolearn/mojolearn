@@ -682,6 +682,81 @@
        {"method": "predict_std", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
        {"attribute": "clamped_", "as": "$cl", "expect": [{"count": 12}]},
        {"attribute": "n_clamped_", "expect": [{"count": 1, "same_as": "$cl.clamped_", "ref_apply": "count_nonzero"}]}
+     ]},
+    {"name": "p3mix_default_groups_and_information", "fixture": "capi/tests/smoke_p3mix.h:118-160 (5962180d95) p3mix_default / p3mix_information: GaussianMixture(n_components 2, random_state 7, max_iter 50): fit_predict splits the two groups; bic = -2 score n + p ln n and aic = -2 score n + 2 p with n 12, p 19 (full: k d (d + 1) / 2 + k d + k - 1 = 12 + 6 + 1) within 1e-3 (1 + |want|) (the default entry computes in float32): the other side is score x -24 + 19 ln 12 (= 47.213226345972006, the C's 19.0 * log(12.0)) / score x -24 + 38 (mixture/mixture_door_run.mojo:159-179) (version 2 partition, ref_scale / ref_shift)",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "max_iter", "kind": "int", "value": 50}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "score", "as": "$s", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"finite": true}]},
+       {"method": "bic", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$s", "ref_scale": -24, "ref_shift": 47.213226345972006, "tolerance": 1e-3, "rtol": 1e-3}]},
+       {"method": "aic", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$s", "ref_scale": -24, "ref_shift": 38, "tolerance": 1e-3, "rtol": 1e-3}]}
+     ]},
+    {"name": "p3mix_option_route_diag", "fixture": "capi/tests/smoke_p3mix.h:162-185 (5962180d95) p3mix_option_route: GaussianMixture(n_components 2, covariance_type 'diag', random_state 3) fitted: predict splits the two groups; bic / aic from score with p 13 (k d + k d + k - 1) within 1e-9 (1 + |want|) (gmm_information computes in float64 from the score: score x -24 + 13 ln 12 (= 32.303786447244004, the C's 13.0 * log(12.0)) / + 26); covariances_ holds k x d = 6 values (version 2 partition, ref_scale / ref_shift)",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "random_state", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "score", "as": "$s", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"finite": true}]},
+       {"method": "bic", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$s", "ref_scale": -24, "ref_shift": 32.303786447244004, "tolerance": 1e-9, "rtol": 1e-9}]},
+       {"method": "aic", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$s", "ref_scale": -24, "ref_shift": 26, "tolerance": 1e-9, "rtol": 1e-9}]},
+       {"attribute": "covariances_", "expect": [{"count": 6}]}
+     ]},
+    {"name": "p3mix_option_route_tied", "fixture": "capi/tests/smoke_p3mix.h:243-257 (5962180d95) p3mix_option_route (audit-p3-m-mix): GaussianMixture(n_components 2, covariance_type 'tied', random_state 1) fitted: predict splits the two groups; bic / aic from score with p 13 (d (d + 1) / 2 + k d + k - 1) within 1e-9 (1 + |want|) (version 2 partition, ref_scale / ref_shift)",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "tied"}, {"param": "random_state", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "score", "as": "$s", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"finite": true}]},
+       {"method": "bic", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$s", "ref_scale": -24, "ref_shift": 32.303786447244004, "tolerance": 1e-9, "rtol": 1e-9}]},
+       {"method": "aic", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"same_as": "$s", "ref_scale": -24, "ref_shift": 26, "tolerance": 1e-9, "rtol": 1e-9}]}
+     ]},
+    {"name": "p3mix_option_route_three_starts", "fixture": "capi/tests/smoke_p3mix.h:187-206 (5962180d95) p3mix_option_route: GaussianMixture(n_components 2, covariance_type 'diag', init_params 'k-means++', n_init 2, weights_init [0.5, 0.5] (a vector), means_init [[0, 0, 0], [10, 10, 10]], precisions_init [[1, 1, 1], [1, 1, 1]] (diag: k x d)): fit_predict splits the two groups in the starts' order (rows near 0 component 0, rows near 10 component 1) (version 2 vector, partition, at)",
+     "estimator": "GaussianMixture",
+     "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "init_params", "kind": "str", "value": "k-means++"}, {"param": "n_init", "kind": "int", "value": 2},
+                   {"param": "weights_init", "kind": "array", "value": [0.5, 0.5]}, {"param": "means_init", "kind": "array", "cols": 3, "value": [[0.0, 0.0, 0.0], [10.0, 10.0, 10.0]]}, {"param": "precisions_init", "kind": "array", "cols": 3, "value": [[1.0, 1.0, 1.0], [1.0, 1.0, 1.0]]}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}, {"at": [0, 6], "values": [0, 1]}]}
+     ]},
+    {"name": "p3mix_option_route_warm_spherical", "fixture": "capi/tests/smoke_p3mix.h:207-222 (5962180d95) p3mix_option_route: GaussianMixture(n_components 2, covariance_type 'spherical', warm_start True, random_state 5) fitted twice (the second from the first's solution): predict splits the two groups; covariances_ holds k = 2 values; lower_bound_ one finite value",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "spherical"}, {"param": "warm_start", "kind": "bool", "value": true}, {"param": "random_state", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "covariances_", "expect": [{"count": 2}]},
+       {"attribute": "lower_bound_", "expect": [{"count": 1, "finite": true}]}
+     ]},
+    {"name": "p3mix_option_route_weights_init_short", "fixture": "capi/tests/smoke_p3mix.h:223-233 (5962180d95) p3mix_option_route: GaussianMixture(n_components 2, weights_init [1.0] (a vector of one value)) refused at fit in the door's words (mixture/mixture_door_run.mojo:55-57) (version 2 vector)",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "weights_init", "kind": "array", "value": [1.0]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "The parameter 'weights' should have the shape of (2,)"}}
+     ]},
+    {"name": "p3mix_option_route_diag_precisions_five", "fixture": "capi/tests/smoke_p3mix.h:234-242 (5962180d95) p3mix_option_route: GaussianMixture(n_components 2, covariance_type 'diag', precisions_init of five values (a vector)) refused at fit in the unpack's words (bindings/mixture_public_native_unpack.mojo:499-503) (version 2 vector)",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "covariance_type", "kind": "str", "value": "diag"}, {"param": "precisions_init", "kind": "array", "value": [1.0, 1.0, 1.0, 1.0, 1.0]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "The parameter 'diag precision' has 5 values, expected 6"}}
+     ]},
+    {"name": "p3mix_option_route_n_init_zero_with_weights", "fixture": "capi/tests/smoke_p3mix.h:261-272 (5962180d95) p3mix_option_route (audit-p3-m-mix): GaussianMixture(n_components 2, n_init 0, weights_init [1.0]) is made and refused at fit with the weights' words first (the starts are judged before the kind-5 NEW's n_init rule) (version 2 vector)",
+     "estimator": "GaussianMixture", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "n_init", "kind": "int", "value": 0}, {"param": "weights_init", "kind": "array", "value": [1.0]}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "refusal": {"text": "The parameter 'weights' should have the shape of (2,)"}}
      ]}
   ]
 }
