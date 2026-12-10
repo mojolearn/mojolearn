@@ -30,6 +30,7 @@ from checks.native_tests.parity_a_arima_check_suite import run_checks as arima_c
 from checks.native_tests.parity_a_program_check_suite import run_checks as program_checks
 from checks.native_tests.parity_a_import_check_suite import run_checks as import_checks
 from checks.native_tests.parity_a_lm_check_suite import run_checks as lm_checks
+from checks.native_tests.parity_a_medimage_check_suite import run_checks as medimage_checks
 
 
 def test_device_boundary() raises:
@@ -130,6 +131,10 @@ def test_import_fixtures_and_sweeps() raises:
 
 def test_language_models_and_checkpoint_files() raises:
     lm_checks()
+
+
+def test_medical_image_files() raises:
+    medimage_checks()
 
 
 def main() raises:
