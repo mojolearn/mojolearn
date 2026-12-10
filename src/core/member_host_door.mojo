@@ -256,11 +256,11 @@ from core.seam_sequence import seam_sequence_state_dict, seam_sequence_load_stat
 from core.member_families import MEMBER_FAMILY_NN_SEQUENTIAL
 from core.member_families import MEMBER_FAMILY_NN_OPTIM  # old-python-core r2 F13 (`_optim_device_word`)
 from core.member_families import MEMBER_FAMILY_NN_SCHEDULE  # lane nn-gaps2 / core9 (from_config's device)
-from training.schedule_schema import schedule_config_device_put
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR
 # lane split-build round 2: through core/seam_nn_optim.mojo (the inlined direct call in the single library; the neural
-# unit's entry in a split build)
-from core.seam_nn_optim import seam_optim_device_set
+# unit's entry in a split build); the schedule's from_config device too (lane core10: was a direct import of
+# training/schedule_schema.mojo, the one rule-a layering edge)
+from core.seam_nn_optim import seam_optim_device_set, seam_schedule_config_device_put
 # lane doors-device (P1): the caller-held resident scope's offer, once per public member call (one atomic load outside
 # every scope); IsolationForest's multi-device plan through C (D9)
 from core.resident_scope import resident_offer, resident_offer_scope, resident_withdraw
@@ -4161,7 +4161,7 @@ def _new_made(index: Int, e: SchemaEstimator, keys: List[String], values: List[S
         if e.family == MEMBER_FAMILY_NN_SCHEDULE:
             # lane nn-gaps2 (checks-c gap 8), placed by lane core9: from_config(cfg) keeps cfg['device'] as the made
             # schedule's device (one compare for every other named constructor)
-            schedule_config_device_put(keys, values, record.keys, record.values)
+            seam_schedule_config_device_put(keys, values, record.keys, record.values)
     else:
         record = _made_record(index, e, keys, values, plan, call.state, words, packed)
     swap(record.aux, aux)  # the lent words (lane R1 READER-3): moved in, no copy

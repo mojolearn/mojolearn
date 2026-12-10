@@ -9,7 +9,7 @@ from core.member_abi import MemberPlan
 from core.member_families import member_family_name
 from core.split_unit import (
     SPLIT_OP_HELLO, SPLIT_OP_REFUSAL, SPLIT_OP_ROUTE, SPLIT_OP_NEW_KIND, SPLIT_OP_WORDS, SPLIT_OP_FN_ROUTE, SPLIT_OP_SEAM,
-    SEAM_SCHEMA_HOOK, SEAM_OPTIM_DEVICE_SET, split_int, split_unit_hello, split_put_text, split_put_plan,
+    SEAM_SCHEMA_HOOK, SEAM_OPTIM_DEVICE_SET, SEAM_SCHEDULE_CONFIG_DEVICE, split_int, split_unit_hello, split_put_text, split_put_plan,
     split_put_result, split_unit_fail, split_with_kind, split_table_at, split_not_here,
 )
 from core.split_unit_map import SPLIT_UNIT_NNSESSION
@@ -23,6 +23,8 @@ from training.member_route_rows_nn2b import nn2b_route_serves, nn2b_route, nn2b_
 from autograd.function_rows_nn1 import fn_nn1_route_serves, fn_nn1_route
 from training.function_rows_nn2b import fn_nn2b_route_serves, fn_nn2b_route
 from training.optim_member import optim_member_device_set
+from training.schedule_schema import schedule_config_device_put
+from core.member_schema_types import SchemaValue
 
 
 def _route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) raises -> MemberPlan:
@@ -43,6 +45,13 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         elif seam == SEAM_OPTIM_DEVICE_SET:
             var word = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
             optim_member_device_set(split_int(pp, np, 1), word[], split_int(pp, np, 2))
+        elif seam == SEAM_SCHEDULE_CONFIG_DEVICE:  # lane core10: core/seam_nn_optim.mojo's split form, its four lists
+            var given_keys = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+            var given_values = MutPointer[List[SchemaValue], MutUntrackedOrigin](
+                unsafe_from_address=split_int(aa, na, 1))
+            var keys = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+            var values = MutPointer[List[SchemaValue], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+            schedule_config_device_put(given_keys[], given_values[], keys[], values[])
         else:
             raise split_not_here("nnsession", "seam " + String(seam))
     elif operation == SPLIT_OP_VERIFY:
