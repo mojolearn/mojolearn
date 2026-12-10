@@ -404,10 +404,21 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
     if a.source == SCHEMA_ATTR_LABELS:
         # the classes of a fit on numeric labels (core/member_labels.mojo; lane CORE-ADMIT), in their own dtype; an
         # unfitted state is refused by its shape read, in the member's words
-        _ = member_host_shape(plan, state, mask, record.fitted_shape)
+        var fitted = member_host_shape(plan, state, mask, record.fitted_shape)
         if len(record.labels) == 0:
-            raise Error("AttributeError: '" + e.name + "' object has no attribute '" + a.name + "' in the core: it "
-                + "was fitted on class codes, so its labels are the adapter's own")
+            # A FIT ON CLASS CODES (lane fix-round2; DECIDED, wave6_common: class labels are the core's): its classes
+            # are the codes themselves, 0 .. k-1 as int64 (np.unique of the int codes), k the fitted class count (the
+            # shape read above, entry 2: the fit's class count or the member's own), as SCHEMA_ATTR_CODES_AS_LABELS
+            # already answers a code fit's codes (below). It was refused ("its labels are the adapter's own"), so
+            # logistic_inference refused every LogisticRegression fitted on codes. One small list per read.
+            var k = fitted[2] if len(fitted) > 2 else 0
+            if k <= 0:
+                raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + ": the fit on class codes "
+                    + "does not say its class count")
+            var codes = List[UInt64](capacity=k)
+            for c in range(k):  # small-loop(the fitted classes)
+                codes.append(UInt64(c))
+            return SchemaAttributeRead(codes^, MEMBER_I64)
         if record.labels[0].is_text():
             # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,
             # cols their byte count, as every TEXT attribute); item c by `schema_attribute_item`

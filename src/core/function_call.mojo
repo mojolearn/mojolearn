@@ -2096,11 +2096,16 @@ def function_text_labels(plan: FunctionPlan, keys: List[String], values: List[Sc
 def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: List[SchemaValue],
                                array_keys: List[String], arrays: List[FunctionView], mut rest_keys: List[String],
                                mut rest_values: List[SchemaValue], mut all_keys: List[String],
-                               mut all_arrays: List[FunctionView], mut codes: List[List[Int32]]) raises:
+                               mut all_arrays: List[FunctionView], mut codes: List[List[Int32]],
+                               mut texts: List[List[UInt8]]) raises:
     """THE TEXT LABELS GIVEN AS A VALUE (audit-p3-f8 F0-F8f): each TEXT / TEXTS value named like a "labels" array is
-    coded ONCE by the core's str-label encoder (core/member_labels.mojo `member_labels_encode_text`: classes in
-    code-point order, Python's np.unique of str, over the host's cores) into int32 codes lent as that array (a
-    MEMBER_I32 vector, its dtype word I32 in the spec's dtype slot); the other values and arrays pass as they are.
+    packed once (NUL-ended values back to back). A labels array that also takes TEXT ("labels" + "text": fit_forest's
+    y, f_classif's y, the graph functions' clusters / libraries) is lent those bytes as a rank-1 TEXT array (into
+    `texts`), exactly what an adapter's list of str gives, so the entry keeps the labels themselves (a fit's classes_,
+    graph's clusters output come back as the TEXT values, never as codes). Any other labels array gets them coded
+    ONCE by the core's str-label encoder (core/member_labels.mojo `member_labels_encode_text`: classes in code-point
+    order, Python's np.unique of str, over the host's cores) into int32 codes lent as that array (a MEMBER_I32
+    vector, its dtype word I32 in the spec's dtype slot); the other values and arrays pass as they are.
     W2-CAPI's `function_sizes` calls it first when `function_text_labels` answers True. Once per such call."""
     ref lay = plan.layout
     all_keys = array_keys.copy()
@@ -2149,6 +2154,14 @@ def function_text_labels_split(plan: FunctionPlan, keys: List[String], values: L
                 else:
                     packed[b] = byte
             packed[length] = UInt8(0)
+        if (lay.arrays[labels_at].dtypes & FUNCTION_DTYPE_TEXT) != 0:
+            # audit fix-round2: the labels as TEXT, not codes (a C caller's TEXTS y of fit_forest was fitted on the
+            # codes 0 .. k-1 and its classes_ answered those codes; graph's clusters output likewise). The packed
+            # bytes are moved into `texts` (kept alive by the caller past the call), no copy, one compare per value
+            texts.append(packed^)
+            all_keys.append(keys[k].copy())
+            all_arrays.append(FunctionView(Int(texts[len(texts) - 1].unsafe_ptr()), n, 0, _FUNCTION_DTYPE_TEXT))
+            continue
         var one = List[Int32]()
         if n > 0:
             _ = member_labels_encode_text(MemberMatrix(Int(packed.unsafe_ptr()), n, 1, _FUNCTION_DTYPE_TEXT),
@@ -2603,11 +2616,13 @@ def _function_call_dense(plan: FunctionPlan, keys: List[String], values: List[Sc
         var all_keys = List[String]()
         var all_arrays = List[FunctionView]()
         var codes = List[List[Int32]]()
+        var texts = List[List[UInt8]]()
         function_text_labels_split(plan, keys, values, array_keys, arrays, rest_keys, rest_values, all_keys,
-                                   all_arrays, codes)
+                                   all_arrays, codes, texts)
         var handle = _call_body(plan, rest_keys, rest_values, all_keys, all_arrays, dsts, values_out, n_values,
                                 present)
         _ = len(codes)  # the coded labels are read through the views above: alive past the call
+        _ = len(texts)  # the TEXT labels likewise
         return handle
     return _call_body(plan, keys, values, array_keys, arrays, dsts, values_out, n_values, present)
 

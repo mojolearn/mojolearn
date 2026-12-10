@@ -3,7 +3,7 @@ function varargout = fit_forest(varargin)
 %   [estimator] = mojolearn.parallel_ensemble.fit_forest(estimator, X, y, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32).
-%     y: an array (F32/F64/I32/I64/BOOL).
+%     y: an array (labels/text/F32/F64/I32/I64/BOOL).
 %     estimator: An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made by name (its state handle) (estimator, required).
 %     devices: Distinct device indices: range r of the trees runs on device r mod len(devices) (the CPU library runs each on a host worker) (list|tuple, default [0]).
 %     trees_per_shard: Number of trees in each range (int, default 1).
