@@ -3668,8 +3668,8 @@ class _Method:
                  "query", "flags", "refused", "takes_y", "outputs", "protocol", "output_key", "x_optional",
                  "result_type", "read_all", "nested", "result_object", "xdtype",
                  # lane wire-gen (ABI 13): the admit call form (C59), the array block (C54), the C55 outputs, decoded
-                 # texts and wrapped states, the rank-3 rows output
-                 "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "rank3", "sparse_out",
+                 # texts and wrapped states (lane core-audit: "rank3", read by nothing, deleted)
+                 "admit", "arrays", "arrays_named", "out_specs", "texts", "states", "sparse_out",
                  # lane wire-gen2 (lack-a2 W10): {fit keyword: its tuple's item count, 0 one array} of the keywords
                  # whose values travel in the array block; nn3b (2): the outputs a RESULT may leave out
                  "array_kw", "absent",
@@ -3684,7 +3684,7 @@ class _Method:
 
     def __init__(self, estimator, name, shape, outputs=(), protocol=None, output_key=None, x_optional=False,
                  read_all=False, nested=None, result_object=None, xdtype=None, admit=False, arrays=(),
-                 arrays_named=False, out_specs=(), texts=None, states=None, rank3=False, sparse_out=False,
+                 arrays_named=False, out_specs=(), texts=None, states=None, sparse_out=False,
                  array_kw=None, absent=(), array_one=None, flat=False, xform=False):
         """`outputs`: the names of a RESULT method's output fields, in the manifest's order; `protocol`: 'len',
         'iter', 'getitem' or 'call' for a method offered as Python's protocol; `output_key`: the key the old surface
@@ -3711,15 +3711,13 @@ class _Method:
         # (C59: its values in its params' order, keywords NULL); `arrays` its declared array block ((name, role, dtype
         # names, optional, variadic), ...), `arrays_named` the caller names them (a dict); `out_specs` its C55
         # outputs ((name, kind, text form, class name, per_output), ...); `texts` {output: "json" | "utf8" | "bool" |
-        # "uint8"}; `states` {output: class name} of a state output answered in a RESULT; `rank3` a rows output of X's
-        # rank-3 shape (n, t, f), written by the core as n x (t * f)
+        # "uint8"}; `states` {output: class name} of a state output answered in a RESULT
         self.admit = admit
         self.arrays = tuple(arrays)
         self.arrays_named = arrays_named
         self.out_specs = tuple(out_specs)
         self.texts = dict(texts or {})
         self.states = dict(states or {})
-        self.rank3 = rank3
         # sparse W.4: a sparse X answers in its own sparse form (the manifest's method "sparse" "output" not dense)
         self.sparse_out = sparse_out
         self.array_kw = dict(array_kw or {})

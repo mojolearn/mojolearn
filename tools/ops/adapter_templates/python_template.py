@@ -2038,8 +2038,8 @@ def slot_lines(e, m):
             extra.append("texts=%s" % py_value(text_outputs(m)))
         if state_outputs(m):
             extra.append("states=%s" % py_value(state_outputs(m)))
-    if cform == "rows" and rank3_output(m):
-        extra.append("rank3=True")
+    # (lane core-audit: "rank3=True" no longer emitted: `_Method.rank3` had no reader since the core answers a staged
+    # output at rank 3, core/member_present_entry.mojo `_stages_of`)
     if cform == "rows" and (m.get("sparse") or {}).get("output", "dense") != "dense":
         # sparse W.4: a sparse X answers in X's own sparse form (ClippedStandardScaler, HighlyVariableGenes.transform)
         extra.append("sparse_out=True")
