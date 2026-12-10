@@ -67,7 +67,6 @@ minted, the lock covers only mint, free and the handle lookup. Members are
 independent: a caller runs folds and candidates on its own workers, one
 handle each. Serial by nature here: the store's bookkeeping.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.admitted_refusals import admitted_finite_refuse
 from x_decomp.pca_native_api import (
@@ -95,7 +94,8 @@ from core.member_families import MEMBER_FAMILY_DECOMPOSITION
 from core.native_descriptor_abi import NativeDescriptorError
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.admitted_refusals import door_rows_refuse
 from core.seq_member_rows import SEQ_ROUTE_STORE, seq_rows_route, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_I32, MEMBER_I64, MEMBER_HOME_DEVICE
@@ -164,8 +164,7 @@ comptime _INDEX_SPAN = 16777216
 
 
 struct DecompositionMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: List[Float64]
     var fitted: Bool
     var keep: Int
@@ -193,8 +192,6 @@ struct DecompositionMemberSlot(Copyable, Movable, Defaultable):
         self.lease_entry = entry_ref_unresolved()
         self.fold_lease = 0
         self.fold_lease_entry = entry_ref_unresolved()
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.fitted = False
         self.keep = 0
@@ -225,98 +222,33 @@ struct DecompositionMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct DecompositionMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[DecompositionMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[DecompositionMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[DecompositionMemberStore, "MojolearnDecompositionMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# DecompositionMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's state comes back from `release` and its two leases are closed after the unlock, `_release_slot`;
+# THE FIRST QUERY's lease race takes the same word through `lock_word()`). V3: the store became
+# MemberStoreTable[DecompositionMemberSlot] (generation / live moved from the slot to the store's cell); name and
+# version moved together.
+comptime _STORE = MemberStore[DecompositionMemberSlot, "MojolearnDecompositionMemberStoreV3", 3, "decomposition", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DecompositionMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[DecompositionMemberSlot]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live decomposition member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[DecompositionMemberSlot](length=_CHUNK, fill=DecompositionMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].words = words^
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is clear, with
+    no lease)."""
+    var state = DecompositionMemberSlot()
+    state.words = words^
+    return _STORE.mint(state^)
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var address = 0
-    var lease = 0
-    var lease_entry = entry_ref_unresolved()
-    var fold_lease = 0
-    var fold_lease_entry = entry_ref_unresolved()
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            # The lease is taken out under the lock and closed after it: the
-            # close is the kernel store's, never under this store's lock.
-            lease = slot[].lease
-            lease_entry = slot[].lease_entry
-            slot[].lease = 0
-            slot[].lease_entry = entry_ref_unresolved()
-            fold_lease = slot[].fold_lease
-            fold_lease_entry = slot[].fold_lease_entry
-            slot[].fold_lease = 0
-            slot[].fold_lease_entry = entry_ref_unresolved()
-            slot[].live = False
-            slot[].clear()
-            slot[].words = List[Float64]()
-            store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
-    if lease != 0:
-        TSVDNativeDriver(lease_entry.call).close(lease)
-    if fold_lease != 0:
-        TSVDNativeDriver(fold_lease_entry.call).close(fold_lease)
-    return address
+def _release_slot(handle: Int) raises:
+    """FREE: the state comes back from the store (`release`) and its leases are closed after the store's unlock (the
+    close is the kernel store's, never under this store's lock), with its lists. Once per free."""
+    var gone = _STORE.release(handle)
+    if gone.lease != 0:
+        TSVDNativeDriver(gone.lease_entry.call).close(gone.lease)
+    if gone.fold_lease != 0:
+        TSVDNativeDriver(gone.fold_lease_entry.call).close(gone.fold_lease)
 
 
 def _drop_lease(slot: _Slot) raises:
@@ -360,8 +292,7 @@ def _lease(slot: _Slot, call: _Call) raises -> Int:
 def _publish_lease(slot: _Slot, lease: Int, entry: EntryRef, fold: Bool) raises -> Bool:
     """Keep a lease a query just opened, under the store's lock (audit round 1): the old door opened its lease
     with the GIL held, so two transforms never opened one each; True when this one is kept (none was)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
     var kept = False
     shared_slot_lock(lock)
     try:
@@ -1260,7 +1191,7 @@ def _outputs(call: _Call) raises:
             return
         # None (min(n_samples, n_features)), a fraction or 'mle': chosen by the fit.
         raise Error("NotFittedError: this " + named + " member's output width is known after its fit")
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var asked = call[].flags
     if asked != MEMBER_OP_TRANSFORM and asked != MEMBER_OP_INVERSE_TRANSFORM:
         member_unsupported(_name(slot), asked)
@@ -1296,7 +1227,7 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         # MEMBER_FIT_OUTPUT_HELD on the PCA kind (lane fix-round2b): its fit_transform of a width the fit decides is
         # the fit's own projection, held by that one fit (`_holds_fit_output`). TruncatedSVD's fit_transform is its
         # fit then its transform inside the member (`_fit_tsvd`), so it keeps the C root's general route.
-        if call[].state != 0 and _Slot(unsafe_from_address=_lookup(call[].state, False))[].kind() == DECOMP_KIND_PCA:
+        if call[].state != 0 and _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind() == DECOMP_KIND_PCA:
             mask |= MEMBER_FIT_OUTPUT_HELD
         return mask
     if operation == MEMBER_OP_NEW:
@@ -1311,13 +1242,13 @@ def _decomposition_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words^)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _release_slot(call[].state)  # the leases and the state's lists are freed after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         if slot[].kind() == DECOMP_KIND_PCA:
             _fit_pca(slot, call)
