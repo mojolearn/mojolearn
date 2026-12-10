@@ -11,7 +11,8 @@ cd "$(dirname "$0")/../.."
 out="$1"; mkdir -p "$out"; : > "$out/_rc.tsv"
 bin="$PWD/build/capi/capi_smoke_mojolearn_core"
 [ -x "$bin" ] || { echo "capi_smoke_each: $bin is missing: run tools/ops/capi_smoke.sh once (it compiles it)"; exit 1; }
-names=$(grep -o '"name": "[A-Za-z0-9_]*"' src/capi/tests/conformance.json | sed 's/.*: "//; s/"//')
+# (lane json-compact: the file is compact, '"name":"X"'; the pattern takes either spacing)
+names=$(grep -o '"name": *"[A-Za-z0-9_]*"' src/capi/tests/conformance.json | sed 's/.*: *"//; s/"//')
 one() {
     part="$1"; arg="${2:-}"; tag="${arg:-$part}"
     # (lane thin2-core: the smoke reads capi/tests/conformance.cases from this working directory, or $MOJOLEARN_CASES)

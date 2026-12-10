@@ -2835,7 +2835,8 @@ def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
            "schema_hash": digest, "case_elements_max": CASE_ELEMENTS_MAX,
            "functions": [conformance_entry(gen, f, by_function.get(f["_path"], ()), by_estimator.get(f["_path"], ()))
                          for f in functions]}
-    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+    # lane json-compact: compact, one function per line (gen_member_schema.record_lines_json; was indent=2)
+    return gen.record_lines_json(out)
 
 
 # ---- THE LANES' CASES (capi/tests/function_conformance_<lane>.json -> function_conformance.json -> conformance.cases)

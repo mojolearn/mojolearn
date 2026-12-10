@@ -6737,13 +6737,49 @@ def public_layout():
     return table
 
 
+def record_lines_json(doc):
+    """The layout of every generated JSON document under src/ (lane json-compact, 2026-12-10): compact (no indent,
+    "," and ":" separators, ensure_ascii off), but ONE TOP-LEVEL RECORD PER LINE so a git diff still names the record
+    that changed: the top-level object holds one key per line; a nonempty list value holds one element per line (one
+    estimator, one function, one case, one lane) and a nonempty object value one entry per line (one fixture, one
+    lane's reference); everything deeper is compact on its record's line. Every reader parses the document as JSON
+    (json.loads, the templates, gen_verify_table, the docs tools), so the layout changes bytes, not content; the
+    `--check` modes still compare the bytes of this text. A pure function of `doc` (its key order is kept)."""
+    def one(v):
+        return json.dumps(v, ensure_ascii=False, separators=(",", ":"))
+
+    def rows(items):
+        return [text + ("," if k + 1 < len(items) else "") for k, text in enumerate(items)]
+
+    def entry(key, value):
+        # audit json-compact: the one-entry object's text without its braces, so a key is converted exactly as
+        # json.dumps converts it in a whole object (an int, float, bool or None key becomes its quoted string; was
+        # one(key), which wrote an int key unquoted: not JSON)
+        return one({key: value})[1:-1]
+
+    lines = ["{"]
+    keys = list(doc.items())
+    for k, (key, value) in enumerate(keys):  # driver-loop: over the document's top-level keys (a generator)
+        tail = "," if k + 1 < len(keys) else ""
+        head = entry(key, None)[:-len("null")]
+        # a tuple is a JSON array to json.dumps too (audit json-compact: was list only, so a tuple value fell to one line)
+        if isinstance(value, (list, tuple)) and value:
+            lines += [head + "["] + rows([one(x) for x in value]) + ["]" + tail]
+        elif isinstance(value, dict) and value:
+            lines += [head + "{"] + rows([entry(sk, sv) for sk, sv in value.items()]) + ["}" + tail]
+        else:
+            lines.append(head + one(value) + tail)
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
 def manifest_text(estimators, digest, functions=(), constants=()):
     out = {"generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
            "abi_version": abi_version(), "schema_hash": digest,
            # audit-a3-python SN2 (W2-GEN): the package version the adapters publish (outside the hashed body)
            "package_version": package_version()}
     out.update(manifest_body(estimators, functions, constants))
-    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+    return record_lines_json(out)  # lane json-compact: compact, one record per line (was indent=2)
 
 
 def manifest_body(estimators, functions=(), constants=()):
@@ -8907,7 +8943,7 @@ def conformance_text(estimators, digest, verify_lanes=None):
            # fits several label outputs together (counts: the key's attribute's values); every language's generated
            # conformance test replays it through its generated method and checks the parts' count and shapes
            "split_outputs": split_cases(estimators, fx["shared"])}
-    return json.dumps(out, indent=2, ensure_ascii=False) + "\n"
+    return record_lines_json(out)  # lane json-compact: compact, one record per line (was indent=2)
 
 
 #: lane adapter-split-key: the second label output of a split case (the first is the shared fixture's y_codes): three
