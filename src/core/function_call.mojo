@@ -3018,11 +3018,14 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
             # lane AUDIT-W2-CORE: the call's own fields MOVE into the entry's RESULT (W2-CORE copied each field's bytes:
             # a copy of every kept output array per call)
             minted[].arrays.extend(kept^)
-            if lay.has_digest:
-                _digest_outputs(lay, minted[].arrays)  # lane core11: digest_ / training_digest_ (one Bool otherwise)
-            result_notices_append(minted[].arrays, notice_texts, notice_categories)
             if lay.nested_outputs:
                 _nest_outputs(plan, items, minted[].arrays)  # lane adapters-thin (rows 2, 20)
+            if lay.has_digest:
+                # lane core11: digest_ / training_digest_ (one Bool otherwise). Lane core-audit3: AFTER the nesting, as
+                # the kept path below, so a flag output is hashed in its answered form ("text": "bool" -> |b1) on both
+                # paths (was: |u1 here, |b1 below), before the notices are joined
+                _digest_outputs(lay, minted[].arrays)
+            result_notices_append(minted[].arrays, notice_texts, notice_categories)
             minted[].reindex()  # lane adapters-thin: the public fields and the form of the joined RESULT
             return word
     if lay.nested_outputs:

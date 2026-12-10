@@ -21,6 +21,7 @@ from core.native_archive_write import NativeArchiveMember, archive_unicode, arch
 from core.fitted_digest import fitted_digest_hex
 from core.runtime_digest_value import _code_points
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_I8, MEMBER_U32
+from core.member_abi import MEMBER_BOOL  # lane core-audit3: a flag output's BOOL field
 from core.member_schema_types import SCHEMA_DTYPE_TEXT
 
 
@@ -47,6 +48,12 @@ def _numpy_word(dtype: Int, mut width: Int) raises -> String:
     if dtype == MEMBER_U32:
         width = 4
         return String("<u4")
+    if dtype == MEMBER_BOOL:
+        # lane core-audit3: a flag output ("text": "bool": linprog's / minimize's success) is answered as a one-byte
+        # BOOL field (core/function_call.mojo FUNCTION_TEXT_BOOL); numpy's bool dtype.str, as runtime_digest_value
+        # `_array_member` hashes a bool array (was refused: every linprog / minimize call raised after its entry)
+        width = 1
+        return String("|b1")
     raise Error("TypeError: mojolearn core: a digest field of dtype code " + String(dtype) + " has no digest word")
 
 
