@@ -233,8 +233,9 @@ def _cross_regressor() raises:
         require(iv[r * 4 + 1] <= iv[r * 4 + 0] and iv[r * 4 + 3] >= iv[r * 4 + 2], "the 0.9 interval does not contain the 0.8 one")
     var p = ccr.predict(f32_matrix(tail, 10, 2, "X"))
     require(same_f64(p.f64(p.name_at(0)), y_pred), "predict differs from predict_interval's y_pred")
+    var med_words = _words()  # (the `mut words` argument must be a variable)
     var med = ccr.member.call_admit(MEMBER_OP_PREDICT, 3, one_key("aggregate_predictions"), one_value(named_text("median")),
-                                    _views1(f32_matrix(tail, 10, 2, "X")), _flags(2), _words())
+                                    _views1(f32_matrix(tail, 10, 2, "X")), _flags(2), med_words)
     require(same_f64(med.f64(med.name_at(1)), iv), "aggregate_predictions='median' moved the plus intervals")
     var again = HeldCcr(levels)
     _ = again.ccr.fit_conformalize(_xy_keys(), f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"),
@@ -400,8 +401,9 @@ def _classifier() raises:
     var vd: List[Float64] = [1.0]
     var problem = String("")
     try:
+        var set_words = _words()  # (the `mut words` argument must be a variable)
         _ = scc.member.call_admit(MEMBER_OP_PREDICT, 3, one_key("conformity_score_params"), one_value(named_dict(kd, vd)),
-                                  _views1(f32_matrix(data[0], 5, 2, "X")), _flags(2), _words())
+                                  _views1(f32_matrix(data[0], 5, 2, "X")), _flags(2), set_words)
     except e:
         problem = String(e)
     expect_words(problem, "include_last_label", "predict_set(conformity_score_params={'k': 1})")
