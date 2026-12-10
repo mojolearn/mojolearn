@@ -54,7 +54,7 @@ from cluster.neighbors_member import neighbors_member_v2, NEIGHBORS_BLOCK_POINTS
 from x_cluster.xcluster_member import xcluster_member_v2
 from decomposition.xdecomp_member import xdecomp_member_v2, XDECOMP_KIND_MDS, XDECOMP_MDS_PARAM_COUNT
 from spectral.spectral_member import spectral_member_v2
-from x_prep.prep_select_run import rfe_named_block
+from core.rfe_source import rfe_named_block  # lane seams: moved unchanged from x_prep/prep_select_run.mojo
 from checks.native_tests.testsuite_cases import require
 
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]

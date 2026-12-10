@@ -50,9 +50,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE
 from core.arena_prog_run import MetricRoute
 from gaussian_process.gp_native_score import GPRScoreProgram, GPRScoreSnapshots, gpr_score_program, gp_r2_value
 from glm.linear_score_run import MetricR2Sums
-from metrics.metrics_reg_run import (
-    reg_metric_request_run, reg_report_run, REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM, REG_TWEEDIE, REG_D2_TWEEDIE,
-)
+from metrics.metrics_reg_run import reg_metric_request_run, reg_report_run
+# lane seams (2026-12-10): the codes moved unchanged to core
+from core.metric_codes import REG_REPORT, REG_MO_RAW, REG_MO_CUSTOM, REG_TWEEDIE, REG_D2_TWEEDIE
 
 comptime METRICS_REG_ABI = "mojolearn.metrics.regression.v1"
 #: GaussianProcessRegressor.score's R^2 (lane SC, wave 6): its own program

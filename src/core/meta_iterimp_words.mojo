@@ -5,6 +5,10 @@ which imports it back, so the shared digest (core/member_digest.mojo `_iterimp_s
 (core/seam_verify.mojo `seam_meta_iterimp_steps`) without importing the family module. Words only: no model code."""
 from core.member_abi import MemberPlan
 from core.member_abi import MEMBER_I32  # audit layer-ens: `IterImpHeldStep`'s default code type
+from core.member_abi import (  # lane seams: II_OWNER_CAPABILITIES' bits
+    MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES, MEMBER_FIT_OUTPUT_HELD,
+    MEMBER_CAN_IMPORT,
+)
 
 
 struct IterImpHeldStep(Copyable, Movable):
@@ -56,3 +60,50 @@ struct MetaIterImpSteps(Movable):
         self.features = List[Int]()
         self.neighbors = List[List[Int]]()
         self.classes = List[List[Float32]]()
+
+
+# ---------------------------------------------------------------- moved by lane seams (2026-12-10)
+# Words moved UNCHANGED out of the IterativeImputer modules of the prep group so the meta admission
+# (model_selection/meta_admit_select.mojo) and the META member (ensemble/ensemble_member.mojo) name them without
+# importing those modules (the last rule-b edges into x_prep/meta_iterimp_owner.mojo and x_prep/meta_iterimp_run.mojo);
+# each module imports them back from here.
+
+#: (was x_prep/meta_iterimp_run.mojo) `MemberCall.param_count` of an IterativeImputer FIT or TRANSFORM whose `params`
+#: is the address of its request box (`MetaIterImpFitBox` / `MetaIterImpApplyBox`): family-local to the META kinds
+#: (META_MULTI_RIDGE_FIT 1, META_MULTI_HELD_FIT 2, META_STACK_FOLDS_FIT 3 in core/ensemble_member.mojo).
+comptime META_ITERIMP_BOX = 4
+
+# (was x_prep/meta_iterimp_owner.mojo) the owner's NEW words (core/meta_admit_select.mojo writes them)
+comptime II_OWNER_KIND = 0          # META_ITERIMP
+comptime II_OWNER_STORE = 1         # 0: no plan store entry
+comptime II_OWNER_FAMILY = 2        # the supplied estimator's member family (-1: the built-in Bayesian ridge)
+comptime II_OWNER_NESTED_KIND = 3   # its kind
+comptime II_OWNER_INDEX = 4         # its schema estimator (its class name for the door's words)
+comptime II_OWNER_MASK = 5          # its kind-exact capability mask (the door's `member_kind_capabilities`)
+comptime II_OWNER_MARK = 6          # missing_values is a number (1.0; `_missing_mark`)
+comptime II_OWNER_MISSING = 7       # its value
+comptime II_OWNER_POSTERIOR = 8     # sample_posterior (truth)
+comptime II_OWNER_MAX_ITER = 9
+comptime II_OWNER_TOL = 10
+comptime II_OWNER_NNF = 11          # n_nearest_features (-1: None, x_prep/iterimp_run.mojo II_NONE)
+comptime II_OWNER_STRATEGY = 12     # initial_strategy (IMP_* of core/prep_encode_imputer_run.mojo)
+comptime II_OWNER_FILL = 13         # fill_value under 'constant' (0.0 otherwise or None)
+comptime II_OWNER_ORDER = 14        # imputation_order (II_ASCENDING .. II_RANDOM)
+comptime II_OWNER_SKIP = 15         # skip_complete
+comptime II_OWNER_SEED_LO = 16      # random_state's 64-bit word, low and high 32 bits (`_seed64`)
+comptime II_OWNER_SEED_HI = 17
+comptime II_OWNER_INDICATOR = 18    # add_indicator
+comptime II_OWNER_KEEP_EMPTY = 19   # keep_empty_features
+comptime II_OWNER_QSELECT = 20      # the initial imputer's median by radix select (`_qselect`, fam2f's route word 4)
+comptime II_OWNER_STATS = 21        # the image's blocked column statistics (`_fam & IDN_STATS_BLOCKED`, word 5)
+comptime II_OWNER_WORK = 22         # the R3 work region (`xprep_r3("work")`, word 9)
+comptime II_OWNER_REGION = 23       # the image's output region (`caps.has_out`: PREP_ROUTE_OUT of the route)
+comptime II_OWNER_HEAD = 24         # then: m, the supplied estimator's m NEW words; the lower bounds; the upper bounds
+
+#: The capabilities of every state of this entry (and the union): fit (fit_transform with fit_output TRANSFORM),
+#: transform, the attributes' export, the supplied estimator's steps' fit notices; fix-csmoke audit: fit_transform's
+#: own imputation (its last round, never a transform of the training rows) held by the one fit when asked with no dst
+#: (MEMBER_FIT_OUTPUT_HELD, `_fit`).
+#: lane iterimp-save: and the save walk's import (EXPORT by index, IMPORT; section "THE SAVE")
+comptime II_OWNER_CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
+                                  | MEMBER_FIT_OUTPUT_HELD | MEMBER_CAN_IMPORT)

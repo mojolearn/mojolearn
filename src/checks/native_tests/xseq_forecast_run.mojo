@@ -12,11 +12,16 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from sequence.xseq_forecast_run import (
     forecast_run_letter, forecast_run_index, forecast_run_copy_f32_words, forecast_run_theta_check_n,
-    forecast_run_theta_mask, forecast_run_theta_codes, forecast_run_croston_check_n, forecast_run_croston_check_h,
+    forecast_run_theta_mask, forecast_run_theta_codes,
     forecast_run_ets_check_n, forecast_run_ets_season, forecast_run_ets_needs_positive,
     forecast_run_ets_check_positive, forecast_run_ets_check_tiny, forecast_run_ets_check_counts,
-    forecast_run_ets_mask, forecast_run_ets_words, forecast_run_round_half_even, forecast_run_garch_check_n,
-    forecast_run_garch_check_finite, forecast_run_garch_horizon, forecast_run_garch_words, forecast_run_garch_stall,
+    forecast_run_ets_mask, forecast_run_ets_words,
+)
+# lane seams (2026-12-10): the Croston and GARCH runs moved unchanged to the ForecastX member's module
+from tsa.xseq_forecast_x_run import (
+    forecast_run_croston_check_n, forecast_run_croston_check_h, forecast_run_round_half_even,
+    forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_horizon, forecast_run_garch_words,
+    forecast_run_garch_stall,
 )
 
 comptime XSEQ_FORECAST_RUN_CASES = 13

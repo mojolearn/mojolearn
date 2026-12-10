@@ -231,12 +231,14 @@ from ensemble.forest_calls import (
 from ensemble.forest_fit_request import XF_CAP_SESSION, XF_CAP_ADA
 from core.arena_prog_run import MetricRoute
 from x_prep.prep_classify_prog_run import ClsRunPlan
-from x_prep.prep_select_run import (
-    RfeFitPlan, RfeFitResult, rfe_fit_run, rfe_select_count, rfe_step_count, rfe_final_plan,
-)
+# lane seams (2026-12-10): RFE's types from the prep leaf, its counts and final plan from core, its RUN through the
+# prep stack's seam (rule b: was x_prep/prep_select_run.mojo)
+from x_prep.rfe_fit_words import RfeFitPlan, RfeFitResult
+from core.rfe_source import rfe_select_count, rfe_step_count, rfe_final_plan
+from x_prep.seam_select_run import seam_rfe_fit_run
 from model_selection.msel_search_run import MselSearchPlan, MselSearchResult, msel_search_run, MselOtherTier, msel_search_run_targets
 from model_selection.msel_search_run import SEARCH_SCORE_MEMBER  # lane parity-large-c (G17): `_search_scored`
-from model_selection.msel_scorer_run import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type
+from core.msel_scorer_words import MselScorerOptions, msel_scorer_group_read, msel_multi_output_type  # lane seams
 from core.admitted_refusals import admitted_entry_nonfinite
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_free, member_own, member_new,
@@ -322,12 +324,11 @@ from xtrees.trees_calibrated_fit_run import (
     CalFitPlan, CalFitOut, calibrated_fit_run, cal_fold_place, cal_cv_check, CAL_ALL_ANSWERED, CAL_FIT_FAILED,
 )
 from xtrees.trees_meta_run import meta_binary_column_check
-# Lane ENS2 (wave 6): THE ITERATIVEIMPUTER KIND's boxes and RUN (a leaf: it imports no member store).
-from x_prep.meta_iterimp_run import (
-    MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX, meta_iterimp_fit, meta_iterimp_transform,
-)
+# Lane ENS2 (wave 6): THE ITERATIVEIMPUTER KIND's boxes and RUN. Lane seams (2026-12-10): reached through the prep
+# stack's seam (the run and its boxes stay x_prep's), the box word from core (rule b: was x_prep/meta_iterimp_run.mojo)
+from x_prep.seam_iterimp_run import seam_meta_iterimp_run
+from core.meta_iterimp_words import META_ITERIMP_BOX
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo (rule b)
-from x_prep.iterimp_native_runner import iterimp_words_free
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_codes_run, vote_soft_run, vote_regress_run, vote_transform_run, stack_place_run,
     member_f32_block,
@@ -1649,13 +1650,12 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
     # member state, its feature, neighbours, classes and code type: audit lane AIMP, the states stay their
     # step estimators' or the caller's, who frees them after the state's TRANSFORM; `_drop_states` only
     # forgets them), whether the fit
-    # was a supplied estimator's (`ii_member`), the GIL bits its steps' kinds allow (`ii_gil`, answered by
-    # CAPABILITIES), and the run words a result state keeps for a caller's view (`ii_words`, libc words freed by
-    # `_drop_states`).
+    # was a supplied estimator's (`ii_member`) and the GIL bits its steps' kinds allow (`ii_gil`, answered by
+    # CAPABILITIES). (Lane seams, 2026-12-10: `ii_words`, the run words a result state kept, is deleted with its only
+    # writer `meta_iterimp_keep_result`, which had no caller; the store's name and version moved to V11 / 11.)
     var ii_steps: List[IterImpHeldStep]
     var ii_member: Bool
     var ii_gil: Int
-    var ii_words: List[Int]
     # Lane meta-cross (wave 6): the word of the library whose code minted this state (core/member_state_table.mojo
     # MEMBER_STATE_LIBRARY). The store is one process-wide slot shared by name, and a META of one library runs a nested
     # META of the other through THAT library's member (ensemble/meta_admit.mojo THE NESTED META OF THE OTHER LIBRARY):
@@ -1773,7 +1773,6 @@ struct EnsembleMemberSlot(Copyable, Movable, Defaultable):
         self.ii_steps = List[IterImpHeldStep]()
         self.ii_member = False
         self.ii_gil = 0
-        self.ii_words = List[Int]()
 
 
 struct EnsembleMemberStore(Defaultable, Movable):
@@ -1801,7 +1800,7 @@ struct EnsembleMemberStore(Defaultable, Movable):
 # V6 (lane lack-a2): EnsembleMemberSlot gained `rfe_mask`, `rfe_indices` (RFE get_support).
 # V7 (rt4r2-walk): EnsembleMemberSlot gained `vote_form` (META_BLOCK_VOTE_FORM).
 # V10 (lane meta-cross, wave 6): EnsembleMemberSlot gained `library` (the minting library's word, checked by `_lookup`).
-comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV10", 10]  # V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
+comptime _STORE = SharedSlot[EnsembleMemberStore, "MojolearnEnsembleMemberStoreV11", 11]  # V11: EnsembleMemberSlot.ii_words deleted (lane seams, 2026-12-10); V9: the MemberPlan change of lane nested-meta (2026-12-09); V8: audit doors-meta G
 comptime _SlotPtr = MutPointer[EnsembleMemberSlot, MutUntrackedOrigin]
 
 
@@ -1967,12 +1966,9 @@ def _drop_states(slot: _SlotPtr):
     slot[].feature_iota = List[Int32]()
     slot[].stack_words = List[Int32]()
     # Lane ENS2, THE ITERATIVEIMPUTER KIND: its borrowed step states (forgotten, never freed here: audit lane
-    # AIMP) and its kept run words (freed).
+    # AIMP). (Lane seams: the kept run words and their free loop are deleted with `ii_words`.)
     slot[].ii_steps = List[IterImpHeldStep]()
     slot[].ii_member = False
-    for w in range(len(slot[].ii_words)):  # driver-loop: over the kept run words (an arena and a store)
-        iterimp_words_free(slot[].ii_words[w])
-    slot[].ii_words = List[Int]()
     # lane w3-fix-c (2026-11-23): `rfe_hops` is NEW's (the plan entry's dotted-getter path, as `rfe_run` and
     # `refusal`), not fitted state: FIT's `_drop_states` emptied it before `_fit_rfe` read it, so the rounds'
     # forwarded export read the base plan's NEW words (META_RFE_CLASSIFIER 14) as its first hop. The release
@@ -6217,7 +6213,11 @@ def _fit_rfe(slot: _SlotPtr, call: _CallPtr) raises:
         plan.scope = call[].scope
         plan.pin = call[].pin
         plan.kept_at = Int(UnsafePointer(to=call[].pin_kept))
-    var res = rfe_fit_run(plan)
+    # lane seams (2026-12-10): the RUN through the prep stack's seam (x_prep/seam_select_run.mojo: the direct call in
+    # the single library, one prep-unit call in a split build), once per RFE fit; the plan and the result by address
+    var res = RfeFitResult()
+    seam_rfe_fit_run(Int(UnsafePointer(to=plan)), Int(UnsafePointer(to=res)))
+    _ = plan.n  # read by the run through its address: alive past it
     _ = len(merged)  # lent to every round's fit by address (lane nested-meta): alive past the run
     slot[].plans = [res.final_plan.copy()]
     slot[].masks = [slot[].base_masks[0]]
@@ -8264,33 +8264,29 @@ def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         return
     if call[].param_count != META_ITERIMP_BOX or call[].params == 0:
         raise Error("member ABI: an IterativeImputer member operation takes its request box")
+    # lane seams (2026-12-10): the box and the RUN are the prep stack's, reached through x_prep/seam_iterimp_run.mojo
+    # (inlined in the single library: the same reads and calls in the same order; one prep-unit call per FIT or
+    # TRANSFORM in a split build), so this member names no box type of x_prep/meta_iterimp_run.mojo (rule b)
     if operation == MEMBER_OP_FIT:
-        var box = MutPointer[MetaIterImpFitBox, MutUntrackedOrigin](unsafe_from_address=call[].params)
         _drop_states(slot)
-        slot[].ii_gil = box[].gil
-        meta_iterimp_fit(call, box)
+        # the box's gil is written into `ii_gil` itself before the run (as the direct form set it, a failed run
+        # included) and has_member into a stack word (audit seams: was a two-word List, a heap allocation per fit)
+        var supplied = 0
+        seam_meta_iterimp_run(MEMBER_OP_FIT, Int(call), 0, False, Int(UnsafePointer(to=slot[].ii_gil)),
+                              Int(UnsafePointer(to=supplied)))
         # the door's transform route: the member transform whenever an estimator was supplied (its steps may be
         # none: fewer than two kept features), else the ridge's (door `_transform` :1006)
-        slot[].ii_member = box[].has_member
+        slot[].ii_member = supplied != 0
         slot[].fitted = True
         return
-    var apply = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    meta_iterimp_transform(call, apply, slot[].ii_steps, slot[].ii_member)
+    seam_meta_iterimp_run(MEMBER_OP_TRANSFORM, Int(call), Int(UnsafePointer(to=slot[].ii_steps)), slot[].ii_member,
+                          0, 0)
 
 
-def meta_iterimp_keep_result(state: Int, mut words: MetaIterImpOut) raises:
-    """A RESULT STATE (lane ENS2): the run words of one handed result (`words`' arena and store) kept by the
-    META_ITERIMP `state` until its FREE, so a caller's view of them lives as long as its owner; `words` is empty
-    after (the state frees them). A direct write of this process-wide store (as `meta_state_plans` reads it):
-    the ABI has no word for handing words over. (Audit lane AIMP: the parameter was named `out`, a reserved
-    word, AGENTS.md part 6.)"""
-    var slot = _SlotPtr(unsafe_from_address=_lookup(state, False))
-    if slot[].kind != META_ITERIMP:
-        raise Error("member ABI: a result state is an IterativeImputer member state")
-    slot[].ii_words.append(words.arena)
-    slot[].ii_words.append(words.store)
-    words.arena = 0
-    words.store = 0
+# (lane seams, 2026-12-10: `meta_iterimp_keep_result`, a RESULT STATE's keep of one handed MetaIterImpOut, is deleted:
+# no caller anywhere (grep of src/ and tools/: its definition and a docstring mention only; the IterativeImputer owner,
+# x_prep/meta_iterimp_owner.mojo, writes or keeps its results itself). It was the META member's only use of the x_prep
+# run's MetaIterImpOut type. Recoverable at this commit's parent.)
 
 
 def meta_iterimp_adopt(state: Int, var steps: List[IterImpHeldStep], gil: Int) raises:
@@ -8487,7 +8483,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV10) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV6) here, the member state
+# (MojolearnEnsembleMemberStoreV11) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV6) here, the member state
 # table (MojolearnMemberStateTableV15), the split spec store (MojolearnMselSplitSpecStoreV1), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

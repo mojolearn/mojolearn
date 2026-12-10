@@ -18,6 +18,13 @@ from core.family_cast_impl import family_min_f32, family_max_f32
 # reg_check_weights moved unchanged to core/reg_check_weights.mojo (lane untangle-front, 2026-12-09: the host door's
 # composed score admits a sample_weight with it, and shared code never imports family code); imported back.
 from core.reg_check_weights import reg_check_weights
+# lane seams (2026-12-10): the metric codes and the two multioutput rules, moved unchanged to core (the search scorers'
+# table names them there); imported back
+from core.metric_codes import (
+    REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE, REG_EXPLAINED_VARIANCE, REG_MAX_ERROR,
+    REG_POISSON, REG_GAMMA, REG_D2_ABSOLUTE, REG_PINBALL, REG_TWEEDIE, REG_D2_TWEEDIE, REG_D2_PINBALL, REG_MO_UNIFORM,
+    REG_MO_RAW, REG_MO_VARIANCE, REG_MO_CUSTOM, reg_metric_takes_multioutput, reg_metric_takes_variance,
+)
 
 comptime _NONE = -1
 # reg_epi (op 60, x_metrics/reg_epi.mojo): kinds, MEAN modes, AVG modes.
@@ -337,59 +344,15 @@ def reg_r2_stages(mut r: _Reg, sq: Int, force_finite: Bool) raises -> Int:
 
 
 # ---------------------------------------------------------------- one metric over typed buffers
-#: `reg_metric_run`'s metrics (the search scorers' regression family).
-comptime REG_R2 = 0
-comptime REG_MSE = 1
-comptime REG_MAE = 2
-comptime REG_RMSE = 3
-comptime REG_MSLE = 4
-comptime REG_RMSLE = 5
-comptime REG_MAPE = 6
-comptime REG_MEDAE = 7
-comptime REG_EXPLAINED_VARIANCE = 8
-comptime REG_MAX_ERROR = 9
-comptime REG_POISSON = 10
-comptime REG_GAMMA = 11
-comptime REG_D2_ABSOLUTE = 12
-#: Lane mf-score8 (appended): the metrics with an alpha or a power of their
-#: own (bindings/metrics_reg_door.mojo `metrics_reg_operation`'s PINBALL,
-#: TWEEDIE, D2_TWEEDIE and D2_PINBALL rows).
-comptime REG_PINBALL = 13
-comptime REG_TWEEDIE = 14
-comptime REG_D2_TWEEDIE = 15
-comptime REG_D2_PINBALL = 16
-#: Lane mf-score8: the multioutput rules of a 1-D target as words
-#: (`_reg_new`'s `mo`): the metric's default 'uniform_average', 'raw_values',
-#: 'variance_weighted' (r2_score and explained_variance_score only).
-comptime REG_MO_UNIFORM = 0
-comptime REG_MO_RAW = 1
-comptime REG_MO_VARIANCE = 2
-#: Lane typed-core-L8: d binary64 custom weights (the door's `mo == "custom"`).
-comptime REG_MO_CUSTOM = 3
-#: Lane typed-core-L8: regression_report, the mean squared error, the mean
-#: absolute error and the R^2 score of one program (`reg_report_run`).
-comptime REG_REPORT = 17
+# (lane seams, 2026-12-10: `reg_metric_run`'s metric codes REG_*, the multioutput rules REG_MO_* and REG_REPORT, and
+# `reg_metric_takes_multioutput` / `reg_metric_takes_variance` moved unchanged to core/metric_codes.mojo, imported
+# back at the top of this file: the search scorers' table names them there.)
 
 
 def reg_metric_d2(metric: Int) -> Bool:
     """Lane mf-score8: True for the D^2 metrics (their fewer-than-two-samples
     warning names D^2, not R^2)."""
     return metric == REG_D2_ABSOLUTE or metric == REG_D2_TWEEDIE or metric == REG_D2_PINBALL
-
-
-def reg_metric_takes_multioutput(metric: Int) -> Bool:
-    """Lane mf-score8: the metrics whose public signature has `multioutput`
-    (python/mojolearn/_native_msel_metric_plans.py): all but max_error and
-    the Tweedie family (mean_tweedie_deviance, its poisson / gamma forms and
-    d2_tweedie_score)."""
-    return not (metric == REG_MAX_ERROR or metric == REG_POISSON or metric == REG_GAMMA or metric == REG_TWEEDIE
-                or metric == REG_D2_TWEEDIE)
-
-
-def reg_metric_takes_variance(metric: Int) -> Bool:
-    """Lane mf-score8: the metrics `_reg_new` lets take 'variance_weighted'
-    (its `variance_ok`): r2_score and explained_variance_score."""
-    return metric == REG_R2 or metric == REG_EXPLAINED_VARIANCE
 
 
 def reg_metric_caller(metric: Int) -> String:

@@ -109,7 +109,9 @@ from holtwinters.tsa_hw_run import (
     tsa_hw_fit_run, tsa_hw_forecast_run, tsa_hw_predict_run, tsa_hw_resident_prepare_run,
     tsa_hw_resident_release_run, tsa_hw_query_resident_run, tsa_hw_route_fits, tsa_hw_route_resident,
 )
-from sequence.xseq_forecast_run import (
+# lane seams (2026-12-10): this member moved unchanged from sequence/ to tsa/ (the series unit routes it: rule-b edges
+# tsa/forecast_x_rows -> sequence/*); its Croston and GARCH runs moved with it (tsa/xseq_forecast_x_run.mojo)
+from tsa.xseq_forecast_x_run import (
     forecast_run_croston_check_n, forecast_run_croston_check_h, forecast_run_croston, forecast_run_croston_forecast,
     forecast_run_garch_check_n, forecast_run_garch_check_finite, forecast_run_garch_horizon, forecast_run_garch_words,
     forecast_run_garch, forecast_run_garch_dist, forecast_run_garch_width, forecast_run_garch_simulate_words,
@@ -1520,9 +1522,9 @@ def _new(call: _CallP) raises:
         raise Error("member ABI: a FORECAST_X member takes its kind word first")
     var w = _F64P(unsafe_from_address=call[].params)
     var kind = Int(w[0])
-    if kind == 8:  # FX_KIND_PROPHET (sequence/prophet_member_form.mojo): its own member, routed by its kind
+    if kind == 8:  # FX_KIND_PROPHET (tsa/prophet_member_form.mojo): its own member, routed by its kind
         raise Error("member ABI: a ProphetForecaster state (FORECAST_X kind 8) is made through its own member: "
-            + "construct it with its kind (sequence/prophet_member_form.mojo prophet_member_v2)")
+            + "construct it with its kind (tsa/prophet_member_form.mojo prophet_member_v2)")
     if Float64(kind) != w[0] or kind < 0 or kind >= FX_KIND_COUNT:
         raise Error("member ABI: unknown FORECAST_X member kind")
     var count = _word_count(kind)

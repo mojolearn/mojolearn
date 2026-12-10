@@ -23,11 +23,29 @@ from core.seam_ids_a import SEAM_SCORE_ACCURACY, SEAM_SCORE_ACCURACY_WEIGHTED, S
 from metricsfn.member_score import (
     member_score_accuracy, member_score_accuracy_weighted, member_score_r2, member_score_r2_weighted,
 )
+# lane seams (2026-12-10): one search scorer's value (core/seam_scorer.mojo's split form, id 641), answered with the
+# single form's direct call
+from core.seam_ids_w3 import SEAM_MSEL_SCORER_VALUE
+from core.arena_prog_run import MetricRoute
+from core.entry_table import EntryRef
+from core.msel_scorer_words import MselScorer
+from metrics.msel_scorer_run import msel_scorer_value
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
-    """One score of the host door (once per score call; the metric's own loop runs inside it)."""
+    """One score of the host door (once per score call; the metric's own loop runs inside it); lane seams: one search
+    scorer's value on one fold side (once per scored side), first, as the more frequent."""
     var seam = split_int(pp, np, 0)
+    if seam == SEAM_MSEL_SCORER_VALUE:
+        var route = MutPointer[MetricRoute, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        var cluster = MutPointer[EntryRef, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+        var words = MutPointer[List[String], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+        var row = MutPointer[MselScorer, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 3))
+        var notices = MutPointer[List[Float64], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
+        MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 5))[] = msel_scorer_value(
+            route[], cluster[], words[], row[], split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3),
+            split_int(pp, np, 4), split_int(pp, np, 5), split_int(pp, np, 6), notices[])
+        return
     var value = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
     if seam == SEAM_SCORE_ACCURACY:
         value[] = member_score_accuracy(split_int(pp, np, 1), split_int(pp, np, 2), split_int(pp, np, 3))

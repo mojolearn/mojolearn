@@ -24,16 +24,18 @@ WHAT IS HANDED OVER (`CausalNested`):
             the member raises each at the point of the fit where the door reads that field, so a C fit refuses in the
             same order and words as the Python fit (an admission never refuses what Python accepts at construction)
 
-LIFETIME. `causal_plans_mint` (the admission, once per construction) and `causal_plans_take` (the member's NEW,
-once) or `causal_plans_release` (an admission or a NEW that failed before taking). The store is one process slot by
-name with its own lock (core/shared_slot.mojo); entries are reused through a free list. SECOND BINARY: two C
-libraries in one process (a CPU and a GPU column) share the slot by name, same source and layout; an entry is taken
-by the library whose admission minted it (its handle is in that library's state's words), so each library reads
-only the plans it made.
+LIFETIME. `CausalPlans.mint` (the admission, once per construction) and `CausalPlans.take` (the member's NEW,
+once) or `CausalPlans.release` (an admission or a NEW that failed before taking). The store is one process slot by
+name with its own lock (core/handoff_store.mojo, the shared code: lane seams, 2026-12-10, moved it there unchanged in
+behaviour, so this module holds only the family's words and types and the admission in ensemble/ reads it without
+linking a store of the causal family); entries are reused through a free list. SECOND BINARY: two C libraries in one
+process (a CPU and a GPU column) share the slot by name, same source and layout; an entry is taken by the library
+whose admission minted it (its handle is in that library's state's words), so each library reads only the plans it
+made.
 
 Cost (AGENTS.md "Care"): one locked append or pop per construction; nothing per call, fit or row. Serial by nature.
 """
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.handoff_store import HandoffStore
 from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
 
 #: The classes of the CAUSAL family (core/schema/causal.json "kind").
@@ -46,7 +48,7 @@ comptime CAUSAL_KIND_T = 5            # TLearner
 comptime CAUSAL_KIND_X = 6            # XLearner
 
 #: THE NEW WORDS (the schema's "words"; every word after 0 is written by the admission, ensemble/meta_admit_causal.mojo):
-#: [0] the kind, [1] the admitted settings' handle (causal_plans_mint), then per class:
+#: [0] the kind, [1] the admitted settings' handle (`CausalPlans.mint`), then per class:
 comptime CAUSAL_W_KIND = 0
 comptime CAUSAL_W_STORE = 1
 #: LogisticRegressionPropensityModel: [2] fit_intercept (predict's), [3] [4] clip_bounds
@@ -147,91 +149,13 @@ struct CausalNested(Copyable, Movable, Defaultable):
             raise Error(self.refusals[field])
 
 
-struct _PlanEntry(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
-    var nested: CausalNested
-
-    def __init__(out self):
-        self.generation = 0
-        self.live = False
-        self.nested = CausalNested()
-
-
-struct CausalPlanStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var entries: List[_PlanEntry]
-    var free: List[Int]
-
-    def __init__(out self):
-        # side-effect-free even when the process slot's initializers race (core/shared_slot.mojo FIRST CREATION)
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.entries = List[_PlanEntry]()
-        self.free = List[Int]()
-
-
-# Name V2 with version 2 (lane lock-fix2, 2026-12-10): the name said V1 at version 2; they move together
-# (core/shared_slot.mojo THE RULE, tools/ops/check_hand_numbers.py). Layout unchanged.
-comptime _STORE = SharedSlot[CausalPlanStore, "MojolearnCausalNestedPlansV2", 2]
-#: the entry field of a handle (generation * _SPAN + index + 1): a handle stays below 2^53, exact in a float64 word
-comptime _SPAN = 1048576
-
-
-def causal_plans_mint(var nested: CausalNested) raises -> Int:
-    """Keep `nested` until a NEW takes it; its handle (never 0). Once per construction (locked)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if len(store[].entries) >= _SPAN - 1:
-                raise Error("RuntimeError: mojolearn core: too many causal estimators being made at once")
-            store[].entries.append(_PlanEntry())
-            index = len(store[].entries) - 1
-        ref entry = store[].entries[index]
-        entry.generation += 1
-        if entry.generation >= 1 << 30:
-            entry.generation = 1
-        entry.live = True
-        swap(entry.nested, nested)  # moved in by swap (AGENTS.md part 6: never a nested field moved out with ^)
-        return entry.generation * _SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
+# THE STORE (lane seams, 2026-12-10): the shared hand-off store of core/handoff_store.mojo over `CausalNested`, the
+# mint / take / release of the deleted `causal_plans_mint` / `causal_plans_take` / `causal_plans_release` with the same
+# handles and the same words. Name V3 with version 3: the slot's value type is now the shared HandoffTable (the same
+# fields), so the name and version move together (core/shared_slot.mojo THE RULE, tools/ops/check_hand_numbers.py).
+comptime _FULL = "RuntimeError: mojolearn core: too many causal estimators being made at once"
 comptime _GONE = (
     "RuntimeError: mojolearn core: a causal estimator's admitted settings were released or never made"
     " (make it by name through the C library: mojolearn_estimator_new_named)"
 )
-
-
-def causal_plans_take(handle: Int) raises -> CausalNested:
-    """The settings minted under `handle`, moved out; the entry is free again. Once per NEW (locked)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _SPAN - 1
-        if handle <= 0 or index < 0 or index >= len(store[].entries):
-            raise Error(_GONE)
-        if not store[].entries[index].live or store[].entries[index].generation != handle // _SPAN:
-            raise Error(_GONE)
-        var taken = CausalNested()
-        swap(taken, store[].entries[index].nested)
-        store[].entries[index].live = False
-        store[].free.append(index)
-        return taken^
-    finally:
-        shared_slot_unlock(lock)
-
-
-def causal_plans_release(handle: Int):
-    """Drop the settings minted under `handle` when no NEW will take them (a construction that failed after the
-    admission). Never raises; an unknown or taken handle is left alone."""
-    try:
-        _ = causal_plans_take(handle)
-    except:
-        pass
+comptime CausalPlans = HandoffStore[CausalNested, "MojolearnCausalNestedPlansV3", 3, _FULL, _GONE]

@@ -37,10 +37,9 @@ from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED, MR_MSE, MR_MAE, M
 from metrics.metrics_reg_entry import (
     metrics_reg_entry_v1, METRICS_REG_ADDRESSES, METRICS_REG_INTS, METRICS_REG_FLOATS, METRICS_REG_FLAG_FORCE_FINITE,
 )
-from metrics.metrics_reg_run import (
-    reg_check_weights, reg_check_custom, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MO_UNIFORM, REG_MO_RAW,
-    REG_MO_CUSTOM, REG_REPORT,
-)
+from metrics.metrics_reg_run import reg_check_weights, reg_check_custom
+# lane seams (2026-12-10): the codes moved unchanged to core
+from core.metric_codes import REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MO_UNIFORM, REG_MO_RAW, REG_MO_CUSTOM, REG_REPORT
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_companion,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_PROGRAM, FA_R2, FA_MULTI,

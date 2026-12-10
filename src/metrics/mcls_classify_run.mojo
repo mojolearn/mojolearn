@@ -11,6 +11,12 @@ from std.memory import unsafe_memcpy
 from metrics.mcls_common_run import MC_NONE
 from metrics.metrics_exp_rank_run import labels_rank
 from std.memory import bitcast
+# lane seams (2026-12-10): the label metric, AVG and COUNT codes, moved unchanged to core (the search scorers' table
+# names them there); imported back
+from core.metric_codes import (
+    LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL, LBL_F1, LBL_MCC, LBL_NONE, LBL_MACRO, CNT_LOSS, CNT_COUNT,
+    CNT_CORRECT,
+)
 
 # cm_epi kinds (x_metrics/cm_epi.mojo, op 59) and the NORM modes.
 comptime _CM_MCC = 1
@@ -202,21 +208,10 @@ def mc_mcc_words(mut plan: MetricProgramPlan, tp: Int, tr: Int, pr: Int, k: Int,
 
 
 # ---------------------------------------------------------------- one label metric over typed codes
-#: `label_metric_run`'s metrics (the search scorers' label family).
-comptime LBL_JACCARD = 0
-comptime LBL_BALANCED = 1
-comptime LBL_PRECISION = 2
-comptime LBL_RECALL = 3
-comptime LBL_F1 = 4
-comptime LBL_MCC = 5
-#: cls_epi AVG codes (`_epi_codes`): micro, the plain (macro) mean, weighted;
-#: (lane mf-score6) 0 the per-label values (average=None, x_metrics/cls_epi.mojo AVG_NONE).
-comptime LBL_NONE = 0
+# (lane seams, 2026-12-10: `label_metric_run`'s metric codes LBL_JACCARD .. LBL_MCC and the AVG codes LBL_NONE,
+# LBL_MICRO, LBL_MACRO, LBL_WEIGHTED moved unchanged to core/metric_codes.mojo, imported back at the top of this file.)
 #: x_metrics/cls_epi.mojo CLS_HEAD: the epilogue slot's words before the per-label values.
 comptime _CLS_HEAD = 8
-comptime LBL_MICRO = 1
-comptime LBL_MACRO = 2
-comptime LBL_WEIGHTED = 3
 
 
 def label_present_codes(truth: Int, pred: Int, n: Int, k: Int, mut mapped_truth: List[Int32],
@@ -632,12 +627,8 @@ def log_loss_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: 
 # here `label_present_codes` + `mc_sums_stages`) and the COUNT tail
 # (`_cm_stage(..., _CM_COUNT, 11)`, here `mc_count_tail`). Same stages in
 # the same order; the search scorers' RUN (core/msel_scorer_run.mojo) calls it.
-#: `label_count_run`'s answers (the COUNT slot's words the doors read).
-comptime CNT_LOSS = 0       # f64 at +6: the normalized loss (zero_one normalize=True, hamming_loss)
-comptime CNT_COUNT = 1      # zero_one normalize=False: i32 at +10 (counts) or f64 at +4 (weighted)
-#: lane mf-score8: accuracy_score normalize=False, the door's `accuracy_count`
-#: (bindings/mcls_classify_door.mojo `_accuracy`): i32 at +1 (counts) or f64 at +2 (weighted)
-comptime CNT_CORRECT = 3
+#: (lane seams, 2026-12-10: `label_count_run`'s answers CNT_LOSS, CNT_COUNT, CNT_CORRECT moved unchanged to
+#: core/metric_codes.mojo, imported back at the top of this file.)
 
 
 def label_count_run(route: MetricRoute, answer: Int, truth: Int, pred: Int, n: Int, k: Int, w: Int,
