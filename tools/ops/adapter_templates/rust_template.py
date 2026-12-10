@@ -763,6 +763,12 @@ def x_input(m):
     return next((i for i in m["inputs"] if i["name"] == "X"), None)
 
 
+# lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
+# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# state), so Rust offers it on the type; the top-level check(estimator, X) function stays
+RUST_RULES = dict(plan.OFFER_RULES, check_is_function=False)
+
+
 def method_kind(m):
     """(kind, detail, None) for a method the Rust adapter offers, or (None, None, reason) (lane A3-RUST: every form the
     header serves; what it leaves out names the header's missing word). kind: fit, partial, fit_rows, fit_result, rows,
@@ -774,7 +780,7 @@ def method_kind(m):
     m = _method_of(m)
     if m["call_form"] == "admit":
         # lane wire-gen (C59): Estimator::call_admit (the array block, a dst per tensor / int / state output, a RESULT)
-        reason = plan.method_left_reason(m)
+        reason = plan.method_left_reason(m, RUST_RULES)
         return (None, None, reason) if reason else ("admit", None, None)
     form = m["output"]["form"]
     names = [i["name"] for i in m["inputs"]]

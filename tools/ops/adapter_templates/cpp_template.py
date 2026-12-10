@@ -439,6 +439,10 @@ PROTOCOL_NAMES = {"len": "size", "iter": "items", "getitem": "at", "call": "oper
                   # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): a named method, its two
                   # keywords by name (C++ has no assignment through operator[] without a proxy object)
                   "setitem": "set_item"}
+# lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
+# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# state, `_causal_check_call`), so C++ offers it on the class; the top-level check(estimator, X) function stays
+CPP_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 
 
 def cpp_method_reason(m):
@@ -449,7 +453,7 @@ def cpp_method_reason(m):
     if m.get("c_pending"):
         return "C path: %s" % m["c_pending"]
     if m["call_form"] == "admit":
-        return plan.method_left_reason(m)  # lane wire-gen (C59): Model::call_admit
+        return plan.method_left_reason(m, CPP_RULES)  # lane wire-gen (C59): Model::call_admit
     if any(i.get("scalar") for i in m["inputs"]):
         return "takes a scalar argument (%s): its C encoding is open (spec C23, Q4)" % ", ".join(
             i["name"] for i in m["inputs"] if i.get("scalar"))

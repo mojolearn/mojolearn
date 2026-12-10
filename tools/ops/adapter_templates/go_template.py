@@ -349,6 +349,12 @@ def accessor_name(a):
     return go_name(pascal(a["name"]), "attribute")
 
 
+# lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
+# method now (CausalLM / ParallelCausalLM / Sequential: mojolearn_member_call_named routes it to the core check of the
+# state), so Go offers it on the type (Check); the top-level Check(estimator, X) function stays
+GO_RULES = dict(plan.OFFER_RULES, check_is_function=False)
+
+
 def go_offer_reason(m):
     """Why Go does not offer the method, or None. offer.py's rules (method_reason) less what this runtime serves: a
     method without X; partial_fit's classes, exog and lengths (KEYWORD_INPUTS, call options); a rank-3 X (a Tensor);
@@ -359,9 +365,9 @@ def go_offer_reason(m):
         return "C path: %s" % m["c_pending"]
     if m["call_form"] == "admit":
         # lane wire-gen (C59): Model.callAdmit (runtime_admit.go) takes every C55 output kind the shared offer offers
-        return plan.method_left_reason(m)
+        return plan.method_left_reason(m, GO_RULES)
     if any(i.get("scalar") for i in m["inputs"]):
-        return plan.method_left_reason(m)
+        return plan.method_left_reason(m, GO_RULES)
     other = [i["name"] for i in m["inputs"] if i["name"] not in GO_INPUTS]
     if other:
         return "takes %s: the runtime has no form for it in this pass" % ", ".join(other)
