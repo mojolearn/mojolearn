@@ -59,7 +59,8 @@ from x_neighbors.items import FP, U_LOG
 from x_neighbors.items import IP
 from x_neighbors.kfeat_rng import kfeat_pcs_draw_item, kfeat_schi2_draw_item
 from max.gpu import block_dim, block_idx, thread_idx
-from core.shared_slot import SharedSlot
+from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.ctx_key import ctx_cache_key
 # the route words and the flag word (moved unchanged to the leaf x_neighbors/kfeat_words.mojo, lane untangle2-map):
 # imported back, so every importer of them from this module keeps them
 from x_neighbors.kfeat_words import (
@@ -67,22 +68,68 @@ from x_neighbors.kfeat_words import (
 )
 
 
+# THE STAGE IS TAKEN, NOT SHARED (lane lock-fix2, 2026-12-10; the form of kernel_methods/rbf_resident.mojo
+# `_rbf_scan_take` / `_rbf_scan_give`, lane lock-audit-b f1a79845ca). It was one pair for the process, made with no
+# lock (`if not st[].part: ...`) and written by every call's scan. "Ordered by the device-work lock" was false:
+# x_neighbors is MEMBER_GIL_FREE, `xn_ctx` (device_ops.mojo:26-32) always answers root 0's context, while
+# `xn_native_v1` (native_descriptor_device.mojo:1123-1131) takes the CALLING THREAD's plan-root lock
+# (core/device_work_lock.mojo `_record`): two threads bound to two devices held two different locks and raced on the
+# lazy creation and on the partials. Now a call takes the kept pair out under the slot's lock word (one swap), owns it
+# for the call and gives it back; a pair is never in two calls and never used on another context (`key`,
+# core/ctx_key.mojo). A second call at once makes its own pair; the give keeps one. Per call: two uncontended
+# lock-word pairs, no allocation on a hit. The skewed sampler's `z` / `z_cap` are gone with their only user, the
+# uncalled `kfeat_schi2_fit` (deleted; the device route is `kfeat_schi2_fit_idn`).
 struct _KfeatStage(Defaultable, Movable):
-    """Pinned host buffers kept for the process: the scan partials and the
-    skewed sampler's float32 uniforms (grown, never shrunk)."""
+    """The scan partials (device) and their pinned mirror kept between calls, made on the context `key` names."""
     var part: Optional[DeviceBuffer[DType.int32]]
     var host: Optional[HostBuffer[DType.int32]]
-    var z: Optional[HostBuffer[DType.float32]]
-    var z_cap: Int
+    var key: Int
+    var lock: List[Int64]
 
     def __init__(out self):
+        # side-effect free (core/shared_slot.mojo FIRST CREATION)
         self.part = Optional[DeviceBuffer[DType.int32]]()
         self.host = Optional[HostBuffer[DType.int32]]()
-        self.z = Optional[HostBuffer[DType.float32]]()
-        self.z_cap = 0
+        self.key = 0
+        self.lock = List[Int64](length=1, fill=Int64(0))
 
 
-comptime KFEAT_STAGE = SharedSlot[_KfeatStage, "MojolearnXNeighborsKfeatStageFastV1"]
+# V2 (lane lock-fix2): `z` / `z_cap` removed, `key` and `lock` added (core/shared_slot.mojo THE RULE: name and version
+# move together).
+comptime KFEAT_STAGE = SharedSlot[_KfeatStage, "MojolearnXNeighborsKfeatStageFastV2", 2]
+
+
+def _kfeat_scan_take(ctx: DeviceContext, mut part: Optional[DeviceBuffer[DType.int32]],
+                     mut host: Optional[HostBuffer[DType.int32]]) raises:
+    """Into the caller's empty `part` / `host`: the kept pair when it was made on `ctx`, else a new pair (SCAN_BLOCKS
+    partials, SCAN_BLOCKS pinned words). The slot's lock word is held for the swap only."""
+    var st = KFEAT_STAGE.get_or_create_ptr()
+    var key = ctx_cache_key(ctx)
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](st[].lock.unsafe_ptr())
+    shared_slot_lock(word)
+    if st[].key == key:
+        swap(part, st[].part)
+        swap(host, st[].host)
+    shared_slot_unlock(word)
+    if not part or not host:
+        part = ctx.enqueue_create_buffer[DType.int32](SCAN_BLOCKS)
+        host = ctx.enqueue_create_host_buffer[DType.int32](SCAN_BLOCKS)
+
+
+def _kfeat_scan_give(ctx: DeviceContext, mut part: Optional[DeviceBuffer[DType.int32]],
+                     mut host: Optional[HostBuffer[DType.int32]]) raises:
+    """Keep the caller's pair (made on `ctx`, its work drained) for the next call when the slot holds none or holds
+    another context's; what the swap leaves in `part` / `host` is freed by the caller after this returns, never under
+    the lock word."""
+    var st = KFEAT_STAGE.get_or_create_ptr()
+    var key = ctx_cache_key(ctx)
+    var word = rebind[MutPointer[Int64, MutUntrackedOrigin]](st[].lock.unsafe_ptr())
+    shared_slot_lock(word)
+    if not st[].part or st[].key != key:
+        st[].key = key
+        swap(part, st[].part)
+        swap(host, st[].host)
+    shared_slot_unlock(word)
 
 
 # lane apple-fast-w3-kfeat: ACHI2_DEVSCAN's size gate. The device scan only
@@ -127,26 +174,28 @@ def kfeat_first_negative(xaddr: Int, cnt: Int) raises -> Int:
     var src = FP(unsafe_from_address=xaddr)
     var best = NONFINITE_NONE
     var ctx = xn_ctx()
-    var st = KFEAT_STAGE.get_or_create_ptr()
-    if not st[].part:
-        st[].part = ctx.enqueue_create_buffer[DType.int32](SCAN_BLOCKS)
-        st[].host = ctx.enqueue_create_host_buffer[DType.int32](SCAN_BLOCKS)
+    # the call's own scan pair (taken from the kept one on this context, else made; given back below)
+    var part = Optional[DeviceBuffer[DType.int32]]()
+    var host = Optional[HostBuffer[DType.int32]]()
+    _kfeat_scan_take(ctx, part, host)
     var blocks = _scan_blocks(cnt)
     var buf = pool_take["MojolearnXNeighborsKfeatScanV3"](ctx, cnt)
     ctx.enqueue_copy(dst_buf=buf, src_ptr=src)
     ctx.enqueue_function[negative_partial_kernel](
-        st[].part.value().unsafe_ptr(), buf.unsafe_ptr(), Int32(cnt),
+        part.value().unsafe_ptr(), buf.unsafe_ptr(), Int32(cnt),
         grid_dim=(blocks, 1, 1), block_dim=(SCAN_TPB, 1, 1),
     )
-    var psub = st[].part.value().create_sub_buffer[DType.int32](0, blocks)
-    ctx.enqueue_copy(dst_ptr=st[].host.value().unsafe_ptr(), src_buf=psub)
+    var psub = part.value().create_sub_buffer[DType.int32](0, blocks)
+    ctx.enqueue_copy(dst_ptr=host.value().unsafe_ptr(), src_buf=psub)
     ctx.synchronize()
     _ = psub^
-    var hp = st[].host.value().unsafe_ptr()
+    var hp = host.value().unsafe_ptr()
     for i in range(blocks):  # small-loop(blocks: at most SCAN_BLOCKS = 512 block partials, independent of the input): integer min of the scan's per-block answers, as core/device_scan _fold_partials
         var v = hp[i]
         if v < best:
             best = v
+    # every launch on the pair was drained above: the pair goes back for the next call
+    _kfeat_scan_give(ctx, part, host)
     pool_give["MojolearnXNeighborsKfeatScanV3"](buf^)
     return -1 if best == NONFINITE_NONE else Int(best)
 
@@ -212,35 +261,9 @@ def _schi2_draw(seed: UInt32, count: Int, nc: Int, hz: FP, op: FP):
         op[c] = Float32(0.0 + two_pi * mt.random())
 
 
-def kfeat_schi2_fit(seed_word: Int, d: Int, nc: Int, w_out: Int, off_out: Int) raises:
-    """p = [seed & 2^32-1, d, n_components]: `random_weights_` (d x nc, into
-    the float32 array at w_out) and `random_offset_` (nc, at off_out), the
-    words main's SkewedChi2Sampler.fit makes from `_LegacyRandomState(seed)`
-    (module docstring)."""
-    var seed = UInt32(seed_word & 0xFFFFFFFF)
-    if d <= 0 or nc <= 0:
-        raise Error("x_neighbors_kfeat_schi2_fit: n_features and n_components must be positive")
-    var count = d * nc
-    var wp = FP(unsafe_from_address=w_out)
-    var op = FP(unsafe_from_address=off_out)
-    var ctx = xn_ctx()
-    var st = KFEAT_STAGE.get_or_create_ptr()
-    if st[].z_cap < count:
-        st[].z = ctx.enqueue_create_host_buffer[DType.float32](count)
-        st[].z_cap = count
-    var hz = st[].z.value().unsafe_ptr()
-    _schi2_draw(seed, count, nc, FP(unsafe_from_address=Int(hz)), op)
-    var dz = pool_take["MojolearnXNeighborsKfeatSkewZV3"](ctx, count)
-    var dw = pool_take["MojolearnXNeighborsKfeatSkewWV3"](ctx, count)
-    ctx.enqueue_copy(dst_buf=dz, src_ptr=hz)
-    ctx.enqueue_function[skew_weights_kernel](
-        dz.unsafe_ptr(), dw.unsafe_ptr(), Int64(count),
-        grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
-    )
-    ctx.enqueue_copy(dst_ptr=wp, src_buf=dw)
-    ctx.synchronize()
-    pool_give["MojolearnXNeighborsKfeatSkewZV3"](dz^)
-    pool_give["MojolearnXNeighborsKfeatSkewWV3"](dw^)
+# (lane lock-fix2, 2026-12-10) `kfeat_schi2_fit` (the pre-LAZYW fit: host draw into the stage's `z`, one device
+# round trip for the weights) was deleted here: no caller in src or tools; SkewedChi2Sampler's fits are
+# `kfeat_schi2_draw` (LAZYW, below) and `kfeat_schi2_fit_idn`. Recoverable at 041386249a.
 
 
 # ---------------------------------------------------------------- SCHI2_LAZYW

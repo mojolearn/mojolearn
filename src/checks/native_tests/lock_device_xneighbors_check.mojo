@@ -14,7 +14,7 @@ What they share and what each would race on without its lock: the member store's
 through PhenoGraph, the graph member's store and the inner XNEIGHBORS state it makes per fit (cluster/graph_member.mojo).
 Not here: PageRank, Louvain, Leiden and PAGA read an n x n adjacency (and PAGA its groups), and LabelPropagation /
 LabelSpreading / OneClassSVM / SVGP are left to their own families' cases; the GPU-only chi2 stage (x_neighbors/
-kfeat_dev.mojo KFEAT_STAGE, ordered by the device-work lock) is reached only on a GPU column (RUN OWED: the same file
+kfeat_dev.mojo KFEAT_STAGE, taken and given back under its own lock word since lane lock-fix2) is reached only on a GPU column (RUN OWED: the same file
 on the GPU leg).
 
 Run risk (nothing here was compiled or run): a kind that refuses this light input fails as a refusal, not a race; fix
