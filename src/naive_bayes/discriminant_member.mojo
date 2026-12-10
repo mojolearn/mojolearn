@@ -81,7 +81,6 @@ linear member's store). Serial by nature here: the store's bookkeeping and
 the label passes of core/naive_bayes_member.mojo `_fit_views`; the programs
 are the family's and run on the route's device.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from x_prep.prep_classify_prog_run import (
     ClsProgram, ClsBorrowed, ClsDaMode, CLS_NONE, CLS_W_PREDICT, CLS_W_PROBA, CLS_W_LOG, CLS_KIND_LDA, CLS_KIND_QDA,
@@ -114,7 +113,7 @@ from core.member_families import MEMBER_FAMILY_DISCRIMINANT
 from core.host_parallel import host_widen_index_i64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from x_prep.blocked import IDN_STATS_BLOCKED, IDN_CLASS_ONEPASS
 from x_prep.fam2 import IDN_WDRAW, IDN_PERM_DRAW, IDN_WPICK, IDN_PARTIAL_CODES, IDN_LABEL_INV
@@ -181,8 +180,7 @@ comptime _INDEX_SPAN = 16777216
 
 
 struct DiscriminantMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: List[Float64]
     var fitted: Bool
     var features: Int
@@ -196,8 +194,6 @@ struct DiscriminantMemberSlot(Copyable, Movable, Defaultable):
     var block_cols: List[Int]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -239,21 +235,11 @@ struct DiscriminantMemberSlot(Copyable, Movable, Defaultable):
         return Int(self.blocks[block - MEMBER_BLOCK_FAMILY].unsafe_ptr())
 
 
-struct DiscriminantMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[DiscriminantMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[DiscriminantMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[DiscriminantMemberStore, "MojolearnDiscriminantMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# DiscriminantMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's lists are freed after the unlock). V3: the store became MemberStoreTable[DiscriminantMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[DiscriminantMemberSlot, "MojolearnDiscriminantMemberStoreV3", 3, "Discriminant", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[DiscriminantMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
@@ -262,60 +248,13 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[DiscriminantMemberSlot]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live Discriminant member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[DiscriminantMemberSlot](length=_CHUNK, fill=DiscriminantMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].words = words^
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].clear()
-            slot[].words = List[Float64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words and the cleared blocks (built here, outside the store's lock: clear()
+    lays out the DA_BLOCKS empty blocks, as the old _mint did under it)."""
+    var state = DiscriminantMemberSlot()
+    state.words = words^
+    state.clear()
+    return _STORE.mint(state^)
 
 
 def _kind_name(kind: Int) -> String:
@@ -845,7 +784,7 @@ def _outputs(call: _Call) raises:
     var fitted = False
     var width = 0
     if call[].state != 0:
-        var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         kind = slot[].kind()
         solver = slot[].solver()
         components = Int(slot[].words[6]) if kind == DA_KIND_LDA else -1
@@ -921,7 +860,7 @@ def _discriminant_member(operation: Int, address: Int) raises -> Int:
         var mask = _family_capabilities(call[].route.flags)
         if call[].state == 0:
             return mask | MEMBER_CAN_TRANSFORM | MEMBER_CAN_COEF
-        var asked = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var asked = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if asked[].kind() == DA_KIND_LDA:
             mask |= MEMBER_CAN_COEF
             if asked[].solver() != CLS_LDA_LSQR:
@@ -931,13 +870,13 @@ def _discriminant_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     # A host int32 row index: widened once (core/naive_bayes_member.mojo
     # `nb_wide_index`), the caller's view restored after.
     var given = call[].row_index
