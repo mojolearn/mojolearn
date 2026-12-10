@@ -1802,7 +1802,9 @@ class _MemberCase:
                     same = False
                     break
             if same == differ:
-                self.fail("%s %s %s" % (what, "is the same as" if differ else "differs from", x[key]))
+                # (audit fix-py-conf: the two sides' element counts in the words, so an empty side shows itself)
+                self.fail("%s %s %s (%d elements against %d)" % (what, "is the same as" if differ else "differs from",
+                                                                x[key], n, len(o)))
         for which, key in enumerate(("less_than", "at_most", "ratio_to")):
             # version 2 relations: less_than (<), at_most (<= + tolerance), ratio_to (got / other = ratio)
             if key not in x:
@@ -2369,6 +2371,12 @@ def _walk_dotted(fields, name):
             value = value[p]
         elif isinstance(value, (list, tuple)) and p.isdigit() and int(p) < len(value):
             value = value[int(p)]
+        elif isinstance(value, dict) and p.isdigit() and int(p) in value:
+            value = value[int(p)]  # (a mapping of integer keys: the grammar's digit segment, torch's state[0])
+        elif (not isinstance(value, (list, tuple, dict, str, bytes, np.ndarray, np.generic, rt._Estimator))
+              and value is not None and hasattr(value, p)):
+            # (audit fix-py-conf: section 5 "keys a mapping / struct": a result object's or record's field by name)
+            value = getattr(value, p)
         else:
             return _NOT_FOUND
     return value
