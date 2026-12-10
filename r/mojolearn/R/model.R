@@ -185,23 +185,14 @@ centers <- function(model, ...) UseMethod("centers")
   # POSITIONS GIVEN IN (orchestrator decision, audit-a3-r; lane wiring-core: no adapter shifts an index): a parameter
   # whose integers are positions (the manifest's "positions": a GBDT's categorical_features column indices) is sent AS
   # GIVEN, from 1, and the core takes it from the base: a construction's by "__index_base__", set_params' and a method's
-  # keywords by the state's base (lane last-g2, core11 `_call_named_body`), a function's by "__index_base__". Only a
-  # value carrying attr "ml_base1" (`x[[i]]`'s index: no param the schema marks positions) gets MOJOLEARN_VALUE_BASE1
-  # or-ed into its kind below; the core takes 1 off once. "No position" is the core's -1 in every base (decided item 4):
-  # given as -1; R's NA is not mapped (thin6-g2: the NA -> 0 map is deleted). (Deleted, lane last-g2: `pos_params`, the
-  # per-value BASE1 mark of a method keyword of positions, which core11 would shift twice.)
+  # keywords by the state's base (lane last-g2, core11 `_call_named_body`), a function's by "__index_base__"; `x[[i]]`'s
+  # index too (core12: ParameterGrid's `ind` is a positions keyword). "No position" is the core's -1 in every base
+  # (decided item 4): given as -1; R's NA is not mapped (thin6-g2: the NA -> 0 map is deleted). (Deleted, lane last-g2:
+  # `pos_params`, the per-value BASE1 mark of a method keyword of positions; lane del-g2: the attr "ml_base1" scan and
+  # its MOJOLEARN_VALUE_BASE1 mark, which core12 would shift twice.)
   # (lane adapters-thin K7 row 35: a delivered value sent as the named block only, `.ml_delivered_value`)
   if (length(params) > 0L) params <- params[!vapply(params, inherits, logical(1), "mojolearn_unsent")]
-  base1 <- character(0)
-  for (key in names(params)) {
-    p <- params[[key]]
-    if (isTRUE(attr(p, "ml_base1")) && !is.logical(p) && (is.numeric(p) || inherits(p, "integer64"))) {
-      attr(p, "ml_base1") <- NULL
-      params[[key]] <- p
-      base1 <- c(base1, key)
-    }
-  }
-  n <- length(params)
+  n <-length(params)
   # names() of an empty list is NULL; the glue takes a character vector for every n, zero included
   keys <- if (n == 0L) character(0) else names(params)
   kinds <- integer(n)
@@ -377,11 +368,13 @@ centers <- function(model, ...) UseMethod("centers")
     }
     if (is.list(v) && !is.data.frame(v)) {
       # ABI 14 / 15 (lane adapters-thin, K7 rows 7, 8): any other nested value (a list of lists, a named list of mixed
-      # values, explicit folds list(list(train, test), ...)) is ONE TREE value (`.ml_tree`), marked
-      # MOJOLEARN_VALUE_BASE1 (R's rows count from 1); the core recognises explicit folds and shifts their rows once.
-      # (Deleted: `.ml_is_side`, `.ml_is_fold_pairs`, `.ml_fold_words`: the folds detection and THE FOLDS WORDS.)
+      # values, explicit folds list(list(train, test), ...)) is ONE TREE value (`.ml_tree`), sent as given (R's rows
+      # count from 1); the core recognises explicit folds and shifts their rows once by the CALL's base (lane core12:
+      # the state's base, or the construction's / function's "__index_base__" 1). (Deleted: `.ml_is_side`,
+      # `.ml_is_fold_pairs`, `.ml_fold_words`: the folds detection and THE FOLDS WORDS; lane del-g2: the
+      # MOJOLEARN_VALUE_BASE1 mark on the TREE.)
       t <- .ml_tree(key, v)
-      kinds[i] <- bitwOr(as.integer(.ml_kind("tree", 16L)), 512L)
+      kinds[i] <- .ml_kind("tree", 16L)
       tuples[[i]] <- list(t$words, t$numbers, t$texts)
       integers[i] <- length(t$numbers)
       if (length(t$states) > 0L) handles[[i]] <- t$states
@@ -413,11 +406,6 @@ centers <- function(model, ...) UseMethod("centers")
       kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["float"]]), 1024L)
       numbers[i] <- v
     }
-  }
-  # (lane wiring-core: the 1-based positions marked once, MOJOLEARN_VALUE_BASE1; the core shifts them)
-  if (length(base1) > 0L) {
-    at <- keys %in% base1
-    kinds[at] <- bitwOr(as.integer(kinds[at]), 512L)
   }
   list(keys = keys, kinds = kinds, numbers = numbers, integers = integers, bits = bits, texts = texts, tuples = tuples,
        handles = handles)
@@ -1538,14 +1526,15 @@ is_live <- function(model) {
 .ml_has <- function(model, method) method %in% names(.ml_spec(model$estimator)$methods)
 
 # `x[[i]]` of a class whose Python class has __getitem__ (the generated `[[.<class>`; R_PROTOCOL): a name reads the
-# model's own field (R's list access, which the runtime uses); a position counts from 1, as R does, and reaches
-# Python's index as i - 1 (R's convention, as R's cluster numbers from 1).
+# model's own field (R's list access, which the runtime uses); a position counts from 1, as R's [[ does, and is sent as
+# given: the core takes it from the state's base (lane core12: the getitem keyword is a positions keyword; lane del-g2
+# deleted its attr "ml_base1", the MOJOLEARN_VALUE_BASE1 mark that now shifted it twice).
 .ml_getitem <- function(x, method, keyword, i) {
   if (is.character(i)) return(.subset2(x, i))
   if (!is.numeric(i) || length(i) != 1L || is.na(i) || i < 1 || i != round(i)) {
     stop(sprintf("[[ of a %s takes one position from 1", x$estimator), call. = FALSE)
   }
-  .ml_apply(x, method, NULL, keywords = stats::setNames(list(structure(as.integer(i), ml_base1 = TRUE)), keyword))
+  .ml_apply(x, method, NULL, keywords = stats::setNames(list(as.integer(i)), keyword))
 }
 
 # `...`: the fit method's keywords by name (RandomForest's feature_importances = TRUE), checked by the core. X NULL:
