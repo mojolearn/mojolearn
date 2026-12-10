@@ -38,14 +38,11 @@ _FIT_FORM_WORDS = {0: "xy", 1: "y_only", 2: "label_counts", 3: "y_column", 4: "y
 _RUNNER_FIT_FORMS = ("xy", "y_only", "label_counts", "y_column", "y_pairs")
 #: python_template.py `runner_reason` (its rules that read the Python class's plan, not the case): the served cases this
 #: runner cannot replay, with the template rule's words
+#: (lane last-py, adapters-last item 3: VAR, ExponentialSmoothing, AutoARIMA, GEE, MixedLM, MixedGLM and
+#: UnobservedComponents, "its fit takes neither X nor y", REPLAY now: a fit of no data inputs is called with none, its
+#: arrays the constructor's, as capi_smoke.c `case_fit_call` passes none (`fit_case`); AutoARIMA's search runs first by
+#: its case's `before_fit_method`)
 _UNREPLAYED_RULES = {
-    "VAR": "its fit takes neither X nor y (the runner passes the fixture's X)",
-    "ExponentialSmoothing": "its fit takes neither X nor y (the runner passes the fixture's X)",
-    "AutoARIMA": "its fit takes neither X nor y (the runner passes the fixture's X)",
-    "GEE": "its fit takes neither X nor y (the runner passes the fixture's X)",
-    "MixedLM": "its fit takes neither X nor y (the runner passes the fixture's X)",
-    "MixedGLM": "its fit takes neither X nor y (the runner passes the fixture's X)",
-    "UnobservedComponents": "its fit takes neither X nor y (the runner passes the fixture's X)",
     "STL": "its fit answers a DecomposeResult, the runner reads the fitted estimator",
     "WaveletPacket": "its constructor takes the data and fits (construct_input), the runner calls fit",
 }
@@ -210,7 +207,8 @@ def _case(e):
             "text": r["text"] if r else None,
             "construct": [(c["param"], _stated(c["kind"], c.get("value"))) for c in e.get("construct", [])],
             "fit_keywords": [(c["param"], _stated(c["kind"], c.get("value"))) for c in e.get("fit_keywords", [])],
-            "before_fit": e.get("before_fit"), "unknown_keyword": e.get("unknown_keyword"),
+            "before_fit": e.get("before_fit"), "before_fit_method": e.get("before_fit_method"),
+            "unknown_keyword": e.get("unknown_keyword"),
             "labels": bool(e.get("labels")), "targets": int(e.get("targets", 0)), "digest": bool(e.get("digest")),
             "device": ({"param": dev["param"], "stage": dev["stage"], "on_cpu": dev["on_cpu"]["text"],
                         "on_gpu": dev["on_gpu"]["text"]} if dev else None),
@@ -247,11 +245,12 @@ def _load_cases():
         else:
             why = _UNREPLAYED_RULES.get(name)
         if not why and case["before_fit"]:
-            # python_template.py `runner_reason`: a before_fit the class does not offer (an X-less partial fit)
-            key = name.encode("utf-8")
-            if not any(s.estimator == key and s.op == rt.OP_PARTIAL_FIT and not s.inputs & rt._IN["X"]
-                       for s in gen._METHODS):
-                why = "its X-less partial fit before the fit, which the Python class does not offer"
+            # the case's first stage, called by its name (`before_fit_method`, lane core11 / thin9-g3: AutoARIMA.search);
+            # a class that does not offer it is left with that reason (was the search for an X-less partial fit slot)
+            if not case["before_fit_method"] or not callable(getattr(getattr(gen, name), case["before_fit_method"],
+                                                                     None)):
+                why = "its first stage %s before the fit, which the Python class does not offer" % (
+                    case["before_fit_method"],)
         if why:
             unreplayed.append((name, "LEFT: %s" % why))
             continue
@@ -326,17 +325,20 @@ def fit_on(case, X, y):
     keywords after its X-less partial fit (capi_smoke.c `case_fit_call` passes them on every fit of the case)."""
     model = make(case)
     if case.get("before_fit"):
-        before_fit(model)
+        before_fit(model, case)
     return model.fit(X, y, **case_fit_keywords(case))
 
 
-def before_fit(model):
-    """The case's conformance_before_fit ("PARTIAL_FIT"): the class's X-less partial fit (AutoARIMA's search), run
-    with no argument before its fit."""
-    for s in slots_of(model._NAME):
-        if s.op == rt.OP_PARTIAL_FIT and not s.inputs & rt._IN["X"]:
-            return getattr(model, s.name.decode())()
-    pytest.fail("%s offers no X-less partial fit (its case's before_fit)" % model._NAME)
+def before_fit(model, case):
+    """The case's conformance_before_fit: its first stage called BY NAME (the case's `before_fit_method`, AutoARIMA's
+    search), with no argument, before its fit (lane last-py: was a search of the class's slots for an X-less partial
+    fit)."""
+    return getattr(model, case["before_fit_method"])()
+
+
+#: the fit inputs that are data; a fit naming none (VAR, AutoARIMA, ExponentialSmoothing, GEE, MixedLM, MixedGLM,
+#: UnobservedComponents) takes its arrays from the constructor and is called with none, as capi_smoke.c does
+_DATA_INPUTS = rt._IN["X"] | rt._IN["y"] | rt._IN["y_codes"] | rt._IN["y_labels"]
 
 
 CASE_OF = {c["estimator"]: c for c in C.CASES}
@@ -352,17 +354,26 @@ def fit_case(model, X, y, **kw):
     """The case's fit in its conformance form (lane W1C-GEN `fit_form`): xy, y_only (a fit without X: a label
     transformer, a forecaster), label_counts (X a column of ones), y_column (no X: the fixture's float y, one value a
     row: KaplanMeierFitter's durations), y_pairs (X and y rows x 2 of (class number, float y): a survival forest's
-    (event, time)); with the case's fit keywords and, first, its X-less partial fit (conformance_before_fit:
-    AutoARIMA's search), as capi/tests/capi_smoke.c `case_fit_call` does. A gpu_only estimator's fit on a CPU library is
+    (event, time)); a fit of no data inputs with none (its arrays the constructor's); with the case's fit keywords
+    and, first, its first stage by name (`before_fit_method`: AutoARIMA's search), as capi/tests/capi_smoke.c
+    `case_fit_call` does. A gpu_only estimator's fit on a CPU library is
     refused in the core's words (checked), and the case's later steps are skipped."""
     case = CASE_OF.get(model._NAME)
     form = case.get("fit_form", "xy") if case else "xy"
     kw = dict(case_fit_keywords(case), **kw)
+    if model._FIT is not None and not model._FIT.inputs & _DATA_INPUTS:
+        # (lane last-py, adapters-last item 3) a fit of no data inputs: its arrays are the constructor's; the case
+        # passes none, as capi_smoke.c `case_fit_call` does (was left unreplayed: "its fit takes neither X nor y")
+        X = y = None
+        form = "none"
     if case and case.get("gpu_only") and COLUMN["device"] == "cpu":
-        refuses(lambda: model.fit(X, y, **kw) if y is not None else model.fit(X, **kw), "GPU")
+        refuses(lambda: model.fit(**kw) if X is None else (
+            model.fit(X, y, **kw) if y is not None else model.fit(X, **kw)), "GPU")
         pytest.skip("gpu_only: %s's fit is refused on a CPU library (checked)" % model._NAME)
     if case and case.get("before_fit"):
-        before_fit(model)
+        before_fit(model, case)
+    if form == "none":
+        return model.fit(**kw)
     if form in ("y_column", "y_pairs"):
         fx = C.FIXTURES[case["fixture"]]
         values = np.asarray(fx["y"], dtype=np.float64)
