@@ -369,7 +369,8 @@ from core.member_abi import (
 from core.member_families import MEMBER_FAMILY_PREP
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
+from core.member_store import MemberStore
 from std.atomic import Atomic, Ordering
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.arena_state import ARENA_CACHES, arena_handle
@@ -1026,8 +1027,7 @@ comptime _INDEX_SPAN = 16777216
 
 
 struct PrepMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: List[Float64]
     var fitted: Bool
     var features: Int
@@ -1087,8 +1087,6 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
     var dev_memo_route: Int
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -1148,86 +1146,29 @@ struct PrepMemberSlot(Copyable, Movable, Defaultable):
         self.label_lookup = StrClasses(List[Int](), List[Int]())
 
 
-struct PrepMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[PrepMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[PrepMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# PrepMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals;
+# FREE drops the device copies first (`_dev_drop`), then the state's lists are freed after the unlock). V8: the store
+# became MemberStoreTable[PrepMemberSlot] (generation / live moved from the slot to the store's cell); name and version
+# moved together.
 # V3 (audit lane A6): PrepMemberSlot gained `extra_at` (core/shared_slot.mojo THE RULE: name and version move together
 # on a field change of the stored type; the slot list's element layout changed though size_of[PrepMemberStore] did not).
 # V4 (lane pyout-w6-L6e): PrepMemberSlot gained the device-copy words `dev_*` (`_dev_source`).
 # V5 (audit lane L6f): PrepMemberSlot gained `dev_epoch`, `dev_epoch_at`, `dev_memo_route`.
 # V6 (lane M-PREP): PrepMemberSlot gained `label_table`, `label_lookup` (kind 18's TEXT classes, built once per fit).
 # V7 (hand-numbers, 2026-12-08): PrepMemberSlot gained `derived`, `mlb_codes`, `mlb_counts`, which moved neither.
-comptime _STORE = SharedSlot[PrepMemberStore, "MojolearnPrepMemberStoreV7", 7]
+comptime _STORE = MemberStore[PrepMemberSlot, "MojolearnPrepMemberStoreV8", 8, "Prep", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[PrepMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[PrepMemberSlot]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live Prep member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[PrepMemberSlot](length=_CHUNK, fill=PrepMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].words = words^
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].clear()
-            slot[].words = List[Float64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is clear, with
+    no device copies)."""
+    var state = PrepMemberSlot()
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 # THE STATE'S DEVICE COPY (lane pyout-w6-L6e, orchestrator decision; pyout-w6-L6e.md item 2).
@@ -7459,7 +7400,7 @@ def _outputs(call: _Call) raises:
                 raise Error("member ABI: a SimpleImputer member's output width is known after its fit")
         call[].out_cols = call[].x.cols
         return
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if slot[].kind() == PREP_KIND_SCRUBLET:
         # fit_predict's output (lane M-PREP): one int32 0 / 1 per cell, fitted or not
         if call[].flags != MEMBER_OP_PREDICT:
@@ -7588,7 +7529,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         # Kind-exact: QuantileTransformer, PowerTransformer and
         # KBinsDiscretizer invert; KBinsDiscretizer and SplineTransformer
         # read weights; no kind reads a column index.
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         if held[].kind() == PREP_KIND_ROBUST or held[].kind() == PREP_KIND_MAXABS:
             # THE SERIAL MODE THAT RELEASES AS THE DOOR DOES (core/member_abi.mojo MEMBER_GIL_FREE; lane pyout-L6,
             # the public RobustScaler runs this member): (1) no operation of the kind touches CPython (fx-gil trace:
@@ -7596,7 +7537,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
             # its GIL release (bindings/x_prep_native_owner_door.mojo `xprep_run_records`), the resident scope's
             # cache (core/arena_cache_run.mojo, written to run with the lock released, its own lock word), and
             # pure layout / program builders (x_prep/robust_native_run.mojo) over local words; (3) the slot store has
-            # its own lock (`_mint` / `_lookup`). The other kinds stay GIL-held until each is traced.
+            # its own lock (`_mint` / `_STORE.lookup`). The other kinds stay GIL-held until each is traced.
             # MaxAbsScaler (lane pyout-w4-L6, its public door runs this member): the same three facts (its programs
             # are x_prep/maxabs_native_run.mojo builders over local words, the same transport and cache), and its
             # direct fit is the transport operation the door's entry ran with the GIL released.
@@ -7771,8 +7712,8 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
         return 0
     if operation == MEMBER_OP_FREE:
         # THE STATE'S DEVICE COPY: its scope copies are unlinked and freed before its blocks go (`_dev_drop`).
-        var dropped = _dev_drop(_Slot(unsafe_from_address=_lookup(call[].state, False)))
-        _ = _lookup(call[].state, True)
+        var dropped = _dev_drop(_Slot(unsafe_from_address=_STORE.lookup(call[].state)))
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         if dropped.byte_length() > 0:
             raise Error("RuntimeError: x_prep slot cleanup failed: " + dropped)
@@ -7780,7 +7721,7 @@ def _prep_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var kind = slot[].kind()
     if operation == MEMBER_OP_FIT or operation == MEMBER_OP_IMPORT:
         # THE STATE'S DEVICE COPY: a fit or import replaces the blocks; their scope copies go first (`_dev_drop`;
