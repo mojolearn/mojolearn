@@ -1980,7 +1980,10 @@ def function_lines(f, scope_names, scope, mode=None):
         # trailing NULs dropped): that text (a JSON document's text: parsing it is the caller's)
         ret, tail = "std::string", "    return answer.take_text(0);"
         returns = "the %s text %s" % ("JSON" if one.get("text") != "utf8" else "UTF-8", one["name"])
-    elif one is not None and one["kind"] in ("array", "data") and not one.get("list") and not one.get("sparse"):
+    elif (one is not None and one["kind"] in ("array", "data") and not one.get("list") and not one.get("per_item")
+          and not one.get("sparse")):
+        # (lane last-g1: a "per_item" output, resample's `resampled`, is a LIST the core answers nested, or with
+        # "one_item_itself" the one array itself: Outputs below, read by name; take(0) read a list's first entry only)
         ret, tail = "AnyArray", "    return answer.take(0);"
         returns = "the array %s (%s %s)%s" % (one["name"], one.get("dtype"), one.get("shape"), written)
     elif not outputs:
@@ -1990,8 +1993,9 @@ def function_lines(f, scope_names, scope, mode=None):
         ret, tail = "Outputs", "    return answer;"
         sizes = set(f.get("sizes_outputs") or [])
         returns = "the outputs by name: %s" % ", ".join(
-            "%s (%s%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "",
-                             ", nested: Outputs::nested" if o.get("nested") else "")
+            "%s (%s%s%s%s)" % (o["name"], o["kind"], ", when given" if o.get("conditional") else "",
+                               ", nested: Outputs::nested" if o.get("nested") else "",
+                               "; one unnamed array given: the array itself" if o.get("one_item_itself") else "")
             for o in outputs if o["name"] not in sizes)
     if mode == "array" and not dst_params:
         # thin2-g1 (thin-g1 audit doubt): the TREE overload, which the array overload calls for a non-numeric array, is
@@ -2044,16 +2048,20 @@ def function_lines(f, scope_names, scope, mode=None):
         out.append("    keys.reserve(count);  // no reallocation: each key's c_str stays put")
         for a in order:
             arg = argname[a]
+            # lane last-g1 (core11): an item named "" is an UNNAMED item (Python's positional resample(*arrays)), sent
+            # under the bare list key; an absent item (Input(): Python's None) is sent as no array (Input::none_item,
+            # NULL data), so the core refuses it in the list's words (none_item_text) or takes it, never dropped here
             if arrays[a].get("named"):
                 out.append("    for (const auto &item : %s) {" % arg)
-                out.append("        keys.push_back(std::string(%s) + \".\" + item.first);" % cstr(a))
+                out.append("        keys.push_back(item.first.empty() ? std::string(%s) : std::string(%s) + \".\" + "
+                           "item.first);" % (cstr(a), cstr(a)))
                 out.append("        names.push_back(keys.back().c_str());")
-                out.append("        arrays.push_back(item.second);")
+                out.append("        arrays.push_back(item.second.present() ? item.second : Input::none_item());")
                 out.append("    }")
             elif arrays[a].get("list"):
                 out.append("    for (const Input &item : %s) {" % arg)
                 out.append("        names.push_back(%s);" % cstr(a))
-                out.append("        arrays.push_back(item);")
+                out.append("        arrays.push_back(item.present() ? item : Input::none_item());")
                 out.append("    }")
             else:
                 out.append("    names.push_back(%s);" % cstr(a))

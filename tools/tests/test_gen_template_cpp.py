@@ -169,6 +169,30 @@ def test_function_out_and_array_list():
     assert 'table.call(names.data(), arrays.data(), arrays.size(), values, {{"y", out}})' in text
 
 
+def test_lists_send_none_items_and_unnamed_items_and_a_per_item_output_is_outputs():
+    # lane last-g1 (core11): a None item (Input()) goes as no array (Input::none_item: the core's none_item_text); an
+    # item of a named list named "" goes under the bare list key (resample(*arrays)); a per_item output is Outputs
+    f = {"path": "resample.resample", "name": "resample", "module": "resample", "doc": "Resamples.",
+         "params": [], "arrays": [{"name": "arrays", "list": True, "named": True, "optional": True, "dtypes": ["F64"]}],
+         "signature": [{"name": "arrays", "array": True, "keyword_only": False}],
+         "outputs": [{"name": "resampled", "kind": "data", "dtype": "as_item", "per_item": "arrays",
+                      "one_item_itself": True, "nested": True}]}
+    top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+    text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
+    assert ('keys.push_back(item.first.empty() ? std::string("arrays") : std::string("arrays") + "." + item.first);'
+            in text)
+    assert "arrays.push_back(item.second.present() ? item.second : Input::none_item());" in text
+    assert "inline Outputs resample(" in text and "answer.take(0)" not in text
+    assert "one unnamed array given: the array itself" in text
+    g = {"path": "signal.waverec", "name": "waverec", "module": "signal", "doc": "Rebuilds.", "params": [],
+         "arrays": [{"name": "coeffs", "list": True, "dtypes": ["F32"],
+                     "none_item_text": "ValueError: a detail coefficient of None is not available"}],
+         "signature": [{"name": "coeffs", "array": True, "keyword_only": False}],
+         "outputs": [{"name": "out", "kind": "array", "dtype": "F32", "shape": "[...]"}]}
+    text = cpp.functions_hpp(manifest([], functions=[g]), top, {"mojolearn": top})
+    assert "arrays.push_back(item.present() ? item : Input::none_item());" in text
+
+
 def test_containers_are_vectors_tuples_maps_and_csr():
     # lane forms-a (plan.container_of): the same plan entry Python / Julia / R render
     attrs = [{"name": "fit_loop_", "container": "tuple", "item_types": ["int", "float"], "dtype": "F64", "rank": 1,

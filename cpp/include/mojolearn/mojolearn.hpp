@@ -1229,6 +1229,15 @@ public:
         return in;
     }
 
+    /// A None ITEM of a function's array list (lane last-g1, core11 R7): no array (NULL data, rank 1 of 0 elements),
+    /// SENT, so the core answers it in the list's words (signal.waverec's "a detail coefficient of None"); an absent
+    /// Input elsewhere is "not given" and is not sent. The generated list loops send an absent item as this.
+    static Input none_item() noexcept {
+        Input in;
+        in.rank_ = 1;
+        return in;
+    }
+
     /// lane forms-a: a row-major array of any MOJOLEARN_DTYPE_* word, VIEWED (an output passed on as an argument:
     /// read_smiles' record given to the fingerprints, detail::record_part); `shape` holds `rank` extents.
     static Input raw(const void *data, std::int64_t dtype, std::int64_t rank, const std::int64_t *shape) {
