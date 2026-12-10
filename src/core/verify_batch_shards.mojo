@@ -5,7 +5,7 @@ fixtures"). A BatchSource reads a directory of batch shards on disk (autograd/ba
 lane (core/verify_types.mojo VerifyLane.shards) gets one written here, once per lane run, into a directory of its own
 under the temporary directory:
 
-    index.txt          `mojolearn-batch-shards v1`, then `shard s0`
+    index.txt          `mojolearn-batch-shards v1`, then `shard s0 sha256:<content digest>` (sealed, below)
     s0.steps.npy       float32 (9, 2): the records' steps back to back, element k = (k % 7 - 3) / 8
     s0.offsets.npy     int64 (5,): four records of 2, 3, 1 and 3 steps (a tamper run: the first record 3 steps, the
                        second 2: the same total, other lengths, so the batch plan and the fingerprint move)
@@ -15,12 +15,21 @@ Four records, two features: a batch of two buckets two records of different leng
 plans. Written with integer arithmetic only (the same bytes on every column). The directory is the process id and
 the lane's name, so two verify processes never share one; a later run of the same process rewrites it whole.
 Serial by nature: four tiny files, once per lane run.
+
+THE INDEX IS SEALED (lane fix-verify, round 1: identity.ops-batch-source-resume.straight / .resumed refused "the shard
+index ... records no content digest, so a resume could not tell these shards from other data"): the shard line ends
+in ` sha256:<hex>`, the content digest autograd/batch_source.mojo THE SEAL defines (the SHA-256 of the 96 raw bytes of
+the three files' SHA-256 digests, steps, offsets, targets), taken here from the bytes this writer wrote (no file is
+read back), so the index is what `BatchSource.seal(path)` would write over these files. A resume lane needs a sealed
+source, as a user's resume does; every other shard lane reads a sealed source as it read an unsealed one (the
+fingerprint takes the digest: bits change for the shard lanes' fingerprints, every column alike).
 """
 from std.os import getenv, mkdir
 from std.os.path import isdir
 from std.ffi import c_int, external_call
 from std.memory import UnsafePointer
 from core.native_archive_npy_header import npy_header_v1
+from core.sha256 import Sha256, sha256_hex
 
 comptime _F32P = UnsafePointer[Float32, MutUntrackedOrigin]
 comptime _I64P = UnsafePointer[Int64, MutUntrackedOrigin]
@@ -79,12 +88,35 @@ def _directory(lane: String, kind: String) raises -> String:
     return directory^
 
 
-def _index(directory: String) raises:
-    var index = String("mojolearn-batch-shards v1\nshard s0\n")
+def _hex_nibble(b: UInt8) -> UInt8:
+    return b - 48 if b <= 57 else b - 87
+
+
+def _index(directory: String, steps: List[UInt8], offsets: List[UInt8], targets: List[UInt8]) raises:
+    """index.txt of shard s0, SEALED (module note THE INDEX IS SEALED): the shard's content digest from the three
+    files' bytes as written. Three small hashes and one of 96 bytes, once per lane run."""
+    var raw = List[UInt8](length=96, fill=UInt8(0))
+    var hexes: List[String] = [sha256_hex(steps), sha256_hex(offsets), sha256_hex(targets)]
+    for f in range(3):  # small-loop(3: a shard's files)
+        var digits = hexes[f].as_bytes()
+        for i in range(32):  # small-loop(32: a digest's bytes)
+            raw[32 * f + i] = _hex_nibble(digits[2 * i]) * 16 + _hex_nibble(digits[2 * i + 1])
+    var shard_hash = Sha256()
+    shard_hash.update(Int(raw.unsafe_ptr()), 96)
+    _ = len(raw)  # hashed through its address (AGENTS.md part 6)
+    var index = String("mojolearn-batch-shards v1\nshard s0 sha256:") + shard_hash.hexdigest() + "\n"
     var index_bytes = List[UInt8]()
     for b in index.as_bytes():  # small-loop(the index's bytes)
         index_bytes.append(b)
     _write(directory + "/index.txt", index_bytes)
+
+
+def _shard_files(directory: String, steps: List[UInt8], offsets: List[UInt8], targets: List[UInt8]) raises:
+    """Shard s0's three .npy files, then its sealed index.txt (`_index`) over the same bytes."""
+    _write(directory + "/s0.steps.npy", steps)
+    _write(directory + "/s0.offsets.npy", offsets)
+    _write(directory + "/s0.targets.npy", targets)
+    _index(directory, steps, offsets, targets)
 
 
 def batch_source_rows_write(lane: String, x: List[Float32], rows: Int, cols: Int, y: List[Float32]) raises -> String:
@@ -107,10 +139,8 @@ def batch_source_rows_write(lane: String, x: List[Float32], rows: Int, cols: Int
     var steps_shape: List[Int] = [rows, cols]
     var offsets_shape: List[Int] = [rows + 1]
     var targets_shape: List[Int] = [rows, 1]
-    _write(directory + "/s0.steps.npy", _npy_f32(steps_shape, steps))
-    _write(directory + "/s0.offsets.npy", _npy_i64(offsets_shape, offsets))
-    _write(directory + "/s0.targets.npy", _npy_f32(targets_shape, targets))
-    _index(directory)
+    _shard_files(directory, _npy_f32(steps_shape, steps), _npy_i64(offsets_shape, offsets),
+                 _npy_f32(targets_shape, targets))
     return directory^
 
 
@@ -136,8 +166,6 @@ def batch_source_light_write(lane: String, tamper: Bool) raises -> String:
     var steps_shape: List[Int] = [total, 2]
     var offsets_shape: List[Int] = [len(offsets)]
     var targets_shape: List[Int] = [len(lengths), 1]
-    _write(directory + "/s0.steps.npy", _npy_f32(steps_shape, steps))
-    _write(directory + "/s0.offsets.npy", _npy_i64(offsets_shape, offsets))
-    _write(directory + "/s0.targets.npy", _npy_f32(targets_shape, targets))
-    _index(directory)
+    _shard_files(directory, _npy_f32(steps_shape, steps), _npy_i64(offsets_shape, offsets),
+                 _npy_f32(targets_shape, targets))
     return directory^
