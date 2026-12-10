@@ -556,21 +556,8 @@ static void smoke_p3lm2(void) {
     }
 
     /* 6. refusals */
-    float fids[LM2_B * (LM2_L + 1)] = {0};
-    CHECK(lm2_call(f1, s1, MOJOLEARN_OP_TRANSFORM, lm2_query(est, "train_step"), fids, LM2_B, LM2_L + 1,
-                   MOJOLEARN_DTYPE_F32, NULL, &res) != 0, "%s: float32 ids were not refused", est);
-    CHECK(strcmp(last_error(), "TypeError: Byte-LM ids must be a int32 array (a NumPy array, an array.array or a "
-                               "mojolearn Array)") == 0, "%s refusal text: %s", est, last_error());
-    int32_t bad[LM2_B * (LM2_L + 1)] = {0, 1, 2, 3, 9};
-    CHECK(lm2_call(f1, s1, MOJOLEARN_OP_TRANSFORM, lm2_query(est, "train_step"), bad, LM2_B, LM2_L + 1,
-                   MOJOLEARN_DTYPE_I32, NULL, &res) != 0, "%s: an id outside the vocabulary was not refused", est);
-    /* the device column's words end ", vocab = 8" (the door's lane gs-fix-2 rewrite); the host session's stop at ")" */
-    CHECK(strncmp(last_error(), "ValueError: byte LM: token id outside [0, vocab)", 48) == 0,
-          "%s refusal text: %s", est, last_error());
-    int64_t xf = -1, xs = 0;
-    CHECK(lm2_trainer(cs, 1, &xf, &xs) != 0, "%s: step_result='lean' with resident=False was not refused", est);
-    CHECK(strcmp(last_error(), "ValueError: step_result='lean' requires a resident session; resident=False returns "
-                               "the full result") == 0, "%s refusal text: %s", est, last_error());
+    /* (the float32 ids, an id outside the vocabulary and step_result='lean' with resident=False: member case
+       p3lm2_refusals of member_cases_conv_a.json, lane conv-a; C recoverable at 5962180d95) */
     OK(mojolearn_member_free(f1, s1));
     OK(mojolearn_member_free(f2, s2));
     /* 8. lane lm2b's part (the dict and packed forms, the registry function, duplicate keys, option order, metadata) */
