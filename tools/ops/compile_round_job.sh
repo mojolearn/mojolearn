@@ -3,22 +3,53 @@
 # then the single C library with the owned host math stage.
 # ONE BUILD AT A TIME (lane cicd-eval, 2026-12-10): this job ran the two side by side until `mojo build` segfaulted
 # (rc=139) on different units in two builds that ran beside other builds, while a build alone (1,239 s) did not
-# (WAITING_ON 0e). The two builds now run one after the other, each under the box's build lock
-# (${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock, the lock tools/ops/capi_release_build_job.sh and
-# tools/ops/cpu_box_checks_job.sh take), so no other job's compile runs beside them either.
+# (WAITING_ON 0e). The two builds now run one after the other under the box's build lock
+# (${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock, tools/ops/build_lock_lib.sh, the lock
+# tools/ops/capi_release_build_job.sh and tools/ops/cpu_box_checks_job.sh take), so no other job's compile runs beside
+# them either. Audit cicd-eval: the lock is taken ONCE for both builds (was: once per build, so another job could take
+# the box between them) and released before the adapters' tests (the Mojo adapter's runner takes it for its compile:
+# held here, it would wait on its own parent until its timeout).
 # PARALLEL PLAN: the split build runs its units side by side across the cores up to the memory (capi_split.py). The
 # single library is ONE `mojo build`, serial by nature (one compiler process): while it runs the box's other cores are
-# idle, which is the price of one build at a time until the crash is understood (the ask for Modular, if it recurs
-# alone). The generated sources are written once, by the split build's generate step; the single build passes
-# --no-generate.
+# idle (5,503 s of 31 idle cores on cpc1 after a 1,928 s split), the price of one build at a time until the crash is
+# understood. COMPILE_ROUND_BESIDE=1 (audit cicd-eval; default off until one run shows no crash): the single library
+# starts first and the split build runs beside it under ONE memory budget, its admission reserving the single
+# library's measured peak (`--reserve-gib`, from $CPU_CHECKS_HOME/peaks.tsv `capi-host`, else 100 GiB). The crash was
+# seen only beside OTHER JOBS, each of which admitted its compiles against the whole box's memory with no account of
+# the other's growth; one budget removes that, so the wall drops to about the single library's time. If it crashes
+# alone in that form, the reproducer goes to Modular and the default stays off.
+# The generated sources are written once, by the first build's generate step; the second passes --no-generate.
 set -uo pipefail
 O=${1:?results directory}; mkdir -p "$O"
-LOCK=${CPU_CHECKS_HOME:-/root/cpu-checks}/build.lock
-mkdir -p "$(dirname "$LOCK")"
-S=$(date +%s); flock "$LOCK" pixi run bash tools/ops/capi_build.sh --split --out-dir build/capi-split > "$O/split.log" 2>&1
-echo "SPLIT rc=$? secs=$(( $(date +%s) - S ))" > "$O/split.done"
-S=$(date +%s); flock "$LOCK" pixi run bash tools/ops/capi_build.sh --no-generate --out-dir build/capi-single > "$O/single.log" 2>&1
-echo "SINGLE rc=$? secs=$(( $(date +%s) - S ))" > "$O/single.done"
+HERE=$(cd "$(dirname "$0")" && pwd)
+# shellcheck source=build_lock_lib.sh
+. "$HERE/build_lock_lib.sh"
+BUILD_LOCK_WHO="compile_round_job $O"
+build_lock_take 9 2>> "$O/build-lock.log" || { echo "COMPILE ROUND rc=75: no build lock ($(tail -n 1 "$O/build-lock.log"))"; exit 75; }
+if [ "${COMPILE_ROUND_BESIDE:-0}" = 1 ]; then
+    peak_kb=$(awk -F'\t' '$1 == "capi-host" && $2 ~ /^[0-9]+$/ {if ($2 > m) m = $2} END {if (m > 0) print m}' \
+              "${CPU_CHECKS_HOME:-/root/cpu-checks}/peaks.tsv" 2> /dev/null)
+    reserve_gib=$(( ${peak_kb:-104857600} / 1048576 + 4 ))
+    echo "COMPILE ROUND beside: the single library first, the split beside it reserving ${reserve_gib} GiB" > "$O/plan.txt"
+    ( S=$(date +%s); pixi run bash tools/ops/capi_build.sh --out-dir build/capi-single > "$O/single.log" 2>&1
+      echo "SINGLE rc=$? secs=$(( $(date +%s) - S ))" > "$O/single.done" ) 9>&- &
+    # the split starts when the single build has staged (its generate step is past: one writer of the generated files)
+    for _ in $(seq 1 240); do
+        grep -q -a -m1 'capi_build: staged\|did not compile\|REFUS\|failed' "$O/single.log" 2> /dev/null && break
+        [ -f "$O/single.done" ] && break
+        sleep 5
+    done
+    ( S=$(date +%s); pixi run bash tools/ops/capi_build.sh --split --no-generate --split-args "--reserve-gib $reserve_gib" \
+          --out-dir build/capi-split > "$O/split.log" 2>&1
+      echo "SPLIT rc=$? secs=$(( $(date +%s) - S ))" > "$O/split.done" ) 9>&- &
+    wait
+else
+    S=$(date +%s); pixi run bash tools/ops/capi_build.sh --split --out-dir build/capi-split > "$O/split.log" 2>&1 9>&-
+    echo "SPLIT rc=$? secs=$(( $(date +%s) - S ))" > "$O/split.done"
+    S=$(date +%s); pixi run bash tools/ops/capi_build.sh --no-generate --out-dir build/capi-single > "$O/single.log" 2>&1 9>&-
+    echo "SINGLE rc=$? secs=$(( $(date +%s) - S ))" > "$O/single.done"
+fi
+build_lock_release 9
 cat "$O/split.done" "$O/single.done"
 # THE ADAPTERS' OWN TESTS over the single library (lane cicd-eval; tools/ops/adapter_tests_job.sh: every adapter at once,
 # reporting unless AT_BLOCKING=1); COMPILE_ROUND_ADAPTERS=0 skips them
