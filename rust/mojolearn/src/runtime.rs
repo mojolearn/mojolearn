@@ -24,7 +24,7 @@
 //!   asked of the state before the fit. No width, dtype or label map here;
 //! - errors: a nonzero return becomes [`Error`] with the core's whole text (`"ValueError: ..."`) and its class word
 //!   as [`ErrorKind`], read on the same thread before any other C call; nothing here panics on a refusal;
-//! - lifetime: [`Estimator`] owns its core state; `Drop` frees it exactly once, [`Estimator::close`] frees it and
+//! - lifetime: [`Estimator`] owns its core state; `Drop` frees it exactly once, [`Estimator::release`] frees it and
 //!   reports the status;
 //! - threads, exactly as capi/mojolearn_core.h "THREADS" states them: the info calls, every schema read and every
 //!   function-description read, construction, free and the RESULT reads take no lock here (the core's own tables
@@ -478,7 +478,7 @@ fn text_size(len: i64, what: &str) -> Result<usize> {
 /// the bytes into a buffer of length + 1 (the NUL dropped); None when `stop()`, read after the first call, ends the
 /// read (a notice past the end, a parameter that is no text). A refusal in the core's words. Once per read (lane
 /// thin9-g1: the copies in core_version, model_format, state_class, result_names, both warning loops, get_param,
-/// function_output, save and save_state merged into this one).
+/// function_output, save_bytes and to_saved_state merged into this one).
 fn answer_bytes(
     what: &str,
     mut call: impl FnMut(*mut c_char, i64, *mut i64) -> i64,
@@ -1639,6 +1639,60 @@ pub enum Attribute {
     Labels(Labels),
 }
 
+/// A RESULT ATTRIBUTE in the form the core gives it ([`Estimator::attribute_result`]; lane rust-offered: a search's
+/// `cv_results_` / `best_params_` / `best_estimator_`, a meta-estimator's `estimators_` / `named_estimators_`): a value,
+/// or the NEW fitted states it hands out, each an [`Estimator`] of its class that the caller owns (dropping it frees
+/// it).
+#[derive(Debug)]
+pub enum AttributeResult {
+    /// A value (MOJOLEARN_RESULT_FORM_VALUE: a number, a text, an array; _FIELDS: the fields by name as a
+    /// [`FunctionOutput::Map`], or the list / tuple the core nested; _CSR: a sparse matrix), as the one nested reader
+    /// reads it.
+    Value(FunctionOutput),
+    /// One state (MOJOLEARN_RESULT_FORM_STATE: `best_estimator_`, `final_estimator_`).
+    State(Estimator),
+    /// States in order (MOJOLEARN_RESULT_FORM_STATES: `estimators_`).
+    States(Vec<Estimator>),
+    /// States by name, in order (MOJOLEARN_RESULT_FORM_NAMED_STATES: `named_estimators_`).
+    NamedStates(Vec<(String, Estimator)>),
+}
+
+impl AttributeResult {
+    /// The value, or None when the attribute hands out states.
+    pub fn into_value(self) -> Option<FunctionOutput> {
+        match self {
+            AttributeResult::Value(v) => Some(v),
+            _ => None,
+        }
+    }
+
+    /// The one state, or None for another form.
+    pub fn into_estimator(self) -> Option<Estimator> {
+        match self {
+            AttributeResult::State(e) => Some(e),
+            _ => None,
+        }
+    }
+
+    /// Every state in order (one for a single state, the names dropped for named states); empty for a value.
+    pub fn into_estimators(self) -> Vec<Estimator> {
+        match self {
+            AttributeResult::Value(_) => Vec::new(),
+            AttributeResult::State(e) => vec![e],
+            AttributeResult::States(v) => v,
+            AttributeResult::NamedStates(v) => v.into_iter().map(|(_, e)| e).collect(),
+        }
+    }
+
+    /// The states by name, or None for another form.
+    pub fn into_named(self) -> Option<Vec<(String, Estimator)>> {
+        match self {
+            AttributeResult::NamedStates(v) => Some(v),
+            _ => None,
+        }
+    }
+}
+
 // ---- values (named parameters) -------------------------------------------------------------------------------------
 
 /// A state handle given as a parameter value: a nested estimator. The core CLONES its settings when the estimator
@@ -2255,7 +2309,10 @@ pub(crate) use members;
 /// the runtime's own helpers, named so that no core method or attribute meets them (was: close, vendor_used,
 /// numeric_mode_used, save_state, devices, modes, which Session's close / save_state, CausalLM's vendor_used and
 /// numeric_mode_used, DistributedIVFIndex's devices met). The Rust template fails generation, naming both sides, if a
-/// core name ever meets one of them (rust_template.RUNTIME_HELPERS).
+/// core name ever meets one of them (rust_template.RUNTIME_HELPERS). ONE RULE (lane rust-offered, 2026-12-10): the
+/// generic [`Estimator`] names these helpers the same (`release`, `runtime_vendor`, `runtime_numeric_mode`,
+/// `to_saved_state`, `save_bytes`, `load_bytes`; was `close`, `vendor_used`, `numeric_mode_used`, `save_state`, `save`,
+/// `load`), so a helper has one name in the crate whichever type it is called on.
 macro_rules! estimator_members {
     ($py:literal, [$($dev:literal),*], [$($mode:literal),*]) => {
         /// The fitted digest: 64 lowercase hex digits, the core's rule (refused in words in `fast` mode and before
@@ -2271,12 +2328,12 @@ macro_rules! estimator_members {
 
         /// Python's `numeric_mode_used()`: the numeric mode this model runs in.
         pub fn runtime_numeric_mode(&self) -> Result<Mode> {
-            self.inner.numeric_mode_used()
+            self.inner.runtime_numeric_mode()
         }
 
         /// Python's `vendor_used()`: the vendor of the column this model runs on.
         pub fn runtime_vendor(&self) -> Result<Vendor> {
-            self.inner.vendor_used()
+            self.inner.runtime_vendor()
         }
 
         #[doc = concat!("scikit-learn's `clone`: a new unfitted `", $py, "` with these parameters ([`Estimator::clone_unfitted`]).")]
@@ -2289,9 +2346,9 @@ macro_rules! estimator_members {
             self.inner.warnings()
         }
 
-        /// The fitted state as plain data ([`Estimator::save_state`]).
+        /// The fitted state as plain data ([`Estimator::to_saved_state`]).
         pub fn to_saved_state(&self) -> Result<SavedState> {
-            self.inner.save_state()
+            self.inner.to_saved_state()
         }
 
         #[doc = concat!("A fitted `", $py, "` made again from a state it saved ([`Estimator::restore_state`]); a state of another estimator is refused.")]
@@ -2302,12 +2359,14 @@ macro_rules! estimator_members {
             Ok(Self::from_inner(Estimator::restore_state(saved)?))
         }
 
-        /// The devices its family has kernels for (the manifest's).
+        /// The devices its family has kernels for (the manifest's; the builder's `device` takes one of them); the
+        /// linked library runs one column ([`crate::column`]).
         pub fn kernel_devices() -> &'static [&'static str] {
             &[$($dev),*]
         }
 
-        /// The numeric modes its family has kernels for (the manifest's).
+        /// The numeric modes its family has kernels for (the manifest's; the builder's `numeric_mode` takes one of
+        /// them); the linked library runs one mode ([`crate::column`]).
         pub fn kernel_modes() -> &'static [&'static str] {
             &[$($mode),*]
         }
@@ -2327,9 +2386,9 @@ macro_rules! estimator_members {
             self.inner
         }
 
-        /// Frees the core state now and reports the status ([`Estimator::close`]).
+        /// Frees the core state now and reports the status ([`Estimator::release`]).
         pub fn release(self) -> Result<()> {
-            self.inner.close()
+            self.inner.release()
         }
     };
 }
@@ -2340,9 +2399,9 @@ pub(crate) use estimator_members;
 /// save_bytes / load_bytes, the runtime's helpers, so the core's own `Sequential.load` keeps its name.)
 macro_rules! model_file_members {
     ($py:literal, $c:literal) => {
-        /// The model file's bytes, Python's `save` format ([`Estimator::save`]).
+        /// The model file's bytes, Python's `save` format ([`Estimator::save_bytes`]).
         pub fn save_bytes(&self) -> Result<Vec<u8>> {
-            self.inner.save()
+            self.inner.save_bytes()
         }
 
         /// The model file written to `path` ([`Estimator::save_to`]).
@@ -2350,7 +2409,7 @@ macro_rules! model_file_members {
             self.inner.save_to(path)
         }
 
-        #[doc = concat!("A fitted `", $py, "` from a model file's bytes (a file Python saved included; one of another class is refused in words), on `device` (None: the library's column) ([`Estimator::load`]).")]
+        #[doc = concat!("A fitted `", $py, "` from a model file's bytes (a file Python saved included; one of another class is refused in words), on `device` (None: the library's column) ([`Estimator::load_bytes`]).")]
         pub fn load_bytes(bytes: &[u8], device: Option<Device>) -> Result<Self> {
             Ok(Self::from_inner(Estimator::load_static($c, bytes, device)?))
         }
@@ -2498,6 +2557,87 @@ impl<'a> Options<'a> {
 
 fn weights_of(options: Option<&Options<'_>>) -> (*const c_void, i64, i64) {
     options.map_or((ptr::null(), 0, 0), Options::weights)
+}
+
+/// True when the options carry arrays for the call's ARRAY BLOCK: a fit's keyword arrays ([`Options::keyword_array`])
+/// or a method's named arrays ([`Options::array`]). Two length tests.
+fn has_block(options: Option<&Options<'_>>) -> bool {
+    options.is_some_and(|o| !o.arrays.is_empty() || !o.refs.is_empty())
+}
+
+/// THE CALL'S ARRAY BLOCK (audit of lane rust-offered: a named array was DROPPED by every call path but the dynamic
+/// one: fit_spec sent only the keyword arrays, call_raw and mojolearn_member_fit no block at all, named_handle only the
+/// named arrays): every array the options carry, the fit's keyword arrays ([`Options::keyword_array`], in order, a
+/// tuple's items repeated under one key) then the method's named arrays ([`Options::array`], each with its own rank,
+/// extents and dtype), in the five C arrays of mojolearn_member_call_named. Built once per call (no copy of any
+/// element); every pointer points into `self` or into the options' borrowed arrays, so the block is valid while both
+/// live. Empty (all NULL, n 0) without options or arrays.
+#[derive(Default)]
+struct ArrayBlock {
+    keys: Vec<CString>,
+    key_ptrs: Vec<*const c_char>,
+    ptrs: Vec<*const c_void>,
+    ranks: Vec<i64>,
+    /// a keyword array's (rows, cols) extents (shapes point here; reserved before the first push: no reallocation)
+    extents: Vec<[i64; 2]>,
+    shapes: Vec<*const i64>,
+    dtypes: Vec<i64>,
+    /// a BOOL named array's descriptor (ArrayRef::word_for; reserved before the first push: no reallocation)
+    descs: Vec<sys::mojolearn_strided>,
+}
+
+impl ArrayBlock {
+    fn of(options: Option<&Options<'_>>) -> Result<ArrayBlock> {
+        let Some(o) = options else { return Ok(ArrayBlock::default()) };
+        let n = o.arrays.len() + o.refs.len();
+        if n == 0 {
+            return Ok(ArrayBlock::default());
+        }
+        let mut b = ArrayBlock {
+            keys: Vec::with_capacity(n),
+            key_ptrs: Vec::with_capacity(n),
+            ptrs: Vec::with_capacity(n),
+            ranks: Vec::with_capacity(n),
+            extents: Vec::with_capacity(o.arrays.len()),
+            shapes: Vec::with_capacity(n),
+            dtypes: Vec::with_capacity(n),
+            descs: Vec::with_capacity(o.refs.len()),
+        };
+        for (k, v) in &o.arrays {
+            // driver-loop: over the call's keyword arrays (a handful)
+            b.keys.push(c_string(k, "a keyword array's name")?);
+            b.ptrs.push(v.data);
+            b.dtypes.push(v.dtype);
+            // (lane forms-c: a Table, eval_set's X, is rank 2 rows x cols whatever its width, its dtype word
+            // MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X"; lane last-g1: a matrix, one column included, is rank
+            // 2 as the caller's View states it (`matrix`), never guessed from its width)
+            b.ranks.push(if v.matrix || v.cols > 1 || v.dtype == sys::MOJOLEARN_X_TABLE { 2 } else { 1 });
+            b.extents.push([v.rows, v.cols]);
+        }
+        for e in &b.extents {
+            b.shapes.push(e.as_ptr());
+        }
+        for (k, a) in &o.refs {
+            // driver-loop: over the call's named arrays (a handful)
+            b.keys.push(c_string(k, "an array's name")?);
+            // (lane last-g1: each array's word as every other block passes it, ArrayRef::word_for: a BOOL array
+            // DESCRIBED)
+            let (p, d) = a.word_for(&mut b.descs);
+            b.ptrs.push(p);
+            b.dtypes.push(d);
+            b.ranks.push(a.rank);
+            b.shapes.push(a.shape.as_ptr());
+        }
+        for k in &b.keys {
+            b.key_ptrs.push(k.as_ptr());
+        }
+        Ok(b)
+    }
+
+    /// The block's entry count (a handful: exact).
+    fn n(&self) -> i64 {
+        self.ptrs.len() as i64
+    }
 }
 
 /// The C arrays of n named values, built once per call; every pointer points into `self` or into the values it
@@ -3115,7 +3255,7 @@ pub enum ParamValue {
 // themselves included: mojolearn_member_output_form)
 
 /// One core state made by name: an estimator of the schema, fitted in place. Dropping it frees the core state;
-/// [`Estimator::close`] frees it and reports the status. No `Clone` (a state is one object of the core: make another
+/// [`Estimator::release`] frees it and reports the status. No `Clone` (a state is one object of the core: make another
 /// with the same parameters instead).
 ///
 /// `Send`: capi/mojolearn_core.h "THREADS" says "ONE STATE IS USED FROM ONE THREAD AT A TIME" (any one thread, so it
@@ -3129,10 +3269,12 @@ pub struct Estimator {
     family: i64,
     state: i64,
     mask: i64,
-    /// The named values it was made with (and set_params' since): what [`Estimator::save_state`] keeps to make it again.
+    /// The named values it was made with (and set_params' since): what [`Estimator::to_saved_state`] keeps to make it
+    /// again.
     params: Params,
     /// False for a state the core made from data this adapter did not give (a model file, a handle-valued attribute):
-    /// its values are the core's, so [`Estimator::save_state`] (which needs them) refuses; [`Estimator::save`] serves it.
+    /// its values are the core's, so [`Estimator::to_saved_state`] (which needs them) refuses; [`Estimator::save_bytes`]
+    /// serves it.
     params_known: bool,
     /// ABI 11 (decision (q), the LENT rule): values lent to ANOTHER state that this state may read through: the nested
     /// candidates a search was given ([`Estimator::grid`]) and, for a state the core handed out (a handle-valued
@@ -3275,6 +3417,35 @@ fn array_of(outputs: Outputs) -> Result<NdArray> {
     Err(Error::adapter("RuntimeError", "mojolearn core answered no output field"))
 }
 
+/// The first output field of a RESULT as a Matrix of T (audit of lane rust-offered: a fit output asked with an array
+/// block, [`Estimator::fit_rows`]): its rows and columns asked once (a vector: rows x 1), then ONE
+/// mojolearn_result_get that converts to T in the core (as [`Estimator::fit_rows`]' dst call does). Layout only.
+fn result_matrix<T: Element>(result: i64) -> Result<Matrix<T>> {
+    if result == 0 {
+        return Err(Error::adapter("RuntimeError", "mojolearn core answered no RESULT for a fit output"));
+    }
+    let names = result_names(result, 1)?;
+    let Some(name) = names.first() else {
+        return Err(Error::adapter("RuntimeError", "mojolearn core answered no output field"));
+    };
+    let (mut r, mut c, mut d) = (0i64, 0i64, 0i64);
+    // SAFETY: a live result handle; dst NULL sizes the field; r, c, d live locals. A result read takes no lock.
+    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut r, &mut c, &mut d) };
+    check("result_get", rc)?;
+    let (rows, cols) = (whole(r, "an output's rows")?, whole(c, "an output's columns")?.max(1));
+    let mut data = zeroed::<T>(product(rows, cols)?, "the fit's output")?;
+    if !data.is_empty() {
+        let bytes = byte_word(data.len(), size_of::<T>(), "an output's bytes")?;
+        // SAFETY: a live result handle; dst is `bytes` writable bytes (rows x cols elements of T, `data` alive past the
+        // call); the core converts to T::DTYPE once; r, c, d live locals.
+        let rc = unsafe {
+            sys::mojolearn_result_get(result, name.as_ptr(), data.as_mut_ptr().cast::<c_void>(), bytes, T::DTYPE, &mut r, &mut c, &mut d)
+        };
+        check("result_get", rc)?;
+    }
+    Ok(Matrix { data, rows, cols })
+}
+
 /// An output buffer of one call.
 struct OutBuf {
     data: *mut c_void,
@@ -3301,7 +3472,7 @@ impl Estimator {
         Estimator::make(Cow::Owned(c_string(name, "an estimator name")?), params.clone())
     }
 
-    /// A generated builder's construction: its values are moved in (kept for [`Estimator::save_state`]; no copy).
+    /// A generated builder's construction: its values are moved in (kept for [`Estimator::to_saved_state`]; no copy).
     pub(crate) fn make_static(name: &'static CStr, params: Params) -> Result<Estimator> {
         Estimator::make(Cow::Borrowed(name), params)
     }
@@ -3520,8 +3691,9 @@ impl Estimator {
         self.mask & sys::MOJOLEARN_GIL_FREE != 0
     }
 
-    /// Frees the core state now and reports the status (dropping it frees it too, without a status).
-    pub fn close(mut self) -> Result<()> {
+    /// Frees the core state now and reports the status (dropping it frees it too, without a status). (Lane rust-offered:
+    /// was `close`; the generated types' helper is `release`, and a core method may be named `close`: one name.)
+    pub fn release(mut self) -> Result<()> {
         let (family, state) = (self.family, self.state);
         self.state = 0;
         if state == 0 {
@@ -3612,23 +3784,23 @@ impl Estimator {
     }
 
     /// Python's `numeric_mode_used()`: the numeric mode this state runs in.
-    pub fn numeric_mode_used(&self) -> Result<Mode> {
+    pub fn runtime_numeric_mode(&self) -> Result<Mode> {
         self.used().map(|c| c.mode)
     }
 
     /// Python's `vendor_used()`: the vendor of the column this state runs on.
-    pub fn vendor_used(&self) -> Result<Vendor> {
+    pub fn runtime_vendor(&self) -> Result<Vendor> {
         self.used().map(|c| c.vendor)
     }
 
     // ---- model files, clone (ABI 10) -------------------------------------------------------------------------------
 
     /// The MODEL FILE of the fitted state (mojolearn_model_save): the bytes the Python package's `save` writes, so a
-    /// file saved here loads in Python and one saved in Python loads here ([`Estimator::load`]). The core's refusals in
-    /// Python's words (an unfitted state; an estimator with no model format). The sizing call and the copy call are
+    /// file saved here loads in Python and one saved in Python loads here ([`Estimator::load_bytes`]). The core's refusals
+    /// in Python's words (an unfitted state; an estimator with no model format). The sizing call and the copy call are
     /// one operation of the state (header "THREADS": the built file is kept on the state between them), made here under
     /// one hold of its locks.
-    pub fn save(&self) -> Result<Vec<u8>> {
+    pub fn save_bytes(&self) -> Result<Vec<u8>> {
         let (family, state) = (self.family, self.state);
         let _states = lock_states(self.shared.get(), &[]);
         // SAFETY: buf NULL asks the length and keeps the built file for the copy call, then buf is cap writable bytes
@@ -3641,9 +3813,9 @@ impl Estimator {
         Ok(bytes.unwrap_or_default())
     }
 
-    /// [`Estimator::save`] written to `path` (the file is this language's; its content is the core's).
+    /// [`Estimator::save_bytes`] written to `path` (the file is this language's; its content is the core's).
     pub fn save_to(&self, path: impl AsRef<std::path::Path>) -> Result<()> {
-        let bytes = self.save()?;
+        let bytes = self.save_bytes()?;
         let path = path.as_ref();
         std::fs::write(path, bytes)
             .map_err(|e| Error::adapter("OSError", format!("cannot write the model file {}: {e}", path.display())))
@@ -3653,16 +3825,16 @@ impl Estimator {
     /// serves, a file the Python package saved included), on `device` (None: the library's column). ABI 11: the
     /// file's class is read from the core (mojolearn_estimator_class) and a file of another class than `name` is
     /// refused in words ([`Estimator::load_any`] takes the file's own class). The reader's refusals are the core's.
-    pub fn load(name: &str, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
+    pub fn load_bytes(name: &str, bytes: &[u8], device: Option<Device>) -> Result<Estimator> {
         Estimator::load_named(Cow::Owned(c_string(name, "an estimator name")?), bytes, device)
     }
 
-    /// [`Estimator::load`] from a file.
+    /// [`Estimator::load_bytes`] from a file.
     pub fn load_from(name: &str, path: impl AsRef<std::path::Path>, device: Option<Device>) -> Result<Estimator> {
         let path = path.as_ref();
         let bytes = std::fs::read(path)
             .map_err(|e| Error::adapter("OSError", format!("cannot read the model file {}: {e}", path.display())))?;
-        Estimator::load(name, &bytes, device)
+        Estimator::load_bytes(name, &bytes, device)
     }
 
     /// A generated struct's typed load: its own class name.
@@ -3836,7 +4008,9 @@ impl Estimator {
 
     pub(crate) fn fit_spec(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
         if let Some(o) = options {
-            if !o.arrays.is_empty() {
+            // (audit of lane rust-offered: a method's named arrays, Options::array, too: mojolearn_member_fit has no
+            // array block, so a fit given them (AgglomerativeClustering's connectivity, UMAP's graph) dropped them)
+            if has_block(Some(o)) {
                 let yarg = Estimator::y_arg(y)?;
                 let packed = Packed::params(&o.keywords)?;
                 return self.fit_arrays(info, x, yarg, o, packed);
@@ -3852,25 +4026,9 @@ impl Estimator {
     fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, yarg: YArg, options: &Options<'_>, mut packed: Packed<'_>) -> Result<()> {
         packed.classes(yarg.classes); // lane del-g1 (core12): Target::codes' count, as member_fit's `classes`
         let (w, w_len, w_dtype) = options.weights();
-        let keys: Vec<CString> = options
-            .arrays
-            .iter()
-            .map(|(k, _)| c_string(k, "a keyword array's name"))
-            .collect::<Result<Vec<_>>>()?;
-        let key_ptrs: Vec<*const c_char> = keys.iter().map(|k| k.as_ptr()).collect();
-        let ptrs: Vec<*const c_void> = options.arrays.iter().map(|(_, v)| v.data).collect();
-        let dtypes: Vec<i64> = options.arrays.iter().map(|(_, v)| v.dtype).collect();
-        let extents: Vec<[i64; 2]> = options.arrays.iter().map(|(_, v)| [v.rows, v.cols]).collect();
-        // (lane forms-c: a Table, eval_set's X, is rank 2 rows x cols whatever its width, its dtype word
-        // MOJOLEARN_X_TABLE: capi/mojolearn_core.h "A TABLE X"; lane last-g1: a matrix, one column included, is rank 2
-        // as the caller's View states it (`matrix`), never guessed from its width: an n x 1 matrix went as a vector)
-        let ranks: Vec<i64> = options
-            .arrays
-            .iter()
-            .map(|(_, v)| if v.matrix || v.cols > 1 || v.dtype == sys::MOJOLEARN_X_TABLE { 2 } else { 1 })
-            .collect();
-        let shapes: Vec<*const i64> = extents.iter().map(|e| e.as_ptr()).collect();
-        let n = ptrs.len() as i64;
+        // the keyword arrays and (audit of lane rust-offered) the method's named arrays, Options::array, which this fit
+        // dropped: ArrayBlock, the one block builder (the rank rule of a keyword array moved there unchanged)
+        let block = ArrayBlock::of(Some(options))?;
         // ABI 15: the fit asks for its warnings and marks a matrix y, as fit_raw (lane thin8-g1: no query word: a
         // partial step through call_named is told by its op, and the core refuses a query beside it)
         let flags = sys::MOJOLEARN_CALL_NOTICES;
@@ -3880,20 +4038,21 @@ impl Estimator {
         let (family, state) = (self.family, self.state);
         let rc = self.locked(&packed.nested, || {
             // SAFETY: as named_raw; the array block's five arrays hold n entries each, pointing at the caller's
-            // borrowed views and at `keys` / `extents`, all alive past the call; no dst; value and result NULL (a
-            // plain fit keeps no RESULT: lack-a2 W9).
+            // borrowed views and into `block`, all alive past the call; no dst; value and result NULL (a plain fit
+            // keeps no RESULT: lack-a2 W9).
             unsafe {
                 sys::mojolearn_member_call_named(
                     family, state, info.op, xp.data(), x.rows, x.cols, xp.dtype(), yarg.data, yarg.rows, yarg.cols,
                     y_dtype, w, w_len, w_dtype, packed.n(), packed.keys(), packed.kinds(), packed.numbers(),
-                    packed.integers(), packed.texts(), packed.tuples(), packed.handles(), n, or_null(&key_ptrs),
-                    or_null(&ptrs), or_null(&ranks), or_null(&shapes), or_null(&dtypes), 0, ptr::null(), ptr::null(),
-                    ptr::null(), ptr::null(), flags, ptr::null_mut(), ptr::null_mut(),
+                    packed.integers(), packed.texts(), packed.tuples(), packed.handles(), block.n(),
+                    or_null(&block.key_ptrs), or_null(&block.ptrs), or_null(&block.ranks), or_null(&block.shapes),
+                    or_null(&block.dtypes), 0, ptr::null(), ptr::null(), ptr::null(), ptr::null(), flags,
+                    ptr::null_mut(), ptr::null_mut(),
                 )
             }
         });
         self.check_noticed("member_call_named", rc)?;
-        drop((keys, key_ptrs, ptrs, dtypes, extents, ranks, shapes));
+        drop(block); // (alive past the call: its pointers are read during it)
         self.collect_warnings()
     }
 
@@ -3931,6 +4090,18 @@ impl Estimator {
         y: Option<Target<'_>>,
         options: Option<&Options<'_>>,
     ) -> Result<Matrix<T>> {
+        if has_block(options) {
+            // (audit of lane rust-offered: mojolearn_member_fit has no array block, so a fit output given named or
+            // keyword arrays (UMAP.fit_transform's graph) dropped them): ONE mojolearn_member_call_named with op FIT,
+            // the fit output's query and n_dst 0, the output kept in the RESULT by the core (header "ANY fit_output
+            // ... asked here with n_dst 0 and result not NULL"), read once in T by the core (result_matrix)
+            let yarg = Estimator::y_arg(y)?;
+            let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
+            self.noticed.set(false);
+            let result = self.named_handle(sys::MOJOLEARN_OP_FIT, flags, &x, &yarg, options, ptr::null_mut())?;
+            self.collect_warnings()?;
+            return result_matrix::<T>(result.0);
+        }
         let (rows, cols) = self.fit_output_size(&info, &x, y.as_ref())?;
         let mut data = zeroed::<T>(product(rows, cols)?, "the fit's output")?;
         let out = OutBuf::of(&mut data, rows, cols, T::DTYPE);
@@ -3942,9 +4113,11 @@ impl Estimator {
     pub(crate) fn fit_labels(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<Labels> {
         // ABI 14 (lane adapters2; core-labels-out rows 5, 7): the labels in the form the core presents: TEXT labels in a
         // RESULT field (the labels themselves), numbers in the fit's own dtype. (Deleted: the dtype chosen from y's
-        // form here, the class-index map through classes_.)
-        let f = self.fit_output_form(&info, &x, y.as_ref())?;
-        if f.via_result {
+        // form here, the class-index map through classes_.) Audit of lane rust-offered: a fit given named or keyword
+        // arrays (AgglomerativeClustering.fit_predict's connectivity) goes through the RESULT too (mojolearn_member_fit
+        // has no array block: they were dropped); no sizing asked for it.
+        let form = if has_block(options) { None } else { Some(self.fit_output_form(&info, &x, y.as_ref())?) };
+        let Some(f) = form.filter(|f| !f.via_result) else {
             let yarg = Estimator::y_arg(y)?;
             // (the fit asks for its warnings: MOJOLEARN_CALL_NOTICES, ABI 15)
             let flags = (info.fit_output & sys::MOJOLEARN_QUERY_MASK) | sys::MOJOLEARN_CALL_NOTICES;
@@ -3952,7 +4125,7 @@ impl Estimator {
             let outputs = self.named_raw(info.op, flags, &x, &yarg, options, ptr::null_mut())?;
             self.collect_warnings()?;
             return labels_of(outputs);
-        }
+        };
         let n = product(f.rows, f.cols)?;
         match f.dtype {
             sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 => {
@@ -4074,7 +4247,9 @@ impl Estimator {
         // mojolearn_member_call_named with no dst, which checks the state and X and keeps a rows x 0 RESULT field (freed
         // below). One compare for every other call
         let zero_width = out.rows > 0 && out.cols == 0 && value.is_null();
-        let named = options.is_some_and(|o| !o.keywords.is_empty()) || x.data.is_null() || zero_width;
+        // (audit of lane rust-offered: a method's named arrays, Options::array (Sequential.predict's graph_weight), go
+        // in the named call's array block; mojolearn_member_call has none, and this call dropped them)
+        let named = options.is_some_and(|o| !o.keywords.is_empty()) || x.data.is_null() || zero_width || has_block(options);
         if !named {
             let rc = self.locked(&[], || {
                 // SAFETY: a live handle; x, y and the weights point at slices of rows x cols elements of their dtype
@@ -4100,14 +4275,15 @@ impl Estimator {
         let extents = [out.rows, out.cols];
         let shapes = [extents.as_ptr()];
         let dtypes = [out.dtype];
+        let block = ArrayBlock::of(options)?; // (empty, all NULL, without arrays: as before)
         let mut result = 0i64;
         // a method keyword may pass a nested estimator: its use lock is held with this state's
         let rc = self.locked(&packed.nested, || {
             // SAFETY: as member_call above ("op, x, y, weights, flags and value as mojolearn_member_call"); the
-            // keywords are `packed`'s n arrays; no array block ("n_arrays must be 0 for every other method", its
-            // pointers NULL and never read); n_dst (0 or 1) buffers described by the one-element rank, shape and dtype
-            // arrays above, the shape pointing at `extents` (rank 1 reads its first extent, rank 2 both); result a
-            // live local.
+            // keywords are `packed`'s n arrays; the array block the options' borrowed arrays (`block`, alive past the
+            // call; n 0 and every pointer NULL without arrays: "n_arrays must be 0 for every other method"); n_dst (0
+            // or 1) buffers described by the one-element rank, shape and dtype arrays above, the shape pointing at
+            // `extents` (rank 1 reads its first extent, rank 2 both); result a live local.
             unsafe {
                 sys::mojolearn_member_call_named(
                     family,
@@ -4132,12 +4308,12 @@ impl Estimator {
                     packed.texts(),
                     packed.tuples(),
                     packed.handles(),
-                    0,
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
-                    ptr::null(),
+                    block.n(),
+                    or_null(&block.key_ptrs),
+                    or_null(&block.ptrs),
+                    or_null(&block.ranks),
+                    or_null(&block.shapes),
+                    or_null(&block.dtypes),
                     n_dst,
                     dsts.as_ptr(),
                     ranks.as_ptr(),
@@ -4149,6 +4325,7 @@ impl Estimator {
                 )
             }
         });
+        drop(block); // (alive past the call: its pointers are read during it)
         let _result = ResultHandle(result); // a method offered here keeps none; freed if one came back
         check("member_call_named", rc)
     }
@@ -4414,6 +4591,33 @@ impl Estimator {
         Ok(outputs)
     }
 
+    /// A METHOD THAT IS NOT A FIT AND ANSWERS THE ESTIMATOR ITSELF (lane rust-offered: Sequential's layer verbs and
+    /// `compile`, a module's `load_state_dict` / `to`, a decode session's `sync_state`, a forecaster's
+    /// `add_seasonality`; Python returns `self`): ONE mojolearn_member_call_named with no dst and a RESULT (op, flags,
+    /// X, y and keywords as every other call of the method; the header's "A method without X ... takes x NULL"), the
+    /// state changed in place by the core. Nothing is computed here. (Was: left out, "returns the estimator from
+    /// operation TRANSFORM / PREDICT: the header has no such call"; the call is the same one Julia's `:self` form
+    /// makes.) Its WARNINGS are kept as a fit's ([`Estimator::warnings`]; audit of lane rust-offered: the lane freed the
+    /// RESULT unread and dropped them): the call asks the per-call notice channel (MOJOLEARN_CALL_NOTICES; header "a
+    /// call that raises none answers 0 and costs nothing more"), its MOJOLEARN_NOTICED answer read by
+    /// collect_warnings, then the RESULT's own warnings (mojolearn_result_notice: "an adapter reads it from any
+    /// nonzero *result"), in that order. Once per call.
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn call_self(&mut self, info: MethodInfo, x: View<'_>, y: Option<Target<'_>>, options: Option<&Options<'_>>) -> Result<()> {
+        let mut yarg = Estimator::call_y(y)?;
+        // (a call's y is passed as given: never a fit's MOJOLEARN_LAYOUT_Y_MATRIX word, which named_handle or-s in for a
+        // call asking its notices)
+        yarg.matrix = false;
+        self.noticed.set(false);
+        let result = self.named_handle(info.op, info.flags() | sys::MOJOLEARN_CALL_NOTICES, &x, &yarg, options, ptr::null_mut())?;
+        self.collect_warnings()?;
+        if result.0 != 0 {
+            let found = read_notices(result.0)?;
+            self.warnings.extend(found);
+        }
+        Ok(())
+    }
+
     /// A RAGGED X of byte strings (thin4-g1, after thin3-core row 31: the manifest's "ragged" with a U8 X, a tokenizer's
     /// encode_batch / train): each item one entry of the call's array list named "X" (a view of the caller's bytes: no
     /// copy, no join), no X and no y; the core joins them and answers a RESULT. (Deleted: `ragged_bytes`, the join into
@@ -4664,23 +4868,9 @@ impl Estimator {
         // (lane adapters-thin, row 21: a fit's y carries the one y word, MOJOLEARN_LAYOUT_Y_MATRIX for a matrix)
         let y_dtype = if flags & sys::MOJOLEARN_CALL_NOTICES != 0 { y.fit_dtype() } else { y.dtype };
         // lane mrun-g1: the options' named arrays (Options::array) in the call's ARRAY BLOCK, each with its own rank,
-        // extents and dtype; none (every call but the dynamic one's): an empty block, as before
-        let refs: &[(String, ArrayRef<'_>)] = match options {
-            Some(o) => o.refs.as_slice(),
-            None => &[],
-        };
-        let ref_keys = refs.iter().map(|(k, _)| c_string(k, "an array's name")).collect::<Result<Vec<CString>>>()?;
-        let ref_key_ptrs: Vec<*const c_char> = ref_keys.iter().map(|k| k.as_ptr()).collect();
-        // (lane last-g1: each array's word as every other block passes it, ArrayRef::word_for: a BOOL array DESCRIBED;
-        // it went with its bare BOOL word here, the one block that did not describe it. `descs` reserved for every
-        // array, so no descriptor moves; alive past the call)
-        let mut descs: Vec<sys::mojolearn_strided> = Vec::with_capacity(refs.len());
-        let words: Vec<(*const c_void, i64)> = refs.iter().map(|(_, a)| a.word_for(&mut descs)).collect();
-        let ref_ptrs: Vec<*const c_void> = words.iter().map(|w| w.0).collect();
-        let ref_ranks: Vec<i64> = refs.iter().map(|(_, a)| a.rank).collect();
-        let ref_shapes: Vec<*const i64> = refs.iter().map(|(_, a)| a.shape.as_ptr()).collect();
-        let ref_dtypes: Vec<i64> = words.iter().map(|w| w.1).collect();
-        let n_refs = ref_ptrs.len() as i64; // (a handful of arrays: exact)
+        // extents and dtype; audit of lane rust-offered: a fit's keyword arrays (Options::keyword_array) too, which a
+        // fit answering a RESULT dropped here (ArrayBlock: the one block builder); none: an empty block, as before
+        let block = ArrayBlock::of(options)?;
         let mut result = 0i64;
         let rc = self.locked(&packed.nested, || {
             // SAFETY: as mojolearn_member_call (x NULL / 0 rows for a method without X: "takes x NULL"; y and weights
@@ -4712,12 +4902,12 @@ impl Estimator {
                     packed.texts(),
                     packed.tuples(),
                     packed.handles(),
-                    n_refs,
-                    or_null(&ref_key_ptrs),
-                    or_null(&ref_ptrs),
-                    or_null(&ref_ranks),
-                    or_null(&ref_shapes),
-                    or_null(&ref_dtypes),
+                    block.n(),
+                    or_null(&block.key_ptrs),
+                    or_null(&block.ptrs),
+                    or_null(&block.ranks),
+                    or_null(&block.shapes),
+                    or_null(&block.dtypes),
                     0,
                     ptr::null(),
                     ptr::null(),
@@ -4729,7 +4919,7 @@ impl Estimator {
                 )
             }
         });
-        drop((ref_keys, ref_key_ptrs, ref_ptrs, ref_ranks, ref_shapes, ref_dtypes));
+        drop(block); // (alive past the call: its pointers are read during it)
         let result = ResultHandle(result); // freed at the end, after the error text is read below
         if flags & sys::MOJOLEARN_CALL_NOTICES != 0 {
             // a fit's call (ABI 15): MOJOLEARN_NOTICED is success with warnings to read (collect_warnings)
@@ -5057,6 +5247,44 @@ impl Estimator {
 
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) fn attribute_list(&self, attribute: &CStr) -> Result<Vec<Matrix<f64>>> {
+        let items = self.attr_items(attribute)?;
+        let mut out = Vec::with_capacity(whole(items, "a list attribute's items")?);
+        for item in 0..items {
+            // driver-loop: over the list attribute's items (one sizing and one copy call each)
+            let (r, c) = self.attr_item_size(attribute, item)?;
+            let mut data = zeroed::<f64>(product(r, c)?, "a list attribute's item")?;
+            if !data.is_empty() {
+                let bytes = byte_word(data.len(), size_of::<f64>(), "an item's bytes")?;
+                self.attr_item_copy(attribute, item, data.as_mut_ptr().cast::<c_void>(), bytes, sys::MOJOLEARN_DTYPE_F64)?;
+            }
+            out.push(Matrix { data, rows: r, cols: c });
+        }
+        Ok(out)
+    }
+
+    /// A LIST OF BYTE STRINGS (lane rust-offered; the manifest's "ragged_lengths", lm1 G5: TrainedBpeVocabulary's
+    /// `tokens`): one `Vec<u8>` per item, each read as stored by mojolearn_estimator_attribute_item (the core splits the
+    /// block by its lengths block; nothing is split here), as the Mojo API's `attribute_item_bytes` reads it.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such an attribute
+    pub(crate) fn attribute_byte_items(&self, attribute: &CStr) -> Result<Vec<Vec<u8>>> {
+        let items = self.attr_items(attribute)?;
+        let mut out = Vec::with_capacity(whole(items, "a list attribute's items")?);
+        for item in 0..items {
+            // driver-loop: over the list attribute's items (one sizing and one copy call each)
+            let (r, c) = self.attr_item_size(attribute, item)?;
+            // (cols 0 is a vector of `rows` bytes, as attr_stored reads a field)
+            let mut data = zeroed::<u8>(product(r, c.max(1))?, "a byte string item")?;
+            if !data.is_empty() {
+                let bytes = word(data.len(), "an item's bytes")?;
+                self.attr_item_copy(attribute, item, data.as_mut_ptr().cast::<c_void>(), bytes, -1)?;
+            }
+            out.push(data);
+        }
+        Ok(out)
+    }
+
+    /// The item count of a LIST attribute (mojolearn_estimator_attribute_items); one that is not a list is refused.
+    fn attr_items(&self, attribute: &CStr) -> Result<i64> {
         let mut items = 0i64;
         let state = self.state;
         let rc = self.locked(&[], || {
@@ -5071,33 +5299,36 @@ impl Estimator {
                 format!("{}.{} is not a list attribute", self.name(), attribute.to_string_lossy()),
             ));
         }
-        let mut out = Vec::new();
-        for item in 0..items {
-            let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
-            let rc = self.locked(&[], || {
-                // SAFETY: dst NULL sizes item `item` (0 .. items-1: "Call with dst NULL to size", as
-                // mojolearn_estimator_attribute); rows, cols and dtype live locals.
-                unsafe {
-                    sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype)
-                }
-            });
-            check("estimator_attribute_item", rc)?;
-            let (r, c) = (whole(rows, "an item's rows")?, whole(cols, "an item's columns")?);
-            let mut data = zeroed::<f64>(product(r, c)?, "a list attribute's item")?;
-            if !data.is_empty() {
-                let bytes = byte_word(data.len(), size_of::<f64>(), "an item's bytes")?;
-                let dst = data.as_mut_ptr().cast::<c_void>();
-                let rc = self.locked(&[], || {
-                    // SAFETY: dst is `bytes` writable bytes of r x c float64 and dst_bytes says so.
-                    unsafe {
-                        sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, dst, bytes, sys::MOJOLEARN_DTYPE_F64, &mut rows, &mut cols, &mut dtype)
-                    }
-                });
-                check("estimator_attribute_item", rc)?;
+        Ok(items)
+    }
+
+    /// Item `item`'s (rows, cols) (mojolearn_estimator_attribute_item with dst NULL).
+    fn attr_item_size(&self, attribute: &CStr, item: i64) -> Result<(usize, usize)> {
+        let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+        let state = self.state;
+        let rc = self.locked(&[], || {
+            // SAFETY: dst NULL sizes item `item` (0 .. items-1: "Call with dst NULL to size", as
+            // mojolearn_estimator_attribute); rows, cols and dtype live locals.
+            unsafe {
+                sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype)
             }
-            out.push(Matrix { data, rows: r, cols: c });
-        }
-        Ok(out)
+        });
+        check("estimator_attribute_item", rc)?;
+        Ok((whole(rows, "an item's rows")?, whole(cols, "an item's columns")?))
+    }
+
+    /// Item `item` copied into `dst` (`bytes` writable bytes) in `dst_dtype` (-1: as stored).
+    fn attr_item_copy(&self, attribute: &CStr, item: i64, dst: *mut c_void, bytes: i64, dst_dtype: i64) -> Result<()> {
+        let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+        let state = self.state;
+        let rc = self.locked(&[], || {
+            // SAFETY: the caller's dst is `bytes` writable bytes of the item's size (attr_item_size) in dst_dtype, and
+            // dst_bytes says so; rows, cols and dtype live locals.
+            unsafe {
+                sys::mojolearn_estimator_attribute_item(self.name.as_ptr(), state, attribute.as_ptr(), item, dst, bytes, dst_dtype, &mut rows, &mut cols, &mut dtype)
+            }
+        });
+        check("estimator_attribute_item", rc)
     }
 
     /// ASSIGN A FITTED ATTRIBUTE (Python's `est.components_ = values`; mojolearn_estimator_set_attribute): `values`
@@ -5214,8 +5445,15 @@ impl Estimator {
         });
         let result = ResultHandle(result); // freed at the end; its states are this caller's (freeing it does not)
         check("estimator_result", rc)?;
-        let handles = read_result(result.0, attribute)?;
-        let families = read_result(result.0, c"family")?;
+        self.states_of(result.0, attribute)
+    }
+
+    /// The NEW states of a RESULT (its handle field `field` beside its "family" field), each owned by an [`Estimator`]
+    /// of ITS class (lane rust-offered: [`Estimator::attribute_estimators`]'s body, shared with
+    /// [`Estimator::attribute_result`]).
+    fn states_of(&self, result: i64, field: &CStr) -> Result<Vec<Estimator>> {
+        let handles = read_result(result, field)?;
+        let families = read_result(result, c"family")?;
         let (ArrayData::I64(handles), ArrayData::I64(families)) = (handles.data, families.data) else {
             return Err(Error::adapter("RuntimeError", "mojolearn core answered a handle-valued attribute not as int64"));
         };
@@ -5250,6 +5488,97 @@ impl Estimator {
             est.name = Cow::Owned(est.state_class()?);
         }
         Ok(out)
+    }
+
+    /// A RESULT ATTRIBUTE read in the form the core gives it (lane rust-offered; ABI 11 "audit-p3-e0b SHARED NEED B",
+    /// ABI 14 "@form": a search's `cv_results_`, `best_params_`, `best_score_`, `best_estimator_`; a meta-estimator's
+    /// `estimators_`, `named_estimators_`, `final_estimator_`; MultiOutputClassifier's `classes_`): ONE
+    /// mojolearn_estimator_result, its form asked once (mojolearn_result_form), then a value by the one nested reader
+    /// (a number, texts, an array; the fields as a [`FunctionOutput::Map`]; a list / tuple the core nested; a sparse
+    /// matrix), or the NEW states it hands out, each an [`Estimator`] of its class that this caller owns (one, a list,
+    /// or by name). Nothing is computed here: the form is the core's. Any attribute the core reads through
+    /// mojolearn_estimator_result is served (a handle-valued one too, as [`AttributeResult::States`] or
+    /// [`AttributeResult::State`]).
+    pub fn attribute_result(&self, attribute: &str) -> Result<AttributeResult> {
+        let key = c_string(attribute, "an attribute name")?;
+        self.attr_result(&key)
+    }
+
+    #[allow(dead_code)] // a target of the GENERATED wrappers
+    pub(crate) fn attr_result(&self, attribute: &CStr) -> Result<AttributeResult> {
+        let state = self.state;
+        let mut result = 0i64;
+        let rc = self.locked(&[], || {
+            // SAFETY: a live handle; a NUL-terminated name; result a live local ("name, result may NOT be NULL").
+            unsafe { sys::mojolearn_estimator_result(state, attribute.as_ptr(), &mut result) }
+        });
+        let result = ResultHandle(result); // freed at the end; its states are this caller's (freeing it does not)
+        check("estimator_result", rc)?;
+        let mut form = [sys::MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0];
+        // SAFETY: a live result handle; form is 4 writable words ("form[4]"); a result read takes no lock.
+        let rc = unsafe { sys::mojolearn_result_form(result.0, form.as_mut_ptr()) };
+        check("result_form", rc)?;
+        // (audit of lane rust-offered: every form the core writes is named here and any other is refused in words,
+        // never read as a value; the core marks EVERY RESULT attribute: core/member_result.mojo `member_result_form`
+        // on each mojolearn_estimator_result path, "@form" CSR on a container's, and mojolearn_result_form answers
+        // VALUE / FIELDS for a RESULT without the word)
+        match form[0] {
+            sys::MOJOLEARN_RESULT_FORM_VALUE | sys::MOJOLEARN_RESULT_FORM_FIELDS | sys::MOJOLEARN_RESULT_FORM_CSR => {
+                return read_nested(result.0).map(AttributeResult::Value);
+            }
+            sys::MOJOLEARN_RESULT_FORM_STATE | sys::MOJOLEARN_RESULT_FORM_STATES | sys::MOJOLEARN_RESULT_FORM_NAMED_STATES => {}
+            other => {
+                return Err(Error::adapter(
+                    "RuntimeError",
+                    format!(
+                        "mojolearn core answered {}.{} in a RESULT form this crate does not read ({other})",
+                        self.name(),
+                        attribute.to_string_lossy()
+                    ),
+                ));
+            }
+        }
+        // the handle field the core names in "@handles" (ABI 14), else the attribute's own name (ABI 10's rule)
+        let field = match form_word(result.0, c"@handles")? {
+            Some(name) => c_string(&name, "a handle field's name")?,
+            None => attribute.to_owned(),
+        };
+        if form[0] == sys::MOJOLEARN_RESULT_FORM_STATE {
+            // (audit of lane rust-offered: "absent handle: None", core/member_result.mojo RESULT_FORM_STATE: a search's
+            // scorer_ for scoring=None answers handle 0, family -1, which no state adopts: Python's None, as a value)
+            if let ArrayData::I64(h) = &read_result(result.0, &field)?.data {
+                if h.first() == Some(&0) {
+                    return Ok(AttributeResult::Value(FunctionOutput::None));
+                }
+            }
+        }
+        let mut models = self.states_of(result.0, &field)?;
+        if form[0] == sys::MOJOLEARN_RESULT_FORM_STATES {
+            return Ok(AttributeResult::States(models));
+        }
+        if form[0] == sys::MOJOLEARN_RESULT_FORM_STATE {
+            if models.len() != 1 {
+                return Err(Error::adapter("RuntimeError", format!("mojolearn core answered {} states for one", models.len())));
+            }
+            return Ok(AttributeResult::State(models.remove(0)));
+        }
+        // NAMED_STATES: the field naming each state, as "@names" names it (every state already owned: a refusal frees
+        // them all)
+        let names = match form_word(result.0, c"@names")? {
+            Some(name) => match read_field(result.0, &c_string(&name, "a names field's name")?)? {
+                Some(FunctionOutput::Texts(t)) => t,
+                Some(FunctionOutput::Text(t)) => vec![t],
+                _ => Vec::new(),
+            },
+            None => Vec::new(),
+        };
+        if names.len() != models.len() {
+            return Err(Error::adapter(
+                "RuntimeError",
+                format!("mojolearn core answered {} states and {} names", models.len(), names.len()),
+            ));
+        }
+        Ok(AttributeResult::NamedStates(names.into_iter().zip(models).collect()))
     }
 
     /// THE CLASS OF THIS STATE (ABI 11, mojolearn_estimator_class): the Python class name the core keeps for a state
@@ -5567,7 +5896,7 @@ impl Estimator {
     /// language's saved-state form), with the label form this estimator answers in. [`Estimator::restore_state`]
     /// brings it back; [`SavedState::to_bytes`] carries it to another process. (Deleted: the export walk, the labels
     /// read and this crate's own "MOJOLEARN-RS-STATE-1" format.)
-    pub fn save_state(&self) -> Result<SavedState> {
+    pub fn to_saved_state(&self) -> Result<SavedState> {
         let (family, state) = (self.family, self.state);
         let blob = answer_bytes(
             "state_save",
@@ -5598,7 +5927,7 @@ impl Estimator {
     }
 }
 
-/// An estimator's state as plain data ([`Estimator::save_state`]): its class name and the core's ONE state blob (ABI
+/// An estimator's state as plain data ([`Estimator::to_saved_state`]): its class name and the core's ONE state blob (ABI
 /// 14, core-state row 15; the labels are the core's, kept in the blob). [`Estimator::restore_state`] brings it back;
 /// [`SavedState::to_bytes`] / [`SavedState::from_bytes`] carry it to another process (the blob is the core's format:
 /// the core refuses another class or another library build in its words).
@@ -5692,8 +6021,8 @@ impl Drop for Estimator {
             let (family, state) = (self.family, self.state);
             self.state = 0;
             // SAFETY: a live handle of `family` owned by this value alone, freed exactly once (cleared above). The
-            // status is not reported from a destructor: close() reports it. No process lock ("CONSTRUCTION and FREE ...
-            // may run on any thread at once"); its use lock, as close() takes it.
+            // status is not reported from a destructor: release() reports it. No process lock ("CONSTRUCTION and FREE
+            // ... may run on any thread at once"); its use lock, as release() takes it.
             let _states = lock_states(self.shared.get(), &[]);
             let _ = unsafe { sys::mojolearn_member_free(family, state) };
         }
@@ -6749,6 +7078,23 @@ fn present_of(result: i64) -> Result<Vec<u8>> {
         check("result_get", rc)?;
     }
     Ok(bytes)
+}
+
+/// A TEXT form word of a RESULT ("@handles", "@names": the core's names of its handle field and of the field naming
+/// each state; lane rust-offered), or None when the RESULT holds no such field (asked by its size first, as
+/// [`present_of`] asks "@present").
+fn form_word(result: i64, name: &CStr) -> Result<Option<String>> {
+    let (mut rows, mut cols, mut dtype) = (0i64, 0i64, 0i64);
+    // SAFETY: dst NULL sizes the field; a RESULT without the field refuses (nothing written).
+    let rc = unsafe { sys::mojolearn_result_get(result, name.as_ptr(), ptr::null_mut(), 0, -1, &mut rows, &mut cols, &mut dtype) };
+    if rc != 0 {
+        return Ok(None);
+    }
+    Ok(match read_field(result, name)? {
+        Some(FunctionOutput::Text(t)) => Some(t),
+        Some(FunctionOutput::Texts(t)) => t.into_iter().next(),
+        _ => None,
+    })
 }
 
 fn read_field(result: i64, name: &CStr) -> Result<Option<FunctionOutput>> {

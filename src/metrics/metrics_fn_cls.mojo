@@ -40,6 +40,7 @@ from metrics.metrics_fn_labels import (
     fn_refuse_rank2, fn_i32_labels, FN_INT32_MAX, FN_FLOAT_LABELS,
 )
 from metrics.metrics_fn_labels import fn_lab_number  # lane fix-round2: accuracy_score's float labels
+from metrics.metrics_fn_labels import fn_refuse_target_types  # lane owed-core: scikit-learn's continuous words
 from metrics.metrics_fn_request import (
     FnWords, FnFloats, fn_route, fn_companion, fn_scalar, fn_zero_division, fn_zd_warns,
     FA_TRUE, FA_PRED, FA_WEIGHTS, FA_OUT0, FA_LABELS, FA_CLUSTER, FA_POS_TEXT, FA_NAMES, FA_R2, FA_WARN_FOR, FI_CAP1,
@@ -887,9 +888,15 @@ def _accuracy_float(a: FnWords, q: FnWords) raises -> Int:
         fn_refuse_multilabel(fn_label_cols(q[FI_TRUE_COLS], q[FI_TRUE_DTYPE]), "y_true", "accuracy_score")
         fn_refuse_multilabel(fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "y_pred", "accuracy_score")
         fn_refuse_rank2(q[FI_TRUE_RANK], q[FI_TRUE_DTYPE], "y_true")
-        var true = fn_lab_number(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+        var t_continuous = False
+        var p_continuous = False
+        var true = fn_lab_number(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true", t_continuous)
         fn_refuse_rank2(q[FI_PRED_RANK], q[FI_PRED_DTYPE], "y_pred")
-        var pred = fn_lab_number(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS], "y_pred")
+        var pred = fn_lab_number(a[FA_PRED], q[FI_PRED_DTYPE], q[FI_PRED_ROWS], "y_pred", p_continuous)
+        # lane owed-core: a non-integral float side in scikit-learn's `_check_targets` words, after the lengths
+        # (`fn_pair_of` refuses different lengths in its words first)
+        if true.n == pred.n:
+            fn_refuse_target_types(true, t_continuous, pred, p_continuous)
         var pair = fn_pair_of(true^, pred^, a[FA_WEIGHTS], "accuracy_score")
         _accuracy_count(a, q, pair, False, res)
         return res.mint()
@@ -900,17 +907,20 @@ def _accuracy_float(a: FnWords, q: FnWords) raises -> Int:
         raise Error("ValueError: mojolearn metrics: y_true must be 1-D, got shape (" + String(n) + ", " + String(tc) + ")")
     if n == 0:
         raise Error("ValueError: mojolearn metrics: y_true is empty")
-    var true = fn_lab_number(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true")
+    var t_continuous = False
+    var p_continuous = False
+    var true = fn_lab_number(a[FA_TRUE], q[FI_TRUE_DTYPE], n, "y_true", t_continuous)
     var m = q[FI_PRED_ROWS]
     var pc = fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE])
     if pc > 1:
         raise Error("ValueError: mojolearn metrics: y_pred must be 1-D, got shape (" + String(m) + ", " + String(pc) + ")")
     if m == 0:
         raise Error("ValueError: mojolearn metrics: y_pred is empty")
-    var pred = fn_lab_number(a[FA_PRED], q[FI_PRED_DTYPE], m, "y_pred")
+    var pred = fn_lab_number(a[FA_PRED], q[FI_PRED_DTYPE], m, "y_pred", p_continuous)
     if m != n:
         raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has " + String(m)
                     + "; they must be the same length")
+    fn_refuse_target_types(true, t_continuous, pred, p_continuous)  # lane owed-core: scikit-learn's words
     var pair = fn_pair_of(true^, pred^, a[FA_WEIGHTS], "accuracy_score")
     var t = List[Int32]()
     var p = List[Int32]()

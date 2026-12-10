@@ -2358,7 +2358,12 @@ def _best_estimator(entry: MemberStatePtr, e: SchemaEstimator, fitted: _Fitted) 
     var grid = _GridIndex(ne, record)
     var labels = List[MemberLabels]()
     if len(record.labels) > 0:
-        labels.append(record.labels[0].copy())
+        # lane owed-core: every output's classes of a search fitted on a 2-D y (one table per output; the member
+        # clone keeps them all, ensemble/meta_admit_result.mojo `meta_fitted_clone`), so best_estimator_.classes_
+        # answers one list per output, as the search's own fit did. It handed output 0's table only. Owed-core
+        # audit: a META base too (core/member_meta_archive.mojo `meta_fitted_meta_clone`, `meta_foreign_fitted_handle`
+        # keep every table); a one-output fit's one table is the same list as before
+        labels = record.labels.copy()
     var handle = 0
     if ne.family == MEMBER_FAMILY_ENSEMBLE:
         # lane parity-large-c (G17): a META base's refitted best is a whole META state: made by name with the best

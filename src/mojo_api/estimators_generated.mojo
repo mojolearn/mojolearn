@@ -608,7 +608,6 @@ One public call is one member operation (serial by nature; the member's RUN is p
    DARTClassifier: save / load: the model file does not serve this class
    LinearDiscriminantAnalysis: save / load: the model file does not serve this class
    QuadraticDiscriminantAnalysis: save / load: the model file does not serve this class
-   IterativeImputer: save / load: the model file does not serve this class
    ImportedTreeModel: save / load: the model file does not serve this class
    RealSHT: save / load: the model file does not serve this class
    InverseRealSHT: save / load: the model file does not serve this class
@@ -927,7 +926,7 @@ from mojo_api.member import (
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 50314080706619741
+comptime MOJO_API_SCHEMA_HASH = 1012841149609573240
 
 #: The Mojolearn version these structs were generated with (the manifest's package_version).
 comptime MOJO_API_PACKAGE_VERSION = "0.9.1"
@@ -8071,6 +8070,11 @@ struct IterativeImputer(Movable):
         """Numeric mode the estimator was fitted in (UTF-8 text)."""
         return self.member.attribute_text(String("numeric_mode_"))
 
+    @staticmethod
+    def load(bytes: List[UInt8]) raises -> Self:
+        """A fitted IterativeImputer from a model file's bytes (format mojolearn-meta-1) (`save`, or the Python package's save); a file of another class is refused in the core's words."""
+        return Self(wrapped=Member.load_as(bytes, String("IterativeImputer")))
+
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted IterativeImputer of the same parameters."""
         return Self(wrapped=self.member.clone())
@@ -8090,6 +8094,10 @@ struct IterativeImputer(Movable):
     def vendor_used(self) raises -> String:
         """Python's vendor_used(): "cpu", "metal", "cuda" or "hip"."""
         return member_used_vendor_name(self.member.used()[1])
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes (the Python package's format); `load` reads them back."""
+        return self.member.save()
 
     @staticmethod
     def devices() -> List[String]:

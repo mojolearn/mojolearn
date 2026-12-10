@@ -214,7 +214,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 50314080706619741LL;
+inline constexpr std::int64_t schema_hash = 1012841149609573240LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -2596,9 +2596,7 @@ public:
         detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, {{"estimator", &Params::estimator}, {"missing_values", &Params::missing_values}, {"sample_posterior", &Params::sample_posterior}, {"max_iter", &Params::max_iter}, {"tol", &Params::tol}, {"n_nearest_features", &Params::n_nearest_features}, {"initial_strategy", &Params::initial_strategy}, {"fill_value", &Params::fill_value}, {"imputation_order", &Params::imputation_order}, {"skip_complete", &Params::skip_complete}, {"min_value", &Params::min_value}, {"max_value", &Params::max_value}, {"verbose", &Params::verbose}, {"random_state", &Params::random_state}, {"add_indicator", &Params::add_indicator}, {"keep_empty_features", &Params::keep_empty_features}, {"device", &Params::device}}); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call); every ARRAY value is LENT (the core decides view or copy): the model holds its buffer, shared.
     };
     explicit IterativeImputer(const Params &params = Params()) : Model("IterativeImputer", params.pack()) {}
-    static constexpr const char *python_class = "IterativeImputer"; static constexpr bool has_model_file = false; static constexpr const char *file_format = nullptr;
-    std::vector<unsigned char> save_bytes() = delete;  ///< No model file for this class: save_blob() gives the block form only.
-    void save_model(const std::string &path) = delete;
+    static constexpr const char *python_class = "IterativeImputer"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit IterativeImputer(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     IterativeImputer &fit(const Input &X, const Input &y = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_Y_OPTIONAL, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, Input(), keywords); return *this; }  ///< fit(X, y): fits the model in place and returns it.
     template <class T = float> Matrix<T> transform(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_TRANSFORM, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< transform(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.

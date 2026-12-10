@@ -526,11 +526,17 @@
        {"method": "predict", "on": "$l2", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, 1.5, 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "expect": [{"same_as": "$p0"}]},
        {"method": "transform", "on": "$l2", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, 1.5, 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "expect": [{"same_as": "$x0"}]}
      ]},
-    {"name": "metasave_select_iterativeimputer_save", "fixture": "capi/tests/smoke_metasave.h:478-494 (5962180d95) ms_select: IterativeImputer() fitted on the two groups of 4 with X[1, 1] (element 4) missing: its save is refused in words naming IterativeImputer (not served yet: core/member_meta_archive.mojo module note); the C checked the save only when the fit was served (or_served on the fit)",
+    {"name": "metasave_select_iterativeimputer_save", "fixture": "capi/tests/smoke_metasave.h:478-494 (5962180d95) ms_select: IterativeImputer() fitted on the two groups of 4 with X[1, 1] (element 4) missing. Lane iterimp-save (2026-12-10; the save was refused 'not saved to bytes yet' before): its save is format 'mojolearn-meta-1', the loaded state and the state loaded from its save again transform the training rows to the saved state's words",
      "estimator": "IterativeImputer",
      "calls": [
-       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, "nan", 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "refusal": {"any": true, "or_served": true}},
-       {"save": true, "refusal": {"contains": "IterativeImputer"}}
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, "nan", 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}]},
+       {"method": "transform", "as": "$x0", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, "nan", 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}]},
+       {"save": true, "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}, {"of": "length", "range": [33, "inf"]}]},
+       {"load": "$blob", "estimator": "IterativeImputer", "as": "$l"},
+       {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, "nan", 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "expect": [{"same_as": "$x0"}]},
+       {"save": true, "on": "$l", "as": "$blob2", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+       {"load": "$blob2", "estimator": "IterativeImputer", "as": "$l2"},
+       {"method": "transform", "on": "$l2", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, "nan", 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "expect": [{"same_as": "$x0"}]}
      ]},
     {"name": "metasave_three_deep", "fixture": "capi/tests/smoke_metasave.h:497-528 (5962180d95) ms_three_deep / ms_round(resave 0): StackingClassifier(estimators [('v', VotingClassifier([('o', OneVsRestClassifier(LogisticRegression)), ('nb', GaussianNB)]))], final_estimator LogisticRegression, cv 2), every nested handle kept until the save, fitted on the two groups of 4 (codes): the loaded state answers the same predict and predict_proba words, digests equal or refused alike, format 'mojolearn-meta-1' (no save again: the loaded nested meta-estimators' own nested handles are not kept) (version 2 construct ref, refs)",
      "calls": [
