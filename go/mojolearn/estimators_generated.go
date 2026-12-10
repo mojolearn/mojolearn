@@ -2162,8 +2162,11 @@ var SplitConformalRegressorParams = ParamTable{{"estimator", ParamEstimator, "No
 var splitConformalRegressorFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, keywords: SplitConformalRegressorFitKeywords}
 
 // Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of SplitConformalRegressorFitKeywords; it returns the object.
-func (e *SplitConformalRegressor) Fit(xTrain map[string]Array, yTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalRegressor, error) {
-	arrs_, keys_ := namedArrays(fitParamsArrays)
+func (e *SplitConformalRegressor) Fit(xTrain Array, yTrain Array, fitParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalRegressor, error) {
+	arrs_, keys_ := []Array(nil), []string(nil)
+	arrs_, keys_ = append(arrs_, xTrain), append(keys_, "X_train")
+	arrs_, keys_ = append(arrs_, yTrain), append(keys_, "y_train")
+	arrs_, keys_ = appendArrayEntries(arrs_, keys_, fitParamsArrays)
 	if _, err := e.base().callAdmit(splitConformalRegressorFitMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -2175,8 +2178,11 @@ var SplitConformalRegressorFitKeywords = ParamTable{{"fit_params", ParamValue, "
 var splitConformalRegressorConformalizeMethod = &methodInfo{name: "conformalize", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, keywords: SplitConformalRegressorConformalizeKeywords}
 
 // Conformalize runs the Python method conformalize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of SplitConformalRegressorConformalizeKeywords; it returns the object.
-func (e *SplitConformalRegressor) Conformalize(xConformalize map[string]Array, yConformalize map[string]Array, predictParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalRegressor, error) {
-	arrs_, keys_ := namedArrays(predictParamsArrays)
+func (e *SplitConformalRegressor) Conformalize(xConformalize Array, yConformalize Array, predictParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalRegressor, error) {
+	arrs_, keys_ := []Array(nil), []string(nil)
+	arrs_, keys_ = append(arrs_, xConformalize), append(keys_, "X_conformalize")
+	arrs_, keys_ = append(arrs_, yConformalize), append(keys_, "y_conformalize")
+	arrs_, keys_ = appendArrayEntries(arrs_, keys_, predictParamsArrays)
 	if _, err := e.base().callAdmit(splitConformalRegressorConformalizeMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -2239,8 +2245,11 @@ var SplitConformalClassifierParams = ParamTable{{"estimator", ParamEstimator, "N
 var splitConformalClassifierFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, keywords: SplitConformalClassifierFitKeywords}
 
 // Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of SplitConformalClassifierFitKeywords; it returns the object.
-func (e *SplitConformalClassifier) Fit(xTrain map[string]Array, yTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalClassifier, error) {
-	arrs_, keys_ := namedArrays(fitParamsArrays)
+func (e *SplitConformalClassifier) Fit(xTrain Array, yTrain Array, fitParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalClassifier, error) {
+	arrs_, keys_ := []Array(nil), []string(nil)
+	arrs_, keys_ = append(arrs_, xTrain), append(keys_, "X_train")
+	arrs_, keys_ = append(arrs_, yTrain), append(keys_, "y_train")
+	arrs_, keys_ = appendArrayEntries(arrs_, keys_, fitParamsArrays)
 	if _, err := e.base().callAdmit(splitConformalClassifierFitMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -2252,8 +2261,11 @@ var SplitConformalClassifierFitKeywords = ParamTable{{"fit_params", ParamValue, 
 var splitConformalClassifierConformalizeMethod = &methodInfo{name: "conformalize", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, keywords: SplitConformalClassifierConformalizeKeywords}
 
 // Conformalize runs the Python method conformalize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of SplitConformalClassifierConformalizeKeywords; it returns the object.
-func (e *SplitConformalClassifier) Conformalize(xConformalize map[string]Array, yConformalize map[string]Array, predictParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalClassifier, error) {
-	arrs_, keys_ := namedArrays(predictParamsArrays)
+func (e *SplitConformalClassifier) Conformalize(xConformalize Array, yConformalize Array, predictParamsArrays map[string]Array, opts ...CallOption) (*SplitConformalClassifier, error) {
+	arrs_, keys_ := []Array(nil), []string(nil)
+	arrs_, keys_ = append(arrs_, xConformalize), append(keys_, "X_conformalize")
+	arrs_, keys_ = append(arrs_, yConformalize), append(keys_, "y_conformalize")
+	arrs_, keys_ = appendArrayEntries(arrs_, keys_, predictParamsArrays)
 	if _, err := e.base().callAdmit(splitConformalClassifierConformalizeMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -2331,8 +2343,11 @@ var CrossConformalRegressorParams = ParamTable{{"estimator", ParamEstimator, "No
 var crossConformalRegressorFitConformalizeMethod = &methodInfo{name: "fit_conformalize", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, keywords: CrossConformalRegressorFitConformalizeKeywords}
 
 // FitConformalize runs the Python method fit_conformalize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of CrossConformalRegressorFitConformalizeKeywords; it returns the object.
-func (e *CrossConformalRegressor) FitConformalize(x map[string]Array, y map[string]Array, paramsArrays map[string]Array, opts ...CallOption) (*CrossConformalRegressor, error) {
-	arrs_, keys_ := namedArrays(paramsArrays)
+func (e *CrossConformalRegressor) FitConformalize(x Array, y Array, paramsArrays map[string]Array, opts ...CallOption) (*CrossConformalRegressor, error) {
+	arrs_, keys_ := []Array(nil), []string(nil)
+	arrs_, keys_ = append(arrs_, x), append(keys_, "X")
+	arrs_, keys_ = append(arrs_, y), append(keys_, "y")
+	arrs_, keys_ = appendArrayEntries(arrs_, keys_, paramsArrays)
 	if _, err := e.base().callAdmit(crossConformalRegressorFitConformalizeMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -2402,8 +2417,11 @@ var ConformalizedQuantileRegressorParams = ParamTable{{"estimator", ParamValue, 
 var conformalizedQuantileRegressorFitMethod = &methodInfo{name: "fit", op: opPredict, fitOutput: 0, query: 1, takesY: false, noX: true, result: false, keywords: ConformalizedQuantileRegressorFitKeywords}
 
 // Fit runs the Python method fit (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of ConformalizedQuantileRegressorFitKeywords; it returns the object.
-func (e *ConformalizedQuantileRegressor) Fit(xTrain map[string]Array, yTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) (*ConformalizedQuantileRegressor, error) {
-	arrs_, keys_ := namedArrays(fitParamsArrays)
+func (e *ConformalizedQuantileRegressor) Fit(xTrain Array, yTrain Array, fitParamsArrays map[string]Array, opts ...CallOption) (*ConformalizedQuantileRegressor, error) {
+	arrs_, keys_ := []Array(nil), []string(nil)
+	arrs_, keys_ = append(arrs_, xTrain), append(keys_, "X_train")
+	arrs_, keys_ = append(arrs_, yTrain), append(keys_, "y_train")
+	arrs_, keys_ = appendArrayEntries(arrs_, keys_, fitParamsArrays)
 	if _, err := e.base().callAdmit(conformalizedQuantileRegressorFitMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -2415,8 +2433,11 @@ var ConformalizedQuantileRegressorFitKeywords = ParamTable{{"fit_params", ParamV
 var conformalizedQuantileRegressorConformalizeMethod = &methodInfo{name: "conformalize", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, keywords: ConformalizedQuantileRegressorConformalizeKeywords}
 
 // Conformalize runs the Python method conformalize (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Arg(name, v) by the rows of ConformalizedQuantileRegressorConformalizeKeywords; it returns the object.
-func (e *ConformalizedQuantileRegressor) Conformalize(xConformalize map[string]Array, yConformalize map[string]Array, predictParamsArrays map[string]Array, opts ...CallOption) (*ConformalizedQuantileRegressor, error) {
-	arrs_, keys_ := namedArrays(predictParamsArrays)
+func (e *ConformalizedQuantileRegressor) Conformalize(xConformalize Array, yConformalize Array, predictParamsArrays map[string]Array, opts ...CallOption) (*ConformalizedQuantileRegressor, error) {
+	arrs_, keys_ := []Array(nil), []string(nil)
+	arrs_, keys_ = append(arrs_, xConformalize), append(keys_, "X_conformalize")
+	arrs_, keys_ = append(arrs_, yConformalize), append(keys_, "y_conformalize")
+	arrs_, keys_ = appendArrayEntries(arrs_, keys_, predictParamsArrays)
 	if _, err := e.base().callAdmit(conformalizedQuantileRegressorConformalizeMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
@@ -17319,8 +17340,11 @@ func (e *MoEBlock) LoadStateDict(opts ...CallOption) (*MoEBlock, error) {
 var moEBlockSetWeightsMethod = &methodInfo{name: "set_weights", op: opPredict, fitOutput: 0, query: 3, takesY: false, noX: true, result: false}
 
 // SetWeights runs the Python method set_weights (a typed core admission: the values in Python's order, checked by the core); it returns the object.
-func (e *MoEBlock) SetWeights(router map[string]Array, gateUpProj map[string]Array, downProj map[string]Array, opts ...CallOption) (*MoEBlock, error) {
-	arrs_, keys_ := namedArrays(downProj)
+func (e *MoEBlock) SetWeights(router Array, gateUpProj Array, downProj Array, opts ...CallOption) (*MoEBlock, error) {
+	arrs_, keys_ := []Array(nil), []string(nil)
+	arrs_, keys_ = appendNamedArray(arrs_, keys_, "router", router)
+	arrs_, keys_ = appendNamedArray(arrs_, keys_, "gate_up_proj", gateUpProj)
+	arrs_, keys_ = appendNamedArray(arrs_, keys_, "down_proj", downProj)
 	if _, err := e.base().callAdmit(moEBlockSetWeightsMethod, arrs_, keys_, []admitOut{{kind: "self"}}, opts); err != nil {
 		return nil, err
 	}
