@@ -20,3 +20,10 @@ echo "SPLIT rc=$? secs=$(( $(date +%s) - S ))" > "$O/split.done"
 S=$(date +%s); flock "$LOCK" pixi run bash tools/ops/capi_build.sh --no-generate --out-dir build/capi-single > "$O/single.log" 2>&1
 echo "SINGLE rc=$? secs=$(( $(date +%s) - S ))" > "$O/single.done"
 cat "$O/split.done" "$O/single.done"
+# THE ADAPTERS' OWN TESTS over the single library (lane cicd-eval; tools/ops/adapter_tests_job.sh: every adapter at once,
+# reporting unless AT_BLOCKING=1); COMPILE_ROUND_ADAPTERS=0 skips them
+if [ "${COMPILE_ROUND_ADAPTERS:-1}" = 1 ] && grep -q '^SINGLE rc=0 ' "$O/single.done"; then
+    MOJOLEARN_RESULTS_DIR="$O/adapters" AT_LIB_DIR="$PWD/build/capi-single" bash tools/ops/adapter_tests_job.sh \
+        > "$O/adapters.log" 2>&1
+    echo "ADAPTERS rc=$? $(sed -n 3p "$O/adapters/SUMMARY.md" 2> /dev/null)"
+fi
