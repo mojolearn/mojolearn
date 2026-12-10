@@ -111,20 +111,41 @@ def _cases_module():
 def read_documents(commit=None):
     """(member conformance document, function conformance document) of the case file at `commit` (git show), or of
     the working tree's committed copy when `commit` is None: conformance_cases.documents, the records the JSON files
-    held (lane cases-one, 2026-12-10). A commit without a readable case file gives two empty documents (every lane
-    then counts as changed under --since)."""
+    held (lane cases-one, 2026-12-10). A commit without a readable case file is read from the two JSON documents it
+    still held (OLD_JSON; audit cases-one: --since an older commit keeps its exact lane comparison); a commit with
+    neither gives two empty documents (every lane then counts as changed under --since)."""
     cc = _cases_module()
     if commit is None:
         return cc.documents(cc.read_cases_file(REPO / "src" / CASES))
-    out = subprocess.run(["git", "-C", str(REPO), "show", "%s:src/%s" % (commit, CASES)], capture_output=True)
-    if out.returncode != 0:  # a commit before the move under src/ (2026-12-09) holds it at the repository root
-        out = subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (commit, CASES)], capture_output=True)
-    if out.returncode != 0:
-        return {}, {}
-    try:
-        return cc.documents(cc.read_cases(out.stdout.decode("utf-8")))
-    except (ValueError, UnicodeDecodeError):
-        return {}, {}
+    out = _show(commit, CASES)
+    if out is not None:
+        try:
+            return cc.documents(cc.read_cases(out.decode("utf-8")))
+        except (ValueError, UnicodeDecodeError):
+            pass
+    docs = []
+    for rel in OLD_JSON:
+        out = _show(commit, rel)
+        try:
+            docs.append(json.loads(out) if out is not None else {})
+        except ValueError:
+            docs.append({})
+    return docs[0], docs[1]
+
+
+#: the two JSON documents the case file replaced (removed by lane cases-one, 2026-12-10), read only from a commit that
+#: predates the case file (`read_documents`)
+OLD_JSON = ("capi/tests/conformance.json", "capi/tests/function_conformance.json")
+
+
+def _show(commit, rel):
+    """The bytes of `rel` at `commit` (git show), under src/ or, for a commit before the move under src/ (2026-12-09),
+    at the repository root; None when neither exists."""
+    for path in ("src/%s" % rel, rel):
+        out = subprocess.run(["git", "-C", str(REPO), "show", "%s:%s" % (commit, path)], capture_output=True)
+        if out.returncode == 0:
+            return out.stdout
+    return None
 
 
 def _allow(entry, nested):
