@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 968229814308663088
+comptime SCHEMA_HASH = 202484515979275582
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -10827,20 +10827,20 @@ comptime SCHEMA_TEXT_MODELPLAN_LAYER_WEIGHTS_I_KIND4: StaticString = "TypeError:
 comptime SCHEMA_TEXT_MODELPLAN_LAYER_WEIGHTS_I_KIND5: StaticString = "TypeError: model metadata requires an exact integer"
 comptime SCHEMA_TEXT_MODELPLAN_LAYER_WEIGHTS_I_KIND6: StaticString = "TypeError: model metadata requires an exact integer"
 comptime SCHEMA_TEXT_MODELPLAN_LAYER_WEIGHTS_I_KIND7: StaticString = "TypeError: model metadata requires an exact integer"
-comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND0: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND1: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND2: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND4: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND5: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND6: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND7: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND0: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND1: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND2: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND4: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND5: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND6: StaticString = "TypeError: model metadata requires an exact string"
-comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND7: StaticString = "TypeError: model metadata requires an exact string"
+comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND0: StaticString = "TypeError: model metadata requires an exact string (name)"
+comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND1: StaticString = "TypeError: model metadata requires an exact string (name)"
+comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND2: StaticString = "TypeError: model metadata requires an exact string (name)"
+comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND4: StaticString = "TypeError: model metadata requires an exact string (name)"
+comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND5: StaticString = "TypeError: model metadata requires an exact string (name)"
+comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND6: StaticString = "TypeError: model metadata requires an exact string (name)"
+comptime SCHEMA_TEXT_TENSORINFO_NAME_KIND7: StaticString = "TypeError: model metadata requires an exact string (name)"
+comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND0: StaticString = "TypeError: model metadata requires an exact string (dtype)"
+comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND1: StaticString = "TypeError: model metadata requires an exact string (dtype)"
+comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND2: StaticString = "TypeError: model metadata requires an exact string (dtype)"
+comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND4: StaticString = "TypeError: model metadata requires an exact string (dtype)"
+comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND5: StaticString = "TypeError: model metadata requires an exact string (dtype)"
+comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND6: StaticString = "TypeError: model metadata requires an exact string (dtype)"
+comptime SCHEMA_TEXT_TENSORINFO_DTYPE_KIND7: StaticString = "TypeError: model metadata requires an exact string (dtype)"
 comptime SCHEMA_TEXT_TENSORINFO_SHAPE_KIND0: StaticString = "TypeError: model metadata requires exact list or tuple storage"
 comptime SCHEMA_TEXT_TENSORINFO_SHAPE_KIND1: StaticString = "TypeError: model metadata requires exact list or tuple storage"
 comptime SCHEMA_TEXT_TENSORINFO_SHAPE_KIND2: StaticString = "TypeError: model metadata requires exact list or tuple storage"
@@ -50712,6 +50712,8 @@ def _estimator_78() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_CALL
     m0_p0.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p0^)
+    m0.x_vector = 6
+    m0.field_block = 66
     m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
@@ -50913,6 +50915,8 @@ def _estimator_79() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_CALL
     m0_p0.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p0^)
+    m0.x_vector = 8
+    m0.field_block = 66
     m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
@@ -51114,6 +51118,8 @@ def _estimator_80() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_CALL
     m0_p0.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p0^)
+    m0.x_vector = 7
+    m0.field_block = 66
     m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)
@@ -51315,6 +51321,8 @@ def _estimator_81() -> SchemaEstimator:
     m0_p0.stage = SCHEMA_STAGE_CALL
     m0_p0.value_stage = SCHEMA_STAGE_CALL
     m0.params.append(m0_p0^)
+    m0.x_vector = 9
+    m0.field_block = 66
     m0.shape_form = 2
     m0.sparse_rule = 0
     e.methods.append(m0^)

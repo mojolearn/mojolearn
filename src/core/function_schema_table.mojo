@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 968229814308663088
+comptime FUNCTION_SCHEMA_HASH = 202484515979275582
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -63863,7 +63863,7 @@ def _layout_393() -> FunctionLayout:
     a0.cast_from = FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64
     a0.min_rows = 1
     lay.arrays.append(a0^)
-    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64, -1, 1, 1)
+    var a1 = FunctionArraySpec(String("y"), FUNCTION_DTYPE_F32 | FUNCTION_DTYPE_F64 | FUNCTION_DTYPE_I32 | FUNCTION_DTYPE_I64 | FUNCTION_DTYPE_BOOL, -1, 1, 1)
     a1.role = String("y")
     a1.dim0 = 0
     a1.dtype_slot = 4

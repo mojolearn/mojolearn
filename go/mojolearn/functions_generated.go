@@ -10810,7 +10810,7 @@ func ParallelEnsembleFitBoostingDevices(v Value) Option { return With("devices",
 var fnParallelEnsembleFitForest = &function{path: "parallel_ensemble.fit_forest"}
 
 // ParallelEnsembleFitForest is parallel_ensemble.fit_forest: Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
-// Its arrays: x (F32); y (F32/F64/I32/I64).
+// Its arrays: x (F32); y (F32/F64/I32/I64/BOOL).
 // Its options: ParallelEnsembleFitForestEstimator, ParallelEnsembleFitForestDevices, ParallelEnsembleFitForestTreesPerShard.
 // It returns the function's outputs by name: estimator (scalar).
 func ParallelEnsembleFitForest(x Array, y Array, opts ...Option) (Outputs, error) {

@@ -10640,7 +10640,7 @@ def fit_forest(estimator, X, y, *, devices=_FD_F_parallel_ensemble_fit_forest[0]
     Parameters
     ----------
     X : array (F32)
-    y : array (F32/F64/I32/I64)
+    y : array (F32/F64/I32/I64/BOOL)
     estimator : estimator
         An unfitted RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier or ExtraTreesRegressor made
         by name (its state handle).

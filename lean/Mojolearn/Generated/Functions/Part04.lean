@@ -342,7 +342,7 @@ namespace Mojolearn.ParallelEnsemble
 def fitBoosting (estimator : Arg) (X : NDArray) (y : NDArray) (devices : Arg := .unset) (sampleWeight : Option NDArray := Option.none) (evalX : Option NDArray := Option.none) (evalY : Option NDArray := Option.none) (evalGroupId : Option NDArray := Option.none) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 392 "parallel_ensemble.fit_boosting" (#[("X", (Option.some X)), ("y", (Option.some y)), ("sample_weight", sampleWeight), ("eval_X", evalX), ("eval_y", evalY), ("eval_group_id", evalGroupId)]) (Runtime.given #[("estimator", estimator), ("devices", devices)] kwargs)
 
-/-- Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs. Arrays: `X` (F32), `y` (F32/F64/I32/I64). Python's `parallel_ensemble.fit_forest`; returns its output. -/
+/-- Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs. Arrays: `X` (F32), `y` (F32/F64/I32/I64/BOOL). Python's `parallel_ensemble.fit_forest`; returns its output. -/
 def fitForest (estimator : Arg) (X : NDArray) (y : NDArray) (devices : Arg := .unset) (treesPerShard : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 393 "parallel_ensemble.fit_forest" (#[("X", (Option.some X)), ("y", (Option.some y))]) (Runtime.given #[("estimator", estimator), ("devices", devices), ("trees_per_shard", treesPerShard)] kwargs)
 

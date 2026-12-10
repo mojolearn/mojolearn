@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 562
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 968229814308663088LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 202484515979275582LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -5190,7 +5190,7 @@
 /* parallel_ensemble.fit_forest: Fit a random forest or Extra Trees model with contiguous tree-ID ranges on separate GPUs; the trees and predictions do not depend on the number of GPUs.
  *   devices cpu, gpu, modes identical, fast; takes estimator handles
  *   array  X                    x          F32 [n,d]
- *   array  y                    y          F32/F64/I32/I64 [n]
+ *   array  y                    y          F32/F64/I32/I64/BOOL [n]
  *   value  estimator            estimator              construct default null
  *   value  devices              int_list               construct default [0]
  *   value  trees_per_shard      number                 construct default 1
