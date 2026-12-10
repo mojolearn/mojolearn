@@ -3435,6 +3435,10 @@ def main_py(plans):
         specs[path] = params
     commands = [(c, p) for c, p in CLI_COMMANDS if p in specs]
     selectors = [s for s in CLI_SELECTORS if s[1] in specs]
+    # lane del-py (core12 last-py N4): the coordinator command's own defaults (the port) are the schema's
+    # "command_default" of Coordinator's params, never a number written here
+    coordinator = next((e for e in _plans_of(plans)["estimators"] if e.get("name") == "Coordinator"), {})
+    cv_given = {p["name"]: p["command_default"] for p in coordinator.get("params") or [] if "command_default" in p}
     out = [HEAD, REGEN, '"""python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).',
            "",
            "`verify [--lanes L] [--units U] [--quick] [--repeats N] [--smoke] [--json] [--json-out PATH]` runs every lane (--all,",
@@ -3496,9 +3500,9 @@ def main_py(plans):
            "        raise ValueError(CV_USAGE)",
            # (lane last-py, adapters-last item 5: host '0.0.0.0' and chained False were copies of the core's own defaults
            # (core/schema/cross_vendor.json Coordinator) and the "requires --workers, --shards and --steps" check a
-           # copy of the core's required-parameter refusal: deleted, the core applies both. The port 7777 stays: the
-           # command's own default, where the class requires a port (FOR the next core lane in lane last-py's RESULT))
-           "    given = {'port': 7777}",
+           # copy of the core's required-parameter refusal: deleted, the core applies both. The port is the command's
+           # own default, read from the schema's "command_default" (core12 last-py N4; `cv_given` above))
+           "    given = %s" % py_value(cv_given),
            "    at = 1",
            "    while at < len(argv):",
            "        option = argv[at]",
