@@ -991,6 +991,18 @@
        {"method": "predict_proba", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}]},
        {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, 0, 0, 1, 2, 0, 0, 1, 0, 1, 0, 0, 0, 2, 1, 1, 1, 1, 0, 0, 1, 1, 2, 1, 2, 1, 2, 0, 0, 2, 1, 2, 2, 2, 1, 2]}],
         "expect": [{"count": 24, "same_as": "$p", "ref_apply": "log", "tolerance": 1e-9, "rtol": 1e-9}]}
+     ]},
+    {"name": "p3hdb_groups_and_membership", "fixture": "capi/tests/smoke_p3hdb.h:181-218 (5962180d95) smoke_p3hdb: HDBSCAN(min_cluster_size 4, min_samples 3, prediction_data True, cluster_selection_method 'leaf') fitted (fit_predict) on the shared fixture: labels_ split the two groups with one non-noise label each (partition, labels 0 and 6 >= 0), so n_outliers_ (the noise count) is 0 and n_clusters_ 2; membership_vector of the training rows (batch_size 4096) and all_points_membership_vectors (batch_size 5) are 12 x 2 with each row summing to at most 1 + 1e-5 (version 2 partition, at, apply sum_rows + range)",
+     "estimator": "HDBSCAN", "construct": [{"param": "min_cluster_size", "kind": "int", "value": 4}, {"param": "min_samples", "kind": "int", "value": 3}, {"param": "prediction_data", "kind": "bool", "value": true}, {"param": "cluster_selection_method", "kind": "str", "value": "leaf"}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"attribute": "labels_", "expect": [{"count": 12, "partition": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}, {"at": [0, 6], "range": [0, "inf"]}]},
+       {"attribute": "n_outliers_", "expect": [{"values": [0]}]},
+       {"attribute": "n_clusters_", "expect": [{"values": [2]}]},
+       {"method": "membership_vector", "values": [{"key": "batch_size", "kind": "int", "integer": 4096}], "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"shape": [12, 2]}, {"apply": "sum_rows", "range": ["-inf", 1.00001]}]},
+       {"method": "all_points_membership_vectors", "values": [{"key": "batch_size", "kind": "int", "integer": 5}],
+        "expect": [{"shape": [12, 2]}, {"apply": "sum_rows", "range": ["-inf", 1.00001]}]}
      ]}
   ]
 }
