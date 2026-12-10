@@ -26,8 +26,7 @@ placed once per (registry size, replica count, form) and kept in the optimizer (
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX
-from core.process_device_ctx import process_device_ctx
+from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX, driver_caller_device, driver_keyed_ctx
 from core.device_plan import DevicePlan
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -129,11 +128,13 @@ def _place(mut s: AllReduceDevices, plan: DevicePlan, n: Int, replicas: Int, for
     s.stages = List[DeviceBuffer[DType.float32]]()
     s.outs = List[DeviceBuffer[DType.float32]]()
     s.failures = List[Int](length=devices, fill=0)
+    # lane driver-ctx: the driving thread's record, read once; rank k's context is keyed by (it, k)
+    var caller = driver_caller_device()
     for rank in range(devices):  # driver-loop: over the plan's ranks (placement, once)
         var first = n * rank // devices
         var count = n * (rank + 1) // devices - first
-        # ranks are distinct devices: each takes its process-lifetime context
-        var ctx = process_device_ctx[MULTI_GPU_DRIVER_CTX](plan.device(rank))
+        # ranks are distinct devices: each takes the process-lifetime context of (caller, device)
+        var ctx = driver_keyed_ctx[MULTI_GPU_DRIVER_CTX](caller, plan.device(rank))
         var width = max(count, 1)
         s.stages.append(ctx.enqueue_create_buffer[DType.float32](replicas * width))
         s.outs.append(ctx.enqueue_create_buffer[DType.float32]((1 if form == ALL_REDUCE_FOLD else replicas) * width))

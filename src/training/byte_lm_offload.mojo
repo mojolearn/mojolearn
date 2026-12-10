@@ -14,7 +14,7 @@ from training.byte_lm import (
     _require_profile, _byte_validate_allocations, _require_device_finite,
     _require_finite, byte_glue_update_launch, _FAULT_NAN, _FAULT_INF, _FAULT_MINUS_ONE, _BYTE_VALIDATE_CTX,
 )
-from core.process_device_ctx import process_device_ctx
+from core.driver_device_ctx import driver_process_ctx
 from training.byte_lm_optimizer_pool import pool_maybe_fault
 from training.byte_lm_afn import afn_upload_ids
 from training.byte_lm_config import ByteConfig
@@ -254,8 +254,9 @@ struct ByteOffloadedReplayTier[MODE: Int](Movable, Writable):
         self.g = List[Float32](length=shape.n_total(),fill=Float32(0))
         # one process-lifetime context per device (core/process_device_ctx.mojo,
         # lane metal-long-process): a context per open was a new
-        # Metal command queue per trainer, and a long Apple process ran out of them
-        self.context = process_device_ctx[_BYTE_VALIDATE_CTX](devices[0])
+        # Metal command queue per trainer, and a long Apple process ran out of them;
+        # keyed by the opening thread's record (core/driver_device_ctx.mojo, lane driver-ctx)
+        self.context = driver_process_ctx[_BYTE_VALIDATE_CTX](devices[0])
         self.head = BytePooledHead(self.context.value(),shape)
         self.rope = LlamaRopeTable(self.context.value(),byte_dims(shape),Float32(10000),shape.length)
         self.cache = LlamaKVCache(self.context.value(),shape.batch,byte_dims(shape),shape.length)

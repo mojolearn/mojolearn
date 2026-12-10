@@ -9,8 +9,7 @@ The caller receives output only after every owner succeeds.
 from std.sys import is_defined
 from std.sys.defines import get_defined_int
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX
-from core.process_device_ctx import process_device_ctx
+from core.driver_device_ctx import MULTI_GPU_DRIVER_CTX, driver_caller_device, driver_keyed_ctx
 from core.device_plan import DevicePlan
 from training.optimizer_device_plan import optimizer_device_plan
 from core.host_parallel import host_parallelize
@@ -55,8 +54,9 @@ def parallel_accumulate_host(
     devices = min(devices,n)
     var result = List[Float32](length=n,fill=Float32(0))
     var contexts = List[DeviceContext]()
+    var caller = driver_caller_device()  # lane driver-ctx: the driving thread's record, read once
     for rank in range(devices):
-        contexts.append(process_device_ctx[MULTI_GPU_DRIVER_CTX](rank))  # ranks are distinct devices here: each takes its process-lifetime context
+        contexts.append(driver_keyed_ctx[MULTI_GPU_DRIVER_CTX](caller, rank))  # ranks are distinct devices here: each takes the process-lifetime context of (caller, rank)
     var failures = List[Int](length=devices,fill=0)
     var cp = rebind[MutPointer[DeviceContext, MutUntrackedOrigin]](contexts.unsafe_ptr())
     var rp = rebind[MutPointer[Float32, MutUntrackedOrigin]](result.unsafe_ptr())
