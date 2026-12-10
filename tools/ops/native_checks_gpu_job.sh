@@ -115,6 +115,20 @@ fi
 # NC_TS_URLS (staged by tools/nvidia_central.sh central_submit): also reuse programs any box built, through R2; this
 # job's own new programs are recorded in its results (ts-uploads/) for the Mac's promote.
 export NC_TS_UPLOADS="$RES/ts-uploads"
+# NC_TS_GROUPS FROM THE ALLOCATION (lane cicd-eval, 2026-12-10; as tools/ops/cpu_box_checks_job.sh): the group programs
+# are one-thread compiles side by side, so the default 14 groups leave the rest of a larger pod's cores idle. The count
+# is the cores, bounded by the available memory x 0.8 over one device-column group compile's measured peak
+# (NC_TS_GROUP_PEAK_MB, 13.2 GB measured on cpc2), never under 14; NC_TS_GROUPS set by the caller wins. Another core
+# count plans other groups, so its programs miss the R2 cache of a different count (the pod's own cache still hits).
+if [ -z "${NC_TS_GROUPS:-}" ]; then
+    ts_cores=$(alloc_cores); ts_mem=$(alloc_mem_kb 2> /dev/null)
+    [[ "$ts_mem" =~ ^[0-9]+$ ]] || ts_mem=0
+    NC_TS_GROUPS=$(( ts_mem * 8 / 10 / (${NC_TS_GROUP_PEAK_MB:-13500} * 1024) ))
+    [ "$NC_TS_GROUPS" -le "$ts_cores" ] || NC_TS_GROUPS=$ts_cores
+    [ "$NC_TS_GROUPS" -ge 14 ] || NC_TS_GROUPS=14
+    export NC_TS_GROUPS
+fi
+say "device column: $NC_TS_GROUPS group programs"
 IN_FILTER="$FILTER" bash tools/ops/native_testsuite.sh build gpu "$BIN_DIR" "$RES" > "$RES/logs/build-gpu.log" 2>&1
 brc=$?
 say "$(grep -m 1 '^testsuite: .* files built' "$RES/logs/build-gpu.log")"

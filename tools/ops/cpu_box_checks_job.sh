@@ -129,8 +129,21 @@ run_unit() {
             # not compiled (tools/ops/native_testsuite_cache.py); NC_TS_CACHE= (empty) compiles everything.
             # NC_TS_URLS (staged by tools/nvidia_central.sh central_submit): also reuse programs any box built, through
             # R2; this job's own new programs are recorded in its results (ts-uploads/) for the Mac's promote
+            # NC_TS_GROUPS FROM THE ALLOCATION (lane cicd-eval, 2026-12-10): the group programs are one-thread compiles
+            # side by side, so 14 groups (native_testsuite_groups.py's default, kept for the R2 cache layout) used at
+            # most 14 of cpc1's 32 cores (cpc1-0002, 2026-12-10). Here the count is the cores, bounded by the memory
+            # budget over one group compile's measured peak (NC_TS_GROUP_PEAK_MB, 7.0 GB measured on the host column),
+            # never under 14; NC_TS_GROUPS set by the caller wins. A box of another core count plans other groups,
+            # so its programs miss the R2 cache of a different count (the same box's cache still hits)
+            ts_groups=${NC_TS_GROUPS:-}
+            if [ -z "$ts_groups" ]; then
+                ts_groups=$(( BUDGET_KB / (${NC_TS_GROUP_PEAK_MB:-7500} * 1024) ))
+                [ "$ts_groups" -le "$CORES" ] || ts_groups=$CORES
+                [ "$ts_groups" -ge 14 ] || ts_groups=14
+            fi
+            say "native checks: $ts_groups group programs ($CORES cores)"
             cmd=(env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}"
-                 NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
+                 NC_TS_GROUPS="$ts_groups" NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
         shard-*)
             cmd=(env TASKS="$(cat "$RES/plan/$name.tasks")" NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu
                  IN_TIMEOUT="${NC_TIMEOUT:-900}" bash "$STEPS" shard) ;;
