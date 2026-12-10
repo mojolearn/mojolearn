@@ -2434,8 +2434,8 @@ def _class_body(e):
     # wrap the descriptor of the same name (its read); emitted before them, the attribute descriptor rebound the name
     # and every such setter was dead (50 in the generated Python: the optimizers' state / exp_avg, the pools' indices_,
     # Bagging's estimators_)
-    prop_setters = [(m["python_property_setter"], m["name"]) for m in e["offered_methods"]
-                    if m.get("python_property_setter")]
+    prop_setters = [(m["python_property_setter"], m["name"], bool(m.get("arrays_named")))
+                    for m in e["offered_methods"] if m.get("python_property_setter")]
     for m in e["offered_methods"]:
         for attr in m.get("python_attributes_from") or ():
             # lane integ2 (nn2b2 W2): an attribute Python has, built from the hidden method's JSON document (an
@@ -2540,9 +2540,12 @@ def _class_body(e):
                  and line.split(" = ", 1)[0].strip().isidentifier()
                  and line.split(" = ", 1)[1].startswith(("_", "property("))}
         out.append("")
-        for prop, method in prop_setters:
-            out.append("    %s = _PropertySetter(%r, %r%s)" % (prop, prop, method,
-                                                              ", %s" % prop if prop in bound else ""))
+        for prop, method, named in prop_setters:
+            # (a setter whose method takes a NAMED array block, the sequence optimizers' `opt.state = buffers`: a list
+            # given is named "<prop>.<i>", the core's state slots; `named`)
+            out.append("    %s = _PropertySetter(%r, %r, %s%s)" % (prop, prop, method,
+                                                                 prop if prop in bound else "None",
+                                                                 ", named=True" if named else ""))
     return out
 
 

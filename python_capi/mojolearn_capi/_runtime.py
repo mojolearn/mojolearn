@@ -4367,11 +4367,15 @@ class _PropertySetter:
     class binds the setter after it); a read goes through it (its cached value first when it caches in the instance
     dict), and an assignment drops that cached value so the next read is the core's."""
 
-    def __init__(self, name, method, inner=None):
+    def __init__(self, name, method, inner=None, named=False):
         self.name = name
         self.method = method
         self.key = "_set_" + name
         self.inner = inner
+        # (lane api-fix) the method takes a NAMED array block (a sequence optimizer's set_state): a list or tuple given
+        # is its items named "<name>.<i>" (the core's state slots, training/optim_member.mojo `_set_state`), as the old
+        # `opt.state = buffers` took them; a dict goes as it is. Layout only
+        self.named = named
         self.__doc__ = getattr(inner, "__doc__", None)
         # a non-data inner descriptor (_Attribute) caches its read in the instance dict; a data one (_LiveAttribute)
         # answers every read itself (decided once here, not per read)
@@ -4391,6 +4395,12 @@ class _PropertySetter:
         return inner.__get__(obj, cls)
 
     def __set__(self, obj, value):
+        if self.named and isinstance(value, (list, tuple)):
+            # (a list of per-parameter dicts, Adafactor's state [{'row_var': r, 'col_var': c}, ...]: "<i>.<key>", the
+            # names its state attribute is read by)
+            value = {("%d.%s" % (i, k) if isinstance(item, dict) else "%s.%d" % (self.name, i)): v
+                     for i, item in enumerate(value)
+                     for k, v in (item.items() if isinstance(item, dict) else ((None, item),))}
         getattr(obj, self.method)(value)
         if self.inner is None:
             obj.__dict__[self.key] = value
