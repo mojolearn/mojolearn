@@ -2589,11 +2589,17 @@ _GO_FUNC_NAME = re.compile(r"\s*([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(")
 
 
 def _go_code_only(line):
-    """`line` as code: its literals emptied, its // comment removed (one scan from the left)."""
+    """`line` as code: its literals emptied, its // and /* */ comments removed (one scan from the left; audit
+    fix-cpp-args: a `/* xTrain */` was read as a use)."""
     out, k, n = [], 0, len(line)
     while k < n:
         if line.startswith("//", k):
             break
+        if line.startswith("/*", k):
+            end = line.find("*/", k + 2)
+            out.append(" ")
+            k = n if end < 0 else end + 2
+            continue
         if line[k] in "\"'`":
             lit = _GO_LITERAL.match(line, k)
             if lit:
