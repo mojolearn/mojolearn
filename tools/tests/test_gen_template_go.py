@@ -684,6 +684,15 @@ def test_text_bool_estimator_and_result_attributes_have_accessors():
         assert want in text, want
 
 
+def test_a_list_of_byte_strings_is_read_item_by_item():
+    # audit go-api (lm1 G5, TrainedBpeVocabulary's tokens; was NOT OFFERED: "a lengths block the manifest names no
+    # reader of"): one []byte per item, as stored, as the Rust adapter's attribute_byte_items
+    tokens = [{"name": "tokens", "dtype": "U8", "rank": 1, "shape": "[n]", "doc": "Tokens.", "ragged_lengths": True}]
+    text = render(manifest([estimator(attributes=tokens)]))[ESTIMATORS]
+    assert "NOT OFFERED" not in text
+    assert 'func (e *T) Tokens() ([][]byte, error) { return attributeByteItems(e.base(), "tokens") }' in text
+
+
 def test_a_method_answering_the_model_and_a_number_of_another_operation():
     relu = method("relu", "TRANSFORM", "self", inputs=[], positional=[], query=1)
     linear = method("linear", "TRANSFORM", "self", inputs=[], positional=["units", "bias"], query=0,

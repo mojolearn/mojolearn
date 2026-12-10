@@ -144,7 +144,7 @@ RUNTIME_NAMES = {
     # thin5-g1 (runtime_params.go: the generated estimator's common bodies); lane go-api: newPlain for a class of no
     # parameter struct, selfOr / scalarAs for the methods of form self and the scalar non-SCORE ones
     "wrapped", "newFrom", "newPlain", "newOf", "newPlainOf", "restoreOf", "loadOf", "loadFileOf", "answerAs",
-    "selfOr", "scalarAs", "namedKeywordArrays", "firstArray",
+    "selfOr", "scalarAs", "namedKeywordArrays", "firstArray", "attributeByteItems",
     # lane go-api (runtime_forms.go / runtime.go: the typed reads of text, BOOL and ESTIMATOR attributes)
     "attributeText", "attributeJSON", "attributeBools", "attributeBool", "attributeOptionalBool",
     "attributeBoolVector", "attributeEstimator",
@@ -591,9 +591,9 @@ def attribute_reason(a):
     if a.get("self"):
         return None  # misc-b W5: the model itself (accessor_parts)
     if a.get("ragged_lengths"):
-        # lm1 G5: the byte strings are split by the member's lengths block, which no attribute names in the manifest
-        return ("a list of byte strings split by a lengths block the manifest names no reader of: read the bytes "
-                "with Attribute")
+        # lm1 G5: the byte strings the core splits by the member's lengths block; audit go-api: read item by item
+        # (accessor_parts, runtime.go attributeByteItems; was not offered)
+        return None
     if container_parts(a) is not None:
         return None  # lane adapters-thin: read nested (or the keyed state map) (accessor_parts)
     if a.get("state") or a.get("none") or a["compose_given"] or a.get("dtype_from_block"):
@@ -1687,6 +1687,11 @@ def accessor_parts(a, known):
         # ABI 14 (lane adapters2; core-labels-out row 9): the core presents it as OPTIONAL items (Model.OptionalItems)
         return ("[]*int64", "e.base().OptionalItems(%s)" % key,
                 " An entry Python holds as None is nil; an attribute that is None is nil.")
+    if a.get("ragged_lengths"):
+        # audit go-api (lm1 G5: TrainedBpeVocabulary's tokens): a list of byte strings the core splits by its lengths
+        # block and serves as a LIST attribute, read item by item as stored (runtime.go attributeByteItems, as the Rust
+        # adapter's attribute_byte_items); was not offered ("a lengths block the manifest names no reader of")
+        return "[][]byte", "attributeByteItems(e.base(), %s)" % key, " One byte string per item, as stored."
     if a.get("result") and not a.get("state"):
         # lane go-api: a RESULT attribute (a meta-estimator's cv_results_, best_params_, estimators_), its fields by
         # name read once by Model.AttributeResult (was not offered: "no Go reader of its fields here yet")

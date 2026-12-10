@@ -3882,6 +3882,59 @@ func (m *Model) OptionalItems(name string) ([]*int64, error) {
 	return out, nil
 }
 
+// attributeByteItems reads a LIST OF BYTE STRINGS (the manifest's "ragged_lengths", lm1 G5: TrainedBpeVocabulary's
+// tokens): one []byte per item, each read as stored by mojolearn_estimator_attribute_item (the core splits the block
+// by its lengths block; nothing is split here), as the Rust adapter's attribute_byte_items. Audit go-api: was not
+// offered ("a lengths block the manifest names no reader of").
+func attributeByteItems(m *Model, name string) ([][]byte, error) {
+	if m == nil {
+		return nil, nilModel()
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if err := m.live(); err != nil {
+		return nil, err
+	}
+	cn := keyCString(name) // an attribute name: interned
+	state := C.int64_t(m.state.Load())
+	var items C.int64_t
+	if err := m.do("attribute_items", func() C.int64_t {
+		return C.mojolearn_estimator_attribute_items(m.cname, state, cn, &items)
+	}); err != nil {
+		return nil, err
+	}
+	if items < 0 {
+		// (the header: -1 for an attribute that is not a list)
+		return nil, newError("TypeError", fmt.Sprintf("mojolearn: %s's attribute %s is not a list attribute", m.name,
+			name))
+	}
+	out := make([][]byte, int(items))
+	// driver-loop: over the list's items (one sizing and one copy call each), once per read
+	for i := C.int64_t(0); i < items; i++ {
+		var rows, cols, dt C.int64_t
+		err := m.do("attribute_item", func() C.int64_t {
+			return C.mojolearn_estimator_attribute_item(m.cname, state, cn, i, nil, 0, -1, &rows, &cols, &dt)
+		})
+		if err != nil {
+			return nil, err
+		}
+		n := int64(rows) * max(int64(cols), 1) // (cols 0: a vector of rows bytes)
+		data := make([]byte, n)
+		if n > 0 {
+			ptr := unsafe.Pointer(unsafe.SliceData(data))
+			err = m.do("attribute_item", func() C.int64_t {
+				return C.mojolearn_estimator_attribute_item(m.cname, state, cn, i, ptr, C.int64_t(n), -1, &rows, &cols,
+					&dt)
+			})
+			if err != nil {
+				return nil, err
+			}
+		}
+		out[i] = data
+	}
+	return out, nil
+}
+
 // attributeAs reads a fitted attribute in dtype T (the generated accessors: the Python attribute's own type; the
 // core converts once when it stores another).
 func attributeAs[T Number](m *Model, name string) (*Matrix[T], error) {
