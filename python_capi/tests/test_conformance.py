@@ -1391,12 +1391,18 @@ class _MemberCase:
             self.fail("refused with\n  got:  %s\n  want (%s): %s" % (got, match, want))
 
     def expect(self, fields, x):
-        """mc_expect: one expectation of the call's output, on its column only."""
+        """mc_expect: one expectation of the call's output, on its column only. dtype / shape / absent / bits' element
+        size read the output as stored; every other check reads its view (version 2: at / row / col, then apply)."""
         if not _member_column_matches(x.get("column")):
             return
         of = x.get("of") or ""
         what = of or "its output"
         tol, rtol, absolute = float(x.get("tolerance") or 0.0), float(x.get("rtol") or 0.0), bool(x.get("abs"))
+        if x.get("absent"):
+            # version 2 `absent`: the call answers no output of that name
+            if self.read_quiet(fields, of) is not None:
+                self.fail("%s: answered, expected absent" % what)
+            return
         try:
             f = self.read(fields, of)
         except _Broken as why:
@@ -1404,75 +1410,281 @@ class _MemberCase:
             return
         if "dtype" in x and f.dtype != x["dtype"]:
             self.fail("%s: dtype %s, expected %s" % (what, f.dtype, x["dtype"]))
-        if "shape" in x and tuple(f.shape) != tuple(x["shape"]):
-            self.fail("%s: shape %s differs from the expected shape %s" % (what, tuple(f.shape), tuple(x["shape"])))
-        if "text" in x and not _expect_text(f, x["text"]):
-            self.fail("%s: text\n  got:  %s\n  want: %s" % (what, f.texts[0] if f.texts else "(no text)", x["text"]))
+        if "shape" in x:
+            want_shape = list(x["shape"])
+            # (version 2 `shape_any`: an expected extent -1 matches any)
+            if len(f.shape) != len(want_shape) or any(w >= 0 and g != w for g, w in zip(f.shape, want_shape)):
+                self.fail("%s: shape %s differs from the expected shape %s" % (what, tuple(f.shape),
+                                                                              tuple(want_shape)))
+        if "text" in x and not _expect_text(f, _case_text(x["text"])):
+            self.fail("%s: text\n  got:  %s\n  want: %s" % (what, f.texts[0] if f.texts else "(no text)",
+                                                            _case_text(x["text"])))
         for key, negated in (("contains", False), ("not_contains", True)):
             for phrase in x.get(key) or ():
+                phrase = _case_text(phrase)  # (version 2 `case_dir_expect`)
                 text = f.joined
                 has = text is not None and phrase in text
                 if has == negated:
                     self.fail('%s: the text %s "%s": %.600s' % (what, "holds" if negated else "lacks", phrase,
                                                                 text if text is not None else "(no text)"))
+        view = self.view(f, x, "", what)
+        if view is None:
+            return
+        v, idx = view[0], view[1]
+        n = len(v)
         if "values" in x:
-            want = [_number(v) for v in x["values"]]
-            if len(f.values) != len(want):
-                self.fail("%s: %d elements, expected %d" % (what, len(f.values), len(want)))
-            for i, (g, w) in enumerate(zip(f.values, want)):
+            want = [_number(w) for w in x["values"]]
+            if n != len(want):
+                self.fail("%s: %d elements, expected %d" % (what, n, len(want)))
+            for i, (g, w) in enumerate(zip(v, want)):
                 if not _close(g, w, tol, rtol, absolute):
                     self.fail("%s[%d] = %.17g, expected %.17g (tolerance %g, rtol %g%s)"
                               % (what, i, g, w, tol, rtol, ", sign-free" if absolute else ""))
+        if "bits" in x:
+            # version 2 `bits`: the selected elements' stored bytes (a complex output: its parts), word by word
+            size = _DTYPE_BYTES.get(f.dtype, 0)
+            units = f.units(size) if size else None
+            words = x["bits"]
+            if n != len(words):
+                self.fail("%s: %d elements, expected %d words" % (what, n, len(words)))
+            for i, word in enumerate(words[:n]):
+                k = idx[i] if idx is not None else i
+                if units is None or len(word) != 2 * size or not 0 <= k < units.size or int(units[k]) != int(word, 16):
+                    self.fail("%s[%d]: stored word differs from %s" % (what, i, word))
         for key, differ in (("same_as", False), ("differs_from", True)):
             if key not in x:
                 continue
-            try:
-                g = self.read_ref(x[key])
-            except _Broken as why:
-                self.fail(str(why))
+            if f.texts is not None and "ref_apply" not in x and "at" not in x:
+                # a TEXT output against another: value for value
+                try:
+                    g = self.read_ref(x[key])
+                except _Broken as why:
+                    self.fail(str(why))
+                    continue
+                same = g.texts is not None and f.texts == g.texts
+                if same == differ:
+                    self.fail("%s %s %s" % (what, "is the same as" if differ else "differs from", x[key]))
                 continue
-            same = len(g.values) == len(f.values) and (f.texts is None) == (g.texts is None)
-            if same and f.texts is not None:
-                same = f.texts == g.texts
-            elif same:
-                same = all(_close(a, b, 0.0 if differ else tol, 0.0 if differ else rtol, absolute)
-                           for a, b in zip(f.values, g.values))
+            o = self.other_side(x, x[key], what)
+            if o is None:
+                continue
+            same = len(o) == n or len(o) == 1 or n == 1
+            for i in range(max(n, len(o)) if same else 0):
+                if not _close(v[0 if n == 1 else i], o[0 if len(o) == 1 else i], 0.0 if differ else tol,
+                              0.0 if differ else rtol, absolute):
+                    same = False
+                    break
             if same == differ:
                 self.fail("%s %s %s" % (what, "is the same as" if differ else "differs from", x[key]))
-        if x.get("finite"):
-            for i, v in enumerate(f.values):
-                if not math.isfinite(v):
-                    self.fail("%s[%d] = %g is not finite" % (what, i, v))
+        for which, key in enumerate(("less_than", "at_most", "ratio_to")):
+            # version 2 relations: less_than (<), at_most (<= + tolerance), ratio_to (got / other = ratio)
+            if key not in x:
+                continue
+            o = self.other_side(x, x[key], what)
+            if o is None:
+                continue
+            if len(o) != n and len(o) != 1 and n != 1:
+                self.fail("%s: %d elements against %s's %d" % (what, n, x[key], len(o)))
+                continue
+            ratio = _number(x.get("ratio", 0.0))
+            for i in range(max(n, len(o))):
+                a, b = v[0 if n == 1 else i], o[0 if len(o) == 1 else i]
+                if which == 0:
+                    good = a < b
+                elif which == 1:
+                    good = a <= b + tol
+                else:
+                    with np.errstate(all="ignore"):
+                        q = float(np.float64(a) / np.float64(b))  # (C's double division: inf / NaN, no raise)
+                    good = abs(q - ratio) <= tol + rtol * abs(ratio)
+                if not good:
+                    self.fail("%s[%d] = %.17g is not %s %s (%.17g%s)" % (what, i, a, key, x[key], b,
+                                                                        ", ratio" if which == 2 else ""))
                     break
+        if x.get("finite"):
+            for i, e in enumerate(v):
+                if not math.isfinite(e):
+                    self.fail("%s[%d] = %g is not finite" % (what, i, e))
+                    break
+        if x.get("nan"):
+            # version 2 `nan`: every selected element is NaN
+            for i, e in enumerate(v):
+                if not math.isnan(e):
+                    self.fail("%s[%d] = %.17g is not NaN" % (what, i, e))
+                    break
+        if "count" in x and n != int(x["count"]):
+            self.fail("%s: %d elements, expected %d" % (what, n, int(x["count"])))
+        if x.get("distinct"):
+            seen = {}
+            for i, e in enumerate(v):  # (C's ==: a NaN is never equal, -0.0 equals 0.0)
+                if e in seen and e == e:
+                    self.fail("%s[%d] = %s[%d] = %.17g: not distinct" % (what, seen[e], what, i, e))
+                    break
+                seen.setdefault(e, i)
+        if "partition" in x:
+            # version 2 `partition`: the same grouping as the labels (equal here iff equal there)
+            labels = [_number(e) for e in x["partition"]]
+            if n != len(labels):
+                self.fail("%s: %d elements, the partition %d" % (what, n, len(labels)))
+            else:
+                self.check_partition(v, labels, what)
         if "range" in x:
             lo, hi = _number(x["range"][0]), _number(x["range"][1])
-            for i, v in enumerate(f.values):
-                if not (lo <= v <= hi):
-                    self.fail("%s[%d] = %.17g is outside [%g, %g]" % (what, i, v, lo, hi))
+            for i, e in enumerate(v):
+                if not (lo <= e <= hi):
+                    self.fail("%s[%d] = %.17g is outside [%g, %g]" % (what, i, e, lo, hi))
                     break
         if "rows_sum" in x:
             want = _number(x["rows_sum"])
-            rows = f.shape[0] if len(f.shape) == 2 else 1
-            cols = len(f.values) // rows if rows > 0 and f.values else 0
+            rows = f.shape[0] if (len(f.shape) == 2 and n == len(f.values)) else 1
+            cols = n // rows if rows > 0 and n else 0
             for i in range(rows):
                 total = 0.0
                 for j in range(cols):  # (the C's left-to-right sum)
-                    total += f.values[i * cols + j]
+                    total += v[i * cols + j]
                 if not abs(total - want) <= tol + rtol * abs(want):
                     self.fail("%s row %d sums to %.17g, expected %g (tolerance %g, rtol %g)"
                               % (what, i, total, want, tol, rtol))
         if "monotone" in x:
             up = x["monotone"] == "up"
-            for i in range(1, len(f.values)):
-                if (f.values[i] < f.values[i - 1]) if up else (f.values[i] > f.values[i - 1]):
+            for i in range(1, n):
+                if (v[i] < v[i - 1]) if up else (v[i] > v[i - 1]):
                     self.fail("%s is not monotone %s at %d" % (what, x["monotone"], i))
                     break
-        if "in_set" in x:
-            choices = [_number(v) for v in x["in_set"]]
-            for i, v in enumerate(f.values):
-                if not any(_close(v, w, tol, rtol, absolute) for w in choices):
-                    self.fail("%s[%d] = %.17g is in none of the expected values" % (what, i, v))
+        for key, negate in (("in_set", False), ("not_in", True)):
+            # in_set: every element is one of these; not_in (version 2): none is
+            if key not in x:
+                continue
+            choices = [_number(e) for e in x[key]]
+            for i, e in enumerate(v):
+                found = any(_close(e, w, tol, rtol, absolute) for w in choices)
+                if found == negate:
+                    self.fail("%s[%d] = %.17g is %s the expected values" % (what, i, e,
+                                                                           "one of" if negate else "in none of"))
                     break
+
+    def check_partition(self, v, labels, what):
+        """mc_expect `partition`: elements a and b equal here iff their labels are equal (labels up to renaming). One
+        pass: the first element of each value and of each label is the class's witness (C's pairwise rule, linear)."""
+        here, there = {}, {}
+        for i, (e, lab) in enumerate(zip(v, labels)):
+            # (C's ==: a NaN equals nothing, so it is its own group on its side; -0.0 equals 0.0)
+            a = i if e != e else here.setdefault(e, i)
+            b = i if lab != lab else there.setdefault(lab, i)
+            if a != b:
+                j = min(a, b)
+                self.fail("%s: elements %d and %d are %s, the partition has them %s"
+                          % (what, j, i, "together" if a == j else "apart", "together" if b == j else "apart"))
+                return
+
+    def view(self, f, x, prefix, what):
+        """mc_view_of (version 2): the elements of field f under the expectation's `<prefix>at / row / col`, then
+        `<prefix>apply` (prefix "" its own output, "ref_" the other side of a relation), as (values, the flat index of
+        each selected element or None after an apply, rows, cols); rows x cols a rank-2 output's extents, else rows
+        the first axis and cols the rest (rank 0 / 1: cols 1). None (failed) when an index is outside the output."""
+        v = list(f.values)
+        n = len(v)
+        rows = f.shape[0] if len(f.shape) >= 1 and f.shape[0] > 0 else n
+        cols = max(n // rows if rows > 0 else 1, 1)
+        idx = list(range(n))
+        at, row, col = x.get(prefix + "at"), x.get(prefix + "row"), x.get(prefix + "col")
+        if at is not None or row is not None or col is not None:
+            rr = int(row) if row is not None else 0
+            cc = int(col) if col is not None else 0
+            if rr < 0:
+                rr += rows
+            if cc < 0:
+                cc += cols
+            if (row is not None and not 0 <= rr < rows) or (col is not None and not 0 <= cc < cols):
+                self.fail("%s: %srow / %scol outside its %d x %d" % (what, prefix, prefix, rows, cols))
+                return None
+            if at is not None:
+                flat = [int(i) + n if int(i) < 0 else int(i) for i in at]
+            elif row is not None and col is not None:
+                flat = [rr * cols + cc]
+            elif row is not None:
+                flat = [rr * cols + i for i in range(cols)]
+            else:
+                flat = [i * cols + cc for i in range(rows)]
+            for k in flat:
+                if not 0 <= k < n:
+                    self.fail("%s: element %d is outside its %d" % (what, k, n))
+                    return None
+            v, idx = [v[k] for k in flat], flat
+            n, rows, cols = len(flat), len(flat), 1
+        apply = x.get(prefix + "apply")
+        if not apply:
+            return v, idx, rows, cols
+        if apply in ("exp", "log", "sqrt", "neg", "abs"):
+            # each element (C's libm: a domain error is a NaN, an overflow an infinity, never raised)
+            with np.errstate(all="ignore"):
+                a = np.asarray(v, dtype=np.float64)
+                a = {"exp": np.exp, "log": np.log, "sqrt": np.sqrt, "neg": np.negative, "abs": np.abs}[apply](a)
+            return a.tolist(), None, rows, cols
+        if apply == "sort_rows":
+            for i in range(rows):
+                v[i * cols:(i + 1) * cols] = sorted(v[i * cols:(i + 1) * cols])
+            return v, None, rows, cols
+        if apply == "transpose":
+            t = [0.0] * n
+            for i in range(rows):
+                for j in range(cols):
+                    if i * cols + j < n and j * rows + i < n:
+                        t[j * rows + i] = v[i * cols + j]
+            return t, None, cols, rows
+        # the reductions: one element (sum, mean, count, count_nonzero) or one a row (sum_rows, argmax_rows)
+        per_row = apply in ("sum_rows", "argmax_rows")
+        m, span = (rows, cols) if per_row else (1, n)
+        out = []
+        for i in range(m):
+            p = v[i * span:(i + 1) * span]
+            acc, best = 0.0, 0
+            for j, e in enumerate(p):  # (left to right, as the C sums)
+                if apply == "argmax_rows":
+                    if e > p[best]:
+                        best = j  # (the first maximum)
+                elif apply == "count_nonzero":
+                    acc += 1.0 if e != 0.0 else 0.0
+                else:
+                    acc += e
+            out.append(float(best) if apply == "argmax_rows" else float(span) if apply == "count"
+                       else ((acc / float(span)) if span > 0 else math.nan) if apply == "mean" else acc)
+        return out, None, m, 1
+
+    def other_side(self, x, ref, what):
+        """mc_other_side (version 2): the reference read, its ref_* view, then ref_scale a (a * g) and ref_shift b
+        (+ b), each its own rounding, then ref_plus / ref_minus another output element by element (one element
+        broadcast). None (failed) on a problem."""
+        try:
+            g = self.read_ref(ref)
+        except _Broken as why:
+            self.fail(str(why))
+            return None
+        w = self.view(g, x, "ref_", what)
+        if w is None:
+            return None
+        o = list(w[0])
+        if "ref_scale" in x:
+            a = _number(x["ref_scale"])
+            o = [a * e for e in o]
+        if "ref_shift" in x:
+            b = _number(x["ref_shift"])
+            o = [e + b for e in o]
+        for key, minus in (("ref_plus", False), ("ref_minus", True)):
+            if key not in x:
+                continue
+            try:
+                h = self.read_ref(x[key])
+            except _Broken as why:
+                self.fail(str(why))
+                return None
+            hv = h.values
+            if len(hv) != len(o) and len(hv) != 1:
+                self.fail("%s: %s holds %d elements, the other side %d" % (what, x[key], len(hv), len(o)))
+                return None
+            o = [(e - hv[0 if len(hv) == 1 else i]) if minus else (e + hv[0 if len(hv) == 1 else i])
+                 for i, e in enumerate(o)]
+        return o
 
     # ---- the calls
 
