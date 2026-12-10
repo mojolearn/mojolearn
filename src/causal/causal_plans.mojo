@@ -34,7 +34,7 @@ only the plans it made.
 Cost (AGENTS.md "Care"): one locked append or pop per construction; nothing per call, fit or row. Serial by nature.
 """
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
-from causal.nuisance import LogitSpec, LinearSpec, REG_OLS
+from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
 
 #: The classes of the CAUSAL family (core/schema/causal.json "kind").
 comptime CAUSAL_KIND_PROPENSITY = 0   # LogisticRegressionPropensityModel

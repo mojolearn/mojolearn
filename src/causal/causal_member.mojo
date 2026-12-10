@@ -68,9 +68,9 @@ from causal.common import (
 from causal.request import Words, DOP_PREDICT, DOP_IPW, DOP_DR, DOP_MATCH, DOP_X_IMPUTE, DOP_EFFECT
 from causal.native_abi import CAUSAL_OP_DEVICE_RUN
 from causal.bodies import IS_M, IS_M1, IS_MU1, IS_MU0, IS_TAU, IS_SE, IS_COUNT, DRS_COUNT
-from causal.nuisance import LogitSpec, LinearSpec
-from causal.propensity import PropensityFit, propensity_fit, propensity_predict, clip_into, TRIM_NONE
-from causal.ipw import ipw, IpwResult, EST_ATT
+from causal.causal_words import LogitSpec, LinearSpec, TRIM_NONE, EST_ATT
+from causal.propensity import PropensityFit, propensity_fit, propensity_predict, clip_into
+from causal.ipw import ipw, IpwResult
 from causal.host_entry import causal_trim_apply
 from causal.folds import crossfit_folds
 from causal.dr import DrResult, dr_nuisance_fits, dr_post, dr_finish, effect_rows

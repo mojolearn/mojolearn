@@ -12,7 +12,7 @@ AIPW on a noiseless linear model: x_i = ((3 i) mod 7) / 8 - 3/8, T_i = i mod 2,
 """
 from checks.native_tests.testsuite_cases import require
 from causal.common import F32P, F64P, ptr32, ptr64
-from causal.nuisance import LogitSpec, LinearSpec, REG_OLS
+from causal.causal_words import LogitSpec, LinearSpec, REG_OLS
 from causal.folds import crossfit_folds
 from causal.dr import DrResult, dr_post, dr_finish
 

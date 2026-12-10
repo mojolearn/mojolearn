@@ -28,7 +28,8 @@ from core.host_predict_threads import host_predict_chunk
 from causal.common import (
     F32P, F64P, mul, tasks_for, ptr32, ptr64, ptri, gather_rows_f32, gather_f64, rows_where, to_f32, hstack_f32,
 )
-from causal.nuisance import LogitSpec, LinearSpec, linear_fit, linear_predict, logit_fit, logit_proba
+from causal.causal_words import LogitSpec, LinearSpec
+from causal.nuisance import linear_fit, linear_predict, logit_fit, logit_proba
 from causal.bodies import w64, wf32, x_impute_row, x_blend_word
 from core.classical_host_predict import host_qn_decision_into
 from core.host_predict_threads import host_predict_task_count
