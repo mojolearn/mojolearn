@@ -27,7 +27,10 @@ from core.member_array_block import member_array_block
 from core.member_call_forms import member_call_label_sets
 from core.member_abi import MemberCall, MEMBER_I64, MEMBER_F64
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.function_call import FunctionView, function_admit_lists, function_list_none_items
+from core.function_call import FunctionView, function_admit_lists, function_list_none_items, _nest_outputs
+from core.function_digest import function_digest_text, function_digest_field
+from core.result_store import ResultArray
+from core.member_schema_types import SCHEMA_DTYPE_TEXT
 from core.function_route import function_find, function_plan_at
 
 #: capi/mojolearn_core.h words a descriptor carries (core/admission_array.mojo ADMIT_DTYPE_*)
@@ -209,6 +212,71 @@ def test_array_list_none_item_refused() raises:
     whole.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
     function_list_none_items(plan[], items, whole)  # every item an array: nothing refused
     _ = len(c)
+
+
+def _f64_field(name: String, values: List[Float64]) -> ResultArray:
+    var bytes = List[UInt8](length=len(values) * 8, fill=UInt8(0))
+    var w = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(bytes.unsafe_ptr()))
+    for i in range(len(values)):  # small-loop(a few check values)
+        w[i] = values[i]
+    return ResultArray(name.copy(), MEMBER_F64, 1, len(values), 0, bytes^)
+
+
+def _text_field(name: String, text: String) -> ResultArray:
+    var bytes = List[UInt8]()
+    var b = text.as_bytes()
+    for i in range(len(b)):  # small-loop(one text's bytes)
+        bytes.append(b[i])
+    bytes.append(UInt8(0))
+    return ResultArray(name.copy(), SCHEMA_DTYPE_TEXT, 1, 1, 0, bytes^)
+
+
+def test_digest_outputs() raises:
+    # item 2: the digest of named fields, in name order whatever the listed order, an absent name left out, a changed
+    # value a changed digest; the field is ONE str (TEXT rank 0) of 64 hex digits
+    var fields = List[ResultArray]()
+    fields.append(_f64_field("x", [1.0, 2.0]))
+    fields.append(_text_field("message", "Optimization terminated successfully."))
+    var ab: List[String] = ["x", "message"]
+    var ba: List[String] = ["message", "x", "jac"]
+    var one = function_digest_text(String("minimize"), fields, ab)
+    var two = function_digest_text(String("minimize"), fields, ba)
+    require(one.byte_length() == 64 and one == two, "the same digest in any listed order, jac absent: " + one)
+    var other = List[ResultArray]()
+    other.append(_f64_field("x", [1.0, 2.5]))
+    other.append(_text_field("message", "Optimization terminated successfully."))
+    require(function_digest_text(String("minimize"), other, ab) != one, "a changed value changes the digest")
+    var field = function_digest_field(String("digest_"), one)
+    require(field.rank == 0 and field.dtype == SCHEMA_DTYPE_TEXT and len(field.data) == 65, "one NUL-ended str")
+
+
+def test_resample_one_item_is_itself() raises:
+    # item 3 (needs the regenerated function table: resample's "one_item_itself"): one unnamed array answers
+    # "resampled" itself; two answer "resampled.0", "resampled.1" listed as a LIST in "@nesting"
+    var plan = function_plan_at(function_find(String("resample.resample")))
+    var one_items = List[List[Int]]()
+    var first: List[Int] = [0]
+    one_items.append(first^)
+    var fields = List[ResultArray]()
+    fields.append(_f64_field("resampled.0", [3.0, 1.0, 2.0]))
+    _nest_outputs(plan[], one_items, fields)
+    var found = False
+    for i in range(len(fields)):  # small-loop(the RESULT's fields)
+        found = found or fields[i].name == "resampled"
+        require(fields[i].name != "@nesting", "one array is no list")
+    require(found, "one array is answered as itself")
+    var two_items = List[List[Int]]()
+    var both: List[Int] = [0, 1]
+    two_items.append(both^)
+    var pair = List[ResultArray]()
+    pair.append(_f64_field("resampled.0", [3.0, 1.0]))
+    pair.append(_f64_field("resampled.1", [4.0, 5.0]))
+    _nest_outputs(plan[], two_items, pair)
+    var listed = False
+    for i in range(len(pair)):  # small-loop(the RESULT's fields)
+        if pair[i].name == "@nesting":
+            listed = True
+    require(listed, "two arrays are a LIST in the RESULT's nesting")
 
 
 def main() raises:
