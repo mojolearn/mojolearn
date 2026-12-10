@@ -96,7 +96,7 @@ def native_descriptor_words(address: Int, count: Int) raises -> List[Int]:
 def native_descriptor_entry[
     F: def(Int, List[Int], List[Int], List[Float64]) raises -> Int
 ](
-    ref operation: F, abi: StaticString, max_floats: Int, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
+    ref operation: F, family: StaticString, max_floats: Int, op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int,
     nf: Int, result: Int, context: Int, sink: NativeDescriptorError,
 ) -> Int:
     """The body of a family's typed-operations entry (`<family>_native_v1`, schema "mojolearn.<family>.v1"): the
@@ -104,13 +104,13 @@ def native_descriptor_entry[
     `operation(op, a, p, f)` answered into `result`, a refusal reported to `sink` with status 1. The CPU column's
     and the device column's entries of astro, image, medimg, mixedmodels, optimize, portfolio, resample and the
     survx RSF carried this text byte-identical, one copy per file, until lane dedup-core (2026-12-10); each entry
-    is now this call, with its own `abi` words and its own operation. Inlined into each entry and generic over
+    is now this call, with its own `family` words and its own operation. Inlined into each entry and generic over
     `F`, so the operation is the same direct call as before. Once per C call."""
     try:
         if result == 0:
-            raise Error(String(abi) + " native ABI: null result")
+            raise Error(String(family) + " native ABI: null result")
         if nf < 0 or nf > max_floats or (nf > 0 and ff == 0):
-            raise Error(String(abi) + " native ABI: null or invalid scalar span")
+            raise Error(String(family) + " native ABI: null or invalid scalar span")
         var a = native_descriptor_words(aa, na)
         var p = native_descriptor_words(pp, np)
         var f = List[Float64]()
