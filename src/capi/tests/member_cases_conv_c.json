@@ -47948,7 +47948,7 @@
   },
   {
    "name": "py182_rank_genes_groups_logreg_refusals",
-   "fixture": "test_parity_rank_genes_groups.py:23-29, 203-213 (archive) test_logreg_refusals on 240 cells x 7 genes in three groups (cell i in group i mod 3; the old counts were a Poisson draw: lcg values in [0, 2] here): method='logreg' with reference=0 ValueError 'reference', with pts=True 'pts', with groups=[0] 'single cluster'; method='wilcoxon' with C=0.5 TypeError \"only with method='logreg'\"; logreg with n_jobs=2 refused naming n_jobs (checks-a missing-python 182)",
+   "fixture": "test_parity_rank_genes_groups.py:23-29, 203-213 (archive) test_logreg_refusals on 240 cells x 7 genes in three groups (cell i in group i mod 3; the old counts were a Poisson draw: lcg values in [0, 2] here): method='logreg' with reference=0 ValueError 'reference', with pts=True 'pts', with groups=[0] 'single cluster'; method='wilcoxon' with C=0.5 (lane fix-convc: in C Scanpy's **kwds are the `estimator` param, a LogisticRegression(C=0.5) state, core/schema/functions/prep.json; C itself is no parameter of the function) TypeError \"only with method='logreg'\"; logreg with n_jobs=2 refused naming n_jobs (checks-a missing-python 182)",
    "calls": [
     {
      "function": "rank_genes_groups",
@@ -48109,6 +48109,19 @@
      }
     },
     {
+     "make": {
+      "estimator": "LogisticRegression",
+      "construct": [
+       {
+        "param": "C",
+        "kind": "float",
+        "value": 0.5
+       }
+      ]
+     },
+     "as": "$lr"
+    },
+    {
      "function": "rank_genes_groups",
      "values": [
       {
@@ -48117,9 +48130,8 @@
        "text": "wilcoxon"
       },
       {
-       "key": "C",
-       "kind": "float",
-       "number": 0.5
+       "key": "estimator",
+       "ref": "$lr"
       }
      ],
      "arrays": [
