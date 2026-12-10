@@ -379,11 +379,32 @@ def _top_split(text):
     return parts
 
 
+def _one_call(args):
+    """True when `args` (the text between `self.inner.<fn>(` and the body's last `)`) is that ONE call's arguments: no
+    parenthesis closes the call early, so no `.map(...)` / `?` tail follows it (lane rust-offered, brief (e): a
+    `members!` row is one call; `self.inner.f(x).map(g)` matched the body pattern with the arguments `x).map(g`)."""
+    depth, quoted = 0, False
+    for i, ch in enumerate(args):
+        if quoted:
+            if ch == '"' and args[i - 1] != "\\":
+                quoted = False
+            continue
+        if ch == '"':
+            quoted = True
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+    return depth == 0
+
+
 def _member_row(docs, sig, body):
     """The `members!` row of one member (doc lines, signature line, body line), or None when it is not one call of
     the generic Estimator with plain `name: Type` arguments (that member keeps its whole form)."""
     s, b = _MEMBER_SIG.match(sig), _MEMBER_BODY.match(body)
-    if s is None or b is None:
+    if s is None or b is None or not _one_call(b.group(2)):
         return None
     name, gen, recv, args, ret = s.groups()
     arg_list = _top_split(args) if args else []
@@ -809,6 +830,8 @@ def sys_text(words):
 # ---- what the Rust adapter offers -------------------------------------------------------------------------------
 
 ELEMENTS = {"F32": "f32", "F64": "f64", "I32": "i32", "I64": "i64"}
+#: the complex output dtypes: no Element type (an NdArray of the core's dtype, method_kind detail "any")
+COMPLEX = {"C64", "C128"}
 
 
 def output_type(m):
@@ -842,8 +865,9 @@ RUST_RULES = dict(plan.OFFER_RULES, check_is_function=False)
 def method_kind(m):
     """(kind, detail, None) for a method the Rust adapter offers, or (None, None, reason) (lane A3-RUST: every form the
     header serves; what it leaves out names the header's missing word). kind: fit, partial, fit_rows, fit_result, rows,
-    rows_y, scalar, result, names; detail: the rows' element type or "labels". W2-GEN T-CR (ABI 11): offer.call_form
-    decides the RESULT form (several outputs, data-sized, X-less or keyword-sized rows: every output kept in the RESULT)
+    rows_y, scalar, result, names, self (lane rust-offered: a method that is no fit answering the estimator); detail:
+    the rows' element type, "labels", or "any" (lane rust-offered: a complex output, an NdArray of the core's dtype).
+    W2-GEN T-CR (ABI 11): offer.call_form decides the RESULT form (several outputs, data-sized, X-less or keyword-sized rows: every output kept in the RESULT)
     and the NAMES form; exog / lengths / classes (offer.KEYWORD_INPUTS) travel by name in `Options`."""
     if m.get("c_pending"):
         return None, None, "C path: %s" % m["c_pending"]
@@ -863,8 +887,10 @@ def method_kind(m):
     if other:
         return None, None, "takes %s: the Rust runtime has no form for it in this pass" % ", ".join(other)
     x = x_input(m)
-    if x is not None and x["shape"] and x["shape"].count(",") not in (1, 2):
-        return None, None, "takes X of shape %s: the header passes a matrix or a rank-3 batch" % x["shape"]
+    # (lane rust-offered: a rank-1 X, ProphetForecaster's fit(ds [o]) / predict(ds [m]), is a View of one column (a
+    # slice, DateTimes: rows x 1, what the core takes for a vector X); it was refused "the header passes a matrix")
+    if x is not None and x["shape"] and x["shape"] != "[]" and x["shape"].count(",") not in (0, 1, 2):
+        return None, None, "takes X of shape %s: the header passes a vector, a matrix or a rank-3 batch" % x["shape"]
     call = m["call_form"]
     if call == "names":
         # ABI 11: call_named op MOJOLEARN_OP_NAMES, keyword input_features, the RESULT's TEXT field "names"
@@ -878,9 +904,17 @@ def method_kind(m):
     if form == "self":
         if m["op"] == "FIT" and m.get("fit_output") is None:
             return "fit", None, None
-        return None, None, "returns the estimator from operation %s: the header has no such call" % m["op"]
+        # lane rust-offered: a method that is no fit answering the estimator itself (Sequential's layer verbs and
+        # compile, load_state_dict, to, sync_state, add_seasonality: Python returns self) is ONE call_named whose
+        # RESULT is freed, the state changed in place (Estimator::call_self; Julia's `:self` form). Was LEFT: "returns
+        # the estimator from operation TRANSFORM: the header has no such call" (134 methods)
+        return "self", None, None
     if form == "rows":
         out = output_type(m)
+        if out is None and m["output"].get("dtype") in COMPLEX and m["op"] != "FIT" and "y" not in names:
+            # lane rust-offered: a complex output (RealSHT.__call__'s C64): an NdArray carrying the dtype the core
+            # answers (Estimator::call_rows_any; NdArray::complex64 / complex128 read its pairs), as C++'s AnyArray
+            return "rows", "any", None
         if out is None:
             return None, None, "an output of dtype %s has no Rust form here" % m["output"].get("dtype")
         # (rows without X are offer.call_form "result", served above: W2-GEN T-CR, ABI 11)
@@ -957,8 +991,10 @@ def attribute_type(a):
     if contained is not None:
         return (contained, "container"), None  # lane forms-a (plan.container_of): attribute_rs writes the read
     if a.get("result"):
-        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-        return None, "a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet"
+        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name); lane
+        # rust-offered: read in the form the core gives it ("@form": a value, one state, states, named states), the
+        # runtime's one RESULT reader (Estimator::attr_result). Was LEFT: "no Rust reader of its fields here yet" (42)
+        return ("AttributeResult", "attr_result"), None
     if a.get("none"):
         # ABI 11 (W2-GEN T-CR): always Python's None: no C read
         return ("Value", "none"), None
@@ -966,9 +1002,10 @@ def attribute_type(a):
         # misc-b W5: Python's attribute is the estimator itself
         return ("&Self", "self"), None
     if a.get("ragged_lengths"):
-        # lm1 G5: split by a lengths block the manifest names no reader of
-        return None, ("a list of byte strings split by a lengths block the manifest names no reader of: read its bytes "
-                      "through as_estimator()")
+        # lm1 G5: a list of byte strings the core splits by its lengths block and serves as a LIST attribute; lane
+        # rust-offered: read item by item as stored (Estimator::attribute_byte_items, as the Mojo API's
+        # attribute_item_bytes and Python's _RaggedAttribute). Was LEFT: "a lengths block the manifest names no reader of"
+        return ("Vec<Vec<u8>>", "attribute_byte_items"), None
     if a.get("text") in ("utf8", "json"):
         # lm1 G2: a U8 attribute holding UTF-8 text / a JSON document (Rust's std has no JSON value: the document's
         # text, which serde_json parses)
@@ -1112,6 +1149,8 @@ def value_type(p):
 
 def output_doc(m):
     o = m["output"]
+    if o["form"] == "self" and m.get("op") not in ("FIT", "PARTIAL_FIT"):
+        return "the estimator itself, changed in place (Python returns `self`)"  # lane rust-offered (call_self)
     if o["form"] == "self":
         return "the estimator, fitted in place"
     if o["form"] == "scalar":
@@ -1481,7 +1520,7 @@ def rust_split_offered(m, kind, detail):
     split_by_attribute on a rows method of an X answering numbers of a fixed element type); the conformance's split
     cases call only such a method. (lane left-rust: an optional X too, RadiusNeighborsClassifier.predict_proba(X=None):
     its companion takes `Option<View>`, as its one-array form; the refusal of it is deleted)"""
-    return bool(plan.list_form(m) and kind == "rows" and detail != "labels"
+    return bool(plan.list_form(m) and kind == "rows" and detail not in ("labels", "any")
                 and any(i["name"] == "X" for i in m.get("inputs") or []) and not m.get("output_dtype_from_block"))
 
 
@@ -1517,7 +1556,12 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
     # the keywords Python takes by position (Rust has no default arguments: by name in `Options`)
     by_name = [n for n in ins if n in plan.KEYWORD_INPUTS or ins[n].get("scalar")]
     by_name += [k for k in m["python_positional"] if k not in by_name]
-    keywords = bool(m.get("params")) or bool(by_name)
+    # (lane rust-offered: a method's named array block (Mamba1Block.load_state_dict's weights) travels by name through
+    # Options::array, the call's ARRAY BLOCK: such a method has its `_with` form)
+    # (the label sets and a ragged X are their own forms, below; an array already named by_name is said there)
+    block = [] if m["label_sets"] or m.get("ragged") else [
+        a["name"] for a in m.get("arrays") or [] if a["name"] not in by_name]
+    keywords = bool(m.get("params")) or bool(by_name) or bool(block)
     where = "%s.%s" % (e["name"], m["name"])
     protocol = m.get("protocol")
     public = m["public"]
@@ -1610,6 +1654,8 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
     head = "    /// `%s` of the Python class: %s -> %s.%s" % (public, inputs_doc(m), output_doc(m), x_doc)
     if by_name:
         head += " %s by name in [`Options`]." % ", ".join("`%s`" % n for n in by_name)
+    if block:
+        head += " Its arrays %s by name through [`Options::array`]." % ", ".join("`%s`" % n for n in block)
     if m.get("nested_answer"):
         # lane adapters-thin (row 10): the core answers the dict of dicts by dotted names, nested by the one reader
         head += " Python's `result[a][b]` is [`Outputs::map`]`(a)?.get(b)`."
@@ -1663,7 +1709,7 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
             # lane thin6-g1 (decided item 7, docs once): the variant names its base form instead of repeating its doc
             lines = ["    /// [`Self::%s`] with [`Options`]: %s." % (name, ", ".join(
                 (["the sample weights"] if takes_w else []) + (["the method's keywords"] if m.get("params") else [])
-                + ["`%s` by name" % n for n in by_name]))]
+                + ["`%s` by name" % n for n in by_name] + (["its arrays by name"] if block else [])))]
             lines += keywords_doc(m, "    ")
         recv, call_args = "&self", "%s.get()?, %s, %s, %s" % (cell, x_expr, y_expr, opt_expr)
         if kind in ("fit", "partial") and m.get("result_object"):
@@ -1680,6 +1726,11 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         elif kind == "fit_result":
             lines.append("    pub fn %s%s(&mut self, %s) -> Result<Outputs> {" % (ident, life, ", ".join(sig)))
             lines.append("        self.inner.fit_result(%s)" % call_args)
+        elif kind == "self":
+            # lane rust-offered: a method that is no fit answering the estimator (Python's `self`): one call, the state
+            # changed in place, unit as a fit answers it (a `members!` row: one call, no tail)
+            lines.append("    pub fn %s%s(&mut self, %s) -> Result<()> {" % (ident, life, ", ".join(sig)))
+            lines.append("        self.inner.call_self(%s)" % call_args)
         elif kind == "fit_rows":
             if detail == "labels":
                 lines.append("    pub fn %s%s(&mut self, %s) -> Result<Labels> {" % (ident, life, ", ".join(sig)))
@@ -1691,8 +1742,9 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         elif kind == "rows":
             ret = "Labels" if detail == "labels" else "Matrix<%s>" % detail
             fn = "call_labels" if detail == "labels" else "call_rows"
-            if detail != "labels" and m["output_dtype_from_block"]:
-                # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32
+            if detail == "any" or (detail != "labels" and m["output_dtype_from_block"]):
+                # adapters4 (genfix4 G4-4): the model's own dtype (the core's OUTPUTS answer), never a fixed float32;
+                # lane rust-offered: a complex output (detail "any") the same way, its dtype the core's
                 ret, fn = "NdArray", "call_rows_any"
             if sb:
                 lines.append("    ///")
@@ -1720,7 +1772,8 @@ def _method_rs_lines(e, m, kind, detail, cell, names, renamed):
         lines = [s.replace("(&self, ) ", "(&self) ").replace("(&mut self, ) ", "(&mut self) ") for s in lines]
         lines.append("    }")
         out += lines + [""]
-    if kind == "rows" and detail != "labels" and not x_opt:
+    if kind == "rows" and detail not in ("labels", "any") and not x_opt:
+        # (lane rust-offered: no `_into` of a complex output: a complex element is no `Element`; its NdArray form only)
         into = names.take(name + "_into", "method %s" % m["name"])
         out += ["    /// [`Self::%s`] written into `dst` (rows of X x the output's columns), in its element type and "
                 "layout: no allocation." % name]
@@ -1835,7 +1888,13 @@ def attribute_rs(e, a, typed, names):
     ident = names.take(rust_ident(a["name"], "%s.%s" % (e["name"], a["name"])), "attribute %s" % a["name"], a["name"],
                        core=a["name"])
     served = a.get("as") or a.get("dtype")
-    text = doc("%s (`%s`, %s)." % (str(a.get("doc", "")).rstrip("."), a.get("shape"), served), "    ")
+    if call == "attr_result":
+        # lane rust-offered: a RESULT attribute's form is the core's ("@form"), not the manifest's shape and dtype
+        text = doc("%s: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of "
+                   "them, or them by name; each estimator a new one this caller owns)." % (
+                       str(a.get("doc", "")).rstrip(".")), "    ")
+    else:
+        text = doc("%s (`%s`, %s)." % (str(a.get("doc", "")).rstrip("."), a.get("shape"), served), "    ")
     text += renamed_doc(a["name"], ident, "    ")  # lane adapter-names: a renamed accessor gives its core name
     if call == "class_value":
         return text + ["    ///", "    /// The class's constant (no core read).",
@@ -2196,7 +2255,7 @@ def estimators_text(plans):
             "use crate::runtime::{",
             "    Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,",
             "    NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,",
-            "    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,",
+            "    AdmitResult, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,",
             "};",
             "#[allow(unused_imports)]",
             "use crate::runtime::{count_of, dict_of, split_pairs, Windows};",
