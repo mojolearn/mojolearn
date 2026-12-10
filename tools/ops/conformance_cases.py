@@ -600,7 +600,7 @@ def _bits_words(case, words, size, what, call):
 
 #: the bytes of one stored element of a case dtype (a complex element's PART: its words are its parts)
 DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32": 4, "I8": 1, "C64": 4, "C128": 8,
-               "BOOL": 1}
+               "BOOL": 1, "DATETIME_NS": 8}
 
 
 def _arrays(case, items, method, call, lenient=False, function=None):
