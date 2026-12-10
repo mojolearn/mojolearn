@@ -55,7 +55,9 @@ def test_g18_w1_none_when_result_and_g18_w5_fields():
         {"name": "rate", "kind": "scalar", "none_when_result": 0, "result_word": "has"},
         {"name": "has", "kind": "scalar"},
         {"name": "tests", "kind": "array", "python_fields": ["n", "mean"], "core_nested": True}]))
-    assert "'none_when_result': 0" in text and "'result_word': 'has'" in text
+    # lane py-thin (core10 M12): the core answers the output absent when its result word says so; Python keeps only the
+    # word to leave out of its answer
+    assert "'none_when_result'" not in text and "'result_word': 'has'" in text
     # (lane thin6-core, item 1: the mapping by name is the core's; the output is read nested, no Python form)
     assert "'python_fields'" not in text and "nested_outputs=('tests',)" in text
 

@@ -95,9 +95,10 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 # by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
 # (lane thin6-core, item 1: "python_fields" and "python_nested" left this list: the core answers both nested,
 # core/function_call.mojo `_contain_outputs`, read by `nested_outputs`)
-FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "none_when_result",
-                         "result_word", "optional", "given_param", "handle_family", "text",
-                         "python_namedtuple")
+# (lane py-thin, core10 M12: "none_when_result" left this list: the core answers that output absent; "result_word"
+# stays, the word Python does not return)
+FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word", "optional", "given_param",
+                         "handle_family", "text", "python_namedtuple")
 FUNCTION_FORMS = ("python_zip", "python_bunch")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)

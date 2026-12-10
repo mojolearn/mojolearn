@@ -6388,7 +6388,7 @@ class _Function:
         self.nested_outputs = frozenset(nested_outputs)
         self.python_result = python_result  # "dict" | "namespace" | None (the manifest's "python_result")
         # lane wiring-core (manifest only, layout): {output: {"split_ends", "state_family", "python_in",
-        # "python_fields", "none_when_result", "result_word", "optional", "given_param", "text"}}; and the function's
+        # "result_word", "optional", "given_param", "text"}}; and the function's
         # own {"python_zip": [outputs]} (a list of tuples of those outputs' items)
         self.forms = dict(forms or {})
         self.fn_forms = dict(fn_forms or {})
@@ -6792,10 +6792,9 @@ def _function_call(f, arrays, values, outs=()):
                               for i in range(0, len(words) - 1, 2)]
             word = form.get("result_word")
             if word is not None and word in by:
+                # Python does not return the result word (has_rate: the language's form). (lane py-thin, core10 M12:
+                # the sentinel test deleted: the core answers the output absent, "@present" 0, read as None above)
                 drop.add(by[word])
-                w = outputs[by[word]]
-                if w is not None and _ints_of(w)[:1] == [int(form["none_when_result"])]:
-                    outputs[k] = None
             # (Deleted, lane thin6-core item 1: the "python_fields" dict; the core answers the mapping by name)
             nt = form.get("python_namedtuple")
             if nt and outputs[k] is not None:
