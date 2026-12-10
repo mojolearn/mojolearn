@@ -424,7 +424,7 @@
        {"save": true, "on": "$m", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}, {"of": "length", "range": [33, "inf"]}]},
        {"load": "$blob", "estimator": "MultiOutputClassifier", "as": "$l"},
        {"method": "predict", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, 1.5, 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "expect": [{"same_as": "$p0"}]},
-       {"method": "predict_proba", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, 1.5, 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "refusal": {"any": true, "or_served": true}, "expect": [{"same_as": "$q0"}]},
+       {"method": "predict_proba", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 3, "data": [0, 1, 2, 0.5, 1.5, 2.5, 1, 0, 1, 0.25, 2, 0.5, 10, 11, 12, 10.5, 11.5, 12.5, 11, 10, 11, 10.25, 12, 10.5]}], "refusal": {"any": true, "or_served": true}, "expect": [{"of": "0", "same_as": "$q0.0"}, {"of": "1", "same_as": "$q0.1"}]},
        {"digest": true, "on": "$l", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d0.digest"}]},
        {"training_digest": true, "on": "$l", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$t0.digest"}]},
        {"save": true, "on": "$l", "as": "$blob2", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
