@@ -6,8 +6,8 @@
 //! the core's exact text at the stage Python refuses it, an unknown fit keyword is refused in Python's words, numeric
 //! labels round-trip through the core, a target axis gives one output column per target, the column cases (digest,
 //! device, numeric mode) hold on the linked library, every function's inline cases replay, and a list-form method cuts
-//! a fit of several outputs. What the file does not hold and only the generated types know (the types with a fit, a
-//! type's before_fit method, the list-form calls) is `mojolearn::estimators::registry` (generated, hidden); what the
+//! a fit of several outputs. What the file does not hold and only the generated types know (the types with a fit, the
+//! list-form calls) is `mojolearn::estimators::registry` (generated, hidden); what the
 //! core answers (a fit's inputs, has_method / has_attribute, a function's arrays) is read from the core.
 //! (Deleted: tests/generated/conformance_cases.rs, the cases as Rust data.)
 //!
@@ -382,8 +382,8 @@ struct Case {
     fit_form: String,
     gpu_only: bool,
     fit_keywords: Vec<(String, CaseValue)>,
-    /// The X-less PARTIAL_FIT method every fit of the case runs first, by name (the registry's BEFORE_FIT).
-    before_fit: Option<&'static str>,
+    /// The X-less stage every fit of the case runs first, by name (the entry's before_fit_method).
+    before_fit: Option<String>,
 }
 
 /// An array of a function case: its key, dtype word, rows, cols (0: a vector), elements (numbers; complex: 2 x count
@@ -614,13 +614,15 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
         out.skipped.push(left(format!("fit_form {form:?}, which tests/conformance.rs does not replay")));
         return Ok(());
     }
+    // lane last-g1 (core11: the entry names the stage, "before_fit_method"): read from the case, by name (was the
+    // generated registry's BEFORE_FIT, the template's guess of "the type's one X-less PARTIAL_FIT method": deleted)
     let before_fit = if e.get("before_fit").truthy() {
-        match registry::BEFORE_FIT.iter().find(|(c, _)| *c == name) {
-            Some((_, m)) => Some(*m),
-            None => {
-                out.skipped.push(left("before_fit names an X-less PARTIAL_FIT method, and the type has none (or two)".to_owned()));
+        match e.get("before_fit_method").str_or("") {
+            "" => {
+                out.skipped.push(left("its before_fit names no method (the case file predates before_fit_method)".to_owned()));
                 return Ok(());
             }
+            m => Some(m.to_owned()),
         }
     } else {
         None
@@ -914,10 +916,10 @@ fn fit_case(case: &Case, p: &Params) -> Result<Estimator, Error> {
 
 /// The case's fit in its fit form: X and y; y alone (fit without X); X a column of ones beside y (a label-count fit);
 /// y_column (no X, the fixture's y as rows x 1); y_pairs (X, and y rows x 2 float32: the fixture's code, its y). Its
-/// fit keywords join `options`; its before_fit method (an X-less PARTIAL_FIT, by name) runs first.
+/// fit keywords join `options`; its before_fit method (the entry's X-less stage, by name) runs first.
 fn fit_by_form(case: &Case, est: &mut Estimator, options: &Options<'_>) -> Result<(), Error> {
     let fx = fixture(case);
-    if let Some(method) = case.before_fit {
+    if let Some(method) = case.before_fit.as_deref() {
         est.fit_method(method, None, None, &Options::new())?;
     }
     let options = case.fit_keywords.iter().fold(options.clone(), |o, (k, v)| o.keyword(k, value(v)));

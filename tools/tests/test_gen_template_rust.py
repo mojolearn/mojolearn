@@ -293,13 +293,13 @@ def test_layer3_no_case_data_only_the_hidden_registry():
     # lane thin3-g1: compiled only with the test-only `conformance` feature (no user build carries it)
     assert '#[cfg(feature = "conformance")]\n#[doc(hidden)]\npub mod registry {' in text
     assert '    pub static FITS: &[&str] = &["Toy"];' in text
-    assert "    pub static BEFORE_FIT: &[(&str, &str)] = &[];" in text
     assert "    pub static SPLITS: &[SplitCall] = &[" in text
     assert "Fixture" not in text and "CASES" not in text  # no case data
-    # a type's one X-less PARTIAL_FIT method is its before_fit (by name)
+    # lane last-g1: no before-fit table (the case file's entry names the stage, before_fit_method), even for a type
+    # with an X-less PARTIAL_FIT method
     partial = method("partial_fit", op="PARTIAL_FIT", form="self", inputs=[{"name": "y", "shape": "[n]"}])
     text = text_of(estimator([fit(), partial]))
-    assert '    pub static BEFORE_FIT: &[(&str, &str)] = &[("Toy", "partial_fit")];' in text
+    assert "BEFORE_FIT" not in text
 
 
 # ---- THE ONE NAME RULE (lane adapter-names: names.ident("rust", ...) through rust_ident / type_ident / camel) ---------

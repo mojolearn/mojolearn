@@ -16,8 +16,8 @@ P3-W1B) and the C header capi/mojolearn_core.h with the capi/mojolearn_estimator
     rust/mojolearn/src/constants.rs      the public constants, typed where one Rust type holds them, else as the
                                          runtime's `ConstValue` table
 (lane thin2-g1, Layer 3: no case data is generated; tests/conformance.rs reads src/capi/tests/conformance.cases, and
-estimators.rs ends with the runner's `#[doc(hidden)] pub mod registry`: the types with a fit, a type's before_fit
-method, the list-form calls by name; lane thin3-g1: compiled only with the crate's `conformance` feature, which the
+estimators.rs ends with the runner's `#[doc(hidden)] pub mod registry`: the types with a fit and the list-form calls
+by name; lane thin3-g1: compiled only with the crate's `conformance` feature, which the
 conformance test target requires.)
 
 The runtime (rust/mojolearn/src/runtime.rs) is hand-written and generic; this template knows Rust's IDIOM only.
@@ -2091,22 +2091,19 @@ def estimators_text(plans):
 def registry_rs(emitted):
     """THE CONFORMANCE RUNNER'S REGISTRY (lane thin2-g1, adapters-dedup-PLAN.md Layer 3): `estimators::registry`, a
     `#[doc(hidden)]` module (no documented API is added) holding what the generated types are, which the one case file
-    (src/capi/tests/conformance.cases, read by tests/conformance.rs) does not hold: FITS (the types offered with a fit),
-    BEFORE_FIT (a type's one X-less PARTIAL_FIT method, which a case's "before_fit" runs first) and SPLITS (each
-    list-form method's per-output call by (type, method): generic dispatch to the generated `<method>_outputs`). Data
-    only; the facts the core answers (a fit's inputs, has_method / has_attribute, a function's arrays) are read from it
-    by the runner. (Deleted, lane thin2-g1: rust/mojolearn/tests/generated/conformance_cases.rs and its emitters
-    cases_text, case_rs, case_value, stated_rs, fixture_rs, fn_case_value, fn_case_rs, function_cases, split_cases_rs,
-    before_fit_method, number_word, number_words, CASE_TYPES, CASE_ARRAY_DTYPES, CASE_EXPECT_DTYPES, FIT_FORMS,
-    REFUSED_BY_NAME, WHOLE_SKIPS, CASES_OUT; recoverable at c647e7a0cd.)"""
-    fits, before, splits, fns = [], [], [], []
+    (src/capi/tests/conformance.cases, read by tests/conformance.rs) does not hold: FITS (the types offered with a fit)
+    and SPLITS (each list-form method's per-output call by (type, method): generic dispatch to the generated
+    `<method>_outputs`). Data only; the facts the core answers (a fit's inputs, has_method / has_attribute, a function's
+    arrays) are read from it by the runner. (Deleted, lane thin2-g1: rust/mojolearn/tests/generated/conformance_cases.rs
+    and its emitters cases_text, case_rs, case_value, stated_rs, fixture_rs, fn_case_value, fn_case_rs, function_cases,
+    split_cases_rs, before_fit_method, number_word, number_words, CASE_TYPES, CASE_ARRAY_DTYPES, CASE_EXPECT_DTYPES,
+    FIT_FORMS, REFUSED_BY_NAME, WHOLE_SKIPS, CASES_OUT; recoverable at c647e7a0cd. Deleted, lane last-g1: BEFORE_FIT,
+    this template's guess of a type's before-fit stage as "its one X-less PARTIAL_FIT method": the case file's entry
+    names it, before_fit_method, read by the runner.)"""
+    fits, splits, fns = [], [], []
     for e in emitted:
         if any(k == "fit" for _, k, _ in e["rust_methods"]):
             fits.append(e["name"])
-        partial = [m["name"] for m in e.get("methods", [])
-                   if m.get("op") == "PARTIAL_FIT" and "X" not in [i["name"] for i in m.get("inputs", [])]]
-        if len(partial) == 1:
-            before.append((e["name"], partial[0]))
         if e.get("held"):
             continue  # (a type that borrows held arrays is built with them: no generic build here)
         # (the call fits on (x, y): a type whose fit takes a required y, as every list-form case's rows x outputs y)
@@ -2148,10 +2145,6 @@ def registry_rs(emitted):
             "",
             "    /// The estimators offered as types with a fit, by Python name.",
             "    pub static FITS: &[&str] = &[%s];" % ", ".join(rust_str(n) for n in fits),
-            "",
-            "    /// (estimator, its one X-less PARTIAL_FIT method): what a case's \"before_fit\" runs first, by name.",
-            "    pub static BEFORE_FIT: &[(&str, &str)] = &[%s];" % ", ".join(
-                "(%s, %s)" % (rust_str(a), rust_str(b)) for a, b in before),
             "",
             "    /// A list-form method's per-output call (the generated `<method>_outputs`): the type built from `params`",
             "    /// (each set by name), fitted on (x, y); each part's (rows, cols), and whether the one-array form refused.",
