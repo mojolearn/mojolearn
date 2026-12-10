@@ -69,7 +69,7 @@ from core.member_abi import (
     MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_BLOCK_BY_INDEX, MEMBER_BLOCK_SCALARS, MEMBER_IMPORT_DONE,
     MEMBER_FAMILY_QUERY, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, member_dtype_bytes,
 )
-from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_labels import MEMBER_CLASSES_LABELS, MEMBER_LABELS_TEXT
 from core.member_state_table import MemberStatePtr
 from core.member_state_ops import member_state_fit
 from core.member_host_door import (
@@ -502,6 +502,12 @@ def _fit_forest(a: _IntP, q: _IntP) raises -> Int:
     var n = q[0]
     var d = q[1]
     var y_dtype = q[4]
+    # lane fix-round2: y's spec is the labels form "[n] or [n,t]" (str labels are a TEXT array: n NUL-ended values in
+    # t bytes, int 6; core/schema/functions/parallel_ensemble.json). A number y is one value per row, as its "[n]"
+    # shape was: a matrix of more than one column is refused in the words that shape gave (each shard reads n values).
+    # One compare per call.
+    if y_dtype != MEMBER_LABELS_TEXT and q[6] != 1:
+        raise Error("ValueError: fit_forest(): y must be 1-dimensional, got 2 dimensions")
 
     def _unit(dev: Int) {imm parts_at, imm kept_at, imm errors_at, imm bounds_at, imm devices_at, imm entry_at,
                          imm n_dev, imm n_shards, imm x, imm y, imm w, imm n, imm d, imm y_dtype}:
