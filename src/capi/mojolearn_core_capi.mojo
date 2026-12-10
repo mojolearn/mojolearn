@@ -330,6 +330,7 @@ from core.member_call_forms import member_call_exog  # lane runtime-decisions (w
 from core.member_call_forms import member_call_columns  # audit runtime-decisions (was `_columns` / `_structured_y`)
 from core.member_call_forms import member_call_ragged  # lane thin3-core (row 31; was every adapter's ragged join)
 from core.member_call_forms import member_call_ragged_empty  # lane thin5-core (D4): the empty item list
+from core.member_call_forms import member_call_label_sets, RAGGED_LABEL_SETS  # lane core8: MultiLabelBinarizer's y
 
 #: the reserved keyword of the caller's column names (lane core-admission W-ADM8, NOT_IN_CORE row 32; no schema param)
 comptime _FEATURE_NAMES_KEYWORD = "feature_names_in"
@@ -2053,7 +2054,24 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         var fit_views = List[MemberMatrix]()
         var declares = n_arrays > 0 and len(entry[].record.array_ops) > 0 and entry[].record.takes_arrays(
             op, method_query)
-        if declares:
+        # lane core8 (capi-root2 NOT DONE: MultiLabelBinarizer): a LABEL SETS method's array list (one entry of labels
+        # per sample) joined by the core into y, X their counts (core/member_call_forms.mojo `member_call_label_sets`).
+        # One compare for a call without arrays; a method scan only for a call with an undeclared block of a named state
+        var label_x_held = List[Float32]()
+        var label_y_held = List[UInt8]()
+        var label_sets = False
+        if n_arrays > 0 and not declares and entry[].record.named():
+            var lm = -1
+            try:
+                lm = _method_index(entry[].record, op, method_query)
+            except:
+                lm = -1  # (no such method: the block's own refusal below stands)
+            if lm >= 0 and schema_estimator_ref(entry[].record.index)[].methods[lm].ragged_x == RAGGED_LABEL_SETS:
+                label_sets = member_call_label_sets(entry[].record.name, n_arrays, array_keys, arrays, ranks, shapes,
+                                                    array_dtypes, call, label_x_held, label_y_held)
+        if label_sets:
+            pass  # (the block is the samples' label sets: call.x / call.y hold them)
+        elif declares:
             ref am = schema_estimator_ref(entry[].record.index)[].methods[_method_index(entry[].record, op,
                                                                                          method_query)]
             # (lane capi-root2, item 6: the block is the core's, core/member_array_block.mojo)
@@ -2123,16 +2141,16 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # fit's KEYWORD ARRAYS by name (core/member_fit_arrays.mojo, lane lack-a2's W9), refused there in Python's
             # words for a class that takes none. A classifier's y is its labels (MOJOLEARN_CLASSES_LABELS): the
             # generated adapters hand labels as given. What the fit changed is kept as mojolearn_member_fit keeps it
-            if not declares:
+            if not declares and not label_sets:
                 fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys)
                 member_fit_arrays(entry[].record, fit_keys, fit_views, call, fit_held)
             if call.y.given():
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema
                 # inputs in core (`member_state_fit`: labels, targets, as given), one mechanism for every fit
                 call.classes = MEMBER_CLASSES_GIVEN
-            # audit runtime-decisions: X made by the core from named values (the regressors, or X's columns) has the
-            # shape the core gave it, not the caller's NULL X's 0 x 0
-            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0
+            # audit runtime-decisions: X made by the core from named values (the regressors, or X's columns, or the
+            # label sets' counts: lane core8) has the shape the core gave it, not the caller's NULL X's 0 x 0
+            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets
             member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
                              call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
@@ -2150,6 +2168,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(fit_held.eval_y)
             _ = len(fit_held.pairs_weight)
             _ = len(block.ptrs)
+            _ = len(label_x_held)  # lane core8: the label sets' counts and labels, read through call.x / call.y
+            _ = len(label_y_held)
             return CAPI_OK
         if op == MEMBER_OP_FIT and query > 0 and n_dst > 0 and not admit and not entry[].record.returns_result(
                 MEMBER_OP_FIT, query):
@@ -2166,7 +2186,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 call.dst_dtypes = dst_dtypes
             if call.y.given():
                 call.classes = MEMBER_CLASSES_GIVEN  # interface version 14 (core-labels-out W1): routed by the core
-            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0  # audit runtime-decisions (as the fit above)
+            var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets  # (as the fit above)
             member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
                              call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
             _ = len(exog_held)  # audit runtime-decisions: read by the member through call.x / call.y during the fit
@@ -2177,6 +2197,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(strided.x)
             _ = len(strided.y)
             _ = len(block.ptrs)
+            _ = len(label_x_held)  # lane core8 (as above)
+            _ = len(label_y_held)
             return CAPI_OK
         if op == MEMBER_OP_FIT:
             # ABI 10 (audit-p3-m-trees SHARED NEED 2): a FIT method whose outputs are a RESULT (RandomTreesEmbedding's
@@ -2253,6 +2275,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
+        _ = len(label_x_held)  # lane core8: the label sets, read through call.x / call.y by the member call above
+        _ = len(label_y_held)
         _ = len(strided.x)  # interface version 14: the strided copies and the reordered X, read through call's views
         _ = len(strided.y)
         _ = len(strided.weights)

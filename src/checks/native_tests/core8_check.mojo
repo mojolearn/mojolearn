@@ -5,14 +5,18 @@
   RFE'S FIT EXTRAS (core/member_set_run.mojo `member_fit_extras_apply`): group ids and pairs handed to the member in
   the dtype the caller gave them (int64 kept int64, never narrowed); a held-out TABLE X's keys and info rows handed as
   `eval_x_text` / `_info` on every column, refused in the member ABI's words on a column selection; cleared after.
+  THE LABEL SETS (core/member_call_forms.mojo `member_call_label_sets`, MultiLabelBinarizer's y as an array list):
+  numbers and TEXT joined into y with X the counts; an empty sample; two dtypes refused.
 
 Cost: no fit, no device: a few words in memory. Independent units, run by TestSuite.
 """
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import require
 from core.device_route import DeviceRoute, DEVICE_CPU
-from core.member_abi import MemberCall, MEMBER_I64, MEMBER_I32
+from core.member_abi import MemberCall, MEMBER_I64, MEMBER_I32, MEMBER_F32
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
+from core.member_call_forms import member_call_label_sets
+from core.member_schema_types import SCHEMA_DTYPE_TEXT
 
 
 def test_extras_keep_the_given_id_dtypes() raises:
@@ -72,6 +76,76 @@ def test_extras_table_eval_x() raises:
     _ = len(keys)
     _ = len(info)
     _ = len(columns)
+
+
+def _sets_call(dtypes: List[Int64], datas: List[Int], ranks: List[Int64], shapes: List[Int], mut call: MemberCall,
+               mut held_x: List[Float32], mut held_y: List[UInt8]) raises -> Bool:
+    return member_call_label_sets(String("MultiLabelBinarizer"), len(datas), 0, Int(datas.unsafe_ptr()),
+                                  Int(ranks.unsafe_ptr()), Int(shapes.unsafe_ptr()), Int(dtypes.unsafe_ptr()), call,
+                                  held_x, held_y)
+
+
+def test_label_sets_numbers() raises:
+    # three samples: {1, 2}, {}, {3} as int64 vectors; the empty one has no data
+    var a: List[Int64] = [1, 2]
+    var c: List[Int64] = [3]
+    var sa: List[Int64] = [2]
+    var sb: List[Int64] = [0]
+    var sc: List[Int64] = [1]
+    var datas: List[Int] = [Int(a.unsafe_ptr()), 0, Int(c.unsafe_ptr())]
+    var ranks: List[Int64] = [1, 1, 1]
+    var shapes: List[Int] = [Int(sa.unsafe_ptr()), Int(sb.unsafe_ptr()), Int(sc.unsafe_ptr())]
+    var dtypes: List[Int64] = [Int64(MEMBER_I64), Int64(MEMBER_I64), Int64(MEMBER_I64)]
+    var call = MemberCall(DeviceRoute(DEVICE_CPU))
+    var hx = List[Float32]()
+    var hy = List[UInt8]()
+    require(_sets_call(dtypes, datas, ranks, shapes, call, hx, hy), "the label sets are taken")
+    require(call.x.rows == 3 and call.x.cols == 1 and call.x.dtype == MEMBER_F32, "X is n x 1 float32 counts")
+    require(hx[0] == 2.0 and hx[1] == 0.0 and hx[2] == 1.0, "X holds each sample's label count")
+    require(call.y.rows == 3 and call.y.dtype == MEMBER_I64, "y holds every label, int64")
+    var ys = hy.unsafe_ptr().bitcast[Int64]()
+    require(ys[0] == 1 and ys[1] == 2 and ys[2] == 3, "y's labels sample after sample")
+    _ = len(a)
+    _ = len(c)
+    _ = len(sa)
+    _ = len(sb)
+    _ = len(sc)
+    _ = len(datas)
+    _ = len(hx)
+    _ = len(hy)
+
+
+def test_label_sets_texts_and_refusals() raises:
+    var a: List[UInt8] = [97, 0, 98, 99, 0]  # "a", "bc"
+    var b: List[UInt8] = [100, 0]  # "d"
+    var sa: List[Int64] = [2]
+    var sb: List[Int64] = [1]
+    var datas: List[Int] = [Int(a.unsafe_ptr()), Int(b.unsafe_ptr())]
+    var ranks: List[Int64] = [1, 1]
+    var shapes: List[Int] = [Int(sa.unsafe_ptr()), Int(sb.unsafe_ptr())]
+    var dtypes: List[Int64] = [Int64(SCHEMA_DTYPE_TEXT), Int64(SCHEMA_DTYPE_TEXT)]
+    var call = MemberCall(DeviceRoute(DEVICE_CPU))
+    var hx = List[Float32]()
+    var hy = List[UInt8]()
+    require(_sets_call(dtypes, datas, ranks, shapes, call, hx, hy), "TEXT label sets are taken")
+    require(call.y.rows == 3 and call.y.dtype == SCHEMA_DTYPE_TEXT, "y holds the three texts")
+    var want: List[UInt8] = [97, 0, 98, 99, 0, 100, 0]
+    for i in range(len(want)):
+        require(hy[i] == want[i], "the texts joined back to back, each NUL-ended")
+    # two dtypes are refused in words
+    var mixed: List[Int64] = [Int64(SCHEMA_DTYPE_TEXT), Int64(MEMBER_I64)]
+    var other = MemberCall(DeviceRoute(DEVICE_CPU))
+    var text = String("")
+    try:
+        _ = _sets_call(mixed, datas, ranks, shapes, other, hx, hy)
+    except error:
+        text = String(error)
+    require("another dtype" in text, "label sets of two dtypes are refused: " + text)
+    _ = len(a)
+    _ = len(b)
+    _ = len(sa)
+    _ = len(sb)
+    _ = len(datas)
 
 
 def main() raises:

@@ -5499,6 +5499,10 @@ def method_pass3_lines(e, m, k, texts):
     # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
     if m.get("ragged") == {"X": "y"} and m.get("x_dtype") in ("U8", "I64"):
         out.append("    m%d.ragged_x = %d" % (k, 4 if m["x_dtype"] == "U8" else 3))  # MEMBER_U8 4, MEMBER_I64 3
+    elif m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}:
+        # lane core8 (capi-root2 NOT DONE, MultiLabelBinarizer): the samples' label sets as an ARRAY LIST of y entries,
+        # joined by the core into y with X their counts (core/member_call_forms.mojo RAGGED_LABEL_SETS = 1 << 20)
+        out.append("    m%d.ragged_x = %d" % (k, 1 << 20))
     # lane thin4-core (D1 f; was python_capi `_ordered_answer`): the outputs the core answers from what it was given
     # (the class's constant text, or a construction parameter's value), at their place among the outputs
     for j, o in enumerate(m.get("outputs") or []):
