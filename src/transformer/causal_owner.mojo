@@ -44,11 +44,19 @@ comptime CAUSAL_GENERATIONS = SharedSlot[CausalGenerations, "MojolearnCausalGene
 
 def causal_generation_next() raises -> Int:
     """The next model owner generation word (from 1; 0 means "not built").
-    Once per model generation, with the GIL held by the caller (the door's
-    owner build), as the door's counter was written."""
+    Once per model generation (transformer/causal_lm_core.mojo's build).
+
+    lane lock-audit-c (2026-12-10): ONE atomic add. The CausalLM member is
+    MEMBER_GIL_FREE (lane lock-device), so two builds on two threads reach
+    this counter with no process lock; the old `last += 1; return last` (a
+    plain read-modify-write, "with the GIL held by the caller") could hand
+    both the same word, and a state kept for one model would then pass
+    `causal_state_admit`'s generation compare on the other. `last` is the
+    struct's only field, so the slot's address is the word's; the layout and
+    the slot name are unchanged. Same cost as before: one add per build."""
     var counter = CAUSAL_GENERATIONS.get_or_create_ptr()
-    counter[].last += 1
-    return counter[].last
+    var word = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=Int(counter))
+    return Int(Atomic.fetch_add(word, Int64(1))) + 1
 
 
 struct CausalModelWords(Copyable, Movable):
