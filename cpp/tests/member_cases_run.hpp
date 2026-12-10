@@ -925,6 +925,35 @@ void mc_expect(McCase &c, const McSlot &s, const std::string &sname, const Node 
         for (std::size_t k = 0; same && k < want.size(); ++k) same = want[k] < 0 || want[k] == f.shape[k];  // shape_any
         if (!same) bad(what + ": its shape differs from the expected shape");
     }
+    if (f.is_text && (x.has("at") || x.has("count"))) {
+        // lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's values
+        // are its NUL-ended strings (a tail without its NUL one more), never a numeric view, which a TEXT field does not
+        // have: `count` counts them, `at` selects them for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+        std::vector<std::string> values;
+        std::size_t start = 0;
+        for (std::size_t i = 0; i < f.text.size(); ++i) {
+            if (f.text[i] == '\0') {
+                values.push_back(f.text.substr(start, i - start));
+                start = i + 1;
+            }
+        }
+        if (start < f.text.size()) values.push_back(f.text.substr(start));
+        if (x.has("count") && static_cast<std::int64_t>(values.size()) != x.get("count").integer())
+            bad(what + ": " + std::to_string(values.size()) + " elements, expected " +
+                std::to_string(x.get("count").integer()));
+        if (x.has("at")) {
+            for (const Node &p : x.get("at").items()) {
+                const std::int64_t k = p.integer();
+                if (k < 0 || k >= static_cast<std::int64_t>(values.size())) {
+                    bad(what + ": value " + std::to_string(k) + " is outside its text");
+                } else if (x.has("text") && values[static_cast<std::size_t>(k)] != mc_text(x.get("text").text())) {
+                    bad(what + "[" + std::to_string(k) + "]: text\n  got:  " + values[static_cast<std::size_t>(k)] +
+                        "\n  want: " + mc_text(x.get("text").text()));
+                }
+            }
+            return;
+        }
+    }
     if (x.has("text") && (!f.is_text || mc_first_text(f.text) != mc_text(x.get("text").text()))) {
         bad(what + ": text\n  got:  " + (f.is_text ? mc_first_text(f.text) : "(no text)") + "\n  want: " +
             mc_text(x.get("text").text()));
@@ -1033,7 +1062,7 @@ void mc_expect(McCase &c, const McSlot &s, const std::string &sname, const Node 
             }
         }
     }
-    if (x.has("count") && static_cast<std::int64_t>(n) != x.get("count").integer()) {
+    if (!f.is_text && x.has("count") && static_cast<std::int64_t>(n) != x.get("count").integer()) {
         bad(what + ": " + std::to_string(n) + " elements, expected " + std::to_string(x.get("count").integer()));
     }
     if (x.has("distinct")) {
@@ -1129,6 +1158,13 @@ bool mc_make(McCase &c, const std::string &cls, const Node &construct, std::uniq
     if (!mc_construct(c, construct, kw)) return false;
     if (cls.find('.') == std::string::npos) {
         out = std::make_unique<Estimator>(cls, kw);
+        // lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): the state is of the
+        // class the core answers (a named constructor's state is the class it constructs: LanguageModel(config) is a
+        // Sequential, whose methods a later call names): made again by the entry, adopted as the core's class
+        if (mojolearn::detail::state_class(out->handle()) != cls) {
+            out.reset();
+            out = std::make_unique<Estimator>(Estimator::by_entry(cls.c_str(), kw));
+        }
     } else {
         out = std::make_unique<Estimator>(Estimator::by_entry(cls.c_str(), kw));  // a named constructor's entry
     }
