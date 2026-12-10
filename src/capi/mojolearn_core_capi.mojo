@@ -229,6 +229,7 @@ from core.function_route import (
     function_count, function_name, function_find, function_plan_at, function_run, function_sizes,
 )
 from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_MAX, FUNCTION_PROCESS_STATE
+from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
 from capi.capi_abi import (
     CAPI_ABI_VERSION, CAPI_OK, CAPI_REFUSED, CAPI_ARGUMENTS, CAPI_QUERY_MASK, CAPI_X_STEPS_SHIFT, CAPI_X_STEPS_MAX,
@@ -444,6 +445,7 @@ comptime _FW_GRID = 43
 comptime _FW_FOLDS = 44
 comptime _FW_NOTICE = 45
 comptime _FW_FUNCTION_CALL = 46
+comptime _FW_GET_PARAM_SIZES = 47  # lane behind-c-a (E3): mojolearn_estimator_get_param_sizes
 
 
 def _fwd(which: Int, name: StaticString, library: Int = COLUMN_FORWARD_CPU_LIBRARY) raises -> Int:
@@ -2423,14 +2425,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             + " SCORE_SAMPLES, FIT (FIT only for a fit method whose outputs are a RESULT; any other fit, with its"
             + " keywords, is mojolearn_member_fit), PARTIAL_FIT (a step with keywords, ESTIMATOR values through"
             + " handles) or NAMES (64: get_feature_names_out, its names in a RESULT)")
-    if op == MEMBER_OP_FIT and result == 0 and n_arrays == 0 and not (n_dst > 0 and (flags & CAPI_QUERY_MASK) > 0) and not (
-            n_keywords > 0 and (flags & CAPI_QUERY_MASK) == 0):
-        # (lane capi-root2, thin6-g3 T4: a plain fit with KEYWORDS, ESTIMATOR values among them through `handles`, is
-        # taken here too: mojolearn_member_fit has no `handles`; one compare)
-        return _arguments("mojolearn_member_call_named: a FIT through this call answers its outputs in a RESULT "
-            + "(result must not be NULL), takes the fit's keyword arrays (n_arrays > 0) or keywords (n_keywords > 0, "
-            + "ESTIMATOR values through handles), or writes a fit_output's outputs into its dsts (flags the "
-            + "fit_output, n_dst 1 or 2)")
+    # lane behind-c-a (E1, ~/mojolearn-evidence/briefs-20261210/behind-c-CORE-ENTRIES.md): ONE CALL ENTRY. A PLAIN FIT
+    # (query 0, no keyword, no array, no RESULT) is taken here too, by the plain-fit branch below (the body
+    # mojolearn_member_fit runs, `member_state_fit`), so an adapter makes every fit, step and call through this one
+    # entry and chooses nothing among mojolearn_member_fit / _call / _call_named. (Deleted: the refusal "a FIT through
+    # this call answers its outputs in a RESULT ...", which made every adapter keep that choice.) A fit_output asked
+    # with no dst and result NULL still reaches the RESULT branch, which keeps nothing for a NULL result.
     if state == 0:
         return _arguments("mojolearn_member_call_named: state is 0 (make one with mojolearn_estimator_new_named)")
     # interface version 13 (lane wire-core; contract A3.1): the ARRAY BLOCK is read by a method that declares one, and
@@ -2457,17 +2457,22 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
     if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0)
             ) and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
-    if bad.byte_length() == 0:
+    var fitting = op == MEMBER_OP_FIT or op == MEMBER_OP_PARTIAL_FIT
+    if bad.byte_length() == 0 and not fitting:
+        # (lane behind-c-a, E1: a fit's TEXT y is its labels, checked below as mojolearn_member_fit checks it)
         bad = _text_y_refusal(op, y_rows, y_cols, y_dtype)
     if bad.byte_length() > 0:
         return _arguments("mojolearn_member_call_named: " + bad)
-    if op != MEMBER_OP_FIT and op != MEMBER_OP_PARTIAL_FIT and _sparse_yw(y, y_dtype, weights, weights_dtype):
+    if not fitting and _sparse_yw(y, y_dtype, weights, weights_dtype):
         # lane core9: only X takes the sparse layout (a fit's is the core's own refusal, member_host_door's fit)
         return _refused(_SPARSE_YW_TEXT)
     # lane wire6: CAPI_CALL_NOTICES (the caller reads the call's warnings: CAPI_NOTICED) taken out first, one bit test
     var notices_word = (flags & CAPI_CALL_NOTICES) if flags >= 0 else 0
-    var query = (flags & ~CAPI_CALL_NOTICES) & CAPI_QUERY_MASK
-    var steps = (flags & ~CAPI_CALL_NOTICES) >> CAPI_X_STEPS_SHIFT
+    # lane behind-c-a (E1): MOJOLEARN_CALL_CHECK_DST, as mojolearn_member_call takes it (the core sizes the answer and
+    # refuses a dst of other extents, `_dst_extents_refuse`); taken out first, one bit test
+    var check_dst = flags >= 0 and (flags & CAPI_CALL_CHECK_DST) != 0
+    var query = (flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST) & CAPI_QUERY_MASK
+    var steps = (flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST) >> CAPI_X_STEPS_SHIFT
     if flags < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_call_named: flags is a method's query + 1 (0 none, at most "
             + String(CAPI_QUERY_MASK) + ") plus MOJOLEARN_X_STEPS(t) for X of rank 3, got " + String(flags))
@@ -2489,6 +2494,12 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # the caller gives it back; lane core10 (item 5): a STATE_LOCKED kind's call takes its state's lock, or the
         # process lock and every named state's lock when its values name other states (`_call_locks`)
         _call_locks(entry, state, n_keywords, kinds, integers, handles, lock)
+        if fitting and y_rows > 0 and (y_dtype & 255) == SCHEMA_DTYPE_TEXT and (
+                y_cols < 1 or (y_cols != 1 and not entry[].record.y_raw)):
+            # lane behind-c-a (E1): a fit's TEXT y as mojolearn_member_fit checks it (its words): y_rows labels x 1
+            # column, n x c TEXT columns only for a y taken as given (Harmony's batch). One compare for a y not TEXT
+            return _arguments("mojolearn_member_call_named: a TEXT y (MOJOLEARN_DTYPE_TEXT) is y_rows labels x 1 column "
+                + "(n x c TEXT columns only for a y taken as given: Harmony's batch), got y_cols " + String(y_cols))
         if family == MEMBER_FAMILY_LM_CAUSAL and op == MEMBER_OP_PREDICT and query == CAUSAL_CHECK_QUERY + 1:
             # lane thin7-core item 3 (wired by lane capi-root2): CausalLM.check is the core check of this state
             # (`_causal_check_call`, the check function's route row). One compare for every other state
@@ -2753,13 +2764,14 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:
                 noticed = True
             return CAPI_NOTICED if noticed else CAPI_OK
-        if op == MEMBER_OP_FIT and query == 0 and (n_arrays > 0 or n_keywords > 0) and not entry[].record.returns_result(
-                MEMBER_OP_FIT, 0):
+        if op == MEMBER_OP_FIT and query == 0 and not entry[].record.returns_result(MEMBER_OP_FIT, 0):
             # a plain FIT given arrays: a C54 block (BatchFeed's batches) is in `call` above; any other block is the
             # fit's KEYWORD ARRAYS by name (core/member_fit_arrays.mojo, lane lack-a2's W9), refused there in Python's
             # words for a class that takes none. A classifier's y is its labels (MOJOLEARN_CLASSES_LABELS): the
-            # generated adapters hand labels as given. What the fit changed is kept as mojolearn_member_fit keeps it
-            if not declares and not label_sets:
+            # generated adapters hand labels as given. What the fit changed is kept as mojolearn_member_fit keeps it.
+            # lane behind-c-a (E1): a plain fit with no keyword and no array too (was mojolearn_member_fit's alone: the
+            # same `member_state_fit`), so every adapter fits through this one entry
+            if (n_arrays > 0 or n_keywords > 0) and not declares and not label_sets:
                 fit_views = _fit_arrays_views(n_arrays, array_keys, arrays, ranks, shapes, array_dtypes, fit_keys,
                                               block.admitted)
                 _array_one_refusal(entry, fit_keys)  # lane core10 (mechanism 6): eval_set's one pair, counted here
@@ -2796,6 +2808,11 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(ids_held)  # lane core-audit2: named on this return path too (AGENTS.md part 6)
             _ = len(ragged_x_held)
             _ = len(ragged_y_held)
+            # lane behind-c-a (E1): a fit that left warnings on the channel answers MOJOLEARN_NOTICED to a caller that
+            # asked (MOJOLEARN_CALL_NOTICES), as mojolearn_member_fit answers it (was CAPI_OK: a keyword fit's
+            # column-vector y warning was read only by a kind with MOJOLEARN_CAN_NOTICES). One length test otherwise
+            if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:
+                return CAPI_NOTICED
             return CAPI_OK
         if op == MEMBER_OP_FIT and query > 0 and n_dst > 0 and not admit and not entry[].record.returns_result(
                 MEMBER_OP_FIT, query):
@@ -2831,6 +2848,8 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             _ = len(ids_held)  # lane core-audit2: named on this return path too (AGENTS.md part 6)
             _ = len(ragged_x_held)
             _ = len(ragged_y_held)
+            if notices_word != 0 and len(entry[].record.call_notice_texts) > 0:
+                return CAPI_NOTICED  # lane behind-c-a (E1): as the plain fit above, mojolearn_member_fit's answer
             return CAPI_OK
         if op == MEMBER_OP_FIT:
             # ABI 10 (audit-p3-m-trees SHARED NEED 2): a FIT method whose outputs are a RESULT (RandomTreesEmbedding's
@@ -2913,6 +2932,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 member_host_call_list_dsts(plan, entry[].record, op, call, named.keys, named.values, list_sizes,
                                            list_dsts)
             else:
+                if check_dst:
+                    # lane behind-c-a (E1): the caller's MOJOLEARN_CALL_CHECK_DST, as mojolearn_member_call takes it (was
+                    # each adapter's own extent check of its `*_into` dst). One Bool test for every other call
+                    _dst_extents_refuse(entry, op, query - 1 if query > 0 else -1, steps, call)
                 member_host_call(plan, entry[].record, op, call, named.keys, named.values, second, kept, x_inout)
         _ = len(block.ptrs)  # the block's own words (a cast, a reordered list) are read through call's words
         _ = len(block.held)
@@ -3210,6 +3233,79 @@ def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+@export
+def mojolearn_member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int,
+                               x_dtype: Int, y: Int, y_rows: Int, y_cols: Int, y_dtype: Int, n_keywords: Int,
+                               form: Int) abi("C") -> Int:
+    """THE FORM OF THE COMING CALL, ASKED WITH THE CALL'S OWN ARGUMENTS (lane behind-c-a, E2;
+    ~/mojolearn-evidence/briefs-20261210/behind-c-CORE-ENTRIES.md). op, flags, x, rows, cols, x_dtype, y, y_rows, y_cols
+    and y_dtype exactly as the coming mojolearn_member_call_named passes them, and the keyword count it passes; form[17]
+    as mojolearn_member_output_form_x (words 0 .. 7 mojolearn_member_output_form's, 8 the answer's rank in X's terms,
+    9 .. 16 its extents; for an X that is no strided descriptor, word 3 and its three extents). The translation of a call
+    into its sizing ask, which every adapter made itself (Rust `output_form` / `fit_output_form`, Go `presentedForm`,
+    C++ `form_of`, Julia, R, MATLAB, Lean, Python), made once here:
+    - op FIT with a query field q (a fit output) is q's fit-output ask (MOJOLEARN_SIZE_FIT_OUTPUT); a FIT without one and
+      a PARTIAL_FIT answer nothing to size (refused in words);
+    - a strided X (MOJOLEARN_LAYOUT_STRIDED) is asked as the call reads it (mojolearn_member_output_form_x), any other
+      X by its rows and columns;
+    - a TABLE y's word is the one its fit keeps (mojolearn_member_y_word's rule, no second call); a strided y's element
+      word beside MOJOLEARN_LAYOUT_STRIDED; MOJOLEARN_LAYOUT_Y_MATRIX as the y word carries it; y's columns are the
+      targets; X NULL with y given: y's rows (a method without X sized by y, as the label transformers' fits);
+    - MOJOLEARN_CALL_FORM_KEYWORDS asked by a call with keywords (n_keywords > 0) answers MOJOLEARN_CALL_FORM_RESULT.
+    One call, as the ask it replaces (two for a table y before). Locks: the two form entries' own."""
+    comptime assert CAPI_X_FORM_WORDS == 9 + 8, "call_form: form_x's words"
+    if form == 0:
+        return _arguments("mojolearn_member_call_form: form is NULL")
+    if flags < 0 or n_keywords < 0:
+        return _arguments("mojolearn_member_call_form: flags is the call's (a method's query + 1, a fit's fit output), "
+            + "n_keywords a count, got " + String(flags) + ", " + String(n_keywords))
+    if op == MEMBER_OP_PARTIAL_FIT:
+        return _arguments("mojolearn_member_call_form: a PARTIAL_FIT writes no output to size")
+    var fields = flags & ~CAPI_CALL_NOTICES & ~CAPI_CALL_CHECK_DST  # the call's own words, ignored by its sizing
+    var query = fields & CAPI_QUERY_MASK
+    var ask_op = op
+    var ask_flags = fields
+    if op == MEMBER_OP_FIT:
+        if query == 0:
+            return _arguments("mojolearn_member_call_form: a FIT without a fit output (its query field) writes no "
+                + "output to size")
+        ask_op = query  # the fit output's operation, asked from the settings and THIS input
+        ask_flags = (fields - query) | CAPI_SIZE_FIT_OUTPUT
+    var y_given = y != 0 and y_rows > 0
+    var targets = y_cols if y_given else 0
+    var y_word = y_dtype if y_given else -1
+    try:
+        if y_given and y_dtype >= 0 and (y_dtype & TABLE_X) != 0:
+            # mojolearn_member_y_word's rule: the word the fit keeps for this table (its pieces' words and Arrow formats)
+            y_word = table_label_word(y, ADMIT_ACCEPT_CORE_REALS) | (y_dtype & MEMBER_Y_MATRIX)
+        elif y_given and y_dtype >= 0 and (y_dtype & ADMIT_LAYOUT_STRIDED) != 0:
+            # a described y: its element dtype in the low byte beside MOJOLEARN_LAYOUT_STRIDED (the descriptor's word 1)
+            var yw = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=y)
+            y_word = (Int(yw[1]) & 255) | ADMIT_LAYOUT_STRIDED | (y_dtype & MEMBER_Y_MATRIX)
+    except error:
+        return _refused(String(error))
+    var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=form)
+    var rc: Int
+    if x != 0 and x_dtype >= 0 and (x_dtype & ADMIT_LAYOUT_STRIDED) != 0:
+        rc = mojolearn_member_output_form_x(family, state, ask_op, ask_flags, x, x_dtype, targets, y_word, form)
+    else:
+        var ask_rows = rows
+        var features = cols
+        if x == 0:
+            ask_rows = y_rows if y_given else 0
+            features = 0
+        rc = mojolearn_member_output_form(family, state, ask_op, ask_flags, ask_rows, features, targets, y_word, form)
+        if rc == CAPI_OK:
+            f[8] = f[3]  # the answer's rank and extents in X's terms: the form's own (no X descriptor to lay out)
+            for a in range(8):  # small-loop(the answer's eight extent words)
+                f[9 + a] = f[4 + a] if a < 3 else Int64(0)
+    if rc != CAPI_OK:
+        return rc
+    if n_keywords > 0 and Int(f[7]) == PRESENT_CALL_KEYWORDS:
+        f[7] = Int64(PRESENT_CALL_RESULT)  # a keyworded call reads a keyword-sized answer from the RESULT
+    return CAPI_OK
 
 
 @export
@@ -6643,6 +6739,50 @@ def _estimator_get_param_items_locked(state: Int, key: Int, numbers: Int, number
 
 
 @export
+def mojolearn_estimator_get_param_sizes(state: Int, key: Int, n_numbers: Int, n_integers: Int,
+                                        texts_length: Int) abi("C") -> Int:
+    var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
+    var rc = _estimator_get_param_sizes_locked(state, key, n_numbers, n_integers, texts_length, lock)
+    lock.give()
+    return rc
+
+
+def _estimator_get_param_sizes_locked(state: Int, key: Int, n_numbers: Int, n_integers: Int, texts_length: Int,
+                                      mut lock: ProcessLockHold) -> Int:
+    """THE PARTS OF get_params()[key], SIZED BY THE CORE (lane behind-c-a, E3;
+    ~/mojolearn-evidence/briefs-20261210/behind-c-CORE-ENTRIES.md): the element counts mojolearn_estimator_get_param_items
+    writes into each of its three buffers (the same rule as its body above: the value's doubles, its exact integers or
+    handles, the joined text's bytes without its NUL), 0 for a part the value has not. Was every adapter's per-kind
+    table (NUMBERS / ARRAY n doubles, DICT 2n or n, INTEGERS / ESTIMATOR_LIST n integers, texts for DICT / TEXTS /
+    ESTIMATOR_LIST: Rust `param_items`, Go `paramItems`, C++, Julia, R, Lean, the Mojo API, Python) and the sizing call
+    of get_param_items. Each pointer may be NULL. Once per read; nothing copied."""
+    if state == 0 or key == 0:
+        return _arguments("mojolearn_estimator_get_param_sizes: state and key must not be 0 / NULL")
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_get_param_sizes")
+        if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's (one compare), as get_param_items
+            return column_call5(_fwd(_FW_GET_PARAM_SIZES, "mojolearn_estimator_get_param_sizes", entry[].library), state,
+                                key, n_numbers, n_integers, texts_length)
+        lock = ProcessLockHold(entry[].process_lock, entry[].record.mask, entry[].state_lock)
+        var value = _param_value(entry, key)
+        var ints = len(value.exact)
+        if ints == 0 and (value.kind == SCHEMA_VALUE_ESTIMATOR_LIST or value.kind == SCHEMA_VALUE_ESTIMATOR):
+            ints = len(value.handles)
+        var text_bytes = 0
+        if len(value.texts) > 0:
+            text_bytes = value.text.byte_length()
+        else:
+            for k in range(len(value.keys)):  # small-loop(a dict's keys / a list's names, once per read)
+                text_bytes += value.keys[k].byte_length() + (1 if k > 0 else 0)  # the "\x1f" between two
+        _put_or_skip(n_numbers, lent_len(value))
+        _put_or_skip(n_integers, ints)
+        _put_or_skip(texts_length, text_bytes)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+@export
 def mojolearn_estimator_get_param_times(state: Int, key: Int, unit: Int, unit_count: Int, flags: Int, ticks: Int,
                                         ticks_cap: Int, count: Int) abi("C") -> Int:
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
@@ -7163,6 +7303,76 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
             t[k] = Int64(sizes[at + 1])
             for a in range(FUNCTION_RANK_MAX):  # small-loop(one output's axes: 8)
                 s[FUNCTION_RANK_MAX * k + a] = Int64(sizes[at + 2 + a])
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#: lane behind-c-a (E4): mojolearn_function_call_form's per-output call forms (capi/mojolearn_core.h
+#: MOJOLEARN_CALL_FORM_DST 0 / _RESULT 1 beside the member's, _NONE 4, _SCALAR 5)
+comptime _FUNCTION_FORM_DST = 0
+comptime _FUNCTION_FORM_RESULT = 1
+comptime _FUNCTION_FORM_NONE = 4
+comptime _FUNCTION_FORM_SCALAR = 5
+
+
+def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: Int, dtype: Int,
+                          extents: MutPointer[Int64, MutUntrackedOrigin]) -> Int:
+    """How the coming mojolearn_function_call takes visible output `k` (index into the layout's outputs): a SCALAR its
+    value slot; an output no call writes for these values (rank 0, dtype -1), or the sizes output another is cut by or
+    whose families another answers (it leaves the RESULT), NONE; an ARRAY of known extents that is answered as itself,
+    a DST of those extents; any other (data-sized, nested, written by the entry, a STATE) a RESULT field. The rule each
+    adapter wrote from the kind, the extents and its generated nested / sizes facts. Once per output per sizing."""
+    ref o = plan_outputs[k]
+    if o.kind == FUNCTION_OUTPUT_SCALAR:
+        return _FUNCTION_FORM_SCALAR
+    for j in range(len(plan_outputs)):  # small-loop(the function's outputs)
+        if plan_outputs[j].split_by == k or plan_outputs[j].families_of == k:
+            return _FUNCTION_FORM_NONE
+    if dtype < 0 and rank == 0:
+        return _FUNCTION_FORM_NONE
+    if (o.kind != FUNCTION_OUTPUT_ARRAY or o.by_entry or o.from_result or o.list_items or o.split_by >= 0
+            or o.per_item >= 0 or o.container_form != 0 or o.container_rows or o.parts_tuple
+            or len(o.field_names) > 0 or o.families_of >= 0 or o.text_form != 0 or dtype < 0):
+        return _FUNCTION_FORM_RESULT
+    for a in range(min(rank, FUNCTION_RANK_MAX)):  # small-loop(the output's axes)
+        if extents[a] < 0:
+            return _FUNCTION_FORM_RESULT
+    return _FUNCTION_FORM_DST
+
+
+@export
+def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
+                                 tuples: Int, handles: Int, n_arrays: Int, array_keys: Int, ranks: Int, shapes: Int,
+                                 array_dtypes: Int, dst_ranks: Int, dst_shapes: Int, dst_dtypes: Int,
+                                 dst_forms: Int) abi("C") -> Int:
+    """A FUNCTION'S OUTPUTS SIZED AND FORMED FOR THE CALL'S ARRAYS (lane behind-c-a, E4;
+    ~/mojolearn-evidence/briefs-20261210/behind-c-CORE-ENTRIES.md): mojolearn_function_outputs (dst_ranks, dst_dtypes one
+    word per visible output, dst_shapes eight), with the arrays' dtype words given so an output whose dtype follows an
+    input array is answered in it (mojolearn_function_output_dtypes' rule folded in: no generated "follows" fact and no
+    second call), and dst_forms[k] how the coming mojolearn_function_call takes output k (`_function_output_form`:
+    MOJOLEARN_CALL_FORM_DST, _RESULT, _NONE, _SCALAR). Was every adapter's per-output allocation rule. array_dtypes may
+    be NULL (no output then follows an array: the plain sizes). One call, nothing read but the shapes and words."""
+    if dst_forms == 0:
+        return _arguments("mojolearn_function_call_form: dst_forms must not be NULL")
+    var rc = mojolearn_function_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
+                                        array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes)
+    if rc != CAPI_OK:
+        return rc
+    try:
+        var plan = function_plan_at(function)
+        var n_visible = len(plan[].visible)
+        if array_dtypes != 0:
+            rc = mojolearn_function_output_dtypes(function, n_arrays, array_keys, array_dtypes, n_visible, dst_dtypes)
+            if rc != CAPI_OK:
+                return rc
+        var r = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_ranks)
+        var t = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_dtypes)
+        var s = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_shapes)
+        var f = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst_forms)
+        for v in range(n_visible):  # small-loop(the visible outputs)
+            f[v] = Int64(_function_output_form(plan[].layout.outputs, plan[].visible[v], Int(r[v]), Int(t[v]),
+                                               s + FUNCTION_RANK_MAX * v))
         return CAPI_OK
     except error:
         return _refused(String(error))
