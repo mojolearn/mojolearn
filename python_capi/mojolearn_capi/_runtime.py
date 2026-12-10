@@ -3468,25 +3468,28 @@ def _function_named(name):
 
 def _field_method(field):
     """A record method answering its field (lane wiring-core, G08 W2). Lane wiring-rows (the G08 W2 edge): `field` may
-    be {"field", "function", "arrays", "param", "kept"}: a value of `param` other than the result's (`kept` field;
-    None is the result's) is ONE call of that core function over the result's named arrays (conf_int at another alpha:
-    logistic_conf_int(params, bse, alpha), the fit's own interval body), as origin/main answered it."""
+    be {"field", "function", "arrays", "param"}: a value of `param` given (not None) is ALWAYS ONE call of that core
+    function over the result's named arrays (conf_int at any alpha: logistic_conf_int(params, bse, alpha), the fit's
+    own interval body, so the kept alpha answers the kept interval); None answers the kept field. (lane py-thin,
+    core10 M10: the kept-alpha compare and its refusal deleted; a method of no function takes no argument.)"""
     spec = field if isinstance(field, dict) else {"field": field}
+    function = spec.get("function")
+
+    def get(self, name):
+        return self[name] if hasattr(self, "__getitem__") else getattr(self, name)
+
+    if function is None:
+        def method(self):
+            return get(self, spec["field"])
+        return method
 
     def method(self, alpha=None):
-        def get(name):
-            return self[name] if hasattr(self, "__getitem__") else getattr(self, name)
-        kept = self.get(spec.get("kept", "_alpha")) if hasattr(self, "get") else None
-        same = (kept is not None and _is_real(alpha) and not _is_bool(alpha) and float(alpha) == float(kept))
-        if alpha is not None and not same and spec.get("function"):
-            # (the core checks the value, in origin/main's words: its kind, then (0, 1))
-            arrays = [get(a) for a in spec.get("arrays", ())]
-            answer = _function_named(spec["function"])(*arrays, **{spec.get("param", "alpha"): alpha})
-            return _field(answer, spec["field_of_call"]) if spec.get("field_of_call") else answer
-        if alpha is not None and not same:
-            raise ValueError("conf_int: this result holds the interval at alpha=%r; call the function again with "
-                             "alpha=%r" % (kept, alpha))
-        return get(spec["field"])
+        if alpha is None:
+            return get(self, spec["field"])
+        # (the core checks the value, in origin/main's words: its kind, then (0, 1))
+        answer = _function_named(function)(*[get(self, a) for a in spec.get("arrays", ())],
+                                           **{spec.get("param", "alpha"): alpha})
+        return _field(answer, spec["field_of_call"]) if spec.get("field_of_call") else answer
     return method
 
 
@@ -4058,16 +4061,10 @@ class _Contained:
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        try:
-            value = self.inner.__get__(obj, cls)
-        except AttributeError:
-            # lane parity-wiring (parity-large-c W4): an attribute named like a constructor parameter that the core
-            # holds only for some of its forms (Conv padding as sizes): the other forms answer the parameter as given
-            # ('same' / 'valid'), as origin/main kept the str
-            params = obj.get_params(deep=False) if hasattr(obj, "get_params") else {}
-            if self.name in params:
-                return params[self.name]
-            raise
+        # (lane py-thin, core10 M9: the AttributeError -> get_params fallback deleted: an attribute the core holds only
+        # for some forms answers the given spelling itself (Conv padding='same': core/member_schema_run.mojo
+        # `schema_attribute_given_text`, one text field read as the VALUE form))
+        value = self.inner.__get__(obj, cls)
         keys = getattr(obj, self.keys_from) if self.keys_from else None
         # (Deleted, lane adapters-thin row 5: the "csr" record branch; the core answers a csr container attribute as its
         # CSR RESULT, `_result_value`)
