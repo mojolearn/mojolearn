@@ -580,7 +580,12 @@ mc_make <- function(c, cls, construct, framework = NULL) {
   if (is.null(fn)) mc_skip(sprintf("estimator %s is not offered in R (no constructor function)", cls))
   spec <- mojolearn:::.ml_spec(cls)
   params <- mc_construct(c, construct, spec$position_params)
-  mc_state(do.call(get(fn, envir = asNamespace("mojolearn")), params), cls)
+  model <- do.call(get(fn, envir = asNamespace("mojolearn")), params)
+  # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): the state is of the class
+  # the core answers, always (a named constructor's state is the class it constructs: LanguageModel(config) is a
+  # Sequential, whose methods a later call names); the case's name when the core names none
+  core <- if (inherits(model, "mojolearn_model")) mojolearn:::.ml_state_class(mojolearn:::.state(model)) else NULL
+  mc_state(model, if (is.character(core) && length(core) == 1L && nzchar(core)) core else cls)
 }
 
 # expr's answer and its error: list(value, error); a skip or a broken record passes through. The adapter's warnings
@@ -768,6 +773,23 @@ mc_expect <- function(c, s, x) {
     if (!same) mc_fail(c, sprintf("%s: shape [%s] differs from the expected shape [%s]", what,
                                   paste(f$shape, collapse = ", "), paste(want, collapse = ", ")))
   }
+  if (!is.null(f$texts) && (!is.null(x[["at"]]) || !is.null(x[["count"]]))) {
+    # lane fix-convc-audit (the C runner's TEXT rules, src/capi/tests/member_cases_run.h): a TEXT output's values are
+    # its texts, never a numeric view, which a TEXT field does not have: `count` counts them, `at` selects them (from
+    # 0) for `text` (WaveletPacket.get_level's paths, woe_binning's dtype)
+    if (!is.null(x[["count"]]) && length(f$texts) != as.integer(x[["count"]]))
+      mc_fail(c, sprintf("%s: %d elements, expected %d", what, length(f$texts), as.integer(x[["count"]])))
+    if (!is.null(x[["at"]])) {
+      for (k in as.integer(unlist(x[["at"]]))) {
+        if (k < 0L || k >= length(f$texts)) {
+          mc_fail(c, sprintf("%s: value %d is outside its text", what, k))
+        } else if (!is.null(x[["text"]]) && !identical(f$texts[[k + 1L]], mc_text(x[["text"]]))) {
+          mc_fail(c, sprintf("%s[%d]: text\n  got:  %s\n  want: %s", what, k, f$texts[[k + 1L]], mc_text(x[["text"]])))
+        }
+      }
+      return(invisible(NULL))
+    }
+  }
   if (!is.null(x$text)) {
     want <- mc_text(x$text)  # (version 2 `case_dir_expect`)
     if (is.null(f$texts) || length(f$texts) == 0L || !identical(f$texts[[1L]], want)) {
@@ -866,7 +888,7 @@ mc_expect <- function(c, s, x) {
     i <- which(!is.nan(v))
     if (length(i) > 0L) mc_fail(c, sprintf("%s[%d] = %.17g is not NaN", what, i[[1L]] - 1L, v[[i[[1L]]]]))
   }
-  if (!is.null(x$count) && n != x$count) mc_fail(c, sprintf("%s: %d elements, expected %d", what, n, as.integer(x$count)))
+  if (is.null(f$texts) && !is.null(x$count) && n != x$count) mc_fail(c, sprintf("%s: %d elements, expected %d", what, n, as.integer(x$count)))
   if (isTRUE(x$distinct)) {
     # (two elements equal as C's ==: a NaN equals nothing)
     eq <- outer(v, v, "==")
