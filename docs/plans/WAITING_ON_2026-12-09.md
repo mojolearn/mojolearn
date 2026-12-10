@@ -10,6 +10,29 @@ the GPU boxes. No builds while lanes are working. This is not a release.
 
 ## 0. STATE ON 2026-12-09, EVENING (read this first; sections 1, 1b and 2 below are history)
 
+### 0a. Compile round, laptop part (2026-12-10, running record; logs in `~/mojolearn-evidence/compile-20261210/`)
+
+Nothing here is a build of the library: these are the checks the laptop can make without it.
+
+| What | How | Result |
+|---|---|---|
+| Mojo front end of the C library | `fe.sh` (guarded `capi_build.sh --compile-check`, one worker) | eleven errors fixed over seven runs; the eighth ran 646 s with no error and was stopped by the guard for a quiet log. Whether that is code generation or a compiler stall is being measured (`frontend-<sha>.log.samples`: CPU and memory every 20 s) |
+| C smoke runners | `cc -fsyntax-only` | pass (two helpers restored in `smoke_p3nn2a.h`) |
+| Go | `go build`, `go test -c` | package compiles, tests compile to the link step. Three name collisions fixed; `Bools` type against `Bools(...)` predates this wave, so the Go package had not compiled for some time |
+| Rust | `cargo check --all-targets`, also `--features conformance` | pass (one generated macro row, one test match) |
+| C++ | `clang++ -std=c++17 -fsyntax-only` on the three test files | pass. An input's Python alias left seven methods out (PLSRegression had no `fit`): LEFT 79 -> 72 |
+| Julia | parse of every file, then `include` of the module | loads to the library load (one splat) |
+| R | `parse` of 25 files, `cc -fsyntax-only` of the two C files | pass |
+| MATLAB | Octave's parser over 1,026 files, MEX C file against Octave's header | pass after one fix: `Model` had two static methods named `tree_value`, which refuses the class and every estimator under it |
+| Lean | `lake build` | pass |
+| Python adapter | `compileall` | pass |
+
+Not checked on the laptop: the Mojo API adapter and the 1,158 native checks (they need the compiler past the front
+end), every runner and test (they need the library).
+
+Found and owed after the first build: the generated C++ still leaves 72 methods out and Rust 61 (Go 3); each needs
+its form or its reason.
+
 Andrew, 2026-12-09 evening: "we must do EVERYTHING in the plan ... then compile and debug and fix"; "MOVE WHATEVER WE
 CAN INTO THE CORE and make the adapters THIN"; no release without CPU and GPU working (AGENTS.md part 4). Spend limit
 is fine. Briefs: `~/mojolearn-evidence/briefs-20261209/wave6_common.md` and one `<lane>.md` per lane; results
