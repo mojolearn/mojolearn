@@ -32,6 +32,10 @@ import (
 type caseNode struct {
 	kind  byte // 'n' 't' 'f' 'i' 'd' 's' 'a' 'o'
 	i     int64
+	// wide: an int beyond int64 (the format's ints have any size: Python's int, tools/ops/conformance_cases.py
+	// read_cases), held whole as its decimal digits; d then holds its nearest float64 (Python's float(int)), which is
+	// what number() and every float comparison read. i is 0 for a wide int; no int64 reader takes it as an int64.
+	wide  string
 	d     float64
 	s     string
 	keys  []string   // an object's keys, in the file's order
@@ -74,6 +78,9 @@ func (n caseNode) text() string {
 func (n caseNode) number() float64 {
 	switch n.kind {
 	case 'i':
+		if n.wide != "" {
+			return n.d
+		}
 		return float64(n.i)
 	case 'd':
 		return n.d
@@ -89,7 +96,7 @@ func (n caseNode) truthy() bool {
 	case 't':
 		return true
 	case 'i':
-		return n.i != 0
+		return n.i != 0 || n.wide != ""
 	case 'd':
 		return n.d != 0
 	case 's':
@@ -110,6 +117,9 @@ func (n caseNode) String() string {
 	case 'f':
 		return "False"
 	case 'i':
+		if n.wide != "" {
+			return n.wide
+		}
 		return strconv.FormatInt(n.i, 10)
 	case 'd':
 		return strconv.FormatFloat(n.d, 'g', -1, 64)
@@ -200,6 +210,14 @@ func parseCaseNode(toks []string, at *int) (caseNode, error) {
 		return caseNode{kind: tok[0]}, nil
 	case 'i':
 		v, err := strconv.ParseInt(tok[1:], 10, 64)
+		if ne, ok := err.(*strconv.NumError); ok && ne.Err == strconv.ErrRange {
+			// an int beyond int64 (e.g. a scale of 2^121): held whole, never clamped or refused (field wide)
+			d, ferr := strconv.ParseFloat(tok[1:], 64)
+			if ferr != nil && !math.IsInf(d, 0) {
+				return caseNode{}, fmt.Errorf("an int token %q: %v", tok, ferr)
+			}
+			return caseNode{kind: 'i', wide: tok[1:], d: d}, nil
+		}
 		return caseNode{kind: 'i', i: v}, err
 	case 'd':
 		switch tok[1:] {
@@ -589,6 +607,9 @@ func loadMemberCases(es []caseNode) {
 func statedInt(v caseNode) (int64, error) {
 	switch v.kind {
 	case 'i':
+		if v.wide != "" {
+			return 0, fmt.Errorf("the stated value %s is beyond int64", v)
+		}
 		return v.i, nil
 	case 'd':
 		if !math.IsNaN(v.d) && !math.IsInf(v.d, 0) && v.d == math.Trunc(v.d) {
@@ -690,8 +711,8 @@ func caseValue(kind string, v caseNode, cols int) (Value, error) {
 		}
 		out := make([]int64, len(v.items))
 		for k, x := range v.items {
-			if x.kind != 'i' {
-				return Value{}, fmt.Errorf("the stated value %s is no list of integers", v)
+			if x.kind != 'i' || x.wide != "" {
+				return Value{}, fmt.Errorf("the stated value %s is no list of int64 integers", v)
 			}
 			out[k] = x.i
 		}
@@ -773,7 +794,7 @@ func caseFunctionValue(v caseNode) (Value, error) {
 func caseElems[T float32 | float64 | int32 | int64 | uint8 | uint32 | int8](data caseNode) []T {
 	out := make([]T, len(data.items))
 	for k, x := range data.items {
-		if x.kind == 'i' {
+		if x.kind == 'i' && x.wide == "" {
 			out[k] = T(x.i)
 		} else {
 			out[k] = T(x.number())

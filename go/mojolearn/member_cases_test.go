@@ -614,7 +614,7 @@ func recordElems[T Number](data caseNode, conv func(caseNode) T) []T {
 }
 
 func intOf(x caseNode) int64 {
-	if x.kind == 'i' {
+	if x.kind == 'i' && x.wide == "" {
 		return x.i
 	}
 	return int64(mcNumber(x))
