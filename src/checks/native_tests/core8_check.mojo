@@ -16,7 +16,9 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.member_abi import MemberCall, MEMBER_I64, MEMBER_I32, MEMBER_F32
 from core.member_set_run import MemberFitExtras, member_fit_extras_apply, member_fit_extras_clear
 from core.member_call_forms import member_call_label_sets
-from core.member_schema_types import SCHEMA_DTYPE_TEXT
+from core.member_schema_types import SCHEMA_DTYPE_TEXT, SchemaValue, SCHEMA_VALUE_FLOAT
+from core.member_param_tree import tree_node_value
+from core.member_untyped import UNTYPED_MARK, untyped_marked
 
 
 def test_extras_keep_the_given_id_dtypes() raises:
@@ -146,6 +148,18 @@ def test_label_sets_texts_and_refusals() raises:
     _ = len(sa)
     _ = len(sb)
     _ = len(datas)
+
+
+def test_untyped_tree_leaf_stays_marked() raises:
+    # one FLOAT node whose second word carries the untyped mark (capi `_c_named_into` writes it) and one plain FLOAT
+    var tree = SchemaValue(SCHEMA_VALUE_FLOAT, 0.0, String(""))
+    tree.exact = [Int64(SCHEMA_VALUE_FLOAT), UNTYPED_MARK, Int64(SCHEMA_VALUE_FLOAT), Int64(0)]
+    tree.numbers = [3.0, 3.0]
+    tree.texts = [String(""), String("")]
+    var marked = tree_node_value(tree, 0, String("grid"))
+    require(untyped_marked(marked) and marked.number == 3.0, "an untyped FLOAT leaf is a marked FLOAT")
+    var plain = tree_node_value(tree, 1, String("grid"))
+    require(not untyped_marked(plain) and plain.kind == SCHEMA_VALUE_FLOAT, "a plain FLOAT leaf stays a FLOAT")
 
 
 def main() raises:
