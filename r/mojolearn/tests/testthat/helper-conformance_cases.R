@@ -58,7 +58,7 @@ mlc_value <- function(st) {
 }
 
 mlc_read <- function(path) {
-  records <- list(F = list(), E = list(), S = list(), V = list(), X = list())
+  records <- list(F = list(), E = list(), S = list(), V = list(), X = list(), M = list())
   counts <- list()
   hash <- NA_character_
   for (line in readLines(path, encoding = "UTF-8", warn = FALSE)) {  # driver-loop: over the file's records
@@ -70,6 +70,10 @@ mlc_read <- function(path) {
       next
     }
     toks <- strsplit(line, "\t", fixed = TRUE)[[1L]]
+    # (a record kind this runner does not know is an error naming it: a future kind is never skipped silently)
+    if (!(toks[[1L]] %in% names(records))) {
+      stop(sprintf("conformance.cases: a record of kind '%s', which this runner does not know", toks[[1L]]))
+    }
     st <- new.env()
     st$toks <- toks
     st$at <- 2L
