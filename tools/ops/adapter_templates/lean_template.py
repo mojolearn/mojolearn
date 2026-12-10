@@ -594,10 +594,9 @@ def method_binders(m):
     sampleWeight, the keyword and scalar inputs), its arrays (a rich method's, not the held ones) and its keywords."""
     binders = []
     seen = {"m", "kwargs"}   # the wrapper's own binders (its locals end in "_")
-    sets = label_sets(m)
-    gone = {n for _, v, c in sets for n in (v, c)}
-    names = [camel(p) if p not in ("X", "y") else p for p, _, _ in sets]
-    names += [camel(n) if n not in ("X", "y") else n for n in input_names(m) if n not in gone]
+    # (lane mlb-fix: a label-set method's one binder is its plan's variadic array "y"; the plan gives it no inputs.
+    # Deleted: this function's own reading of "python_ragged", which named y twice once the plan made it an array)
+    names = [camel(n) if n not in ("X", "y") else n for n in input_names(m)]
     names += [camel(a["name"]) for a in m["arrays"] if not a["held"] and not a["held_by"]]
     names += [camel(q["name"]) for q in m["params"]]
     for c in names:
@@ -696,19 +695,40 @@ def method_forms_doc(m):
         extra += " `X` may be images: an NDArray of shape #[n, c, h, w]."
     if m.get("fit_keywords_of"):
         extra += " Other `kwargs` are the fit keywords of the estimator given as `%s`." % m["fit_keywords_of"]
-    for p, _, _ in label_sets(m):
-        extra += " `%s` is one NDArray of labels (numbers or texts) per sample." % ident(camel(p))
+    if m.get("label_sets"):
+        extra += " `y` is one NDArray of labels (numbers or texts) per sample."
     return extra
 
 
-def label_sets(m):
-    """Lane thin8-g3 (core8: MultiLabelBinarizer's fit / transform / fit_transform): the Python arguments given as LABEL
-    SETS (the manifest's "python_ragged" {P: {"counts": C, "values": V}}), as [(P, V, C)]. Lean takes P as
-    `Array NDArray`, one array per sample, sent as the array block's entries named V; the core joins the items and counts
-    them (core/member_call_forms.mojo RAGGED_LABEL_SETS), so C and V are no binders and nothing is flattened or counted
-    here."""
-    return [(p, s["values"], s["counts"]) for p, s in (m.get("python_ragged") or {}).items()
-            if isinstance(s, dict) and s.get("values") and s.get("counts")]
+# (Deleted, lane mlb-fix: `label_sets`, this template's own reading of the manifest's "python_ragged" (8 lines). The
+# plan says it: `label_sets` true and one variadic array "y" (plan.method_plan); `label_sets_text` renders it.)
+
+
+def label_sets_text(e, m, slot):
+    """THE LABEL SETS (plan `label_sets`: MultiLabelBinarizer's fit / transform / fit_transform; core8,
+    core/member_call_forms.mojo `member_call_label_sets`): the samples' label sets as `Array NDArray` (one array of
+    numbers or texts per sample), sent as the array block's entries named as the plan's one variadic array ("y"); ONE
+    Runtime.callRich with no X, no y and no outputs named (the answer read whole, as Runtime.call reads it). The core
+    joins and counts the items; nothing is flattened or counted here."""
+    sets = [a for a in m["arrays"] if a["variadic"]]
+    args = ["(m : %s)" % e["name"]]
+    blocks, given = [], []
+    for a in sets:
+        c = ident(camel(a["name"])) if a["name"] not in ("X", "y") else a["name"]
+        args.append("(%s : Array NDArray)" % c)
+        blocks.append("Runtime.blockMany %s %s" % (lean_string(a["name"]), c))
+    for q in m["params"]:
+        c = ident(camel(q["name"]))
+        args.append("(%s : Arg := .unset)" % c)
+        given.append("(%s, %s)" % (lean_string(q["name"]), c))
+    args.append("(kwargs : Kwargs := #[])")
+    kw = "(Runtime.given #[%s] kwargs)" % ", ".join(given) if given else "kwargs"
+    call = "Runtime.callRich m.model %d %s Option.none Option.none Option.none 0 #[] %s (%s) #[]" % (
+        slot, lean_string(m["name"]), kw, " ++ ".join(blocks))
+    if m["op"] in ("FIT", "PARTIAL_FIT") and m["output_form"] == "self" and not m["fit_output"]:
+        return [method_doc(e, m), "def %s %s : IO Unit := do" % (m["lean_name"], " ".join(args)),
+                "  let _ ← %s" % call]
+    return [method_doc(e, m), "def %s %s : IO Value :=" % (m["lean_name"], " ".join(args)), "  %s" % call]
 
 
 def method_text(e, m, slot):
@@ -719,12 +739,6 @@ def method_text(e, m, slot):
     fit = op in ("FIT", "PARTIAL_FIT")
     args = ["(m : %s)" % e["name"]]
     x_arg = y_arg = w_arg = "Option.none"
-    sets = label_sets(m)
-    for _, v, c in sets:
-        names.pop(v, None)
-        names.pop(c, None)
-    for p, _, _ in sets:
-        args.append("(%s : Array NDArray)" % ident(camel(p)))
     if "X" in names:
         if names["X"].get("optional"):
             args.append("(X : Option NDArray := Option.none)")
@@ -774,14 +788,8 @@ def method_text(e, m, slot):
         rich = "Runtime.callRich m.model %d %s %s %s %s 0 #[] %s blk_ %s" % (
             slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, rich_outputs_literal(m))
         call = "(let blk_ := %s; if blk_.isEmpty then %s else %s)" % (blk, call, rich)
-    if sets:
-        # (lane thin8-g3) THE LABEL SETS: one rich call, the samples' arrays as the block's V entries (with any keyword
-        # arrays after them), no outputs named: the answer read whole as Runtime.call reads it (callRich with #[])
-        blk = " ++ ".join("Runtime.blockMany %s %s" % (lean_string(v), ident(camel(p))) for p, v, _ in sets)
-        blk += "".join(" ++ Runtime.blockMany %s %s" % (lean_string(q["name"]), ident(camel(q["name"])))
-                       for q in arrays_kw)
-        call = "Runtime.callRich m.model %d %s %s %s %s 0 #[] %s (%s) #[]" % (
-            slot, lean_string(m["name"]), x_arg, y_arg, w_arg, kw, blk)
+    # (Deleted, lane mlb-fix: the label-set branch of this plain form (9 lines); a label-set method is rich in the plan
+    # and is `label_sets_text`)
     form = m["output_form"]
     pre = []
     if m["protocol"] == "len":
@@ -847,6 +855,8 @@ def rich_method_text(e, m, slot):
     declared order (each NDArray; an optional one an Option; a variadic one an Array; a method whose arrays are named
     takes (name, NDArray) pairs), its keywords (Args), ONE Runtime.callRich with the block laid out in the declared order
     (the model's kept arrays where an array is declared "held") and the outputs' kind words."""
+    if m["label_sets"]:
+        return label_sets_text(e, m, slot)
     names = {i["name"]: i for i in m["inputs"]}
     args = ["(m : %s)" % e["name"]]
     # (lane thin4-g3: a ragged X is form 3 whatever its items' dtype; the core checks each item's in its words)
