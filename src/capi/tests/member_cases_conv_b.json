@@ -1586,6 +1586,16 @@
        {"method": "fit", "on": "$leiden", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 2, "data": [0.0, 0.0, 0.25, 0.625, 0.5, 0.5, 0.75, 0.375, 1.0, 0.25, 1.25, 0.125, 10.0, 10.0, 10.25, 10.625, 10.5, 10.5, 10.75, 10.375, 11.0, 10.25, 11.25, 10.125]}]},
        {"attribute": "n_communities_", "on": "$leiden", "as": "$nc_leiden"},
        {"attribute": "labels_", "on": "$leiden", "expect": [{"count": 12, "dtype": "I32", "range": [-1, "inf"]}, {"less_than": "$nc_leiden.n_communities_"}]}
+     ]},
+    {"name": "p3sigspec_diffmap_first_eigenvalue_and_root",
+     "fixture": "capi/tests/smoke_p3sigspec.h:300-351 (5962180d95) p3ss_diffmap: DiffusionMap(n_comps 3, random_state 7) fitted on a path graph of 8 nodes (weights 1.0 / 0.5 alternating, symmetric): the first eigenvalue is 1 within 1e-4 (a connected graph's stationary component, _spectral_impl.py:793-794); pseudotime(root 0, n_dcs 3) is 0 at the root (lane conv-b, version 2 at; the pseudotime's maximum 1 stays C: no max)",
+     "estimator": "DiffusionMap",
+     "construct": [{"param": "n_comps", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 7}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 8, "data": [0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0.5, 0, 0, 0, 0, 0, 0, 0.5, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0]}]},
+       {"attribute": "eigenvalues_", "expect": [{"at": [0], "values": [1.0], "tolerance": 1e-4}]},
+       {"method": "pseudotime", "values": [{"key": "root", "kind": "int", "integer": 0}, {"key": "n_dcs", "kind": "int", "integer": 3}],
+        "expect": [{"at": [0], "values": [0]}]}
      ]}
   ]
 }
