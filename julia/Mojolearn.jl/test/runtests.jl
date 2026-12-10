@@ -210,6 +210,12 @@ function case_array(a)
     elseif dtype in ("C64", "C128")
         T = dtype == "C64" ? ComplexF32 : ComplexF64
         data = T[complex(case_value("float", d[i]), case_value("float", d[i+1])) for i in 1:2:length(d)]
+    elseif dtype == "DATETIME_NS"
+        # lane arrow-y: int64 nanoseconds since the epoch as Julia's DateTimes (the runtime describes them; the core
+        # makes the nanoseconds); a DateTime holds milliseconds, so a finer instant has no Julia form
+        all(x -> Int64(x) % 1_000_000 == 0, d) || error("a DATETIME_NS case array finer than milliseconds has no Julia form")
+        epoch = Mojolearn.Dates.unix2datetime(0)
+        data = Mojolearn.Dates.DateTime[epoch + Mojolearn.Dates.Millisecond(div(Int64(x), 1_000_000)) for x in d]
     else
         T = get(CASE_ARRAY_TYPES, dtype, nothing)
         T === nothing && error("a case array of dtype $dtype has no Julia form")
@@ -1129,7 +1135,8 @@ function rowmajor(x)
 end
 # an expectation's dtype name as the Julia eltype the runtime answers it in
 const EXPECT_TYPES = Dict("F32" => Float32, "F64" => Float64, "I32" => Int32, "I64" => Int64, "U8" => UInt8,
-                          "U32" => UInt32, "I8" => Int8, "C64" => ComplexF32, "C128" => ComplexF64, "TEXT" => String)
+                          "U32" => UInt32, "I8" => Int8, "C64" => ComplexF32, "C128" => ComplexF64, "TEXT" => String,
+                          "DATETIME_NS" => Int64)  # (lane arrow-y: a datetime output is its Int64 nanoseconds)
 same_bits(a::Float64, b::Float64) = reinterpret(UInt64, a) == reinterpret(UInt64, b)
 
 # lane adapt2: one light case per second-wave form
