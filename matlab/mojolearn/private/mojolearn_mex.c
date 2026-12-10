@@ -225,12 +225,19 @@ static int ml_field_name_ok(const char *s) {
 
 /* A refusal's FIELD LINES (core/refusal_fields.mojo): one "\n@<name>: <value>" line per named value after the message
  * (an import refusal's `source`). `text` is cut at the first of them (the message stays the core's words) and each
- * becomes a field of the returned 1 x 1 struct; NULL when the refusal has none. On the refusal path only. */
+ * becomes a field of the returned 1 x 1 struct; NULL when the refusal has none. On the refusal path only.
+ * Lane thin9-g2 (core10 M2): the repeated "@problem" lines ("<name>\t<op>\t<why>", op empty for a value;
+ * autograd/import_refusal.mojo) collect in order into the field `problems`, an n x 3 cell {name, op ([] for a value),
+ * why}. */
 static mxArray *ml_refusal_fields(char *text) {
     char *at = strstr(text, "\n@");
     if (at == NULL) return NULL;
+    size_t n_problems = 0;
+    for (char *p = strstr(at, "\n@problem: "); p != NULL; p = strstr(p + 1, "\n@problem: ")) n_problems++;
     *at = '\0';
     mxArray *st = mxCreateStructMatrix(1, 1, 0, NULL);
+    mxArray *problems = n_problems > 0 ? mxCreateCellMatrix(n_problems, 3) : NULL;
+    size_t p_at = 0;
     char *line = at + 1;
     while (line != NULL && *line != '\0') {  /* (the refusal's few field lines) */
         char *next = strchr(line, '\n');
@@ -238,13 +245,30 @@ static mxArray *ml_refusal_fields(char *text) {
         char *sep = strstr(line, ": ");
         if (line[0] == '@' && sep != NULL) {
             *sep = '\0';
-            if (ml_field_name_ok(line + 1)) {
+            if (problems != NULL && strcmp(line + 1, "problem") == 0) {
+                char *name = sep + 2;
+                char *tab1 = strchr(name, '\t');
+                char *tab2 = tab1 != NULL ? strchr(tab1 + 1, '\t') : NULL;
+                if (tab2 != NULL && p_at < n_problems) {
+                    *tab1 = '\0';
+                    *tab2 = '\0';
+                    mxSetCell(problems, (mwIndex)p_at, ml_str(name, strlen(name)));
+                    mxSetCell(problems, (mwIndex)(p_at + n_problems),
+                              tab1[1] != '\0' ? ml_str(tab1 + 1, strlen(tab1 + 1)) : mxCreateDoubleMatrix(0, 0, mxREAL));
+                    mxSetCell(problems, (mwIndex)(p_at + 2 * n_problems), ml_str(tab2 + 1, strlen(tab2 + 1)));
+                    p_at++;
+                }
+            } else if (ml_field_name_ok(line + 1)) {
                 int k = mxGetFieldNumber(st, line + 1);
                 if (k < 0) k = mxAddField(st, line + 1);
                 if (k >= 0) mxSetFieldByNumber(st, 0, k, ml_str(sep + 2, strlen(sep + 2)));
             }
         }
         line = next;
+    }
+    if (problems != NULL) {
+        int k = mxAddField(st, "problems");
+        if (k >= 0) mxSetFieldByNumber(st, 0, k, problems);
     }
     return st;
 }
@@ -284,6 +308,41 @@ static void ml_raise_core(const char *what, int64_t rc) { ml_raise_core_freeing(
         int64_t ml_rc_ = (call);                            \
         if (ml_rc_ != 0) ml_raise_core((what), ml_rc_);     \
     } while (0)
+
+/* THE TEXT BUFFER PROTOCOL ("length, then bytes"), written ONCE (lane thin9-g2, py-thin's one reader: it replaces the
+ * hand copies in the notices, a function's output names, a state's class (ml_class_text), a RESULT's field names,
+ * get_param, model_format and the version). `call` is the entry's call written with the buffer ML_TB and its capacity
+ * ML_TC. It is made with `first` bytes (0: a NULL buffer, which asks the length), and once more at *length + 1 bytes
+ * when the text did not fit (`first` 0: the sizing call succeeded; else *length >= `first`). The text (mxMalloc'd:
+ * freed when the MEX call returns) is left in `text`, the entry's return in `rc`, for the caller's own refusal path. */
+#define ML_TEXT_READ(rc, text, length, first, call)                                    \
+    do {                                                                               \
+        int64_t ML_TC = (first);                                                       \
+        char *ML_TB = ML_TC > 0 ? (char *)mxMalloc((size_t)ML_TC) : NULL;              \
+        (rc) = (call);                                                                 \
+        if (ML_TC == 0 ? (rc) == 0 : (length) >= ML_TC) {                              \
+            ML_TC = (length) + 1;                                                      \
+            ML_TB = (char *)mxMalloc((size_t)ML_TC);                                   \
+            (rc) = (call);                                                             \
+        }                                                                              \
+        (text) = ML_TB;                                                                \
+    } while (0)
+
+/* The class of state `handle` (mojolearn_estimator_class) into `*cls` (mxMalloc'd; NULL on a refusal), its rc. */
+static int64_t ml_class_text(int64_t handle, char **cls, int64_t *length) {
+    int64_t rc = 0;
+    ML_TEXT_READ(rc, *cls, *length, 0, ml_estimator_class(handle, ML_TB, ML_TC, length));
+    return rc;
+}
+
+/* The package version the library was generated with (mojolearn_core_version), a char row ('version' and 'info'). */
+static mxArray *ml_version_value(void) {
+    int64_t length = 0, rc = 0;
+    char *v = NULL;
+    ML_TEXT_READ(rc, v, length, 0, ml_core_version(ML_TB, ML_TC, &length));
+    if (rc != 0) ml_raise_core("core_version", rc);
+    return ml_str(v, (size_t)length);
+}
 
 /* adapters3 (wire6 W6-2, THE PER-CALL NOTICE CHANNEL): a member call made with MOJOLEARN_CALL_NOTICES that answers
  * MOJOLEARN_NOTICED succeeded (its outputs written) and left warnings on the state: `g_noticed` records it, and the
@@ -2149,10 +2208,9 @@ static void ml_result_notices(int64_t result, mxArray **texts, mxArray **cats) {
     *texts = mxCreateCellMatrix(1, (mwSize)n);
     *cats = mxCreateDoubleMatrix(1, (mwSize)n, mxREAL);
     for (int64_t i = 0; i < n; i++) {
-        int64_t rc = ml_result_notice(result, i, &category, NULL, 0, &length);
-        if (rc != 0) ml_raise_core_freeing("result_notice", rc, result);
-        char *buf = (char *)mxMalloc((size_t)length + 1);
-        rc = ml_result_notice(result, i, &category, buf, length + 1, &length);
+        char *buf = NULL;
+        int64_t rc = 0;
+        ML_TEXT_READ(rc, buf, length, 0, ml_result_notice(result, i, &category, ML_TB, ML_TC, &length));
         if (rc != 0) ml_raise_core_freeing("result_notice", rc, result);
         mxSetCell(*texts, (mwIndex)i, ml_str(buf, (size_t)length));
         mxGetPr(*cats)[i] = (double)category;
@@ -2224,9 +2282,8 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
         mxArray *cs = mxCreateCellMatrix((mwSize)count, 1);
         for (int64_t i = 0; i < count; i++) {
             int64_t length = 0, family = -1, kind = -1, params = 0;
-            rc = ml_estimator_class(handles[i], NULL, 0, &length);
-            char *cls = (char *)mxMalloc((size_t)length + 1);
-            if (rc == 0) rc = ml_estimator_class(handles[i], cls, length + 1, &length);
+            char *cls = NULL;
+            rc = ml_class_text(handles[i], &cls, &length);
             if (rc == 0) rc = ml_estimator_describe(cls, &family, &kind, &params);
             if (rc != 0) ml_raise_core_freeing("estimator_class", rc, result);
             /* the state is this command's until MATLAB has the output: freed by any later error of the command (a
@@ -2313,16 +2370,9 @@ static mxArray *ml_result_field(int64_t result, const char *name) {
 
 /* The name of field `index` of a result (THE TEXT BUFFER PROTOCOL: a fixed buffer, again at its length when longer). */
 static char *ml_result_name_at(int64_t result, int64_t index) {
-    char *name = (char *)mxMalloc(ML_NAME_CAP);
-    int64_t length = 0;
-    int64_t rc = ml_result_name(result, index, name, ML_NAME_CAP, &length);
-    if (rc != 0 && length >= ML_NAME_CAP) {
-        name = (char *)mxMalloc((size_t)length + 1);
-        rc = ml_result_name(result, index, name, length + 1, &length);
-    } else if (rc == 0 && length >= ML_NAME_CAP) {
-        name = (char *)mxMalloc((size_t)length + 1);
-        rc = ml_result_name(result, index, name, length + 1, &length);
-    }
+    char *name = NULL;
+    int64_t length = 0, rc = 0;
+    ML_TEXT_READ(rc, name, length, ML_NAME_CAP, ml_result_name(result, index, ML_TB, ML_TC, &length));
     if (rc != 0) ml_raise_core_freeing("result_name", rc, result);
     return name;
 }
@@ -2466,12 +2516,8 @@ static void cmd_load(ML_ARGS) {
         mxSetField(s, 0, "abi_version", ml_scalar((double)ml_core_abi_version()));
         mxAddField(s, "schema_hash");
         mxSetField(s, 0, "schema_hash", ml_cstr(hash));
-        int64_t length = 0;
-        ML_CHECK("core_version", ml_core_version(NULL, 0, &length));
-        char *v = (char *)mxMalloc((size_t)length + 1);
-        ML_CHECK("core_version", ml_core_version(v, length + 1, &length));
         mxAddField(s, "version");
-        mxSetField(s, 0, "version", ml_str(v, (size_t)length));
+        mxSetField(s, 0, "version", ml_version_value());
         plhs[0] = s;
     }
 }
@@ -2995,9 +3041,8 @@ static void cmd_call_rich(ML_ARGS) {
                 /* lane adapt2 (lm3c (2)): a state the manifest names no one class of (a block of one of several kinds,
                  * another family's): the class the core answers for it (mojolearn_estimator_class) */
                 int64_t length = 0;
-                int64_t crc = ml_estimator_class(words[2 * k + 1], NULL, 0, &length);
-                char *cls = (char *)mxMalloc((size_t)(length > 0 ? length : 0) + 1);
-                if (crc == 0) crc = ml_estimator_class(words[2 * k + 1], cls, length + 1, &length);
+                char *cls = NULL;
+                int64_t crc = ml_class_text(words[2 * k + 1], &cls, &length);
                 if (crc != 0) ml_raise_core("estimator_class", crc);
                 named = cls;
             }
@@ -3113,10 +3158,9 @@ static void ml_notices_of(int64_t family, int64_t state, mxArray **texts, mxArra
     *texts = mxCreateCellMatrix(1, (mwSize)count);
     *cats = mxCreateDoubleMatrix(1, (mwSize)count, mxREAL);
     for (int64_t i = 0; i < count; i++) {
-        int64_t length = 0, category = 0;
-        int64_t rc = ml_estimator_notice(family, state, i, NULL, 0, &length, &category, NULL);
-        char *text = (char *)mxMalloc((size_t)(length > 0 ? length : 0) + 1);
-        if (rc == 0) rc = ml_estimator_notice(family, state, i, text, length + 1, &length, &category, NULL);
+        int64_t length = 0, category = 0, rc = 0;
+        char *text = NULL;
+        ML_TEXT_READ(rc, text, length, 0, ml_estimator_notice(family, state, i, ML_TB, ML_TC, &length, &category, NULL));
         if (rc != 0) ml_raise_core("estimator_notice", rc);
         mxSetCell(*texts, (mwIndex)i, ml_str(text, (size_t)length));
         mxGetPr(*cats)[i] = (double)category;
@@ -3397,11 +3441,8 @@ static void cmd_attribute_states(ML_ARGS) {
             ((int64_t *)mxGetData(plhs[0]))[i] = handles[i];
             mxGetPr(plhs[1])[i] = (double)families[i];
             int64_t length = 0;
-            char *cls = (char *)"";
-            if (ml_estimator_class(handles[i], NULL, 0, &length) == 0) {
-                cls = (char *)mxMalloc((size_t)length + 1);
-                if (ml_estimator_class(handles[i], cls, length + 1, &length) != 0) cls[0] = '\0';
-            }
+            char *cls = NULL;
+            if (ml_class_text(handles[i], &cls, &length) != 0 || cls == NULL) cls = (char *)"";
             mxSetCell(plhs[2], (mwIndex)i, ml_cstr(cls));
         }
         if (nlhs > 5) plhs[5] = mxCreateLogicalScalar(listed);
@@ -3427,9 +3468,8 @@ static void cmd_class(ML_ARGS) {
     (void)nlhs;
     ML_NEED(2);
     int64_t state = ml_i64(prhs[1], "handle"), length = 0;
-    ML_CHECK("estimator_class", ml_estimator_class(state, NULL, 0, &length));
-    char *buf = (char *)mxMalloc((size_t)length + 1);
-    ML_CHECK("estimator_class", ml_estimator_class(state, buf, length + 1, &length));
+    char *buf = NULL;
+    ML_CHECK("estimator_class", ml_class_text(state, &buf, &length));
     plhs[0] = ml_str(buf, (size_t)length);
 }
 
@@ -3528,13 +3568,10 @@ static void cmd_get_param(ML_ARGS) {
     char *key = ml_text(prhs[2], "key");
     int64_t kind = -1, integer = 0, length = 0, handle = 0;
     double number = 0.0;
-    char fixed[ML_NAME_CAP];
-    char *text = fixed;
-    int64_t rc = ml_estimator_get_param(state, key, &kind, &number, &integer, text, ML_NAME_CAP, &length, &handle);
-    if (rc != 0 && length >= ML_NAME_CAP) {
-        text = (char *)mxMalloc((size_t)length + 1);
-        rc = ml_estimator_get_param(state, key, &kind, &number, &integer, text, length + 1, &length, &handle);
-    }
+    char *text = NULL;
+    int64_t rc = 0;
+    ML_TEXT_READ(rc, text, length, ML_NAME_CAP,
+                 ml_estimator_get_param(state, key, &kind, &number, &integer, ML_TB, ML_TC, &length, &handle));
     if (rc != 0) ml_raise_core("estimator_get_param", rc);
     switch (kind) {
         case MOJOLEARN_VALUE_NONE: plhs[0] = mxCreateDoubleMatrix(0, 0, mxREAL); return;
@@ -3710,9 +3747,10 @@ static void cmd_model_format(ML_ARGS) {
     ml_load();
     int64_t n = 0, len = 0;
     const void *b = ml_bytes(prhs[1], &n);
-    ML_CHECK("model_format", ml_model_format(b, n, NULL, 0, &len));
-    char *buf = (char *)mxMalloc((size_t)len + 1);
-    ML_CHECK("model_format", ml_model_format(b, n, buf, len + 1, &len));
+    char *buf = NULL;
+    int64_t rc = 0;
+    ML_TEXT_READ(rc, buf, len, 0, ml_model_format(b, n, ML_TB, ML_TC, &len));
+    if (rc != 0) ml_raise_core("model_format", rc);
     plhs[0] = ml_str(buf, (size_t)len);
 }
 
@@ -4016,13 +4054,9 @@ static void cmd_function_call(ML_ARGS) {
     int64_t *sshapes = (int64_t *)mxMalloc(sizeof(int64_t) * no * ML_RANK_MAX);
     int64_t *sdtypes = (int64_t *)mxMalloc(sizeof(int64_t) * no);
     for (int64_t k = 0; k < n_out; k++) {
-        oname[k] = (char *)mxMalloc(ML_NAME_CAP);
-        int64_t dtype = 0, rank = 0, length = 0;
-        int64_t rc = ml_function_output(id, k, oname[k], ML_NAME_CAP, &length, &okind[k], &dtype, &rank);
-        if (rc != 0 && length >= ML_NAME_CAP) {
-            oname[k] = (char *)mxMalloc((size_t)length + 1);
-            rc = ml_function_output(id, k, oname[k], length + 1, &length, &okind[k], &dtype, &rank);
-        }
+        int64_t dtype = 0, rank = 0, length = 0, rc = 0;
+        ML_TEXT_READ(rc, oname[k], length, ML_NAME_CAP,
+                     ml_function_output(id, k, ML_TB, ML_TC, &length, &okind[k], &dtype, &rank));
         if (rc != 0) ml_raise_core("function_output", rc);
     }
     ML_CHECK("function_outputs", ml_function_outputs(id, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
@@ -4153,11 +4187,7 @@ static void cmd_function_call(ML_ARGS) {
 static void cmd_version(ML_ARGS) {
     (void)nlhs; (void)nrhs; (void)prhs;
     ml_load();
-    int64_t length = 0;
-    ML_CHECK("core_version", ml_core_version(NULL, 0, &length));
-    char *v = (char *)mxMalloc((size_t)length + 1);
-    ML_CHECK("core_version", ml_core_version(v, length + 1, &length));
-    plhs[0] = ml_str(v, (size_t)length);
+    plhs[0] = ml_version_value();
 }
 
 /* 'verify', coverage, flags -> names, values (ABI 12, lane CORE-VERIFY): THE CORE VERIFY. coverage false:
