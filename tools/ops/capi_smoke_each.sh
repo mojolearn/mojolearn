@@ -46,7 +46,7 @@ wave2="$wave2 core_params recipe"
 wave2="$wave2 wire6"
 # lane verify-forms (2026-12-08): the late parts capi_smoke.c's PARTS already held (genfix4, genfix5) but this list did
 # not, and lane coverage's index base part (capi/tests/smoke_index_base.h)
-wave2="$wave2 mixed_precision dist_optim dist_train seq_dtypes index_base"
+wave2="$wave2 dist_optim dist_train seq_dtypes index_base"
 # lane verify-in-core round 3 (forms-c's ask): the caller-owned device array refused where the library cannot read it
 wave2="$wave2 device_array"
 # lane cases-m / cases2: the adapters-thin part and the member cases (the M records of conformance.cases)

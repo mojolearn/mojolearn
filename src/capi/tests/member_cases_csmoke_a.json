@@ -2852,6 +2852,75 @@
        {"make": {"estimator": "EmpiricalCovariance", "construct": [{"param": "assume_centered", "kind": "bool", "value": true}]}, "as": "$twin"},
        {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
        {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_nadam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None): Sequential linear(8) relu linear(1) compiled with nadam, grad_scaler (init_scale 1024, growth 2, backoff 0.5, interval 1), fitted 5 epochs (batch 12, seed 0) on the conformance fixture: trained (grad_scaler_state_ [32768, 2, 0.5, 1, 0]) on the host column and a fast NVIDIA / AMD GPU; refused at the scaled fit's admission (autograd/amp.mojo amp_prepare64_admit) on an identical GPU, and on Apple's fast GPU (gpu: or_served) (lane cases2, version 2 or_served)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "nadam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
+                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_radam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None) with radam: as cases2_mixed_precision_float64_nadam (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "radam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
+                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_adafactor", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None) with adafactor: as cases2_mixed_precision_float64_nadam (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adafactor"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
+                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_nadam_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") on a fast library: nadam with autocast bfloat16 and the scaler: trained on the host column and a fast NVIDIA / AMD GPU (state grown), refused in the float64 words on Apple's fast GPU (gpu: or_served) (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "nadam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_radam_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") with radam: as cases2_mixed_precision_float64_nadam_bf16 (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "radam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_adafactor_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") with adafactor: as cases2_mixed_precision_float64_nadam_bf16 (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adafactor"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
      ]}
   ]
 }
