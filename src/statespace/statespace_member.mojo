@@ -56,7 +56,7 @@ nature (each step reads the previous one). SERIAL BY NATURE here: the store's bo
 
 THE STATE STORE: a process-wide store of fixed chunks (the core/manifold_member.mojo form), one slot by name, so two
 binaries that compile this file share it. LIFETIME: nothing points into a caller's buffer after a call (the aux endog
-is the record's own copy, read during the fit only). THE GIL: MEMBER_GIL_DOOR (the RUN entries are the ones the door
+is the record's own copy, read during the fit only). THE GIL: MEMBER_GIL_FREE (the RUN entries are the ones the door
 calls with the GIL released; the store has its own lock).
 """
 from std.sys.info import size_of
@@ -64,7 +64,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS,
     MEMBER_OP_EXPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_DOOR,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, MEMBER_SEEDS_LENT,
     MEMBER_STEPS_RANK4_BASE, member_call_from_spans, member_unsupported,
 )
@@ -116,9 +116,12 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
-comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR
-comptime _FILTER_CAPABILITIES = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR
-comptime _UC_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR
+# MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the entries
+# (statespace/native_entry.mojo, host_native_entry.mojo) are API tables published once; no other state is reached.
+# So its C calls take no process lock.
+comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
+comptime _FILTER_CAPABILITIES = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
+comptime _UC_CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
 comptime _FAMILY = "StateSpace"
 
 

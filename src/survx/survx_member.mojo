@@ -67,7 +67,10 @@ scalars, 2 + i its Cox block i (survival_member.mojo SURV_COX_B_*, SURV_COX_OWN_
 + 3 quesval (float32), + 4 left (int32), + 5 curves (float32), FAMILY + SURV_RESULT_BLOCK the last read (float32).
 
 LIFETIME: the state owns every fitted word; the forest's resident device copy (GPU column) is made at its first
-predict and released at its refit, import or free (the Python door's capsule rule). THE GIL: MEMBER_GIL_DOOR. The
+predict and released at its refit, import or free (the Python door's capsule rule). THE GIL: MEMBER_GIL_FREE (lane
+lock-device, 2026-12-09; was MEMBER_GIL_DOOR): the store has its lock, the forest's resident store
+(ensemble/rsf_device.mojo `_RSF_RESIDENT`) its lock word (a predict reads the entry's device addresses under it; a
+handle is one state's), the entries are API tables published once. So its C calls take no process lock. The
 store is one process slot by name. SERIAL BY NATURE here: admission, p-sized statistics, the cause loop of the
 cause-specific fit (a handful of causes, each fit parallel inside); every n-sized step is the requests' RUN.
 """
@@ -76,7 +79,7 @@ from std.memory import unsafe_memcpy, bitcast
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_DOOR, MEMBER_BLOCK_SCALARS,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE, MEMBER_BLOCK_SCALARS,
     MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, member_publish,
     member_call_from_spans, member_unsupported,
 )
@@ -214,7 +217,7 @@ comptime SURVX_RSF_SCALARS = 4
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_DOOR
+comptime _CAPABILITIES = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
 
 
 struct SurvxForest(Copyable, Movable, Defaultable):

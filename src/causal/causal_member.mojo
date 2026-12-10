@@ -36,7 +36,7 @@ an outcome) is empty and its named read is refused in Python's AttributeError wo
 state's previous fit (the doors raise before their PACK).
 
 LIFETIME: the state owns every fitted word (copied from the request's buffers) and its admitted settings (taken from
-causal/causal_plans.mojo at NEW); nothing points into a caller's buffer after a call. THE GIL: MEMBER_GIL_DOOR (the
+causal/causal_plans.mojo at NEW); nothing points into a caller's buffer after a call. THE GIL: MEMBER_GIL_FREE (the
 doors released the GIL around the same RUN). The store is one process slot by name with its own lock (SECOND BINARY:
 two C libraries in one process share it by name; a state is used through the library that made it).
 Cost (AGENTS.md "Care"): per call the doors' checks (each scan split across the host cores by its causal/common.mojo
@@ -49,7 +49,7 @@ from core.seed_u64 import seed_of_word
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8, MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW,
     MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_FIT,
-    MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_DOOR,
+    MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_GIL_FREE,
     MEMBER_X_AS_GIVEN, MEMBER_Y_AS_GIVEN, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_IMPORT_DONE, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS, member_call_from_spans, member_unsupported,
     member_dtype_bytes,
@@ -160,7 +160,11 @@ comptime CAUSAL_BLOCKS_META = 1
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _BASE = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_DOOR
+# MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store and the nested plans
+# (causal/causal_plans.mojo) have their locks; the nested states a fit runs are its OWN leaf plans of fixed kinds
+# (LogisticRegression, LinearRegression, Ridge: each MEMBER_GIL_FREE; causal/meta_admit_causal.mojo `_leaf_plan`), never
+# a caller's state; the entries are API tables published once. So its C calls take no process lock.
+comptime _BASE = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE
                   | MEMBER_Y_AS_GIVEN)
 #: the family's union (a call with no state); each kind's own mask: `_capabilities`
 comptime _CAPABILITIES = _BASE | MEMBER_X_AS_GIVEN | MEMBER_CAN_SAMPLE_WEIGHT

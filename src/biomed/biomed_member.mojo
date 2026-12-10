@@ -36,7 +36,7 @@ fit's layout, dst rows x features float32 (the harmonized features).
 FITTED BLOCKS (EXPORT / IMPORT; float64 views the state owns): `MEMBER_BLOCK_SCALARS` and `MEMBER_BLOCK_FAMILY + i`,
 each kind's list at its fill function (`_tv_blocks`, `_combat_blocks`).
 
-LIFETIME: the state owns every block; nothing points into a FIT buffer after FIT. THE GIL: MEMBER_GIL_DOOR (no
+LIFETIME: the state owns every block; nothing points into a FIT buffer after FIT. THE GIL: MEMBER_GIL_FREE (no
 operation touches CPython; the store has its own lock; the survival device entry is the one the survival door calls
 with the GIL released). The store is one process slot by name (the core/manifold_member.mojo form): the C library and
 any image that compiles this file share it. SERIAL BY NATURE here: the store's bookkeeping and the blocks' copies;
@@ -48,7 +48,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_TRANSFORM,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_DOOR,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_GIL_FREE,
     MEMBER_IGNORES_Y, MEMBER_CAN_COEF,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE, MEMBER_FIT_OPTIONS,
     MEMBER_FAMILY_QUERY,
@@ -87,10 +87,12 @@ comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+# MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the survival and ComBat
+# entries are API tables published once; no other state is reached. So its C calls take no process lock.
 comptime _CAPS_TV = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    | MEMBER_GIL_DOOR | MEMBER_IGNORES_Y)
+    | MEMBER_GIL_FREE | MEMBER_IGNORES_Y)
 comptime _CAPS_COMBAT = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
-    | MEMBER_GIL_DOOR | MEMBER_IGNORES_Y)
+    | MEMBER_GIL_FREE | MEMBER_IGNORES_Y)
 
 
 struct BiomedSlot(Copyable, Movable, Defaultable):

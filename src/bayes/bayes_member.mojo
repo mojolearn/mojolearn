@@ -50,7 +50,7 @@ last state):
   FAMILY+20 z (num_chains x d float32), +21 step_size (1 x num_chains), +22 inverse_mass_matrix (num_chains x d)
 
 LIFETIME: the state owns every word (the targets' data are its NEW words; the run's outputs its lists). THE GIL:
-MEMBER_GIL_DOOR (the door runs the same request with the GIL released; the store has its own lock). SERIAL BY NATURE
+MEMBER_GIL_FREE (the door runs the same request with the GIL released; the store has its own lock). SERIAL BY NATURE
 here: the store's bookkeeping, the admission of the targets' arrays (one cast and one finite scan per array, split
 over the host's cores by host_all_finite_f32), the request's words; the chains are the run's parallel units (host
 tasks, or device threads).
@@ -61,7 +61,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I64,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT, MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -159,7 +159,10 @@ comptime BAYES_B_INV_MASS = 22
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR
+# MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the run's entries
+# (bayes/native_entry.mojo) are API tables published once, the model programs (usermodel) are built from the call's
+# words; no other state is reached. So its C calls take no process lock.
+comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
     | MEMBER_IGNORES_Y | MEMBER_CAN_IMPORT)  # MEMBER_CAN_IMPORT: lane lack-a3 (`_import`)
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]

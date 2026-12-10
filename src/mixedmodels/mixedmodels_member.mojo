@@ -58,7 +58,7 @@ kind, never the call blocks +13 / +14):
   the kind, then the NEW words; built at its read, not in the BY_INDEX walk).
 
 LIFETIME: the state owns every word (its NEW words hold the data; the fit's outputs are its lists): nothing points
-into a caller buffer after a call. THE GIL: MEMBER_GIL_DOOR (the doors release the GIL around the same entry calls;
+into a caller buffer after a call. THE GIL: MEMBER_GIL_FREE (the doors release the GIL around the same entry calls;
 the store has its own lock). The store is one process slot by name (core/manifold_member.mojo's form), so the images
 that compile this file share it. SERIAL BY NATURE here: the store's bookkeeping, the admission scans' task split
 (the finite scans and the label encoder run across the host's cores inside), the coefficient table (p words); the
@@ -70,7 +70,7 @@ from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F64, MEMBER_I64, MEMBER_U8,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT,
-    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_DOOR, MEMBER_IGNORES_Y,
+    MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_GIL_FREE, MEMBER_IGNORES_Y,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, MEMBER_FIT_OPTIONS,
     member_publish, member_call_from_spans, member_unsupported,
 )
@@ -186,7 +186,10 @@ comptime MM_BLOCKS = 24
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
-comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_DOOR
+# MEMBER_GIL_FREE (lane lock-device, 2026-12-09; was the DOOR bit): the store has its lock; the entries
+# (mixedmodels/native.mojo, host/native.mojo) are API tables published once; no other state is reached. So its C
+# calls take no process lock.
+comptime _CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_GIL_FREE
     | MEMBER_IGNORES_Y)
 
 
