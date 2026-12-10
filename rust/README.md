@@ -100,8 +100,10 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   `AttributeResult` in the form the core gives it (a value, one estimator, a list, or them by name;
   `Estimator::attribute_result` by name); a list of byte strings (`tokens`) is a `Vec<Vec<u8>>`. A method that is no
   fit and answers the estimator itself (Sequential's layer verbs and `compile`, `load_state_dict`, `to`) changes it in
-  place and returns `()`, as a fit does; a complex output (`RealSHT`'s `call`) is an `NdArray` of the core's dtype
-  (`NdArray::complex64`); a rank-1 X (`ProphetForecaster`'s dates) is a slice or a `DateTimes`. Values gain
+  place and returns `()`, as a fit does (its warnings are the estimator's `warnings()`, as a fit's); a complex output
+  (`RealSHT`'s `call`) is an `NdArray` of the core's dtype, complex64 or complex128 (`NdArray::complex64` /
+  `complex128`: row-major `[re, im]` pairs of `f32` / `f64`); a method's named arrays (`load_state_dict`'s weights,
+  `connectivity`, `graph`) go by name through `Options::array` on its `_with` form, on every call path; a rank-1 X (`ProphetForecaster`'s dates) is a slice or a `DateTimes`. Values gain
   `Value::Integers` / `Value::Texts`; nested values are `Value::List`, `Value::Tuple` (a tuple of values of any kind;
   `Value::Numbers` is a tuple of numbers) and `Value::Map`, and `Value::ByteString` is Python's bytes (what
   `digest(value)` takes); `get_param` answers a value's elements. `SparseMatrix` (CSR / CSC / COO over the
