@@ -45787,7 +45787,7 @@
   },
   {
    "name": "py143_kernel_methods_refusals",
-   "fixture": "test_parity_kernel_methods.py:162-180 (archive) test_refusals on 16 x 3 rows (lcg in [-1, 1) for the old draw; the target lcg): KernelRidge kernel='precomputed' on non-square X 'precomputed'; kernel='unknown' 'kernel must be'; alpha=-1 'alpha'; rbf gamma=0 'gamma'; five targets 'rows'; predict before fit 'fit before predict'; predict on 2 features 'features'; Nystroem(n_components=0) 'positive'; Nystroem(kernel='linear', n_components=17) refused; RBFSampler(gamma=0) 'gamma'; RBFSampler(n_components=0) 'n_components'; KernelRidge(kernel='poly', gamma=0.5, degree=2.5) TypeError 'degree'. Every parameter's stage is fit (src/capi/mojolearn_api.json): the makes succeed, the fits refuse (checks-a missing-python 143)",
+   "fixture": "test_parity_kernel_methods.py:162-180 (archive) test_refusals on 16 x 3 rows (lcg in [-1, 1) for the old draw; the target lcg): KernelRidge kernel='precomputed' on non-square X 'precomputed'; kernel='unknown' 'kernel must be'; alpha=-1 'alpha'; rbf gamma=0 'gamma'; five targets 'rows'; predict before fit 'fit before predict'; predict on 2 features 'features'; Nystroem(n_components=0) 'positive'; Nystroem(kernel='linear', n_components=17) on 16 rows fits with n_components set to n_samples (16 basis rows: scikit-learn's Nystroem.fit rule and UserWarning, and the old package's door e8b04101e1^ bindings/kernel_methods_boundary_unpack.mojo:413-424 `km_nys_fit_unpack`; the archived test's 'refused' was the stale surface note 'refused on the Mojo host', which that door no longer did); RBFSampler(gamma=0) 'gamma'; RBFSampler(n_components=0) 'n_components'; KernelRidge(kernel='poly', gamma=0.5, degree=2.5) TypeError 'degree'. Every parameter's stage is fit (src/capi/mojolearn_api.json): the makes succeed, the fits refuse (checks-a missing-python 143)",
    "calls": [
     {
      "make": {
@@ -46207,10 +46207,19 @@
         "hi": 1
        }
       }
-     ],
-     "refusal": {
-      "any": true
-     }
+     ]
+    },
+    {
+     "attribute": "components_",
+     "on": "$h",
+     "expect": [
+      {
+       "shape": [
+        16,
+        3
+       ]
+      }
+     ]
     },
     {
      "make": {
