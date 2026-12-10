@@ -919,12 +919,28 @@ def as_text(got):
     return "\0".join(str(v) for v in np.ravel(np.asarray(got, dtype=object)).tolist())
 
 
+def _flat_answer(got):
+    """An answer as one array: itself, or a nested / ragged answer (the core's nested tuple and list answers: a
+    list of rows of different lengths) its elements in order, as the C runner reads the RESULT's elements (lane
+    fix-py-conf: np.asarray refused it, "setting an array element with a sequence")."""
+    if isinstance(got, (list, tuple)):
+        try:
+            a = np.asarray(got)
+            if a.dtype != object:
+                return a
+        except ValueError:
+            pass
+        parts = [np.ravel(_flat_answer(item)) for item in got]
+        return np.concatenate(parts) if parts else np.asarray([], dtype=np.float64)
+    return np.asarray(got)
+
+
 def same(got, want, tolerance):
     """function_smoke.c's comparison of a function case's values: the same count; a "nan" word matches any NaN (its
     sign and payload are not the case's; lane mrun2-py, as lane cases2 made the C); tolerance 0 the same float64 bits;
     an infinity exactly; else |got - want| <= tolerance (absolute, as the C; was numpy allclose with rtol = tolerance
     too, looser than the reference)."""
-    got = np.asarray(got)
+    got = _flat_answer(got)
     if np.iscomplexobj(got):
         # a complex output against its expectation's (re, im) parts, interleaved
         got = np.stack([got.real, got.imag], axis=-1)
@@ -1252,6 +1268,16 @@ class _Field:
             # decoded values (`_expect_text`)
             text = json.dumps(obj, default=lambda o: o.tolist() if hasattr(o, "tolist") else str(o))
             self.dtype, self.json, self.texts, self.shape = "TEXT", obj, [text], (1,)
+            if isinstance(obj, (list, tuple)):
+                # lane fix-py-conf: a ragged nesting of numbers (the core's nested list answer, rows of different
+                # lengths) also reads as its elements in order, as the C reads the RESULT's elements
+                try:
+                    flat = _flat_answer(obj)
+                    if flat.dtype.kind in "biuf":
+                        self.values = flat.astype(np.float64).tolist()
+                        self.shape = (len(self.values),)
+                except (TypeError, ValueError):
+                    pass
             return
         self.shape = tuple(a.shape)
         if a.dtype.kind in "USO":
@@ -1575,6 +1601,9 @@ class _MemberCase:
             return _Field(next(iter(data.values())))
         if name in fields:
             return _Field(fields[name])
+        item = _nested_item(fields, name)
+        if item is not _NO_ITEM:
+            return _Field(item)  # (lane fix-py-conf: a nested answer's field, before the any-name rule below)
         if list(fields) == [""] and name != "value":
             # a method whose slot names no output (its Python answer is the one value): the one output by any name
             return _Field(fields[""])
@@ -1727,7 +1756,9 @@ class _MemberCase:
             o = self.other_side(x, x[key], what)
             if o is None:
                 continue
-            same = len(o) == n or len(o) == 1 or n == 1
+            # (one element broadcast; an empty side against a non-empty one is no match, never an index past the
+            # end: lane fix-py-conf, it raised IndexError out of the runner)
+            same = len(o) == n or ((len(o) == 1 or n == 1) and n > 0 and len(o) > 0)
             for i in range(max(n, len(o)) if same else 0):
                 if not _close(v[0 if n == 1 else i], o[0 if len(o) == 1 else i], 0.0 if differ else tol,
                               0.0 if differ else rtol, absolute):
@@ -1742,7 +1773,7 @@ class _MemberCase:
             o = self.other_side(x, x[key], what)
             if o is None:
                 continue
-            if len(o) != n and len(o) != 1 and n != 1:
+            if (len(o) != n and len(o) != 1 and n != 1) or (n == 0) != (len(o) == 0):
                 self.fail("%s: %d elements against %s's %d" % (what, n, x[key], len(o)))
                 continue
             ratio = _number(x.get("ratio", 0.0))
@@ -2230,6 +2261,38 @@ class _MemberCase:
             except _Broken as why:
                 self.fail(str(why))
         return True
+
+
+_NO_ITEM = object()
+
+
+def _nested_item(fields, name):
+    """lane fix-py-conf: field `name` of a NESTED answer, as the C RESULT names its fields ("0", "1.seed": the core
+    nests a tuple / list answer and the C reads item 0, item 1's seed; a cut answer's rows "0", "1"): the dotted path
+    walked from the output it starts with (else from the call's one output) through list / tuple items by index, dict
+    entries by key and object attributes by name. _NO_ITEM when the path does not lead to a value."""
+    parts = name.split(".")
+    if parts[0] in fields:
+        value, rest = fields[parts[0]], parts[1:]
+    else:
+        data = [v for k, v in fields.items() if k not in getattr(fields, "tensors", ())]
+        if len(data) != 1:
+            return _NO_ITEM
+        value, rest = data[0], parts
+    if not rest:
+        return _NO_ITEM
+    for part in rest:  # driver-loop: over the path's parts
+        if isinstance(value, (list, tuple)) and part.lstrip("-").isdigit() and -len(value) <= int(part) < len(value):
+            value = value[int(part)]
+        elif isinstance(value, dict) and part in value:
+            value = value[part]
+        elif isinstance(value, dict) and part.isdigit() and int(part) in value:
+            value = value[int(part)]
+        elif not isinstance(value, (list, tuple, dict, np.ndarray)) and hasattr(value, part):
+            value = getattr(value, part)
+        else:
+            return _NO_ITEM
+    return value
 
 
 class _Fields(dict):
