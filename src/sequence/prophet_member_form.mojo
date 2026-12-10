@@ -77,7 +77,6 @@ no second buffer). Nothing is done per series at a fit (objective_ is a view of 
 export, paid only by a caller who reads it). The other host loops are driver loops over model structure
 (seasonalities) or the bytes of one name.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_DATETIME_NS,
@@ -91,7 +90,7 @@ from core.member_abi import (
 )
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
@@ -156,8 +155,7 @@ comptime _COLUMN_MAJOR = 256
 struct ProphetSlot(Copyable, Movable, Defaultable):
     """One state: its NEW words, its seasonality table (Python's `seasonalities` dict, in its order: add_seasonality's
     records, then the automatic ones a fit published), and the fitted / predicted blocks (module note)."""
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var words: List[Float64]
     var seasons: List[ProphetSeason]
     var fitted: Bool
@@ -184,8 +182,6 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
     var n_iter: List[Int64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.words = List[Float64]()
         self.seasons = List[ProphetSeason]()
         self.fitted = False
@@ -209,116 +205,35 @@ struct ProphetSlot(Copyable, Movable, Defaultable):
         self.n_iter = List[Int64]()
 
 
-struct ProphetStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[ProphetSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[ProphetSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as ProphetStore /
+# _slot_address / _lookup / the store half of _mint and of _free (same lock, same handle words, same refusals; FREE's
+# lists are freed after the unlock). V3: the store became MemberStoreTable[ProphetSlot] (generation / live moved from
+# the slot to the store's cell); name and version moved together.
 # V1 (lane P3-N-PROPHET): the first layout. V2 (audit-p3-n-prophet): objective_ a view of info_, n_iter_ and a
 # seasonality name made at export (THE RULE, core/shared_slot.mojo: a layout change bumps the name and version).
-comptime _STORE = SharedSlot[ProphetStore, "MojolearnProphetMemberStoreV2", 2]
+comptime _STORE = MemberStore[ProphetSlot, "MojolearnProphetMemberStoreV3", 3, "ProphetForecaster", _CHUNK, _INDEX_SPAN]
 
 comptime _SlotP = MutPointer[ProphetSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[ProphetSlot]()
-
-
-def _drop_fit(slot: _SlotP):
-    """Every fitted and predicted list of the state; its words and seasonality table are the caller's."""
-    slot[].fitted = False
-    slot[].batch = 0
-    slot[].n = 0
-    slot[].s = 0
-    slot[].k = 0
-    slot[].nh = 0
-    slot[].start = 0.0
-    slot[].t_scale = 0.0
-    slot[].params = List[Float32]()
-    slot[].info = List[Float32]()
-    slot[].changepoints = List[Float32]()
-    slot[].predicted = False
-    slot[].trend = List[Float32]()
-    slot[].trend_batch = 0
-    slot[].trend_m = 0
-    slot[].scalars = List[Float64]()
-    slot[].record = List[Float64]()
-    slot[].name_bytes = List[UInt8]()
-    slot[].n_iter = List[Int64]()
-
-
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live ProphetForecaster member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[ProphetSlot](length=_CHUNK, fill=ProphetSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        _drop_fit(slot)
-        slot[].seasons = List[ProphetSeason]()  # Python's __init__: `seasonalities` = {}
-        slot[].words = words^
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is refused, never read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state has no fit and
+    no seasonality: Python's __init__, `seasonalities` = {})."""
+    var state = ProphetSlot()
+    state.words = words^
+    return _STORE.mint(state^)
 
 
 def _free(handle: Int) raises:
-    var slot = _SlotP(unsafe_from_address=_lookup(handle))
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
+    """FREE: refused as a lookup refuses (a released, foreign or made-up handle), then the state comes back from the
+    store and its lists are freed after the unlock. A store refusal of the release itself (only a concurrent FREE that
+    took the state between the two calls) is skipped silently, as the old live / generation test skipped it."""
+    _ = _STORE.lookup(handle)
     try:
-        var index = handle % _INDEX_SPAN - 1
-        if slot[].live and slot[].generation == handle // _INDEX_SPAN:
-            slot[].live = False
-            slot[].words = List[Float64]()
-            slot[].seasons = List[ProphetSeason]()
-            _drop_fit(slot)
-            store[].free.append(index)
-    finally:
-        shared_slot_unlock(lock)
+        _ = _STORE.release(handle)
+    except:
+        pass
 
 
 # ---------------------------------------------------------------- shared readings
@@ -953,7 +868,7 @@ def _prophet_member(operation: Int, address: Int) raises -> Int:
         _free(call[].state)
         call[].state = 0
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
