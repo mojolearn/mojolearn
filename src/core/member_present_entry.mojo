@@ -33,6 +33,16 @@ from core.member_host_params import member_host_param_value
 #: The call form of `member_present_output` (capi MOJOLEARN_CALL_FORM_*)
 comptime PRESENT_CALL_DST = 0     # a dst of rows x cols (mojolearn_member_call / _member_fit), shaped by rank and extents
 comptime PRESENT_CALL_RESULT = 1  # no dst: a RESULT (mojolearn_member_call_named, n_dst 0) holds the output (TEXT)
+#: lane fix-csmoke: the words every member's refusal of a width its fit decides carries (x_prep/prep_member.mojo,
+#: x_prep/select_member.mojo, decomposition/xdecomp_member.mojo; core/member_host_door.mojo `_fit_outputs_before_state`
+#: asks again on the same words)
+comptime _WIDTH_AFTER_FIT = "known after its fit"
+
+
+def member_present_width_after_fit(form: List[Int]) -> Bool:
+    """Whether a fit ask's presented form is THE WIDTH AFTER THE FIT (lane fix-csmoke; `member_present_output_into`):
+    a RESULT of rank 0, cols 0 and dtype -1, which no TEXT output (dtype TEXT) or zero-width output (rank 2) is."""
+    return form[7] == PRESENT_CALL_RESULT and form[3] == 0 and form[1] == 0 and form[2] < 0
 #: lane adapters-thin (row 1): a list answer (a fit of several outputs of a "split_by_attribute" method): a RESULT call
 #: whose fields are "<output>.<j>" listed in "@nesting" (core/member_host_door.mojo `member_host_list_cut`)
 comptime PRESENT_CALL_LIST = 2
@@ -84,7 +94,27 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
     the sizing call itself (the old path's mojolearn_member_outputs) and a scan of a handful of ints."""
     var sized: List[Int]
     if fit_ask:
-        sized = member_host_fit_outputs_sized(plan, record, state, operation, rows, features, targets)
+        try:
+            sized = member_host_fit_outputs_sized(plan, record, state, operation, rows, features, targets)
+        except error:
+            # lane fix-csmoke (round 1: OneHotEncoder, SimpleImputer, VarianceThreshold, HighlyVariableGenes,
+            # LabelBinarizer, MultiLabelBinarizer, TargetEncoder, IterativeImputer fit_transform refused "... output
+            # width is known after its fit" in every adapter): a fit output whose width only its fit decides is
+            # presented as a RESULT of unknown width (`member_present_width_after_fit`: rank 0, dtype -1, cols 0), so
+            # the caller passes no dst and the C root's fit sizes it after the fit (capi/mojolearn_core_capi.mojo
+            # `_fit_output_result`). Any other refusal stands. Only a refused fit-output ask pays the text test
+            if String(error).find(_WIDTH_AFTER_FIT) < 0:
+                raise error^
+            var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
+            w[0] = Int64(rows)
+            w[1] = 0
+            w[2] = -1
+            w[3] = 0
+            w[4] = 0
+            w[5] = 0
+            w[6] = 0
+            w[7] = Int64(PRESENT_CALL_RESULT)
+            return
     else:
         sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets)
     if sized[1] == MEMBER_COLS_ZERO_WIDTH:

@@ -857,9 +857,12 @@ struct MemberMatrix(ImplicitlyCopyable, Movable):
         return part
 
 
-struct MemberCall(Movable):
+struct MemberCall(Copyable, Movable):
     """One member operation. The caller builds it on its own frame (no heap),
-    fills the views the operation reads and calls `member_call`."""
+    fills the views the operation reads and calls `member_call`. Copyable (lane fix-csmoke) for the one explicit
+    `.copy()` of a fit output whose width its fit decides (capi/mojolearn_core_capi.mojo `_fit_output_result`: a plain
+    fit on the copy, then the fit of the output on the call as built); every field is a word or a view, so the copy
+    owns nothing. Never copied implicitly."""
     var layout: Int
     var state: Int
     var route: DeviceRoute
