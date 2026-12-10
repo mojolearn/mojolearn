@@ -729,7 +729,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "entry_result": true,
-      "outputs": [{"name": "score", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The accuracy (a float); with normalize=False the match count (Python's int: int64, unweighted) or the summed weight (a float)."}],
+      "outputs": [{"name": "score", "kind": "data", "entry": true, "dtype": "entry", "shape": "[...]", "doc": "The accuracy (a float); with normalize=False the match count (Python's int: int64, unweighted integer or str labels; a float for float labels) or the summed weight (a float)."}],
       "conformance": {"refusal": {"param": "normalize", "kind": "int", "value": 1, "text": "ValueError: normalize must be a bool"}}
     },
     {
