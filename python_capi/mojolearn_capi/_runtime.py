@@ -1679,9 +1679,20 @@ class Array:
 
     __slots__ = ("_buf", "_c", "_view", "shape", "typestr", "__weakref__")
 
-    def __init__(self, buf, typestr, shape):
+    def __init__(self, buf, typestr="<f4", shape=None):
         # buf: a bytearray of at least the array's bytes (one byte for an empty array), or (from_buffer / reshape) any
         # writable C-contiguous buffer it views; _c: a ctypes view of the same memory, whose address the core writes to
+        if shape is None:
+            # lane api-fix (api-parity2-a row 2): the old public form Array(shape, dtype="<f4"), a new zero-filled
+            # C-order array of that shape (an int or a tuple of ints); the three-argument form above is the internal one
+            shape = (buf,) if isinstance(buf, int) else tuple(buf)
+            typestr = _array_typestr(typestr)
+            n = _ITEM[_CODE_OF_TYPESTR[typestr]]
+            for s in shape:  # driver-loop: over the shape's dimensions
+                if not isinstance(s, int) or isinstance(s, bool) or s < 0:
+                    raise ValueError("Array: shape must be non-negative integers, got %r" % (shape,))
+                n *= s
+            buf = bytearray(max(n, 1))
         raw = buf if type(buf) is bytearray else memoryview(buf).cast("B")
         self._buf = buf
         self._c = (ctypes.c_char * len(raw)).from_buffer(raw)
@@ -1888,6 +1899,40 @@ class Array:
         for s in self.shape:
             n *= s
         return n
+
+    # lane api-fix (api-parity2-a rows 3-6; the old _array.py:215-217, :533): the layout attributes an Array had. An
+    # Array is always C order (the core writes C order; from_buffer copies any other into it)
+    @property
+    def itemsize(self):
+        """Bytes per element."""
+        return self._view.itemsize
+
+    @property
+    def nbytes(self):
+        """Bytes of the elements (size * itemsize)."""
+        return self.size * self._view.itemsize
+
+    @property
+    def strides(self):
+        """Bytes to step in each dimension (C order)."""
+        step = self._view.itemsize
+        out = []
+        for s in reversed(self.shape):  # driver-loop: over the dimensions
+            out.append(step)
+            step *= s
+        return tuple(reversed(out))
+
+    @property
+    def order(self):
+        """The memory order: always "C"."""
+        return "C"
+
+    @property
+    def flags(self):
+        """numpy's flags of the layout: C_CONTIGUOUS, F_CONTIGUOUS (also true when at most one dimension exceeds 1)
+        and WRITEABLE."""
+        return {"C_CONTIGUOUS": True, "F_CONTIGUOUS": sum(1 for s in self.shape if s > 1) <= 1,
+                "WRITEABLE": not self._view.readonly}
 
     def __len__(self):
         return self.shape[0] if self.shape else 0
