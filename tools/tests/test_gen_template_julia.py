@@ -373,3 +373,20 @@ def test_name_check_fails_an_illegal_or_colliding_julia_name():
     clash = check_adapter_names.check_identifiers("julia", [("package", "function", "a.b", "a_b"),
                                                             ("package", "function", "a_b", "a_b")])
     assert len(clash) == 1 and "collides" in clash[0]
+
+
+def test_label_sets_are_one_positional_vector_of_block_entries_y():
+    # lane mlb-fix (plan `label_sets`: MultiLabelBinarizer's y, the samples' label sets): the rich slot takes y as ONE
+    # positional argument (the vector of sets: `fit!(model, [[1, 2], [3]])`), its one variadic array "y" in the block
+    # (runtime.jl `_call_rich` sends each set as a block entry "y"); no X, no y input
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}}
+    ins = [{"name": "X", "shape": "[n,1]"}, {"name": "y", "shape": "[m]", "class_codes": True, "labels": True}]
+    f = dict(fit(**ragged), inputs=ins)
+    tr = dict(method("transform", op="TRANSFORM", **ragged), inputs=ins, positional=["X", "y"])
+    mp = jt.plan.method_plan(tr)
+    assert mp["label_sets"] and mp["rich"]
+    lit = jt.rich_literal(mp)
+    assert lit.startswith('_Rich(String["y"], Tuple{String,Vector{String},Bool,Bool}[("y", String["F32", "F64", '
+                          '"I32", "I64", "TEXT"], false, true)]')
+    text = estimators_text(manifest([estimator(methods=[f, tr])]))
+    assert "_M_Est_transform = _Method(" in text and 'rich = _Rich(' in text

@@ -1841,7 +1841,9 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         delete!(given, n)  # (adapters4, difference 2: an unused slot's value is dropped, as Python passes nothing)
     end
     X = pop!(given, "X", nothing)
-    y = pop!(given, "y", nothing)
+    # (lane mlb-fix: y is taken as the call's y below, AFTER the declared arrays: a method whose array is named "y" (THE
+    # LABEL SETS, MultiLabelBinarizer: its samples' label sets, one block entry "y" each) has its value in the block.
+    # Was: popped here first, so the sets went as one y and the block was empty)
     w = pop!(given, "sample_weight", nothing)
     xa, ya = _NO_ARR, _NO_ARR
     # thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X is the array block's
@@ -1863,9 +1865,6 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
         xa = _Arr(ids, Int64(1), Int64(length(ids)), _DTYPE_I64, true)
     elseif X !== nothing
         xa = _x_arg(X, s)
-    end
-    if y !== nothing && ya === _NO_ARR
-        ya = _y_arg(y)
     end
     wa = w === nothing ? _NO_ARR : _weights_arg(w)
     # the array block: the declared arrays in order (an absent optional one is not given), a variadic list last; an
@@ -1920,6 +1919,11 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
                 push_array!(name, a, dtypes)
             end
         end
+    end
+    # the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)
+    y = pop!(given, "y", nothing)
+    if y !== nothing
+        ya = _y_arg(y)
     end
     kw = _keywords(given, s.types, s.position_params)
     nout = length(r.outputs)

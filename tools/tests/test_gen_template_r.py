@@ -304,3 +304,17 @@ def test_identifiers_pass_the_name_check():
     assert chk.check_identifiers("r", [("package", "function", "repeat", "`repeat`")])
     assert chk.check_identifiers("r", [("package", "method", "a", "conv1d"), ("package", "estimator", "b", "conv1d")])
     assert chk.check_identifiers("r", [("file:man", "file", "a", "Abc"), ("file:man", "file", "b", "abc")])
+
+
+def test_label_sets_are_one_positional_list_of_block_entries_y():
+    # lane mlb-fix (plan `label_sets`: MultiLabelBinarizer's y, the samples' label sets): the rich data's order names y
+    # (ONE positional argument, the list of sets: `fit(model, list(c(1, 2), 3))`), its one variadic array "y" in the
+    # block (R/model.R `.ml_call_rich` sends each set as a block entry "y"); no X
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}, "positional": ["X", "y"]}
+    tr = method("transform", ("X:F32[n,1]", "y:I32[m]"), op="TRANSFORM", **ragged)
+    mp = r_template.plan.method_plan(tr)
+    assert mp["label_sets"] and r_template.rich_order(mp) == ["y"]
+    data = r_template.rich_data(mp)
+    assert data.startswith('list(order = c("y"), ')
+    assert ('arrays = list(list(name = "y", dtypes = c("F32", "F64", "I32", "I64", "TEXT"), optional = FALSE, '
+            'variadic = TRUE))') in data

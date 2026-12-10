@@ -499,6 +499,11 @@ def rich_order(m):
     or any other's (plan "block_positional_order": its positional inputs without the unused names, then its arrays)."""
     # (adapters4, difference 2 closed: the shared rich slots, plan "rich_positional_order", unused names keeping their
     # slots and dropped by R/model.R `.ml_call_rich`; before block_positional_order, which shifted the later slots)
+    # (lane mlb-fix: THE LABEL SETS, plan `label_sets`: the one variadic array "y" is ONE positional argument, the list
+    # of the samples' label sets (`fit(model, list(c(1, 2), 3))`), the plan's `positional`; each set goes as a block
+    # entry "y" (R/model.R `.ml_call_rich`: a declared array's value before the call's y))
+    if m["label_sets"]:
+        return m["positional"]
     return m["rich_positional_order"]
 
 

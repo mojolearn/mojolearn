@@ -388,3 +388,18 @@ def test_label_sets_take_y_as_one_array_per_sample():
     assert "fit(y: &[ArrayRef<'_>]) -> () = call_label_sets(" in text
     assert "transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(" in text
     assert text.count("call_label_sets(") == 2
+
+
+def test_label_sets_read_from_the_plan():
+    # lane mlb-fix: the kind of a label-set method comes from the plan's `label_sets` (no X, one variadic array "y"),
+    # whatever its output form: the plain fit "fit", every other form "label_sets" (fit_transform included)
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}}
+    xy = [{"name": "X", "shape": "[n,1]"}, {"name": "y", "dtype": "I32", "shape": "[m]", "class_codes": True,
+                                            "labels": True}]
+    ft = method("fit_transform", op="FIT", inputs=xy, fit_output="TRANSFORM", **ragged)
+    tr = method("transform", op="TRANSFORM", inputs=xy, **ragged)
+    assert rs.method_kind(fit(inputs=xy, **ragged))[0] == "fit"
+    assert rs.method_kind(ft)[0] == "label_sets" and rs.method_kind(tr)[0] == "label_sets"
+    text = text_of(estimator([fit(inputs=xy, **ragged), ft]))
+    assert "fit_transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(" in text
+    assert text.count("call_label_sets(") == 2

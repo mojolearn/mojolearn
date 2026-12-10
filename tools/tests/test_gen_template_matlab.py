@@ -391,3 +391,18 @@ def test_identifiers_of_a_tiny_manifest_are_legal():
     emitted = {r[3] for r in rows}
     assert {"Est", "end_", "Cls_parameter_registry", "r2_score", "metrics", "GM_EARTH", "astro"} <= emitted
     assert chk.check_identifiers("matlab", rows) == []
+
+
+def test_label_sets_are_one_positional_cell_of_block_entries_y():
+    # lane mlb-fix (plan `label_sets`: MultiLabelBinarizer's y, the samples' label sets): the rich struct's order names
+    # y (ONE positional argument, the cell of sets: `fit(model, {[1 2], 3})`), its one variadic array "y" in the block
+    # (Model.m call_rich sends each set as a block entry 'y'), and transform's one output named as the method (the
+    # plan's form_outputs), so the matrix is answered
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}}
+    tr = method("transform", ("X", "y"), op="TRANSFORM", outputs=[], **ragged)
+    mp = mt.plan.method_plan(tr)
+    assert mp["label_sets"] and mp["rich"]
+    info = mt.rich_info(mp)
+    assert info.startswith("struct('order', {'y'}, ")
+    assert "'array_names', {'y'}, 'array_variadic', logical([1])" in info
+    assert "'out_names', {'transform'}, 'out_kinds', {'array'}" in info

@@ -476,3 +476,18 @@ def test_label_sets_take_y_as_one_array_per_sample():
     assert "func (e *T) Fit(y []Array, opts ...CallOption) (*T, error) {" in text
     assert "func (e *T) Transform(y []Array, opts ...CallOption) (Outputs, error) {" in text
     assert text.count("e.base().callLabelSets(") == 2
+
+
+def test_label_sets_read_from_the_plan():
+    # lane mlb-fix: the Go offer and method of a label-set method come from the plan's `label_sets` (no X, one variadic
+    # array "y"): fit_transform (a fit output of rows) answers its outputs by name; no mixin, no X argument
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}, "positional": ["X", "y"]}
+    xy = [x_input(shape="[n,1]"), x_input(name="y", dtype="I32", shape="[m]", class_codes=True, labels=True)]
+    ft = method("fit_transform", "FIT", "rows", inputs=xy, fit_output="TRANSFORM",
+                output={"form": "rows", "dtype": "I32", "shape": "[n,k]", "role": "values"}, **ragged)
+    mp = plan.method_plan(ft)
+    assert mp["label_sets"] and go_template.go_offer_reason(mp) is None and go_template.method_mixin(mp) is None
+    text = render(manifest([estimator(methods=[method(inputs=xy, **ragged), ft])]))[ESTIMATORS]
+    assert "func (e *T) FitTransform(y []Array, opts ...CallOption) (Outputs, error) {" in text
+    assert text.count("e.base().callLabelSets(") == 2
+    assert "FitTransform(x Array" not in text
