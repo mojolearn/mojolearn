@@ -594,7 +594,10 @@ def inputs_mask(m):
     A3-CPP: the optional-y bit was missing here, so the conformance runner saw UMAP.fit / SelectKBest.fit / PLSRegression.fit
     / HighlyVariableGenes.fit words differ from the core's by 2048 (round-two log, cpp-ctest.log)."""
     bits, has_x = [], False
-    for i in m["inputs"]:
+    # (lane mlb-fix: the CORE's words are made from the manifest's inputs; a label-set method's plan has no inputs of
+    # its own (its y is the variadic array), so the plan's `core_inputs` (the inputs the core's word is made from) are
+    # read where the plan gives them: plan.method_plan, FOR api-fix)
+    for i in m.get("core_inputs", m["inputs"]):
         if i["name"] == "X":
             bits.append("MOJOLEARN_INPUT_X")
             has_x = not i.get("optional")
@@ -945,15 +948,13 @@ def method_lines(e, cls, m, form, names):
     return lines
 
 
-def label_sets(m):
-    """lane thin8-g1 (core8, THE LABEL SETS): a method whose y is the samples' label sets (manifest "python_ragged"
-    {"y": {"counts": "X", "values": "y"}}: MultiLabelBinarizer's fit / transform / fit_transform): the core takes them as
-    the call's array list of entries named "y" (core/member_call_forms.mojo `member_call_label_sets`) and joins them."""
-    return m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}
+# (Deleted, lane mlb-fix: `label_sets`, this template's own reading of the manifest's "python_ragged" (5 lines). The
+# plan says it: `label_sets` true and one variadic array "y", no inputs (plan.method_plan); `_method_lines` reads it.)
 
 
 def label_sets_lines(cls, m, name, shown_name, form, lit):
-    """A label-sets method (`label_sets`): y one Input per sample (a std::vector of numbers or of std::string each,
+    """A label-sets method (THE LABEL SETS, plan `label_sets`: MultiLabelBinarizer's fit / transform / fit_transform;
+    core/member_call_forms.mojo `member_call_label_sets`): y one Input per sample (a std::vector of numbers or of std::string each,
     viewed / packed once by Input), ONE call (Model::call_label_sets: the entries named "y" in the array block, no X, no
     y); a plain fit returns the model, any other form every output by name. (Deleted, lane thin8-g1: the caller's
     flatten of the sets into one y and their counts X.)"""
@@ -1007,7 +1008,7 @@ def _method_lines(e, cls, m, form, names):
                 "        return call_names(input_features, keywords);",
                 "    }"]
     lit = method_literal(m, form)
-    if label_sets(m):
+    if m["label_sets"]:
         return label_sets_lines(cls, m, name, shown_name, form, lit)
     y = input_of(m, "y")
     labels_y = y is not None and y.get("class_codes")

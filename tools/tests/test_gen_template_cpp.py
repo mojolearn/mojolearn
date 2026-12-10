@@ -426,3 +426,22 @@ def test_label_sets_take_y_as_one_input_per_sample():
     assert "Toy &fit(const std::vector<Input> &y, const Keywords &keywords = Keywords())" in text
     assert "Outputs transform(const std::vector<Input> &y" in text
     assert text.count("call_label_sets(") == 2
+    assert "const Input &X" not in text
+
+
+def test_label_sets_read_from_the_plan_and_keep_the_core_words():
+    # lane mlb-fix: the template reads the plan's `label_sets` (its one variadic array "y"), never "python_ragged";
+    # fit_transform answers every output by name; the method's words keep the core's input bits (plan `core_inputs`,
+    # the manifest's inputs the core's word is made from) where the plan gives them
+    ragged = {"python_ragged": {"y": {"counts": "X", "values": "y"}}}
+    xy = [{"name": "X", "shape": "[n,1]"}, {"name": "y", "dtype": "I32", "shape": "[m]", "class_codes": True,
+                                            "labels": True}]
+    ft = method("fit_transform", op="FIT", inputs=xy, fit_output="TRANSFORM", **ragged)
+    mp = cpp.plan.method_plan(ft)
+    assert mp["label_sets"] and mp["inputs"] == []
+    text = header(estimator([fit(inputs=xy, **ragged), ft]))
+    assert "Outputs fit_transform(const std::vector<Input> &y, const Keywords &keywords = Keywords())" in text
+    assert "return call_label_sets(detail::Method{MOJOLEARN_OP_FIT, MOJOLEARN_OP_TRANSFORM, " in text
+    if "core_inputs" in mp:
+        assert cpp.inputs_mask(mp) == cpp.inputs_mask(ft)  # (the raw method: its manifest inputs)
+        assert "MOJOLEARN_INPUT_NO_X" not in cpp.inputs_mask(mp)
