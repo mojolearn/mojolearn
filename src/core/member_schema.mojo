@@ -314,6 +314,11 @@ def _truthy(value: SchemaValue) -> Bool:
         return value.text.byte_length() > 0
     if value.kind == SCHEMA_VALUE_NONE:
         return False
+    if value.kind == SCHEMA_VALUE_ARRAY and len(value.numbers) == 1 and len(value.keys) == 0:
+        # lane fix-py (round5 test_kpca_false_containers_keep_their_truth): a one-element ARRAY's truth is its element's
+        # (NumPy's bool(np.array([0])) is False; the old package read these params by Python's truth). A LENT view is
+        # never one element (lent from MOJOLEARN_LENT_MIN_ELEMENTS up)
+        return value.numbers[0] != 0.0
     if value.kind == SCHEMA_VALUE_NUMBERS or value.kind == SCHEMA_VALUE_ARRAY or value.kind == SCHEMA_VALUE_DICT:
         return lent_len(value) > 0 or len(value.keys) > 0  # a LENT view's count (lane LENT)
     if value.kind == SCHEMA_VALUE_ESTIMATOR:

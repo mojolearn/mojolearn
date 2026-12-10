@@ -2382,6 +2382,12 @@ def _pack(named, key, x, vtype):
         # are their byte values. The items are admitted below as any list's are
         x = list(dict.__iter__(x)) if issubclass(t, dict) else list(x)  # (exact builtin types: no Python hook)
         t = list
+    elif t is set or t is frozenset:
+        # lane fix-py (round5 test_kpca_false_containers_keep_their_truth: kernel_params=set() was "a set is not a
+        # value the core takes"): a set is the list of its items in Python's iteration order (exact builtin type: no
+        # caller's hook), which the core reads as any list (an empty one is false)
+        x = list(x)
+        t = list
     tid = id(t)
     if x is None:
         named.push(key, _VALUE["None"])
