@@ -471,19 +471,46 @@ def testVerify : IO Unit := do
 
 /-! ---- the replay of the case file -/
 
-/-- The case's fit data as its fit takes it (the fit's input words, read from the core). -/
-def caseData (name : String) (fx : Fixture) : IO (Option NDArray × Option NDArray) := do
+/-- The case's fit data as its fit takes it (the fit's input words, read from the core) in the case's fit form (the C
+smoke's `case_fit_of`; lane thin9-g3: every form, was "xy" only): "xy" / "y_only" X and y as the inputs name them (y
+class codes, or the float y; no X for an X-less fit); "label_counts" X one column of ones (each row's label count) and
+y the codes; "y_column" no X, y the float y as rows x 1; "y_pairs" X, y rows x 2 (each row's code, its float y);
+"epochs" X of rank 3 as n epochs of one channel x cols samples. An X the fit takes at rank 3 (MOJOLEARN_INPUT_X3) is n
+sequences of cols steps of one feature. -/
+def caseData (name : String) (fx : Fixture) (form : String := "xy") (seriesTimes : Bool := false) :
+    IO (Option NDArray × Option NDArray) := do
   let info ← Runtime.methodInfo name "fit"
   let inputs := (info[2]!).toUInt64
-  let x := NDArray.ofFloatArray ⟨fx.x⟩ #[fx.rows, fx.cols]
-  let y : Option NDArray :=
-    if inputs &&& 4 != 0 then some (NDArray.vector fx.yCodes)
-    else if inputs &&& 2 != 0 then some (NDArray.vector fx.y)
-    else none
-  let noX := inputs &&& 256 != 0 && y.isSome
-  return (if noX then none else some x, y)
+  let x3 := inputs &&& 512 != 0
+  let shape : Array Nat :=
+    if x3 && form == "epochs" then #[fx.rows, 1, fx.cols]
+    else if x3 then #[fx.rows, fx.cols, 1]
+    else #[fx.rows, fx.cols]
+  let x := NDArray.ofFloatArray ⟨fx.x⟩ shape
+  match form with
+  | "label_counts" =>
+    return (some (NDArray.ofFloatArray ⟨Array.replicate fx.rows 1.0⟩ #[fx.rows, 1]), some (NDArray.vector fx.yCodes))
+  | "y_column" => return (none, some (NDArray.ofFloatArray ⟨fx.y⟩ #[fx.rows, 1]))
+  | "y_pairs" =>
+    let pairs := (Array.range fx.rows).foldl (fun acc i => (acc.push (fx.yCodes[i]?.getD 0.0)).push (fx.y[i]?.getD 0.0)) #[]
+    return (some x, some (NDArray.ofFloatArray ⟨pairs⟩ #[fx.rows, 2]))
+  | _ =>
+    -- (the C smoke's rules: an X-less fit is NO_X without X, an optional X "X?" keeps the fixture's X; a float y of an
+    -- X-less fit, or beside the "series_times" fixture's times, is ONE series of `rows` observations, 1 x rows)
+    let noX := inputs &&& 256 != 0 && inputs &&& 1 == 0
+    let series := inputs &&& 4 == 0 && inputs &&& 2 != 0 && (noX || (inputs &&& 1 != 0 && seriesTimes))
+    let y : Option NDArray :=
+      if inputs &&& 4 != 0 then some (NDArray.vector fx.yCodes)
+      else if series then some (NDArray.ofFloatArray ⟨fx.y⟩ #[1, fx.rows])
+      else if inputs &&& 2 != 0 then some (NDArray.vector fx.y)
+      else none
+    return (if noX then none else some x, y)
 
-def caseFit (e : Estimator) (x y : Option NDArray) (kw : Kwargs) : IO Unit := do
+/-- The case's fit: first its X-less, keyword-free first stage when the case names one (`before`, the method of the
+estimator's conformance_before_fit: AutoARIMA's search), then the fit. -/
+def caseFit (e : Estimator) (x y : Option NDArray) (kw : Kwargs) (before : String := "") : IO Unit := do
+  if !before.isEmpty then
+    let _ ← e.call before
   let _ ← e.call "fit" x y none kw
 
 /-- One estimator record (kind E), as the generated predecessor replayed it. -/
@@ -493,18 +520,17 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
   if wholeSkips.contains why then
     skip t name why
     return
+  -- (lane thin9-g3: every fit form is replayed, `caseData`; was "xy" only, the rest skipped as "replayed by the C
+  -- smoke"; a rank-3 X likewise, was skipped)
   let fitForm := match c.get "fit_form" with
     | .str s => s
-    | .null => "xy"
-    | _ => "?"
-  if fitForm != "xy" then
-    skip t name s!"its fit form {fitForm}: replayed by the C smoke"
-    return
+    | _ => "xy"
+  -- the X-less first stage (the C smoke's before_fit, MOJOLEARN_OP_PARTIAL_FIT): the case names its method
+  let before := (c.get "before_fit").text
   if (c.get "before_fit").isTrue then
-    skip t name "it runs an X-less partial fit first"
-    return
-  if (c.get "gpu_only").isTrue && column[0]! == "cpu" then
-    skip t name "GPU kernels only"
+    -- (a case file that states only `true`: the method's name is the schema's conformance_before_fit, not in the case;
+    -- FOR the cases lane in thin9-g3-RESULT.md: state the method's name)
+    skip t name "its first stage is named by no method in the case (`before_fit`: true)"
     return
   let fxName := match c.get "fixture" with
     | .str s => s
@@ -513,16 +539,25 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
     | skip t name s!"no fixture {fxName} in the case file"
   let (some construct, some keywords) := (caseKwargs (c.get "construct"), caseKwargs (c.get "fit_keywords"))
     | skip t name "LEFT: a construct value or fit keyword Lean cannot pass"
-  let info ← Runtime.methodInfo name "fit"
-  if (info[2]!).toUInt64 &&& 512 != 0 then
-    skip t name "its fit takes X of rank 3"
+  let dataOf := fun (nm : String) (f : Fixture) => caseData nm f fitForm (fxName == "series_times")
+  let fitOf := fun (e : Estimator) (x y : Option NDArray) (kw : Kwargs) => caseFit e x y kw before
+  if (c.get "gpu_only").isTrue && column[0]! == "cpu" then
+    -- (lane thin9-g3, the C smoke's case_gpu_only_here; was a skip): kernels on a GPU column only (IVFIndex): on the
+    -- CPU library it constructs and its fit is refused in the core's words ("needs a GPU"), nothing after
+    runOne t s!"{name}: constructs, and its fit is refused on a CPU library" do
+      let (x, y) ← dataOf name fx
+      let e ← Estimator.make name construct
+      match ← (fitOf e x y keywords).toBaseIO with
+      | .ok _ => throw (IO.userError "the fit succeeded on a CPU library")
+      | .error err =>
+        check (((toString err).splitOn "needs a GPU").length > 1) s!"refused with {repr (toString err)}"
     return
   runOne t s!"{name}: constructs with its defaults" do
     let _ ← Estimator.make name construct
   runOne t s!"{name}: an unknown fit keyword" do
-    let (x, y) ← caseData name fx
+    let (x, y) ← dataOf name fx
     let e ← Estimator.make name construct
-    expectError (caseFit e x y (keywords.push ("bogus", .bool true))) (c.get "unknown_keyword").text
+    expectError (fitOf e x y (keywords.push ("bogus", .bool true))) (c.get "unknown_keyword").text
   let r := c.get "refusal"
   if !r.isNull then
     match caseValue (r.get "kind").text (r.get "value") with
@@ -535,9 +570,9 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
         if (r.get "stage").text == "construct" then
           expectError (Estimator.make name kw) text
         else
-          let (x, y) ← caseData name fx
+          let (x, y) ← dataOf name fx
           let e ← Estimator.make name kw
-          expectError (caseFit e x y keywords) text
+          expectError (fitOf e x y keywords) text
   -- lane thin6-g3 (decided item 8; tools/ops/gen_member_schema.py `column_cases`): the device case of THIS column.
   -- On a GPU library device='cpu' is SERVED ("served": the core forwards it to libmojolearn_core beside it,
   -- core/column_forward.mojo): construct and fit, expect success. On the CPU library device='gpu' is refused at its
@@ -551,23 +586,23 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
       let kw := (construct.filter (·.1 != param)).push (param, .text asked)
       if (onCol.get "served").isTrue then
         runOne t s!"{name}: {param}='{asked}' is served" do
-          let (x, y) ← caseData name fx
+          let (x, y) ← dataOf name fx
           let e ← Estimator.make name kw
-          caseFit e x y keywords
+          fitOf e x y keywords
       else
         runOne t s!"{name}: refuses {param}='{asked}' on this column" do
           let text := (onCol.get "text").text
           if (d.get "stage").text == "construct" then
             expectError (Estimator.make name kw) text
           else
-            let (x, y) ← caseData name fx
+            let (x, y) ← dataOf name fx
             let e ← Estimator.make name kw
-            expectError (caseFit e x y keywords) text
+            expectError (fitOf e x y keywords) text
   if (c.get "digest").isTrue && column[2]! == "identical" then
     runOne t s!"{name}: the fitted digest" do
-      let (x, y) ← caseData name fx
+      let (x, y) ← dataOf name fx
       let e ← Estimator.make name construct
-      caseFit e x y keywords
+      fitOf e x y keywords
       let d ← e.digest
       check (d.length == 64) s!"digest {d}"
 
