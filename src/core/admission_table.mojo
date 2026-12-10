@@ -200,13 +200,6 @@ def table_family_refusal(feature: Int) -> String:
             + "GradientBoosting's cat_features columns may hold text, so this estimator takes X as numbers")
 
 
-def table_block_refusal(array: String, method: String) -> String:
-    """A table given in an array block where the array is not a table X (every array but a fit's eval_set X): refused
-    by name, never read as float32 words."""
-    return ("TypeError: mojolearn core: " + method + ": " + array + " is a table (MOJOLEARN_X_TABLE); a table is "
-            + "taken as X and as eval_set's X only")
-
-
 def _f32_nan() -> Float32:
     return bitcast[DType.float32](UInt32(0x7FC00000))
 

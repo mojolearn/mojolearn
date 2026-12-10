@@ -705,14 +705,22 @@ typedef struct mojolearn_strided {
  * are one category; None, pandas.NA, NaN and an Arrow null are the one missing category). Only GradientBoosting
  * (MOJOLEARN_FAMILY_GBDT) reads such columns: its cat_features columns take their keys (the category map is fitted
  * from them, stored with the model, saved and loaded with it; a value a predict meets that the fit did not see takes
- * the unseen code), and a text column outside cat_features is refused in words naming the cell (X[i][j]). Any other
- * family is refused in words when the table holds a column that is not NUMBERS. No adapter encodes, sorts or hashes:
- * it lays its cells out once (CELLS) or hands its buffers by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table
- * is taken as the call's x and as a fit's eval_set X (the first eval_set entry of the array block, its array_dtypes
- * word MOJOLEARN_X_TABLE, rank 2, shape the table's rows and cols; named "eval_set X" in refusals); any other array
- * (a method's or a function's) given as a table is refused in words. A meta-estimator's X (a family other than GBDT)
- * with a non-numeric column is refused in words. Given column names that reorder X (R's by-name convention) reorder
- * the table's columns and their keys together. */
+ * the unseen code), and a text column outside cat_features is refused in words naming the cell (X[i][j]). Every
+ * family reads a column whose values are all numbers as those numbers, whatever piece carried them (a Categorical of
+ * numbers, cells of numbers and pandas.NA, fixed-width text that spells numbers, an Arrow number column); any other
+ * family is refused in words when the table holds a column with a value that is not a number (text, None, Arrow text,
+ * a Categorical of text). No adapter encodes, sorts or hashes: it lays its cells out once (CELLS) or hands its buffers
+ * by pointer (NUMBERS, FIXED_TEXT, ARROW, CODES). A table is taken as the call's x and as a fit's eval_set X (the
+ * first eval_set entry of the array block, its array_dtypes word MOJOLEARN_X_TABLE, rank 2, shape the table's rows and
+ * cols; named "eval_set X" in refusals). A TABLE OF ARROW NUMBER COLUMNS (only ARROW pieces of boolean, integer or
+ * floating format, one piece per chunk) is also taken, with MOJOLEARN_X_TABLE in its dtype word, as a y (y_dtype; one
+ * column a vector, several a y matrix), as sample_weight (weights_dtype; one column), as a function's array, as a
+ * method's declared array and as a fit's keyword array: the core writes it once as one C-order array (float64,
+ * float32 or int64 as its columns promote, or the dtype the reader takes), a null in a floating column NaN and in an
+ * integer or boolean column refused; rows / cols / weights_len are not read for it. A classifier answers in the
+ * columns' own label dtype. Any other piece kind in such a table is refused in words. A meta-estimator's X (a family
+ * other than GBDT) with a column that is not numbers is refused in words. Given column names that reorder X (R's
+ * by-name convention) reorder the table's columns and their keys together. */
 #define MOJOLEARN_X_TABLE 8192
 #define MOJOLEARN_TABLE_WORDS 6
 #define MOJOLEARN_COLUMN_WORDS 12

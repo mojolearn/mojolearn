@@ -285,9 +285,9 @@ from core.member_result import member_result_text_value as _thin7_text_value
 from core.member_state_table import member_state_find_held  # lane core8 (mojo-audit FOR capi-root2 3)
 from core.member_state_table import member_state_locks_add  # lane core-audit2: a multi-state call's state locks
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
-from core.admission_table import (
-    table_admit, table_family_refusal, table_block_refusal, table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in,
-)
+from core.admission_table import table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in
+# lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
+from core.arrow_table_plan import table_numeric_array
 from core.member_families import MEMBER_FAMILY_GBDT
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
@@ -582,8 +582,9 @@ def _y_view(y: Int, y_rows: Int, y_cols: Int, y_dtype: Int) -> MemberMatrix:
     """A call's y (ABI 11, decision (o); audit-a3-r SHARED NEED 1): as `_view`, except that a y given with a non-NULL
     pointer and 0 rows is GIVEN and EMPTY (Python's y=[]: the core refuses it as an empty y, `MemberMatrix.supplied`),
     not a missing y. One compare per call. Interface version 14: a STRIDED word (the pointer is a `mojolearn_strided`
-    descriptor, its rows / cols arguments unread) is kept as a one-element placeholder that `_strided_in` resolves."""
-    if y != 0 and (y_dtype & ADMIT_LAYOUT_STRIDED) != 0:
+    descriptor, its rows / cols arguments unread) is kept as a one-element placeholder that `_strided_in` resolves; so
+    is a TABLE word (lane caps2-core: a y of Arrow number columns, the pointer a `mojolearn_table`)."""
+    if y != 0 and (y_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
         return MemberMatrix(y, 1, 1, y_dtype)
     if y == 0 or y_rows > 0:
         return _view(y, y_rows, y_cols, y_dtype)
@@ -606,8 +607,8 @@ def _w_view(weights: Int, weights_len: Int, weights_dtype: Int) -> MemberMatrix:
     doors-meta D6: a non-NULL pointer with weights_len 0 is GIVEN and EMPTY (`_y_view`'s decision (o) rule): kept
     with its address (given() stays false) so `_strided_in` refuses it in the deleted door's words, as
     `check_sample_weight` did (e8b04101e1^ bindings/admitted_family_door.mojo:412 `_weight_buffer`); it was read as
-    "not given" and ignored. One compare per call."""
-    if weights != 0 and (weights_dtype & ADMIT_LAYOUT_STRIDED) != 0:
+    "not given" and ignored. One compare per call. A TABLE word (lane caps2-core) is a placeholder as a STRIDED one."""
+    if weights != 0 and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0:
         return MemberMatrix(weights, 1, 1, weights_dtype)
     if weights != 0 and weights_len == 0:
         return MemberMatrix(weights, 0, 1, weights_dtype)
@@ -627,9 +628,10 @@ def _sparse_yw(y: Int, y_dtype: Int, weights: Int, weights_dtype: Int) -> Bool:
 
 
 def _weights_word_bad(weights_len: Int, weights_dtype: Int) -> Bool:
-    """The weights' dtype word is neither float32, float64 nor a strided descriptor's (one compare chain per call)."""
+    """The weights' dtype word is neither float32, float64, a strided descriptor's nor a table's (lane caps2-core); one
+    compare chain per call."""
     return (weights_len > 0 and weights_dtype != MEMBER_F32 and weights_dtype != MEMBER_F64
-            and (weights_dtype & ADMIT_LAYOUT_STRIDED) == 0)
+            and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) == 0)
 
 
 struct _StridedHeld(Movable):
@@ -873,7 +875,17 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         else:
             call.x = MemberMatrix(a.address, a.rows, a.cols, a.dtype)
         call.x.steps = steps
-    if (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
+    if (call.y.dtype & TABLE_X) != 0 and call.y.data != 0:
+        # lane caps2-core (caps-behind-c item 1): a y given as a table of Arrow boolean / integer / floating columns
+        # (a pyarrow Array / ChunkedArray / Table, a Polars Series / DataFrame: the old door's inputs) is admitted once
+        # by core/arrow_table_plan.mojo `table_numeric_array` into `held.y` (one C-order array, row units across the
+        # cores); the columns' own dtype is kept as the label dtype as the strided rule keeps it. One bit test for
+        # every other call
+        var t = table_numeric_array("y", call.y.data, ADMIT_ACCEPT_CORE_REALS, held.y)
+        if t.source != t.dtype and member_present_keeps_label_dtype(t.source):
+            held.y_source = t.source
+        call.y = MemberMatrix(t.address, t.rows, t.cols, t.dtype | (MEMBER_Y_MATRIX if t.rank == 2 else 0))
+    elif (call.y.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.y.data != 0:
         var given = (mask & MEMBER_Y_AS_GIVEN) != 0
         # lane core12 (last-g2 FOR core 6): a y taken as given also takes R's 4-byte LOGICAL (MOJOLEARN_DTYPE_BOOL32)
         # as it is (by pointer when dense, laid out once otherwise): the label dtype the dense y path keeps, so no
@@ -887,7 +899,15 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
         call.y = MemberMatrix(a.address, a.rows, a.cols, a.dtype | (MEMBER_Y_MATRIX if a.rank == 2 else 0))
         if a.rows == 0:
             call.y.data = a.address if a.address != 0 else 1  # a given empty y stays given (decision (o))
-    if (call.weights.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.weights.data != 0:
+    if (call.weights.dtype & TABLE_X) != 0 and call.weights.data != 0:
+        # lane caps2-core (caps-behind-c item 1): a sample_weight given as a one-column table of Arrow numbers, written
+        # float32 or float64 (the weights' two dtypes) once into `held.weights`; one bit test for every other call
+        var t = table_numeric_array("sample_weight", call.weights.data, ADMIT_ACCEPT_FLOATS, held.weights)
+        if t.cols != 1:
+            raise Error("ValueError: sample_weight is a table of " + String(t.cols)
+                        + " columns; sample_weight is one column (one weight per row)")
+        call.weights = MemberMatrix(t.address, t.rows, 1, t.dtype)
+    elif (call.weights.dtype & ADMIT_LAYOUT_STRIDED) != 0 and call.weights.data != 0:
         # lane doors-meta D6: rank 0 too (bit 1 << 0), a scalar weight broadcast to X's rows as the deleted door did
         # (e8b04101e1^ bindings/admitted_family_door.mojo:412 `_weight_buffer`, scikit-learn's _check_sample_weight)
         var a = admission_array(call.weights.data, ADMIT_ACCEPT_FLOATS, ADMIT_RANK_1 | 1, "sample_weight", False, True,
@@ -1503,7 +1523,7 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         bad = _bad_matrix("weights", weights, weights_len, 1)
     if bad.byte_length() == 0 and _weights_word_bad(weights_len, weights_dtype):
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64 (or a strided descriptor's), got " + String(weights_dtype)
-    if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (weights_dtype & ADMIT_LAYOUT_STRIDED) != 0)
+    if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0)
             ) and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
     if bad.byte_length() == 0:
@@ -2198,7 +2218,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         bad = _bad_matrix("weights", weights, weights_len, 1)
     if bad.byte_length() == 0 and _weights_word_bad(weights_len, weights_dtype):
         bad = "weights_dtype is MOJOLEARN_DTYPE_F32 or _F64 (or a strided descriptor's), got " + String(weights_dtype)
-    if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (weights_dtype & ADMIT_LAYOUT_STRIDED) != 0)
+    if bad.byte_length() == 0 and (weights_len > 0 or (weights != 0 and (weights_dtype & (ADMIT_LAYOUT_STRIDED | TABLE_X)) != 0)
             ) and op != MEMBER_OP_SCORE:
         bad = "weights are SCORE's sample_weight; operation " + String(op) + " takes none"
     if bad.byte_length() == 0:

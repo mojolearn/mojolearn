@@ -10,6 +10,8 @@ a y, a function's array or a method's declared array given as a `mojolearn_table
   nulls          a null of a floating column is NaN; a null of an integer column is refused (pandas' nullable rule)
   dictionary     a dictionary column is refused by its format
   accept         a reader that takes float32 only gets float32 (no second cast)
+  y / weights    (lane caps2-core) the C boundary's y and sample_weight readers: uint8 and boolean labels written
+                 int64 with their own label dtype kept, int32 weights written float64, an empty table keeps an address
 
 Expected values from the definitions. Hand-built Arrow C data interface words (no library), no fit, no device: a few
 words in memory. Independent units, run by TestSuite.
@@ -18,7 +20,8 @@ from std.testing import TestSuite
 from std.math import isnan
 from checks.native_tests.testsuite_cases import require
 from core.arrow_table_plan import table_numeric_array, TableArray, ARROW_TABLE_COLUMN_ARROW
-from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL
+from core.admission_array import ADMIT_ACCEPT_CORE_REALS, ADMIT_ACCEPT_FLOATS
 
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -219,6 +222,61 @@ def test_a_float32_only_reader_gets_float32() raises:
     var t = _one(column, 2, 1 << MEMBER_F32, held)
     var p = _F32P(unsafe_from_address=t.address)
     require(t.dtype == MEMBER_F32 and p[0] == 1.0 and p[1] == 2.0, "int64 written float32 for a float32-only reader")
+    _ = len(held)
+    _ = column.array_at()
+
+
+def test_a_y_reader_writes_uint8_as_int64_and_keeps_its_label_dtype() raises:
+    # lane caps2-core: capi `_strided_in`'s table y (accept ADMIT_ACCEPT_CORE_REALS): a uint8 label column is written
+    # int64 and its source stays uint8, the label dtype a classifier answers in (`held.y_source`)
+    var values: List[Int] = [3, 0, 255]
+    var words = _words(3, 1)
+    var p8 = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr()))
+    for i in range(3):  # small-loop(a fixture's values)
+        p8[i] = UInt8(values[i])
+    var column = _Column(67, 3, 0, words^, List[UInt8](), False)  # 'C': uint8
+    var held = List[UInt64]()
+    var t = _one(column, 3, ADMIT_ACCEPT_CORE_REALS, held)
+    require(t.dtype == MEMBER_I64 and t.source == MEMBER_U8, "uint8 labels written int64, their source uint8")
+    var p = _I64P(unsafe_from_address=t.address)
+    require(p[0] == 3 and p[1] == 0 and p[2] == 255, "the uint8 values")
+    _ = len(held)
+    _ = column.array_at()
+
+
+def test_a_boolean_column_is_read_from_its_bits() raises:
+    # a bit-packed Arrow boolean y (format "b"): rows 0 and 2 set; written int64, its source bool
+    var words = _words(1, 1)
+    words[0] = UInt64(0b101)
+    var column = _Column(98, 3, 0, words^, List[UInt8](), False)  # 'b': boolean
+    var held = List[UInt64]()
+    var t = _one(column, 3, ADMIT_ACCEPT_CORE_REALS, held)
+    var p = _I64P(unsafe_from_address=t.address)
+    require(t.dtype == MEMBER_I64 and t.source == MEMBER_BOOL, "booleans written int64, their source bool")
+    require(p[0] == 1 and p[1] == 0 and p[2] == 1, "the bits in row order")
+    _ = len(held)
+    _ = column.array_at()
+
+
+def test_a_weights_reader_gets_float64_from_integers() raises:
+    # lane caps2-core: capi `_strided_in`'s table sample_weight (accept ADMIT_ACCEPT_FLOATS): an int32 column is
+    # written float64, the first of the weights' two dtypes (no second cast)
+    var values: List[Int] = [1, 4]
+    var column = _Column(105, 2, 0, _i32(values), List[UInt8](), False)  # 'i': int32
+    var held = List[UInt64]()
+    var t = _one(column, 2, ADMIT_ACCEPT_FLOATS, held)
+    var p = _F64P(unsafe_from_address=t.address)
+    require(t.dtype == MEMBER_F64 and t.cols == 1 and p[0] == 1.0 and p[1] == 4.0, "int32 weights written float64")
+    _ = len(held)
+    _ = column.array_at()
+
+
+def test_an_empty_y_table_keeps_an_address() raises:
+    # a table of 0 rows is admitted as a given EMPTY y (capi `_strided_in`: a non-zero address with 0 rows), never NULL
+    var column = _Column(108, 0, 0, _words(0, 8), List[UInt8](), False)
+    var held = List[UInt64]()
+    var t = _one(column, 0, ADMIT_ACCEPT_CORE_REALS, held)
+    require(t.rows == 0 and t.address != 0, "an empty table keeps a non-zero address")
     _ = len(held)
     _ = column.array_at()
 
