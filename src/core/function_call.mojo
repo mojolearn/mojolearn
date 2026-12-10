@@ -743,7 +743,8 @@ struct FunctionRoute(Copyable, Movable):
 
     @staticmethod
     def refused(var text: String) -> Self:
-        # `-> Self`: the tree's form of a static constructor (core/device_rows_door_run.mojo:27-29)
+        # `-> Self`: the tree's form of a static constructor (as the deleted core/device_rows_door_run.mojo had it,
+        # recoverable at fb7dc9295a)
         var route = FunctionRoute(entry_ref_unresolved())
         route.served = False
         route.refusal = text^
