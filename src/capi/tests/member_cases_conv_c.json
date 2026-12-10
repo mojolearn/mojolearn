@@ -2199,6 +2199,207 @@
        {"method": "reconstruct", "as": "$rec", "expect": [{"of": "data", "shape": [32]}]},
        {"attribute": "data", "expect": [{"same_as": "$rec.data"}]},
        {"method": "__getitem__", "values": [{"key": "path", "kind": "str", "text": ""}], "expect": [{"of": "data", "same_as": "$rec.data"}]}
+     ]},
+    {"name": "py3_sequential_export_refuses_training_state", "fixture": "test_parity_autograd.py:24-29, test_export_refuses_training_state (archive): Sequential().linear(8).relu().linear(3).compile(loss='cross_entropy', optimizer='momentum', lr=0.05, nesterov=True) fitted (epochs=3, seed=0, batch_size=25) and exported; Sequential.from_checkpoint of the export keeps classes_ (the old test compared their dtype; here the values); fit(resume=True) and save_checkpoint of the exported model ValueError; a fresh fit (epochs=1, seed=0) is allowed. The old 120 x 5 rows were a numpy draw and y3 its two thresholds: lcg rows and labels in {0, 1, 2} here (checks-a missing-python 3)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]},
+       {"method": "relu"},
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 3}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "cross_entropy"}, {"key": "optimizer", "kind": "str", "text": "momentum"}, {"key": "lr", "kind": "float", "number": 0.05}, {"key": "nesterov", "kind": "bool", "integer": 1}]},
+       {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "seed", "kind": "int", "integer": 0}, {"key": "batch_size", "kind": "int", "integer": 25}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [120, 5], "fill": {"rule": "lcg", "seed": 2, "lo": -2, "hi": 2}}, {"key": "y", "dtype": "I64", "shape": [120], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 2}}]},
+       {"method": "export", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_c_py3_clf.ckpt"}]},
+       {"attribute": "classes_", "as": "$c"},
+       {"make": {"estimator": "Sequential.from_checkpoint", "construct": [{"param": "path", "kind": "str", "value": "{case_dir}/conv_c_py3_clf.ckpt"}]}, "as": "$s"},
+       {"attribute": "classes_", "on": "$s", "expect": [{"same_as": "$c.classes_"}]},
+       {"method": "fit", "on": "$s", "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "resume", "kind": "bool", "integer": 1}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [120, 5], "fill": {"rule": "lcg", "seed": 2, "lo": -2, "hi": 2}}, {"key": "y", "dtype": "I64", "shape": [120], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 2}}], "refusal": {"prefix": "ValueError"}},
+       {"method": "save_checkpoint", "on": "$s", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_c_py3_no_state.ckpt"}], "refusal": {"prefix": "ValueError"}},
+       {"method": "fit", "on": "$s", "values": [{"key": "epochs", "kind": "int", "integer": 1}, {"key": "seed", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [120, 5], "fill": {"rule": "lcg", "seed": 2, "lo": -2, "hi": 2}}, {"key": "y", "dtype": "I64", "shape": [120], "fill": {"rule": "lcg", "seed": 6, "lo": 0, "hi": 2}}]}
+     ]},
+    {"name": "py4_batch_source_open_reports_the_stream", "fixture": "test_parity_batch_source.py:21-38, 49-57 (archive) test_open_reports_the_stream: BatchSource(root, 2, bucket_batches=2, seed=3) over one shard of records of lengths 1, 3, 2, 4 (steps arange(20).reshape(10, 2) / 10 float32; offsets [0, 1, 4, 6, 10] int64; index 'mojolearn-batch-shards v1' then 'shard <stem>'): n_records 4, n_batches 2, n_features 2, max_length 4; the state names its format; next_records' records are distinct. The root is {case_dir} itself (file names have no directories): the index is index.txt and the shard stem conv_c_py4; the .npy files are written as bytes (numpy's v1.0 header padded to 64, then the little-endian words; i / 10 as float32 is the correctly rounded quotient). The old root was sealed; an unsealed root opens the same (the old seal test opens one). The state's epoch / consumed words are in a JSON text whose spacing is the core's: not pinned here (checks-a missing-python 4)",
+     "files": [
+       {"name": "index.txt", "text": "mojolearn-batch-shards v1\nshard conv_c_py4\n"},
+       {"name": "conv_c_py4.steps.npy", "hex": "934e554d5059010076007b276465736372273a20273c6634272c2027666f727472616e5f6f72646572273a2046616c73652c20277368617065273a202831302c2032292c207d2020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020200a00000000cdcccc3dcdcc4c3e9a99993ecdcccc3e0000003f9a99193f3333333fcdcc4c3f6666663f0000803fcdcc8c3f9a99993f6666a63f3333b33f0000c03fcdcccc3f9a99d93f6666e63f3333f33f"},
+       {"name": "conv_c_py4.offsets.npy", "hex": "934e554d5059010076007b276465736372273a20273c6938272c2027666f727472616e5f6f72646572273a2046616c73652c20277368617065273a2028352c292c207d2020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020202020200a00000000000000000100000000000000040000000000000006000000000000000a00000000000000"}
+     ],
+     "estimator": "BatchSource", "construct": [{"param": "path", "kind": "str", "value": "{case_dir}"}, {"param": "batch_size", "kind": "int", "value": 2}, {"param": "bucket_batches", "kind": "int", "value": 2}, {"param": "seed", "kind": "int", "value": 3}],
+     "calls": [
+       {"attribute": "n_records", "expect": [{"values": [4]}]}, {"attribute": "n_batches", "expect": [{"values": [2]}]}, {"attribute": "n_features", "expect": [{"values": [2]}]}, {"attribute": "max_length", "expect": [{"values": [4]}]},
+       {"method": "state_dict", "expect": [{"of": "state", "contains": "mojolearn-batch-shards v1"}]},
+       {"method": "next_records", "expect": [{"of": "records", "distinct": true}]}
+     ]},
+    {"name": "py15_linalg_float64_refused_never_cast", "fixture": "test_parity_linalg.py:24-27, 51-56 (archive) test_float64_is_refused_and_never_cast[qr, eigh, svdvals]: a float64 16 x 4 matrix TypeError 'float32' (a silent downcast loses 29 mantissa bits). The old matrix was a numpy draw: lcg values here (the refusal reads the dtype) (checks-a missing-python 15)",
+     "calls": [
+       {"function": "linalg.qr", "arrays": [{"key": "a", "dtype": "F64", "shape": [16, 4], "fill": {"rule": "lcg", "seed": 5, "lo": -2, "hi": 2}}], "refusal": {"contains": ["TypeError", "float32"]}},
+       {"function": "linalg.eigh", "arrays": [{"key": "a", "dtype": "F64", "shape": [16, 4], "fill": {"rule": "lcg", "seed": 5, "lo": -2, "hi": 2}}], "refusal": {"contains": ["TypeError", "float32"]}},
+       {"function": "linalg.svdvals", "arrays": [{"key": "a", "dtype": "F64", "shape": [16, 4], "fill": {"rule": "lcg", "seed": 5, "lo": -2, "hi": 2}}], "refusal": {"contains": ["TypeError", "float32"]}}
+     ]},
+    {"name": "py16_matmul_bf16_invalid_parameters_refused", "fixture": "test_parity_linalg.py:59-90 (archive) test_invalid_parameters_refuse_before_dispatch (Apple fast BF16; elsewhere the call is refused too): linalg_fast.matmul_bf16(ones (3, 4), ones (4, 2)) with transpose_a and transpose_b both True, an unknown keyword, and b of 3 rows are refused (the old test: any exception). The float16 operand and the out= rows are a dtype the case form has no word for and the dst form (the C interface's) (checks-a missing-python 16)",
+     "calls": [
+       {"function": "linalg_fast.matmul_bf16", "values": [{"key": "transpose_a", "kind": "bool", "integer": 1}, {"key": "transpose_b", "kind": "bool", "integer": 1}],
+        "arrays": [{"key": "a", "dtype": "F32", "shape": [3, 4], "fill": {"rule": "tile", "values": [1.0]}}, {"key": "b", "dtype": "F32", "shape": [4, 2], "fill": {"rule": "tile", "values": [1.0]}}], "refusal": {"any": true}},
+       {"function": "linalg_fast.matmul_bf16", "values": [{"key": "unknown", "kind": "int", "integer": 1}],
+        "arrays": [{"key": "a", "dtype": "F32", "shape": [3, 4], "fill": {"rule": "tile", "values": [1.0]}}, {"key": "b", "dtype": "F32", "shape": [4, 2], "fill": {"rule": "tile", "values": [1.0]}}], "refusal": {"any": true}},
+       {"function": "linalg_fast.matmul_bf16",
+        "arrays": [{"key": "a", "dtype": "F32", "shape": [3, 4], "fill": {"rule": "tile", "values": [1.0]}}, {"key": "b", "dtype": "F32", "shape": [3, 2], "fill": {"rule": "tile", "values": [1.0]}}], "refusal": {"any": true}}
+     ]},
+    {"name": "py27_read_smiles_record", "fixture": "test_parity_chem.py:17-30 (archive) test_read_smiles_record: read_smiles(['CCO', 'c1ccccc1']): two molecules, every graph field int32, atom_ptr [0, 3, 9], bond_ptr [0, 2, 8], num_hs [3, 2, 1, 1, 1, 1, 1, 1, 1], bond_type [1, 1, 12, 12, 12, 12, 12, 12], is_aromatic [0, 0, 0, 1, 1, 1, 1, 1, 1] (checks-a missing-python 27)",
+     "calls": [
+       {"function": "chem.read_smiles", "arrays": [{"key": "smiles", "dtype": "TEXT", "shape": [2], "data": ["CCO", "c1ccccc1"]}],
+        "expect": [{"of": "n_molecules", "values": [2]},
+                   {"of": "atom_ptr", "dtype": "I32", "values": [0, 3, 9]}, {"of": "atomic_num", "dtype": "I32"}, {"of": "formal_charge", "dtype": "I32"}, {"of": "is_aromatic", "dtype": "I32", "values": [0, 0, 0, 1, 1, 1, 1, 1, 1]},
+                   {"of": "num_hs", "dtype": "I32", "values": [3, 2, 1, 1, 1, 1, 1, 1, 1]}, {"of": "isotope", "dtype": "I32"}, {"of": "bond_ptr", "dtype": "I32", "values": [0, 2, 8]},
+                   {"of": "bond_begin", "dtype": "I32"}, {"of": "bond_end", "dtype": "I32"}, {"of": "bond_type", "dtype": "I32", "values": [1, 1, 12, 12, 12, 12, 12, 12]}]}
+     ]},
+    {"name": "py28_read_smiles_refusals", "fixture": "test_parity_chem.py:37-47 (archive) test_read_smiles_refusals: ['CC', 'C*C'] ValueError 'SMILES 1 does not read at character 1'; ['C1CC'] 'never closed'; 42 TypeError; [] 'no molecules' (a list mixing a text and a number is the Python adapter's) (checks-a missing-python 28)",
+     "calls": [
+       {"function": "chem.read_smiles", "arrays": [{"key": "smiles", "dtype": "TEXT", "shape": [2], "data": ["CC", "C*C"]}], "refusal": {"contains": ["ValueError", "SMILES 1 does not read at character 1"]}},
+       {"function": "chem.read_smiles", "arrays": [{"key": "smiles", "dtype": "TEXT", "shape": [1], "data": ["C1CC"]}], "refusal": {"contains": ["ValueError", "never closed"]}},
+       {"function": "chem.read_smiles", "values": [{"key": "smiles", "kind": "int", "integer": 42}], "refusal": {"prefix": "TypeError"}},
+       {"function": "chem.read_smiles", "arrays": [{"key": "smiles", "dtype": "TEXT", "shape": [0], "data": []}], "refusal": {"contains": ["ValueError", "no molecules"]}}
+     ]},
+    {"name": "py30_morgan_refusals", "fixture": "test_parity_chem.py:74-83 (archive) test_morgan_refusals: morgan_fingerprint(['CC']) with fp_size=1001 ValueError 'multiple of 8', include_chirality=True 'include_chirality', radius=-1 'radius', radius=True TypeError (checks-a missing-python 30)",
+     "calls": [
+       {"function": "chem.morgan_fingerprint", "values": [{"key": "fp_size", "kind": "int", "integer": 1001}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [1], "data": ["CC"]}], "refusal": {"contains": ["ValueError", "multiple of 8"]}},
+       {"function": "chem.morgan_fingerprint", "values": [{"key": "include_chirality", "kind": "bool", "integer": 1}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [1], "data": ["CC"]}], "refusal": {"contains": ["ValueError", "include_chirality"]}},
+       {"function": "chem.morgan_fingerprint", "values": [{"key": "radius", "kind": "int", "integer": -1}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [1], "data": ["CC"]}], "refusal": {"contains": ["ValueError", "radius"]}},
+       {"function": "chem.morgan_fingerprint", "values": [{"key": "radius", "kind": "bool", "integer": 1}], "arrays": [{"key": "molecules", "dtype": "TEXT", "shape": [1], "data": ["CC"]}], "refusal": {"prefix": "TypeError"}}
+     ]},
+    {"name": "py35_class_weight_one_class_unknown_key_and_bool_value", "fixture": "test_parity_class_weight.py:20-23, 86-95 (archive) test_one_class_unknown_key_and_value_refusals: RandomForestClassifier(class_weight=w, n_estimators=3, max_depth=2, bootstrap=False, random_state=7).fit([[0], [1]], [1, 1]): w = {2: -1} ValueError 'The classes, [1], are not in class_weight' (scikit-learn's words: the unknown key precedes the value range); w = {1: True} ValueError 'finite nonnegative real' ({2: object()} is the Python adapter's) (checks-a missing-python 35)",
+     "calls": [
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "class_weight", "kind": "dict", "dict": {"2": -1}, "numeric_keys": true}, {"param": "n_estimators", "kind": "int", "value": 3}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "bootstrap", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$a"},
+       {"method": "fit", "on": "$a", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [1, 1]}], "refusal": {"contains": ["ValueError", "The classes, [1], are not in class_weight"]}},
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "class_weight", "kind": "dict", "dict": {"1": true}, "numeric_keys": true}, {"param": "n_estimators", "kind": "int", "value": 3}, {"param": "max_depth", "kind": "int", "value": 2}, {"param": "bootstrap", "kind": "bool", "value": false}, {"param": "random_state", "kind": "int", "value": 7}]}, "as": "$b"},
+       {"method": "fit", "on": "$b", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 1], "data": [0.0, 1.0]}, {"key": "y", "dtype": "I64", "shape": [2], "data": [1, 1]}], "refusal": {"contains": ["ValueError", "finite nonnegative real"]}}
+     ]},
+    {"name": "py60_pca_covariance_eigh_whitened", "fixture": "test_parity_pca.py:27-37, 41-54 (archive) test_pca_solvers_whitened_answers[covariance_eigh, fit / fit_transform]: PCA(n_components=2, svd_solver='covariance_eigh', random_state=7, whiten=True) on the 8 x 4 _data: transform (8, 2) finite, inverse_transform (8, 4); fit_transform equals transform within 2e-4 (absolute and relative). numeric_mode_used / vendor_used are the Python adapter's (checks-a missing-python 60)",
+     "calls": [
+       {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "svd_solver", "kind": "str", "value": "covariance_eigh"}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "whiten", "kind": "bool", "value": true}]}, "as": "$p"},
+       {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}]},
+       {"method": "transform", "on": "$p", "as": "$s", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}], "expect": [{"shape": [8, 2]}, {"finite": true}]},
+       {"method": "inverse_transform", "on": "$p", "arrays": [{"key": "X", "ref": "$s"}], "expect": [{"shape": [8, 4]}]},
+       {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "svd_solver", "kind": "str", "value": "covariance_eigh"}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "whiten", "kind": "bool", "value": true}]}, "as": "$q"},
+       {"method": "fit_transform", "on": "$q", "as": "$r", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}]},
+       {"method": "transform", "on": "$q", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}], "expect": [{"shape": [8, 2]}, {"finite": true}, {"same_as": "$r", "tolerance": 2e-4, "rtol": 2e-4}]}
+     ]},
+    {"name": "py60_pca_full_whitened", "fixture": "test_parity_pca.py:41-54 (archive) [full, fit / fit_transform], as the covariance_eigh case (checks-a missing-python 60)",
+     "calls": [
+       {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "svd_solver", "kind": "str", "value": "full"}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "whiten", "kind": "bool", "value": true}]}, "as": "$p"},
+       {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}]},
+       {"method": "transform", "on": "$p", "as": "$s", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}], "expect": [{"shape": [8, 2]}, {"finite": true}]},
+       {"method": "inverse_transform", "on": "$p", "arrays": [{"key": "X", "ref": "$s"}], "expect": [{"shape": [8, 4]}]},
+       {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "svd_solver", "kind": "str", "value": "full"}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "whiten", "kind": "bool", "value": true}]}, "as": "$q"},
+       {"method": "fit_transform", "on": "$q", "as": "$r", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}]},
+       {"method": "transform", "on": "$q", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}], "expect": [{"shape": [8, 2]}, {"finite": true}, {"same_as": "$r", "tolerance": 2e-4, "rtol": 2e-4}]}
+     ]},
+    {"name": "py60_pca_randomized_whitened", "fixture": "test_parity_pca.py:41-54 (archive) [randomized, fit / fit_transform], as the covariance_eigh case (checks-a missing-python 60)",
+     "calls": [
+       {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "svd_solver", "kind": "str", "value": "randomized"}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "whiten", "kind": "bool", "value": true}]}, "as": "$p"},
+       {"method": "fit", "on": "$p", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}]},
+       {"method": "transform", "on": "$p", "as": "$s", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}], "expect": [{"shape": [8, 2]}, {"finite": true}]},
+       {"method": "inverse_transform", "on": "$p", "arrays": [{"key": "X", "ref": "$s"}], "expect": [{"shape": [8, 4]}]},
+       {"make": {"estimator": "PCA", "construct": [{"param": "n_components", "kind": "int", "value": 2}, {"param": "svd_solver", "kind": "str", "value": "randomized"}, {"param": "random_state", "kind": "int", "value": 7}, {"param": "whiten", "kind": "bool", "value": true}]}, "as": "$q"},
+       {"method": "fit_transform", "on": "$q", "as": "$r", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}]},
+       {"method": "transform", "on": "$q", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 4], "data": [-4, 1, 0, 2, -2, -1, 1, 0, -1, 2, -2, 1, 0, -2, 2, -1, 1, 0, -1, 3, 2, 3, 2, 1, 3, -1, 0, -2, 5, 2, 1, 0]}], "expect": [{"shape": [8, 2]}, {"finite": true}, {"same_as": "$r", "tolerance": 2e-4, "rtol": 2e-4}]}
+     ]},
+    {"name": "py88_ipca_partial_fit_chain_with_queries_same_bits", "fixture": "test_parity_decomp.py:541-542 (archive) test_ipca_partial_fit_chain_same_bits: IncrementalPCA(n_components=3) given four 32 x 8 batches by partial_fit with a transform of each batch between them has the bits of the chain without the queries: components_, singular_values_, mean_, var_, explained_variance_. The old batches were numpy draws (seeds 0 .. 3): lcg batches (seeds 1 .. 4) here (checks-a missing-python 88)",
+     "calls": [
+       {"make": {"estimator": "IncrementalPCA", "construct": [{"param": "n_components", "kind": "int", "value": 3}]}, "as": "$c"},
+       {"make": {"estimator": "IncrementalPCA", "construct": [{"param": "n_components", "kind": "int", "value": 3}]}, "as": "$r"},
+       {"method": "partial_fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 1, "lo": -2, "hi": 2}}]},
+       {"method": "transform", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 1, "lo": -2, "hi": 2}}]},
+       {"method": "partial_fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 2, "lo": -2, "hi": 2}}]},
+       {"method": "transform", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 2, "lo": -2, "hi": 2}}]},
+       {"method": "partial_fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
+       {"method": "transform", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
+       {"method": "partial_fit", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 4, "lo": -2, "hi": 2}}]},
+       {"method": "transform", "on": "$c", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 4, "lo": -2, "hi": 2}}]},
+       {"method": "partial_fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 1, "lo": -2, "hi": 2}}]},
+       {"method": "partial_fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 2, "lo": -2, "hi": 2}}]},
+       {"method": "partial_fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}]},
+       {"method": "partial_fit", "on": "$r", "arrays": [{"key": "X", "dtype": "F32", "shape": [32, 8], "fill": {"rule": "lcg", "seed": 4, "lo": -2, "hi": 2}}]},
+       {"attribute": "components_", "on": "$r", "as": "$a1"}, {"attribute": "components_", "on": "$c", "expect": [{"same_as": "$a1.components_"}]},
+       {"attribute": "singular_values_", "on": "$r", "as": "$a2"}, {"attribute": "singular_values_", "on": "$c", "expect": [{"same_as": "$a2.singular_values_"}]},
+       {"attribute": "mean_", "on": "$r", "as": "$a3"}, {"attribute": "mean_", "on": "$c", "expect": [{"same_as": "$a3.mean_"}]},
+       {"attribute": "var_", "on": "$r", "as": "$a4"}, {"attribute": "var_", "on": "$c", "expect": [{"same_as": "$a4.var_"}]},
+       {"attribute": "explained_variance_", "on": "$r", "as": "$a5"}, {"attribute": "explained_variance_", "on": "$c", "expect": [{"same_as": "$a5.explained_variance_"}]}
+     ]},
+    {"name": "py92_cross_entropy_mean_without_row_buffer", "fixture": "test_parity_ne3_embedding.py:22-41 (archive) test_cross_entropy_scalar_reductions_without_row_buffer[mean] (numeric_mode='identical'): logits [[.2, .7, -.3], [.9, -.2, .5], [-.7, .8, .1], [.3, .1, .2]], targets [2, 0, -100, 1]: reduction='none' (4,); 'mean' is the rows' sum over the three kept rows (rel 1e-6); with return_grad the loss is the same bits and dlogits (4, 3) (checks-a missing-python 92)",
+     "column": "identical",
+     "calls": [
+       {"function": "cross_entropy", "as": "$rows", "values": [{"key": "reduction", "kind": "str", "text": "none"}, {"key": "numeric_mode", "kind": "str", "text": "identical"}],
+        "arrays": [{"key": "logits", "dtype": "F32", "shape": [4, 3], "data": [0.2, 0.7, -0.3, 0.9, -0.2, 0.5, -0.7, 0.8, 0.1, 0.3, 0.1, 0.2]}, {"key": "targets", "dtype": "I32", "shape": [4], "data": [2, 0, -100, 1]}],
+        "expect": [{"of": "loss", "shape": [4]}]},
+       {"function": "cross_entropy", "as": "$t", "values": [{"key": "reduction", "kind": "str", "text": "mean"}, {"key": "numeric_mode", "kind": "str", "text": "identical"}],
+        "arrays": [{"key": "logits", "dtype": "F32", "shape": [4, 3], "data": [0.2, 0.7, -0.3, 0.9, -0.2, 0.5, -0.7, 0.8, 0.1, 0.3, 0.1, 0.2]}, {"key": "targets", "dtype": "I32", "shape": [4], "data": [2, 0, -100, 1]}],
+        "expect": [{"of": "loss", "count": 1}, {"of": "loss", "same_as": "$rows.loss", "ref_apply": "sum", "ref_scale": 0.3333333333333333, "rtol": 1e-6}]},
+       {"function": "cross_entropy", "values": [{"key": "reduction", "kind": "str", "text": "mean"}, {"key": "return_grad", "kind": "bool", "integer": 1}, {"key": "numeric_mode", "kind": "str", "text": "identical"}],
+        "arrays": [{"key": "logits", "dtype": "F32", "shape": [4, 3], "data": [0.2, 0.7, -0.3, 0.9, -0.2, 0.5, -0.7, 0.8, 0.1, 0.3, 0.1, 0.2]}, {"key": "targets", "dtype": "I32", "shape": [4], "data": [2, 0, -100, 1]}],
+        "expect": [{"of": "loss", "same_as": "$t.loss"}, {"of": "dlogits", "shape": [4, 3]}]}
+     ]},
+    {"name": "py92_cross_entropy_sum_without_row_buffer", "fixture": "test_parity_ne3_embedding.py:22-41 (archive) [sum], as the mean case with the plain sum of the rows (checks-a missing-python 92)",
+     "column": "identical",
+     "calls": [
+       {"function": "cross_entropy", "as": "$rows", "values": [{"key": "reduction", "kind": "str", "text": "none"}, {"key": "numeric_mode", "kind": "str", "text": "identical"}],
+        "arrays": [{"key": "logits", "dtype": "F32", "shape": [4, 3], "data": [0.2, 0.7, -0.3, 0.9, -0.2, 0.5, -0.7, 0.8, 0.1, 0.3, 0.1, 0.2]}, {"key": "targets", "dtype": "I32", "shape": [4], "data": [2, 0, -100, 1]}],
+        "expect": [{"of": "loss", "shape": [4]}]},
+       {"function": "cross_entropy", "as": "$t", "values": [{"key": "reduction", "kind": "str", "text": "sum"}, {"key": "numeric_mode", "kind": "str", "text": "identical"}],
+        "arrays": [{"key": "logits", "dtype": "F32", "shape": [4, 3], "data": [0.2, 0.7, -0.3, 0.9, -0.2, 0.5, -0.7, 0.8, 0.1, 0.3, 0.1, 0.2]}, {"key": "targets", "dtype": "I32", "shape": [4], "data": [2, 0, -100, 1]}],
+        "expect": [{"of": "loss", "count": 1}, {"of": "loss", "same_as": "$rows.loss", "ref_apply": "sum", "rtol": 1e-6}]},
+       {"function": "cross_entropy", "values": [{"key": "reduction", "kind": "str", "text": "sum"}, {"key": "return_grad", "kind": "bool", "integer": 1}, {"key": "numeric_mode", "kind": "str", "text": "identical"}],
+        "arrays": [{"key": "logits", "dtype": "F32", "shape": [4, 3], "data": [0.2, 0.7, -0.3, 0.9, -0.2, 0.5, -0.7, 0.8, 0.1, 0.3, 0.1, 0.2]}, {"key": "targets", "dtype": "I32", "shape": [4], "data": [2, 0, -100, 1]}],
+        "expect": [{"of": "loss", "same_as": "$t.loss"}, {"of": "dlogits", "shape": [4, 3]}]}
+     ]},
+    {"name": "py95_random_forest_classifier_engine_reported_and_revalidated", "fixture": "test_parity_forest.py:54-67, 154-165 (archive) test_engine_reported_and_revalidated[RandomForestClassifier]: (n_estimators=4, max_depth=3, random_state=0, inference_engine='parallel_groves') fitted on 40 x 4 rows: the parameter and inference_engine_ read 'parallel_groves'; with 'sequential' inference_engine_ is 'sequential'; inference_engine 'bad' is refused naming it (the old Python attribute assignment was checked at predict; set_params here, the stage the core's schema gives it); inference_engine=False refused naming it. The old rows were a numpy draw: lcg rows here (checks-a missing-python 95)",
+     "calls": [
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "parallel_groves"}]}, "as": "$m"},
+       {"method": "fit", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+       {"get_param": "inference_engine", "on": "$m", "expect": [{"of": "text", "text": "parallel_groves"}]},
+       {"attribute": "inference_engine_", "on": "$m", "expect": [{"text": "parallel_groves"}]},
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "sequential"}]}, "as": "$s"},
+       {"method": "fit", "on": "$s", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+       {"attribute": "inference_engine_", "on": "$s", "expect": [{"text": "sequential"}]},
+       {"set_params": [{"key": "inference_engine", "kind": "str", "text": "bad"}], "on": "$m", "refusal": {"contains": "inference_engine"}},
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "inference_engine", "kind": "bool", "value": false}]}, "as": "$f", "refusal": {"contains": "inference_engine"}}
+     ]},
+    {"name": "py95_random_forest_regressor_engine_reported_and_revalidated", "fixture": "test_parity_forest.py:154-165 (archive) [RandomForestRegressor], as the classifier case; lcg targets (checks-a missing-python 95)",
+     "calls": [
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "parallel_groves"}]}, "as": "$m"},
+       {"method": "fit", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}]},
+       {"get_param": "inference_engine", "on": "$m", "expect": [{"of": "text", "text": "parallel_groves"}]},
+       {"attribute": "inference_engine_", "on": "$m", "expect": [{"text": "parallel_groves"}]},
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "sequential"}]}, "as": "$s"},
+       {"method": "fit", "on": "$s", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}]},
+       {"attribute": "inference_engine_", "on": "$s", "expect": [{"text": "sequential"}]},
+       {"set_params": [{"key": "inference_engine", "kind": "str", "text": "bad"}], "on": "$m", "refusal": {"contains": "inference_engine"}},
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "inference_engine", "kind": "bool", "value": false}]}, "as": "$f", "refusal": {"contains": "inference_engine"}}
+     ]},
+    {"name": "py95_extra_trees_classifier_engine_reported_and_revalidated", "fixture": "test_parity_forest.py:154-165 (archive) [ExtraTreesClassifier], as the RandomForestClassifier case (checks-a missing-python 95)",
+     "calls": [
+       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "parallel_groves"}]}, "as": "$m"},
+       {"method": "fit", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+       {"get_param": "inference_engine", "on": "$m", "expect": [{"of": "text", "text": "parallel_groves"}]},
+       {"attribute": "inference_engine_", "on": "$m", "expect": [{"text": "parallel_groves"}]},
+       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "sequential"}]}, "as": "$s"},
+       {"method": "fit", "on": "$s", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}]},
+       {"attribute": "inference_engine_", "on": "$s", "expect": [{"text": "sequential"}]},
+       {"set_params": [{"key": "inference_engine", "kind": "str", "text": "bad"}], "on": "$m", "refusal": {"contains": "inference_engine"}},
+       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "inference_engine", "kind": "bool", "value": false}]}, "as": "$f", "refusal": {"contains": "inference_engine"}}
+     ]},
+    {"name": "py95_extra_trees_regressor_engine_reported_and_revalidated", "fixture": "test_parity_forest.py:154-165 (archive) [ExtraTreesRegressor], as the RandomForestRegressor case (checks-a missing-python 95)",
+     "calls": [
+       {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "parallel_groves"}]}, "as": "$m"},
+       {"method": "fit", "on": "$m", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}]},
+       {"get_param": "inference_engine", "on": "$m", "expect": [{"of": "text", "text": "parallel_groves"}]},
+       {"attribute": "inference_engine_", "on": "$m", "expect": [{"text": "parallel_groves"}]},
+       {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}, {"param": "inference_engine", "kind": "str", "value": "sequential"}]}, "as": "$s"},
+       {"method": "fit", "on": "$s", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}]},
+       {"attribute": "inference_engine_", "on": "$s", "expect": [{"text": "sequential"}]},
+       {"set_params": [{"key": "inference_engine", "kind": "str", "text": "bad"}], "on": "$m", "refusal": {"contains": "inference_engine"}},
+       {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "inference_engine", "kind": "bool", "value": false}]}, "as": "$f", "refusal": {"contains": "inference_engine"}}
      ]}
   ]
 }
