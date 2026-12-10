@@ -76,6 +76,7 @@ from std.math import fma
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.identity_trace import IdentityTrace
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from metrics.metric_labels_device import metric_encode_resident, metric_gather_resident
 from metrics.slot_inputs import MetricInputs, MetricSlotF32, MetricSlotI32
 from metrics.label_pair_admission import metrics_check_range
@@ -166,7 +167,19 @@ def metric_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int]
                     outs: List[Int], mut values: List[Float64]) raises -> Int:
     """THE body of one device-input entry call (module table). Writes the
     scalar answers into `values` and returns the count the host entry
-    returns (1 / 3 for scalars). Called with the GIL released."""
+    returns (1 / 3 for scalars). Called with the GIL released.
+
+    THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): MetricInputs launches on the
+    x_prep store's context (x_prep/store_slot.mojo `x_prep_ctx`, fixed at device 0), while the calling entry holds
+    the caller's plan-root record only: the run holds the caller's record and device 0's (a nested pair)."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
+    var count = _metric_slot_run_body(op, addrs, slots, ints, floats, outs, values)
+    hold.give()
+    return count
+
+
+def _metric_slot_run_body(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int], floats: List[Float64],
+                          outs: List[Int], mut values: List[Float64]) raises -> Int:
     var want = metric_slot_schema(op)
     if (len(addrs) != want[0] or len(slots) != want[0] or len(ints) != want[1] or len(floats) != want[2]
             or len(outs) != want[3]):

@@ -176,6 +176,10 @@ def device_work_at(vendor: Int) raises -> Int:
 #: x_linear, sequence / x_cnn, x_cluster, x_prep, xtrees SHAP). Their unlocked per-context caches rely on the lock of
 #: the device their context is on; before, a thread bound to a plan rooted at device r took device r's lock and raced
 #: a thread on device 0 over device 0's context. `_take` then selects device 0's record (ROOT-0 NESTING in `_record`).
+#: Lane pin-rest: a raw `device_work_take` of such an address takes device 0's record only; every holder goes through
+#: `DeviceWorkHold`, which takes the caller's own record first (its note: such families also run on plan-root
+#: contexts), so the families listed in core/member_families.mojo `member_family_root0_context` and the published
+#: entries that take `device_work_entry_root0()` hold both.
 comptime DEVICE_WORK_ROOT0 = 2
 
 
@@ -243,7 +247,9 @@ def _record(words: _Words, me: Int64, mark: Int, pinned: Bool) -> _Words:
     its bound plan's root while any plan is bound in the process, else the lending record's device when it runs a
     task of a lending split (`mark`), else device 0. ROOT-0 NESTING (lane final-core): a thread that already owns
     device 0's record (a pinned operation's inner entries, which take `device_work_entry()`) stays on it, so a holder
-    of device 0's record never waits for another record (every wait across records goes toward device 0: no cycle)."""
+    of device 0's record never waits for another record (every wait across records goes toward device 0: no cycle).
+    Kept with lane pin-rest's two-record hold: it also stops a device-0 holder that binds another plan inside its
+    operation from waiting on that plan's record, and makes a raw ROOT-0 take safe."""
     var device = 0
     if pinned:
         return words
@@ -346,22 +352,38 @@ struct DeviceWorkHold(Movable):
     """The device lock held from construction to `give()` (or to its
     destruction on a raising path). Name it again AFTER the device work
     (`hold.give()`): Mojo destroys a value at its last named use, so a hold
-    never named again would be given back at once."""
+    never named again would be given back at once.
+
+    A ROOT-0 address (DEVICE_WORK_ROOT0) holds TWO records (lane pin-rest): the calling thread's own record first
+    (its plan root's: the record a plain take of the same table selects), then device 0's. A ROOT-0 family's entry
+    may also run on a plan-root context (x_linear's fold fit on `msel_fold_entry_context`, x_decomp's public
+    linalg on `process_ctx`, x_prep's member store), so holding device 0's record alone left that device-r work
+    unguarded. Order: own record, then device 0's; a holder of device 0's record takes no other record (ROOT-0
+    NESTING in `_record`), so every wait across records goes toward device 0 and no cycle exists. Unbound (or bound
+    to root 0) both takes select device 0's record: the second is one nested level. Given back in reverse."""
 
     var token: Int
+    #: the calling thread's own record, taken before device 0's for a ROOT-0 address (0: none)
+    var own: Int
 
     @always_inline
     def __init__(out self, at: Int):
+        self.own = 0
+        if (at & DEVICE_WORK_ROOT0) != 0:
+            self.own = device_work_take(at - DEVICE_WORK_ROOT0)
         self.token = device_work_take(at)
 
     @always_inline
     def give(mut self):
         device_work_give(self.token)
+        device_work_give(self.own)
         self.token = 0
+        self.own = 0
 
     @always_inline
     def __del__(deinit self):
         device_work_give(self.token)
+        device_work_give(self.own)
 
 
 def device_work_words() -> Int:

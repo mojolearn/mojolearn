@@ -23,7 +23,7 @@ Serial by nature: each operation is one slot bookkeeping update or one device ga
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from core.device_store import DeviceStore
 from core.native_descriptor_abi import NativeDescriptorError
-from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.native_descriptor_call import native_descriptor_words, native_descriptor_report
 from core.shared_slot import SharedSlot
 from sequence.exec_device import sequence_ctx
@@ -61,7 +61,7 @@ def seq_member_store_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                         sink: NativeDescriptorError) abi("C") -> Int:
     """The family store's transport entry (module note). THE DEVICE-WORK LOCK (lane concurrency;
     core/device_work_lock.mojo): held around the body, for every caller (core/family_store_transport.mojo's rule)."""
-    var hold = DeviceWorkHold(device_work_entry())
+    var hold = DeviceWorkHold(device_work_entry_root0())
     var status = _seq_member_store_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status

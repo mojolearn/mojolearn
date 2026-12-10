@@ -16,13 +16,15 @@ from x_metrics.device import run_program_device, run_program_device_out, run_pro
 from x_prep.store_slot import X_PREP_STORE
 
 
-from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 
 
 def metrics_program_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
-    var hold = DeviceWorkHold(device_work_entry())
+    """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter.
+    Lane pin-rest: the programs run on x_metrics/device.mojo `metrics_ctx` = the x_prep context, fixed at device 0,
+    so the entry holds the caller's record and device 0's (DEVICE_WORK_ROOT0)."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
     var status = _metrics_program_device_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status

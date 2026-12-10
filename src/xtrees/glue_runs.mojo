@@ -2113,11 +2113,27 @@ def x_trees_glue_dispatch(op: Int, c: XtCall) raises -> Int:
     raise Error("x_trees glue: unknown operation " + String(op))
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
+
+
 def x_trees_glue_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
     ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The x_trees glue entry of the trees table (`XT_GLUE_ABI`): addresses
     span aa[0:na], the parameter views pp[0:np] (int) and ff[0:nf] (float,
-    nf == np). Writes the run's count to result; a refusal goes to sink."""
+    nf == np). Writes the run's count to result; a refusal goes to sink.
+
+    THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): the glue runs on contexts
+    fixed at device 0 (xtrees/ops_device.mojo `_ctx`, shap_device.mojo and tree_import_device.mojo `_ctx`), so it
+    holds the caller's record and device 0's around the body (it took none before: a tree member's plain hold, the
+    caller's plan root, was all; TreeExplainer's unkeyed call held nothing). 0, nothing, in a host binary."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
+    var status = _x_trees_glue_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _x_trees_glue_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
+    ff: Int, nf: Int, result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
         if operation < 0 or operation >= XT_OP_COUNT:
             raise Error("x_trees glue: unknown operation " + String(operation))

@@ -18,6 +18,7 @@ from core.shared_slot import SharedSlot
 from core.entry_table import EntryRef
 from core.native_descriptor_abi import NativeDescriptorError
 from core.family_store_transport import family_store_entry
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.native_descriptor_call import native_descriptor_report
 from core.scope_store_slot import ScopeInput, scope_store_ref, scope_store_slot
 from x_neighbors.device_ops import xn_ctx
@@ -34,13 +35,20 @@ comptime _VENDOR_CODE = (1 if COMPILED_VENDOR == "metal" else 2 if COMPILED_VEND
 
 def xn_store_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                 context: Int, sink: NativeDescriptorError) abi("C") -> Int:
-    """The store's transport entry (ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE / READ)."""
+    """The store's transport entry (ARENA_STORE_PUT / FREE / TAKE_ROWS / LIVE / READ). THE DEVICE-WORK LOCK (lane
+    pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): the store lives on `xn_ctx`, fixed at device 0, while
+    `family_store_entry` holds the caller's plan-root record only; the entry holds the caller's record and device
+    0's around it."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
     try:
         var ctx = xn_ctx()
-        return family_store_entry(XN_STORE.get_or_create_ptr()[], ctx, "x_neighbors", operation, aa, na, pp, np,
-                                  nf, result, context, sink)
+        var status = family_store_entry(XN_STORE.get_or_create_ptr()[], ctx, "x_neighbors", operation, aa, na, pp,
+                                        np, nf, result, context, sink)
+        hold.give()
+        return status
     except problem:
         native_descriptor_report(problem, context, sink)
+        hold.give()
         return 1
 
 

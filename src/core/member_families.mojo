@@ -134,12 +134,25 @@ def member_family_root0_context(family: Int) -> Bool:
     neural_ctx call there besides the root-0 opener): x_linear `_LinearContext` (XLINEAR), x_neighbors
     `xn_ctx` (XNEIGHBORS), sequence `sequence_ctx` and x_cnn on it (SEQUENCE, CNN), x_cluster `_ClusterContext`
     (XCLUSTER), x_decomp `xd_ctx` (XDECOMP). Its member work then takes device 0's lock (core/device_work_lock.mojo
-    DEVICE_WORK_ROOT0), the lock of the device its context and caches are on. A family that ALSO opens a plan-root
-    context (x_prep, xtrees SHAP, geostat over `xn_ctx`) is not listed: pinning it would put its device-r work under
-    device 0's lock. No family a multi-GPU driver partitions (core/device_plan.mojo DEVICE_PLAN_* masks) and no neural
-    family is listed. Once per state, at its route."""
+    DEVICE_WORK_ROOT0), the lock of the device its context and caches are on.
+    Lane pin-rest: a ROOT-0 hold (`DeviceWorkHold`) takes the caller's own record FIRST and device 0's second, so a
+    listed family that also runs on a plan-root context (x_linear's fold fit on `msel_fold_entry_context`, x_decomp's
+    public linalg on `process_ctx`) has that work under its own device's lock too; listing a mixed family is safe.
+    Added by lane pin-rest: the neural session surface, whose MEMBER code runs on the image's one sequence context
+    (sequence/seq_context.mojo `sequence_ctx`, a single process context, device 0): NN_SESSION (autograd/
+    session_member.mojo:757 `DeviceExec()`), NN_SEQUENTIAL (sequence/sequential_member.mojo `seq_wide_session_open`),
+    NN_LAYER (sequence/nn_layer_member.mojo `session_at[DeviceExec]`; the x_cnn and nn-graph kinds on `cnn_ctx`, the
+    same context), NN_OPTIM (training/optim_member.mojo:2428), NN_GENERATOR (training/generator_member.mojo:542),
+    NN_SCVI (autograd/scvi_run.mojo `DeviceExec()`). A family whose root-0 work runs only inside published entries
+    (x_prep, xtrees glue / SHAP / import, geostat, x_ann, mcrisk, pkpd, pharmadev, the sequence and x_cluster tables)
+    is pinned at the entry (`device_work_entry_root0()`), not here. NN_BLOCK (neural_ctx, the plan root) and the
+    families a multi-GPU driver partitions (core/device_plan.mojo DEVICE_PLAN_* masks) are not listed. Once per
+    state, at its route."""
     return (family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_XNEIGHBORS or family == MEMBER_FAMILY_SEQUENCE
-            or family == MEMBER_FAMILY_CNN or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_XDECOMP)
+            or family == MEMBER_FAMILY_CNN or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_XDECOMP
+            or family == MEMBER_FAMILY_NN_SESSION or family == MEMBER_FAMILY_NN_SEQUENTIAL
+            or family == MEMBER_FAMILY_NN_LAYER or family == MEMBER_FAMILY_NN_OPTIM
+            or family == MEMBER_FAMILY_NN_GENERATOR or family == MEMBER_FAMILY_NN_SCVI)
 
 
 def member_family_name(family: Int) -> String:

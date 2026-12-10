@@ -15,6 +15,7 @@ target y (and the prediction) were uploaded again on every score. With this entr
 Imports only the two R^2 kernels and the slot inputs: no other metric's kernel enters the score binding's closure.
 """
 from metrics.slot_inputs import MetricInputs
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from metrics.slot_ops import MS_R2, MS_R2_W
 from metrics.impl.r2_score import r2_score_py
 from metrics.impl.weighted_scores import weighted_r2_score
@@ -56,7 +57,12 @@ def r2_slot_run(op: Int, addrs: List[Int], slots: List[Int], ints: List[Int], fl
     if len(addrs) != want or len(slots) != want or len(ints) != 1 or len(floats) != 0 or len(outs) != 0:
         raise Error("ValueError: metric_slots: operation " + String(op) + " takes " + String(want)
                     + " inputs, 1 integer, 0 floats and 0 outputs")
+    # THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): MetricInputs launches on
+    # the x_prep store's context (x_prep/store_slot.mojo `x_prep_ctx`, fixed at device 0), while the entry
+    # (metrics/r2_entry_device.mojo) holds the caller's plan-root record only: hold device 0's too (nested pair).
+    var hold = DeviceWorkHold(device_work_entry_root0())
     var inputs = MetricInputs()
     var value = r2_slot_value(inputs, op, addrs, slots, ints[0])
     _ = inputs^  # the slot references and uploads outlive every launch above
+    hold.give()
     return value

@@ -49,13 +49,13 @@ def seq_opt_device_operation(op: Int, a: List[Int], p: List[Int], f: List[Float6
     raise Error("sequence optimizer entry: unknown operation " + String(op))
 
 
-from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 
 
 def seq_opt_device_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """THE DEVICE-WORK LOCK (lane device-lock, core/device_work_lock.mojo): held around the body, for every adapter."""
-    var hold = DeviceWorkHold(device_work_entry())
+    var hold = DeviceWorkHold(device_work_entry_root0())
     var status = _seq_opt_device_v1_body(op, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status
