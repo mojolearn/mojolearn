@@ -160,6 +160,9 @@ typedef struct {
        (capi/tests/function_gpu_cases_<lane>.json, "column": "gpu"), skipped and counted on the CPU library; 0 (a header
        generated before it) every case runs */
     int64_t column;
+    /* lane cases2: per expectation a substring its TEXT field must hold (gen_function_schema.py's `contains`), or
+       NULL; NULL: no expectation has one */
+    const char *const *econtains;
 } mojolearn_function_case;
 
 /* interface version 13 (contract B6, lane wire-gen's field order; lane P1a W3): a function case that MAKES its
@@ -359,6 +362,22 @@ static void replay_case(const mojolearn_function_case *c) {
             free(text);
             continue;
         }
+        if (c->econtains != NULL && c->econtains[e] != NULL) {
+            /* lane cases2: a TEXT field holding this substring (its values' NULs read as newlines) */
+            int64_t rows = 0, bytes = 0, dtype = -1;
+            OK(mojolearn_result_get(result, c->expect_names[e], NULL, 0, -1, &rows, &bytes, &dtype));
+            CHECK(dtype == MOJOLEARN_DTYPE_TEXT, "%s %s: dtype %lld, expected TEXT (%s)", c->function,
+                  c->expect_names[e], (long long)dtype, c->fixture);
+            char *text = calloc((size_t)(bytes > 0 ? bytes + 1 : 1), 1);
+            if (dtype == MOJOLEARN_DTYPE_TEXT && bytes > 0)
+                OK(mojolearn_result_get(result, c->expect_names[e], text, bytes, -1, &rows, &bytes, &dtype));
+            for (int64_t i = 0; i < bytes; i++)
+                if (text[i] == 0) text[i] = '\n';
+            CHECK(strstr(text, c->econtains[e]) != NULL, "%s %s: the text lacks \"%s\": %.600s (%s)", c->function,
+                  c->expect_names[e], c->econtains[e], text, c->fixture);
+            free(text);
+            continue;
+        }
         int64_t count = 0, count2 = 0;
         double *got = read_output(function, c->expect_names[e], values, result, &count);
         double *got2 = rc2 == 0 ? read_output(function, c->expect_names[e], again, result2, &count2) : NULL;
@@ -369,7 +388,9 @@ static void replay_case(const mojolearn_function_case *c) {
         for (int64_t i = 0; i < count && i < c->expect_counts[e]; i++) {
             double want = c->expect_values[e][i];
             double tol = c->expect_tolerances[e];
-            int good = tol == 0.0 ? same_bits(got[i], want)
+            /* (lane cases2: a "nan" expectation matches any NaN: its sign and payload are not the case's) */
+            int good = isnan(want) ? isnan(got[i])
+                     : tol == 0.0 ? same_bits(got[i], want)
                                   : (isinf(want) ? got[i] == want : fabs(got[i] - want) <= tol);
             CHECK(good, "%s %s[%lld] = %.17g, expected %.17g (tolerance %g; %s)", c->function, c->expect_names[e],
                   (long long)i, got[i], want, tol, c->fixture);

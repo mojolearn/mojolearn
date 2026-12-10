@@ -33,9 +33,9 @@ wave2="$wave2 p3autoarima p3graph p3sigspec new_finance new_csp biomed abi11 met
 # tools/ops/gen_verify_table.py --record reads (the "capi_smoke: verify ..." lines)
 wave2="$wave2 verify"
 # wave 2 of "everything behind the C interface" (lane wire-core2's list, wired by wire-gen2): the second-wave lanes'
-# smoke parts (capi/tests/smoke_lack_b2.h, smoke_lack_b3.h, smoke_p3nn2a.h, smoke_p3nncnn.h, smoke_p3nngraph.h,
-# smoke_p3nnscvi.h)
-wave2="$wave2 lack_b2 lack_b3 p3nn2a p3nncnn p3nngraph p3nnscvi"
+# smoke parts (capi/tests/smoke_lack_b2.h, smoke_lack_b3.h, smoke_p3nn2a.h, smoke_p3nncnn.h, smoke_p3nnscvi.h;
+# smoke_p3nngraph.h is gone: its checks are member cases, lane csmoke2-c)
+wave2="$wave2 lack_b2 lack_b3 p3nn2a p3nncnn p3nnscvi"
 # lane integ2: wave 1 of "everything behind the C interface" (lane wire-core's parts, missing from this list until now:
 # the list must equal capi_smoke.c's PARTS) and the second wave's parts
 wave2="$wave2 p3nn1 p3nn3 p3nn2b p3lm1 p3lm2 p3lm3 p1b p1c misc_b sparse lacka lack_b causal"
@@ -49,6 +49,8 @@ wave2="$wave2 wire6"
 wave2="$wave2 mixed_precision dist_optim dist_train seq_dtypes index_base"
 # lane verify-in-core round 3 (forms-c's ask): the caller-owned device array refused where the library cannot read it
 wave2="$wave2 device_array"
+# lane cases-m / cases2: the adapters-thin part and the member cases (the M records of conformance.cases)
+wave2="$wave2 adapters_thin member"
 { echo "base"; for n in $names; do echo "est $n"; done; for l in a b c d e f g; do echo "fam2$l"; done; echo "abi9";
   echo "w1b"; for p in $wave1; do echo "$p"; done; for p in $wave2; do echo "$p"; done; } \
     | xargs -P "${MOJOLEARN_SMOKE_JOBS:-4}" -L 1 bash -c 'one "$0" "${1:-}"'

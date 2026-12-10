@@ -21,6 +21,14 @@
  * array stays alive to the end of the case, as the header's BORROWED INPUTS rule asks (GCNConv's forward borrows x
  * until its next backward). A failing check prints the case (lane.name), the call index and its op.
  *
+ * VERSION 2 (lane cases2, 2026-12-09; the form's section 8): a case may call a public function (mc_function), read a
+ * handle attribute's RESULT, take state outputs as states (mc_take_states), read get_param and the training digest,
+ * make through a framework or a named constructor; values and construct values name states (refs, lists), dicts,
+ * arrays and earlier outputs (from); arrays come as IEEE words (bits) or from a fill rule (mc_fill_bytes) or reshaped;
+ * an expectation selects (at / row / col), transforms (apply) and relates to another output's view (mc_view_of,
+ * mc_other_side); a refusal may let the call be served (or_served) and name several phrases. A case lists the
+ * version-2 words it uses and this runner fails one it does not know (mc_word_known).
+ *
  * Serial by nature: one case at a time in one process (the cases share one library load and its process state; a
  * case is a handful of small calls).
  */
@@ -69,6 +77,9 @@ typedef struct {
 
 enum { MC_STATE = 1, MC_RESULT = 2, MC_FIELDS = 3 };
 
+/* the named fields one slot holds beside a RESULT: a function's scalar outputs (version 2), get_param's five */
+#define MC_FIELDS_MAX 16
+
 typedef struct {
     const char *name; /* "$k" */
     int kind;
@@ -76,8 +87,9 @@ typedef struct {
     const char *cls;       /* MC_STATE: the class name (mojolearn_estimator_class) */
     int64_t result;        /* MC_RESULT: the RESULT handle (0: none) */
     double value;          /* MC_RESULT: the call's *value (a SCORE / scalar) */
-    const char *field_names[2];
-    mc_field fields[2];    /* MC_FIELDS: an attribute (its name), a digest ("digest"), a save ("format", "length") */
+    const char *field_names[MC_FIELDS_MAX];
+    mc_field fields[MC_FIELDS_MAX]; /* MC_FIELDS: an attribute (its name), a digest ("digest"), a save ("format",
+                                       "length"), get_param's; MC_RESULT (version 2): a function's scalar outputs */
     int n_fields;
     void *bytes;           /* a save: the model file's bytes */
     int64_t length;
@@ -219,7 +231,8 @@ static int64_t mc_element_bytes(int64_t dtype) {
     case MOJOLEARN_DTYPE_F16: case MOJOLEARN_DTYPE_BF16: case MOJOLEARN_DTYPE_I16: case MOJOLEARN_DTYPE_U16: return 2;
     case MOJOLEARN_DTYPE_F32: case MOJOLEARN_DTYPE_I32: case MOJOLEARN_DTYPE_U32: case MOJOLEARN_DTYPE_BOOL32: return 4;
     case MOJOLEARN_DTYPE_F64: case MOJOLEARN_DTYPE_I64: case MOJOLEARN_DTYPE_U64: case MOJOLEARN_DTYPE_C64:
-    case MOJOLEARN_DTYPE_DATETIME_NS: case MOJOLEARN_DTYPE_DATETIME: case MOJOLEARN_DTYPE_DATETIME_F64: return 8;
+    case MOJOLEARN_DTYPE_DATETIME_NS: case MOJOLEARN_DTYPE_DATETIME: case MOJOLEARN_DTYPE_DATETIME_F64:
+    case MOJOLEARN_DTYPE_ESTIMATOR: return 8; /* (version 2: a state handle, int64) */
     case MOJOLEARN_DTYPE_C128: return 16;
     default: return 0;
     }
@@ -240,7 +253,8 @@ static double mc_element(const void *raw, int64_t dtype, int64_t i) {
         double v; memcpy(&v, b + 8 * i, 8); return v; }
     case MOJOLEARN_DTYPE_I32: case MOJOLEARN_DTYPE_BOOL32: { int32_t v; memcpy(&v, b + 4 * i, 4); return v; }
     case MOJOLEARN_DTYPE_U32: { uint32_t v; memcpy(&v, b + 4 * i, 4); return v; }
-    case MOJOLEARN_DTYPE_I64: case MOJOLEARN_DTYPE_DATETIME_NS: case MOJOLEARN_DTYPE_DATETIME: {
+    case MOJOLEARN_DTYPE_I64: case MOJOLEARN_DTYPE_DATETIME_NS: case MOJOLEARN_DTYPE_DATETIME:
+    case MOJOLEARN_DTYPE_ESTIMATOR: {
         int64_t v; memcpy(&v, b + 8 * i, 8); return (double)v; }
     case MOJOLEARN_DTYPE_U64: { uint64_t v; memcpy(&v, b + 8 * i, 8); return (double)v; }
     case MOJOLEARN_DTYPE_U8: case MOJOLEARN_DTYPE_BOOL: return b[i];
@@ -253,6 +267,18 @@ static double mc_element(const void *raw, int64_t dtype, int64_t i) {
         uint32_t w = (uint32_t)v << 16; float f; memcpy(&f, &w, 4); return f; }
     default: return NAN;
     }
+}
+
+/* element i of a field as an exact int64 (a handle, a family, a tensor id: never through a double when stored as
+   int64) */
+static int64_t mc_word(const mc_field *f, int64_t i) {
+    if (f->raw != NULL && i >= 0 && (i + 1) * 8 <= f->raw_bytes &&
+        (f->dtype == MOJOLEARN_DTYPE_I64 || f->dtype == MOJOLEARN_DTYPE_ESTIMATOR)) {
+        int64_t w;
+        memcpy(&w, (const unsigned char *)f->raw + 8 * i, 8);
+        return w;
+    }
+    return (f->values != NULL && i >= 0 && i < f->count) ? (int64_t)f->values[i] : 0;
 }
 
 /* the float64 elements of a raw field (count of them; a complex dtype's parts) */
@@ -340,10 +366,46 @@ static void mc_text_field(const char *text, int64_t bytes, mc_field *f) {
 /* output `name` of slot s ("" its one output) into f, a copy the caller frees (mc_field_free). 0, or -1 with the
    reason printed. A RESULT's "": its one public field, or the call's *value when it kept none; "value": the field so
    named, else the call's *value. */
+static void mc_field_copy(const mc_field *g, mc_field *f) {
+    *f = *g;
+    f->values = g->values ? (double *)cr_alloc((size_t)(g->count > 0 ? g->count : 1), sizeof(double)) : NULL;
+    if (g->values && g->count) memcpy(f->values, g->values, (size_t)g->count * sizeof(double));
+    f->raw = g->raw ? cr_alloc((size_t)(g->raw_bytes > 0 ? g->raw_bytes : 1), 1) : NULL;
+    if (g->raw && g->raw_bytes) memcpy(f->raw, g->raw, (size_t)g->raw_bytes);
+    f->text = g->text ? (char *)cr_alloc((size_t)g->text_bytes + 1, 1) : NULL;
+    if (g->text && g->text_bytes) memcpy(f->text, g->text, (size_t)g->text_bytes);
+}
+
+/* the slot's named field `name` (version 2: a function's scalar output beside its RESULT); -1 when it holds none */
+static int mc_slot_field(const mc_slot *s, const char *name) {
+    for (int k = 0; name && *name && k < s->n_fields; k++)
+        if (s->field_names[k] && !strcmp(name, s->field_names[k])) return k;
+    return -1;
+}
+
+static int mc_read_quiet(mc_case *c, const mc_slot *s, const char *name, mc_field *f, int quiet);
+
 static int mc_read(mc_case *c, const mc_slot *s, const char *name, mc_field *f) {
+    return mc_read_quiet(c, s, name, f, 0);
+}
+
+/* (version 2: `quiet` reads an output that may be absent, printing nothing: the `absent` check) */
+static int mc_read_quiet(mc_case *c, const mc_slot *s, const char *name, mc_field *f, int quiet) {
     memset(f, 0, sizeof *f);
     if (s->kind == MC_RESULT) {
         char field[256] = {0};
+        int k = mc_slot_field(s, name);
+        if (k >= 0) {
+            mc_field_copy(&s->fields[k], f);
+            return 0;
+        }
+        if ((name == NULL || !*name) && s->n_fields == 1) {
+            int64_t count = 0;
+            if (s->result == 0 || (mojolearn_result_count(s->result, &count) == 0 && count == 0)) {
+                mc_field_copy(&s->fields[0], f); /* a function's one scalar output */
+                return 0;
+            }
+        }
         if (name == NULL || !*name) {
             int64_t count = 0, length = 0;
             if (s->result == 0) {
@@ -352,8 +414,9 @@ static int mc_read(mc_case *c, const mc_slot *s, const char *name, mc_field *f) 
             }
             if (mojolearn_result_count(s->result, &count) != 0 || count != 1 ||
                 mojolearn_result_name(s->result, 0, field, (int64_t)sizeof field, &length) != 0) {
-                mc_fail(c, "%s answers %lld outputs: the expectation names one (of)", s->name ? s->name : "the call",
-                        (long long)count);
+                if (!quiet)
+                    mc_fail(c, "%s answers %lld outputs: the expectation names one (of)", s->name ? s->name : "the call",
+                            (long long)count);
                 return -1;
             }
             name = field;
@@ -364,31 +427,28 @@ static int mc_read(mc_case *c, const mc_slot *s, const char *name, mc_field *f) 
             mc_scalar_field(s->value, f);
             return 0;
         }
-        mc_fail(c, "no output %s: %s", name, last_error());
+        if (!quiet) mc_fail(c, "no output %s: %s", name, last_error());
         return -1;
     }
     if (s->kind == MC_FIELDS) {
         for (int k = 0; k < s->n_fields; k++) {
             if ((name == NULL || !*name) ? k == 0 : !strcmp(name, s->field_names[k])) {
-                const mc_field *g = &s->fields[k];
-                *f = *g;
-                f->values = g->values ? (double *)cr_alloc((size_t)(g->count > 0 ? g->count : 1), sizeof(double)) : NULL;
-                if (g->values && g->count) memcpy(f->values, g->values, (size_t)g->count * sizeof(double));
-                f->raw = g->raw ? cr_alloc((size_t)(g->raw_bytes > 0 ? g->raw_bytes : 1), 1) : NULL;
-                if (g->raw && g->raw_bytes) memcpy(f->raw, g->raw, (size_t)g->raw_bytes);
-                f->text = g->text ? (char *)cr_alloc((size_t)g->text_bytes + 1, 1) : NULL;
-                if (g->text && g->text_bytes) memcpy(f->text, g->text, (size_t)g->text_bytes);
+                mc_field_copy(&s->fields[k], f);
                 return 0;
             }
         }
     }
-    mc_fail(c, "%s holds no output %s", s->name ? s->name : "the call", name && *name ? name : "(its one)");
+    if (!quiet) mc_fail(c, "%s holds no output %s", s->name ? s->name : "the call", name && *name ? name : "(its one)");
     return -1;
 }
 
 /* "$k" or "$k.field" of an earlier call into f */
 static int mc_read_ref(mc_case *c, const char *ref, mc_field *f) {
     char head[128];
+    if (ref == NULL) {
+        mc_fail(c, "a reference to an earlier output is missing");
+        return -1;
+    }
     const char *dot = strchr(ref, '.');
     size_t n = dot ? (size_t)(dot - ref) : strlen(ref);
     if (n >= sizeof head) n = sizeof head - 1;
@@ -407,12 +467,81 @@ static int mc_read_ref(mc_case *c, const char *ref, mc_field *f) {
 /* the record's values (normalized: key, kind, number, integer, text, tuple, texts, integers, ref) as the C API's six
    arrays; a ref is MOJOLEARN_VALUE_ESTIMATOR with the state's handle as its integer. Kept by the case. -1: a kind or a
    ref this runner cannot pass. */
-static int mc_values(mc_case *c, int64_t list, cr_values *v) {
+/* version 2: a list of texts joined by `sep` (kept by the case); NULL for an empty list */
+static const char *mc_joined(mc_case *c, int64_t list, char sep) {
+    const cr_record *r = c->r;
+    if (cr_len(r, list) == 0) return NULL;
+    size_t bytes = 0;
+    for (int64_t x = cr_first(r, list); x >= 0; x = cr_after(r, list, x)) bytes += strlen(cr_str(r, x) ? cr_str(r, x) : "") + 1;
+    char *out = (char *)mc_kept(&c->keep, cr_alloc(bytes + 1, 1)), *w = out;
+    for (int64_t x = cr_first(r, list); x >= 0; x = cr_after(r, list, x)) {
+        const char *s = cr_str(r, x) ? cr_str(r, x) : "";
+        if (x != cr_first(r, list)) *w++ = sep;
+        memcpy(w, s, strlen(s));
+        w += strlen(s);
+    }
+    *w = 0;
+    return out;
+}
+
+/* version 2: the handles of an estimator list's refs ("drop" / "passthrough": MOJOLEARN_HANDLE_DROP / _PASSTHROUGH),
+   kept by the case; NULL (printed) when a ref names no state */
+static const int64_t *mc_ref_handles(mc_case *c, int64_t refs) {
+    const cr_record *r = c->r;
+    int64_t n = cr_len(r, refs), i = 0;
+    int64_t *h = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)(n > 0 ? n : 1), sizeof(int64_t)));
+    for (int64_t x = cr_first(r, refs); x >= 0; x = cr_after(r, refs, x), i++) {
+        const char *ref = cr_str(r, x);
+        if (ref && !strcmp(ref, "drop")) { h[i] = MOJOLEARN_HANDLE_DROP; continue; }
+        if (ref && !strcmp(ref, "passthrough")) { h[i] = MOJOLEARN_HANDLE_PASSTHROUGH; continue; }
+        const mc_slot *s = mc_slot_named(c, ref);
+        if (s == NULL || s->kind != MC_STATE) {
+            mc_fail(c, "refs: %s is no state of this case", ref ? ref : "?");
+            return NULL;
+        }
+        h[i] = s->state;
+    }
+    return h;
+}
+
+/* version 2: value or construct value `e` of kind dict into slot j (MOJOLEARN_VALUE_DICT, capi/mojolearn_core.h's
+   layout): text keys joined by "\x1f" (then "\x1e" and the value texts joined by "\x1f" when any value is a text),
+   tuples the values; numeric keys: texts NULL, tuples the keys then the values */
+static void mc_value_dict(mc_case *c, int64_t e, cr_values *v, int64_t j) {
+    const cr_record *r = c->r;
+    int64_t keys = cr_get(r, e, "dict_keys"), numbers = cr_get(r, e, "dict_numbers"), texts = cr_get(r, e, "dict_texts");
+    int64_t n = cr_len(r, keys), i = 0;
+    int numeric = cr_kind(r, cr_get(r, e, "numeric_keys")) == 't', any_text = 0;
+    double *t = (double *)mc_kept(&c->keep, cr_alloc((size_t)(2 * n > 0 ? 2 * n : 1), sizeof(double)));
+    if (numeric) {
+        for (int64_t x = cr_first(r, keys); x >= 0; x = cr_after(r, keys, x)) t[i++] = strtod(cr_str(r, x), NULL);
+    }
+    for (int64_t x = cr_first(r, numbers); x >= 0; x = cr_after(r, numbers, x)) t[i++] = cr_number(r, x);
+    for (int64_t x = cr_first(r, texts); x >= 0; x = cr_after(r, texts, x))
+        if (cr_str(r, x) && *cr_str(r, x)) any_text = 1;
+    v->kinds[j] = MOJOLEARN_VALUE_DICT;
+    v->integers[j] = n;
+    v->numbers[j] = 0.0;
+    v->tuples[j] = t;
+    v->texts[j] = NULL;
+    if (!numeric) {
+        const char *k = mc_joined(c, keys, '\x1f'), *vt = any_text ? mc_joined(c, texts, '\x1f') : NULL;
+        size_t bytes = strlen(k ? k : "") + (vt ? strlen(vt) + 1 : 0) + 1;
+        char *joined = (char *)mc_kept(&c->keep, cr_alloc(bytes, 1));
+        snprintf(joined, bytes, "%s%s%s", k ? k : "", vt ? "\x1e" : "", vt ? vt : "");
+        v->texts[j] = joined;
+    }
+}
+
+/* the record's values as the C API's six arrays plus (version 2) the handles column (*handles: NULL when no value
+   needs one: an estimator list, tensor ids). Kept by the case. -1: a kind or a ref this runner cannot pass. */
+static int mc_values_h(mc_case *c, int64_t list, cr_values *v, const int64_t *const **handles) {
     static const char *const words[] = {"int", "float", "bool", "str", "None", "numbers", "integers", "texts",
-                                        "estimator"};
+                                        "estimator", "estimators", "dict", "array"};
     static const int64_t codes[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL,
                                     MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_NUMBERS,
-                                    MOJOLEARN_VALUE_INTEGERS, MOJOLEARN_VALUE_TEXTS, MOJOLEARN_VALUE_ESTIMATOR};
+                                    MOJOLEARN_VALUE_INTEGERS, MOJOLEARN_VALUE_TEXTS, MOJOLEARN_VALUE_ESTIMATOR,
+                                    MOJOLEARN_VALUE_ESTIMATOR_LIST, MOJOLEARN_VALUE_DICT, MOJOLEARN_VALUE_ARRAY};
     const cr_record *r = c->r;
     int64_t n = cr_len(r, list);
     cr_values_alloc(v, n);
@@ -422,12 +551,16 @@ static int mc_values(mc_case *c, int64_t list, cr_values *v) {
     mc_kept(&c->keep, v->integers);
     mc_kept(&c->keep, (void *)v->texts);
     mc_kept(&c->keep, (void *)v->tuples);
+    const int64_t **h = (const int64_t **)mc_kept(&c->keep, cr_alloc((size_t)(n > 0 ? n : 1), sizeof(int64_t *)));
+    *handles = NULL;
     int64_t j = 0;
     for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e), j++) {
         const char *kind = cr_str(r, cr_get(r, e, "kind"));
+        const char *from = cr_str(r, cr_get(r, e, "from"));
         int64_t code = -1;
-        for (int k = 0; kind && k < 9; k++)
+        for (int k = 0; kind && k < 12; k++)
             if (!strcmp(kind, words[k])) code = codes[k];
+        if (from != NULL && kind != NULL && !strcmp(kind, "tensors")) code = MOJOLEARN_VALUE_TENSORS;
         if (code < 0) {
             mc_fail(c, "a value of kind %s this runner does not know", kind ? kind : "?");
             return -1;
@@ -437,6 +570,58 @@ static int mc_values(mc_case *c, int64_t list, cr_values *v) {
         v->numbers[j] = cr_number(r, cr_get(r, e, "number"));
         v->integers[j] = cr_integer(r, cr_get(r, e, "integer"));
         v->texts[j] = mc_text(c, cr_str(r, cr_get(r, e, "text")));
+        if (from != NULL) {
+            /* version 2 `from`: the value read from an earlier output (int / float: its first element; integers: its
+               elements as int64; tensors: MOJOLEARN_VALUE_TENSORS, the ids through handles) */
+            mc_field f;
+            if (mc_read_ref(c, from, &f) != 0) return -1;
+            if (f.count < 1 && (code == MOJOLEARN_VALUE_INT || code == MOJOLEARN_VALUE_FLOAT)) {
+                mc_fail(c, "value %s: %s holds no element", v->keys[j], from);
+                mc_field_free(&f);
+                return -1;
+            }
+            if (code == MOJOLEARN_VALUE_INT) {
+                v->integers[j] = (int64_t)f.values[0];
+                v->numbers[j] = (double)v->integers[j];
+            } else if (code == MOJOLEARN_VALUE_FLOAT) {
+                v->numbers[j] = f.values[0];
+            } else {
+                int64_t *ids = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)(f.count > 0 ? f.count : 1), sizeof(int64_t)));
+                for (int64_t i = 0; i < f.count; i++) ids[i] = (int64_t)f.values[i];
+                v->integers[j] = f.count;
+                v->numbers[j] = 0.0;
+                if (code == MOJOLEARN_VALUE_TENSORS) {
+                    h[j] = ids;
+                    *handles = h;
+                } else {
+                    v->tuples[j] = (const double *)(const void *)ids;
+                }
+            }
+            mc_field_free(&f);
+            continue;
+        }
+        if (code == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
+            const int64_t *list_h = mc_ref_handles(c, cr_get(r, e, "refs"));
+            if (list_h == NULL) return -1;
+            h[j] = list_h;
+            *handles = h;
+            v->integers[j] = cr_len(r, cr_get(r, e, "refs"));
+            v->texts[j] = mc_joined(c, cr_get(r, e, "names"), '\x1f');
+            continue;
+        }
+        if (code == MOJOLEARN_VALUE_DICT) {
+            mc_value_dict(c, e, v, j);
+            continue;
+        }
+        if (code == MOJOLEARN_VALUE_ARRAY) {
+            int64_t t = cr_get(r, e, "tuple"), i = 0;
+            double *d = (double *)mc_kept(&c->keep, cr_alloc((size_t)cr_len(r, t), sizeof(double)));
+            for (int64_t x = cr_first(r, t); x >= 0; x = cr_after(r, t, x)) d[i++] = cr_number(r, x);
+            v->tuples[j] = d;
+            v->integers[j] = i;
+            v->numbers[j] = (double)cr_integer(r, cr_get(r, e, "cols"));
+            continue;
+        }
         if (code == MOJOLEARN_VALUE_ESTIMATOR) {
             const char *ref = cr_str(r, cr_get(r, e, "ref"));
             const mc_slot *s = mc_slot_named(c, ref);
@@ -471,6 +656,102 @@ static int mc_values(mc_case *c, int64_t list, cr_values *v) {
             v->texts[j] = joined - bytes;
             v->integers[j] = i;
         }
+    }
+    return 0;
+}
+
+/* element i of a buffer of `dtype` written from d (a float dtype) or w (an integer dtype; BF16 its bits); a complex
+   dtype's part i */
+static void mc_store(unsigned char *b, int64_t dtype, int64_t i, double d, int64_t w) {
+    switch (dtype) {
+    case MOJOLEARN_DTYPE_F32: case MOJOLEARN_DTYPE_C64: { float v = (float)d; memcpy(b + 4 * i, &v, 4); break; }
+    case MOJOLEARN_DTYPE_F64: case MOJOLEARN_DTYPE_C128: memcpy(b + 8 * i, &d, 8); break;
+    case MOJOLEARN_DTYPE_I32: { int32_t v = (int32_t)w; memcpy(b + 4 * i, &v, 4); break; }
+    case MOJOLEARN_DTYPE_U32: { uint32_t v = (uint32_t)w; memcpy(b + 4 * i, &v, 4); break; }
+    case MOJOLEARN_DTYPE_I64: memcpy(b + 8 * i, &w, 8); break;
+    case MOJOLEARN_DTYPE_BF16: { uint16_t v = (uint16_t)w; memcpy(b + 2 * i, &v, 2); break; }
+    case MOJOLEARN_DTYPE_I8: b[i] = (unsigned char)(int8_t)w; break;
+    default: b[i] = (unsigned char)w; break; /* U8, BOOL */
+    }
+}
+
+static int mc_hex_digit(char ch) {
+    if (ch >= '0' && ch <= '9') return ch - '0';
+    if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+    if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+    return -1;
+}
+
+/* version 2 `bits`: n words of 2 x size hexadecimal digits (most significant first) into b, each element in the
+   host's byte order (what the library reads); 0, or -1 on a malformed word */
+static int mc_bits_bytes(mc_case *c, int64_t list, int64_t size, int64_t n, unsigned char *b) {
+    const cr_record *r = c->r;
+    if (cr_len(r, list) != n || size < 1 || size > 8) return -1;
+    int64_t i = 0;
+    for (int64_t x = cr_first(r, list); x >= 0; x = cr_after(r, list, x), i++) {
+        const char *w = cr_str(r, x);
+        if (w == NULL || (int64_t)strlen(w) != 2 * size) return -1;
+        uint64_t u = 0;
+        for (int64_t k = 0; k < 2 * size; k++) {
+            int d = mc_hex_digit(w[k]);
+            if (d < 0) return -1;
+            u = (u << 4) | (uint64_t)d;
+        }
+        if (size == 8) memcpy(b + 8 * i, &u, 8);
+        else if (size == 4) { uint32_t v = (uint32_t)u; memcpy(b + 4 * i, &v, 4); }
+        else if (size == 2) { uint16_t v = (uint16_t)u; memcpy(b + 2 * i, &v, 2); }
+        else b[i] = (unsigned char)u;
+    }
+    return 0;
+}
+
+/* version 2 `fill` (docs/plans/CONFORMANCE_MEMBER_CASES.md 8.2): n elements of `dtype` generated into b. Every
+   operation is its own statement (rounded on its own: no fused multiply-add), so every language makes the same words. */
+static int mc_fill_bytes(mc_case *c, int64_t fill, int64_t dtype, int64_t n, unsigned char *b) {
+    const cr_record *r = c->r;
+    const char *rule = cr_str(r, cr_get(r, fill, "rule"));
+    int real = dtype == MOJOLEARN_DTYPE_F32 || dtype == MOJOLEARN_DTYPE_F64;
+    double start = cr_number(r, cr_get(r, fill, "start")), step = cr_number(r, cr_get(r, fill, "step"));
+    double stop = cr_number(r, cr_get(r, fill, "stop")), lo = cr_number(r, cr_get(r, fill, "lo"));
+    double hi = cr_number(r, cr_get(r, fill, "hi"));
+    int64_t values = cr_get(r, fill, "values"), len = cr_len(r, values), times = cr_integer(r, cr_get(r, fill, "times"));
+    int64_t x = cr_integer(r, cr_get(r, fill, "seed"));
+    if (rule == NULL) return -1;
+    double d = 0.0;
+    if (!strcmp(rule, "linspace") && n > 1) {
+        double span = stop - start;
+        d = span / (double)(n - 1);
+    }
+    for (int64_t i = 0; i < n; i++) {
+        double v = 0.0;
+        int64_t w = 0;
+        if (!strcmp(rule, "arange")) {
+            double p = (double)i * step;
+            v = start + p;
+        } else if (!strcmp(rule, "linspace")) {
+            double p = (double)i * d;
+            v = (i == n - 1 && n > 1) ? stop : start + p;
+        } else if (!strcmp(rule, "lcg")) {
+            x = (48271 * x) % 2147483647; /* exact in int64 (and in a float64: below 2^47) */
+            if (real) {
+                double u = (double)x / 2147483647.0;
+                double span = hi - lo;
+                double p = span * u;
+                v = lo + p;
+            } else {
+                int64_t ilo = (int64_t)lo, ihi = (int64_t)hi;
+                w = ilo + x % (ihi - ilo + 1);
+                v = (double)w;
+            }
+        } else if (!strcmp(rule, "tile") && len > 0) {
+            v = cr_number(r, cr_at(r, values, i % len));
+        } else if (!strcmp(rule, "repeat") && len > 0 && times > 0) {
+            v = cr_number(r, cr_at(r, values, (i / times) % len));
+        } else {
+            return -1;
+        }
+        if (strcmp(rule, "lcg") != 0 || real) w = (int64_t)v;
+        mc_store(b, dtype, i, v, w);
     }
     return 0;
 }
@@ -513,6 +794,19 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array *out, int64_t *n_out) {
                 f.raw = NULL;
             }
             mc_field_free(&f);
+            /* version 2 `reshape`: the same elements under another shape */
+            int64_t reshape = cr_get(r, e, "shape");
+            if (cr_len(r, reshape) > 0) {
+                int64_t count = 1, rank = cr_len(r, reshape);
+                for (int64_t k = 0; k < rank && k < 8; k++) count *= cr_integer(r, cr_at(r, reshape, k));
+                if (count != a->count) {
+                    mc_fail(c, "array %s: %s holds %lld elements, the reshape asks %lld", a->key, ref,
+                            (long long)a->count, (long long)count);
+                    return -1;
+                }
+                a->rank = rank;
+                for (int64_t k = 0; k < rank && k < 8; k++) a->shape[k] = cr_integer(r, cr_at(r, reshape, k));
+            }
             continue;
         }
         a->dtype = mc_dtype_code(cr_str(r, cr_get(r, e, "dtype")));
@@ -522,6 +816,25 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array *out, int64_t *n_out) {
         for (int64_t k = 0; k < a->rank && k < 8; k++) {
             a->shape[k] = cr_integer(r, cr_at(r, shape, k));
             a->count *= a->shape[k];
+        }
+        if (cr_get(r, e, "bits") >= 0 || cr_get(r, e, "fill") >= 0) {
+            /* version 2: the elements as IEEE / integer words, or generated by a fill rule */
+            int64_t size = mc_element_bytes(a->dtype), parts = (a->dtype == MOJOLEARN_DTYPE_C64 ||
+                                                                a->dtype == MOJOLEARN_DTYPE_C128) ? 2 : 1;
+            if (a->dtype == MOJOLEARN_DTYPE_C64 || a->dtype == MOJOLEARN_DTYPE_C128) size /= 2;
+            if (a->dtype < 0 || size == 0) {
+                mc_fail(c, "array %s: a dtype this runner does not know", a->key);
+                return -1;
+            }
+            int64_t n = a->count * parts;
+            unsigned char *b = (unsigned char *)mc_kept(&c->keep, cr_alloc((size_t)(n > 0 ? n : 1), (size_t)size));
+            if (cr_get(r, e, "bits") >= 0 ? mc_bits_bytes(c, cr_get(r, e, "bits"), size, n, b)
+                                          : mc_fill_bytes(c, cr_get(r, e, "fill"), a->dtype, n, b)) {
+                mc_fail(c, "array %s: its bits or fill could not be read", a->key);
+                return -1;
+            }
+            a->data = b;
+            continue;
         }
         if (a->dtype == MOJOLEARN_DTYPE_TEXT) {
             int64_t bytes = 0;
@@ -544,20 +857,8 @@ static int mc_arrays(mc_case *c, int64_t list, mc_array *out, int64_t *n_out) {
         unsigned char *b = (unsigned char *)mc_kept(&c->keep, cr_alloc((size_t)(parts > 0 ? parts : 1), (size_t)size));
         int64_t i = 0;
         /* a complex array's data are its (re, im) parts (2 x its elements), each written in the part's size */
-        for (int64_t x = cr_first(r, data); x >= 0; x = cr_after(r, data, x), i++) {
-            double d = cr_number(r, x);
-            int64_t w = cr_integer(r, x);
-            switch (a->dtype) {
-            case MOJOLEARN_DTYPE_F32: case MOJOLEARN_DTYPE_C64: { float v = (float)d; memcpy(b + 4 * i, &v, 4); break; }
-            case MOJOLEARN_DTYPE_F64: case MOJOLEARN_DTYPE_C128: memcpy(b + 8 * i, &d, 8); break;
-            case MOJOLEARN_DTYPE_I32: { int32_t v = (int32_t)w; memcpy(b + 4 * i, &v, 4); break; }
-            case MOJOLEARN_DTYPE_U32: { uint32_t v = (uint32_t)w; memcpy(b + 4 * i, &v, 4); break; }
-            case MOJOLEARN_DTYPE_I64: memcpy(b + 8 * i, &w, 8); break;
-            case MOJOLEARN_DTYPE_BF16: { uint16_t v = (uint16_t)w; memcpy(b + 2 * i, &v, 2); break; } /* its bits */
-            case MOJOLEARN_DTYPE_I8: b[i] = (unsigned char)(int8_t)w; break;
-            default: b[i] = (unsigned char)w; break; /* U8, BOOL */
-            }
-        }
+        for (int64_t x = cr_first(r, data); x >= 0; x = cr_after(r, data, x), i++)
+            mc_store(b, a->dtype, i, cr_number(r, x), cr_integer(r, x)); /* BF16: its bits */
         a->data = b;
     }
     *n_out = n;
@@ -575,25 +876,132 @@ static const char *mc_class(mc_case *c, int64_t state, const char *fallback) {
     return buf;
 }
 
-/* make `cls` from construct values (the E records' form); the state into slot `as` (when given) */
-static int64_t mc_make(mc_case *c, const char *cls, int64_t construct, const char *as, mc_slot **made) {
+/* the construct values (the E records' form: cr_construct_values' kinds; version 2 adds estimator / estimators (refs),
+   dict, integers, texts) as the C API's arrays, kept by the case; *handles NULL unless an estimator list needs it.
+   -1 (printed) on a kind or a ref this runner cannot pass. */
+static int mc_construct(mc_case *c, int64_t list, cr_values *v, const int64_t *const **handles) {
+    static const char *const kinds[] = {"int", "float", "bool", "str", "None", "numbers", "array", "dict", "estimator",
+                                        "estimators", "integers", "texts"};
+    static const int64_t codes[] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT, MOJOLEARN_VALUE_BOOL,
+                                    MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_NUMBERS,
+                                    MOJOLEARN_VALUE_ARRAY, MOJOLEARN_VALUE_DICT, MOJOLEARN_VALUE_ESTIMATOR,
+                                    MOJOLEARN_VALUE_ESTIMATOR_LIST, MOJOLEARN_VALUE_INTEGERS, MOJOLEARN_VALUE_TEXTS};
+    const cr_record *r = c->r;
+    int64_t n = cr_len(r, list);
+    cr_values_alloc(v, n);
+    mc_kept(&c->keep, (void *)v->keys);
+    mc_kept(&c->keep, v->kinds);
+    mc_kept(&c->keep, v->numbers);
+    mc_kept(&c->keep, v->integers);
+    mc_kept(&c->keep, (void *)v->texts);
+    mc_kept(&c->keep, (void *)v->tuples);
+    const int64_t **h = (const int64_t **)mc_kept(&c->keep, cr_alloc((size_t)(n > 0 ? n : 1), sizeof(int64_t *)));
+    *handles = NULL;
+    int64_t j = 0;
+    for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e), j++) {
+        const char *kind = cr_str(r, cr_get(r, e, "kind"));
+        int64_t code = -1, value = cr_get(r, e, "value");
+        for (int k = 0; kind && k < 12; k++)
+            if (!strcmp(kind, kinds[k])) code = codes[k];
+        if (code < 0) {
+            mc_fail(c, "a construct value of kind %s this runner does not know", kind ? kind : "?");
+            return -1;
+        }
+        v->keys[j] = cr_str(r, cr_get(r, e, "param"));
+        v->kinds[j] = code;
+        if (code == MOJOLEARN_VALUE_INT || code == MOJOLEARN_VALUE_BOOL) {
+            v->integers[j] = cr_integer(r, value);
+            v->numbers[j] = (double)v->integers[j];
+        } else if (code == MOJOLEARN_VALUE_FLOAT) {
+            v->numbers[j] = cr_number(r, value);
+        } else if (code == MOJOLEARN_VALUE_TEXT) {
+            v->texts[j] = mc_text(c, cr_str(r, value));
+        } else if (code == MOJOLEARN_VALUE_NUMBERS || code == MOJOLEARN_VALUE_ARRAY) {
+            /* (cr_construct_values' form: an array's rows of `cols`, or a flat vector with cols 0) */
+            int64_t cols = code == MOJOLEARN_VALUE_ARRAY ? cr_integer(r, cr_get(r, e, "cols")) : 0, count = 0, at = 0;
+            for (int64_t item = cr_first(r, value); item >= 0; item = cr_after(r, value, item))
+                count += cols ? cr_len(r, item) : 1;
+            double *flat = (double *)mc_kept(&c->keep, cr_alloc((size_t)(count > 0 ? count : 1), sizeof(double)));
+            for (int64_t item = cr_first(r, value); item >= 0; item = cr_after(r, value, item)) {
+                if (cols)
+                    for (int64_t x = cr_first(r, item); x >= 0; x = cr_after(r, item, x)) flat[at++] = cr_number(r, x);
+                else
+                    flat[at++] = cr_number(r, item);
+            }
+            v->tuples[j] = flat;
+            v->integers[j] = count;
+            if (code == MOJOLEARN_VALUE_ARRAY) v->numbers[j] = (double)cols;
+        } else if (code == MOJOLEARN_VALUE_DICT) {
+            mc_value_dict(c, e, v, j);
+        } else if (code == MOJOLEARN_VALUE_ESTIMATOR) {
+            const char *ref = cr_str(r, cr_get(r, e, "ref"));
+            const mc_slot *s = mc_slot_named(c, ref);
+            if (s == NULL || s->kind != MC_STATE) {
+                mc_fail(c, "construct %s: %s is no state of this case", v->keys[j], ref ? ref : "?");
+                return -1;
+            }
+            v->integers[j] = s->state;
+        } else if (code == MOJOLEARN_VALUE_ESTIMATOR_LIST) {
+            const int64_t *list_h = mc_ref_handles(c, cr_get(r, e, "refs"));
+            if (list_h == NULL) return -1;
+            h[j] = list_h;
+            *handles = h;
+            v->integers[j] = cr_len(r, cr_get(r, e, "refs"));
+            v->texts[j] = mc_joined(c, cr_get(r, e, "names"), '\x1f');
+        } else if (code == MOJOLEARN_VALUE_INTEGERS) {
+            int64_t count = cr_len(r, value), i = 0;
+            int64_t *d = (int64_t *)mc_kept(&c->keep, cr_alloc((size_t)(count > 0 ? count : 1), sizeof(int64_t)));
+            for (int64_t x = cr_first(r, value); x >= 0; x = cr_after(r, value, x)) d[i++] = cr_integer(r, x);
+            v->tuples[j] = (const double *)(const void *)d;
+            v->integers[j] = count;
+        } else if (code == MOJOLEARN_VALUE_TEXTS) {
+            int64_t bytes = 0, i = 0;
+            for (int64_t x = cr_first(r, value); x >= 0; x = cr_after(r, value, x))
+                bytes += (int64_t)strlen(mc_text(c, cr_str(r, x))) + 1;
+            char *joined = (char *)mc_kept(&c->keep, cr_alloc((size_t)(bytes > 0 ? bytes : 1), 1)), *w = joined;
+            for (int64_t x = cr_first(r, value); x >= 0; x = cr_after(r, value, x), i++) {
+                const char *s = mc_text(c, cr_str(r, x));
+                memcpy(w, s, strlen(s));
+                w += strlen(s) + 1; /* the NUL is the zeroed byte after it */
+            }
+            v->texts[j] = joined;
+            v->integers[j] = i;
+        }
+    }
+    return 0;
+}
+
+/* whether any construct value is a state (estimator / estimators: the make goes through _new_with_handles) */
+static int mc_construct_has_states(const cr_values *v) {
+    for (int64_t j = 0; j < v->n; j++)
+        if (v->kinds[j] == MOJOLEARN_VALUE_ESTIMATOR || v->kinds[j] == MOJOLEARN_VALUE_ESTIMATOR_LIST) return 1;
+    return 0;
+}
+
+/* make `cls` from construct values (the E records' form; version 2: states as values, dicts, lists); the state into
+   slot `as` (when given). A named constructor ("SCVI.load": a name with a dot) or a framework make (`framework`, the
+   record's {framework, model, mode}; cls NULL) takes the class the core answers (version 2 `ctor` / `framework`). */
+static int64_t mc_make(mc_case *c, const char *cls, int64_t construct, int64_t framework, const char *as,
+                       mc_slot **made) {
     cr_values v;
+    const int64_t *const *handles = NULL;
     memset(&v, 0, sizeof v);
     *made = NULL;
-    if (cr_construct_values(c->r, construct, &v) != 0) {
-        mc_fail(c, "a construct value of a kind this runner does not know");
-        for (int64_t j = 0; j < v.n; j++) free((void *)v.tuples[j]);
-        cr_values_free_empty(&v);
-        return MC_BROKEN;
+    if (mc_construct(c, construct, &v, &handles) != 0) return MC_BROKEN;
+    int64_t family = -1, state = 0, rc;
+    const cr_record *r = c->r;
+    if (framework >= 0) {
+        rc = mojolearn_estimator_new_framework(cr_str(r, cr_get(r, framework, "framework")),
+                                               cr_str(r, cr_get(r, framework, "model")),
+                                               cr_str(r, cr_get(r, framework, "mode")), v.n, v.keys, v.kinds,
+                                               v.numbers, v.integers, v.texts, v.tuples, handles, &family, &state);
+    } else if (handles != NULL || mc_construct_has_states(&v)) {
+        rc = mojolearn_estimator_new_with_handles(cls, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
+                                                  handles, &family, &state);
+    } else {
+        rc = mojolearn_estimator_new_named(cls, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
+                                           &family, &state);
     }
-    for (int64_t j = 0; j < v.n; j++) {
-        if (v.tuples[j]) mc_kept(&c->keep, (void *)v.tuples[j]);
-        if (v.kinds[j] == MOJOLEARN_VALUE_TEXT) v.texts[j] = mc_text(c, v.texts[j]);
-    }
-    int64_t family = -1, state = 0;
-    int64_t rc = mojolearn_estimator_new_named(cls, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
-                                               &family, &state);
-    cr_values_free_empty(&v); /* the six arrays (the tuples are kept by the case) */
     if (rc == 0 && state != 0) {
         mc_slot *s = mc_slot_new(c, as, MC_STATE);
         if (s == NULL) {
@@ -602,7 +1010,8 @@ static int64_t mc_make(mc_case *c, const char *cls, int64_t construct, const cha
         }
         s->family = family;
         s->state = state;
-        s->cls = cls;
+        s->cls = (framework >= 0 || cls == NULL || strchr(cls, '.') != NULL) ? mc_class(c, state, cls ? cls : "")
+                                                                              : cls;
         *made = s;
     }
     return rc;
@@ -614,9 +1023,11 @@ static int64_t mc_make(mc_case *c, const char *cls, int64_t construct, const cha
 static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int64_t call, mc_slot *out) {
     const cr_record *r = c->r;
     cr_values v;
+    const int64_t *const *handles = NULL;
     mc_array arrays[MC_ARRAYS];
     int64_t n_arrays = 0;
-    if (mc_values(c, cr_get(r, call, "values"), &v) != 0 || mc_arrays(c, cr_get(r, call, "arrays"), arrays, &n_arrays) != 0)
+    if (mc_values_h(c, cr_get(r, call, "values"), &v, &handles) != 0 ||
+        mc_arrays(c, cr_get(r, call, "arrays"), arrays, &n_arrays) != 0)
         return MC_BROKEN;
     int64_t op = -1, fit_output = 0, query = -1;
     int64_t rc = mojolearn_estimator_method(on->cls ? on->cls : "", method, 0, NULL, 0, NULL, &op, &fit_output, NULL, NULL, NULL, NULL,
@@ -662,15 +1073,103 @@ static int64_t mc_method(mc_case *c, const mc_slot *on, const char *method, int6
     }
     int64_t classes = cr_integer(r, cr_get(r, call, "classes"));
     out->kind = MC_RESULT;
-    if ((op == MOJOLEARN_OP_FIT && fit_output == 0 && nb == 0) || op == MOJOLEARN_OP_PARTIAL_FIT)
+    /* (version 2: a keyword that needs handles, an estimator list or tensor ids, goes through member_call_named, which
+       takes them; member_fit has no handles column) */
+    if (((op == MOJOLEARN_OP_FIT && fit_output == 0 && nb == 0) || op == MOJOLEARN_OP_PARTIAL_FIT) && handles == NULL)
         return mojolearn_member_fit(on->family, on->state, x, xr, xc, xt, y, yr, yc, yt, w, wl, wt, classes,
                                     (op == MOJOLEARN_OP_PARTIAL_FIT ? MOJOLEARN_OP_PARTIAL_FIT : 0) | steps, 0, NULL, 0,
                                     0, 0, v.n, v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts, v.tuples);
     int64_t flags = (op == MOJOLEARN_OP_FIT ? fit_output : (query >= 0 ? query + 1 : 0)) | steps;
     return mojolearn_member_call_named(on->family, on->state, op, x, xr, xc, xt, y, yr, yc, yt, w, wl, wt, v.n,
-                                       v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts, v.tuples, NULL,
+                                       v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts, v.tuples, handles,
                                        nb, nb ? bkeys : NULL, nb ? bdata : NULL, branks, bshapes, bdtypes, 0, NULL,
                                        NULL, NULL, NULL, flags, &out->value, &out->result);
+}
+
+/* version 2 `function`: a public function by path (mojolearn_function_find, then mojolearn_function_call with every
+   array in the block as ranked, no dst, a RESULT asked). Answers each visible SCALAR output as a field of its name (from
+   the values buffer, in the order of the scalar outputs) beside the RESULT's fields. */
+static int64_t mc_function(mc_case *c, const char *path, int64_t call, mc_slot *out) {
+    const cr_record *r = c->r;
+    cr_values v;
+    const int64_t *const *handles = NULL;
+    mc_array arrays[MC_ARRAYS];
+    int64_t n_arrays = 0, function = -1;
+    out->kind = MC_RESULT;
+    if (mc_values_h(c, cr_get(r, call, "values"), &v, &handles) != 0 ||
+        mc_arrays(c, cr_get(r, call, "arrays"), arrays, &n_arrays) != 0)
+        return MC_BROKEN;
+    int64_t rc = mojolearn_function_find(path ? path : "", &function);
+    if (rc != 0) return rc; /* an unknown function: the call's refusal */
+    const char *keys[MC_ARRAYS];
+    const void *data[MC_ARRAYS];
+    int64_t ranks[MC_ARRAYS], dtypes[MC_ARRAYS];
+    const int64_t *shapes[MC_ARRAYS];
+    for (int64_t k = 0; k < n_arrays; k++) {
+        keys[k] = arrays[k].key;
+        data[k] = arrays[k].data;
+        ranks[k] = arrays[k].rank;
+        shapes[k] = arrays[k].shape;
+        dtypes[k] = arrays[k].dtype;
+    }
+    double values[64] = {0};
+    rc = mojolearn_function_call(function, v.n, v.n ? v.keys : NULL, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
+                                 handles, n_arrays, n_arrays ? keys : NULL, n_arrays ? data : NULL, ranks, shapes, dtypes,
+                                 0, NULL, NULL, NULL, NULL, values, 64, &out->result);
+    if (rc != 0) return rc;
+    int64_t n_outputs = 0, scalars = 0;
+    if (mojolearn_function_describe(function, NULL, NULL, &n_outputs, NULL, NULL, NULL) != 0) return 0;
+    for (int64_t i = 0; i < n_outputs && out->n_fields < MC_FIELDS_MAX; i++) {
+        char name[256];
+        int64_t length = 0, kind = -1, dtype = -1, rank = -1;
+        if (mojolearn_function_output(function, i, name, (int64_t)sizeof name, &length, &kind, &dtype, &rank) != 0)
+            continue;
+        if (kind != MOJOLEARN_OUTPUT_KIND_SCALAR || scalars >= 64) continue;
+        char *kept = (char *)mc_kept(&c->keep, cr_alloc(strlen(name) + 1, 1));
+        strcpy(kept, name);
+        out->field_names[out->n_fields] = kept;
+        mc_scalar_field(values[scalars++], &out->fields[out->n_fields++]);
+    }
+    return 0;
+}
+
+/* version 2 `states`: each {of, at, as} of the call's answer taken as a state of the case. A RESULT with a "family"
+   field (mojolearn_estimator_result's form): handle = of[at], family = family[at]; else of's int64 pairs: family =
+   of[2 at], handle = of[2 at + 1]. The class by mojolearn_estimator_class; freed at the case's end. */
+static void mc_take_states(mc_case *c, const mc_slot *answer, int64_t list) {
+    const cr_record *r = c->r;
+    for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e)) {
+        const char *of = cr_str(r, cr_get(r, e, "of")), *as = cr_str(r, cr_get(r, e, "as"));
+        int64_t at = cr_integer(r, cr_get(r, e, "at"));
+        mc_field f, fam;
+        memset(&fam, 0, sizeof fam);
+        if (mc_read(c, answer, of, &f) != 0) continue;
+        int has_family = mc_read_quiet(c, answer, "family", &fam, 1) == 0;
+        int64_t family = -1, state = 0;
+        if (has_family && at < f.count && at < fam.count) {
+            state = mc_word(&f, at);
+            family = mc_word(&fam, at);
+        } else if (!has_family && f.dtype == MOJOLEARN_DTYPE_ESTIMATOR && at < f.count) {
+            state = mc_word(&f, at); /* a function's ESTIMATOR output: the handle alone (its family is not answered) */
+        } else if (!has_family && 2 * at + 1 < f.count) {
+            family = mc_word(&f, 2 * at);
+            state = mc_word(&f, 2 * at + 1);
+        }
+        mc_field_free(&fam);
+        mc_field_free(&f);
+        if (state == 0) {
+            mc_fail(c, "states: %s holds no state at %lld", of ? of : "?", (long long)at);
+            continue;
+        }
+        mc_slot *s = mc_slot_new(c, as, MC_STATE);
+        if (s == NULL) {
+            mojolearn_member_free(family, state);
+            continue;
+        }
+        s->family = family;
+        s->state = state;
+        s->cls = mc_class(c, state, "");
+    }
 }
 
 /* the refusal of this call that applies on this library's column (-1 none), from the record's list */
@@ -694,8 +1193,15 @@ static void mc_check_refusal(mc_case *c, int64_t rc, int64_t e) {
     else if (match && !strcmp(match, "contains")) good = want && strstr(got, want) != NULL;
     else if (match && !strcmp(match, "not_contains")) good = got[0] != 0 && want && strstr(got, want) == NULL;
     else if (match && !strcmp(match, "any")) good = got[0] != 0;
+    /* version 2 `contains_all`: the list's other phrases ("also") are in the words too */
+    int64_t also = cr_get(c->r, e, "also");
+    for (int64_t p = cr_first(c->r, also); good && p >= 0; p = cr_after(c->r, also, p))
+        good = strstr(got, cr_str(c->r, p) ? cr_str(c->r, p) : "") != NULL;
     if (!good) mc_fail(c, "refused with\n  got:  %s\n  want (%s): %s", got, match ? match : "?", want ? want : "");
 }
+
+/* version 2 `or_served`: the refusal lets the call be served (then its expectations are checked) */
+static int mc_or_served(mc_case *c, int64_t e) { return e >= 0 && cr_kind(c->r, cr_get(c->r, e, "or_served")) == 't'; }
 
 /* ---- the expectations */
 
@@ -717,6 +1223,176 @@ static char *mc_joined_text(const mc_field *f) {
     return t;
 }
 
+/* ---- version 2: a side of an expectation as a view (selection, then apply; docs/plans/CONFORMANCE_MEMBER_CASES.md
+   8.4). rows x cols: a rank-2 output's extents, else rows = the first axis and cols the rest (rank 0 / 1: cols 1). */
+typedef struct {
+    double *v;
+    int64_t n, rows, cols;
+    int64_t *idx; /* each selected element's flat index in the stored output (bits read its stored bytes) */
+} mc_view;
+
+static void mc_view_free(mc_view *w) {
+    free(w->v);
+    free(w->idx);
+    memset(w, 0, sizeof *w);
+}
+
+static int mc_cmp_double(const void *a, const void *b) {
+    double x = *(const double *)a, y = *(const double *)b;
+    return x < y ? -1 : (x > y ? 1 : 0);
+}
+
+/* the view of field f under the expectation's `<prefix>at / row / col / apply` (prefix "" or "ref_"); 0, or -1
+   (printed) when an index is outside the output */
+static int mc_view_of(mc_case *c, const mc_field *f, int64_t x, const char *prefix, const char *what, mc_view *w) {
+    const cr_record *r = c->r;
+    char key[16];
+    memset(w, 0, sizeof *w);
+    w->n = f->count;
+    w->rows = f->rank >= 1 && f->shape[0] > 0 ? f->shape[0] : f->count;
+    w->cols = w->rows > 0 ? f->count / w->rows : 1;
+    if (w->cols < 1) w->cols = 1;
+    w->v = (double *)cr_alloc((size_t)(w->n > 0 ? w->n : 1), sizeof(double));
+    w->idx = (int64_t *)cr_alloc((size_t)(w->n > 0 ? w->n : 1), sizeof(int64_t));
+    for (int64_t i = 0; i < w->n; i++) {
+        w->v[i] = f->values ? f->values[i] : NAN;
+        w->idx[i] = i;
+    }
+    int64_t at, row, col;
+    snprintf(key, sizeof key, "%sat", prefix);
+    at = cr_get(r, x, key);
+    snprintf(key, sizeof key, "%srow", prefix);
+    row = cr_get(r, x, key);
+    snprintf(key, sizeof key, "%scol", prefix);
+    col = cr_get(r, x, key);
+    if (at >= 0 || row >= 0 || col >= 0) {
+        int64_t k = 0, m = at >= 0 ? cr_len(r, at) : (row >= 0 && col >= 0 ? 1 : (row >= 0 ? w->cols : w->rows));
+        int64_t rr = row >= 0 ? cr_integer(r, row) : 0, cc = col >= 0 ? cr_integer(r, col) : 0;
+        if (rr < 0) rr += w->rows;
+        if (cc < 0) cc += w->cols;
+        if ((row >= 0 && (rr < 0 || rr >= w->rows)) || (col >= 0 && (cc < 0 || cc >= w->cols))) {
+            mc_fail(c, "%s: %srow / %scol outside its %lld x %lld", what, prefix, prefix, (long long)w->rows,
+                    (long long)w->cols);
+            return -1;
+        }
+        double *v = (double *)cr_alloc((size_t)(m > 0 ? m : 1), sizeof(double));
+        int64_t *idx = (int64_t *)cr_alloc((size_t)(m > 0 ? m : 1), sizeof(int64_t));
+        for (int64_t i = 0; i < m; i++) {
+            int64_t flat;
+            if (at >= 0) {
+                flat = cr_integer(r, cr_at(r, at, i));
+                if (flat < 0) flat += w->n;
+            } else if (row >= 0 && col >= 0) {
+                flat = rr * w->cols + cc;
+            } else if (row >= 0) {
+                flat = rr * w->cols + i;
+            } else {
+                flat = i * w->cols + cc;
+            }
+            if (flat < 0 || flat >= w->n) {
+                mc_fail(c, "%s: element %lld is outside its %lld", what, (long long)flat, (long long)w->n);
+                free(v);
+                free(idx);
+                return -1;
+            }
+            v[k] = w->v[flat];
+            idx[k++] = flat;
+        }
+        free(w->v);
+        free(w->idx);
+        w->v = v;
+        w->idx = idx;
+        w->n = m;
+        w->rows = m;
+        w->cols = 1;
+    }
+    snprintf(key, sizeof key, "%sapply", prefix);
+    const char *apply = cr_str(r, cr_get(r, x, key));
+    if (apply == NULL || !*apply) return 0;
+    if (!strcmp(apply, "exp") || !strcmp(apply, "log") || !strcmp(apply, "sqrt") || !strcmp(apply, "neg") ||
+        !strcmp(apply, "abs")) {
+        for (int64_t i = 0; i < w->n; i++)
+            w->v[i] = apply[0] == 'e' ? exp(w->v[i]) : apply[0] == 'l' ? log(w->v[i]) : apply[0] == 's' ? sqrt(w->v[i])
+                    : apply[0] == 'n' ? -w->v[i] : fabs(w->v[i]);
+        return 0;
+    }
+    if (!strcmp(apply, "sort_rows")) {
+        for (int64_t i = 0; i < w->rows; i++) qsort(w->v + i * w->cols, (size_t)w->cols, sizeof(double), mc_cmp_double);
+        return 0;
+    }
+    if (!strcmp(apply, "transpose")) {
+        double *t = (double *)cr_alloc((size_t)(w->n > 0 ? w->n : 1), sizeof(double));
+        for (int64_t i = 0; i < w->rows; i++)
+            for (int64_t j = 0; j < w->cols; j++) t[j * w->rows + i] = w->v[i * w->cols + j];
+        free(w->v);
+        w->v = t;
+        int64_t rows = w->rows;
+        w->rows = w->cols;
+        w->cols = rows;
+        return 0;
+    }
+    /* the reductions: one element (sum, mean, count, count_nonzero) or one a row (sum_rows, argmax_rows) */
+    int per_row = !strcmp(apply, "sum_rows") || !strcmp(apply, "argmax_rows");
+    int64_t m = per_row ? w->rows : 1, span = per_row ? w->cols : w->n;
+    double *v = (double *)cr_alloc((size_t)(m > 0 ? m : 1), sizeof(double));
+    for (int64_t i = 0; i < m; i++) {
+        const double *p = w->v + i * span;
+        double acc = 0.0;
+        int64_t best = 0;
+        for (int64_t j = 0; j < span; j++) {
+            if (!strcmp(apply, "argmax_rows")) {
+                if (p[j] > p[best]) best = j;
+            } else if (!strcmp(apply, "count_nonzero")) {
+                acc += p[j] != 0.0 ? 1.0 : 0.0;
+            } else {
+                acc += p[j];
+            }
+        }
+        v[i] = !strcmp(apply, "argmax_rows") ? (double)best : !strcmp(apply, "count") ? (double)span
+             : !strcmp(apply, "mean") ? (span > 0 ? acc / (double)span : NAN) : acc;
+    }
+    free(w->v);
+    w->v = v;
+    w->n = m;
+    w->rows = m;
+    w->cols = 1;
+    return 0;
+}
+
+/* the other side of a relation: the reference read, its ref_* view, then ref_scale / ref_shift and ref_plus /
+   ref_minus element by element (a one-element side broadcast); 0 or -1 (printed) */
+static int mc_other_side(mc_case *c, int64_t x, const char *ref, const char *what, mc_view *w) {
+    const cr_record *r = c->r;
+    mc_field g;
+    memset(w, 0, sizeof *w);
+    if (mc_read_ref(c, ref, &g) != 0) return -1;
+    int rc = mc_view_of(c, &g, x, "ref_", what, w);
+    mc_field_free(&g);
+    if (rc != 0) return -1;
+    int64_t e;
+    if ((e = cr_get(r, x, "ref_scale")) >= 0)
+        for (int64_t i = 0; i < w->n; i++) w->v[i] = cr_number(r, e) * w->v[i];
+    if ((e = cr_get(r, x, "ref_shift")) >= 0)
+        for (int64_t i = 0; i < w->n; i++) w->v[i] = w->v[i] + cr_number(r, e);
+    for (int minus = 0; minus < 2; minus++) {
+        if ((e = cr_get(r, x, minus ? "ref_minus" : "ref_plus")) < 0) continue;
+        mc_field h;
+        if (mc_read_ref(c, cr_str(r, e), &h) != 0) return -1;
+        if (h.count != w->n && h.count != 1) {
+            mc_fail(c, "%s: %s holds %lld elements, the other side %lld", what, cr_str(r, e), (long long)h.count,
+                    (long long)w->n);
+            mc_field_free(&h);
+            return -1;
+        }
+        for (int64_t i = 0; i < w->n; i++) {
+            double d = h.values[h.count == 1 ? 0 : i];
+            w->v[i] = minus ? w->v[i] - d : w->v[i] + d;
+        }
+        mc_field_free(&h);
+    }
+    return 0;
+}
+
 /* one expectation `x` of the call's output (slot s) */
 static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     const cr_record *r = c->r;
@@ -726,68 +1402,179 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     int absolute = cr_kind(r, cr_get(r, x, "abs")) == 't';
     const char *what = of && *of ? of : "its output";
     mc_field f;
+    if (cr_get(r, x, "absent") >= 0) {
+        /* version 2 `absent`: the call answers no output of that name */
+        if (mc_read_quiet(c, s, of, &f, 1) == 0) mc_fail(c, "%s: answered, expected absent", what);
+        mc_field_free(&f);
+        return;
+    }
     if (mc_read(c, s, of, &f) != 0) return;
     int64_t e;
     if ((e = cr_get(r, x, "dtype")) >= 0 && f.dtype != mc_dtype_code(cr_str(r, e)))
         mc_fail(c, "%s: dtype %lld, expected %s", what, (long long)f.dtype, cr_str(r, e));
     if ((e = cr_get(r, x, "shape")) >= 0) {
         int same = f.rank == cr_len(r, e);
-        for (int64_t k = 0; same && k < f.rank && k < 8; k++) same = f.shape[k] == cr_integer(r, cr_at(r, e, k));
+        for (int64_t k = 0; same && k < f.rank && k < 8; k++) {
+            int64_t want = cr_integer(r, cr_at(r, e, k));
+            same = want < 0 || f.shape[k] == want; /* (version 2 `shape_any`: -1 any extent) */
+        }
         if (!same) mc_fail(c, "%s: rank %lld shape [%lld, %lld, ...] differs from the expected shape", what,
                            (long long)f.rank, (long long)f.shape[0], (long long)f.shape[1]);
     }
-    if ((e = cr_get(r, x, "text")) >= 0 && (f.text == NULL || strcmp(f.text, cr_str(r, e)) != 0))
-        mc_fail(c, "%s: text\n  got:  %s\n  want: %s", what, f.text ? f.text : "(no text)", cr_str(r, e));
+    if ((e = cr_get(r, x, "text")) >= 0 && (f.text == NULL || strcmp(f.text, mc_text(c, cr_str(r, e))) != 0))
+        mc_fail(c, "%s: text\n  got:  %s\n  want: %s", what, f.text ? f.text : "(no text)", mc_text(c, cr_str(r, e)));
     for (int neg = 0; neg < 2; neg++) {
         if ((e = cr_get(r, x, neg ? "not_contains" : "contains")) < 0) continue;
         char *t = f.text ? mc_joined_text(&f) : NULL;
         for (int64_t p = cr_first(r, e); p >= 0; p = cr_after(r, e, p)) {
-            int has = t != NULL && strstr(t, cr_str(r, p)) != NULL;
-            if (has == neg) mc_fail(c, "%s: the text %s \"%s\": %.600s", what, neg ? "holds" : "lacks", cr_str(r, p),
+            const char *phrase = mc_text(c, cr_str(r, p)); /* (version 2: {case_dir} replaced) */
+            int has = t != NULL && strstr(t, phrase) != NULL;
+            if (has == neg) mc_fail(c, "%s: the text %s \"%s\": %.600s", what, neg ? "holds" : "lacks", phrase,
                                     t ? t : "(no text)");
         }
         free(t);
     }
+    mc_view w;
+    if (mc_view_of(c, &f, x, "", what, &w) != 0) {
+        mc_field_free(&f);
+        return;
+    }
+    const double *v = w.v;
+    int64_t n = w.n;
     if ((e = cr_get(r, x, "values")) >= 0) {
-        if (f.count != cr_len(r, e)) mc_fail(c, "%s: %lld elements, expected %lld", what, (long long)f.count,
-                                            (long long)cr_len(r, e));
+        if (n != cr_len(r, e)) mc_fail(c, "%s: %lld elements, expected %lld", what, (long long)n,
+                                      (long long)cr_len(r, e));
         int64_t i = 0;
-        for (int64_t p = cr_first(r, e); p >= 0 && i < f.count; p = cr_after(r, e, p), i++)
-            if (!mc_close(f.values[i], cr_number(r, p), tol, rtol, absolute))
-                mc_fail(c, "%s[%lld] = %.17g, expected %.17g (tolerance %g, rtol %g%s)", what, (long long)i,
-                        f.values[i], cr_number(r, p), tol, rtol, absolute ? ", sign-free" : "");
+        for (int64_t p = cr_first(r, e); p >= 0 && i < n; p = cr_after(r, e, p), i++)
+            if (!mc_close(v[i], cr_number(r, p), tol, rtol, absolute))
+                mc_fail(c, "%s[%lld] = %.17g, expected %.17g (tolerance %g, rtol %g%s)", what, (long long)i, v[i],
+                        cr_number(r, p), tol, rtol, absolute ? ", sign-free" : "");
+    }
+    if ((e = cr_get(r, x, "bits")) >= 0) {
+        /* version 2 `bits`: the selected elements' stored bytes (a complex output: its parts) */
+        int64_t size = mc_element_bytes(f.dtype);
+        if (f.dtype == MOJOLEARN_DTYPE_C64 || f.dtype == MOJOLEARN_DTYPE_C128) size /= 2;
+        int64_t i = 0;
+        if (n != cr_len(r, e)) mc_fail(c, "%s: %lld elements, expected %lld words", what, (long long)n,
+                                      (long long)cr_len(r, e));
+        for (int64_t p = cr_first(r, e); p >= 0 && i < n; p = cr_after(r, e, p), i++) {
+            unsigned char want[8] = {0};
+            const char *word = cr_str(r, p);
+            uint64_t u = 0;
+            int ok = word != NULL && (int64_t)strlen(word) == 2 * size && size >= 1 && size <= 8;
+            for (int64_t k = 0; ok && k < 2 * size; k++) {
+                int d = mc_hex_digit(word[k]);
+                ok = d >= 0;
+                u = (u << 4) | (uint64_t)(d < 0 ? 0 : d);
+            }
+            if (size == 8) memcpy(want, &u, 8);
+            else if (size == 4) { uint32_t q = (uint32_t)u; memcpy(want, &q, 4); }
+            else if (size == 2) { uint16_t q = (uint16_t)u; memcpy(want, &q, 2); }
+            else want[0] = (unsigned char)u;
+            if (!ok || f.raw == NULL || (w.idx[i] + 1) * size > f.raw_bytes ||
+                memcmp((const unsigned char *)f.raw + w.idx[i] * size, want, (size_t)size) != 0)
+                mc_fail(c, "%s[%lld]: stored word differs from %s", what, (long long)i, word ? word : "?");
+        }
     }
     for (int differ = 0; differ < 2; differ++) {
         if ((e = cr_get(r, x, differ ? "differs_from" : "same_as")) < 0) continue;
+        const char *ref = cr_str(r, e);
         mc_field g;
-        if (mc_read_ref(c, cr_str(r, e), &g) != 0) continue;
-        int same = g.count == f.count && (f.text == NULL) == (g.text == NULL);
-        if (same && f.text) same = f.text_bytes == g.text_bytes && !memcmp(f.text, g.text, (size_t)f.text_bytes);
-        for (int64_t i = 0; same && !f.text && i < f.count; i++)
-            same = mc_close(f.values[i], g.values[i], differ ? 0.0 : tol, differ ? 0.0 : rtol, absolute);
-        if (same == differ) mc_fail(c, "%s %s %s", what, differ ? "is the same as" : "differs from", cr_str(r, e));
-        mc_field_free(&g);
+        if (f.text != NULL && cr_get(r, x, "ref_apply") < 0 && cr_get(r, x, "at") < 0) {
+            /* a TEXT output against another: byte for byte */
+            if (mc_read_ref(c, ref, &g) != 0) continue;
+            int same = g.text != NULL && f.text_bytes == g.text_bytes && !memcmp(f.text, g.text, (size_t)f.text_bytes);
+            if (same == differ) mc_fail(c, "%s %s %s", what, differ ? "is the same as" : "differs from", ref);
+            mc_field_free(&g);
+            continue;
+        }
+        mc_view o;
+        if (mc_other_side(c, x, ref, what, &o) != 0) continue;
+        int same = o.n == n || o.n == 1 || n == 1;
+        int64_t m = n > o.n ? n : o.n;
+        for (int64_t i = 0; same && i < m; i++)
+            same = mc_close(v[n == 1 ? 0 : i], o.v[o.n == 1 ? 0 : i], differ ? 0.0 : tol, differ ? 0.0 : rtol, absolute);
+        if (same == differ) mc_fail(c, "%s %s %s", what, differ ? "is the same as" : "differs from", ref);
+        mc_view_free(&o);
+    }
+    for (int which = 0; which < 3; which++) {
+        /* version 2 relations: less_than (<), at_most (<= + tolerance), ratio_to (got / other = ratio) */
+        static const char *const names[] = {"less_than", "at_most", "ratio_to"};
+        if ((e = cr_get(r, x, names[which])) < 0) continue;
+        const char *ref = cr_str(r, e);
+        mc_view o;
+        if (mc_other_side(c, x, ref, what, &o) != 0) continue;
+        if (o.n != n && o.n != 1 && n != 1) {
+            mc_fail(c, "%s: %lld elements against %s's %lld", what, (long long)n, ref, (long long)o.n);
+        } else {
+            int64_t m = n > o.n ? n : o.n;
+            double ratio = cr_number(r, cr_get(r, x, "ratio"));
+            for (int64_t i = 0; i < m; i++) {
+                double a = v[n == 1 ? 0 : i], b = o.v[o.n == 1 ? 0 : i];
+                int good = which == 0 ? a < b : which == 1 ? a <= b + tol : fabs(a / b - ratio) <= tol + rtol * fabs(ratio);
+                if (!good) {
+                    mc_fail(c, "%s[%lld] = %.17g is not %s %s (%.17g%s)", what, (long long)i, a, names[which], ref, b,
+                            which == 2 ? ", ratio" : "");
+                    break;
+                }
+            }
+        }
+        mc_view_free(&o);
     }
     if (cr_get(r, x, "finite") >= 0)
-        for (int64_t i = 0; i < f.count; i++)
-            if (!isfinite(f.values[i])) {
-                mc_fail(c, "%s[%lld] = %g is not finite", what, (long long)i, f.values[i]);
+        for (int64_t i = 0; i < n; i++)
+            if (!isfinite(v[i])) {
+                mc_fail(c, "%s[%lld] = %g is not finite", what, (long long)i, v[i]);
                 break;
             }
+    if (cr_get(r, x, "nan") >= 0)
+        for (int64_t i = 0; i < n; i++)
+            if (!isnan(v[i])) {
+                mc_fail(c, "%s[%lld] = %.17g is not NaN", what, (long long)i, v[i]);
+                break;
+            }
+    if ((e = cr_get(r, x, "count")) >= 0 && n != cr_integer(r, e))
+        mc_fail(c, "%s: %lld elements, expected %lld", what, (long long)n, (long long)cr_integer(r, e));
+    if (cr_get(r, x, "distinct") >= 0)
+        for (int64_t i = 0; i < n; i++)
+            for (int64_t j = i + 1; j < n; j++)
+                if (v[i] == v[j]) {
+                    mc_fail(c, "%s[%lld] = %s[%lld] = %.17g: not distinct", what, (long long)i, what, (long long)j, v[i]);
+                    i = j = n;
+                }
+    if ((e = cr_get(r, x, "partition")) >= 0) {
+        /* the same grouping as the labels: equal here iff equal there (labels up to renaming) */
+        if (n != cr_len(r, e)) {
+            mc_fail(c, "%s: %lld elements, the partition %lld", what, (long long)n, (long long)cr_len(r, e));
+        } else {
+            double *labels = (double *)cr_alloc((size_t)(n > 0 ? n : 1), sizeof(double));
+            int64_t i = 0;
+            for (int64_t p = cr_first(r, e); p >= 0; p = cr_after(r, e, p)) labels[i++] = cr_number(r, p);
+            for (int64_t a = 0; a < n; a++)
+                for (int64_t b = a + 1; b < n; b++)
+                    if ((v[a] == v[b]) != (labels[a] == labels[b])) {
+                        mc_fail(c, "%s: elements %lld and %lld are %s, the partition has them %s", what, (long long)a,
+                                (long long)b, v[a] == v[b] ? "together" : "apart",
+                                labels[a] == labels[b] ? "together" : "apart");
+                        a = b = n;
+                    }
+            free(labels);
+        }
+    }
     if ((e = cr_get(r, x, "range")) >= 0) {
         double lo = cr_number(r, cr_at(r, e, 0)), hi = cr_number(r, cr_at(r, e, 1));
-        for (int64_t i = 0; i < f.count; i++)
-            if (!(f.values[i] >= lo && f.values[i] <= hi)) {
-                mc_fail(c, "%s[%lld] = %.17g is outside [%g, %g]", what, (long long)i, f.values[i], lo, hi);
+        for (int64_t i = 0; i < n; i++)
+            if (!(v[i] >= lo && v[i] <= hi)) {
+                mc_fail(c, "%s[%lld] = %.17g is outside [%g, %g]", what, (long long)i, v[i], lo, hi);
                 break;
             }
     }
     if ((e = cr_get(r, x, "rows_sum")) >= 0) {
         double want = cr_number(r, e);
-        int64_t rows = f.rank == 2 ? f.shape[0] : 1, cols = rows > 0 && f.count ? f.count / rows : 0;
+        int64_t rows = (f.rank == 2 && n == f.count) ? f.shape[0] : 1, cols = rows > 0 && n ? n / rows : 0;
         for (int64_t i = 0; i < rows; i++) {
             double sum = 0.0;
-            for (int64_t j = 0; j < cols; j++) sum += f.values[i * cols + j];
+            for (int64_t j = 0; j < cols; j++) sum += v[i * cols + j];
             if (!(fabs(sum - want) <= tol + rtol * fabs(want)))
                 mc_fail(c, "%s row %lld sums to %.17g, expected %g (tolerance %g, rtol %g)", what, (long long)i, sum,
                         want, tol, rtol);
@@ -795,22 +1582,27 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
     }
     if ((e = cr_get(r, x, "monotone")) >= 0) {
         int up = !strcmp(cr_str(r, e), "up");
-        for (int64_t i = 1; i < f.count; i++)
-            if (up ? f.values[i] < f.values[i - 1] : f.values[i] > f.values[i - 1]) {
+        for (int64_t i = 1; i < n; i++)
+            if (up ? v[i] < v[i - 1] : v[i] > v[i - 1]) {
                 mc_fail(c, "%s is not monotone %s at %lld", what, up ? "up" : "down", (long long)i);
                 break;
             }
     }
-    if ((e = cr_get(r, x, "in_set")) >= 0)
-        for (int64_t i = 0; i < f.count; i++) {
+    for (int negate = 0; negate < 2; negate++) {
+        /* in_set: every element is one of these; not_in (version 2): none is */
+        if ((e = cr_get(r, x, negate ? "not_in" : "in_set")) < 0) continue;
+        for (int64_t i = 0; i < n; i++) {
             int found = 0;
             for (int64_t p = cr_first(r, e); p >= 0 && !found; p = cr_after(r, e, p))
-                found = mc_close(f.values[i], cr_number(r, p), tol, rtol, absolute);
-            if (!found) {
-                mc_fail(c, "%s[%lld] = %.17g is in none of the expected values", what, (long long)i, f.values[i]);
+                found = mc_close(v[i], cr_number(r, p), tol, rtol, absolute);
+            if (found == negate) {
+                mc_fail(c, "%s[%lld] = %.17g is %s the expected values", what, (long long)i, v[i],
+                        negate ? "one of" : "in none of");
                 break;
             }
         }
+    }
+    mc_view_free(&w);
     mc_field_free(&f);
 }
 
@@ -823,7 +1615,7 @@ static void mc_call(mc_case *c, int64_t call) {
     if (as && !*as) as = NULL;
     c->op = op ? op : "?";
     mc_slot *on = NULL;
-    if (op && strcmp(op, "make") != 0 && strcmp(op, "load") != 0) {
+    if (op && strcmp(op, "make") != 0 && strcmp(op, "load") != 0 && strcmp(op, "function") != 0) {
         on = mc_slot_named(c, on_name);
         if (on == NULL || on->kind != MC_STATE) {
             mc_fail(c, "on %s: no such state (refused, or never made)", on_name ? on_name : "?");
@@ -888,7 +1680,42 @@ static void mc_call(mc_case *c, int64_t call) {
             made->cls = mc_class(c, state, "");
         }
     } else if (op && !strcmp(op, "make")) {
-        rc = mc_make(c, name, cr_get(r, call, "construct"), as, &made);
+        rc = mc_make(c, name && *name ? name : NULL, cr_get(r, call, "construct"), cr_get(r, call, "framework"), as,
+                     &made);
+    } else if (op && !strcmp(op, "function")) {
+        /* version 2: a public function */
+        rc = mc_function(c, name, call, &tmp);
+    } else if (op && !strcmp(op, "result")) {
+        /* version 2: the RESULT of a handle-valued attribute (mojolearn_estimator_result) */
+        tmp.kind = MC_RESULT;
+        rc = mojolearn_estimator_result(on->state, name, &tmp.result);
+    } else if (op && !strcmp(op, "training_digest")) {
+        char hex[256] = {0};
+        int64_t length = 0;
+        tmp.kind = MC_FIELDS;
+        tmp.field_names[0] = "digest";
+        tmp.n_fields = 1;
+        rc = mojolearn_member_training_digest(on->family, on->state, hex, (int64_t)sizeof hex, &length);
+        if (rc == 0) mc_text_field(hex, (int64_t)strlen(hex), &tmp.fields[0]);
+    } else if (op && !strcmp(op, "get_param")) {
+        /* version 2: get_params()[key]: kind, number, integer, handle (numbers) and text (the text buffer protocol) */
+        int64_t kind = -1, integer = 0, length = 0, handle = 0;
+        double number = 0.0;
+        tmp.kind = MC_FIELDS;
+        rc = mojolearn_estimator_get_param(on->state, name, &kind, &number, &integer, NULL, 0, &length, &handle);
+        char *text = (char *)cr_alloc((size_t)(length > 0 ? length + 1 : 1), 1);
+        if (rc == 0 && length > 0)
+            rc = mojolearn_estimator_get_param(on->state, name, &kind, &number, &integer, text, length + 1, &length,
+                                               &handle);
+        if (rc == 0) {
+            static const char *const names[] = {"kind", "number", "integer", "handle", "text"};
+            double numbers[4] = {(double)kind, number, (double)integer, (double)handle};
+            for (int k = 0; k < 5; k++) tmp.field_names[k] = names[k];
+            for (int k = 0; k < 4; k++) mc_scalar_field(numbers[k], &tmp.fields[k]);
+            mc_text_field(text, length > 0 ? length : 0, &tmp.fields[4]);
+            tmp.n_fields = 5;
+        }
+        free(text);
     } else if (op && !strcmp(op, "clone")) {
         int64_t family = -1, state = 0;
         rc = mojolearn_estimator_clone(on->state, &family, &state);
@@ -904,9 +1731,10 @@ static void mc_call(mc_case *c, int64_t call) {
         }
     } else if (op && !strcmp(op, "set_params")) {
         cr_values v;
-        if (mc_values(c, cr_get(r, call, "values"), &v) != 0) return;
+        const int64_t *const *handles = NULL;
+        if (mc_values_h(c, cr_get(r, call, "values"), &v, &handles) != 0) return;
         rc = mojolearn_estimator_set_params(on->state, v.n, v.keys, v.kinds, v.numbers, v.integers, v.texts, v.tuples,
-                                            NULL);
+                                            handles);
     } else {
         mc_fail(c, "an op this runner does not know");
         return;
@@ -919,6 +1747,7 @@ static void mc_call(mc_case *c, int64_t call) {
         return;
     }
     int64_t refusal = mc_refusal_here(c, cr_get(r, call, "refusal"));
+    if (refusal >= 0 && rc == 0 && mc_or_served(c, refusal)) refusal = -1; /* version 2: served, so checked */
     if (refusal >= 0) {
         mc_check_refusal(c, rc, refusal);
     } else if (rc != 0) {
@@ -926,6 +1755,7 @@ static void mc_call(mc_case *c, int64_t call) {
     } else {
         int64_t expect = cr_get(r, call, "expect");
         for (int64_t x = cr_first(r, expect); x >= 0; x = cr_after(r, expect, x)) mc_expect(c, &tmp, x);
+        if (cr_get(r, call, "states") >= 0) mc_take_states(c, &tmp, cr_get(r, call, "states")); /* version 2 */
     }
     /* a state made by this call is the case's already (made); any other answer is kept under `as`, else freed now */
     if (tmp.kind != 0 && as != NULL && rc == 0 && refusal < 0) {
@@ -952,6 +1782,16 @@ static int mc_files(mc_case *c, int64_t files) {
         snprintf(path, n, "%s/%s", mc_case_dir(), name ? name : "");
         FILE *fp = fopen(path, "wb");
         size_t length = text ? strlen(text) : 0;
+        const char *hex = cr_str(c->r, cr_get(c->r, e, "hex"));
+        if (hex != NULL) {
+            /* version 2 `hex`: the file's bytes */
+            size_t bytes = strlen(hex) / 2;
+            unsigned char *b = (unsigned char *)mc_kept(&c->keep, cr_alloc(bytes > 0 ? bytes : 1, 1));
+            for (size_t k = 0; k < bytes; k++)
+                b[k] = (unsigned char)(16 * mc_hex_digit(hex[2 * k]) + mc_hex_digit(hex[2 * k + 1]));
+            text = (const char *)b;
+            length = bytes;
+        }
         int ok = fp != NULL && fwrite(text ? text : "", 1, length, fp) == length;
         if (fp != NULL && fclose(fp) != 0) ok = 0;
         if (!ok) {
@@ -959,6 +1799,19 @@ static int mc_files(mc_case *c, int64_t files) {
             return -1;
         }
     }
+    return 0;
+}
+
+/* the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS: every one) */
+static int mc_word_known(const char *word) {
+    static const char *const known[] = {
+        "ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape",
+        "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
+        "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
+        "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus",
+        "ref_minus", "case_dir_expect", "or_served", "contains_all", "hex"};
+    for (size_t k = 0; word && k < sizeof known / sizeof known[0]; k++)
+        if (!strcmp(word, known[k])) return 1;
     return 0;
 }
 
@@ -981,18 +1834,28 @@ static int mc_run_case(const cr_record *r) {
         return 1;
     }
     if (!here) return 0;
+    /* version 2: every word the case uses must be one this runner implements (a partly updated runner never passes a
+       case by ignoring a key) */
+    int64_t words = cr_get(r, r->root, "words");
+    for (int64_t w = cr_first(r, words); w >= 0; w = cr_after(r, words, w)) {
+        if (!mc_word_known(cr_str(r, w))) {
+            mc_fail(&c, "a word this runner does not implement: %s", cr_str(r, w) ? cr_str(r, w) : "?");
+            return 1;
+        }
+    }
     if (mc_files(&c, cr_get(r, r->root, "files")) != 0) {
         mc_case_free(&c);
         return 1;
     }
     if (estimator != NULL) {
         mc_slot *made = NULL;
-        int64_t rc = mc_make(&c, estimator, cr_get(r, r->root, "construct"), "$self", &made);
+        int64_t rc = mc_make(&c, estimator, cr_get(r, r->root, "construct"), -1, "$self", &made);
         if (rc == MC_BROKEN) {
             mc_case_free(&c);
             return 1;
         }
         int64_t refusal = mc_refusal_here(&c, cr_get(r, r->root, "refusal"));
+        if (refusal >= 0 && rc == 0 && made != NULL && mc_or_served(&c, refusal)) refusal = -1; /* version 2 */
         if (refusal >= 0) {
             mc_check_refusal(&c, rc, refusal);
             mc_case_free(&c);

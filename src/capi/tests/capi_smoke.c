@@ -1962,7 +1962,6 @@ static void restore_case(void) {
 #include "smoke_lack_b3.h"   /* lane LACK-B3: from_nmtran, RadiusNeighbors attributes, SEQUENCE fit arrays */
 #include "smoke_p3nn2a.h"    /* lane NN2a / NN2a2: Sequential, UNet, LanguageModel, LayerNorm, specs (63, 64) */
 #include "smoke_p3nncnn.h"   /* lane nn-cnn: the CNN layers (64 kinds 0-11) */
-#include "smoke_p3nngraph.h" /* lane nn-graph: GCNConv, SAGEConv, MoEBlock, Embedding (64 kinds 12, 13, 15, 16) */
 #include "smoke_p3nnscvi.h"  /* lane nn-scvi: SCVI (69) */
 /* the second wave (lane integ2): after every header whose helpers they reuse (p1c, p3lm2, p3lm3, p3nn1, sparse, p3mani) */
 #include "smoke_misc_b2.h"   /* lane misc-b2: check(fit_both), digest of values, recipe layout */
@@ -2127,7 +2126,7 @@ int main(int argc, char **argv) {
         "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
         "causal",
         /* wave 2 (lane wire-core2) */
-        "lack_b2", "lack_b3", "p3nn2a", "p3nncnn", "p3nngraph", "p3nnscvi",
+        "lack_b2", "lack_b3", "p3nn2a", "p3nncnn", "p3nnscvi",
         /* the second wave (lane integ2) */
         "misc_b2", "p3nn1b", "p3nn2b2", "p3lm3c", "p1c2", "p3nngraph2", "sparse2", "misca2",
         /* the move lanes (lane wire5-core) */
@@ -2277,7 +2276,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "lack_b3")) smoke_lack_b3();
     if (!part || !strcmp(part, "p3nn2a")) smoke_p3nn2a();
     if (!part || !strcmp(part, "p3nncnn")) smoke_p3nncnn(); /* reads checks/oracle_fixtures/cnn: run from the repo root */
-    if (!part || !strcmp(part, "p3nngraph")) smoke_p3nngraph();
     if (!part || !strcmp(part, "p3nnscvi")) smoke_p3nnscvi();
     /* the second wave (lane integ2) */
     if (!part || !strcmp(part, "misc_b2")) smoke_misc_b2();
