@@ -43,12 +43,23 @@ and never pulls another unit's rows.
 PARALLEL PLAN (AGENTS.md hard rules, "One compiler thread per unit, units side by side"): the units are independent
 compiles; workers = the cores this process may use, and a unit starts only while the sum of the running units'
 peaks (measured, else estimated) stays within the memory available less --reserve-gib, re-read each time a slot
-frees (a launch beside other compilers is not held to its launch reading). `--units u` rebuilds chosen units into an
-existing out directory: its peaks.tsv plans them, and the other units' rows of units.json and peaks.tsv stay. On the laptop pass --slot
-and --workers 1: one unit at a time through the slot semaphore. Staging and the export checks are serial by nature
-(file copies and one nm per library, seconds).
+frees (a launch beside other compilers is not held to its launch reading; `MemoryGate`). `--units u` rebuilds chosen
+units into an existing out directory: its peaks.tsv plans them, and the other units' rows of units.json and peaks.tsv
+stay. On the laptop pass --slot and --workers 1: one unit at a time through the slot semaphore. Staging and the export
+checks are serial by nature (file copies and one nm per library, seconds); the seam digests walk the roots' closures
+across a thread pool.
+
+THE SEAMS (audit of lane fix-round2b). A unit and its front are compiled apart but call each other through the
+modules both reach (the unit entry's request words, the tables, the shared helpers). Each unit row of units.json
+carries `seam`, the sha256 of those staged modules as the unit was built (`seam_digests`), and units.json's "fronts"
+records the seams each front was built with. A build of chosen units (--units) refuses, in words, a unit beside a front
+whose seam with it differs (a unit rebuilt from changed shared code beside an old front, or a kept unit beside a
+rebuilt front), and re-runs the export checks over the WHOLE library in the out directory (the front's header
+functions, every unit's entry and no mojolearn_* symbol, every kept unit's bytes still its row's sha256), so a
+one-unit rebuild leaves a directory that is checked as a whole.
 """
 import argparse
+import concurrent.futures
 import hashlib
 import json
 import os
@@ -381,6 +392,109 @@ def lines_of(paths):
     return total
 
 
+def seam_digests(tree, roots, workers):
+    """THE SEAM OF EACH UNIT WITH THE FRONT (module note THE SEAMS; audit of lane fix-round2b): unit -> sha256 over the
+    staged modules both the front's root and the unit's root reach (path and bytes, in path order), the code compiled
+    on both sides of their seam. {} when `roots` holds no front. One closure walk per root, the roots split across a
+    thread pool of `workers` (file reads and hashes); the digests themselves are serial (one pass per unit)."""
+    names = [n for n, _ in roots]
+    if "front" not in names:
+        return {}
+
+    def walk(root):
+        order, _missing = closure(tree, root)
+        return {p.relative_to(tree).as_posix() for p in order}
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(int(workers), len(roots)))) as pool:
+        rels = dict(zip(names, pool.map(walk, [r for _, r in roots])))
+    out = {}
+    for name in names:
+        if name == "front":
+            continue
+        h = hashlib.sha256()
+        for path in sorted(rels[name] & rels["front"]):
+            h.update(path.encode() + b"\0" + hashlib.sha256((tree / path).read_bytes()).digest())
+        out[name] = h.hexdigest()
+    return out
+
+
+class MemoryGate:
+    """THE MEMORY ADMISSION of `build` (lane fix-round2b; audit of it), used under the build's lock. `need` is a unit's
+    peak (measured, else estimated). A unit alone always starts, and the reading taken then (`base`, the memory for
+    compiles while none of ours runs) is exact. Beside running units, a unit starts while the running peaks plus its own
+    fit the memory for compiles, re-read at every decision (each slot that frees, and every 30 s a unit waits):
+    `max(base, fresh)` so that our own running units (whose memory the fresh reading no longer counts, while their peaks
+    are counted again on top of it) do not halve the parallelism; capped by `fresh + running peaks`, which is never less
+    than what our units can still use, so that when OTHER jobs grew after `base` was read the stale `base` cannot admit
+    more than the memory now there (the lane's `max` alone could: audit of lane fix-round2b). Cannot starve: a waiting
+    unit starts at the latest when nothing of ours runs. One memory reading per decision, never per unit of work."""
+
+    def __init__(self, reserve_gib, read=None):
+        self.read = read or fanout.mem_available_gib
+        self.reserve = float(reserve_gib)
+        self.n = 0
+        self.gib = 0.0
+        self.base = self.available()
+
+    def available(self):
+        return self.read() - self.reserve
+
+    def fits(self, need):
+        if self.n == 0:
+            self.base = self.available()
+            return True
+        fresh = self.available()
+        return self.gib + need <= min(max(self.base, fresh), fresh + self.gib)
+
+    def start(self, need):
+        self.n += 1
+        self.gib += need
+
+    def finish(self, need):
+        self.n -= 1
+        self.gib -= need
+
+
+def kept_peak_lines(text, rebuilt):
+    """The rows of an existing peaks.tsv (`text`, header first) a build of chosen units keeps: every unit it did not
+    rebuild (`rebuilt`), as written."""
+    return [line for line in text.splitlines()[1:] if line.strip() and line.split("\t")[0] not in rebuilt]
+
+
+def judge_kept_rows(old_rows, front_name, units_build, rebuilt, front_seams, file_sha):
+    """The rows of an existing units.json a build keeps, and the refusals (THE SEAMS; audit of lane fix-round2b).
+    Rows of another front (another column in the directory) are kept as they are. Rows of this front: a whole build
+    (`units_build` False) replaces them all; a build of chosen units keeps every unit it did not rebuild (`rebuilt`)
+    only when its library is still there with its row's bytes (`file_sha(file)`: the sha256 of the file in the out
+    directory, None when it is gone) and its `seam` is the one the front beside it was built with (`front_seams`):
+    any other kept unit is refused in words and left out. Returns (kept rows, refusal lines)."""
+    kept, problems = [], []
+    for r in old_rows:
+        if r.get("front") != front_name:
+            kept.append(r)
+            continue
+        if not units_build or r.get("unit") in rebuilt:
+            continue
+        unit, name = r.get("unit", "?"), r.get("file", "")
+        sha = file_sha(name) if name else None
+        if sha is None:
+            problems.append("unit %s: its library %s is gone from the out directory (rebuild it: --units %s)"
+                            % (unit, name or "?", unit))
+        elif sha != r.get("sha256"):
+            problems.append("unit %s: %s is not the library its row recorded (sha256 differs; rebuild it: --units %s)"
+                            % (unit, name, unit))
+        elif unit not in front_seams:
+            problems.append("unit %s: the front %s records no seam for it (a front built before seams were recorded,"
+                            " or without this unit): rebuild the whole split once" % (unit, front_name))
+        elif r.get("seam") != front_seams[unit]:
+            problems.append("unit %s: STALE beside the front %s: the code both compile differs from the front's "
+                            "(seam %s, front's %s); rebuild it: --units %s"
+                            % (unit, front_name, (r.get("seam") or "none")[:12], front_seams[unit][:12], unit))
+        else:
+            kept.append(r)
+    return kept, problems
+
+
 def newest_peaks():
     """The newest peaks.tsv a split build wrote in this checkout (build/capi*/peaks.tsv, build/capi_split/*/peaks.tsv),
     or "" (round 3: a measured peak decides; the module estimate is rough)."""
@@ -555,6 +669,7 @@ def build(m, args):
     tree.mkdir(parents=True, exist_ok=True)
     try:
         roots = stage(m, tree)
+        all_roots = list(roots)  # every staged root: the seams of the whole library are read from them (THE SEAMS)
         if args.units:
             wanted = {u for u in args.units.split(",") if u}
             unknown = sorted(wanted - {r[0] for r in roots})
@@ -572,10 +687,11 @@ def build(m, args):
         roots.sort(key=lambda r: -need[r[0]])  # largest first: the long compiles start at once
         jobs = int(os.environ.get("MOJOLEARN_COMPILE_JOBS", "1"))
         cores = max(1, fanout.cores_allowed() - args.reserve_cores)
-        # the memory for compiles, read at launch and RE-READ each time a worker slot frees (and every 30 s while a
-        # unit waits): a launch beside other compilers read "-1 GiB" once and then built one unit at a time on an idle
-        # 32-core box after they had finished (lane fix-round2b)
-        budget = fanout.mem_available_gib() - args.reserve_gib
+        # the memory for compiles, read at launch and RE-READ at every admission (`MemoryGate`: each worker slot that
+        # frees, and every 30 s while a unit waits): a launch beside other compilers read "-1 GiB" once and then built
+        # one unit at a time on an idle 32-core box after they had finished (lane fix-round2b)
+        gate = MemoryGate(args.reserve_gib)
+        budget = gate.base
         workers = args.workers or max(1, min(cores, len(roots)))
         pixi = shutil.which("mojo") is None
         print("capi_split: %s %s, %d libraries, up to %d at once (%d cores allowed, %.0f GiB for compiles, peaks: %s) "
@@ -630,34 +746,20 @@ def build(m, args):
             else:
                 hm_py = sys.executable  # the switch off: the audit alone, which needs no LIEF
         lock = threading.Condition()
-        running = {"n": 0, "gib": 0.0, "base": budget}
-
-        def fits(name):
-            """Memory admission (under the lock): a unit alone always starts. Else it starts while the running units'
-            peaks plus its own fit the memory for compiles: `base`, read afresh whenever none of ours runs (exact
-            then), or a fresh read now. The fresh read already excludes what our running units hold, and the running
-            peaks are counted again on top of it, so it never overcommits unless other jobs grow (which the launch
-            read cannot see either). One /proc read per admission decision: per slot freed, never per unit of work."""
-            if running["n"] == 0:
-                running["base"] = fanout.mem_available_gib() - args.reserve_gib
-                return True
-            fresh = fanout.mem_available_gib() - args.reserve_gib
-            return running["gib"] + need[name] <= max(running["base"], fresh)
 
         def run(name, root):
             out = out_dir / (("libmojolearn_core" if name == "front" else "libmojolearn_unit_" + name) + suffix)
             with lock:
-                while running["n"] >= workers or not fits(name):
+                # memory admission (`MemoryGate`, under the lock): one memory reading per decision
+                while gate.n >= workers or not gate.fits(need[name]):
                     lock.wait(timeout=30.0)  # woken when a slot frees; the timeout re-reads memory other jobs freed
-                running["n"] += 1
-                running["gib"] += need[name]
+                gate.start(need[name])
             try:
                 results[name] = (out,) + compile_one(tree, name, root, out, flags, jobs, out_dir / "logs" /
                                                      (name + ".log"), args.slot, pixi)
             finally:
                 with lock:
-                    running["n"] -= 1
-                    running["gib"] -= need[name]
+                    gate.finish(need[name])
                     lock.notify_all()
             rc, secs, peak = results[name][1:]
             if rc == 0 and ptx_contract.pinned(args.target, args.mode):
@@ -756,17 +858,20 @@ def build(m, args):
             t.start()
         for t in threads:
             t.join()
+        # THE SEAMS of every staged unit with the front, from the tree these libraries were compiled from (module note)
+        seams_now = seam_digests(tree, all_roots, workers)
+        staged_units = sorted(n for n, _ in all_roots if n != "front")
     finally:
         if not args.keep_stage:
             shutil.rmtree(tree, ignore_errors=True)
     # the record and the checks (serial: one nm per library)
     status = 0
+    front_name = "libmojolearn_core" + suffix
     # a build of chosen units into an existing out directory keeps the other units' rows of its peaks.tsv (their
     # measured peaks plan the next build); a whole build writes the table afresh
     kept_peaks = []
     if args.units and (out_dir / "peaks.tsv").is_file():
-        kept_peaks = [line for line in (out_dir / "peaks.tsv").read_text().splitlines()[1:]
-                      if line.strip() and line.split("\t")[0] not in results]
+        kept_peaks = kept_peak_lines((out_dir / "peaks.tsv").read_text(), results)
     with open(out_dir / "peaks.tsv", "w") as table:
         table.write("unit\tseconds\tpeak_gib\test_gib\trc\n")
         for line in kept_peaks:
@@ -785,54 +890,109 @@ def build(m, args):
         # the architecture read-back of the whole split build (lane lost-mechanisms): some library carries the kernels
         print("capi_split: REFUSING: no library of this %s build carries device code for %s" % (args.target, args.target))
         status = 1
+    manifest = out_dir / "units.json"
+    old_rows, old_fronts = [], {}
+    if manifest.is_file():
+        try:
+            doc = json.loads(manifest.read_text())
+            old_rows, old_fronts = doc.get("units", []), doc.get("fronts", {})
+        except ValueError:
+            old_rows, old_fronts = [], {}
     front = results.get("front")
-    if front and front[1] == 0:
-        syms = exported(front[0])
+    front_built = bool(front and front[1] == 0)
+    # the seams the front in this directory was built with (THE SEAMS): this build's when it built the front, else the
+    # record of the build that did
+    front_seams = dict(seams_now) if front_built else dict(old_fronts.get(front_name, {}).get("seams", {}))
+    front_path = front[0] if front_built else out_dir / front_name
+    # THE WHOLE LIBRARY's exports (audit of lane fix-round2b): the front's header functions, also when a build of chosen
+    # units leaves the front it found in the directory
+    if front_built or (args.units and front_path.is_file()):
+        syms = exported(front_path)
         for fn in HEADER_FN.findall((SRC / HEADER).read_text()):
             if fn not in syms:
                 print("capi_split: %s (%s) is not exported by the front" % (fn, HEADER))
                 status = 1
+    elif args.units:
+        print("capi_split: REFUSING: no front %s in %s beside the units built (build it: --units front)"
+              % (front_name, out_dir))
+        status = 1
+
+    def unit_exports_ok(path, unit):
+        """A unit library's export check (its entry, no mojolearn_* symbol); answers its symbols, or None."""
+        syms = exported(path)
+        entry = "mjunit_%s_v1" % unit
+        ok = True
+        if entry not in syms:
+            print("capi_split: %s does not export %s" % (path.name, entry))
+            ok = False
+        leaked = sorted(s for s in syms if s.startswith("mojolearn_"))
+        if leaked:
+            print("capi_split: %s exports mojolearn_* symbols: %s" % (path.name, " ".join(leaked[:8])))
+            ok = False
+        return syms if ok else None
+
     names = family_names()
-    lines = []
+    built_rows = []
     for u in m["units"]:
         got = results.get(u["unit"])
         if not got or got[1] != 0:
             continue
-        syms = exported(got[0])
+        syms = unit_exports_ok(got[0], u["unit"])
+        if syms is None:
+            status = 1
+            syms = exported(got[0])
+        seam = seams_now.get(u["unit"], "")
+        if not front_built and front_seams.get(u["unit"]) != seam:
+            # a unit rebuilt beside a front this build did not rebuild: the code both compile must be the front's
+            print("capi_split: REFUSING: unit %s was built from code shared with the front that differs from what the "
+                  "front %s was built with (seam %s, front's %s): rebuild the front too (--units front,%s)"
+                  % (u["unit"], front_name, seam[:12], (front_seams.get(u["unit"]) or "none")[:12], u["unit"]))
+            status = 1
+            continue
         entry = "mjunit_%s_v1" % u["unit"]
-        if entry not in syms:
-            print("capi_split: %s does not export %s" % (got[0].name, entry))
-            status = 1
-        leaked = sorted(s for s in syms if s.startswith("mojolearn_"))
-        if leaked:
-            print("capi_split: %s exports mojolearn_* symbols: %s" % (got[0].name, " ".join(leaked[:8])))
-            status = 1
-        lines.append(json.dumps({
-            "unit": u["unit"], "file": got[0].name, "front": "libmojolearn_core" + suffix,
+        built_rows.append({
+            "unit": u["unit"], "file": got[0].name, "front": front_name,
             "sha256": hashlib.sha256(got[0].read_bytes()).hexdigest(),
             "families": u["families"], "family_names": [names.get(f, "?") for f in u["families"]],
             "tables": [t for rel in u["function_rows"] for t in rows_tables(rel)],
             "other_exports": len([s for s in syms if s != entry]),
-        }, sort_keys=True))
+            "seam": seam,
+        })
     for _name, (out, rc, _s, _p) in results.items():
         if rc == 0 and "python" in linked(out).lower():
             print("capi_split: %s links Python" % out.name)
             status = 1
-    manifest = out_dir / "units.json"
     # every column built into this directory keeps its rows (one front's rows are replaced); one unit per line, as
     # columns.json (tools/ops/capi_wheel.py pack ships it with the digests of the shipped bytes). A build of chosen
     # units (--units) replaces only the rows of the units it built: this column's other units stay, as their
-    # libraries do (lane fix-round2b: a one-unit rebuild beside an existing build)
-    if manifest.is_file():
-        try:
-            kept = [json.dumps(r, sort_keys=True) for r in json.loads(manifest.read_text()).get("units", [])
-                    if r.get("front") != "libmojolearn_core" + suffix
-                    or (args.units and r.get("unit") not in results and (out_dir / r.get("file", "")).is_file())]
-        except ValueError:
-            kept = []
-        lines = kept + lines
-    manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "units": [\n%s\n]}\n'
-                        % ",\n".join(" " + x for x in sorted(lines)))
+    # libraries do (lane fix-round2b: a one-unit rebuild beside an existing build), each checked again (its bytes, its
+    # seam with the front, its exports: audit of lane fix-round2b)
+
+    def file_sha(name):
+        path = out_dir / name
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+    kept, problems = judge_kept_rows(old_rows, front_name, bool(args.units), results, front_seams, file_sha)
+    for p in problems:
+        print("capi_split: REFUSING: " + p)
+        status = 1
+    for r in kept:
+        if r.get("front") == front_name and unit_exports_ok(out_dir / r["file"], r["unit"]) is None:
+            status = 1
+    if args.units:
+        # the whole library: every staged unit has its row beside this front (built now, or kept and checked)
+        present = {r["unit"] for r in built_rows} | {r.get("unit") for r in kept if r.get("front") == front_name}
+        for unit in staged_units:
+            if unit not in present:
+                print("capi_split: REFUSING: unit %s has no library beside the front %s (build it: --units %s)"
+                      % (unit, front_name, unit))
+                status = 1
+    fronts = dict(old_fronts)
+    if front_built:
+        fronts[front_name] = {"seams": seams_now}
+    lines = [json.dumps(r, sort_keys=True) for r in kept + built_rows]
+    manifest.write_text('{"schema": "mojolearn.capi-units-built.v1", "fronts": %s, "units": [\n%s\n]}\n'
+                        % (json.dumps(fronts, sort_keys=True), ",\n".join(" " + x for x in sorted(lines))))
     print("capi_split: %s (%s); %s/peaks.tsv" % ("PASS" if status == 0 else "FAIL", manifest, out_dir))
     return status
 
