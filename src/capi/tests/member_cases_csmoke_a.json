@@ -2725,6 +2725,54 @@
     {"name": "new_finance_shrunk_shrinkage_two", "fixture": "capi/tests/smoke_new_finance.h:134-152 smoke_new_finance: ShrunkCovariance(shrinkage=2.0) refused at the fit in scikit-learn's parameter-validation words",
      "estimator": "ShrunkCovariance", "construct": [{"param": "shrinkage", "kind": "float", "value": 2.0}],
      "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
-                "refusal": {"text": "ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, 1.0]. Got 2.0 instead."}}]}
+                "refusal": {"text": "ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, 1.0]. Got 2.0 instead."}}]},
+    {"name": "p1c_p1c_rates", "fixture": "capi/tests/smoke_p1c.h:93-120 p1c_rates: LearningRateTable(rates [0.5, 0.25, 0.1], start_step 10): call(step=11) answers rate 0.25 (float64); call(step=12) the float32 of 0.1 (0.10000000149011612); step 13 refused (outside the table)",
+     "estimator": "LearningRateTable", "construct": [{"param": "rates", "kind": "numbers", "value": [0.5, 0.25, 0.1]}, {"param": "start_step", "kind": "int", "value": 10}],
+     "calls": [
+       {"method": "call", "values": [{"key": "step", "kind": "int", "integer": 11}], "expect": [{"of": "rate", "values": [0.25], "dtype": "F64"}]},
+       {"method": "call", "values": [{"key": "step", "kind": "int", "integer": 12}], "expect": [{"of": "rate", "values": [0.10000000149011612], "dtype": "F64"}]},
+       {"method": "call", "values": [{"key": "step", "kind": "int", "integer": 13}], "refusal": {"text": "ValueError: LearningRateTable step falls outside its retained schedule"}}
+     ]},
+    {"name": "p1c_p1c_rates_empty", "fixture": "capi/tests/smoke_p1c.h:122-126 p1c_rates: LearningRateTable(rates=[]) refused at construction",
+     "estimator": "LearningRateTable", "construct": [{"param": "rates", "kind": "numbers", "value": []}],
+     "refusal": {"text": "ValueError: LearningRateTable requires at least one rate"}},
+    {"name": "p1c_p1c_rates_negative", "fixture": "capi/tests/smoke_p1c.h:127-132 p1c_rates: LearningRateTable(rates=[0.5, -1.0]) refused at construction",
+     "estimator": "LearningRateTable", "construct": [{"param": "rates", "kind": "numbers", "value": [0.5, -1.0]}],
+     "refusal": {"text": "ValueError: learning rates must be positive"}},
+    {"name": "p1c_p1c_rates_float_start", "fixture": "capi/tests/smoke_p1c.h:133-138 p1c_rates: LearningRateTable(rates=[0.5], start_step=1.5) refused at construction (cv_int)",
+     "estimator": "LearningRateTable", "construct": [{"param": "rates", "kind": "numbers", "value": [0.5]}, {"param": "start_step", "kind": "float", "value": 1.5}],
+     "refusal": {"text": "ValueError: start_step requires a native int; Python conversion hooks are not accepted"}},
+    {"name": "p1c_p1c_feed", "fixture": "capi/tests/smoke_p1c.h:141-174 p1c_feed: BatchFeed(start_step 5) fitted on the int32 block [2 steps, 2 shards, 1 batch, 3] = 0 .. 11: call(step 6, shard 0) answers batch [6, 7, 8] (int32); step 4 refused (before the data)",
+     "estimator": "BatchFeed", "construct": [{"param": "start_step", "kind": "int", "value": 5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "batches", "dtype": "I32", "shape": [2, 2, 1, 3], "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}]},
+       {"method": "call", "values": [{"key": "step", "kind": "int", "integer": 6}, {"key": "shard", "kind": "int", "integer": 0}], "expect": [{"of": "batch", "values": [6, 7, 8], "dtype": "I32"}]},
+       {"method": "call", "values": [{"key": "step", "kind": "int", "integer": 4}, {"key": "shard", "kind": "int", "integer": 0}], "refusal": {"text": "ValueError: BatchFeed step or shard falls outside its retained data"}}
+     ]},
+    {"name": "p1c_p1c_feed_rank3", "fixture": "capi/tests/smoke_p1c.h:176-184 p1c_feed: a rank-3 batch block (extents 2, 2, 1: the C passed the same buffer with the first three extents) refused at the fit",
+     "estimator": "BatchFeed", "construct": [{"param": "start_step", "kind": "int", "value": 5}],
+     "calls": [{"method": "fit", "arrays": [{"key": "batches", "dtype": "I32", "shape": [2, 2, 1], "data": [0, 1, 2, 3]}],
+                "refusal": {"text": "ValueError: BatchFeed requires int32[steps,logical_shards,batch,length+1]"}}]},
+    {"name": "p1c_p1c_coordinator", "fixture": "capi/tests/smoke_p1c.h:187-207 p1c_coordinator: Coordinator(port 0, workers 1, logical_shards 2, steps 1): bound_port -1 before run; drain_events before any run has no row",
+     "estimator": "Coordinator", "construct": [{"param": "port", "kind": "int", "value": 0}, {"param": "workers", "kind": "int", "value": 1}, {"param": "logical_shards", "kind": "int", "value": 2}, {"param": "steps", "kind": "int", "value": 1}],
+     "calls": [
+       {"attribute": "bound_port", "expect": [{"values": [-1]}]},
+       {"method": "drain_events", "expect": [{"of": "step", "values": [], "dtype": "I64"}]}
+     ]},
+    {"name": "p1c_p1c_coordinator_workers_above_shards", "fixture": "capi/tests/smoke_p1c.h:209-216 p1c_coordinator: workers 3 above logical_shards 2 refused at construction",
+     "estimator": "Coordinator", "construct": [{"param": "port", "kind": "int", "value": 0}, {"param": "workers", "kind": "int", "value": 3}, {"param": "logical_shards", "kind": "int", "value": 2}, {"param": "steps", "kind": "int", "value": 1}],
+     "refusal": {"text": "ValueError: need 1 <= workers <= logical_shards"}},
+    {"name": "p1c_p1c_coordinator_port_range", "fixture": "capi/tests/smoke_p1c.h:217-224 p1c_coordinator: port 70000 refused at construction",
+     "estimator": "Coordinator", "construct": [{"param": "port", "kind": "int", "value": 70000}, {"param": "workers", "kind": "int", "value": 1}, {"param": "logical_shards", "kind": "int", "value": 1}, {"param": "steps", "kind": "int", "value": 1}],
+     "refusal": {"text": "ValueError: coordinator requires port in [0,65535] and nonnegative steps"}},
+    {"name": "p1c_p1c_coordinator_timeout_zero", "fixture": "capi/tests/smoke_p1c.h:225-233 p1c_coordinator: timeout 0.0 refused at construction",
+     "estimator": "Coordinator", "construct": [{"param": "port", "kind": "int", "value": 0}, {"param": "workers", "kind": "int", "value": 1}, {"param": "logical_shards", "kind": "int", "value": 1}, {"param": "steps", "kind": "int", "value": 1}, {"param": "timeout", "kind": "float", "value": 0.0}],
+     "refusal": {"text": "ValueError: coordinator timeouts must be positive and byte limit nonnegative"}},
+    {"name": "p1c_p1c_coordinator_on_step", "fixture": "capi/tests/smoke_p1c.h:234-242 p1c_coordinator: on_step 1 (any value but None) refused at construction",
+     "estimator": "Coordinator", "construct": [{"param": "port", "kind": "int", "value": 0}, {"param": "workers", "kind": "int", "value": 1}, {"param": "logical_shards", "kind": "int", "value": 1}, {"param": "steps", "kind": "int", "value": 1}, {"param": "on_step", "kind": "int", "value": 1}],
+     "refusal": {"text": "ValueError: cross_vendor: on_step callbacks are not accepted; use drain_events or log_path"}},
+    {"name": "p1c_p1c_coordinator_float_workers", "fixture": "capi/tests/smoke_p1c.h:243-250 p1c_coordinator: workers 1.0 (a float) refused at construction (cv_int)",
+     "estimator": "Coordinator", "construct": [{"param": "port", "kind": "int", "value": 0}, {"param": "workers", "kind": "float", "value": 1.0}, {"param": "logical_shards", "kind": "int", "value": 1}, {"param": "steps", "kind": "int", "value": 1}],
+     "refusal": {"text": "ValueError: workers requires a native int; Python conversion hooks are not accepted"}}
   ]
 }
