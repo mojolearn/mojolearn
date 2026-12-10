@@ -94,9 +94,10 @@ THE RULES
     caller made every other caller's top-level split run serially). A thread's
     own mark says whether it runs a pool task; `_record` and `_take` read a
     mark above 1 as a record. The table's former REGION word is now the SPLIT
-    BUDGET (`_BUSY_AT`, lane host-par): the threads the process's open host
-    splits occupy, claimed and given back by `device_work_split_claim` /
-    `_release` (same place, so the slot keeps its layout, name and version).
+    BUDGET (`_BUSY_AT`, lane host-par), since lane fix-locks' audit THE POOL
+    GATE: the threads of the one host split on the runtime's pool (0: none),
+    taken and given back by `device_work_split_claim` / `_release` (same
+    place, so the slot keeps its layout, name and version).
 
 Serial by nature: the device's queue is the resource it guards.
 """
@@ -123,10 +124,12 @@ comptime _PLANS_AT = DEVICE_WORK_DEVICES * _REC
 comptime _BOUND_AT = _PLANS_AT + 2 * _PLAN_SLOTS
 #: How many records have an owner (host splits read it before any scan).
 comptime _HELD_AT = _BOUND_AT + 1
-#: THE SPLIT BUDGET (lane host-par, 2026-12-08): how many threads the process's open host splits occupy right now
-#: (each split counts its caller and its workers; core/host_parallel.mojo `host_parallelize`). A split claims its
-#: threads with one compare-exchange before it starts and gives them back after its join, so N callers side by side
-#: never put more threads to work than the host's worker ceiling. The word was core/host_parallel.mojo's
+#: THE SPLIT BUDGET, NOW THE POOL GATE (lane host-par, 2026-12-08; gate: lane fix-locks audit, 2026-12-10): 0 while
+#: no host split is on the runtime's pool, else the threads of the ONE split that is (its caller and its workers;
+#: core/host_parallel.mojo `host_parallelize`). A split takes the word from 0 with one compare-exchange before it
+#: starts and gives it back after its join; a split that finds it held runs on its own caller
+#: (`device_work_split_claim`: several outside threads inside `sync_parallelize` at once hung the process on the CPU
+#: box). So N callers side by side never put more threads to work than the ceiling plus N - 1. The word was core/host_parallel.mojo's
 #: process-wide count of open splits until lane leftovers-a and has been unused since; it keeps its place, so the
 #: table keeps its layout, name and version. A module built before leftovers-a stepped it by +1 / -1 around each
 #: split: in a mixed process that only makes this one's budget look one thread fuller while such a split runs.
@@ -435,28 +438,41 @@ def device_work_held_device_at(words: Int) -> Int:
 
 
 def device_work_split_claim(words: Int, want: Int, limit: Int) -> Int:
-    """Claim up to `want` threads (the caller included) for one host split out of the process budget `limit` (the
-    host's worker ceiling), from the SPLIT BUDGET word of the table at `words` (`device_work_words`). Answers the
-    threads claimed, at least 2; or 1 when fewer than two are free, `want` is below 2 or there is no table, and then
-    nothing was claimed and the split runs on its caller. One load and one uncontended compare-exchange; no lock,
-    no wait (a busy budget is a serial split, never a blocked one). Give the claim back with
-    `device_work_split_release` after the join."""
-    if words == 0 or want < 2:
+    """THE POOL GATE (lane fix-locks audit, 2026-12-10). Try to take the runtime's pool for one host split of up to
+    `want` threads (the caller included, at most `limit`, the host's worker ceiling), from the SPLIT BUDGET word of the
+    table at `words` (`device_work_words`). Answers the threads claimed, at least 2, when NO other split holds the pool
+    (the word read 0); else 1, and then nothing was claimed and the split runs every item IN ITS OWN THREAD. Also 1
+    when `want` or `limit` is below 2 or there is no table.
+
+    WHY ALL OR NOTHING (measured on the CPU box, split CPU library at 4ae9bdc9ee, rust/mojolearn/tests/abi10.rs
+    `the_one_process_lock_lets_every_family_run_from_many_threads`: four outside threads, KMeans and StandardScaler
+    fits side by side): with the budget SHARED between callers (before: each caller took what was free), several
+    outside threads were inside `sync_parallelize` at once and the process hung, 3 runs of 3, every thread asleep on a
+    futex at 0% CPU; with MOJOLEARN_CPU_THREADS=1 (no split reaches the pool) it passed 3 of 3. Concurrent entry of
+    the runtime's pool from several OS threads is not something we can rely on (the ask for Modular:
+    ~/mojolearn-evidence/briefs-20261210/modular-ask-sync_parallelize.md). So the pool has ONE outside caller at a
+    time: the word is 0 (free) or the holder's thread count. A caller that finds it held never waits: its items run
+    one after another on its own thread, in the same environment and order a one-thread split uses, so N outside
+    threads keep N cores busy (one of them with the pool's workers too). A task of the holder's split never claims
+    (core/host_parallel.mojo NESTED REGIONS: its thread is marked and its inner splits run inline).
+
+    COST: one compare-exchange on one process-wide word per split (the same count as the shared budget had; its
+    retry loop is gone, a lost exchange IS the answer). No lock, no wait, nothing per item. The word lives in the
+    named slot `MojolearnDeviceWorkV3`, so the front and every unit image of the split library share one gate. Give
+    the claim back with `device_work_split_release` after the join: the two pool entries (`host_parallelize`,
+    `host_parallelize_pool_env`) are non-raising and their tasks cannot raise, so the release after the join runs on
+    every path."""
+    if words == 0 or want < 2 or limit < 2:
         return 1
+    var take = min(want, limit)
     var w = _Words(unsafe_from_address=words) + _BUSY_AT
-    var busy = Atomic.load[ordering=Ordering.ACQUIRE](w)
-    while True:  # driver-loop: retry a compare-exchange another split's claim beat (bounded by the callers)
-        var free = Int(Int64(limit) - busy)
-        var take = min(want, free)
-        if take < 2:
-            return 1
-        var expected = busy
-        if Atomic.compare_exchange[
-            success_ordering=Ordering.SEQUENTIAL,
-            failure_ordering=Ordering.ACQUIRE,
-        ](w, expected, busy + Int64(take)):
-            return take
-        busy = expected
+    var expected = Int64(0)
+    if Atomic.compare_exchange[
+        success_ordering=Ordering.SEQUENTIAL,
+        failure_ordering=Ordering.RELAXED,
+    ](w, expected, Int64(take)):
+        return take
+    return 1
 
 
 def device_work_split_busy(words: Int) -> Int:
