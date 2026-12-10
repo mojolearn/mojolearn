@@ -51,6 +51,52 @@
        {"load": "$blob1", "estimator": "IterativeImputer", "as": "$l1"},
        {"method": "transform", "on": "$l1", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
         "expect": [{"same_as": "$t1"}]}
+     ]},
+    {"name": "iterimp_save_indicator_dropped_empty",
+     "fixture": "audit iterimp-save: IterativeImputer(add_indicator True, max_iter 3, random_state 1) (the built-in ridge) fitted on the 10 x 3 with a fourth column all NaN (dropped: keep_empty_features False), so the kept columns, the indicator columns and the bounds are not the identity: the loaded state transforms to the saved state's words and digests the same (a kept, indicator or bound list the save missed changes the output width or the imputed words)",
+     "calls": [
+       {"make": {"estimator": "IterativeImputer", "construct": [{"param": "add_indicator", "kind": "bool", "value": true}, {"param": "max_iter", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 1}]}, "as": "$imp"},
+       {"method": "fit", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 4, "data": [1, 0, 1, "nan", "nan", 2, 4, "nan", 3, 4, 7, "nan", 4, 1, 5, "nan", 5, 3, "nan", "nan", 6, 0, 6, "nan", 7, 2, 9, "nan", 8, 4, "nan", "nan", 9, 1, 10, "nan", 10, 3, 13, "nan"]}]},
+       {"method": "transform", "on": "$imp", "as": "$t0", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 4, "data": [1, 0, 1, "nan", "nan", 2, 4, "nan", 3, 4, 7, "nan", 4, 1, 5, "nan", 5, 3, "nan", "nan", 6, 0, 6, "nan", 7, 2, 9, "nan", 8, 4, "nan", "nan", 9, 1, 10, "nan", 10, 3, 13, "nan"]}]},
+       {"digest": true, "on": "$imp", "as": "$d0", "refusal": {"any": true, "or_served": true}},
+       {"save": true, "on": "$imp", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+       {"load": "$blob", "estimator": "IterativeImputer", "as": "$l"},
+       {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 4, "data": [1, 0, 1, "nan", "nan", 2, 4, "nan", 3, 4, 7, "nan", 4, 1, 5, "nan", 5, 3, "nan", "nan", 6, 0, 6, "nan", 7, 2, 9, "nan", 8, 4, "nan", "nan", 9, 1, 10, "nan", 10, 3, 13, "nan"]}],
+        "expect": [{"same_as": "$t0"}]},
+       {"digest": true, "on": "$l", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d0.digest"}]}
+     ]},
+    {"name": "iterimp_save_kept_empty",
+     "fixture": "audit iterimp-save: IterativeImputer(keep_empty_features True, max_iter 3, random_state 1) (the built-in ridge) fitted on the 10 x 3 with a fourth column all NaN (kept: an empty kept position): the loaded state transforms to the saved state's words (an empty position the save missed would be imputed by the steps)",
+     "calls": [
+       {"make": {"estimator": "IterativeImputer", "construct": [{"param": "keep_empty_features", "kind": "bool", "value": true}, {"param": "max_iter", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 1}]}, "as": "$imp"},
+       {"method": "fit", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 4, "data": [1, 0, 1, "nan", "nan", 2, 4, "nan", 3, 4, 7, "nan", 4, 1, 5, "nan", 5, 3, "nan", "nan", 6, 0, 6, "nan", 7, 2, 9, "nan", 8, 4, "nan", "nan", 9, 1, 10, "nan", 10, 3, 13, "nan"]}]},
+       {"method": "transform", "on": "$imp", "as": "$t0", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 4, "data": [1, 0, 1, "nan", "nan", 2, 4, "nan", 3, 4, 7, "nan", 4, 1, 5, "nan", 5, 3, "nan", "nan", 6, 0, 6, "nan", 7, 2, 9, "nan", 8, 4, "nan", "nan", 9, 1, 10, "nan", 10, 3, 13, "nan"]}]},
+       {"save": true, "on": "$imp", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+       {"load": "$blob", "estimator": "IterativeImputer", "as": "$l"},
+       {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 4, "data": [1, 0, 1, "nan", "nan", 2, 4, "nan", 3, 4, 7, "nan", 4, 1, 5, "nan", 5, 3, "nan", "nan", 6, 0, 6, "nan", 7, 2, 9, "nan", 8, 4, "nan", "nan", 9, 1, 10, "nan", 10, 3, 13, "nan"]}],
+        "expect": [{"same_as": "$t0"}]}
+     ]},
+    {"name": "iterimp_set_params_carries_and_refuses_safely",
+     "fixture": "audit iterimp-save (the ownership of the step states through set_params, core/member_host_params.mojo `_set_plain`): IterativeImputer(estimator = a Ridge state, max_iter 3, random_state 0) fitted on the 10 x 3. set_params(max_iter=5) CARRIES the fit (the new state takes the step states, the old lets go): transform, and the state saved and loaded after it, answer the first transform's words. set_params(estimator=Lasso) cannot carry Ridge's steps (the completing import refuses another estimator member, or carries them when the member is the same): either way the state still transforms to the first words, which it cannot when a refused carry freed the old state's steps under it; the next fit applies the waiting values and transforms",
+     "calls": [
+       {"make": {"estimator": "Ridge"}, "as": "$r"},
+       {"make": {"estimator": "Lasso"}, "as": "$la"},
+       {"make": {"estimator": "IterativeImputer", "construct": [{"param": "estimator", "ref": "$r"}, {"param": "max_iter", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$imp"},
+       {"method": "fit", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}]},
+       {"method": "transform", "on": "$imp", "as": "$t0", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}]},
+       {"set_params": [{"key": "max_iter", "kind": "int", "integer": 5}], "on": "$imp"},
+       {"method": "transform", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"same_as": "$t0"}]},
+       {"save": true, "on": "$imp", "as": "$blob", "expect": [{"of": "format", "text": "mojolearn-meta-1"}]},
+       {"load": "$blob", "estimator": "IterativeImputer", "as": "$l"},
+       {"method": "transform", "on": "$l", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"same_as": "$t0"}]},
+       {"set_params": [{"key": "estimator", "ref": "$la"}], "on": "$imp"},
+       {"method": "transform", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"same_as": "$t0"}]},
+       {"method": "fit", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}]},
+       {"method": "transform", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
+        "expect": [{"shape": [10, 3]}]}
      ]}
   ]
 }
