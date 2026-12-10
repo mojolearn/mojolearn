@@ -1204,6 +1204,10 @@ comptime METHOD_X_FIELD2 = 6
 comptime METHOD_X_FIELD3 = 7
 comptime METHOD_X_FIELD2_COMPLEX = 8
 comptime METHOD_X_FIELD3_COMPLEX = 9
+#: lane fix-round2b: the bit of a record's presented-form word (core/member_host_door.mojo `_made_record`, read by
+#: core/member_present_entry.mojo) that marks a field-form method: its output is presented as a RESULT (the sizing
+#: entries take no keywords, and its dtype follows pairs=True and its shape X's leading axes)
+comptime PRESENT_WORD_FIELD_SHIFT = 60
 
 
 @always_inline

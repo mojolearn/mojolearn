@@ -1,0 +1,16 @@
+{
+  "source": "audit of lane fix-round2b (2026-12-10): the positive case importers.onnx.read never had. Its function schema says a function conformance case cannot state an ONNX file (core/schema/functions/nn_importers_onnx.json `conformance.verify_none`), so only its missing-file refusal was a case (capi/tests/function_conformance_nn2b2.json); a member case writes the file into {case_dir} as hex. Since 51795c5104 (lane nn1b, 2026-12-07) autograd/session_graph.mojo read the reader's IR dtype words as ONNX TensorProto codes: every graph holding a float32 value was refused 'KeyError: 0' at the read, and f16 / bf16 / f64 / i64 / i32 / bool values were misnamed. Found only by the verify lane identity.cover2.onnx-read.import (lane verify-cover2, 2026-12-10).",
+  "cases": [
+    {"name": "onnx_read_value_dtypes",
+     "fixture": "autograd/import_reader.mojo's metadata layout (dtype: 0 f32, 1 f16, 2 bf16, 3 f64, 4 i64, 5 i32, 6 bool; `ir_dtype` maps the file's ONNX codes 1, 10, 16, 11, 7, 6, 9) and the old reader door's names (216b2387dc bindings/autograd_reader_frontend_pyapi_door.mojo:91 `k_dtypes[c.take()]`): an ONNX model (ir_version 8, opset 17, the proto3 field numbers of tools/ops/gen_verify_table.py `onnx_bytes`) whose graph has seven inputs a .. g of shape [2], one of each reader dtype (float32, float16, bfloat16, float64, int64, int32, bool), and one Identity node y = a (y float32 [2]). The read answers a GraphIR whose opset is 17 and whose inputs and outputs (the indented JSON text of autograd/session_graph.mojo `graph_blocks_of`, core/native_json_value.mojo `json_write`) name each value's dtype by the reader's names",
+     "files": [{"name": "member_cases_round2b_dtypes.onnx",
+                "hex": "080812016d42040a0010113aa6010a140a01611201791a026e3022084964656e7469747912067665726966795a0f0a0161120a0a08080112040a0208025a0f0a0162120a0a08080a12040a0208025a0f0a0163120a0a08081012040a0208025a0f0a0164120a0a08080b12040a0208025a0f0a0165120a0a08080712040a0208025a0f0a0166120a0a08080612040a0208025a0f0a0167120a0a08080912040a020802620f0a0179120a0a08080112040a020802"}],
+     "calls": [
+       {"function": "importers.onnx.read", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/member_cases_round2b_dtypes.onnx"}],
+        "states": [{"of": "graph", "as": "$g"}]},
+       {"attribute": "opset", "on": "$g", "expect": [{"values": [17]}]},
+       {"attribute": "inputs", "on": "$g", "expect": [{"contains": ["\"a\",\n    \"f32\"", "\"b\",\n    \"f16\"", "\"c\",\n    \"bf16\"", "\"d\",\n    \"f64\"", "\"e\",\n    \"i64\"", "\"f\",\n    \"i32\"", "\"g\",\n    \"bool\""]}]},
+       {"attribute": "outputs", "on": "$g", "expect": [{"contains": "\"y\",\n    \"f32\""}]}
+     ]}
+  ]
+}

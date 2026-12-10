@@ -749,7 +749,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "726171433220557487"
+.ml_schema_hash <- "389399985262624853"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L)
@@ -3239,8 +3239,8 @@ min_max_kernel <- function(variance = 1.0, variance_bounds = c(1e-05, 100000.0))
   .ml_model("MinMaxKernel", c(list(variance = variance, variance_bounds = variance_bounds)[c(!missing(variance), !missing(variance_bounds))]))
 }
 
-# sum: The sum k1 + k2 of two kernels (Python's `k1 + k2`). (man/sum.Rd)
-sum <- function(k1, k2) {
+# sum_model: The sum k1 + k2 of two kernels (Python's `k1 + k2`). (man/sum_model.Rd)
+sum_model <- function(k1, k2) {
   .ml_model("Sum", c(list(k1 = k1, k2 = k2)[c(!missing(k1), !missing(k2))]))
 }
 
@@ -4804,6 +4804,8 @@ svgp <- function(n_inducing = 32, ..., inducing_points = NULL, kernel_variance =
 
 # ---- the methods the runtime has no generic for (their Python names; R_METHOD_NAMES where base R has one)
 
+.ml_generic_names <- c("search" = "search_index", "summary" = "summary_model", "match" = "match_model", "solve" = "solve_model", "pdf" = "pdf_model", "mahalanobis" = "mahalanobis_model", "checkpoint" = "checkpoint_method", "close" = "close_model", "sample" = "sample_model", "apply" = "apply_model", "simulate" = "simulate_model", "covariance" = "covariance_method", "step" = "step_model", "check" = "check_method", "names" = "names_model", "__contains__" = "n__contains__", "get" = "get_model", "tokenizer" = "tokenizer_method", "describe" = "describe_model", "radius_neighbors" = "radius_neighbors_method", "eval" = "eval_model", "scale" = "scale_model", "update" = "update_model", "save" = "save_model_method", "detach" = "detach_model", "matmul" = "matmul_method", "sub" = "sub_model", "tanh" = "tanh_model", "exp" = "exp_model", "log" = "log_model", "sqrt" = "sqrt_model", "reshape" = "reshape_model", "sum" = "sum_model_method", "mean" = "mean_model", "max" = "max_model", "split" = "split_model", "conv2d" = "conv2d_method", "max_pool2d" = "max_pool2d_method", "avg_pool2d" = "avg_pool2d_method", "clip" = "clip_model", "abs" = "abs_model", "floor" = "floor_model", "round" = "round_model", "sin" = "sin_model", "cos" = "cos_model", "sign" = "sign_model", "any" = "any_model", "all" = "all_model", "cumsum" = "cumsum_model", "layer_norm" = "layer_norm_method", "embedding" = "embedding_method", "cross_entropy" = "cross_entropy_method", "scan" = "scan_model", "conv1d" = "conv1d_method", "conv3d" = "conv3d_method", "conv_transpose2d" = "conv_transpose2d_method", "conv_transpose3d" = "conv_transpose3d_method", "max_pool1d" = "max_pool1d_method", "avg_pool1d" = "avg_pool1d_method", "adaptive_avg_pool2d" = "adaptive_avg_pool2d_method", "adaptive_max_pool2d" = "adaptive_max_pool2d_method", "stack" = "stack_model", "repeat" = "repeat_model", "min" = "min_model", "var" = "var_model_method", "sort" = "sort_model", "cumprod" = "cumprod_model", "cummax" = "cummax_model", "cummin" = "cummin_model", "outer" = "outer_model", "lgamma" = "lgamma_model", "digamma" = "digamma_model", "fft" = "fft_model", "profile" = "profile_model", "gamma" = "gamma_model", "filter" = "filter_model", "__setitem__" = "set_item", "smooth" = "smooth_model")
+
 #' search_index of a model (the Python method `search`) Its core name is `search`.
 search_index <- function(model, ...) UseMethod("search_index")
 
@@ -4874,10 +4876,10 @@ att_interval <- function(model, ...) UseMethod("att_interval")
 
 att_interval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "att_interval", ...)
 
-#' match of a model (the Python method `match`)
-match <- function(model, ...) UseMethod("match")
+#' match_model of a model (the Python method `match`) Its core name is `match`.
+match_model <- function(model, ...) UseMethod("match_model")
 
-match.mojolearn_model <- function(model, ...) .ml_apply_any(model, "match", ...)
+match_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "match", ...)
 
 #' estimate_att of a model (the Python method `estimate_att`)
 estimate_att <- function(model, ...) UseMethod("estimate_att")
@@ -4924,10 +4926,10 @@ logpdf <- function(model, ...) UseMethod("logpdf")
 
 logpdf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "logpdf", ...)
 
-#' pdf of a model (the Python method `pdf`)
-pdf <- function(model, ...) UseMethod("pdf")
+#' pdf_model of a model (the Python method `pdf`) Its core name is `pdf`.
+pdf_model <- function(model, ...) UseMethod("pdf_model")
 
-pdf.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pdf", ...)
+pdf_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pdf", ...)
 
 #' fit_corr_param of a model (the Python method `fit_corr_param`)
 fit_corr_param <- function(model, ...) UseMethod("fit_corr_param")
@@ -5034,10 +5036,10 @@ checkpoint_method <- function(model, ...) UseMethod("checkpoint_method")
 
 checkpoint_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "checkpoint", ...)
 
-#' close of a model (the Python method `close`)
-close <- function(model, ...) UseMethod("close")
+#' close_model of a model (the Python method `close`) Its core name is `close`.
+close_model <- function(model, ...) UseMethod("close_model")
 
-close.mojolearn_model <- function(model, ...) .ml_apply_any(model, "close", ...)
+close_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "close", ...)
 
 #' decision_function of a model (the Python method `decision_function`)
 decision_function <- function(model, ...) UseMethod("decision_function")
@@ -5114,10 +5116,10 @@ forecast <- function(model, ...) UseMethod("forecast")
 
 forecast.mojolearn_model <- function(model, ...) .ml_apply_any(model, "forecast", ...)
 
-#' simulate of a model (the Python method `simulate`)
-simulate <- function(model, ...) UseMethod("simulate")
+#' simulate_model of a model (the Python method `simulate`) Its core name is `simulate`.
+simulate_model <- function(model, ...) UseMethod("simulate_model")
 
-simulate.mojolearn_model <- function(model, ...) .ml_apply_any(model, "simulate", ...)
+simulate_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "simulate", ...)
 
 #' get_level of a model (the Python method `get_level`)
 get_level <- function(model, ...) UseMethod("get_level")
@@ -5294,10 +5296,10 @@ forward <- function(model, ...) UseMethod("forward")
 
 forward.mojolearn_model <- function(model, ...) .ml_apply_any(model, .ml_public(model, "forward"), ...)
 
-#' step of a model (the Python method `step`)
-step <- function(model, ...) UseMethod("step")
+#' step_model of a model (the Python method `step`) Its core name is `step`.
+step_model <- function(model, ...) UseMethod("step_model")
 
-step.mojolearn_model <- function(model, ...) .ml_apply_any(model, "step", ...)
+step_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "step", ...)
 
 #' allocate_state of a model (the Python method `allocate_state`)
 allocate_state <- function(model, ...) UseMethod("allocate_state")
@@ -5379,10 +5381,10 @@ info <- function(model, ...) UseMethod("info")
 
 info.mojolearn_model <- function(model, ...) .ml_apply_any(model, "info", ...)
 
-#' names of a model (the Python method `names`)
-names <- function(model, ...) UseMethod("names")
+#' names_model of a model (the Python method `names`) Its core name is `names`.
+names_model <- function(model, ...) UseMethod("names_model")
 
-names.mojolearn_model <- function(model, ...) .ml_apply_any(model, "names", ...)
+names_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "names", ...)
 
 #' n__contains__ of a model (the Python method `__contains__`) Its core name is `__contains__`.
 n__contains__ <- function(model, ...) UseMethod("n__contains__")
@@ -5414,10 +5416,10 @@ pretokenize <- function(model, ...) UseMethod("pretokenize")
 
 pretokenize.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pretokenize", ...)
 
-#' get of a model (the Python method `get`)
-get <- function(model, ...) UseMethod("get")
+#' get_model of a model (the Python method `get`) Its core name is `get`.
+get_model <- function(model, ...) UseMethod("get_model")
 
-get.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get", ...)
+get_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get", ...)
 
 #' keys of a model (the Python method `keys`)
 keys <- function(model, ...) UseMethod("keys")
@@ -5494,10 +5496,10 @@ prefetch <- function(model, ...) UseMethod("prefetch")
 
 prefetch.mojolearn_model <- function(model, ...) .ml_apply_any(model, "prefetch", ...)
 
-#' describe of a model (the Python method `describe`)
-describe <- function(model, ...) UseMethod("describe")
+#' describe_model of a model (the Python method `describe`) Its core name is `describe`.
+describe_model <- function(model, ...) UseMethod("describe_model")
 
-describe.mojolearn_model <- function(model, ...) .ml_apply_any(model, "describe", ...)
+describe_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "describe", ...)
 
 #' data_schedule of a model (the Python method `data_schedule`)
 data_schedule <- function(model, ...) UseMethod("data_schedule")
@@ -5592,10 +5594,10 @@ set_indices <- function(model, ...) UseMethod("set_indices")
 
 set_indices.mojolearn_model <- function(model, ...) .ml_apply_any(model, "set_indices", ...)
 
-#' eval of a model (the Python method `eval`)
-eval <- function(model, ...) UseMethod("eval")
+#' eval_model of a model (the Python method `eval`) Its core name is `eval`.
+eval_model <- function(model, ...) UseMethod("eval_model")
 
-eval.mojolearn_model <- function(model, ...) .ml_apply_any(model, "eval", ...)
+eval_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "eval", ...)
 
 #' uniform of a model (the Python method `uniform`)
 uniform <- function(model, ...) UseMethod("uniform")
@@ -5822,10 +5824,10 @@ get_state <- function(model, ...) UseMethod("get_state")
 
 get_state.mojolearn_model <- function(model, ...) .ml_apply_any(model, "get_state", ...)
 
-#' save of a model (the Python method `save`)
-save <- function(model, ...) UseMethod("save")
+#' save_model_method of a model (the Python method `save`) Its core name is `save`.
+save_model_method <- function(model, ...) UseMethod("save_model_method")
 
-save.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save", ...)
+save_model_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "save", ...)
 
 #' residual_block of a model (the Python method `residual_block`)
 residual_block <- function(model, ...) UseMethod("residual_block")
@@ -5972,10 +5974,10 @@ copy <- function(model, ...) UseMethod("copy")
 
 copy.mojolearn_model <- function(model, ...) .ml_apply_any(model, "copy", ...)
 
-#' detach of a model (the Python method `detach`)
-detach <- function(model, ...) UseMethod("detach")
+#' detach_model of a model (the Python method `detach`) Its core name is `detach`.
+detach_model <- function(model, ...) UseMethod("detach_model")
 
-detach.mojolearn_model <- function(model, ...) .ml_apply_any(model, "detach", ...)
+detach_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "detach", ...)
 
 #' matmul_method of a model (the Python method `matmul`) Its core name is `matmul`.
 matmul_method <- function(model, ...) UseMethod("matmul_method")
@@ -5987,10 +5989,10 @@ add <- function(model, ...) UseMethod("add")
 
 add.mojolearn_model <- function(model, ...) .ml_apply_any(model, "add", ...)
 
-#' sub of a model (the Python method `sub`)
-sub <- function(model, ...) UseMethod("sub")
+#' sub_model of a model (the Python method `sub`) Its core name is `sub`.
+sub_model <- function(model, ...) UseMethod("sub_model")
 
-sub.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sub", ...)
+sub_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sub", ...)
 
 #' mul of a model (the Python method `mul`)
 mul <- function(model, ...) UseMethod("mul")
@@ -6012,25 +6014,25 @@ sigmoid <- function(model, ...) UseMethod("sigmoid")
 
 sigmoid.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sigmoid", ...)
 
-#' tanh of a model (the Python method `tanh`)
-tanh <- function(model, ...) UseMethod("tanh")
+#' tanh_model of a model (the Python method `tanh`) Its core name is `tanh`.
+tanh_model <- function(model, ...) UseMethod("tanh_model")
 
-tanh.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tanh", ...)
+tanh_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "tanh", ...)
 
-#' exp of a model (the Python method `exp`)
-exp <- function(model, ...) UseMethod("exp")
+#' exp_model of a model (the Python method `exp`) Its core name is `exp`.
+exp_model <- function(model, ...) UseMethod("exp_model")
 
-exp.mojolearn_model <- function(model, ...) .ml_apply_any(model, "exp", ...)
+exp_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "exp", ...)
 
-#' log of a model (the Python method `log`)
-log <- function(model, ...) UseMethod("log")
+#' log_model of a model (the Python method `log`) Its core name is `log`.
+log_model <- function(model, ...) UseMethod("log_model")
 
-log.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log", ...)
+log_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "log", ...)
 
-#' sqrt of a model (the Python method `sqrt`)
-sqrt <- function(model, ...) UseMethod("sqrt")
+#' sqrt_model of a model (the Python method `sqrt`) Its core name is `sqrt`.
+sqrt_model <- function(model, ...) UseMethod("sqrt_model")
 
-sqrt.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sqrt", ...)
+sqrt_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sqrt", ...)
 
 #' transpose of a model (the Python method `transpose`)
 transpose <- function(model, ...) UseMethod("transpose")
@@ -6042,10 +6044,10 @@ permute <- function(model, ...) UseMethod("permute")
 
 permute.mojolearn_model <- function(model, ...) .ml_apply_any(model, "permute", ...)
 
-#' reshape of a model (the Python method `reshape`)
-reshape <- function(model, ...) UseMethod("reshape")
+#' reshape_model of a model (the Python method `reshape`) Its core name is `reshape`.
+reshape_model <- function(model, ...) UseMethod("reshape_model")
 
-reshape.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reshape", ...)
+reshape_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "reshape", ...)
 
 #' flatten of a model (the Python method `flatten`)
 flatten <- function(model, ...) UseMethod("flatten")
@@ -6062,20 +6064,20 @@ unsqueeze <- function(model, ...) UseMethod("unsqueeze")
 
 unsqueeze.mojolearn_model <- function(model, ...) .ml_apply_any(model, "unsqueeze", ...)
 
-#' sum_method of a model (the Python method `sum`) Its core name is `sum`.
-sum_method <- function(model, ...) UseMethod("sum_method")
+#' sum_model_method of a model (the Python method `sum`) Its core name is `sum`.
+sum_model_method <- function(model, ...) UseMethod("sum_model_method")
 
-sum_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sum", ...)
+sum_model_method.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sum", ...)
 
-#' mean of a model (the Python method `mean`)
-mean <- function(model, ...) UseMethod("mean")
+#' mean_model of a model (the Python method `mean`) Its core name is `mean`.
+mean_model <- function(model, ...) UseMethod("mean_model")
 
-mean.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mean", ...)
+mean_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "mean", ...)
 
-#' max of a model (the Python method `max`)
-max <- function(model, ...) UseMethod("max")
+#' max_model of a model (the Python method `max`) Its core name is `max`.
+max_model <- function(model, ...) UseMethod("max_model")
 
-max.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max", ...)
+max_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "max", ...)
 
 #' softmax of a model (the Python method `softmax`)
 softmax <- function(model, ...) UseMethod("softmax")
@@ -6157,45 +6159,45 @@ hard_swish <- function(model, ...) UseMethod("hard_swish")
 
 hard_swish.mojolearn_model <- function(model, ...) .ml_apply_any(model, "hard_swish", ...)
 
-#' clip of a model (the Python method `clip`)
-clip <- function(model, ...) UseMethod("clip")
+#' clip_model of a model (the Python method `clip`) Its core name is `clip`.
+clip_model <- function(model, ...) UseMethod("clip_model")
 
-clip.mojolearn_model <- function(model, ...) .ml_apply_any(model, "clip", ...)
+clip_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "clip", ...)
 
-#' abs of a model (the Python method `abs`)
-abs <- function(model, ...) UseMethod("abs")
+#' abs_model of a model (the Python method `abs`) Its core name is `abs`.
+abs_model <- function(model, ...) UseMethod("abs_model")
 
-abs.mojolearn_model <- function(model, ...) .ml_apply_any(model, "abs", ...)
+abs_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "abs", ...)
 
-#' floor of a model (the Python method `floor`)
-floor <- function(model, ...) UseMethod("floor")
+#' floor_model of a model (the Python method `floor`) Its core name is `floor`.
+floor_model <- function(model, ...) UseMethod("floor_model")
 
-floor.mojolearn_model <- function(model, ...) .ml_apply_any(model, "floor", ...)
+floor_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "floor", ...)
 
 #' ceil of a model (the Python method `ceil`)
 ceil <- function(model, ...) UseMethod("ceil")
 
 ceil.mojolearn_model <- function(model, ...) .ml_apply_any(model, "ceil", ...)
 
-#' round of a model (the Python method `round`)
-round <- function(model, ...) UseMethod("round")
+#' round_model of a model (the Python method `round`) Its core name is `round`.
+round_model <- function(model, ...) UseMethod("round_model")
 
-round.mojolearn_model <- function(model, ...) .ml_apply_any(model, "round", ...)
+round_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "round", ...)
 
-#' sin of a model (the Python method `sin`)
-sin <- function(model, ...) UseMethod("sin")
+#' sin_model of a model (the Python method `sin`) Its core name is `sin`.
+sin_model <- function(model, ...) UseMethod("sin_model")
 
-sin.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sin", ...)
+sin_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sin", ...)
 
-#' cos of a model (the Python method `cos`)
-cos <- function(model, ...) UseMethod("cos")
+#' cos_model of a model (the Python method `cos`) Its core name is `cos`.
+cos_model <- function(model, ...) UseMethod("cos_model")
 
-cos.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cos", ...)
+cos_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cos", ...)
 
-#' sign of a model (the Python method `sign`)
-sign <- function(model, ...) UseMethod("sign")
+#' sign_model of a model (the Python method `sign`) Its core name is `sign`.
+sign_model <- function(model, ...) UseMethod("sign_model")
 
-sign.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sign", ...)
+sign_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "sign", ...)
 
 #' reciprocal of a model (the Python method `reciprocal`)
 reciprocal <- function(model, ...) UseMethod("reciprocal")
@@ -6287,20 +6289,20 @@ pad <- function(model, ...) UseMethod("pad")
 
 pad.mojolearn_model <- function(model, ...) .ml_apply_any(model, "pad", ...)
 
-#' any of a model (the Python method `any`)
-any <- function(model, ...) UseMethod("any")
+#' any_model of a model (the Python method `any`) Its core name is `any`.
+any_model <- function(model, ...) UseMethod("any_model")
 
-any.mojolearn_model <- function(model, ...) .ml_apply_any(model, "any", ...)
+any_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "any", ...)
 
-#' all of a model (the Python method `all`)
-all <- function(model, ...) UseMethod("all")
+#' all_model of a model (the Python method `all`) Its core name is `all`.
+all_model <- function(model, ...) UseMethod("all_model")
 
-all.mojolearn_model <- function(model, ...) .ml_apply_any(model, "all", ...)
+all_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "all", ...)
 
-#' cumsum of a model (the Python method `cumsum`)
-cumsum <- function(model, ...) UseMethod("cumsum")
+#' cumsum_model of a model (the Python method `cumsum`) Its core name is `cumsum`.
+cumsum_model <- function(model, ...) UseMethod("cumsum_model")
 
-cumsum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumsum", ...)
+cumsum_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumsum", ...)
 
 #' index of a model (the Python method `index`)
 index <- function(model, ...) UseMethod("index")
@@ -6487,10 +6489,10 @@ capture <- function(model, ...) UseMethod("capture")
 
 capture.mojolearn_model <- function(model, ...) .ml_apply_any(model, "capture", ...)
 
-#' scan of a model (the Python method `scan`)
-scan <- function(model, ...) UseMethod("scan")
+#' scan_model of a model (the Python method `scan`) Its core name is `scan`.
+scan_model <- function(model, ...) UseMethod("scan_model")
 
-scan.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scan", ...)
+scan_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "scan", ...)
 
 #' load_control of a model (the Python method `load_control`)
 load_control <- function(model, ...) UseMethod("load_control")
@@ -6732,10 +6734,10 @@ einsum <- function(model, ...) UseMethod("einsum")
 
 einsum.mojolearn_model <- function(model, ...) .ml_apply_any(model, "einsum", ...)
 
-#' stack of a model (the Python method `stack`)
-stack <- function(model, ...) UseMethod("stack")
+#' stack_model of a model (the Python method `stack`) Its core name is `stack`.
+stack_model <- function(model, ...) UseMethod("stack_model")
 
-stack.mojolearn_model <- function(model, ...) .ml_apply_any(model, "stack", ...)
+stack_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "stack", ...)
 
 #' slice of a model (the Python method `slice`)
 slice <- function(model, ...) UseMethod("slice")
@@ -6797,10 +6799,10 @@ one_hot <- function(model, ...) UseMethod("one_hot")
 
 one_hot.mojolearn_model <- function(model, ...) .ml_apply_any(model, "one_hot", ...)
 
-#' min of a model (the Python method `min`)
-min <- function(model, ...) UseMethod("min")
+#' min_model of a model (the Python method `min`) Its core name is `min`.
+min_model <- function(model, ...) UseMethod("min_model")
 
-min.mojolearn_model <- function(model, ...) .ml_apply_any(model, "min", ...)
+min_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "min", ...)
 
 #' argmin of a model (the Python method `argmin`)
 argmin <- function(model, ...) UseMethod("argmin")
@@ -6827,20 +6829,20 @@ argsort <- function(model, ...) UseMethod("argsort")
 
 argsort.mojolearn_model <- function(model, ...) .ml_apply_any(model, "argsort", ...)
 
-#' cumprod of a model (the Python method `cumprod`)
-cumprod <- function(model, ...) UseMethod("cumprod")
+#' cumprod_model of a model (the Python method `cumprod`) Its core name is `cumprod`.
+cumprod_model <- function(model, ...) UseMethod("cumprod_model")
 
-cumprod.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumprod", ...)
+cumprod_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cumprod", ...)
 
-#' cummax of a model (the Python method `cummax`)
-cummax <- function(model, ...) UseMethod("cummax")
+#' cummax_model of a model (the Python method `cummax`) Its core name is `cummax`.
+cummax_model <- function(model, ...) UseMethod("cummax_model")
 
-cummax.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cummax", ...)
+cummax_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cummax", ...)
 
-#' cummin of a model (the Python method `cummin`)
-cummin <- function(model, ...) UseMethod("cummin")
+#' cummin_model of a model (the Python method `cummin`) Its core name is `cummin`.
+cummin_model <- function(model, ...) UseMethod("cummin_model")
 
-cummin.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cummin", ...)
+cummin_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "cummin", ...)
 
 #' scatter of a model (the Python method `scatter`)
 scatter <- function(model, ...) UseMethod("scatter")
@@ -6867,10 +6869,10 @@ rsqrt <- function(model, ...) UseMethod("rsqrt")
 
 rsqrt.mojolearn_model <- function(model, ...) .ml_apply_any(model, "rsqrt", ...)
 
-#' outer of a model (the Python method `outer`)
-outer <- function(model, ...) UseMethod("outer")
+#' outer_model of a model (the Python method `outer`) Its core name is `outer`.
+outer_model <- function(model, ...) UseMethod("outer_model")
 
-outer.mojolearn_model <- function(model, ...) .ml_apply_any(model, "outer", ...)
+outer_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "outer", ...)
 
 #' arange of a model (the Python method `arange`)
 arange <- function(model, ...) UseMethod("arange")
@@ -6892,15 +6894,15 @@ non_max_suppression <- function(model, ...) UseMethod("non_max_suppression")
 
 non_max_suppression.mojolearn_model <- function(model, ...) .ml_apply_any(model, "non_max_suppression", ...)
 
-#' lgamma of a model (the Python method `lgamma`)
-lgamma <- function(model, ...) UseMethod("lgamma")
+#' lgamma_model of a model (the Python method `lgamma`) Its core name is `lgamma`.
+lgamma_model <- function(model, ...) UseMethod("lgamma_model")
 
-lgamma.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lgamma", ...)
+lgamma_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "lgamma", ...)
 
-#' digamma of a model (the Python method `digamma`)
-digamma <- function(model, ...) UseMethod("digamma")
+#' digamma_model of a model (the Python method `digamma`) Its core name is `digamma`.
+digamma_model <- function(model, ...) UseMethod("digamma_model")
 
-digamma.mojolearn_model <- function(model, ...) .ml_apply_any(model, "digamma", ...)
+digamma_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "digamma", ...)
 
 #' randn_like of a model (the Python method `randn_like`)
 randn_like <- function(model, ...) UseMethod("randn_like")
@@ -7092,10 +7094,10 @@ inspect <- function(model, ...) UseMethod("inspect")
 
 inspect.mojolearn_model <- function(model, ...) .ml_apply_any(model, "inspect", ...)
 
-#' profile of a model (the Python method `profile`)
-profile <- function(model, ...) UseMethod("profile")
+#' profile_model of a model (the Python method `profile`) Its core name is `profile`.
+profile_model <- function(model, ...) UseMethod("profile_model")
 
-profile.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile", ...)
+profile_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "profile", ...)
 
 #' run_if of a model (the Python method `run_if`)
 run_if <- function(model, ...) UseMethod("run_if")
@@ -7197,10 +7199,10 @@ standard_exponential <- function(model, ...) UseMethod("standard_exponential")
 
 standard_exponential.mojolearn_model <- function(model, ...) .ml_apply_any(model, "standard_exponential", ...)
 
-#' gamma of a model (the Python method `gamma`)
-gamma <- function(model, ...) UseMethod("gamma")
+#' gamma_model of a model (the Python method `gamma`) Its core name is `gamma`.
+gamma_model <- function(model, ...) UseMethod("gamma_model")
 
-gamma.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gamma", ...)
+gamma_model.mojolearn_model <- function(model, ...) .ml_apply_any(model, "gamma", ...)
 
 #' standard_gamma of a model (the Python method `standard_gamma`)
 standard_gamma <- function(model, ...) UseMethod("standard_gamma")
@@ -8345,8 +8347,8 @@ lu_factor <- function(a, ..., numeric_mode = NULL, device = NULL) .ml_function_c
 # Solve a x = b (trans 0) or a^T x = b (trans 1 or 2) from lu_factor's pair (scipy.linalg.lu_solve): lu_and_piv is lu_factor's RESULT handle (the same refinement or device solve as Python's lu_factor -> lu_solve chain); a plain (lu, piv) tuple is given as the arrays lu and piv (Python's plain tuple: no refinement). A zero pivot gives 0 in that component of x.
 lu_solve <- function(lu_and_piv, b, ..., lu = NULL, piv = NULL, trans = 0, numeric_mode = NULL, device = NULL) .ml_function_call("lu_solve", list(lu = lu, piv = piv, b = b), list(lu_and_piv = lu_and_piv, trans = trans, numeric_mode = numeric_mode, device = device)[c(!missing(lu_and_piv), !missing(trans), !missing(numeric_mode), !missing(device))], list(...))
 
-# Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal.
-solve <- function(a, b, ..., numeric_mode = NULL, device = NULL) .ml_function_call("solve", list(a = a, b = b), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
+# Solve the square system a x = b (numpy.linalg.solve) by LU factorization with partial pivoting; a singular matrix gives the singular diagonal number (Python warns) rather than a refusal. Its core name is `solve`.
+solve_ <- function(a, b, ..., numeric_mode = NULL, device = NULL) .ml_function_call("solve", list(a = a, b = b), list(numeric_mode = numeric_mode, device = device)[c(!missing(numeric_mode), !missing(device))], list(...))
 
 # Least-squares solution of a x = b (numpy.linalg.lstsq) through the SVD of a; singular values at or below rcond * s.max() are zero. Returns x, residuals, rank and s.
 lstsq <- function(a, b, rcond = NULL, ..., numeric_mode = NULL, device = NULL) .ml_function_call("lstsq", list(a = a, b = b), list(rcond = rcond, numeric_mode = numeric_mode, device = device)[c(!missing(rcond), !missing(numeric_mode), !missing(device))], list(...))
@@ -9450,8 +9452,8 @@ check_verdict <- function(gpu = NULL, cpu = NULL, ...) .ml_function_call("check_
 # The numeric relaxations this core library was compiled with, as JSON text (an integer): bit i is set when row i of the mode policy table is relaxed (0 fold order, 1 contraction, 2 subnormal flush, 3 vendor math, 4 matrix units, 5 waits, 6 tile shape). 0 for every identical library.
 mode_policy_mask <- function(...) .ml_function_call("mode_policy_mask", list(), list(), list(...))
 
-# How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string).
-cite <- function(...) .ml_function_call("cite", list(), list(), list(...))
+# How to cite Mojolearn, as text: the paper's BibTeX entry, then a software BibTeX entry carrying the version of the installed library and the software concept DOI (as JSON text: a JSON string). Its core name is `cite`.
+cite_ <- function(...) .ml_function_call("cite", list(), list(), list(...))
 
 # Open a resident scope on the calling thread and return its handle (a JSON integer). Until resident_close(handle) on the same thread, every GPU fit, predict, transform, score, search and cross-validation of this thread keeps its large inputs (X, y, sample weights) on the device: each input buffer is uploaded once and read there by every later call, instead of being copied again per call, and the results are the same bits with and without the scope. A buffer is known by its address and length: until the close, do not write into a buffer you have passed inside the scope, and keep it allocated (a constant-time sample of its values is checked at each call, and a buffer whose sample changed is uploaded again, but a change the sample misses is not seen). Opening a scope on a thread that has one nests in it (the same handle; close it as many times). Keep the scope to one OS thread (in Go, runtime.LockOSThread, or WithResident). On the CPU library the scope keeps nothing and changes nothing.
 resident_open <- function(min_words = 65536, ...) .ml_function_call("resident_open", list(), list(min_words = min_words)[c(!missing(min_words))], list(...))

@@ -6,7 +6,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 726171433220557487
+const SCHEMA_HASH = 389399985262624853
 const _ABI_VERSION = 15
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768,)
@@ -16,6 +16,7 @@ const _LIST_WORDS = (drop = -1, passthrough = -2,)
 # ABI 11 (decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at construction and
 # set_params! (0: a manifest without it), and the Mojolearn version the package was generated for
 const _VALUE_LENT = Int64(256)
+const _VALUE_STRIDED = Int64(64)
 const _PACKAGE_VERSION = "0.9.1"
 
 """The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""

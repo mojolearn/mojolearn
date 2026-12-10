@@ -509,6 +509,11 @@ struct Extent {
     std::int64_t rows;
     std::int64_t cols;
     std::int64_t dtype = -1;  // adapters4 (genfix4 G4-4): the presented dtype (the model's own for a float64 model)
+    // audit of lane fix-round2b (MOJOLEARN_CALL_FORM_KEYWORDS): an answer the call's keywords size (the spherical
+    // transforms' pairs=true: float32 pairs, not complex64); rows / cols / dtype are the answer of a call WITHOUT
+    // keywords (written into the caller's dst as before); a call with keywords reads its RESULT (call_rows_any) or lets
+    // the core check the caller's dst (call_into)
+    bool keyword_sized = false;
 };
 
 class Pack;
@@ -3936,6 +3941,16 @@ protected:
                            std::initializer_list<detail::Named> extra = {}) {
         require();
         const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
+        if (size.keyword_sized && (!keywords.empty() || !detail::none_given(extra))) {
+            // lane fix-round2b, audit: an answer the call's keywords size (MOJOLEARN_CALL_FORM_KEYWORDS) asked WITH
+            // keywords: one named call with no dst, its first array field as the core shaped and typed it (pairs=true:
+            // float32 pairs). Without keywords the dst below, written by the core with no copy
+            Outputs out = named_result(m, X, y, Input(), keywords, extra);
+            for (std::size_t k = 0; k < out.size(); ++k) {  // driver-loop: over the RESULT's public fields (one)
+                if (out[k].present && out[k].kind == MOJOLEARN_OUTPUT_KIND_ARRAY) return out.take(k);
+            }
+            throw Error("RuntimeError: mojolearn: this " + std::string(estimator_) + " call answered no array");
+        }
         if (detail::element_size(size.dtype) == 0) {
             // adapters5 audit: a dtype this header has no element for is refused in words (before, a zero-byte buffer
             // was handed to the core as the call's dst)
@@ -3959,7 +3974,11 @@ protected:
         const bool plain = keywords.empty() && detail::none_given(extra) && X.present() && dst.cols() != 0;
         if (!plain) {
             const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
-            if (dst.rows() != size.rows || dst.cols() != size.cols) {
+            // lane fix-round2b, audit: an answer the call's keywords size (MOJOLEARN_CALL_FORM_KEYWORDS: pairs=true
+            // writes twice the columns the keyword-free form answers), asked with keywords, is not sized here: the
+            // core checks the caller's dst in its own words and writes straight into it
+            const bool keyworded = !keywords.empty() || !detail::none_given(extra);
+            if (!(size.keyword_sized && keyworded) && (dst.rows() != size.rows || dst.cols() != size.cols)) {
                 throw Error("ValueError: mojolearn: the output view is " + std::to_string(dst.rows()) + " x " +
                             std::to_string(dst.cols()) + "; this output is " + std::to_string(size.rows) + " x " +
                             std::to_string(size.cols));
@@ -4593,6 +4612,12 @@ private:
             // parity-api (2026-12-09): a ZERO-WIDTH output (MOJOLEARN_COLS_ZERO_WIDTH: rank 2, extents (rows, 0)): a
             // Matrix of rows x 0, the call made by `invoke` without a dst
             return detail::Extent{form[0], 0, form[2]};
+        }
+        if (form[7] == MOJOLEARN_CALL_FORM_KEYWORDS) {
+            // lane fix-round2b, audit: an answer the call's keywords size (the spherical transforms' pairs=true): the
+            // words are the answer without keywords; call_rows_any reads a keyworded call's RESULT, call_into lets the
+            // core check the caller's dst; without keywords every caller writes this form, as before
+            return detail::Extent{form[0], form[1], form[2], true};
         }
         if (form[7] == MOJOLEARN_CALL_FORM_RESULT) {
             throw Error("TypeError: mojolearn: this " + std::string(estimator_) +

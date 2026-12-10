@@ -2165,6 +2165,9 @@ SEXP ml_call_named(SEXP state, SEXP op_, SEXP X, SEXP y, SEXP weights, SEXP keyw
                                                                  xv != NULL ? 0 : ycols, -1, form));
             to_dst = !ML_RESULT_FORMED(form[7]);
         }
+        /* audit of lane fix-round2b (MOJOLEARN_CALL_FORM_KEYWORDS: an answer its keywords size, the spherical
+           transforms' pairs = TRUE): a call given keywords reads its RESULT; without keywords the dst above */
+        if (form[7] == MOJOLEARN_CALL_FORM_KEYWORDS && kw.n > 0) to_dst = 0;
         if (!to_dst) {
             n_dst = 0;
             want = 1;

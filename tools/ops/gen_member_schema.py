@@ -6850,6 +6850,8 @@ def mudata_docs(anndata, mudata):
 CORE_WORDS = {
     # core-labels-out W1 / W2 / W3 / W4
     "CLASSES_GIVEN": -2, "LAYOUT_Y_MATRIX": 4096, "CALL_FORM_DST": 0, "CALL_FORM_RESULT": 1,
+    # audit of lane fix-round2b: a dst without keywords, a RESULT with them (capi/mojolearn_core.h)
+    "CALL_FORM_KEYWORDS": 3,
     "PRESENT_ARRAY": 0, "PRESENT_SCALAR": 1, "PRESENT_TEXTS": 2, "PRESENT_BOOL": 3, "PRESENT_LIST": 4,
     "PRESENT_NONE": 5, "PRESENT_STATE": 6, "PRESENT_STATES": 7, "PRESENT_OPTIONAL": 8,
     "RESULT_FORM_VALUE": 0, "RESULT_FORM_FIELDS": 1, "RESULT_FORM_STATE": 2, "RESULT_FORM_STATES": 3,

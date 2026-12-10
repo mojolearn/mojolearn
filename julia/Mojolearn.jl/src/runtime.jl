@@ -70,6 +70,9 @@ const _CLASSES_GIVEN = Int64(-2)            # y AS THE CALLER HOLDS IT: the core
 const _CALL_FORM_RESULT = Int64(1)          # output_form: no dst, the output is the RESULT's field
 # ABI 15 (lane adapters-thin, THE LIST FORM): no dst, the RESULT holds one array per output of the fit (a LIST)
 const _CALL_FORM_LIST = Int64(2)
+# ABI 15 (audit of lane fix-round2b, MOJOLEARN_CALL_FORM_KEYWORDS): the dst of a call without keywords; a call with
+# keywords reads its RESULT (an answer its keywords size: the spherical transforms' pairs=true)
+const _CALL_FORM_KEYWORDS = Int64(3)
 # ABI 15 (lane adapters-thin, THE FORM OF A RESULT: mojolearn_result_form's form[1]; "@nesting" forms of its paths)
 const _RESULT_FORM_VALUE = Int64(0)
 const _RESULT_FORM_CSR = Int64(5)
@@ -2001,6 +2004,15 @@ function _call_rich(m::Estimator, s::_Method, args::Tuple, kwargs, r::_Rich = s.
             else
                 push_array!(name, a, dtypes)
             end
+        elseif !optional && name != "X" && name != "sample_weight"
+            # lane fix-julia-r audit (fix-cpp-args finding, as C++ / Rust / Go): a REQUIRED declared array not given
+            # keeps its slot as the one None form (no data, rank 0): the core reads some blocks by POSITION (conformal
+            # X_train, y_train, X_conformalize, y_conformalize), so leaving it out put the next array in its slot, read
+            # as the wrong argument; a None slot is the core's "missing required argument" in its words. ("X" and
+            # "sample_weight" go as the call's X and weights, never in the block; an absent OPTIONAL one is still not
+            # given)
+            push!(akeys, name); push!(adata, nothing); push!(aranks, 0); push!(ashapes, Int64[])
+            push!(adtypes, _DTYPE_F64)
         end
     end
     # the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)
@@ -2405,7 +2417,10 @@ function _apply(m::Estimator, s::_Method, X, y, w, kwargs)
     out = _serially(m) do
         form = by_x ? _output_form_x(m, h, s.op, flags, xa) :
                _output_form(m, h, s.op, flags | _steps_word(xa), nrows, xa.cols, Int64(0), Int64(-1))
-        (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST) &&
+        # (audit of lane fix-round2b: MOJOLEARN_CALL_FORM_KEYWORDS, an answer its keywords size: a call given keywords
+        # reads the RESULT, a call without them writes the dst the core lays out, no copy)
+        (form[8] == _CALL_FORM_RESULT || form[8] == _CALL_FORM_LIST ||
+         (form[8] == _CALL_FORM_KEYWORDS && !isempty(kw.keys))) &&
             return _list_or_value(_call!(m, h, s.op, flags, xa, ya, _NO_ARR, kw, nothing, 0, 0, nothing, true))
         dst, code, held = by_x ? _form_x_array(form) : (_form_array(form)..., nothing)
         _call!(m, h, s.op, flags, xa, ya, wa, kw, dst, form[2], code, nothing, false)

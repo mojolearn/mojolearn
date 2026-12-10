@@ -26,7 +26,8 @@ test_that("digest's value is ONE TREE with the leaf kinds; its arrays are the it
 
 test_that("an optimizer keeps its arrays and steps them; a class constant and a construction value read back", {
   opt <- sgd(list(c(0.5, -1, 0.25)), lr = 0.5)
-  step(opt, list(c(0.25, 0.5, -0.5)))
+  # (lane fix-julia-r: an optimizer's `step` is R's `step_model`, stats::step left unmasked: r_template.py R_BASE_NAMES)
+  step_model(opt, list(c(0.25, 0.5, -0.5)))
   expect_equal(held_params(opt)[[1L]], c(0.375, -1.25, 0.5))
   expect_equal(attribute(opt, "momentum"), 0)
   expect_identical(attribute(constant_lr(), "kind"), "constant")
