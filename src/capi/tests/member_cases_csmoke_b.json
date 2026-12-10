@@ -1354,13 +1354,13 @@
      "refusal": {"text": "FileNotFoundError: safetensors file does not exist"}},
 
     {"name": "p3lm3_hfconfig_from_text",
-     "fixture": "capi/tests/smoke_p3lm3.h:628-655 smoke_p3lm3: HFConfig(data='{\"model_type\": \"qwen2\", \"vocab_size\": 32}'): get('vocab_size') is the JSON text 32 (U8 bytes), get('absent', default='x') the JSON text \"x\", getitem('absent') refused as Python's KeyError, model_type 'qwen2'",
+     "fixture": "capi/tests/smoke_p3lm3.h:628-655 smoke_p3lm3: HFConfig(data='{\"model_type\": \"qwen2\", \"vocab_size\": 32}'): get('vocab_size') is the JSON text 32, get('absent', default='x') the JSON text \"x\" (each ONE TEXT value: core/schema/lm_causal.json get's \"text\": \"json\" output form, `_method_text_forms`; lane fix-csmoke: the case read the U8 bytes), getitem('absent') refused as Python's KeyError, model_type 'qwen2'",
      "estimator": "HFConfig",
      "construct": [{"param": "data", "kind": "str", "value": "{\"model_type\": \"qwen2\", \"vocab_size\": 32}"}],
      "calls": [
-       {"method": "get", "values": [{"key": "key", "kind": "str", "text": "vocab_size"}], "expect": [{"of": "value", "values": [51, 50]}]},
+       {"method": "get", "values": [{"key": "key", "kind": "str", "text": "vocab_size"}], "expect": [{"of": "value", "text": "32"}]},
        {"method": "get", "values": [{"key": "key", "kind": "str", "text": "absent"}, {"key": "default", "kind": "str", "text": "x"}],
-        "expect": [{"of": "value", "values": [34, 120, 34]}]},
+        "expect": [{"of": "value", "text": "\"x\""}]},
        {"method": "getitem", "values": [{"key": "key", "kind": "str", "text": "absent"}], "refusal": {"text": "KeyError: 'absent'"}},
        {"attribute": "model_type", "expect": [{"text": "qwen2"}]}
      ]},
