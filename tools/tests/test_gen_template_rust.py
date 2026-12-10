@@ -384,6 +384,7 @@ def test_label_sets_take_y_as_one_array_per_sample():
     xy = [{"name": "X", "shape": "[n,1]"}, {"name": "y", "dtype": "I32", "shape": "[m]", "class_codes": True,
                                             "labels": True}]
     text = text_of(estimator([fit(inputs=xy, **ragged), method("transform", op="TRANSFORM", inputs=xy, **ragged)]))
-    assert "pub fn fit(&mut self, y: &[ArrayRef<'_>]) -> Result<()> {" in text
-    assert "pub fn transform(&mut self, y: &[ArrayRef<'_>]) -> Result<Outputs> {" in text
+    # (fixed at the merge: one-call methods are `members!` macro rows, not written-out functions)
+    assert "fit(y: &[ArrayRef<'_>]) -> () = call_label_sets(" in text
+    assert "transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(" in text
     assert text.count("call_label_sets(") == 2
