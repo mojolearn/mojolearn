@@ -54,7 +54,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_SCORE,
     MEMBER_OP_SCORE_SAMPLES, MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_SCORE, MEMBER_CAN_SCORE_SAMPLES, MEMBER_CAN_EXPORT,
-    MEMBER_CAN_IMPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_DOOR, MEMBER_FAMILY_QUERY,
+    MEMBER_CAN_IMPORT, MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE, MEMBER_GIL_FREE, MEMBER_FAMILY_QUERY,
     MEMBER_FIT_OPTIONS, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     member_call_from_spans, member_unsupported,
 )
@@ -216,10 +216,12 @@ def covariance_kind_published(kind: Int) -> Bool:
 
 def _family_capabilities(flags: Int) -> Int:
     # No MEMBER_CAN_TEST_ROWS: the programs do not refuse a non-finite word of X; the caller's admission tests it.
-    # No sample weights. MEMBER_GIL_DOOR: the Discriminant members' rule (core/discriminant_member.mojo
-    # `_family_capabilities`): the x_prep transports behind the route are not traced for parallel workers.
+    # No sample weights. MEMBER_GIL_FREE: the Discriminant members' rule (core/discriminant_member.mojo
+    # `_family_capabilities`; lane lock-device, 2026-12-09: was the DOOR bit, the x_prep transports "not traced";
+    # now read: tables published once, core DeviceStores, the arena cache's lock, the context under the device-work
+    # lock).
     var mask = (MEMBER_CAN_FIT | MEMBER_CAN_SCORE | MEMBER_CAN_SCORE_SAMPLES | MEMBER_CAN_PREDICT
-                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_DOOR)
+                | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_GIL_FREE)
     if (flags & NB_ROUTE_DEV_STORE) != 0 and (flags & NB_ROUTE_RANGES) != 0:
         mask |= MEMBER_CAN_SCOPE
     if _route_gathers(flags):

@@ -93,7 +93,7 @@ from core.member_abi import (
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_MULTI_OUTPUT, MEMBER_CAN_FORECAST,
     MEMBER_CAN_IMPORT, MEMBER_IMPORT_DONE,
-    MEMBER_GIL_DOOR, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
+    MEMBER_GIL_FREE, MEMBER_HOME_HOST, MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX,
     MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY, MEMBER_SEEDS_LENT,
     member_call_from_spans, member_unsupported,
 )
@@ -862,7 +862,7 @@ def _hw_steps(slot: _SlotP, call: _CallP, start: Int, end: Int, target: Int) rai
     var seasonal = Int(slot[].words[1])
     var comps = Int(slot[].b1.unsafe_ptr())
     if tsa_hw_route_resident(call[].route):
-        # THE FIRST-QUERY RACE (lane concurrency): the kind is MEMBER_GIL_DOOR, so two door predicts of one state may
+        # THE FIRST-QUERY RACE (lane concurrency): the kind is MEMBER_GIL_FREE, so two door predicts of one state may
         # run at once with the GIL released; both used to see no resident copy, both minted one and one leaked. The
         # mint is published with one compare-exchange: the loser releases its own copy and queries the winner's.
         # One acquire load per query once minted (as the plain read before).
@@ -1677,10 +1677,12 @@ def _import(slot: _SlotP, call: _CallP) raises:
 def _forecast_x_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        # MEMBER_GIL_DOOR (THE GIL RULE, as the theta / ETS member): one operation at a time on the calling thread;
-        # the glue and Holt-Winters entries are the ones the Python doors call with the GIL released. Not
-        # MEMBER_GIL_FREE (the images are not traced).
-        return _capabilities() | MEMBER_GIL_DOOR
+        # MEMBER_GIL_FREE (THE GIL RULE, as the theta / ETS member; lane lock-device, 2026-12-09: was the DOOR bit,
+        # "the images are not traced"; now read): the glue entry is the sequence image forecast_seq reaches (its
+        # registries locked, its contexts under the device-work lock), the Holt-Winters resident registry
+        # (holtwinters/resident_state.mojo) has its lock word and hands out views, the resident mint is one
+        # compare-exchange (below), the store has its lock. So its C calls take no process lock.
+        return _capabilities() | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0

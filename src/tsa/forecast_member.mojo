@@ -126,6 +126,7 @@ from core.member_abi import (
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_FAMILY_QUERY,
     member_publish, member_call_from_spans, member_unsupported,
 )
+from core.member_abi import MEMBER_GIL_FREE
 from core.member_families import MEMBER_FAMILY_FORECAST
 from core.device_route import DeviceRoute
 from core.native_descriptor_abi import NativeDescriptorError
@@ -1066,7 +1067,12 @@ def _forecast_member(operation: Int, address: Int) raises -> Int:
             var held = _SlotP(unsafe_from_address=_lookup(call[].state, False))
             if held[].series_at != 0 or held[].exog_at != 0 or held[].params_at != 0:
                 mask |= MEMBER_BORROWS_FIT  # this state reads a caller's block now (THE LIFETIME RULE)
-        return mask
+        # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store has
+        # its lock, the ARIMA resident registry (arima/resident_state.mojo) its lock word and views (round 4's
+        # "resident table held by the door" is that registry: every step locked, a query works on a view), the tsa
+        # store (tsa/tsa_store.mojo) is a core DeviceStore, the contexts are used under the device-work lock. So its
+        # C calls take no process lock.
+        return mask | MEMBER_GIL_FREE
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
