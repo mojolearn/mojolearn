@@ -6708,12 +6708,19 @@ def _function_call(f, arrays, values, outs=()):
                 if f.result_type is not None:
                     keyed = {k: f.result_type(*[part.get(n) for n in f.out_names]) for k, part in keyed.items()}
         scalar = 0
-        # lane fix-py-conf: the outputs that do not exist for these values (the RESULT's "@present", which the core
-        # adds only when one is absent: signal.butter's b / a for output='sos', optimize.minimize's jac) are None, never
-        # read: reading one raised the core's "the result has no field" KeyError
-        present = _present_of(result.value, no) if result.value and not per_key else None
+        # lane fix-py-conf: the outputs that do not exist for these values are None, never read. An ARRAY output's
+        # condition ("when") is the sizing's dtype -1 (no dst, not read below); a SCALAR the entry's result word leaves
+        # out (catboost_auto_learning_rate's learning_rate) is NaN in `values`, told from a real NaN by the RESULT's
+        # "@present". (audit fix-py-conf, CARE: the "@present" probe is made only for a NaN scalar, at most once per
+        # call; it was made on every call that answered a RESULT, where the sizing already says which arrays exist)
+        present = None
         for k in range(no if not per_key else 0):
-            gone = present is not None and not present[k]
+            gone = False
+            if f.out_kinds[k] == OUTPUT_KIND_SCALAR and s_dtypes[k] >= 0 and result.value \
+                    and values_out[scalar] != values_out[scalar]:
+                if present is None:
+                    present = _present_of(result.value, no) or b"\x01" * no
+                gone = not present[k]
             if f.out_kinds[k] == OUTPUT_KIND_SCALAR:
                 if s_dtypes[k] >= 0 and not gone:
                     # (lane wiring-core, parity-main G02 W10: an I64 scalar is Python's int, as the old functions
@@ -6723,8 +6730,6 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = int(values_out[scalar]) if s_dtypes[k] == DTYPE_I64 else (
                         values_out[scalar] != 0.0 if s_dtypes[k] == _W["DTYPE_BOOL"] else values_out[scalar])
                 scalar += 1
-            elif gone:
-                continue  # (lane fix-py-conf: absent for these values: None)
             elif dsts[k] is not None:
                 outputs[k] = dsts[k] if (s_ranks[k] or f.out_names[k] in given) else dsts[k][0]
             elif f.out_names[k] in f.sizes_outputs:
