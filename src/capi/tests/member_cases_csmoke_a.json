@@ -2959,6 +2959,48 @@
        {"make": {"estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}]}, "as": "$twin"},
        {"method": "fit", "on": "$twin", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
        {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+    {"name": "cases2_misca2_split_conformal", "fixture": "capi/tests/smoke_misca2.h:69-121 (7346f9a9e9) ma2_conformal: SplitConformalRegressor(estimator = a LinearRegression state, confidence_level (0.5, 0.7, 0.9), prefit False), the nested state freed at once (the conformal state holds its own copy); fit on y = 2 x0 + 1 (six rows), conformalize on four rows 1, 2, 3, 4 above the line: y_pred_intervals (6, 2, 3) is the line -/+ 3, 4, 4 at the three levels within 1e-3 (the ceil((m + 1) c)-th smallest score, the last clipped to the largest); predict_interval(allow_infinite_bounds=1) refused in the door's words (lane cases2, version 2 construct ref; the C's positional block arrays are named as the manifest declares them)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"make": {"estimator": "SplitConformalRegressor", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "confidence_level", "kind": "numbers", "value": [0.5, 0.7, 0.9]}, {"param": "prefit", "kind": "bool", "value": false}]}, "as": "$scr"},
+       {"method": "fit", "on": "$scr", "arrays": [{"key": "X_train", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}, {"key": "y_train", "dtype": "F32", "rows": 6, "cols": 0, "data": [1, 3, 5, 7, 9, 11]}]},
+       {"method": "conformalize", "on": "$scr", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
+       {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "shape": [6, 2, 3], "tolerance": 1e-3,
+                    "values": [-2, -3, -3, 4, 5, 5, 0, -1, -1, 6, 7, 7, 2, 1, 1, 8, 9, 9, 4, 3, 3, 10, 11, 11, 6, 5, 5, 12, 13, 13, 8, 7, 7, 14, 15, 15]}]},
+       {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "values": [{"key": "allow_infinite_bounds", "kind": "int", "integer": 1}],
+        "refusal": {"text": "TypeError: SplitConformalRegressor.predict_interval: allow_infinite_bounds must be True or False"}}
+     ]},
+    {"name": "cases2_misca2_tree_explainer_additive", "fixture": "capi/tests/smoke_misca2.h:123-196 (7346f9a9e9) ma2_explainers: a three-tree RandomForestRegressor(n_estimators 3, random_state 0) fitted on two informative features (8 rows); TreeExplainer(model = it, data = the 8 x 2 rows): shap_values is (8, 2) and per row the values plus expected_value equal the forest's own prediction within 1e-3 (exact TreeSHAP's additivity) (lane cases2, version 2 construct ref, apply sum_rows, ref_minus)",
+     "calls": [
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$rf"},
+       {"method": "fit", "on": "$rf", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"method": "predict", "on": "$rf", "as": "$pred", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$rf"}, {"param": "data", "kind": "array", "cols": 2, "value": [[0, 0], [0, 1], [1, 0], [1, 1], [5, 5], [5, 6], [6, 5], [6, 6]]}]}, "as": "$ex"},
+       {"attribute": "expected_value", "on": "$ex", "as": "$ev"},
+       {"method": "shap_values", "on": "$ex", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}],
+        "expect": [{"of": "shap_values", "shape": [8, 2]},
+                   {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-3}]}
+     ]},
+    {"name": "cases2_misca2_kernel_explainer_additive", "fixture": "capi/tests/smoke_misca2.h:123-196 (7346f9a9e9) ma2_explainers: a LinearRegression fitted on the same two features; KernelExplainer(model = it, data = the 8 x 2 rows, random_state 0): every coalition enumerated, per row the values plus expected_value equal the model's prediction within 1e-3 (the solve's efficiency) (lane cases2)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"method": "predict", "on": "$lr", "as": "$pred", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}]},
+       {"make": {"estimator": "KernelExplainer", "construct": [{"param": "model", "ref": "$lr"}, {"param": "data", "kind": "array", "cols": 2, "value": [[0, 0], [0, 1], [1, 0], [1, 1], [5, 5], [5, 6], [6, 5], [6, 6]]}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$ex"},
+       {"attribute": "expected_value", "on": "$ex", "as": "$ev"},
+       {"method": "shap_values", "on": "$ex", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}],
+        "expect": [{"of": "shap_values", "shape": [8, 2]},
+                   {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-3}]}
+     ]},
+    {"name": "cases2_misca2_tree_explainer_of_a_linear_model", "fixture": "capi/tests/smoke_misca2.h:181-194 (7346f9a9e9) ma2_explainers: TreeExplainer over a fitted LinearRegression is refused in the door's words (lane cases2, version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$lr"}, {"param": "data", "kind": "array", "cols": 2, "value": [[0, 0], [0, 1], [1, 0], [1, 1], [5, 5], [5, 6], [6, 5], [6, 6]]}]}, "as": "$ex",
+        "refusal": {"text": "NotImplementedError: TreeExplainer requires a fitted built-in flat forest, decision tree or DART model"}}
      ]}
   ]
 }
