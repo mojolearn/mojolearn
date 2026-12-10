@@ -2133,6 +2133,13 @@
         "expect": [{"of": "indices", "shape": [2, 2]},
                    {"of": "indices", "row": 0, "in_set": [0, 1, 2], "distinct": true},
                    {"of": "indices", "row": 1, "in_set": [3, 4], "distinct": true}]}
+     ]},
+    {"name": "cases2_p3digest_fast_training_digest", "column": "fast",
+     "fixture": "capi/tests/smoke_p3digest.h:163-180 (7346f9a9e9) smoke_p3digest: a fast library's StandardScaler fitted on p3digest_rows (12 x 3: 0.5 i, (3 i mod 5) - 2, 10 + 4 (i mod 2)) has no training digest, refused in digest_'s words (fast promises no identical bits) (lane cases2, version 2 training_digest)",
+     "estimator": "StandardScaler",
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [0, -2, 10, 0.5, 1, 14, 1, -1, 10, 1.5, 2, 14, 2, 0, 10, 2.5, -2, 14, 3, 1, 10, 3.5, -1, 14, 4, 2, 10, 4.5, 0, 14, 5, -2, 10, 5.5, 1, 14]}]},
+       {"training_digest": true, "refusal": {"text": "AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so a fast model has no digest"}}
      ]}
   ]
 }
