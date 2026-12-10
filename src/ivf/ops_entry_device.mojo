@@ -6,10 +6,12 @@ two Python lists, over the same typed RUN bodies (bindings/ivf_device_run.mojo,
 ivf/resident.mojo) on the binding's one process-lifetime DeviceContext. No
 kernel, route or statement order changed, so the bits are the exports'.
 
-The entry is called with the GIL HELD, as the exports ran: the resident
-registry (ivf/resident.mojo `IVF_FLAT_REGISTRY`) is an unlocked dictionary
-and the process DeviceContext is shared, and both were serialized by the
-interpreter lock. Typed Mojo only, no Python import.
+Threads (lane lock-device, 2026-12-09): the resident registry
+(ivf/resident.mojo `IVF_FLAT_REGISTRY`) has its own lock (one dictionary
+step, core/registry_lock.mojo), and the shared process DeviceContext is
+used only under the device-work lock this entry holds (`ivf_ops_device_v1`),
+so the entry may be called from several threads at once. Before: the GIL,
+then the core's process lock. Typed Mojo only, no Python import.
 """
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from checks.vendor import COMPILED_VENDOR
