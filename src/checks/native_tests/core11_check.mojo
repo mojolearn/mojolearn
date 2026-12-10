@@ -26,6 +26,7 @@ from core.member_schema_run import schema_method_find
 from core.member_array_block import member_array_block
 from core.member_call_forms import member_call_label_sets
 from core.member_abi import MemberCall, MEMBER_I64, MEMBER_F64
+from core.member_abi import MEMBER_BOOL, MEMBER_U8  # lane core-audit3: the flag field's digest
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items, _nest_outputs
 from core.function_digest import function_digest_text, function_digest_field
@@ -251,6 +252,24 @@ def test_digest_outputs() raises:
     require(function_digest_text(String("minimize"), other, ab) != one, "a changed value changes the digest")
     var field = function_digest_field(String("digest_"), one)
     require(field.rank == 0 and field.dtype == SCHEMA_DTYPE_TEXT and len(field.data) == 65, "one NUL-ended str")
+
+
+def test_digest_of_a_flag_field() raises:
+    # lane core-audit3: linprog's / minimize's `success` is a BOOL field ("text": "bool"): hashed as numpy's bool
+    # ("|b1"), never refused, and told from the same bytes as uint8 ("|u1"); a scalar flag (rank 0) too
+    var flags: List[UInt8] = [1, 0]
+    var as_bool = List[ResultArray]()
+    as_bool.append(ResultArray(String("success"), MEMBER_BOOL, 1, 2, 0, flags.copy()))
+    var as_u8 = List[ResultArray]()
+    as_u8.append(ResultArray(String("success"), MEMBER_U8, 1, 2, 0, flags.copy()))
+    var names: List[String] = ["success"]
+    var b = function_digest_text(String("linprog"), as_bool, names)
+    var u = function_digest_text(String("linprog"), as_u8, names)
+    require(b.byte_length() == 64 and u.byte_length() == 64 and b != u, "bool and uint8 hash apart: " + b)
+    var one_flag = List[ResultArray]()
+    var flag: List[UInt8] = [1]
+    one_flag.append(ResultArray(String("success"), MEMBER_BOOL, 0, 1, 0, flag^))
+    require(function_digest_text(String("minimize"), one_flag, names).byte_length() == 64, "a scalar flag is hashed")
 
 
 def test_resample_one_item_is_itself() raises:
