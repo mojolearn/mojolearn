@@ -1154,6 +1154,67 @@
         "arrays": [{"key": "coords", "dtype": "F32", "shape": [60, 2], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 1}}, {"key": "clusters", "dtype": "I64", "shape": [60], "fill": {"rule": "tile", "values": [0, 1]}}]},
        {"function": "ripley", "values": [{"key": "mode", "kind": "str", "text": "K"}, {"key": "edge_correction", "kind": "str", "text": "translation"}, {"key": "window", "kind": "numbers", "tuple": [-0.5, 1.5, -0.5, 1.5]}, {"key": "area", "kind": "float", "number": 4.0}, {"key": "n_simulations", "kind": "int", "integer": 1}, {"key": "n_observations", "kind": "int", "integer": 16}, {"key": "max_dist", "kind": "float", "number": 0.3}, {"key": "n_steps", "kind": "int", "integer": 4}],
         "arrays": [{"key": "coords", "dtype": "F32", "shape": [60, 2], "fill": {"rule": "lcg", "seed": 5, "lo": 0, "hi": 1}}, {"key": "clusters", "dtype": "I64", "shape": [60], "fill": {"rule": "tile", "values": [0, 1]}}]}
+     ]},
+    {"name": "or29_qr_default_is_mode_r", "fixture": "test_parity_linalg.py:24-43 (archive) test_qr_default_preserves_published_r_only_shape_and_bytes: linalg.qr(a (48, 5) float32) answers R (5, 5) with the words of linalg.qr(a, mode='r'). The old a was a numpy draw: lcg data here (a relation between two calls) (checks-a owed-remaining 29)",
+     "calls": [
+       {"function": "linalg.qr", "as": "$d", "arrays": [{"key": "a", "dtype": "F32", "shape": [48, 5], "fill": {"rule": "lcg", "seed": 5, "lo": -2, "hi": 2}}],
+        "expect": [{"of": "R", "shape": [5, 5]}]},
+       {"function": "linalg.qr", "values": [{"key": "mode", "kind": "str", "text": "r"}], "arrays": [{"key": "a", "dtype": "F32", "shape": [48, 5], "fill": {"rule": "lcg", "seed": 5, "lo": -2, "hi": 2}}],
+        "expect": [{"of": "R", "same_as": "$d.R"}]}
+     ]},
+    {"name": "or298_matmul_int15_contracted_extent_above_the_bound", "fixture": "test_parity_linalg_gemm.py:153-157 (archive) test_int15_contracted_extent_above_the_bound_is_refused_by_name: matmul_int15 of two int15 operands (hi, lo zeros (1, 65537) int8, exponents zeros (1,) int32) whose contracted extent is INT15_MAX_K + 1 = 65537 is refused naming 65536 (the operands are generated: fill) (checks-a owed-remaining 298)",
+     "calls": [
+       {"function": "linalg.matmul_int15",
+        "arrays": [{"key": "a", "dtype": "I8", "shape": [1, 65537], "fill": {"rule": "tile", "values": [0]}}, {"key": "a_lo", "dtype": "I8", "shape": [1, 65537], "fill": {"rule": "tile", "values": [0]}}, {"key": "a_exponents", "dtype": "I32", "shape": [1], "data": [0]},
+                   {"key": "b", "dtype": "I8", "shape": [1, 65537], "fill": {"rule": "tile", "values": [0]}}, {"key": "b_lo", "dtype": "I8", "shape": [1, 65537], "fill": {"rule": "tile", "values": [0]}}, {"key": "b_exponents", "dtype": "I32", "shape": [1], "data": [0]}],
+        "refusal": {"contains": "65536"}}
+     ]},
+    {"name": "or297_fast_column_makes_no_identity_claim", "fixture": "test_parity_linalg_gemm.py:135-142 (archive) test_fast_column_makes_no_identity_claim (fast libraries): linalg.profile() identity_claimed is False; matmul(a (6, 200), b (200, 5)) with the identical=True default is refused (RuntimeError); identical=False answers a finite float32 (6, 5) product, the same words twice. The old operands were a numpy draw: lcg data here (checks-a owed-remaining 297)",
+     "column": "fast",
+     "calls": [
+       {"function": "linalg.profile", "expect": [{"of": "identity_claimed", "values": [0]}]},
+       {"function": "linalg.matmul", "arrays": [{"key": "a", "dtype": "F32", "shape": [6, 200], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}, {"key": "b", "dtype": "F32", "shape": [200, 5], "fill": {"rule": "lcg", "seed": 4, "lo": -2, "hi": 2}}],
+        "refusal": {"prefix": "RuntimeError"}},
+       {"function": "linalg.matmul", "as": "$g", "values": [{"key": "identical", "kind": "bool", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [6, 200], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}, {"key": "b", "dtype": "F32", "shape": [200, 5], "fill": {"rule": "lcg", "seed": 4, "lo": -2, "hi": 2}}],
+        "expect": [{"of": "product", "shape": [6, 5], "dtype": "F32", "finite": true}]},
+       {"function": "linalg.matmul", "values": [{"key": "identical", "kind": "bool", "integer": 0}], "arrays": [{"key": "a", "dtype": "F32", "shape": [6, 200], "fill": {"rule": "lcg", "seed": 3, "lo": -2, "hi": 2}}, {"key": "b", "dtype": "F32", "shape": [200, 5], "fill": {"rule": "lcg", "seed": 4, "lo": -2, "hi": 2}}],
+        "expect": [{"of": "product", "same_as": "$g.product"}]}
+     ]},
+    {"name": "or293_matmul_orientations_are_one_product", "fixture": "test_parity_linalg_gemm.py:70-77 (archive) test_orientations_are_one_product at (m, k, n) = (7, 33, 5) (identical libraries): matmul(a, b) is float32 (7, 5) and matmul(a, b.T, transpose_b=True) and matmul(a.T, b, transpose_a=True) give its words. The old operands were numpy draws; here a's rows are one 33-value row (a = tile(u), so a.T = repeat(u, 7)) and b's rows one 5-value row (b = tile(v), b.T = repeat(v, 33)), so each transpose is a generated array; the strided / Fortran / out= arms (oR294 oR295) are buffer layouts the adapters pass, not cases (checks-a owed-remaining 293)",
+     "column": "identical",
+     "calls": [
+       {"function": "linalg.matmul", "as": "$nn",
+        "arrays": [{"key": "a", "dtype": "F32", "shape": [7, 33], "fill": {"rule": "tile", "values": [0.137, -0.291, 0.443, 0.719, -0.861, 0.053, -0.377, 0.981, -0.613, 0.257, 0.509, -0.149, 0.833, -0.467, 0.311, -0.059, 0.677, -0.923, 0.199, 0.401, -0.743, 0.887, -0.031, 0.563, -0.211, 0.349, -0.797, 0.619, 0.071, -0.523, 0.953, -0.181, 0.433]}},
+                   {"key": "b", "dtype": "F32", "shape": [33, 5], "fill": {"rule": "tile", "values": [0.7, -1.3, 0.21, 2.9, -0.57]}}],
+        "expect": [{"of": "product", "shape": [7, 5], "dtype": "F32"}]},
+       {"function": "linalg.matmul", "values": [{"key": "transpose_b", "kind": "bool", "integer": 1}],
+        "arrays": [{"key": "a", "dtype": "F32", "shape": [7, 33], "fill": {"rule": "tile", "values": [0.137, -0.291, 0.443, 0.719, -0.861, 0.053, -0.377, 0.981, -0.613, 0.257, 0.509, -0.149, 0.833, -0.467, 0.311, -0.059, 0.677, -0.923, 0.199, 0.401, -0.743, 0.887, -0.031, 0.563, -0.211, 0.349, -0.797, 0.619, 0.071, -0.523, 0.953, -0.181, 0.433]}},
+                   {"key": "b", "dtype": "F32", "shape": [5, 33], "fill": {"rule": "repeat", "values": [0.7, -1.3, 0.21, 2.9, -0.57], "times": 33}}],
+        "expect": [{"of": "product", "same_as": "$nn.product"}]},
+       {"function": "linalg.matmul", "values": [{"key": "transpose_a", "kind": "bool", "integer": 1}],
+        "arrays": [{"key": "a", "dtype": "F32", "shape": [33, 7], "fill": {"rule": "repeat", "values": [0.137, -0.291, 0.443, 0.719, -0.861, 0.053, -0.377, 0.981, -0.613, 0.257, 0.509, -0.149, 0.833, -0.467, 0.311, -0.059, 0.677, -0.923, 0.199, 0.401, -0.743, 0.887, -0.031, 0.563, -0.211, 0.349, -0.797, 0.619, 0.071, -0.523, 0.953, -0.181, 0.433], "times": 7}},
+                   {"key": "b", "dtype": "F32", "shape": [33, 5], "fill": {"rule": "tile", "values": [0.7, -1.3, 0.21, 2.9, -0.57]}}],
+        "expect": [{"of": "product", "same_as": "$nn.product"}]}
+     ]},
+    {"name": "or296_matmul_rows_and_columns_are_their_slice", "fixture": "test_parity_linalg_gemm.py:105-121 (archive) test_rows_and_columns_alone_are_their_slice_of_the_batch (identical libraries): with a (32, 77) and b (77, 16), the product of a's row i alone (i = 0, 5, 31), of rows 8:24, and of b's column 7 alone are the matching slices of the full product, word for word. The old operands were numpy draws: here a = arange (a[i] = arange from 77 i) and b = arange (b[:, 7] = arange from 7 step 16), so every slice is a generated array; the gathered rows [3, 17, 3, 0] and the columns 4:12 are not a rule (checks-a owed-remaining 296)",
+     "column": "identical",
+     "calls": [
+       {"function": "linalg.matmul", "as": "$f", "arrays": [{"key": "a", "dtype": "F32", "shape": [32, 77], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "b", "dtype": "F32", "shape": [77, 16], "fill": {"rule": "arange", "start": 0, "step": 1}}]},
+       {"function": "linalg.matmul", "arrays": [{"key": "a", "dtype": "F32", "shape": [32, 77], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "b", "dtype": "F32", "shape": [77, 16], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+        "expect": [{"of": "product", "same_as": "$f.product"}]},
+       {"function": "linalg.matmul", "arrays": [{"key": "a", "dtype": "F32", "shape": [1, 77], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "b", "dtype": "F32", "shape": [77, 16], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+        "expect": [{"of": "product", "same_as": "$f.product", "ref_row": 0}]},
+       {"function": "linalg.matmul", "arrays": [{"key": "a", "dtype": "F32", "shape": [1, 77], "fill": {"rule": "arange", "start": 385, "step": 1}}, {"key": "b", "dtype": "F32", "shape": [77, 16], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+        "expect": [{"of": "product", "same_as": "$f.product", "ref_row": 5}]},
+       {"function": "linalg.matmul", "arrays": [{"key": "a", "dtype": "F32", "shape": [1, 77], "fill": {"rule": "arange", "start": 2387, "step": 1}}, {"key": "b", "dtype": "F32", "shape": [77, 16], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+        "expect": [{"of": "product", "same_as": "$f.product", "ref_row": 31}]},
+       {"function": "linalg.matmul", "arrays": [{"key": "a", "dtype": "F32", "shape": [16, 77], "fill": {"rule": "arange", "start": 616, "step": 1}}, {"key": "b", "dtype": "F32", "shape": [77, 16], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+        "expect": [{"of": "product", "row": 0, "same_as": "$f.product", "ref_row": 8}, {"of": "product", "row": 1, "same_as": "$f.product", "ref_row": 9}, {"of": "product", "row": 2, "same_as": "$f.product", "ref_row": 10}, {"of": "product", "row": 3, "same_as": "$f.product", "ref_row": 11},
+                   {"of": "product", "row": 4, "same_as": "$f.product", "ref_row": 12}, {"of": "product", "row": 5, "same_as": "$f.product", "ref_row": 13}, {"of": "product", "row": 6, "same_as": "$f.product", "ref_row": 14}, {"of": "product", "row": 7, "same_as": "$f.product", "ref_row": 15},
+                   {"of": "product", "row": 8, "same_as": "$f.product", "ref_row": 16}, {"of": "product", "row": 9, "same_as": "$f.product", "ref_row": 17}, {"of": "product", "row": 10, "same_as": "$f.product", "ref_row": 18}, {"of": "product", "row": 11, "same_as": "$f.product", "ref_row": 19},
+                   {"of": "product", "row": 12, "same_as": "$f.product", "ref_row": 20}, {"of": "product", "row": 13, "same_as": "$f.product", "ref_row": 21}, {"of": "product", "row": 14, "same_as": "$f.product", "ref_row": 22}, {"of": "product", "row": 15, "same_as": "$f.product", "ref_row": 23}]},
+       {"function": "linalg.matmul", "arrays": [{"key": "a", "dtype": "F32", "shape": [32, 77], "fill": {"rule": "arange", "start": 0, "step": 1}}, {"key": "b", "dtype": "F32", "shape": [77, 1], "fill": {"rule": "arange", "start": 7, "step": 16}}],
+        "expect": [{"of": "product", "same_as": "$f.product", "ref_col": 7}]}
      ]}
   ]
 }
