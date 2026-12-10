@@ -144,8 +144,9 @@ def test_the_key_reads_pixi_toml_without_task_tables_only():
 
 
 def test_the_key_reads_modules_as_raw_bytes(tmp_path):
-    # a `#` line inside a data literal after a line the old comment filter misread (`'''` inside a closed docstring)
-    (tmp_path / "m.mojo").write_text('"""phi\'\'\' = 1."""\ncomptime T = """\n# row one\n"""\n')
+    # a `#` line inside a data literal that the old comment filter dropped: `'''` inside a closed docstring set it in a
+    # `'''` string, so it missed the real `"""` opening, and the data's own `'''` set it back outside a string
+    (tmp_path / "m.mojo").write_text('"""phi\'\'\' = 1."""\ncomptime T = """\nx \'\'\'\n# row one\n"""\n')
     first = cs._closure_digest(tmp_path, "m.mojo")
-    (tmp_path / "m.mojo").write_text('"""phi\'\'\' = 1."""\ncomptime T = """\n# row two\n"""\n')
+    (tmp_path / "m.mojo").write_text('"""phi\'\'\' = 1."""\ncomptime T = """\nx \'\'\'\n# row two\n"""\n')
     assert cs._closure_digest(tmp_path, "m.mojo") != first
