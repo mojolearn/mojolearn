@@ -128,15 +128,17 @@ fi
 # and tests/ (one grep over the tree, as grep_paths reads it).
 import_pattern='^[[:space:]]*(from|import)[[:space:]]+(bindings|providers\.python)\.[A-Za-z0-9_]'
 import_lines() {
+    # (--text, lane json-compact: .gitattributes marks generated files -diff; without it git grep prints
+    # "Binary file X matches" for them instead of the importing line)
     local out status
     if [ $in_git = 1 ]; then
         if [ -n "$rev" ]; then
-            out=$(git grep -E "$import_pattern" "$rev" -- '*.mojo' \
+            out=$(git grep --text -E "$import_pattern" "$rev" -- '*.mojo' \
                   ':(exclude)experiments/' ':(exclude)bench/' ':(exclude)tests/')
             status=$?
             out=$(printf '%s' "$out" | sed "s#^$rev:##")
         else
-            out=$(git grep -H --untracked -E "$import_pattern" -- '*.mojo' \
+            out=$(git grep --text -H --untracked -E "$import_pattern" -- '*.mojo' \
                   ':(exclude)experiments/' ':(exclude)bench/' ':(exclude)tests/')
             status=$?
         fi
