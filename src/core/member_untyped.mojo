@@ -17,6 +17,7 @@ from kind_texts (INT / FLOAT taken: their text is ""). Inside a TREE each adapte
 Cost: one compare per given value (`untyped_marked`); the rule only for a marked value, once per construction or call.
 """
 from core.member_schema_types import SchemaValue, SchemaParam, SchemaEstimator, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT
+from core.member_schema_types import SCHEMA_VALUE_NUMBERS  # lane core10 (J2: an untyped scalar as a list of one)
 
 #: the `integer` word of a FLOAT decoded from MOJOLEARN_VALUE_UNTYPED ("uTypedNo" read as bytes; no FLOAT carries it)
 comptime UNTYPED_MARK = Int64(0x7554797065644E6F)
@@ -45,6 +46,17 @@ def untyped_resolve(p: SchemaParam, value: SchemaValue) -> SchemaValue:
     var x = value.number
     var rule = untyped_rule(p)
     var whole = x == x and x - x == 0.0 and x > -9.2e18 and x < 9.2e18 and Float64(Int(x)) == x
+    if (len(p.kind_texts) > SCHEMA_VALUE_NUMBERS and p.kind_texts[SCHEMA_VALUE_NUMBERS].byte_length() == 0
+            and p.kind_texts[SCHEMA_VALUE_INT].byte_length() > 0 and p.kind_texts[SCHEMA_VALUE_FLOAT].byte_length() > 0):
+        # lane core10 (item 2, J2: R's / MATLAB's scalar is a vector of length one): a parameter that takes only a LIST
+        # of numbers (no scalar) reads the untyped double as the list of it, its exact int too when whole (an INT_LIST);
+        # Python never sends an untyped value, so its own refusal of a scalar there is unchanged
+        var one: List[Float64] = [x]
+        var listed = SchemaValue(one^)
+        if whole:
+            listed.exact = [Int64(Int(x))]
+        listed.text = value.text.copy()
+        return listed^
     if rule != 0 and whole and (rule == 1 or x > 1.0 or x < -1.0):
         return SchemaValue(SCHEMA_VALUE_INT, x, Int64(Int(x)), value.text.copy())
     var out = value.copy()
