@@ -252,35 +252,9 @@ static void ps_multi_case(void) {
 
 static void ps_refusal_case(void) {
     int64_t base = ps_ridge(0.0, 0);
-    const char *keys[1] = {"scoring"};
-    int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-    double nums[1] = {0.0};
-    int64_t ints[1] = {0};
-    const char *texts[1] = {"nope"};
-    int64_t family = -1;
-    int64_t search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, base, 1, keys, kinds, nums, ints, texts, &family);
-    REFUSED(ps_fit(family, search), "an unknown scorer name");
-    CHECK(strstr(last_error(), "'nope' is not a valid scoring value. Use sklearn.metrics.get_scorer_names() to get "
-                               "valid options.") != NULL, "the unknown scorer words: %s", last_error());
-    OK(mojolearn_member_free(family, search));
-    const char *cv_key[1] = {"cv"};
-    int64_t cv_kind[1] = {MOJOLEARN_VALUE_INT};
-    double cv_num[1] = {1.0};
-    int64_t cv_int[1] = {1};
-    search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, base, 1, cv_key, cv_kind, cv_num, cv_int, NULL, &family);
-    REFUSED(ps_fit(family, search), "cv=1");
-    CHECK(strstr(last_error(), "n_splits") != NULL, "KFold's n_splits words for cv=1: %s", last_error());
-    OK(mojolearn_member_free(family, search));
-    /* n_jobs=0: the Python fit's first words (bindings/msel_cv_door.mojo:522-523, `msel_unit_jobs`) */
-    const char *j_key[1] = {"n_jobs"};
-    int64_t j_kind[1] = {MOJOLEARN_VALUE_INT};
-    double j_num[1] = {0.0};
-    int64_t j_int[1] = {0};
-    search = ps_search(MOJOLEARN_EST_GRIDSEARCHCV, base, 1, j_key, j_kind, j_num, j_int, NULL, &family);
-    REFUSED(ps_fit(family, search), "n_jobs=0");
-    CHECK(strstr(last_error(), "n_jobs == 0 in Parallel has no meaning") != NULL, "joblib's n_jobs=0 words: %s",
-          last_error());
-    OK(mojolearn_member_free(family, search));
+    int64_t family = -1, search = 0;
+    /* lane conv-b: an unknown scorer name, cv=1 and n_jobs=0 refused at the fit (no grid set) are the member case
+       conv_b.p3search_refusal_case_no_grid */
     /* groups with an int cv: KFold ignores them (scikit-learn; bindings/msel_split_door.mojo:1220 reads groups for
      * the group splitters only), so the fit equals the fit without them, bit for bit (audit p3-e1c: refused before) */
     const double alphas[2] = {0.1, 1.0};

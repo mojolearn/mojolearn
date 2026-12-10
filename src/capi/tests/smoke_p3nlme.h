@@ -18,6 +18,10 @@
  * y = DV; AMT, EVID, MDV, RATE, CMT, SS, II, ADDL, COV are optional keyword ARRAYS of those names (here AMT, and RATE
  * for a record refusal). predict is op PREDICT (keywords kind, AMT ...); simulate op PREDICT with flags query 0 + 1
  * (keywords seed, n_replicates, AMT ...), its dst r x n. Needs lane P3-M-XDEC's G1 (array keywords on methods).
+ *
+ * Lane conv-b (2026-12-09): most estimator checks are member cases conv_b.p3nlme_* (see smoke_p3nlme_estimator's
+ * note). read_nmtran stays: its specification comes back as a U8 "value" field and the member case runner's contains
+ * reads TEXT fields only (FORM NEEDED: contains over a U8 output).
  */
 #ifndef MOJOLEARN_SMOKE_P3NLME_H
 #define MOJOLEARN_SMOKE_P3NLME_H
@@ -109,26 +113,6 @@ static int64_t p3n_simulate(int64_t state, const float *x, const double *amt, in
                                        NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes, dtypes, 0 + 1, NULL, NULL);
 }
 
-/* predict(ID, TIME, AMT=amt, kind=kind) (kind NULL: the default 'ipred') into dst (P3N_N float32) */
-static int64_t p3n_predict(int64_t state, const float *x, const double *amt, const char *kind, float *dst) {
-    const char *keys[2] = {"AMT", "kind"};
-    int64_t kinds[2] = {MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_TEXT};
-    double numbers[2] = {0.0, 0.0};
-    int64_t integers[2] = {P3N_N, 0};
-    const char *texts[2] = {NULL, kind};
-    const double *tuples[2] = {amt, NULL};
-    void *dsts[1] = {dst};
-    int64_t ranks[1] = {1};
-    int64_t shape[1] = {P3N_N};
-    const int64_t *shapes[1] = {shape};
-    int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
-    int64_t nk = kind ? 2 : 1;
-    return mojolearn_member_call_named(MOJOLEARN_FAMILY_NLME, state, MOJOLEARN_OP_PREDICT, x, P3N_N, P3N_COLS,
-                                       MOJOLEARN_DTYPE_F32, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                       MOJOLEARN_DTYPE_F32, nk, keys, kinds, numbers, integers, texts, tuples, NULL, 0,
-                                       NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes, dtypes, 0, NULL, NULL);
-}
-
 /* attribute `name` of the fitted state as float64 (cap values); its element count (-1 refused); *rows / *cols */
 static int64_t p3n_attr(int64_t state, const char *name, double *dst, int64_t cap, int64_t *rows, int64_t *cols) {
     int64_t dtype = -1;
@@ -143,52 +127,20 @@ static int64_t p3n_attr(int64_t state, const char *name, double *dst, int64_t ca
     return n;
 }
 
-static double p3n_scalar(int64_t state, const char *name) {
-    double v = NAN;
-    int64_t r, c;
-    return p3n_attr(state, name, &v, 1, &r, &c) == 1 ? v : NAN;
-}
-
+/* lane conv-b (2026-12-09): the simulate / fit / attribute / formula / digest / seed / predict / refusal checks, the
+   fixed-THETA and covariance=False properties, the constructor values' refusals and the RATE record refusal are member
+   cases conv_b.p3nlme_estimator and conv_b.p3nlme_fit_properties_and_refusals of capi/tests/member_cases_conv_b.json
+   (recoverable at 5962180d95). What stays: the records in reverse order (y is the simulate output REVERSED, an
+   output's elements permuted as an input: FORM NEEDED), and to_nmtran through the plain ABI 8 member_call (the C
+   interface itself). */
 static void smoke_p3nlme_estimator(void) {
     p3n_design();
     int64_t m = 0;
-    /* simulate before fit: an unfitted state simulates from the initial estimates (_pmx_estimator.py:470-471);
-       test_nlme_boundary.py:41-43: NaN on the dose records (time 0), finite on the observations */
     OK(p3n_new(NULL, 0, NULL, 0, &m));
     float dv[P3N_N];
     OK(p3n_simulate(m, p3n_x, p3n_amt, 1, dv));
-    int shapes_ok = 1;
-    for (int r = 0; r < P3N_N; r++) {
-        int dose = p3n_x[r * P3N_COLS + 1] == 0.0f;
-        shapes_ok = shapes_ok && (dose ? isnan(dv[r]) : isfinite(dv[r]));
-    }
-    CHECK(shapes_ok, "simulate: DV must be NaN at time 0 and finite after (test_nlme_boundary.py:43)");
-    /* fit returns; the attributes' shapes and types (test_nlme_boundary.py:44-61) */
     OK(p3n_fit(m, p3n_x, dv, p3n_amt));
-    double buf[64];
     int64_t rows = 0, cols = 0;
-    CHECK(p3n_attr(m, "theta_", buf, 64, &rows, &cols) == 2, "theta_ has 2 values (:45)");
-    CHECK(p3n_attr(m, "omega_", buf, 64, &rows, &cols) == 4 && rows == 2 && cols == 2, "omega_ is 2 x 2 (:46)");
-    CHECK(p3n_attr(m, "sigma_", buf, 64, &rows, &cols) == 1, "sigma_ has 1 value (:47)");
-    CHECK(p3n_attr(m, "eta_", buf, 64, &rows, &cols) == 10 && rows == 5 && cols == 2, "eta_ is 5 x 2 (:48)");
-    CHECK(p3n_attr(m, "subject_ids_", buf, 64, &rows, &cols) == 5 && buf[0] == 1.0 && buf[4] == 5.0,
-          "subject_ids_ are 1 .. 5 (:49)");
-    static const char *per_record[4] = {"pred_", "ipred_", "iwres_", "cwres_"};
-    for (int k = 0; k < 4; k++)
-        CHECK(p3n_attr(m, per_record[k], buf, 64, &rows, &cols) == P3N_N, "%s has one value per record (:50-51)",
-              per_record[k]);
-    p3n_attr(m, "cwres_", buf, 64, &rows, &cols);
-    CHECK(isnan(buf[0]) && isnan(buf[5]), "cwres_ is NaN on the dose records (:52)");
-    CHECK(p3n_scalar(m, "n_subjects_") == 5.0 && p3n_scalar(m, "n_observations_") == 20.0,
-          "n_subjects_ 5, n_observations_ 20 (:53-54)");
-    double ofv = p3n_scalar(m, "ofv_");
-    double m2ll = ofv + 20.0 * log(2.0 * 3.141592653589793);
-    CHECK(fabs(p3n_scalar(m, "loglik_") - (-0.5 * m2ll)) <= 1e-9, "loglik_ = -(ofv_ + N log 2 pi) / 2 (:58)");
-    CHECK(fabs(p3n_scalar(m, "aic_") - (m2ll + 2.0 * 5.0)) <= 1e-9, "aic_ with p = 5 (:59)");
-    CHECK(fabs(p3n_scalar(m, "bic_") - (m2ll + 5.0 * log(20.0))) <= 1e-9, "bic_ with p = 5 (:60)");
-    CHECK(p3n_attr(m, "covariance_", buf, 64, &rows, &cols) == 25 && rows == 5, "covariance_ is 5 x 5 (:61)");
-    float pred[P3N_N];
-    OK(p3n_predict(m, p3n_x, p3n_amt, NULL, pred));
     /* the records in reverse order: the same estimates, bit for bit; per-record outputs in the caller's order
        (test_nlme_boundary.py:65-74) */
     double theta_a[2], theta_b[2];
@@ -200,64 +152,6 @@ static void smoke_p3nlme_estimator(void) {
     p3n_attr(m, "theta_", theta_a, 2, &rows, &cols);
     p3n_attr(r2, "theta_", theta_b, 2, &rows, &cols);
     CHECK(memcmp(theta_a, theta_b, sizeof theta_a) == 0, "theta_ of the reversed records differs (:72)");
-    /* the digest of two equal fits is one digest (core/member_digest.mojo, lane M-DIGEST: the core's one rule) */
-    {
-        int64_t s3 = 0, len_a = 0, len_b = 0;
-        char da[80], db[80];
-        OK(p3n_new(NULL, 0, NULL, 0, &s3));
-        OK(p3n_fit(s3, p3n_x, dv, p3n_amt));
-        OK(mojolearn_member_digest(MOJOLEARN_FAMILY_NLME, m, da, (int64_t)sizeof da, &len_a));
-        OK(mojolearn_member_digest(MOJOLEARN_FAMILY_NLME, s3, db, (int64_t)sizeof db, &len_b));
-        CHECK(len_a == 64 && len_b == 64 && strcmp(da, db) == 0, "two equal fits give two digests: %s / %s", da, db);
-        OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, s3));
-    }
-    /* simulate's seed (test_nlme_boundary.py:77-81) */
-    float a[P3N_N], b[P3N_N], c[P3N_N];
-    OK(p3n_simulate(m, p3n_x, p3n_amt, 4, a));
-    OK(p3n_simulate(m, p3n_x, p3n_amt, 4, b));
-    OK(p3n_simulate(m, p3n_x, p3n_amt, 5, c));
-    int same_ab = 1, same_ac = 1;
-    for (int r = 0; r < P3N_N; r++) {
-        if (!(a[r] == b[r] || (isnan(a[r]) && isnan(b[r])))) same_ab = 0;
-        if (!(a[r] == c[r] || (isnan(a[r]) && isnan(c[r])))) same_ac = 0;
-    }
-    CHECK(same_ab && !same_ac, "simulate: seed 4 twice equal, seed 5 differs (:81)");
-    /* kind (test_nlme_boundary.py:127-131; the door's words, bindings/nlme_native_door.mojo:779) and a subject the fit
-       did not see: its IPRED is its PRED */
-    REFUSED(p3n_predict(m, p3n_x, p3n_amt, "cwres", pred), "kind='cwres'");
-    EXPECT_TEXT("ValueError: kind must be 'ipred' or 'pred', not 'cwres'");
-    float x_new[P3N_N * P3N_COLS];
-    memcpy(x_new, p3n_x, sizeof x_new);
-    for (int r = 0; r < P3N_N; r++) x_new[r * P3N_COLS] = 99.0f;
-    float ip[P3N_N], pp[P3N_N];
-    OK(p3n_predict(m, x_new, p3n_amt, "ipred", ip));
-    OK(p3n_predict(m, x_new, p3n_amt, "pred", pp));
-    CHECK(memcmp(ip, pp, sizeof ip) == 0, "a new subject's IPRED is its PRED (:131)");
-    /* a SAEM attribute of a FOCEI fit: Python has none (bindings/nlme_saem_unpack.mojo sets it only for SAEM) */
-    int64_t attr_dtype = -1;
-    CHECK(mojolearn_estimator_attribute(P3N_EST, m, "loglik_is_", buf, 8, -1, &rows, &cols, &attr_dtype) != 0,
-          "loglik_is_ of a focei fit must be refused");
-    EXPECT_TEXT("AttributeError: 'NonlinearMixedEffects' object has no attribute 'loglik_is_'");
-    /* the record arrays' refusals in the door's words (bindings/nlme_native_door.mojo:494-503 `_column`): an AMT of
-       24 values for 25 records; X of 3 columns (the C form's own words) */
-    REFUSED(mojolearn_member_fit(MOJOLEARN_FAMILY_NLME, m, p3n_x, P3N_N, P3N_COLS, MOJOLEARN_DTYPE_F32, dv, P3N_N, 1,
-                                 MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0,
-                                 MOJOLEARN_DTYPE_F32, 1, (const char *const[]){"AMT"},
-                                 (const int64_t[]){MOJOLEARN_VALUE_NUMBERS}, (const double[]){0.0},
-                                 (const int64_t[]){P3N_N - 1}, NULL, (const double *const[]){p3n_amt}),
-            "AMT of 24 values");
-    EXPECT_TEXT("ValueError: AMT has 24 values; ID has 25");
-    {
-        float x3[P3N_N * 3];
-        memset(x3, 0, sizeof x3);
-        REFUSED(mojolearn_member_fit(MOJOLEARN_FAMILY_NLME, m, x3, P3N_N, 3, MOJOLEARN_DTYPE_F32, dv, P3N_N, 1,
-                                     MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0,
-                                     MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-                "X of 3 columns");
-        EXPECT_TEXT("ValueError: mojolearn core C API: NonlinearMixedEffects takes X as the records' ID and TIME "
-                    "columns (rows x 2; AMT, EVID, MDV, RATE, CMT, SS, II, ADDL and COV are keyword arrays, as "
-                    "Python's fit, predict and simulate take them), got 3 columns");
-    }
     double unused = 0.0;
     REFUSED(mojolearn_member_call(MOJOLEARN_FAMILY_NLME, m, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32,
                                   NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, &unused, 1, 1,
@@ -267,77 +161,6 @@ static void smoke_p3nlme_estimator(void) {
           last_error());
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, m));
     OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, r2));
-    /* PROPERTIES OF A FIT, checkable without a reference number (audit p3-n-nlme):
-       (a) a fixed THETA keeps its initial value exactly and has no standard error (_pmx_estimator.py:252-256;
-           test_nlme_gaps2_boundary.py:40-42: theta_[1] == 20.0 at rel 1e-12, theta_se_[1] NaN); here both fixed:
-           theta_ is [2.0, 20.0] bit for bit (the fixed value is written back, never estimated) and both SEs NaN
-       (b) covariance=False: no covariance step, every standard error NaN (_pmx_estimator.py:301-302 "NaN when the
-           covariance step fails or is off"; test_nlme_boundary.py:162-163: correlation_ all NaN, covariance_message_
-           '') */
-    {
-        static const double both[2] = {1.0, 1.0};
-        int64_t s = 0;
-        OK(p3n_new_with("theta_fixed", MOJOLEARN_VALUE_NUMBERS, NULL, 2, both, &s));
-        OK(p3n_fit(s, p3n_x, dv, p3n_amt));
-        double th[2] = {0, 0}, se[2] = {0, 0};
-        CHECK(p3n_attr(s, "theta_", th, 2, &rows, &cols) == 2 && th[0] == 2.0 && th[1] == 20.0,
-              "theta_fixed=[True, True]: theta_ must be [2.0, 20.0] exactly, got [%.17g, %.17g]", th[0], th[1]);
-        CHECK(p3n_attr(s, "theta_se_", se, 2, &rows, &cols) == 2 && isnan(se[0]) && isnan(se[1]),
-              "theta_fixed=[True, True]: theta_se_ must be NaN");
-        OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, s));
-        OK(p3n_new("covariance", MOJOLEARN_VALUE_BOOL, NULL, 0, &s));
-        OK(p3n_fit(s, p3n_x, dv, p3n_amt));
-        int all_nan = p3n_attr(s, "theta_se_", se, 2, &rows, &cols) == 2 && isnan(se[0]) && isnan(se[1]);
-        all_nan = all_nan && p3n_attr(s, "correlation_", buf, 64, &rows, &cols) == 25;
-        for (int k = 0; k < 25 && all_nan; k++) all_nan = isnan(buf[k]);
-        CHECK(all_nan, "covariance=False: theta_se_ and correlation_ must be NaN (test_nlme_boundary.py:163)");
-        OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, s));
-    }
-    /* lane csmoke2-b: predict before fit is the member case csmoke_b.p3nlme_predict_before_fit; every fit here takes
-       y = the DV simulate answered (an output passed as an input: its shape is (1, 25), the fit's y (25, 1): FORM
-       NEEDED REF-RESHAPE), so the fitted checks stay */
-    /* the constructor values: refused at fit, never at construction, in the door's words (test_nlme_boundary.py:
-       84-102; bindings/nlme_native_door.mojo:244, :267, :336; nlme/settings.mojo:129) */
-    struct { const char *key; int64_t kind; const char *text; const char *want; } bad[4] = {
-        {"method", MOJOLEARN_VALUE_TEXT, "imp",
-         "ValueError: method must be 'fo', 'foce', 'focei', 'laplace' or 'saem', not 'imp'"},
-        {"eta", MOJOLEARN_VALUE_TEXT, "KA",
-         "ValueError: eta names KA, which is not a parameter of this model (CL, V)"},
-        {"covariates", MOJOLEARN_VALUE_TEXT, "CL\x1f" "0\x1f" "logistic\x1f" "70.0\x1f" "0.75",
-         "ValueError: a covariate's kind must be 'power', 'exponential' or 'linear', not 'logistic'"},
-        {"theta", MOJOLEARN_VALUE_NONE, NULL, "ValueError: theta (initial estimates) is required"},
-    };
-    for (int k = 0; k < 4; k++) {
-        int64_t s = 0;
-        if (bad[k].kind == MOJOLEARN_VALUE_NONE) {
-            /* theta=None given by name after the shared values: the later value would be a repeated name, so this
-               case names theta alone with omega and sigma */
-            static const double omega[2] = {0.09, 0.04};
-            static const double sigma[1] = {0.01};
-            const char *keys[3] = {"theta", "omega", "sigma"};
-            int64_t kinds[3] = {MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_NUMBERS};
-            double numbers[3] = {0, 0, 0};
-            int64_t integers[3] = {0, 2, 1};
-            const double *tuples[3] = {NULL, omega, sigma};
-            int64_t family = -1;
-            OK(mojolearn_estimator_new_named(P3N_EST, 3, keys, kinds, numbers, integers, NULL, tuples, &family, &s));
-        } else {
-            OK(p3n_new(bad[k].key, bad[k].kind, bad[k].text, 0, &s));
-        }
-        REFUSED(p3n_fit(s, p3n_x, dv, p3n_amt), bad[k].key);
-        EXPECT_TEXT(bad[k].want);
-        OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, s));
-    }
-    /* a record refusal (test_nlme_boundary.py:108-110; nlme/records.mojo:84-85): RATE -1 on a dose, given as the
-       keyword array RATE, as Python's fit takes it */
-    double rate[P3N_N];
-    memset(rate, 0, sizeof rate);
-    rate[0] = -1.0; /* record 0 (ID 1, time 0, the dose) */
-    OK(p3n_new(NULL, 0, NULL, 0, &m));
-    REFUSED(p3n_fit_kw(m, p3n_x, dv, p3n_amt, "RATE", rate), "RATE -1");
-    const char *modelled = "ValueError: modelled infusion rates and durations (RATE -1, -2) are not supported";
-    CHECK(strncmp(last_error(), modelled, strlen(modelled)) == 0, "RATE -1 refusal: %s", last_error());
-    OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, m));
 }
 
 /* read_nmtran's specification text for `text` (NULL when refused); the caller frees it */

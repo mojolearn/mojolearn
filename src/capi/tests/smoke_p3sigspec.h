@@ -326,15 +326,9 @@ static void p3ss_diffmap(void) {
        fits equal, n_features_in_, pseudotime in [0, 1], every refusal and the P3 closed form: member cases
        csmoke_c.p3sigspec_diffmap*. What stays: one element of an output, the first eigenvalue and the pseudotime's
        root 0 / maximum 1) */
-    float eigen[3];
     OK(p3ss_fit(family, state, w, P3SS_DM_N, P3SS_DM_N, MOJOLEARN_DTYPE_F32, 0, NULL, 0, 0));
-    int64_t rows = 0, cols = 0, dtype = -1;
-    OK(mojolearn_estimator_attribute(est, state, "eigenvalues_", eigen, (int64_t)sizeof eigen, -1, &rows, &cols,
-                                     &dtype));
-    /* Scanpy's stationary component (bindings/mojolearn/_spectral_impl.py:793-794): eigenvalue 1 on a connected
-       graph */
-    CHECK(fabsf(eigen[0] - 1.0f) <= 1e-4f, "DiffusionMap first eigenvalue %.9g (a connected graph: 1)", eigen[0]);
-    /* pseudotime(root=0): 0 at the root, 1 at the farthest node */
+    /* (the first eigenvalue 1 and the root's pseudotime 0: member case conv_b.p3sigspec_diffmap_first_eigenvalue_and_root;
+       the maximum 1 stays: no case token reads an output's maximum) */
     {
         const char *pk[2] = {"root", "n_dcs"};
         int64_t pkind[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
@@ -345,7 +339,7 @@ static void p3ss_diffmap(void) {
         float most = 0.0f;
         for (int i = 0; i < P3SS_DM_N; i++)
             if (pt[i] > most) most = pt[i];
-        CHECK(pt[0] == 0.0f && most == 1.0f, "pseudotime root %g, maximum %g (want 0 and 1)", pt[0], most);
+        CHECK(most == 1.0f, "pseudotime maximum %g (want 1)", most);
     }
     OK(mojolearn_member_free(family, state));
 }

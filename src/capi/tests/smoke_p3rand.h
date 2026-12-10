@@ -23,6 +23,11 @@
  * every comparison with the oracle words (inputs and outputs written as their float32 / float64 bit patterns, which
  * the case form cannot carry), load_state_dict of a dict value, permutation's 'each value once', a NaN row's
  * density element by element and the NONE attribute.)
+ *
+ * (Lane conv-b, 2026-12-09: load_state_dict's counter and its refusal, permutation's 'each value once', Sobol's reset,
+ * the Clayton args / Gaussian cdf refusals and the NaN row's density are member cases conv_b.p3rand_*. What stays:
+ * the comparisons with the oracle words, whose float64 / float32 bit patterns are to be printed once as `bits` hex
+ * words by a program (RUN OWED: never typed by hand), and the NONE-dtype attribute, a dtype the case form lacks.)
  */
 #ifndef MOJOLEARN_SMOKE_P3RAND_H
 #define MOJOLEARN_SMOKE_P3RAND_H
@@ -194,7 +199,6 @@ static int64_t p3r_int_kw(int64_t family, int64_t state, int64_t query, const ch
 
 static void p3r_streams(void) {
     int64_t family = -1, state = 0, result = 0;
-    int64_t ints[P3R_CAP];
 
     /* RandomStream.oracle "seed0": the first call of RandomStream(0, 0) draws stream id 0 */
     OK(p3r_new("RandomStream", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
@@ -227,11 +231,8 @@ static void p3r_streams(void) {
         const double *tuples[1] = {entries};
         OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_LOAD, NULL, 0, 0, 1, keys, kinds, numbers, integers,
                     texts, tuples, NULL, &result));
-        if (result > 0) {
-            CHECK(p3r_field(result, "counter", ints, 8, MOJOLEARN_DTYPE_I64) == 1 && ints[0] == 3,
-                  "load_state_dict counter");
-            OK(mojolearn_result_free(result));
-        }
+        /* (its counter 3 and the refusal of a state without 'counter': member case conv_b.p3rand_streams_load_state_dict) */
+        if (result > 0) OK(mojolearn_result_free(result));
     }
     result = p3r_int_kw(family, state, P3R_RANDOM, "size", 64);
     CHECK(result > 0, "RandomStream.random(64) refused: %s", last_error());
@@ -239,44 +240,10 @@ static void p3r_streams(void) {
         p3r_expect_exact(result, "values", p3r_seeded, 16, "RandomStream(20261204) call 3 vs RandomStream.oracle seeded");
         OK(mojolearn_result_free(result));
     }
-    /* load_state_dict without 'counter': bindings/randstreams_door.mojo:407-408 */
-    {
-        const char *keys[1] = {"state"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_DICT};
-        double numbers[1] = {0.0};
-        int64_t integers[1] = {2};
-        const char *texts[1] = {"seed\x1fstream"};
-        double entries[2] = {1.0, 0.0};
-        const double *tuples[1] = {entries};
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_LOAD, NULL, 0, 0, 1, keys, kinds, numbers,
-                         integers, texts, tuples, NULL, &result), "load_state_dict without counter");
-        EXPECT_TEXT("ValueError: RandomStream.load_state_dict: state must hold 'seed', 'stream' and 'counter'");
-    }
     OK(mojolearn_member_free(family, state));
 
-    /* a permutation of range(10) (each value once: no case check says that; the same-seed normal draws and
-       integers' range are member case csmoke_c.p3rand_streams_properties). RandomStream(42)'s first call here, its
-       third in the case: the property holds at any call */
-    {
-        int64_t r1 = 0;
-        const char *keys[1] = {"seed"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-        double numbers[1] = {42.0};
-        int64_t integers[1] = {42};
-        OK(p3r_new("RandomStream", 1, keys, kinds, numbers, integers, NULL, NULL, &family, &state));
-        r1 = p3r_int_kw(family, state, P3R_PERMUTATION, "x", 10);
-        int64_t np = r1 > 0 ? p3r_field(r1, "values", ints, 8, MOJOLEARN_DTYPE_I64) : -1;
-        int seen[10] = {0};
-        int perm_ok = np == 10;
-        for (int64_t i = 0; perm_ok && i < 10; i++) {
-            perm_ok = ints[i] >= 0 && ints[i] < 10 && !seen[ints[i]];
-            if (perm_ok) seen[ints[i]] = 1;
-        }
-        CHECK(perm_ok, "permutation(10) is not a permutation of range(10)");
-        if (r1 > 0) OK(mojolearn_result_free(r1));
-        OK(mojolearn_member_free(family, state));
-    }
-    /* (RandomStream(stream=2**32) refused: member case csmoke_c.p3rand_streams_stream_2_32) */
+    /* (permutation(10) each value once: member case conv_b.p3rand_streams_permutation; RandomStream(stream=2**32)
+       refused: member case csmoke_c.p3rand_streams_stream_2_32) */
 }
 
 static void p3r_qmc(void) {
@@ -296,16 +263,8 @@ static void p3r_qmc(void) {
         p3r_expect_exact(result, "points", p3r_sobol_d2, 32, "Sobol(2).random(16) vs Sobol.oracle d2");
         OK(mojolearn_result_free(result));
     }
-    /* (num_generated 16 and random_base2(2)'s refusal: member case csmoke_c.p3rand_qmc_sobol_generated) */
-    /* reset, then the first point again */
-    OK(p3r_call(family, state, MOJOLEARN_OP_TRANSFORM, P3R_QMC_RESET, NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                NULL, NULL, &result));
-    if (result > 0) OK(mojolearn_result_free(result));
-    result = p3r_int_kw(family, state, P3R_QMC_RANDOM, "n", 1);
-    if (result > 0) {
-        p3r_expect_exact(result, "points", p3r_sobol_d2, 2, "Sobol(2) after reset: the first point");
-        OK(mojolearn_result_free(result));
-    }
+    /* (num_generated 16 and random_base2(2)'s refusal: member case csmoke_c.p3rand_qmc_sobol_generated; reset, then
+       the first point (0, 0) again: member case conv_b.p3rand_qmc_sobol_reset) */
     OK(mojolearn_member_free(family, state));
 
     /* Sobol.oracle "window": Sobol(6, scramble=False).fast_forward(1000).random(2) */
@@ -386,23 +345,7 @@ static void p3r_copulas(void) {
     OK(p3r_call(family, state, MOJOLEARN_OP_DECISION, -1, u, 4, 2, 0, NULL, NULL, NULL, NULL, NULL, NULL, dst,
                 &result));
     p3r_expect_close(dst, p3r_clayton_cdf, 4, 5e-5, 2e-4, "ClaytonCopula(0.5).cdf vs cdf_d2_theta0p5");
-    /* args=(-1.0,) in place of theta: mcrisk/copula.mojo:93-94 */
-    {
-        const char *keys[1] = {"args"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_NUMBERS};
-        double numbers[1] = {0.0};
-        int64_t integers[1] = {1};
-        double args[1] = {-1.0};
-        const double *tuples[1] = {args};
-        REFUSED(p3r_call(family, state, MOJOLEARN_OP_SCORE_SAMPLES, -1, u, 4, 2, 1, keys, kinds, numbers, integers,
-                         NULL, tuples, dst, &result), "ClaytonCopula.logpdf(args=(-1.0,))");
-        EXPECT_TEXT("ValueError: ClaytonCopula.logpdf: theta must be positive");
-    }
-    OK(mojolearn_member_free(family, state));
-    /* a Gaussian copula has no cdf (Python's _ArchimedeanCopula holds it) */
-    OK(p3r_new("GaussianCopula", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    REFUSED(p3r_call(family, state, MOJOLEARN_OP_DECISION, -1, u, 4, 2, 0, NULL, NULL, NULL, NULL, NULL, NULL, dst,
-                     &result), "GaussianCopula.cdf");
+    /* (logpdf(args=(-1.0,)) refused and a GaussianCopula's cdf refused: member case conv_b.p3rand_copulas_refusals) */
     OK(mojolearn_member_free(family, state));
 }
 
@@ -413,19 +356,14 @@ static void p3r_audit(void) {
        k_dim='x' at each call: member cases csmoke_c.p3rand_audit_*. What stays: a NaN row's density is NaN and the
        other row's finite, element by element, and an attribute of dtype NONE) */
 
-    /* a point outside the open unit cube (NaN included) is data, not refused: its density is NaN (mcrisk.py:886) */
+    /* (a NaN row's density NaN and the other row's finite: member case conv_b.p3rand_audit_nan_row_density) */
     {
         const char *keys[1] = {"theta"};
         int64_t kinds[1] = {MOJOLEARN_VALUE_FLOAT};
         double numbers[1] = {2.0};
         int64_t integers[1] = {0};
         OK(p3r_new("ClaytonCopula", 1, keys, kinds, numbers, integers, NULL, NULL, &family, &state));
-        float u[4] = {NAN, 0.5f, 0.25f, 0.75f};
-        float dst[2] = {0.0f, 0.0f};
-        OK(p3r_call(family, state, MOJOLEARN_OP_SCORE_SAMPLES, -1, u, 2, 2, 0, NULL, NULL, NULL, NULL, NULL, NULL, dst,
-                    &result));
-        CHECK(isnan(dst[0]) && isfinite(dst[1]), "ClaytonCopula(2).logpdf of a NaN row: %g, %g", (double)dst[0],
-              (double)dst[1]);
+        (void)result;
 #ifdef MOJOLEARN_DTYPE_NONE
         /* ClaytonCopula.corr is None (mcrisk.py:844, an Archimedean copula has no corr) */
         int64_t rows = -1, cols = -1, dtype = -1;

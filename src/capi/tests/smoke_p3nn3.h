@@ -13,8 +13,11 @@
  * classes' docstrings state (bindings/mojolearn/_mamba_impl.py:508-511 "decoding token by token gives the same bits
  * as prefilling the whole sequence"; :622-626 decode(x) "byte for byte what N calls to step give";
  * bindings/mojolearn/_transformer_impl.py:330-331 "In the identical mode, decoding token by token gives the same
- * bits as one prefill"), asserted bit for bit on an identical library, and the doors' refusal texts (file:line at
- * each case).
+ * bits as one prefill"), asserted bit for bit on an identical library, and the doors' refusal texts. Those property
+ * cases (nn3_properties: ramp weights, the decode sessions, load_state_dict refusals, state_dict, session_info,
+ * fixed15_v1) are member cases conv_b.p3nn3_properties_* of capi/tests/member_cases_conv_b.json (lane conv-b,
+ * 2026-12-09; the ramp weights and x as fill tiles; recoverable at 5962180d95). What stays here is the oracle files'
+ * cases (expectations read at run time from checks/oracle_fixtures/blocks/*.oracle).
  *
  * The forms (core/schema/nn_blocks.json; mamba/nn_block_member.mojo module note): a block is made by name, then its
  * weights go in through load_state_dict (query 4) with a NAMED ARRAY BLOCK (the construction's second call, the
@@ -40,7 +43,6 @@ enum { NN3_SLOTS = 16, NN3_OUTS = 16, NN3_REC = 24, NN3_NAME = 48 };
 
 enum { NN3_Q_FORWARD = 0, NN3_Q_STEP = 1, NN3_Q_BACKWARD = 2, NN3_Q_STATE_DICT = 3, NN3_Q_LOAD = 4,
        NN3_Q_ALLOCATE = 5, NN3_Q_SESSION = 6, NN3_Q_SESSION_INFO = 8 };
-enum { NN3_S_STEP = 0, NN3_S_DECODE = 1, NN3_S_FORWARD = 2, NN3_S_CLOSE = 5 };
 
 /* ---- the oracle fixture reader (version 1, sixteen input slots) -------------------------------------------- */
 
@@ -205,12 +207,6 @@ static void nn3_compare(const char *what, const nn3_case *c, int out, const floa
 
 /* ---- the C calls ----------------------------------------------------------------------------------------- */
 
-static int nn3_identical(void) {
-    int64_t device = -1, vendor = -1, mode = -1;
-    mojolearn_core_column(&device, &vendor, &mode);
-    return mode == 1;
-}
-
 static int64_t nn3_new(const char *name, int n, const char *const *keys, const int64_t *kinds, const double *numbers,
                        const int64_t *integers, const double *const *tuples, int64_t *family, int64_t *state) {
     *family = -1;
@@ -284,13 +280,6 @@ static int64_t nn3_allocate(int64_t family, int64_t block, int64_t b, int64_t ma
     return nn3_made(family, block, NN3_Q_ALLOCATE, max_tokens > 0 ? 2 : 1, keys, kinds, integers);
 }
 
-static int64_t nn3_session(int64_t family, int64_t block, int64_t state) {
-    const char *keys[1] = {"state"};
-    int64_t kinds[1] = {MOJOLEARN_VALUE_ESTIMATOR};
-    int64_t integers[1] = {state};
-    return nn3_made(family, block, NN3_Q_SESSION, 1, keys, kinds, integers);
-}
-
 /* load_state_dict(weights): `count` named float32 arrays. Norms and the Mamba blocks' arrays go as rank 1 (the core
    checks each element count); a Transformer projection ("*_proj.weight") goes as its rank-2 torch shape, (out, d_model)
    and down_proj (d_model, d_ff), d_model the length of input_layernorm.weight: origin/main's door read the
@@ -359,18 +348,11 @@ static void nn3_unslice(const float *part, int64_t b, int64_t l, int64_t d, int6
     for (int64_t r = 0; r < b; r++) memcpy(dst + (r * l + t0) * d, part + r * (t1 - t0) * d, (size_t)((t1 - t0) * d) * 4);
 }
 
-/* a light deterministic weight (integer arithmetic, no random generator): small values around zero */
-static void nn3_ramp(float *w, long n, int salt) {
-    for (long k = 0; k < n; k++) w[k] = (float)((int)((k * 37 + salt * 11) % 17) - 8) / 256.0f;
-}
-
 static const char *const NN3_M1_NAMES[10] = {"norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias",
                                              "x_proj.weight", "dt_proj.weight", "dt_proj.bias", "A_log", "D",
                                              "out_proj.weight"};
 static const char *const NN3_M2_NAMES[9] = {"block_norm.weight", "in_proj.weight", "conv1d.weight", "conv1d.bias",
                                             "dt_bias", "A_log", "D", "norm.weight", "out_proj.weight"};
-static const char *const NN3_M3_NAMES[9] = {"block_norm.weight", "in_proj.weight", "dt_bias", "B_norm.weight",
-                                            "C_norm.weight", "B_bias", "C_bias", "D", "out_proj.weight"};
 static const char *const NN3_TF_NAMES[9] = {"input_layernorm.weight", "post_attention_layernorm.weight",
                                             "q_proj.weight", "k_proj.weight", "v_proj.weight", "o_proj.weight",
                                             "gate_proj.weight", "up_proj.weight", "down_proj.weight"};
@@ -551,229 +533,6 @@ static void nn3_transformer_case(const char *name) {
     nn3_case_free(&c);
 }
 
-/* ---- the properties: decoding equals prefilling (identical), a session's decode equals its steps ----------- */
-
-/* a block of `name` with ramp weights of the given element counts */
-static int64_t nn3_ramp_block(const char *name, int nk, const char *const *keys, const int64_t *kinds,
-                              const double *numbers, const int64_t *integers, const char *const *names, int count,
-                              const long *n, int64_t *family) {
-    int64_t state = 0;
-    OK(nn3_new(name, nk, keys, kinds, numbers, integers, NULL, family, &state));
-    if (state == 0) return 0;
-    float *w[24];
-    for (int i = 0; i < count; i++) {
-        w[i] = (float *)malloc(sizeof(float) * (size_t)n[i]);
-        nn3_ramp(w[i], n[i], i);
-    }
-    /* the norms near one, as a trained block's are */
-    for (long k = 0; k < n[0]; k++) w[0][k] += 1.0f;
-    OK(nn3_load(*family, state, count, names, w, n));
-    for (int i = 0; i < count; i++) free(w[i]);
-    return state;
-}
-
-static int nn3_same(const float *a, const float *b, long n) { return memcmp(a, b, (size_t)n * 4) == 0; }
-
-/* prefill(x) == forward(x[:, :k], st) ++ step(x[:, k]) ++ ...; session: decode(x) == prefill; refusals */
-static void nn3_property(const char *what, int64_t family, int64_t block, int64_t b, int64_t l, int64_t d,
-                         int64_t max_tokens, int transformer, int session_ok) {
-    long n = (long)(b * l * d);
-    float *x = (float *)malloc(sizeof(float) * (size_t)n);
-    float *fresh = (float *)calloc((size_t)n, sizeof(float));
-    float *carried = (float *)calloc((size_t)n, sizeof(float));
-    float *part = (float *)malloc(sizeof(float) * (size_t)n);
-    float *got = (float *)malloc(sizeof(float) * (size_t)n);
-    for (long k = 0; k < n; k++) x[k] = (float)((int)((k * 29) % 23) - 11) / 16.0f;
-    OK(nn3_run(family, block, NN3_Q_FORWARD, x, b, l, d, 0, fresh));
-    for (long k = 0; k < n; k++) CHECK(isfinite(fresh[k]), "%s: forward gave a non-finite value at %ld", what, k);
-    /* a carried state: the first l - 2 tokens, then two steps */
-    int64_t st = nn3_allocate(family, block, b, max_tokens);
-    int64_t k0 = l - 2;
-    nn3_slice(x, b, l, d, 0, k0, part);
-    OK(nn3_run(family, block, NN3_Q_FORWARD, part, b, k0, d, st, got));
-    nn3_unslice(got, b, l, d, 0, k0, carried);
-    for (int64_t t = k0; t < l; t++) {
-        nn3_slice(x, b, l, d, t, t + 1, part);
-        OK(nn3_run(family, block, NN3_Q_STEP, part, b, 1, d, st, got));
-        nn3_unslice(got, b, l, d, t, t + 1, carried);
-    }
-    if (nn3_identical())
-        CHECK(nn3_same(fresh, carried, n), "%s: forward + steps on a carried state differ from one prefill "
-              "(identical mode: the same bits)", what);
-    /* a decode session on a fresh state: decode(x) is N steps, the same bits as the prefill (identical) */
-    int64_t st2 = nn3_allocate(family, block, b, max_tokens);
-    int64_t session = st2 && session_ok ? nn3_session(family, block, st2) : 0;
-    if (session) {
-        float *decoded = (float *)calloc((size_t)n, sizeof(float));
-        OK(nn3_run(family, session, NN3_S_DECODE, x, b, l, d, 0, decoded));
-        if (nn3_identical())
-            CHECK(nn3_same(fresh, decoded, n), "%s: a session's decode differs from one prefill (identical mode)",
-                  what);
-        /* the held state is refused by the block while the session is open (the door's words) */
-        REFUSED(nn3_run(family, block, NN3_Q_STEP, x, b, 1, d, st2, got), "a state held by an open session");
-        OK(nn3_call(family, session, NN3_S_CLOSE, NULL, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
-                    NULL, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL));
-        /* closed twice: nothing; a step on a closed session: refused */
-        OK(nn3_call(family, session, NN3_S_CLOSE, NULL, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
-                    NULL, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL));
-        nn3_slice(x, b, l, d, 0, 1, part);
-        REFUSED(nn3_run(family, session, NN3_S_STEP, part, b, 1, d, 0, got), "a step on a closed session");
-        mojolearn_member_free(family, session);
-        free(decoded);
-    }
-    if (st2 && !session_ok) {
-        /* the CPU column has no fixed15_v1 decode session: the door's words (transformer_decode_pyapi_door.mojo:793) */
-        const char *keys[1] = {"state"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_ESTIMATOR};
-        int64_t integers[1] = {st2};
-        double numbers[1] = {0.0};
-        int64_t words[2] = {-1, 0};
-        int64_t shape[1] = {2};
-        REFUSED(nn3_call(family, block, NN3_Q_SESSION, NULL, 0, 0, 0, NULL, 1, keys, kinds, numbers, integers, 0, NULL,
-                         NULL, NULL, NULL, words, 1, shape, MOJOLEARN_DTYPE_I64, NULL), "a CPU fixed15_v1 session");
-        CHECK(strstr(last_error(), "NotImplementedError: TransformerDecodeSession fixed15_v1 needs its GPU resident "
-                     "session entry") != NULL, "fixed15 session refusal text: %s", last_error());
-    }
-    /* a step without a state: the door's words (bindings/neural_block_public_door.mojo:1277) */
-    nn3_slice(x, b, l, d, 0, 1, part);
-    REFUSED(nn3_run(family, block, NN3_Q_STEP, part, b, 1, d, 0, got), "step without a state");
-    (void)transformer;
-    if (st2) mojolearn_member_free(family, st2);
-    if (st) mojolearn_member_free(family, st);
-    free(x);
-    free(fresh);
-    free(carried);
-    free(part);
-    free(got);
-}
-
-static void nn3_properties(void) {
-    int64_t family = -1;
-    /* Mamba1Block d_model 8: d_inner 16, dt_rank 1 */
-    long m1[10] = {8, 32 * 8, 16 * 4, 16, 33 * 16, 16, 16, 16 * 16, 16, 8 * 16};
-    int64_t m1b = nn3_ramp_block("Mamba1Block", 0, NULL, NULL, NULL, NULL, NN3_M1_NAMES, 10, m1, &family);
-    if (m1b) {
-        nn3_property("Mamba1Block", family, m1b, 2, 6, 8, 0, 0, 1);
-        /* load_state_dict(strict=False) and a missing weight: the door's words */
-        const char *keys[1] = {"strict"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_BOOL};
-        double numbers[1] = {0.0};
-        int64_t integers[1] = {0};
-        float one = 1.0f;
-        const void *arrays[1] = {&one};
-        const char *names[1] = {"norm.weight"};
-        int64_t ranks[1] = {1}, extent = 1;
-        const int64_t *shapes[1] = {&extent};
-        REFUSED(nn3_call(family, m1b, NN3_Q_LOAD, NULL, 0, 0, 0, NULL, 1, keys, kinds, numbers, integers, 1, names,
-                         arrays, ranks, shapes, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL), "load_state_dict(strict=False)");
-        EXPECT_TEXT("ValueError: neural block: load_state_dict needs strict=True: the block is rebuilt from one "
-                    "complete set of weights (call state_dict(), update it, and load the whole dictionary)");
-        REFUSED(nn3_call(family, m1b, NN3_Q_LOAD, NULL, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 1, names, arrays,
-                         ranks, shapes, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL), "load_state_dict missing tensors");
-        /* the door's words (bindings/causal_lm_construct_door.mojo:705), after the class word the core prefixes */
-        CHECK(strstr(last_error(), "CausalLM: weight dict mismatch; missing block tensor in_proj.weight; the exact key "
-                     "set is ('norm.weight', 'in_proj.weight', 'conv1d.weight', 'conv1d.bias', 'x_proj.weight', "
-                     "'dt_proj.weight', 'dt_proj.bias', 'A_log', 'D', 'out_proj.weight')") != NULL,
-              "missing tensor refusal text: %s", last_error());
-        /* state_dict gives back the loaded weights bit for bit */
-        int64_t result = 0;
-        OK(nn3_call(family, m1b, NN3_Q_STATE_DICT, NULL, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
-                    NULL, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, &result));
-        if (result) {
-            float buf[512], want[512];
-            long got = nn3_field(result, "in_proj.weight", buf, 512);
-            nn3_ramp(want, m1[1], 1);
-            CHECK(got == m1[1] && nn3_same(buf, want, m1[1]), "Mamba1Block.state_dict: in_proj.weight differs from "
-                  "the loaded weight");
-            mojolearn_result_free(result);
-        }
-        mojolearn_member_free(family, m1b);
-    }
-    /* Mamba2Block d_model 32: d_inner 64, H 1, CD 320; a d_model of 16 is refused in the door's words */
-    long m2[9] = {32, (2 * 64 + 256 + 1) * 32, 320 * 4, 320, 1, 1, 1, 64, 32 * 64};
-    int64_t m2b = nn3_ramp_block("Mamba2Block", 0, NULL, NULL, NULL, NULL, NN3_M2_NAMES, 9, m2, &family);
-    if (m2b) {
-        nn3_property("Mamba2Block", family, m2b, 1, 5, 32, 0, 0, 1);
-        long bad[9] = {16, (2 * 32 + 256 + 0) * 16, 288 * 4, 288, 0, 0, 0, 32, 16 * 32};
-        float *w[9];
-        for (int i = 0; i < 9; i++) w[i] = (float *)calloc((size_t)(bad[i] > 0 ? bad[i] : 1), sizeof(float));
-        long one_each[9];
-        for (int i = 0; i < 9; i++) one_each[i] = bad[i] > 0 ? bad[i] : 1;
-        REFUSED(nn3_load(family, m2b, 9, NN3_M2_NAMES, w, one_each), "Mamba2Block d_model 16");
-        CHECK(strstr(last_error(), "CausalLM: Mamba2 d_model must be a multiple of 32") != NULL,
-              "Mamba2 d_model refusal text: %s", last_error());  /* bindings/causal_lm_construct_run.mojo:281 */
-        for (int i = 0; i < 9; i++) free(w[i]);
-        mojolearn_member_free(family, m2b);
-    }
-    /* Mamba3Block d_model 32: d_inner 64, H 1, d_in_proj 2*64+256+3+32 = 419 */
-    long m3[9] = {32, 419 * 32, 1, 128, 128, 128, 128, 1, 32 * 64};
-    int64_t m3b = nn3_ramp_block("Mamba3Block", 0, NULL, NULL, NULL, NULL, NN3_M3_NAMES, 9, m3, &family);
-    if (m3b) {
-        nn3_property("Mamba3Block", family, m3b, 1, 5, 32, 0, 0, 1);
-        /* session_info(): None on the CPU column (no prefill session: every field absent); the six counters of the
-           block's prefill session on a GPU identical column (bindings/mamba_public_native_door.mojo:331) */
-        int64_t info = 0;
-        OK(nn3_call(family, m3b, NN3_Q_SESSION_INFO, NULL, 0, 0, 0, NULL, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL,
-                    NULL, NULL, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, &info));
-        int64_t device = -1;
-        mojolearn_core_column(&device, NULL, NULL);
-        int64_t rows = -1, cols = -1, stored = -1;
-        int present = info != 0 && mojolearn_result_get(info, "weight_uploads", NULL, 0, -1, &rows, &cols, &stored) == 0;
-        if (device == MOJOLEARN_DEVICE_CPU)
-            CHECK(!present, "Mamba3Block.session_info() on the CPU column: want None (no counters)");
-        else if (nn3_identical())
-            CHECK(present, "Mamba3Block.session_info() on a GPU identical column: want the prefill session's counters");
-        if (info > 0) mojolearn_result_free(info);
-        mojolearn_member_free(family, m3b);
-    }
-    /* TransformerBlock d_model 8, 2 heads of 4, intermediate 16 */
-    const char *keys[1] = {"n_heads"};
-    int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-    double numbers[1] = {2.0};
-    int64_t integers[1] = {2};
-    long tf[9] = {8, 8, 64, 64, 64, 64, 128, 128, 128};
-    int64_t tfb = nn3_ramp_block("TransformerBlock", 1, keys, kinds, numbers, integers, NN3_TF_NAMES, 9, tf, &family);
-    if (tfb) {
-        nn3_property("TransformerBlock", family, tfb, 2, 6, 8, 16, 1, 1);
-        mojolearn_member_free(family, tfb);
-    }
-    /* numeric_profile='fixed15_v1' (lane nn3b): decode equals prefill bit for bit on both columns (CPU: forward +
-       steps on a carried state; a GPU column also its resident OPEN15 session); backward refused in the door's
-       words (bindings/neural_block_public_door.mojo:1614-1620) */
-    const char *fx_keys[2] = {"n_heads", "numeric_profile"};
-    int64_t fx_kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
-    double fx_numbers[2] = {2.0, 0.0};
-    int64_t fx_integers[2] = {2, 0};
-    const char *fx_texts[2] = {NULL, "fixed15_v1"};
-    int64_t fxb = 0;
-    OK(mojolearn_estimator_new_named("TransformerBlock", 2, fx_keys, fx_kinds, fx_numbers, fx_integers, fx_texts, NULL,
-                                     &family, &fxb));
-    if (fxb) {
-        float *w[9];
-        for (int i = 0; i < 9; i++) {
-            w[i] = (float *)malloc(sizeof(float) * (size_t)tf[i]);
-            nn3_ramp(w[i], tf[i], i);
-        }
-        for (long k = 0; k < tf[0]; k++) w[0][k] += 1.0f;
-        OK(nn3_load(family, fxb, 9, NN3_TF_NAMES, w, tf));
-        int64_t device = -1;
-        mojolearn_core_column(&device, NULL, NULL);
-        nn3_property("TransformerBlock fixed15_v1", family, fxb, 2, 6, 8, 16, 1, device != MOJOLEARN_DEVICE_CPU);
-        float x[2 * 3 * 8], dy[2 * 3 * 8];
-        for (int k = 0; k < 48; k++) {
-            x[k] = (float)((k * 7) % 11 - 5) / 8.0f;
-            dy[k] = 0.25f;
-        }
-        REFUSED(nn3_call(family, fxb, NN3_Q_BACKWARD, x, 2, 3, 8, dy, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL,
-                         NULL, NULL, 0, NULL, MOJOLEARN_DTYPE_F32, NULL), "a fixed15_v1 backward");
-        CHECK(strstr(last_error(), "NotImplementedError: TransformerBlock.backward requires default float32 block "
-                     "options (the default block options only); numeric_profile=fixed15_v1, norm='rmsnorm'") != NULL,
-              "fixed15 backward refusal text: %s", last_error());
-        for (int i = 0; i < 9; i++) free(w[i]);
-        mojolearn_member_free(family, fxb);
-    }
-}
-
 static void smoke_p3nn3(void) {
     const char *m1_forward[5] = {"fresh", "carried_state", "one_token_step", "wide_rank2", "long_fresh"};
     for (int i = 0; i < 5; i++) nn3_mamba1_forward_case(m1_forward[i]);
@@ -793,7 +552,6 @@ static void smoke_p3nn3(void) {
                       NN3_TF_NAMES, 9, 4, tf_keys, tf_kinds, NULL, NULL, 1);
     nn3_backward_case("src/checks/oracle_fixtures/blocks/TransformerBlock.oracle", "bwd_gqa_window", "TransformerBlock",
                       NN3_TF_NAMES, 9, 4, tf_keys, tf_kinds, NULL, NULL, 1);
-    nn3_properties();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3NN3_H */

@@ -380,10 +380,8 @@ static void p3g_phenograph_check(const char *what, int64_t state) {
     int32_t labels[N];
     int64_t count = p3g_labels(est, state, labels, N);
     if (count != N) return; /* (the count is the member case's: csmoke_b.p3graph_phenograph_*) */
-    int64_t communities = attr_i64(est, state, "n_communities_");
+    /* (labels in [-1, n_communities_): member case conv_b.p3graph_phenograph_label_range; lane conv-b) */
     for (int i = 0; i < N; i++) {
-        CHECK(labels[i] >= -1 && labels[i] < communities, "%s: label %d outside [-1, %lld)", what, labels[i],
-              (long long)communities);
         for (int j = 0; j < N; j++)
             if ((i < 6) != (j < 6) && labels[i] >= 0)
                 CHECK(labels[i] != labels[j], "%s: rows %d and %d of two blobs share community %d", what, i, j,

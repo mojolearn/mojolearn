@@ -8,18 +8,19 @@
  *   load_weights torch    Python's mapping as a NAMED array block: names TEXTS "<handle>\x1f<name>\x1ftranspose";
  *                         the tensor's values become the (3, 2) source transposed, exactly (float32 to float32)
  *   load_weights path     a safetensors file this part writes (one F32 (2, 2) tensor "a"): the tensor holds its values
- *   load_control          an if-bundle saved by Program.save_control (body relu, condition sum, otherwise sigmoid);
- *                         load_control answers THREE Program states (dsts 0-2) and kind "if"; the loaded body's run
- *                         equals the saved body's run bit for bit
  *   refusals              load_weights: source 'numpy' (the door's words), a name the source lacks, a third item that
  *                         is not 'transpose'
+ *
+ * The load_weights checks stay here: each names item is a text that embeds a tensor id answered at run time, a value the
+ * member case form cannot build. (load_control's if-bundle walk is member case conv_b.p3nn1b_control_case_load_control
+ * of capi/tests/member_cases_conv_b.json; lane conv-b, 2026-12-09. nn1b_unary / nn1b_capture stay: smoke_device_array.h
+ * uses them.)
  */
 #ifndef MOJOLEARN_SMOKE_P3NN1B_H
 #define MOJOLEARN_SMOKE_P3NN1B_H
 
 enum {
-    NN1B_Q_LOAD_CONTROL = 18, NN1B_Q_LOAD_WEIGHTS = 20, NN1B_Q_RELU = 52, NN1B_Q_SIGMOID = 53, NN1B_Q_SUM = 87,
-    NN1B_Q_PROGRAM_SAVE_CONTROL = 2011,
+    NN1B_Q_LOAD_WEIGHTS = 20, NN1B_Q_RELU = 52,
 };
 
 /* Session.load_weights(path or None, names, source=): names one TEXTS item; the named block given when keys != NULL */
@@ -67,21 +68,6 @@ static int64_t nn1b_capture(int64_t family, int64_t state, int64_t x, int64_t o,
                 dst_ranks, dst_shapes, dst_dtypes, NULL, NULL));
     *pf = made[0];
     return made[1];
-}
-
-/* Program.run(x) of a (1, 4) input into out (1, 4) */
-static void nn1b_run(int64_t pf, int64_t ph, const float *x, float *out) {
-    const void *arrays[1] = {x};
-    int64_t ranks[1] = {2};
-    int64_t extents[2] = {1, 4};
-    const int64_t *shapes[1] = {extents};
-    int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
-    void *outs[1] = {out};
-    int64_t out_ranks[1] = {2};
-    const int64_t *out_shapes[1] = {extents};
-    int64_t out_dtypes[1] = {MOJOLEARN_DTYPE_F32};
-    OK(nn1_call(pf, ph, NN1_Q_PROGRAM_RUN, 0, NULL, NULL, NULL, NULL, NULL, 1, arrays, ranks, shapes, dtypes, 1, outs,
-                out_ranks, out_shapes, out_dtypes, NULL, NULL));
 }
 
 static void nn1b_weights_case(void) {
@@ -144,72 +130,8 @@ static void nn1b_weights_case(void) {
     OK(mojolearn_member_free(family, state));
 }
 
-static void nn1b_control_case(void) {
-    int64_t family = 0, state = 0;
-    OK(nn1_session(0, &family, &state));
-    if (state == 0) return;
-    static const float x[4] = {0.5f, -1.5f, 2.0f, -0.25f};
-    int64_t xid = nn1_tensor(family, state, x, 1, 4, 0);
-    int64_t bf = 0, cf = 0, ef = 0;
-    int64_t body = nn1b_capture(family, state, xid, nn1b_unary(family, state, NN1B_Q_RELU, xid), &bf);
-    int64_t cond = nn1b_capture(family, state, xid, nn1b_unary(family, state, NN1B_Q_SUM, xid), &cf);
-    int64_t other = nn1b_capture(family, state, xid, nn1b_unary(family, state, NN1B_Q_SIGMOID, xid), &ef);
-    if (body == 0 || cond == 0 || other == 0) return;
-    float saved_run[4];
-    nn1b_run(bf, body, x, saved_run);
-    /* body.save_control(path, condition=cond, otherwise=other): positional values in the schema's order
-     * (path, condition, otherwise, max_iterations, optimizer, seed) */
-    const char *path = "nn1b_smoke_control.mlckpt";
-    int64_t skinds[6] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_NONE,
-                         MOJOLEARN_VALUE_NONE, MOJOLEARN_VALUE_INT};
-    double snumbers[6] = {0, (double)cond, (double)other, 0, 0, 0};
-    int64_t sintegers[6] = {0, cond, other, 0, 0, 0};
-    const char *stexts[6] = {path, NULL, NULL, NULL, NULL, NULL};
-    OK(nn1_call(bf, body, NN1B_Q_PROGRAM_SAVE_CONTROL, 6, skinds, snumbers, sintegers, stexts, NULL, 0, NULL, NULL, NULL,
-                NULL, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    /* load_control(path): three Program states into dsts 0-2, the rest in the RESULT */
-    int64_t lkinds[1] = {MOJOLEARN_VALUE_TEXT};
-    double lnumbers[1] = {0.0};
-    int64_t lintegers[1] = {0};
-    const char *ltexts[1] = {path};
-    int64_t got_body[2] = {0, 0}, got_cond[2] = {0, 0}, got_else[2] = {0, 0};
-    void *dsts[3] = {got_body, got_cond, got_else};
-    int64_t dst_ranks[3] = {1, 1, 1};
-    int64_t two[1] = {2};
-    const int64_t *dst_shapes[3] = {two, two, two};
-    int64_t dst_dtypes[3] = {MOJOLEARN_DTYPE_I64, MOJOLEARN_DTYPE_I64, MOJOLEARN_DTYPE_I64};
-    int64_t result = 0;
-    OK(nn1_call(family, state, NN1B_Q_LOAD_CONTROL, 1, lkinds, lnumbers, lintegers, ltexts, NULL, 0, NULL, NULL, NULL,
-                NULL, 3, dsts, dst_ranks, dst_shapes, dst_dtypes, NULL, &result));
-    CHECK(got_body[1] != 0 && got_cond[1] != 0 && got_else[1] != 0,
-          "nn1b load_control: three Program states (%lld, %lld, %lld)", (long long)got_body[1], (long long)got_cond[1],
-          (long long)got_else[1]);
-    if (result != 0) {
-        char kind[8] = {0};
-        int64_t cols = 0;
-        OK(mojolearn_result_get(result, "kind", kind, sizeof kind, MOJOLEARN_DTYPE_TEXT, NULL, &cols, NULL));
-        CHECK(strcmp(kind, "if") == 0, "nn1b load_control kind '%s', not 'if'", kind);
-        OK(mojolearn_result_free(result));
-    }
-    if (got_body[1] != 0) {
-        float loaded_run[4];
-        nn1b_run(got_body[0], got_body[1], x, loaded_run);
-        CHECK(memcmp(loaded_run, saved_run, sizeof saved_run) == 0,
-              "nn1b load_control: the loaded body's run differs from the saved body's");
-    }
-    if (got_body[1]) OK(mojolearn_member_free(got_body[0], got_body[1]));
-    if (got_cond[1]) OK(mojolearn_member_free(got_cond[0], got_cond[1]));
-    if (got_else[1]) OK(mojolearn_member_free(got_else[0], got_else[1]));
-    remove(path);
-    OK(mojolearn_member_free(bf, body));
-    OK(mojolearn_member_free(cf, cond));
-    OK(mojolearn_member_free(ef, other));
-    OK(mojolearn_member_free(family, state));
-}
-
 static void smoke_p3nn1b(void) {
     nn1b_weights_case();
-    nn1b_control_case();
 }
 
 #endif

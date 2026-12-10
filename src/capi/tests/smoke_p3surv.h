@@ -580,40 +580,19 @@ static void p3sv_aj(void) {
 static void p3sv_competing(void) {
     double x[6] = {0.1, 0.7, 0.3, 0.9, 0.5, 0.2};
     double d[6] = {2, 3, 4, 5, 6, 7};
-    double fg_e[6] = {1, 2, 1, 0, 1, 2};
     double cs_e[6] = {1, 2, 1, 0, 2, 1};
     p3sv_kw none = {0};
     int64_t family = -1, state = 0;
     /* (params_ shapes, incidences in [0, 1], two fits equal, the no-event refusal: member cases
-       csmoke_c.p3surv_competing_*; what stays is per column and between rows) */
-    p3sv_kw fg = {0};
-    p3sv_array(&fg, "event_observed", fg_e, 6);
-    p3sv_number(&fg, "event_of_interest", 1.0);
-    OK(p3sv_new("FineGrayFitter", &none, &family, &state));
-    OK(p3sv_fit(family, state, x, 6, 1, d, 6, 1, MOJOLEARN_DTYPE_F64, &fg));
-    int64_t result = p3sv_read(family, state, 1, x, 6, 1, MOJOLEARN_DTYPE_F64, &none);
-    CHECK(result > 0, "FineGrayFitter predict_cumulative_incidence refused: %s", last_error());
+       csmoke_c.p3surv_competing_*; FineGrayFitter's columns nondecreasing: member case
+       conv_b.p3surv_competing_fine_gray_columns. What stays is between rows of an output of unknown height) */
     int64_t r = 0, cc = 0;
-    double *inc = p3sv_field(result, "incidence", &r, &cc);
-    CHECK(inc && cc == 6 && r >= 1, "FineGrayFitter incidence is %lld x %lld (expected n_times x 6)", (long long)r,
-          (long long)cc);
-    if (inc && cc == 6)
-        for (int64_t j = 0; j < 6; j++)
-            for (int64_t t = 0; t < r; t++) {
-                double v = inc[t * 6 + j];
-                CHECK(v >= 0.0 && v <= 1.0 && (t == 0 || v >= inc[(t - 1) * 6 + j]),
-                      "FineGrayFitter incidence[%lld, %lld] = %g is not a nondecreasing probability", (long long)t,
-                      (long long)j, v);
-            }
-    free(inc);
-    if (result > 0) OK(mojolearn_result_free(result));
-    OK(mojolearn_member_free(family, state));
     /* CauseSpecificCoxFitter (bindings/mojolearn/survx.py:380-383) */
     p3sv_kw cs = {0};
     p3sv_array(&cs, "event_observed", cs_e, 6);
     OK(p3sv_new("CauseSpecificCoxFitter", &none, &family, &state));
     OK(p3sv_fit(family, state, x, 6, 1, d, 6, 1, MOJOLEARN_DTYPE_F64, &cs));
-    result = p3sv_read(family, state, 1, x, 6, 1, MOJOLEARN_DTYPE_F64, &none);
+    int64_t result = p3sv_read(family, state, 1, x, 6, 1, MOJOLEARN_DTYPE_F64, &none);
     CHECK(result > 0, "CauseSpecificCoxFitter predict_cumulative_incidence refused: %s", last_error());
     double *all = p3sv_field(result, "incidence", &r, &cc);
     CHECK(all && cc == 6 && r % 2 == 0, "CauseSpecificCoxFitter all-cause incidence is %lld x %lld", (long long)r,

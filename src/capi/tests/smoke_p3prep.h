@@ -11,11 +11,9 @@
  *                     label; one int32 column per class); TEXT classes_ read as stored (the NUL-ended texts, bytes).
  *   TargetEncoder     categories_ / encodings_ by item (mojolearn_estimator_attribute_items / _item: one array per
  *                     column; column 0 holds the categories 0, 1, 2, _prep_encode.py:335).
- *   Scrublet          (its X is 120 x 40, over the case form's 4,096 inline elements) properties (the class's
- *                     docstring, bindings/mojolearn/_prep_stateless.py:1040-1068): one score,
- *                     error and z per cell, m = int(n * sim_doublet_ratio) simulated, doublet_parents_ m x 2 cells
- *                     below n, predicted_doublets_ 0 / 1 and equal to fit_predict's output; two fits equal (the same
- *                     seed: the same words).
+ *
+ * (Scrublet's properties and its random_state refusal are member cases conv_b.p3prep_scrublet_* of
+ * capi/tests/member_cases_conv_b.json; lane conv-b, 2026-12-09, the X as a fill tile.)
  */
 #ifndef MOJOLEARN_SMOKE_P3PREP_H
 #define MOJOLEARN_SMOKE_P3PREP_H
@@ -108,64 +106,10 @@ static void p3prep_target_encoder(void) {
     OK(mojolearn_member_free(family, state));
 }
 
-static void p3prep_scrublet(void) {
-    enum { N = 120, G = 40 };
-    static float x[N * G];
-    for (int i = 0; i < N; i++)
-        for (int j = 0; j < G; j++) x[i * G + j] = (float)(((i * 31 + j * 17) % 7) + (i % 2 == 0 && j < 10 ? 5 : 0));
-    const char *keys[2] = {"n_prin_comps", "threshold"};
-    int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_FLOAT}, ints[2] = {10, 0};
-    double nums[2] = {0, 0.25};
-    int64_t state = 0;
-    int64_t family = p3prep_new(MOJOLEARN_EST_SCRUBLET, 2, keys, kinds, nums, ints, &state);
-    int32_t called[N];
-    OK(mojolearn_member_fit(family, state, x, N, G, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0,
-                            0, MOJOLEARN_OP_PREDICT, called, N, 1, MOJOLEARN_DTYPE_I32, 0, NULL, NULL, NULL, NULL, NULL,
-                            NULL));
-    static float scores[N], again[N];
-    int32_t predicted[N];
-    int64_t r = -1, c = -1, t = -1;
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_SCRUBLET, state, "doublet_scores_", scores, (int64_t)sizeof scores,
-                                     MOJOLEARN_DTYPE_F32, &r, &c, &t));
-    CHECK(r * c == N, "Scrublet.doublet_scores_ has %lld values, not one per cell", (long long)(r * c));
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_SCRUBLET, state, "predicted_doublets_", predicted,
-                                     (int64_t)sizeof predicted, MOJOLEARN_DTYPE_I32, &r, &c, &t));
-    CHECK(memcmp(predicted, called, sizeof called) == 0, "Scrublet.fit_predict differs from predicted_doublets_");
-    for (int i = 0; i < N; i++) CHECK(called[i] == 0 || called[i] == 1, "Scrublet called %d for cell %d", called[i], i);
-    static int32_t parents[2 * N * 2];
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_SCRUBLET, state, "doublet_parents_", parents,
-                                     (int64_t)sizeof parents, MOJOLEARN_DTYPE_I32, &r, &c, &t));
-    CHECK(r == 2 * N && c == 2, "Scrublet.doublet_parents_ is %lld x %lld, not %d x 2", (long long)r, (long long)c,
-          2 * N);
-    for (int i = 0; i < 2 * N * 2; i++) CHECK(parents[i] >= 0 && parents[i] < N, "a parent outside the cells");
-    OK(mojolearn_member_fit(family, state, x, N, G, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 0,
-                            0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_SCRUBLET, state, "doublet_scores_", again, (int64_t)sizeof again,
-                                     MOJOLEARN_DTYPE_F32, &r, &c, &t));
-    CHECK(memcmp(scores, again, sizeof scores) == 0, "two Scrublet fits of one seed score differently");
-    OK(mojolearn_member_free(family, state));
-    /* the door's words: random_state below 0 */
-    const char *rk[1] = {"random_state"};
-    int64_t rkind[1] = {MOJOLEARN_VALUE_INT}, rint[1] = {-1};
-    double rnum[1] = {0};
-    int64_t bad_family = -1, bad_state = 0;
-    REFUSED(mojolearn_estimator_new_named(MOJOLEARN_EST_SCRUBLET, 1, rk, rkind, rnum, rint, NULL, NULL, &bad_family,
-                                          &bad_state) == 0
-                ? mojolearn_member_fit(bad_family, bad_state, x, N, G, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
-                                       MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                                       NULL)
-                : 1,
-            "a negative random_state");
-    CHECK(strstr(last_error(), "random_state must be a non-negative int") != NULL, "random_state words: %s",
-          last_error());
-    if (bad_state != 0) OK(mojolearn_member_free(bad_family, bad_state));
-}
-
 static void smoke_p3prep(void) {
     p3prep_label_encoder();
     p3prep_label_binarizer();
     p3prep_target_encoder();
-    p3prep_scrublet();
 }
 
 #endif
