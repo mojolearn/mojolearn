@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE GO TEMPLATE (tools/ops/gen_adapters.py --lang go; lane A-GO, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests/function_conformance.json:
+Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases:
 
     go/mojolearn/estimators_generated.go        per offered estimator: its type (embedding the runtime's *Model),
                                                 New<Estimator>, one functional option per parameter, one Go method
@@ -2429,7 +2429,7 @@ def identifiers(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    """The Go files; `function_conformance` is capi/tests/function_conformance.json, handed over by gen_adapters.py
+    """The Go files; `function_conformance` is conformance.cases' X records, handed over by gen_adapters.py
     (lane P3-W1B: its cases inline; this template reads no file itself)."""
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)

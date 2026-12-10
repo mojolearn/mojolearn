@@ -5,7 +5,7 @@ THE Python adapter over the C library (the package users install: `pip install m
 the way the R, Julia, Rust, Go and C++ adapters are. Its source tree is python_capi/mojolearn_capi, installed under the
 import name `mojolearn` (python_capi/pyproject.toml package-dir; tools/ops/capi_wheel.py), so every text this writes
 for users names `mojolearn` (lane old-python-release, 2026-12-08). Writes, from
-capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests/function_conformance.json:
+capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases:
 
     python_capi/mojolearn_capi/_generated_constants.py   the manifest's ABI words and schema hash (the runtime reads
                                                          them), __version__, the public constants by module

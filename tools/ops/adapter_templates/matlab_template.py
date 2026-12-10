@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE MATLAB TEMPLATE (tools/ops/gen_adapters.py --lang matlab; lane matlab-adapter, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests/function_conformance.json:
+Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases:
 
     matlab/mojolearn/+mojolearn/<Estimator>.m                 one classdef per offered estimator, a subclass of the
                                                               hand-written +mojolearn/Model.m: its constructor
