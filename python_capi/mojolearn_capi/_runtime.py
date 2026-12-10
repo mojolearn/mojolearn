@@ -127,8 +127,9 @@ LAYOUT_COLUMN_MAJOR = 256
 LAYOUT_SPARSE = 1024
 SPARSE_CSR, SPARSE_CSC, SPARSE_COO = 1, 2, 3
 SPARSE_CANONICAL = 2
-#: ABI 15 (lane old-python-core r2 F11): the descriptor carries its arrays' counts (three words after the twelve)
-SPARSE_COUNTED = 8
+#: core12 (capi/mojolearn_core.h MOJOLEARN_SPARSE_STRIDED_PARTS): the descriptor's parts are rank-1 strided descriptors
+#: (replaces this adapter's SPARSE_COUNTED 8: the core counts the parts from their extents)
+SPARSE_STRIDED_PARTS = 16
 OP_FIT = 3
 OP_TRANSFORM = 9
 OP_PARTIAL_FIT = 11
@@ -747,9 +748,9 @@ _NO_IN = _In(None, 0, 0, DTYPE_F32, None, False, 0)
 
 def _dense_in(obj, accept, ndims, arg):
     """An array by its DENSE POINTER (an accepted dtype, native order, C or Fortran order, a rank of `ndims`), or None.
-    Only for the two readers that take no strided descriptor: a dst the core writes in place (`_dst_in`) and a sparse
-    matrix's parts (`_sparse_in`). (lane last-py, core11 R2 / R3: a method's array block, its label sets and a
-    "given" X are strided descriptors now; the core admits each.)"""
+    Only for the one reader that takes no strided descriptor: a dst the core writes in place (`_dst_in`). (lane
+    last-py, core11 R2 / R3: a method's array block, its label sets and a "given" X are strided descriptors now;
+    core12: a sparse matrix's parts too, `_sparse_in`.)"""
     ai = getattr(obj, "__array_interface__", None)
     if ai is not None:
         return _interface_in(obj, ai, accept, ndims, arg)
@@ -1009,14 +1010,11 @@ def _has_buffer(obj):
 class _Sparse(ctypes.Structure):
     _fields_ = [("layout", c_int64), ("rows", c_int64), ("cols", c_int64), ("nnz", c_int64), ("data", c_void_p),
                 ("data_dtype", c_int64), ("indices", c_void_p), ("index_dtype", c_int64), ("pointers", c_void_p),
-                ("pointer_dtype", c_int64), ("flags", c_int64), ("reserved", c_int64),
-                # MOJOLEARN_SPARSE_COUNTED (lane old-python-core r2 F11): the lent arrays' element counts, which the core
-                # checks against the shape and nnz before it reads them (core/sparse_counts.mojo, the old door's words)
-                ("pointer_count", c_int64), ("index_count", c_int64), ("data_count", c_int64)]
+                ("pointer_dtype", c_int64), ("flags", c_int64), ("reserved", c_int64)]
+    # (core12: twelve words; the three COUNTED words went with SPARSE_STRIDED_PARTS, whose parts carry their extents)
 
 
 _SPARSE_LAYOUTS = {"csr": SPARSE_CSR, "csc": SPARSE_CSC, "coo": SPARSE_COO}
-_INDEX_DTYPES = (DTYPE_I32, DTYPE_I64)
 
 
 #: UNPACK only (old-python-core r2 F14): the sparse formats the descriptor has no layout for, BSR, DIA, DOK and LIL, which
@@ -1047,10 +1045,10 @@ def _sparse_native(X):
 
 
 def _sparse_in(X, layout, arg="X"):
-    """One sparse matrix as the core's descriptor: its data (float32 / float64 / int32 / int64 by pointer), its index
-    arrays (int32 / int64 by pointer) and its shape. ABI 14 (lane adapters2; NOT_IN_CORE row 2): the descriptor takes
-    its parts by pointer and no strided form, so a part of another dtype or layout is refused in words (never
-    converted here, never handed as a strided descriptor the sparse reader would misread). A BSR / DIA / DOK / LIL
+    """One sparse matrix as the core's descriptor: its three parts (data, minor indices, major pointers / COO rows)
+    each as its rank-1 strided descriptor, with MOJOLEARN_SPARSE_STRIDED_PARTS (core12, last-py N2;
+    core/sparse_strided_parts.mojo): the core admits each part once (by pointer when dense in a dtype it reads, else
+    converted there) and counts it from its extent, so no part is refused or copied here. A BSR / DIA / DOK / LIL
     matrix comes in as the CSR of its own `tocsr()` (`_sparse_native`; `layout` is then SPARSE_CSR); the descriptor
     keeps that CSR alive with the call."""
     X = _sparse_native(X)
@@ -1059,25 +1057,19 @@ def _sparse_in(X, layout, arg="X"):
     if pins is not None:
         pins.append(X)
     rows, cols = (int(s) for s in X.shape)
-    data = _dense_in(X.data, _CORE_REALS, (1,), arg + ".data")
+    data = _strided_in(X.data, arg + ".data")
     if layout == SPARSE_COO:
         coords = getattr(X, "coords", None)
         row, col = (coords[0], coords[1]) if coords is not None else (X.row, X.col)
-        minor = _dense_in(col, _INDEX_DTYPES, (1,), arg + ".col")
-        major = _dense_in(row, _INDEX_DTYPES, (1,), arg + ".row")
+        minor = _strided_in(col, arg + ".col")
+        major = _strided_in(row, arg + ".row")
     else:
-        minor = _dense_in(X.indices, _INDEX_DTYPES, (1,), arg + ".indices")
-        major = _dense_in(X.indptr, _INDEX_DTYPES, (1,), arg + ".indptr")
-    # (lane last-py: the parts by their dense pointer directly; was `_array_in(..., dense)`, whose strided fallback
-    # built a descriptor only to refuse it here)
-    if data is None or minor is None or major is None:
-        raise TypeError("%s: a sparse matrix's data are float32, float64, int32 or int64 and its indices int32 or "
-                        "int64, contiguous: the core's sparse descriptor takes them as they are" % arg)
-    # SPARSE_COUNTED: each lent array's element count (a vector's rows), so the core refuses a short one in the old
-    # door's words before reading it (lane old-python-core r2 F11)
-    d = _Sparse(layout, rows, cols, int(X.nnz), data.addr, data.dtype, minor.addr, minor.dtype, major.addr,
-                major.dtype, (SPARSE_CANONICAL if getattr(X, "has_canonical_format", False) else 0) | SPARSE_COUNTED,
-                0, major.rows, minor.rows, data.rows)
+        minor = _strided_in(X.indices, arg + ".indices")
+        major = _strided_in(X.indptr, arg + ".indptr")
+    # (core12: the dtype words are unread with STRIDED_PARTS; the parts' counts are their extents, so SPARSE_COUNTED and
+    # the three count words are no longer sent)
+    d = _Sparse(layout, rows, cols, int(X.nnz), data.addr, 0, minor.addr, 0, major.addr, 0,
+                (SPARSE_CANONICAL if getattr(X, "has_canonical_format", False) else 0) | SPARSE_STRIDED_PARTS, 0)
     return _In(ctypes.addressof(d), rows, cols, LAYOUT_SPARSE, (d, data.keep, minor.keep, major.keep, X),
                data.copied or minor.copied or major.copied, 2)
 

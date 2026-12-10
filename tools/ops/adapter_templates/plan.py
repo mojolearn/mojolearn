@@ -683,6 +683,8 @@ C_WORD_REASONS = {
     "SPARSE_COUNTED": {
         "cpp": "mojolearn::SparseMatrix is a view of raw pointers and nnz: the arrays' lengths are the caller's "
                "contract, as the header states for a descriptor without the flag",
+        "python": "sends MOJOLEARN_SPARSE_STRIDED_PARTS (core12): its parts are strided descriptors, which the core "
+                  "counts from their extents (the core sets COUNTED on the descriptor it reads)",
     },
     "LAYOUT_DEVICE": {
         "julia, r, go, rust, cpp, matlab, mojo, lean": "no framework device tensor in the language's adapter",
