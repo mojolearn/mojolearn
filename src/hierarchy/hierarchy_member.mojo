@@ -89,7 +89,6 @@ upload per fitted state, as the estimator's own resident owner), released at
 its next fit, import or free. Serial by nature here: the store's bookkeeping.
 """
 from std.memory import unsafe_memcpy
-from std.sys.info import size_of
 from std.atomic import Atomic, Ordering
 from cluster.cfb_agglo_run import (
     agglo_check_solver_rows, agglo_check_solver_clusters, agglo_solver_request, agglo_check_reference_width,
@@ -122,7 +121,8 @@ from core.member_abi import MEMBER_X_UNTESTED
 from core.reference_query_admit import reference_query_finite
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
 from core.member_fold_x import MemberFoldX, member_fold_x_open, member_fold_x_close, member_fold_store_ready
 from core.member_scope_rows import MemberScopeRows, member_scope_rows_in
@@ -165,8 +165,7 @@ comptime AGGLO_DEFERRED_MARKER = "mojolearn-agglo: the door's deferred parameter
 
 
 struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var clusters: Int
     var fast_mst: Bool
     # The class's settings (NEW words 3-11) and its connectivity matrix as
@@ -210,8 +209,6 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
     var scalars: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.clusters = 0
         self.fast_mst = False
         self.linkage = 3
@@ -265,33 +262,17 @@ struct HierarchyMemberSlot(Copyable, Movable, Defaultable):
         return Int(self.refs.unsafe_ptr()) if len(self.refs) > 0 else 0
 
 
-struct HierarchyMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[HierarchyMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[HierarchyMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# HierarchyMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's cleared lists are freed after the unlock; THE FIRST-QUERY RACE takes the same word through
+# `lock_word()`). V4: the store became MemberStoreTable[HierarchyMemberSlot] (generation / live moved from the slot to
+# the store's cell); name and version moved together.
 # V3 (hand-numbers, 2026-12-08): HierarchyMemberSlot gained `conn_fit`, which moved neither (core/shared_slot.mojo
 # THE RULE).
-comptime _STORE = SharedSlot[HierarchyMemberStore, "MojolearnHierarchyMemberStoreV3", 3]
+comptime _STORE = MemberStore[HierarchyMemberSlot, "MojolearnHierarchyMemberStoreV4", 4, "AgglomerativeClustering", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[HierarchyMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 comptime _Words = MutPointer[Float64, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock. A chunk's buffer is allocated once and never
-    # grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[HierarchyMemberSlot]()
 
 
 def _conn_count(words: _Words) -> Int:
@@ -302,78 +283,36 @@ def _conn_count(words: _Words) -> Int:
 
 
 def _mint(words: _Words) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live AgglomerativeClustering member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[HierarchyMemberSlot](length=_CHUNK, fill=HierarchyMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].clusters = Int(words[1])
-        slot[].fast_mst = words[2] != 0.0
-        slot[].linkage = Int(words[3])
-        slot[].metric = Int(words[4])
-        slot[].constrained = words[5] != 0.0
-        slot[].has_threshold = words[6] != 0.0
-        slot[].compute_distances = words[7] != 0.0
-        slot[].prediction_data = words[8] != 0.0
-        slot[].full_tree = Int(words[9])
-        slot[].threshold = words[10]
-        slot[].has_clusters = words[11] != 0.0
-        # THE SCHEMA'S CONNECTIVITY WORDS (core/schema/hierarchy.json `connectivity`, its matrix_words pack at 12:
-        # [12] given, [13] rows, [14] cols, the rows x cols float32 values after the header; [16] an admission
-        # refusal's byte length, 0 from the schema). lane fix-classical (smoke 2afcec3334: x-cluster-agglo-connectivity
-        # "takes seventeen parameter words"): the member read the deleted door's layout [side, count, edges, mode]. A
-        # given matrix is the dense n x n edge form (x_cluster/agglo.mojo edge_mode 1); a non-square one has side -1,
-        # refused at fit in the shape words (`_connectivity_check`)
-        var conn_count = _conn_count(words)
-        var conn_rows = Int(words[13])
-        slot[].conn_side = 0 if words[12] == 0.0 else (conn_rows if conn_rows == Int(words[14]) else -1)
-        slot[].conn_edges = conn_count
-        slot[].conn_mode = 1
-        slot[].conn_words = member_words_take_f32(Int(words), _HEADER, conn_count)
-        slot[].conn_error = member_words_take_text(Int(words), _HEADER + member_words_f32_slots(conn_count),
-            Int(words[16]))
-        slot[].conn_fit = False  # lane sparse2: a reused slot's last sparse-connectivity fit goes
-        slot[].clear()
-        slot[].handle = -1
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle. A released handle, a handle of
-    another store or a made-up integer is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].handle = -1
-            slot[].clear()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words (built here, outside the store's lock; a default state is clear, with no
+    resident handle and no fitted-rows slot)."""
+    var state = HierarchyMemberSlot()
+    state.clusters = Int(words[1])
+    state.fast_mst = words[2] != 0.0
+    state.linkage = Int(words[3])
+    state.metric = Int(words[4])
+    state.constrained = words[5] != 0.0
+    state.has_threshold = words[6] != 0.0
+    state.compute_distances = words[7] != 0.0
+    state.prediction_data = words[8] != 0.0
+    state.full_tree = Int(words[9])
+    state.threshold = words[10]
+    state.has_clusters = words[11] != 0.0
+    # THE SCHEMA'S CONNECTIVITY WORDS (core/schema/hierarchy.json `connectivity`, its matrix_words pack at 12:
+    # [12] given, [13] rows, [14] cols, the rows x cols float32 values after the header; [16] an admission
+    # refusal's byte length, 0 from the schema). lane fix-classical (smoke 2afcec3334: x-cluster-agglo-connectivity
+    # "takes seventeen parameter words"): the member read the deleted door's layout [side, count, edges, mode]. A
+    # given matrix is the dense n x n edge form (x_cluster/agglo.mojo edge_mode 1); a non-square one has side -1,
+    # refused at fit in the shape words (`_connectivity_check`). (lane sparse2's `conn_fit = False` of a reused
+    # slot: a default state's.)
+    var conn_count = _conn_count(words)
+    var conn_rows = Int(words[13])
+    state.conn_side = 0 if words[12] == 0.0 else (conn_rows if conn_rows == Int(words[14]) else -1)
+    state.conn_edges = conn_count
+    state.conn_mode = 1
+    state.conn_words = member_words_take_f32(Int(words), _HEADER, conn_count)
+    state.conn_error = member_words_take_text(Int(words), _HEADER + member_words_f32_slots(conn_count),
+        Int(words[16]))
+    return _STORE.mint(state^)
 
 
 def _driver(call: _Call) -> DBSCANNativeDriver:
@@ -398,8 +337,7 @@ def _resident_keep(slot: _Slot, call: _Call, handle: Int) raises:
     the slot keeps; the other copy is released at once (never leaked, never a
     handle overwritten under a reader). Only the build path takes the lock
     (once per fitted state; a predict that finds the handle takes none)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
+    var lock = _STORE.lock_word()  # the store's lock word, as before (core/member_store.mojo)
     var spare = handle
     shared_slot_lock(lock)
     if slot[].handle < 0:
@@ -926,12 +864,12 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(words)
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _Slot(unsafe_from_address=_lookup(call[].state, False))
+        var held = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
         try:
             _release_resident(held, call)
             _drop_rows_slot(held)
         finally:
-            _ = _lookup(call[].state, True)
+            _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -940,7 +878,7 @@ def _hierarchy_member(operation: Int, address: Int) raises -> Int:
         if call[].flags == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_I32  # int32 labels, with or without a state
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT:
