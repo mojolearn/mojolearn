@@ -6,7 +6,7 @@
     {
       "name": "dpss",
       "doc": "Discrete prolate spheroidal (Slepian) sequences, as scipy.signal.windows.dpss: the Kmax tapers of length M whose energy is most concentrated in the band [-NW/M, NW/M], most concentrated first. With Kmax None one taper is returned (a 1-D array). norm: 2 gives unit-energy tapers; 'approximate' and 'subsample' scale the largest value to about 1 (None: 'approximate' without Kmax, 2 with it). return_ratios also gives each taper's concentration ratio (with Kmax None, one ratio in a one-element array). sym=False gives the periodic form used for spectral analysis. Example: windows, ratios = dpss(512, 2.5, Kmax=4, return_ratios=True).",
-      "signature": ["M", "NW", "Kmax", "sym", "norm", "return_ratios"],
+      "signature": ["M", "NW", "Kmax", "sym", "norm", "return_ratios", "*", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 0,
@@ -36,7 +36,8 @@
          "kind_texts": ["", "ValueError: norm must be one of (2, 'approximate', 'subsample'), got {str}", "ValueError: norm must be one of (2, 'approximate', 'subsample'), got {str}", "", ""],
          "stage": "construct", "value": "int|str|None", "doc": "2, 'approximate' or 'subsample' (None: 'approximate' without Kmax, 2 with it)."},
         {"name": "return_ratios", "type": "truthy", "default": false, "pack": {"int": 4}, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool", "doc": "Also return the concentration ratio of each taper."}
+         "stage": "construct", "value": "bool", "doc": "Also return the concentration ratio of each taper."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
         {"name": "window", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 0}, "capacity": {"int": 5},
@@ -51,7 +52,7 @@
     {
       "name": "lombscargle",
       "doc": "The generalized Lomb-Scargle periodogram of observations y at irregular times x, as scipy.signal.lombscargle, with optional weights and a fitted (floating) mean. FREQUENCY UNITS: freqs are ANGULAR frequencies by default (radians per unit of x, SciPy's convention: pass 2*pi*f for a frequency f in cycles per unit of x); frequency_unit='cycles' takes cycles per unit of x (astropy's convention). normalize: False or 'power' gives the power in SciPy's legacy units, True or 'normalize' the power divided by the weighted sum of squares (astropy's 'standard' normalization with floating_mean=True), 'amplitude' the complex amplitude (a + ib) exp(i tau) as (real, imaginary) columns. Example: pgram = lombscargle(t, y, 2 * pi * f, normalize=True, floating_mean=True).",
-      "signature": ["x", "y", "freqs", "precenter", "normalize", "*", "weights", "floating_mean", "frequency_unit"],
+      "signature": ["x", "y", "freqs", "precenter", "normalize", "*", "weights", "floating_mean", "frequency_unit", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 3,
@@ -88,7 +89,8 @@
          "spellings": {"angular": 0, "cycles": 1},
          "enum_text": "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}",
          "kind_texts": ["ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"],
-         "stage": "construct", "value": "str", "doc": "'angular' (radians per unit of x; SciPy's default) or 'cycles' (cycles per unit of x)."}
+         "stage": "construct", "value": "str", "doc": "'angular' (radians per unit of x; SciPy's default) or 'cycles' (cycles per unit of x)."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
         {"name": "pgram", "kind": "array", "dtype": "F64", "shape": "[f]", "pack": {"address": 4}, "capacity": {"int": 6},
@@ -102,7 +104,7 @@
     {
       "name": "lombscargle_model",
       "doc": "The best-fit sinusoid (plus offset) of the Lomb-Scargle fit at one frequency, evaluated at the times x_fit, as astropy's LombScargle.model: a cos(w t - tau) + b sin(w t - tau) + c, with the offset c fitted when floating_mean is True and the mean of y added back when precenter is True. frequency is angular (radians per unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid, floating_mean=True).",
-      "signature": ["x", "y", "frequency", "x_fit", "*", "weights", "precenter", "floating_mean", "frequency_unit"],
+      "signature": ["x", "y", "frequency", "x_fit", "*", "weights", "precenter", "floating_mean", "frequency_unit", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 4,
@@ -132,7 +134,8 @@
          "spellings": {"angular": 0, "cycles": 1},
          "enum_text": "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}",
          "kind_texts": ["ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"],
-         "stage": "construct", "value": "str", "doc": "'angular' (default) or 'cycles'."}
+         "stage": "construct", "value": "str", "doc": "'angular' (default) or 'cycles'."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
         {"name": "y_fit", "kind": "array", "dtype": "F64", "shape": "[m]", "pack": {"address": 4}, "capacity": {"int": 6}, "doc": "The model at x_fit."}
@@ -142,7 +145,7 @@
     {
       "name": "lombscargle_false_alarm_probability",
       "doc": "The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability with normalization 'standard' (lombscargle(..., normalize=True, floating_mean=True)): the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive' or 'single' (one frequency). fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).",
-      "signature": ["power", "x", "fmax", "*", "dy", "method", "normalization", "frequency_unit"],
+      "signature": ["power", "x", "fmax", "*", "dy", "method", "normalization", "frequency_unit", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 5,
@@ -176,7 +179,8 @@
          "spellings": {"angular": 0, "cycles": 1},
          "enum_text": "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}",
          "kind_texts": ["ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}", "", "ValueError: lombscargle: frequency_unit must be 'angular' (radians per unit of x, SciPy's convention: pass 2*pi*f) or 'cycles' (cycles per unit of x, astropy's convention), got {repr}"],
-         "stage": "construct", "value": "str", "doc": "'angular' (default) or 'cycles': the unit of fmax."}
+         "stage": "construct", "value": "str", "doc": "'angular' (default) or 'cycles': the unit of fmax."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
         {"name": "false_alarm_probability", "kind": "array", "dtype": "F64", "shape": "[p]", "pack": {"address": 4}, "capacity": {"int": 6}, "doc": "The probability for each power."}
@@ -186,7 +190,7 @@
       "name": "psd_array_multitaper",
       "cost_allow": "max_iter is read only by adaptive weighting (adaptive=True); the lane runs the default adaptive=False, so no iteration runs",
       "doc": "The multitaper power spectral density of signals, as mne.time_frequency.psd_array_multitaper: several Slepian (DPSS) tapers give nearly independent estimates that are combined, which suits short, noisy segments such as EEG epochs. x is (signals, times) (epochs x channels flattened); bandwidth is the full frequency bandwidth in Hz (None: a half-bandwidth of 4); low_bias keeps the tapers with a concentration above 0.9; adaptive uses Thomson's adaptive weights (at least 3 tapers); normalization 'length' or 'full' (divided by sfreq); output 'power' or 'complex' (the tapered spectra and their weights). Returns the estimate and the frequencies between fmin and fmax. Example: psd, freqs = psd_array_multitaper(epochs, 250.0, fmin=1.0, fmax=40.0, bandwidth=2.0).",
-      "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "adaptive", "low_bias", "normalization", "remove_dc", "output", "n_jobs", "*", "max_iter", "verbose"],
+      "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "adaptive", "low_bias", "normalization", "remove_dc", "output", "n_jobs", "*", "max_iter", "verbose", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 1,
@@ -234,7 +238,8 @@
          "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"],
          "stage": "construct", "value": "int", "doc": "The most iterations of the adaptive weights."},
         {"name": "verbose", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool|int|str|None", "doc": "Accepted for MNE compatibility; nothing is logged."}
+         "stage": "construct", "value": "bool|int|str|None", "doc": "Accepted for MNE compatibility; nothing is logged."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
         {"name": "psd", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 1}, "capacity": {"int": 9},
@@ -253,7 +258,7 @@
     {
       "name": "multitaper_ftest",
       "doc": "Thomson's harmonic F-test for line components (sinusoids in coloured noise) from the multitaper spectra, with psd_array_multitaper's tapers and frequency range: at each frequency the F statistic (2 and 2K-2 degrees of freedom; large values mark a line) and the line's complex amplitude as (real, imaginary). Example: fstat, amp, freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).",
-      "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "low_bias", "remove_dc"],
+      "signature": ["x", "sfreq", "fmin", "fmax", "bandwidth", "low_bias", "remove_dc", "*", "device"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.signal.spectral.v1", "operation": 2,
@@ -282,7 +287,8 @@
         {"name": "low_bias", "type": "truthy", "default": true, "pack": {"int": 3}, "kind_texts": ["", "", "", "", ""],
          "stage": "construct", "value": "bool", "doc": "Keep only the tapers with a concentration ratio above 0.9."},
         {"name": "remove_dc", "type": "truthy", "default": true, "pack": {"int": 6}, "kind_texts": ["", "", "", "", ""],
-         "stage": "construct", "value": "bool", "doc": "Subtract each signal's mean first."}
+         "stage": "construct", "value": "bool", "doc": "Subtract each signal's mean first."},
+        {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
         {"name": "f_statistic", "kind": "array", "dtype": "F32", "shape": "[s,f]", "pack": {"address": 1}, "capacity": {"int": 9},
