@@ -19,9 +19,9 @@
  *   3. arrays: an `NDArray` is a ByteArray (or, for float64, a FloatArray: both unboxed Lean scalar arrays) with a dtype
  *      and a shape. X, y and sample weights go to the core as a `mojolearn_strided` descriptor POINTING INTO the Lean
  *      array (no copy: the core takes an accepted dtype in C order by pointer and converts anything else once); a TEXT y
- *      is the NUL-separated bytes themselves. A float64 ARRAY value of rank 1 or 2 is passed by pointer (and LENT to a
- *      construction from 64 elements: the estimator object keeps the Lean array alive); any other array value goes as a
- *      strided descriptor. Every output the core sizes before the call is allocated HERE as the Lean array it becomes
+ *      is the NUL-separated bytes themselves. Every array VALUE of any rank and dtype goes as a strided descriptor
+ *      pointing into it (lane thin9-g3; LENT to a construction: the estimator object keeps the Lean array alive).
+ *      Every output the core sizes before the call is allocated HERE as the Lean array it becomes
  *      (a ByteArray, or a FloatArray for float64) and written by the core in place: no copy after the call. What is
  *      copied, once per call and never per element of the model's work: an `Array Int64` value into one int64 buffer
  *      (Lean boxes each element), an `Array String` into one NUL-separated buffer (the header's TEXTS form), a nested
@@ -125,7 +125,7 @@ _Static_assert(sizeof(mojolearn_strided) == MOJOLEARN_STRIDED_WORDS * 8, "mojole
     X(function_output) X(function_outputs) X(function_call) X(result_get) X(result_shape) X(result_count)           \
     X(result_name) X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                   \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(function_output_dtypes) X(member_list_counts)    \
-    X(estimator_get_param_tree)
+    X(estimator_get_param_tree) X(estimator_set_attribute) X(estimator_new_framework)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -168,6 +168,53 @@ static const char *ml_core_text(const char *what, int64_t rc) {
     if (len >= (int64_t)sizeof t_err) len = (int64_t)sizeof t_err - 1;
     (void)ml_core_last_error(t_err, len + 1);
     return t_err;
+}
+
+/* THE TEXT BUFFER PROTOCOL, ONCE (lane thin9-g3, py-thin's `_text_answer`; was a copy in each reader: a RESULT field's
+ * name (twice), get_params' keys, a model file's format, a function output's name): `entry(ctx, NULL, 0, &len)` answers
+ * the text's byte count, then `entry(ctx, buf, len + 1, &len)` writes it NUL-ended into a buffer allocated here, which
+ * the caller frees. NULL on a refusal or no memory (t_err says why, naming the entry `what`). Once per text read; the
+ * `ml_tx_*` functions below are the entries in this one form (`ml_text_ctx` their arguments). */
+typedef struct ml_text_ctx {
+    int64_t a, b;       /* the entry's two leading words (a state, a RESULT, an id; a field / output index, a flag) */
+    const void *p;      /* bytes the entry reads (a model file's) */
+    int64_t *outs;      /* the entry's other answers (get_params' count; a function output's kind, dtype, rank) */
+} ml_text_ctx;
+
+typedef int64_t (*ml_text_entry)(const ml_text_ctx *ctx, char *buf, int64_t cap, int64_t *len);
+
+static char *ml_text_read(ml_text_entry entry, const ml_text_ctx *ctx, const char *what, int64_t *length) {
+    int64_t len = 0;
+    int64_t rc = entry(ctx, NULL, 0, &len);
+    int64_t cap = len;
+    char *buf = (rc == 0 && len >= 0) ? (char *)malloc((size_t)len + 1) : NULL;
+    if (buf != NULL) rc = entry(ctx, buf, cap + 1, &len);
+    if (buf == NULL || rc != 0) {
+        free(buf);
+        if (rc != 0) (void)ml_core_text(what, rc);  /* (in t_err) */
+        else (void)ml_fail("out of memory reading the text of %s", what);
+        return NULL;
+    }
+    if (len > cap || len < 0) len = cap;
+    buf[len] = '\0';
+    if (length != NULL) *length = len;
+    return buf;
+}
+
+static int64_t ml_tx_result_name(const ml_text_ctx *c, char *buf, int64_t cap, int64_t *len) {
+    return ml_result_name(c->a, c->b, buf, cap, len);
+}
+
+static int64_t ml_tx_param_names(const ml_text_ctx *c, char *buf, int64_t cap, int64_t *len) {
+    return ml_estimator_param_names(c->a, c->b, buf, cap, len, &c->outs[0]);
+}
+
+static int64_t ml_tx_model_format(const ml_text_ctx *c, char *buf, int64_t cap, int64_t *len) {
+    return ml_model_format(c->p, c->a, buf, cap, len);
+}
+
+static int64_t ml_tx_function_output(const ml_text_ctx *c, char *buf, int64_t cap, int64_t *len) {
+    return ml_function_output(c->a, c->b, buf, cap, len, &c->outs[0], &c->outs[1], &c->outs[2]);
 }
 
 /* capi/mojolearn_estimators.h MOJOLEARN_NOTICE_CATEGORY_* 1 .. 8 (lane forms-c: 4 .. 7 were printed "Warning"; lane
@@ -929,19 +976,25 @@ static lean_object *ml_pair(lean_object *a, lean_object *b) {
 
 static lean_object *ml_empty_array(void) { return lean_mk_empty_array(); }
 
-/* An Array String of the NUL-ended values in buf[0 .. nbytes) */
-static lean_object *ml_texts_of(const char *buf, int64_t nbytes) {
+/* THE ONE TEXT-LIST READER (lane thin9-g3: was two, the NUL-ended reader and get_param / param_names' own split at the
+ * unit separator): an Array String of the values in buf[0 .. nbytes) each ENDED by `sep` (NUL: a TEXT field's values,
+ * a last value without its NUL kept), or (`joined`) SEPARATED by it (ML_SEP: a joined list of at least one value). */
+static lean_object *ml_split_texts(const char *buf, int64_t nbytes, char sep, int joined) {
     lean_object *arr = ml_empty_array();
     int64_t start = 0;
-    for (int64_t i = 0; i < nbytes; i++) {
-        if (buf[i] == '\0') {
+    for (int64_t i = 0; i <= nbytes; i++) {  /* small-loop(one answer's text bytes, once per read) */
+        int end = i == nbytes ? (joined || start < nbytes) : buf[i] == sep;
+        if (end) {
             arr = lean_array_push(arr, lean_mk_string_from_bytes(buf + start, (size_t)(i - start)));
             start = i + 1;
         }
     }
-    if (start < nbytes) arr = lean_array_push(arr, lean_mk_string_from_bytes(buf + start, (size_t)(nbytes - start)));
     return arr;
 }
+
+static lean_object *ml_texts_of(const char *buf, int64_t nbytes) { return ml_split_texts(buf, nbytes, '\0', 0); }
+
+static lean_object *ml_split_units(const char *buf, int64_t nbytes) { return ml_split_texts(buf, nbytes, ML_SEP, 1); }
 
 /* A new NDArray of `code` and the extents, its buffer allocated here for the core to write (a FloatArray for float64,
  * else a ByteArray). *data receives the buffer; NULL on a dtype Lean has no tag for (t_err). */
@@ -992,6 +1045,33 @@ static lean_object *ml_scalar_value(int64_t code, const void *p) {
         case MOJOLEARN_DTYPE_BOOL: return ml_v_bool(*(const uint8_t *)p != 0);
         default: return NULL;
     }
+}
+
+/* lane thin9-g3 (mrun2-g3: "Lean answers a rank-0 output as a number, its stored dtype and bytes are lost"): set by
+ * Runtime.answerRankZero, so a rank-0 answer is a rank-0 NDArray (shape #[]) of its STORED dtype and bytes instead of
+ * the Lean number; off by default (the public answer is the number, as Python's). One relaxed load per rank-0 answer. */
+static int g_rank0_arrays = 0;
+
+LEAN_EXPORT lean_obj_res ml_lean_answer_rank_zero(uint8_t as_array, lean_obj_arg world) {
+    (void)world;
+    __atomic_store_n(&g_rank0_arrays, as_array ? 1 : 0, __ATOMIC_RELAXED);
+    return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* A rank-0 ANSWER (a RESULT field, a dst, an attribute of rank 0) at `p`: the Lean scalar (ml_scalar_value), or, with
+ * Runtime.answerRankZero on, a rank-0 NDArray holding its stored element. NULL for a dtype of no scalar (the caller
+ * answers its array). */
+static lean_object *ml_rank0_value(int64_t code, const void *p) {
+    if (__atomic_load_n(&g_rank0_arrays, __ATOMIC_RELAXED)) {
+        void *data = NULL;
+        int64_t bytes = 0;
+        lean_object *nd = ml_nd_alloc(code, 0, NULL, &data, &bytes);
+        if (nd != NULL) {
+            memcpy(data, p, (size_t)bytes);
+            return ml_v_obj(V_ARRAY, nd);
+        }
+    }
+    return ml_scalar_value(code, p);
 }
 
 /* ---- 2. values: one named value per (key, Value) --------------------------------------------------------------- */
@@ -1472,33 +1552,14 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                     pk->kinds[i] = MOJOLEARN_VALUE_TEXTS;   /* the NUL-ended values themselves */
                     pk->integers[i] = a.count;
                     pk->texts[i] = (const char *)a.data;
-                } else if ((a.dtype == MOJOLEARN_DTYPE_F64 || a.dtype == MOJOLEARN_DTYPE_I64) &&
-                           (a.rank == 1 || a.rank == 2)) {
-                    /* the ARRAY / INTEGERS encoding exactly: the Lean buffer by pointer */
-                    pk->kinds[i] = a.dtype == MOJOLEARN_DTYPE_F64 ? MOJOLEARN_VALUE_ARRAY : MOJOLEARN_VALUE_INTEGERS;
-                    pk->integers[i] = a.count;
-                    pk->numbers[i] = a.rank == 2 ? (double)a.ext[1] : 0.0;
-                    pk->tuples[i] = (const double *)a.data;
-                    if (construction) {  /* (row 9: every construction ARRAY; the core decides view or copy) */
-                        pk->kinds[i] |= MOJOLEARN_VALUE_LENT;
-                        pk->lent[pk->nlent++] = a.store;
-                    }
-                } else if (a.dtype == MOJOLEARN_DTYPE_BOOL && a.rank == 1) {
-                    /* lane wiring-rows (ABI 15): a boolean NDArray is a mask, INTEGERS marked MOJOLEARN_VALUE_BOOLS (a
-                     * parameter that takes a mask or indices, TotalCountNormalizer's columns, reads a mask). Lane
-                     * thin6-g3 (thin6-core item 7, as Python's `_bools_mask_value`): the Lean buffer goes as it is,
-                     * DESCRIBED (MOJOLEARN_VALUE_STRIDED, dtype BOOL); the core converts it to its int64 0 / 1 once.
-                     * (Deleted: this file's int64 copy and its loop over the mask's elements.) */
-                    mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
-                    if (s == NULL) return ml_fail("out of memory");
-                    ml_strided_of(&a, s);
-                    /* (not LENT, as before and as Python: the mask was this file's scratch copy, read during the call) */
-                    pk->kinds[i] = MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS | MOJOLEARN_VALUE_STRIDED;
-                    pk->integers[i] = a.count;
-                    pk->numbers[i] = 0.0;
-                    pk->tuples[i] = (const double *)(const void *)s;
-                } else if (a.rank == 1 || a.rank == 2) {
-                    /* any other dtype: a strided descriptor, admitted and converted once by the core */
+                } else {
+                    /* THE ONE ARRAY VALUE (lane thin9-g3, py-thin's `_array_value`, core10 M3 / M4: was three branches,
+                     * a float64 / int64 rank 1-2 by bare pointer, a bool mask and the rest described): every array value
+                     * of any rank is its strided descriptor (MOJOLEARN_VALUE_STRIDED) pointing into the Lean buffer,
+                     * its kind by its dtype (an integer dtype INTEGERS, a boolean one INTEGERS | MOJOLEARN_VALUE_BOOLS,
+                     * date-times DATETIMES, any other ARRAY); the core admits it in the param's kind, takes a dense
+                     * accepted dtype by pointer and converts anything else once. (Deleted: this file's "an array value
+                     * has rank 1 or 2" refusal: the core refuses a rank its param does not take, in its words.) */
                     mojolearn_strided *s = (mojolearn_strided *)ml_salloc(sc, sizeof *s);
                     if (s == NULL) return ml_fail("out of memory");
                     int lend_f32 = construction && a.dtype == MOJOLEARN_DTYPE_F32;
@@ -1516,23 +1577,26 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
                         a.data = lean_sarray_cptr(copy);
                     }
                     ml_strided_of(&a, s);
-                    pk->kinds[i] = ((a.dtype == MOJOLEARN_DTYPE_I32 || a.dtype == MOJOLEARN_DTYPE_U32 ||
-                                     a.dtype == MOJOLEARN_DTYPE_I16 || a.dtype == MOJOLEARN_DTYPE_U16 ||
-                                     a.dtype == MOJOLEARN_DTYPE_I8 || a.dtype == MOJOLEARN_DTYPE_U8 ||
-                                     a.dtype == MOJOLEARN_DTYPE_U64)
+                    int mask = a.dtype == MOJOLEARN_DTYPE_BOOL;
+                    pk->kinds[i] = (mask ? (MOJOLEARN_VALUE_INTEGERS | MOJOLEARN_VALUE_BOOLS)
+                                    : (a.dtype == MOJOLEARN_DTYPE_I64 || a.dtype == MOJOLEARN_DTYPE_I32 ||
+                                       a.dtype == MOJOLEARN_DTYPE_U32 || a.dtype == MOJOLEARN_DTYPE_I16 ||
+                                       a.dtype == MOJOLEARN_DTYPE_U16 || a.dtype == MOJOLEARN_DTYPE_I8 ||
+                                       a.dtype == MOJOLEARN_DTYPE_U8 || a.dtype == MOJOLEARN_DTYPE_U64)
                                         ? MOJOLEARN_VALUE_INTEGERS
                                         : a.dtype == MOJOLEARN_DTYPE_DATETIME_NS ? MOJOLEARN_VALUE_DATETIMES
                                                                                  : MOJOLEARN_VALUE_ARRAY) |
                                     MOJOLEARN_VALUE_STRIDED;
-                    if (construction) {  /* (row 9: every construction ARRAY; the float32 one is the pack's copy) */
+                    /* (row 9: every construction array LENT, the float32 one the pack's copy; a boolean mask is read
+                     * during the call only, not LENT, as before and as Python) */
+                    if (construction && !mask) {
                         pk->kinds[i] |= MOJOLEARN_VALUE_LENT;
                         if (!lend_f32) pk->lent[pk->nlent++] = a.store;
                     }
                     pk->integers[i] = a.count;
-                    pk->numbers[i] = a.rank == 2 ? (double)a.ext[1] : 0.0;
+                    pk->numbers[i] = a.rank == 2 ? (double)a.ext[1]
+                                     : (a.rank > 2 && a.ext[0] > 0) ? (double)(a.count / a.ext[0]) : 0.0;
                     pk->tuples[i] = (const double *)(const void *)s;
-                } else {
-                    return ml_fail("%s: an array value has rank 1 or 2 (it has %d)", key, a.rank);
                 }
                 break;
             }
@@ -1681,15 +1745,27 @@ static const char *ml_pack_values(ml_pack *pk, b_lean_obj_arg pairs, int constru
 
 /* ---- RESULT handles: fields read into Lean values --------------------------------------------------------------- */
 
-static void ml_result_notices(int64_t result) {
-    for (int64_t k = 0;; k++) {
+/* THE ONE WARNING LOOP (lane thin9-g3, py-thin's `_warn`: was two, a RESULT's and a state's): every warning of RESULT
+ * `result` (mojolearn_result_notice; `e` NULL) or of state `e` (a fit's notices, a call's MOJOLEARN_NOTICED, a load's:
+ * mojolearn_estimator_notice) written to stderr as "mojolearn: <Category>: <text>" (Lean has no warning system). Each
+ * text read by THE TEXT BUFFER PROTOCOL (its length, then its bytes). A handful per call that warns. */
+static void ml_notices(const ml_est *e, int64_t result) {
+    int64_t count = INT64_MAX;
+    if (e != NULL && ml_estimator_notice(e->family, e->state, -1, NULL, 0, NULL, NULL, &count) != 0) return;
+    for (int64_t k = 0; k < count; k++) {  /* small-loop(the call's warnings) */
         int64_t cat = -1, len = 0;
-        if (ml_result_notice(result, k, &cat, NULL, 0, &len) != 0 || cat < 0) return;
+        int64_t rc = e != NULL ? ml_estimator_notice(e->family, e->state, k, NULL, 0, &len, &cat, NULL)
+                               : ml_result_notice(result, k, &cat, NULL, 0, &len);
+        if (rc != 0) {
+            if (e != NULL) continue;
+            return;
+        }
+        if (cat < 0 && e == NULL) return;  /* (a RESULT answers category -1 past its last warning) */
         char *t = (char *)malloc((size_t)len + 1);
         if (t == NULL) return;
-        if (ml_result_notice(result, k, &cat, t, len + 1, &len) == 0) {
-            fprintf(stderr, "mojolearn: %s: %s\n", ml_category(cat), t);
-        }
+        rc = e != NULL ? ml_estimator_notice(e->family, e->state, k, t, len + 1, &len, &cat, NULL)
+                       : ml_result_notice(result, k, &cat, t, len + 1, &len);
+        if (rc == 0) fprintf(stderr, "mojolearn: %s: %s\n", ml_category(cat), t);
         free(t);
     }
 }
@@ -1749,7 +1825,7 @@ static lean_object *ml_result_field(int64_t result, const char *name) {
         return NULL;
     }
     if (rank == 0) {
-        lean_object *s = ml_scalar_value(dtype, data);
+        lean_object *s = ml_rank0_value(dtype, data);
         if (s != NULL) {
             lean_dec(nd);
             return s;
@@ -1848,16 +1924,8 @@ static void ml_nest_close(ml_nest *t) {
 
 /* field `k`'s name, malloc'ed (THE TEXT BUFFER PROTOCOL: *length first), or NULL (t_err) */
 static char *ml_result_name_dup(int64_t result, int64_t k) {
-    int64_t len = 0;
-    int64_t rc = ml_result_name(result, k, NULL, 0, &len);
-    char *name = (rc == 0 && len >= 0) ? (char *)malloc((size_t)len + 1) : NULL;
-    if (name != NULL) rc = ml_result_name(result, k, name, len + 1, &len);
-    if (name == NULL || rc != 0) {
-        free(name);
-        snprintf(t_err, sizeof t_err, "%s", rc != 0 ? ml_core_text("mojolearn_result_name", rc) : "out of memory");
-        return NULL;
-    }
-    return name;
+    ml_text_ctx c = {result, k, NULL, NULL};
+    return ml_text_read(ml_tx_result_name, &c, "mojolearn_result_name", NULL);
 }
 
 /* an int64 field read whole into a malloc'ed buffer of *n values, or NULL (t_err) */
@@ -2101,33 +2169,19 @@ static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t 
         return NULL;
     }
     lean_object *fields = ml_empty_array();
-    for (int64_t k = 0; k < count; k++) {
-        char small[ML_NAME_CAP];
-        char *name = small;
-        int64_t len = 0;
-        rc = ml_result_name(result, k, small, sizeof small, &len);
-        if (rc != 0 && len >= (int64_t)sizeof small) {
-            /* adapters5 audit: a key of ML_NAME_CAP bytes or more (an h5ad element's name is the file's): THE TEXT
-             * BUFFER PROTOCOL asks again with *length + 1 bytes (before, such a key failed the whole call) */
-            name = (char *)malloc((size_t)len + 1);
-            if (name == NULL) {
-                lean_dec(fields);
-                snprintf(t_err, sizeof t_err, "mojolearn: out of memory reading a RESULT field's name");
-                return NULL;
-            }
-            rc = ml_result_name(result, k, name, len + 1, &len);
-        }
-        if (rc != 0) {
-            if (name != small) free(name);
+    for (int64_t k = 0; k < count; k++) {  /* small-loop(the RESULT's public fields) */
+        /* lane thin9-g3: the one name reader (ml_result_name_dup, THE TEXT BUFFER PROTOCOL; was a second copy here
+         * with its own small buffer and retry) */
+        char *name = ml_result_name_dup(result, k);
+        if (name == NULL) {
             lean_dec(fields);
-            snprintf(t_err, sizeof t_err, "%s", ml_core_text("mojolearn_result_name", rc));
             return NULL;
         }
         int named = 0;  /* (lane adapters-thin: the core names the public fields only; no '@' or notice filter here) */
         for (int64_t q = 0; q < n && !named; q++) named = names[q] != NULL && !strcmp(names[q], name);
         lean_object *v = named ? NULL : ml_result_field(result, name);
         lean_object *key = (named || v == NULL) ? NULL : lean_mk_string(name);
-        if (name != small) free(name);
+        free(name);
         if (named) continue;
         if (v == NULL) {
             lean_dec(fields);
@@ -2144,7 +2198,7 @@ static lean_object *ml_result_keyed(int64_t result, char *const *names, int64_t 
  * method's answer, whose LIST FORM (MOJOLEARN_CALL_FORM_LIST: one "<output>" key holding a list of arrays) answers the
  * list itself. The notices are written to stderr. NULL on a refusal (t_err). */
 static lean_object *ml_result_read(int64_t result, int method) {
-    ml_result_notices(result);
+    ml_notices(NULL, result);
     int64_t fw[4] = {MOJOLEARN_RESULT_FORM_FIELDS, 0, 0, 0};
     int64_t rc = ml_result_form(result, fw);
     if (rc != 0) {
@@ -2317,22 +2371,6 @@ LEAN_EXPORT lean_obj_res ml_lean_load(lean_obj_arg world) {
     return lean_io_result_mk_ok(lean_mk_string(g_lib_path));
 }
 
-/* The fit's warnings (a fit of a kind with MOJOLEARN_CAN_NOTICES), or a call's (MOJOLEARN_NOTICED), to stderr */
-static void ml_state_notices(ml_est *e) {
-    int64_t count = 0;
-    if (ml_estimator_notice(e->family, e->state, -1, NULL, 0, NULL, NULL, &count) != 0) return;
-    for (int64_t k = 0; k < count; k++) {
-        int64_t len = 0, cat = 0;
-        if (ml_estimator_notice(e->family, e->state, k, NULL, 0, &len, &cat, NULL) != 0) continue;
-        char *t = (char *)malloc((size_t)len + 1);
-        if (t == NULL) return;
-        if (ml_estimator_notice(e->family, e->state, k, t, len + 1, &len, &cat, NULL) == 0) {
-            fprintf(stderr, "mojolearn: %s: %s\n", ml_category(cat), t);
-        }
-        free(t);
-    }
-}
-
 /* the input words of X / y / weights for a member call: a strided descriptor (TEXT y: its bytes, dense) */
 typedef struct ml_input {
     int given;
@@ -2397,7 +2435,7 @@ static int64_t ml_size(const ml_est *e, int64_t op, int64_t flags, const ml_inpu
  * element; any other answer the NDArray as allocated (consumed either way). */
 static lean_object *ml_x_answer(lean_object *nd, int64_t rank, int64_t code, const void *dst) {
     if (rank != 0) return ml_v_obj(V_ARRAY, nd);
-    lean_object *v = ml_scalar_value(code, dst);
+    lean_object *v = ml_rank0_value(code, dst);
     lean_dec(nd);
     return v;
 }
@@ -2511,7 +2549,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                 why = ml_core_text("mojolearn_member_call_named", rc);
                 goto done;
             }
-            if (rc == MOJOLEARN_NOTICED || (e->mask & MOJOLEARN_CAN_NOTICES)) ml_state_notices(e);
+            if (rc == MOJOLEARN_NOTICED || (e->mask & MOJOLEARN_CAN_NOTICES)) ml_notices(e, 0);
             answer = result ? ml_result_read(result, 1) : ml_v_none();
             if (answer == NULL) why = t_err;
         } else {
@@ -2558,7 +2596,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
                 why = ml_core_text(pk.needs_handles ? "mojolearn_member_call_named" : "mojolearn_member_fit", rc);
                 goto done;
             }
-            if (rc == MOJOLEARN_NOTICED || (!partial && (e->mask & MOJOLEARN_CAN_NOTICES))) ml_state_notices(e);
+            if (rc == MOJOLEARN_NOTICED || (!partial && (e->mask & MOJOLEARN_CAN_NOTICES))) ml_notices(e, 0);
             answer = nd ? ml_x_answer(nd, form[8], form[2], dst) : ml_v_none();
             if (answer == NULL) why = ml_fail("%s: a one-value answer of dtype %lld", mname, (long long)form[2]);
         }
@@ -2666,7 +2704,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
         why = ml_core_text("mojolearn_member_call_named", rc);
         goto done;
     }
-    if (rc == MOJOLEARN_NOTICED) ml_state_notices(e);
+    if (rc == MOJOLEARN_NOTICED) ml_notices(e, 0);
     if (nl > 0) {
         lean_object *list = ml_empty_array();
         for (int64_t j = 0; j < nl; j++) {  /* small-loop(the fit's outputs) */
@@ -2822,7 +2860,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
         why = ml_core_text("mojolearn_member_call_named", rc);
         goto done;
     }
-    if (rc == MOJOLEARN_NOTICED) ml_state_notices(e);
+    if (rc == MOJOLEARN_NOTICED) ml_notices(e, 0);
     if (no == 0) {
         /* (lane mrun-g3) NO OUTPUTS NAMED: a call by name that does not know its outputs (Runtime.callRich with #[]
          * outputs: the conformance runner's member cases, any dynamic caller of a method taking an array block)
@@ -2833,7 +2871,7 @@ LEAN_EXPORT lean_obj_res ml_lean_call_rich(b_lean_obj_arg est, uint32_t slot, b_
         if (answer == NULL) why = t_err;
         goto done;
     }
-    if (result != 0) ml_result_notices(result);
+    if (result != 0) ml_notices(NULL, result);
     lean_object *fields = ml_empty_array();
     size_t visible = 0;
     int self = 0;
@@ -3066,7 +3104,7 @@ static lean_object *ml_attribute_value(ml_est *e, const char *name, int result_a
                     return NULL;
                 }
                 if (r == 0) {
-                    lean_object *sv = ml_scalar_value(want, data);
+                    lean_object *sv = ml_rank0_value(want, data);
                     if (sv != NULL) {
                         lean_dec(nd);
                         return sv;
@@ -3260,6 +3298,57 @@ LEAN_EXPORT lean_obj_res ml_lean_set_params(b_lean_obj_arg est, b_lean_obj_arg v
     return lean_io_result_mk_ok(lean_box(0));
 }
 
+/* lane thin9-g3 (api-fix "FOR THE LANGUAGE LANES": the assignable attributes): ASSIGN A FITTED ATTRIBUTE
+ * (mojolearn_estimator_set_attribute, Python's `est.components_ = A`): the NDArray described as every array argument
+ * is (its strided descriptor, MOJOLEARN_LAYOUT_STRIDED: the core reads rows / cols from it); the core checks that the
+ * schema declares the attribute assignable, the shape and the dtype, in Python's words, converts once and copies (the
+ * array is not kept). Once per assignment, under the state's mutex. */
+LEAN_EXPORT lean_obj_res ml_lean_set_attribute(b_lean_obj_arg est, b_lean_obj_arg name, b_lean_obj_arg nd,
+                                               lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_est *e = ml_est_of(est);
+    ml_input v = {0};
+    const char *why = ml_nd_read(nd, &v.a, lean_string_cstr(name));
+    if (why == NULL && (v.a.sparse || v.a.dtype == MOJOLEARN_DTYPE_TEXT))
+        why = ml_fail("%s: an assigned attribute is a dense NDArray of numbers", lean_string_cstr(name));
+    if (why != NULL) return ml_io_error_text(why);
+    v.given = 1;
+    ml_input_set(&v);
+    ml_enter(e);
+    int64_t rc = ml_estimator_set_attribute(e->cls, e->state, lean_string_cstr(name), v.ptr, v.rows, v.cols, v.dtype);
+    if (rc != 0) why = ml_core_text("mojolearn_estimator_set_attribute", rc);
+    ml_leave(e);
+    if (why) return ml_io_error_text(why);
+    return lean_io_result_mk_ok(lean_box(0));
+}
+
+/* lane thin9-g3 (mrun2-g3 "FOR the Lean adapter lane"): A STATE FROM ANOTHER FRAMEWORK'S MODEL DESCRIPTION
+ * (mojolearn_estimator_new_framework: `framework` "parsnip", its `model` and `mode`, the named values in that
+ * framework's words): the core chooses the estimator and converts the values; the values are packed as a
+ * construction's (lent arrays kept by the object) and the state wrapped as ml_lean_adopt wraps one. Once per make. */
+LEAN_EXPORT lean_obj_res ml_lean_new_framework(b_lean_obj_arg framework, b_lean_obj_arg model, b_lean_obj_arg mode,
+                                               b_lean_obj_arg values, lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    ml_scratch sc = {0};
+    ml_pack pk;
+    lean_object *est = NULL;
+    const char *why = ml_pack_values(&pk, values, 1, 0, NULL, NULL, &sc);
+    if (why == NULL) {
+        int64_t family = 0, state = 0;
+        int64_t rc = ml_estimator_new_framework(lean_string_cstr(framework), lean_string_cstr(model),
+                                                lean_string_cstr(mode), pk.n, pk.keys, pk.kinds, pk.numbers,
+                                                pk.integers, pk.texts, pk.tuples, pk.handles, &family, &state);
+        if (rc != 0) why = ml_core_text("mojolearn_estimator_new_framework", rc);
+        else if ((est = ml_est_wrap(family, state, pk.lent, pk.nlent)) == NULL) why = t_err;
+    }
+    ml_pack_fresh_done(&pk, est != NULL ? ml_est_of(est) : NULL);
+    ml_sfree(&sc);
+    if (why) return ml_io_error_text(why);
+    return lean_io_result_mk_ok(est);
+}
+
 /* An estimator value among `v` (a model, a list of models, a nested value) whose state is `h` (a new reference), or
  * NULL */
 static lean_object *ml_find_state(b_lean_obj_arg v, int64_t h) {
@@ -3440,9 +3529,15 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
         case MOJOLEARN_VALUE_NUMBERS:
         case MOJOLEARN_VALUE_ARRAY:
         case MOJOLEARN_VALUE_INTEGERS:
+        case MOJOLEARN_VALUE_DICT:
+            /* lane thin9-g3 (core9: mojolearn_estimator_get_param_tree answers a DICT as a TREE_DICT node of (key,
+             * value) entries, keys TEXT / INT / FLOAT, values TEXT / FLOAT): the one TREE reader. (Deleted: the
+             * joined-keys read and its NaN-plus-text test that told a text value from a number.) */
+            v = ml_param_tree(e->state, k);
+            if (v == NULL) why = t_err;
+            break;
         case MOJOLEARN_VALUE_DATETIMES:
-        case MOJOLEARN_VALUE_TEXTS:
-        case MOJOLEARN_VALUE_DICT: {
+        case MOJOLEARN_VALUE_TEXTS: {
             int64_t count = 0, tl = 0;
             rc = ml_estimator_get_param_items(e->state, k, NULL, 0, NULL, 0, NULL, 0, &count, &tl);
             if (rc != 0) {
@@ -3450,7 +3545,7 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
                 goto done;
             }
             int64_t kk = kind & 0xff;
-            int64_t nnum = kk == MOJOLEARN_VALUE_DICT ? 2 * count : count;
+            int64_t nnum = count;
             double *nums = (double *)calloc((size_t)(nnum ? nnum : 1), sizeof(double));
             int64_t *ints = (int64_t *)calloc((size_t)(count ? count : 1), sizeof(int64_t));
             char *tb = (char *)calloc((size_t)tl + 1, 1);
@@ -3506,56 +3601,8 @@ LEAN_EXPORT lean_obj_res ml_lean_get_param(b_lean_obj_arg est, b_lean_obj_arg ke
                 for (int64_t j = 0; j < count; j++) a = lean_array_push(a, lean_box_uint64((uint64_t)ints[j]));
                 v = ml_v_obj(V_INTEGERS, a);
             } else {
-                /* TEXTS: its `count` items joined by the unit separator. DICT: text keys joined by it (then, when
-                 * values are texts, the record separator and the value texts), `nums` its values; numeric keys (no
-                 * text): `nums` the keys then the values */
-                char *vt = memchr(tb, '\x1e', (size_t)tl);
-                int64_t klen = vt ? (int64_t)(vt - tb) : tl;
-                lean_object *keys = ml_empty_array(), *vtexts = ml_empty_array();
-                for (int part = 0; part < 2; part++) {
-                    const char *src = part == 0 ? tb : (vt ? vt + 1 : NULL);
-                    int64_t n = part == 0 ? klen : (vt ? tl - klen - 1 : -1);
-                    if (src == NULL || count == 0 || (part == 0 && kk == MOJOLEARN_VALUE_DICT && tl == 0)) continue;
-                    int64_t start = 0;
-                    for (int64_t j = 0; j <= n; j++) {
-                        if (j == n || src[j] == ML_SEP) {
-                            lean_object *s = lean_mk_string_from_bytes(src + start, (size_t)(j - start));
-                            if (part == 0) keys = lean_array_push(keys, s);
-                            else vtexts = lean_array_push(vtexts, s);
-                            start = j + 1;
-                        }
-                    }
-                }
-                if (kk == MOJOLEARN_VALUE_TEXTS) {
-                    lean_dec(vtexts);
-                    v = ml_v_obj(V_TEXTS, keys);
-                } else {
-                    int text_keys = tl > 0 && (int64_t)lean_array_size(keys) == count;
-                    lean_object *map = ml_empty_array();
-                    for (int64_t j = 0; j < count; j++) {
-                        lean_object *kv, *vv;
-                        if (text_keys) {
-                            lean_object *s = lean_array_get_core(keys, (size_t)j);
-                            lean_inc(s);
-                            kv = ml_v_obj(V_TEXT, s);
-                            vv = ml_v_float(nums[j]);
-                            if ((size_t)j < lean_array_size(vtexts) && isnan(nums[j]) &&
-                                lean_string_size(lean_array_get_core(vtexts, (size_t)j)) > 1) {
-                                lean_dec(vv);
-                                lean_object *t = lean_array_get_core(vtexts, (size_t)j);
-                                lean_inc(t);
-                                vv = ml_v_obj(V_TEXT, t);
-                            }
-                        } else {
-                            kv = ml_v_float(nums[j]);
-                            vv = ml_v_float(nums[count + j]);
-                        }
-                        map = lean_array_push(map, ml_pair(kv, vv));
-                    }
-                    lean_dec(keys);
-                    lean_dec(vtexts);
-                    v = ml_v_obj(V_MAP, map);
-                }
+                /* TEXTS: its `count` items joined by the unit separator */
+                v = ml_v_obj(V_TEXTS, count > 0 ? ml_split_units(tb, tl) : ml_empty_array());
             }
             free(nums);
             free(ints);
@@ -3589,25 +3636,12 @@ LEAN_EXPORT lean_obj_res ml_lean_param_names(b_lean_obj_arg est, uint8_t deep, l
     ML_ENSURE();
     ml_est *e = ml_est_of(est);
     int64_t len = 0, count = 0;
+    ml_text_ctx c = {e->state, deep, NULL, &count};
     ml_enter(e);
-    int64_t rc = ml_estimator_param_names(e->state, deep, NULL, 0, &len, &count);
-    char *buf = rc == 0 ? (char *)malloc((size_t)len + 1) : NULL;
-    if (rc == 0 && buf != NULL) rc = ml_estimator_param_names(e->state, deep, buf, len + 1, &len, &count);
-    const char *why = rc != 0 ? ml_core_text("mojolearn_estimator_param_names", rc) : buf == NULL ? ml_fail("out of memory")
-                                                                                                    : NULL;
+    char *buf = ml_text_read(ml_tx_param_names, &c, "mojolearn_estimator_param_names", &len);
     ml_leave(e);
-    if (why) {
-        free(buf);
-        return ml_io_error_text(why);
-    }
-    lean_object *names = ml_empty_array();
-    int64_t start = 0;
-    for (int64_t j = 0; j <= len && count > 0; j++) {
-        if (j == len || buf[j] == ML_SEP) {
-            names = lean_array_push(names, lean_mk_string_from_bytes(buf + start, (size_t)(j - start)));
-            start = j + 1;
-        }
-    }
+    if (buf == NULL) return ml_io_error_text(t_err);
+    lean_object *names = count > 0 ? ml_split_units(buf, len) : ml_empty_array();
     free(buf);
     return lean_io_result_mk_ok(names);
 }
@@ -3761,7 +3795,7 @@ LEAN_EXPORT lean_obj_res ml_lean_load_state(b_lean_obj_arg bytes, b_lean_obj_arg
     else if ((est = ml_est_wrap(family, state, NULL, 0)) == NULL) why = t_err;
     /* ABI 15 (header: "an adapter reads them once after the load"): a model file's load warnings (a .npy header's
      * invalid escape: DeprecationWarning), held by the state until its first call or fit, printed once now */
-    if (why == NULL && model_file) ml_state_notices(ml_est_of(est));
+    if (why == NULL && model_file) ml_notices(ml_est_of(est), 0);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(est);
 }
@@ -3772,20 +3806,12 @@ LEAN_EXPORT lean_obj_res ml_lean_load_state(b_lean_obj_arg bytes, b_lean_obj_arg
 LEAN_EXPORT lean_obj_res ml_lean_model_format(b_lean_obj_arg bytes, lean_obj_arg world) {
     (void)world;
     ML_ENSURE();
-    char small[ML_NAME_CAP];
-    char *buf = small;
-    int64_t n = (int64_t)lean_sarray_size(bytes), len = 0;
-    const void *p = n > 0 ? (const void *)lean_sarray_cptr(bytes) : NULL;
-    memset(small, 0, sizeof small);
-    int64_t rc = ml_model_format(p, n, small, (int64_t)sizeof small, &len);
-    if (rc != 0 && len >= (int64_t)sizeof small) {
-        buf = (char *)calloc((size_t)len + 1, 1);
-        if (buf == NULL) return ml_io_error_text(ML_ADAPTER "out of memory reading a model file's format");
-        rc = ml_model_format(p, n, buf, len + 1, &len);
-    }
-    lean_object *out = rc == 0 ? lean_mk_string(buf) : NULL;
-    if (buf != small) free(buf);
-    if (out == NULL) return ml_io_error_text(ml_core_text("mojolearn_model_format", rc));
+    int64_t n = (int64_t)lean_sarray_size(bytes);
+    ml_text_ctx c = {n, 0, n > 0 ? (const void *)lean_sarray_cptr(bytes) : NULL, NULL};
+    char *buf = ml_text_read(ml_tx_model_format, &c, "mojolearn_model_format", NULL);
+    if (buf == NULL) return ml_io_error_text(t_err);
+    lean_object *out = lean_mk_string(buf);
+    free(buf);
     return lean_io_result_mk_ok(out);
 }
 
@@ -3880,18 +3906,17 @@ static const char *ml_resolve_function(const char *path, ml_fslot *f) {
         free(kinds);
         return ml_fail("out of memory");
     }
-    for (int64_t k = 0; k < n_outputs; k++) {
-        int64_t len = 0, kind = 0, dtype = 0, rank = 0;
-        rc = ml_function_output(id, k, NULL, 0, &len, &kind, &dtype, &rank);
-        names[k] = rc == 0 ? (char *)malloc((size_t)len + 1) : NULL;
-        if (rc == 0 && names[k] != NULL) rc = ml_function_output(id, k, names[k], len + 1, &len, &kind, &dtype, &rank);
-        if (rc != 0 || names[k] == NULL) {
-            for (int64_t j = 0; j <= k; j++) free(names[j]);
+    for (int64_t k = 0; k < n_outputs; k++) {  /* small-loop(the function's outputs, once per slot) */
+        int64_t words[3] = {0, 0, 0};  /* kind, dtype, rank */
+        ml_text_ctx c = {id, k, NULL, words};
+        names[k] = ml_text_read(ml_tx_function_output, &c, "mojolearn_function_output", NULL);
+        if (names[k] == NULL) {
+            for (int64_t j = 0; j < k; j++) free(names[j]);
             free(names);
             free(kinds);
-            return rc != 0 ? ml_core_text("mojolearn_function_output", rc) : ml_fail("out of memory");
+            return t_err;
         }
-        kinds[k] = kind;
+        kinds[k] = words[0];
     }
     f->id = id;
     f->n_outputs = n_outputs;
@@ -4097,7 +4122,7 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
         why = ml_core_text("mojolearn_function_call", rc);
         goto done;
     }
-    if (result != 0) ml_result_notices(result);
+    if (result != 0) ml_notices(NULL, result);
     /* lane thin8-g3 (core8, capi/mojolearn_core.h mojolearn_function_call): which visible outputs exist for these
      * values, the RESULT's form field "@present" (one uint8 per visible output, in mojolearn_function_output's order;
      * kept only when one is absent). An absent output is Lean's none: never the NaN its scalar place holds, never a
@@ -4139,7 +4164,7 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
             else v = ml_v_float(x);
         } else if (outs[k] != NULL) {
             if (dranks[k] == 0) {
-                v = ml_scalar_value(ddtypes[k], dsts[k]);
+                v = ml_rank0_value(ddtypes[k], dsts[k]);
                 if (v != NULL) lean_dec(outs[k]);
                 else v = ml_v_obj(V_ARRAY, outs[k]);
             } else {

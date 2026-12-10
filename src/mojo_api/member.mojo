@@ -84,12 +84,12 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_result, mojolearn_estimator_clone, mojolearn_estimator_class, mojolearn_estimator_model_format,
     mojolearn_estimator_set_params, mojolearn_estimator_get_param, mojolearn_estimator_get_param_items,
     mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
-    mojolearn_estimator_get_param_tree,
+    mojolearn_estimator_get_param_tree, mojolearn_estimator_set_attribute, mojolearn_estimator_new_framework,
 )
 from mojo_api.capi_pack import (
     CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, result_has, result_size, result_rank,
     result_shape, result_f64, result_i64, result_text_bytes, result_names, result_free, CAPI_DTYPE_TEXT,
-    CAPI_DTYPE_NONE_WORD,
+    CAPI_DTYPE_NONE_WORD, TextBuffer, notices_into,
     CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
 )
 
@@ -155,6 +155,35 @@ def text_labels(y: List[String]) raises -> List[UInt8]:
     var at = 0
     for i in range(len(y)):  # the one copy of each label's bytes
         var view = y[i].as_bytes()
+        var n = len(view)
+        for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
+            if view[j] == 0:
+                raise mojo_api_error("y[" + String(i) + "] holds a NUL byte: a text label is passed up to its NUL, "
+                    + "so it cannot hold one")
+        if n > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=base + at),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(view.unsafe_ptr())),
+                          count=n)
+        at += n + 1
+    return packed^
+
+
+def text_labels(y: List[Optional[String]]) raises -> List[UInt8]:
+    """`text_labels` of labels some of which are MISSING (Python's None; lane thin9-g3, core9 MOJOLEARN_TEXT_NA): a
+    missing label packed as the one byte 255 and its NUL (capi/mojolearn_core.h MOJOLEARN_TEXT_NA), which the core
+    refuses or admits in scikit-learn's words; every other label as `text_labels` packs it. One copy, as there."""
+    var total = 0
+    for i in range(len(y)):  # the labels' lengths (the one pass that sizes the buffer)
+        total += (y[i].value().byte_length() if y[i] else 1) + 1
+    var packed = List[UInt8](length=total, fill=0)  # the NULs are the fill
+    var base = Int(packed.unsafe_ptr())
+    var at = 0
+    for i in range(len(y)):  # the one copy of each label's bytes
+        if not y[i]:
+            packed[at] = 255  # MOJOLEARN_TEXT_NA
+            at += 2
+            continue
+        var view = y[i].value().as_bytes()
         var n = len(view)
         for j in range(n):  # the NUL check the core cannot make, over the bytes this loop copies anyway
             if view[j] == 0:
@@ -1005,14 +1034,15 @@ def _class_of(handle: Int) -> List[UInt8]:
     """The NUL-ended class name of table state `handle` (mojolearn_estimator_class: the text buffer protocol), empty
     for a state that has none (mojolearn_member_new's). Once per state the core handed out (a load, a clone of another
     class, a handle-valued attribute)."""
-    var length = Array[Int64, 1](fill=Int64(0))
-    if mojolearn_estimator_class(handle, 0, 0, Int(length.unsafe_ptr())) != 0:
+    var t = TextBuffer()
+    if mojolearn_estimator_class(handle, 0, 0, t.length_at()) != 0:
         return List[UInt8]()
-    var n = Int(length[0])
-    var buf = List[UInt8](length=n + 1, fill=0)
-    if mojolearn_estimator_class(handle, Int(buf.unsafe_ptr()), n + 1, 0) != 0:
+    t.size()
+    if mojolearn_estimator_class(handle, t.at(), t.cap(), 0) != 0:
         return List[UInt8]()
-    return buf^
+    var out = List[UInt8]()
+    swap(out, t.bytes)  # (the NUL-ended class name; a field moved out by swap: AGENTS.md part 6)
+    return out^
 
 
 def _family_of(class_name: String) raises -> Int:
@@ -1163,6 +1193,30 @@ struct Member(Movable):
         return made^
 
     @staticmethod
+    def framework(framework: String, model: String, mode: String, keys: List[String],
+                  values: List[SchemaValue]) raises -> Member:
+        """A state made from ANOTHER FRAMEWORK'S MODEL DESCRIPTION (lane thin9-g3, moved here from the conformance
+        runner's `_mc_framework`; mojolearn_estimator_new_framework): `framework` "parsnip", its `model` and `mode`, the
+        values by that framework's names (set_engine()'s by the estimator's). The core chooses the estimator and
+        converts the values; its class is `estimator()`. Once per construction."""
+        _ = mojolearn_core_abi_version()  # the C handshake (as the other constructors)
+        var cn = c_named(keys, values)
+        var fw = c_text(framework)
+        var md = c_text(model)
+        var mo = c_text(mode)
+        var out = Array[Int64, 2](fill=Int64(0))
+        var at = Int(out.unsafe_ptr())
+        capi_check(mojolearn_estimator_new_framework(
+            Int(fw.unsafe_ptr()), Int(md.unsafe_ptr()), Int(mo.unsafe_ptr()), cn.n, cn.keys_at(), cn.kinds_at(),
+            cn.numbers_at(), cn.integers_at(), cn.texts_at(), cn.tuples_at(), cn.handles_at(), at, at + 8))
+        _ = len(fw)
+        _ = len(md)
+        _ = len(mo)
+        _ = len(values)  # read through `cn`'s addresses during the call (AGENTS.md part 6)
+        _ = cn.n
+        return Member(family=Int(out[0]), minted=Int(out[1]))
+
+    @staticmethod
     def load(bytes: List[UInt8]) raises -> Member:
         """A FITTED Member from a model file's bytes (mojolearn_model_load_as with no class: the file the Python
         package's save writes, or `save` here), on this binary's column, of any class. Its class is `estimator()`."""
@@ -1186,14 +1240,13 @@ struct Member(Movable):
     @staticmethod
     def format(bytes: List[UInt8]) raises -> String:
         """The format tag of a model file's bytes ("mojolearn-kmeans-1", ...), without loading it (mojolearn_model_format)."""
-        var length = Array[Int64, 1](fill=Int64(0))
+        var t = TextBuffer()
         var data = Int(bytes.unsafe_ptr()) if len(bytes) > 0 else 0
-        capi_check(mojolearn_model_format(data, len(bytes), 0, 0, Int(length.unsafe_ptr())))
-        var n = Int(length[0])
-        var buf = List[UInt8](length=n + 1, fill=0)
-        capi_check(mojolearn_model_format(data, len(bytes), Int(buf.unsafe_ptr()), n + 1, 0))
+        capi_check(mojolearn_model_format(data, len(bytes), 0, 0, t.length_at()))
+        t.size()
+        capi_check(mojolearn_model_format(data, len(bytes), t.at(), t.cap(), 0))
         _ = len(bytes)
-        return text_of(buf, n)
+        return t.text()
 
     def clone(self) raises -> Member:
         """scikit-learn's clone (mojolearn_estimator_clone): a NEW UNFITTED Member with this state's parameters (a META
@@ -1242,18 +1295,7 @@ struct Member(Movable):
         load's warnings, else the fitted family's own fit notices). Mojo has no warnings module: the caller reads them
         (`notice_category_name` gives each one's Python class). Read per call (a handful)."""
         var out = Notices()
-        var words = Array[Int64, 3](fill=Int64(0))  # length, category, count
-        var at = Int(words.unsafe_ptr())
-        capi_check(mojolearn_estimator_notice(self.state_family, self.handle, -1, 0, 0, 0, 0, at + 16))
-        var n = Int(words[2])
-        for k in range(n):  # small-loop(the state's warnings: a few)
-            capi_check(mojolearn_estimator_notice(self.state_family, self.handle, k, 0, 0, at, at + 8, 0))
-            var m = Int(words[0])
-            var buf = List[UInt8](length=m + 1, fill=0)
-            capi_check(mojolearn_estimator_notice(self.state_family, self.handle, k, Int(buf.unsafe_ptr()), m + 1, 0,
-                                                  0, 0))
-            out.texts.append(text_of(buf, m))
-            out.categories.append(Int(words[1]))
+        notices_into(self.state_family, self.handle, 0, out.texts, out.categories)  # (the one warning loop)
         return out^
 
     # ---- fits (mojolearn_member_fit)
@@ -1413,6 +1455,30 @@ struct Member(Movable):
         var at = Int(words.unsafe_ptr())
         capi_check(mojolearn_estimator_attribute(est, self.handle, Int(key.unsafe_ptr()), dst, dst_bytes, dst_dtype,
                                                  at, at + 8, at + 16))
+        _ = len(key)
+
+    def set_attribute(mut self, name: String, values: List[Float64], rows: Int, cols: Int) raises:
+        """ASSIGN fitted attribute `name` (lane thin9-g3; Python's `est.components_ = A`, mojolearn_estimator_set_attribute):
+        `rows` x `cols` dense row-major values (cols 0: a vector of rows), at the attribute's current shape. The core
+        takes only an attribute its schema declares assignable (IncrementalPCA.components_, KernelPCA.eigenvectors_,
+        ...), refuses any other in Python's AttributeError words, a shape in ValueError's, a dtype in TypeError's, and
+        copies the values (not kept). Once per assignment."""
+        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else 0, rows, cols, MEMBER_F64)
+        _ = len(values)  # read by the entry above (AGENTS.md part 6)
+
+    def set_attribute(mut self, name: String, values: List[Float32], rows: Int, cols: Int) raises:
+        """`set_attribute` of float32 values (the same entry; the core converts to the attribute's dtype once)."""
+        self._set_attribute(name, Int(values.unsafe_ptr()) if len(values) > 0 else 0, rows, cols, MEMBER_F32)
+        _ = len(values)
+
+    def _set_attribute(mut self, name: String, data: Int, rows: Int, cols: Int, dtype: Int) raises:
+        var est = self._named(name)
+        var key = c_text(name)
+        # (a vector goes as one row of its values, the entry's form of a rank-1 attribute: capi's strided branch
+        # assigns a rank-1 descriptor as 1 x n)
+        var r = 1 if cols == 0 else rows
+        var c = rows if cols == 0 else cols
+        capi_check(mojolearn_estimator_set_attribute(est, self.handle, Int(key.unsafe_ptr()), data, r, c, dtype))
         _ = len(key)
 
     def attribute(self, name: String) raises -> List[UInt8]:
@@ -1814,17 +1880,20 @@ struct Member(Movable):
             var one: List[Int64] = [words[3]]
             _ = len(k)
             return SchemaValue(SCHEMA_VALUE_ESTIMATOR, one^, List[String]())
-        if kind == SCHEMA_VALUE_TREE:
-            # (lane mojo-fix, core8 g2 #6: a nested value, a param_grid, answers MOJOLEARN_VALUE_TREE: read whole)
+        if kind == SCHEMA_VALUE_TREE or kind == SCHEMA_VALUE_DICT:
+            # (lane mojo-fix, core8 g2 #6: a nested value, a param_grid, answers MOJOLEARN_VALUE_TREE: read whole.
+            # Lane thin9-g3, core9: a DICT too, as a TREE_DICT node of its (key, value) entries, keys TEXT / INT /
+            # FLOAT and values TEXT / FLOAT, so a text value is never told from a number here; was the joined keys and
+            # the doubles, which read a dict of text values wrong)
             _ = len(k)
             return self._get_param_tree(key)
-        # a list's elements (NUMBERS, ARRAY, DICT, ESTIMATOR_LIST, INTEGERS, DATETIMES): their parts
+        # a list's elements (NUMBERS, ARRAY, ESTIMATOR_LIST, INTEGERS, DATETIMES): their parts
         var count = Int(integer)
         var parts = Array[Int64, 2](fill=Int64(0))  # count, texts_length
         var p = Int(parts.unsafe_ptr())
         capi_check(mojolearn_estimator_get_param_items(self.handle, Int(k.unsafe_ptr()), 0, 0, 0, 0, 0, 0, p, p + 8))
         var n_texts = Int(parts[1])
-        var doubles = count * 2 if kind == SCHEMA_VALUE_DICT else count  # a DICT with numeric keys: n keys, n values
+        var doubles = count
         var numbers = List[Float64](length=max(doubles, 1), fill=0.0)
         var ints = List[Int64](length=max(count, 1), fill=Int64(0))
         var names = List[UInt8](length=n_texts + 1, fill=0)
@@ -1839,13 +1908,6 @@ struct Member(Movable):
             for i in range(count):  # small-loop(the list's handles)
                 handles.append(ints[i])
             return SchemaValue(SCHEMA_VALUE_ESTIMATOR_LIST, handles^, split_units(joined, 31))
-        if kind == SCHEMA_VALUE_DICT:
-            var dict_keys = split_units(joined, 31)
-            var held = len(dict_keys) if len(dict_keys) > 0 else 2 * count
-            var values = List[Float64](capacity=held)
-            for i in range(held):  # small-loop(the dict's doubles)
-                values.append(numbers[i])
-            return SchemaValue(SCHEMA_VALUE_DICT, values^, 0, dict_keys^)
         var views = List[Float64](capacity=count)
         for i in range(count):  # small-loop(the value's elements, once per read)
             views.append(numbers[i])
@@ -1921,13 +1983,12 @@ struct Member(Movable):
         """The model file format class `estimator` saves ("" when it has none: save its blocks instead;
         mojolearn_estimator_model_format)."""
         var name = c_text(estimator)
-        var length = Array[Int64, 1](fill=Int64(0))
-        capi_check(mojolearn_estimator_model_format(Int(name.unsafe_ptr()), 0, 0, Int(length.unsafe_ptr())))
-        var n = Int(length[0])
-        var buf = List[UInt8](length=n + 1, fill=0)
-        capi_check(mojolearn_estimator_model_format(Int(name.unsafe_ptr()), Int(buf.unsafe_ptr()), n + 1, 0))
+        var t = TextBuffer()
+        capi_check(mojolearn_estimator_model_format(Int(name.unsafe_ptr()), 0, 0, t.length_at()))
+        t.size()
+        capi_check(mojolearn_estimator_model_format(Int(name.unsafe_ptr()), t.at(), t.cap(), 0))
         _ = len(name)
-        return text_of(buf, n)
+        return t.text()
 
     # ---- named calls (mojolearn_member_call_named)
 

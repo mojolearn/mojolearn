@@ -92,7 +92,8 @@ RUNTIME_NAMES = {
 #: attribute of such a name is refused
 ESTIMATOR_RESERVED = {
     "new", "model", "Params", "mk", "setParams", "getParam", "getParams", "clone", "digest", "trainingDigest",
-    "numericModeUsed", "vendorUsed", "saveState", "loadState", "saveModel", "loadModel", "rec", "recOn", "casesOn",
+    "numericModeUsed", "vendorUsed", "saveState", "loadState", "saveModel", "loadModel", "setAttr", "rec", "recOn",
+    "casesOn",
     "noConfusion", "noConfusionType", "brecOn", "below", "binductionOn", "ibelow", "ctorIdx", "toCtorIdx", "injEq",
     "sizeOf_spec", "mk_injEq"}
 #: the binders a generated method or function writes itself

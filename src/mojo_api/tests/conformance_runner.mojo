@@ -416,12 +416,16 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
     for j in range(r.size(arrays)):  # small-loop(the case's arrays)
         var a = r.at(arrays, j)
         var shape = r.get(a, "shape")
+        # lane thin9-g3 (was LEFT: "FunctionArray has no rank above 2"): a rank 3 .. 8 array is its elements as one
+        # vector, then FunctionArray.with_shape of its extents (the Mojo API's any-rank form)
+        var extents = List[Int]()
         if r.size(shape) > 2:
-            raise Error("array of rank " + String(r.size(shape)) + ": FunctionArray has no rank above 2")
+            for e in range(r.size(shape)):  # small-loop(the array's axes)
+                extents.append(Int(r.number(r.at(shape, e))))
         var dtype = r.text(r.get(a, "dtype"))
         var data = r.get(a, "data")
-        var rows = Int(r.number(r.get(a, "rows")))
-        var cols = Int(r.number(r.get(a, "cols")))
+        var rows = Int(r.number(r.get(a, "rows"))) if len(extents) == 0 else r.size(data)
+        var cols = Int(r.number(r.get(a, "cols"))) if len(extents) == 0 else 0
         call.akeys.append(r.text(r.get(a, "key")))
         if dtype == "TEXT" or dtype == "text":
             var texts = List[String]()
@@ -430,28 +434,48 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             call.arrays.append(FunctionArray.text(texts))
             continue
         var n = r.size(data)
+        var made: FunctionArray
         if dtype == "F32":
             var xs = List[Float32](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(Float32(r.number(r.at(data, k))))
-            call.arrays.append(FunctionArray.f32(xs^, rows, cols))
+            made = FunctionArray.f32(xs^, rows, cols)
         elif dtype == "F64":
             var xs = List[Float64](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(r.number(r.at(data, k)))
-            call.arrays.append(FunctionArray.f64(xs^, rows, cols))
+            made = FunctionArray.f64(xs^, rows, cols)
         elif dtype == "I32":
             var xs = List[Int32](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(Int32(Int(r.number(r.at(data, k)))))
-            call.arrays.append(FunctionArray.i32(xs^, rows, cols))
+            made = FunctionArray.i32(xs^, rows, cols)
         elif dtype == "I64":
             var xs = List[Int64](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(Int64(Int(r.number(r.at(data, k)))))
-            call.arrays.append(FunctionArray.i64(xs^, rows, cols))
+            made = FunctionArray.i64(xs^, rows, cols)
+        elif dtype == "U8":
+            # (lane thin9-g3: the element types FunctionArray holds beside the four; were LEFT)
+            var xs = List[UInt8](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(UInt8(Int(r.number(r.at(data, k)))))
+            made = FunctionArray.u8(xs^, rows, cols)
+        elif dtype == "I8":
+            var xs = List[Int8](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(Int8(Int(r.number(r.at(data, k)))))
+            made = FunctionArray.i8(xs^, rows, cols)
+        elif dtype == "U32":
+            var xs = List[UInt32](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(UInt32(Int(r.number(r.at(data, k)))))
+            made = FunctionArray.u32(xs^, rows, cols)
         else:
             raise Error("array of dtype " + dtype + ": FunctionArray has no such element type")
+        if len(extents) > 0:
+            made = made^.with_shape(extents)
+        call.arrays.append(made^)
     return call^
 
 
@@ -1907,23 +1931,10 @@ def _mc_get_param(handle: Int, name: String, mut answer: MOut) raises:
 def _mc_framework(r: CaseRecord, fw: Int, keys: List[String], values: List[SchemaValue]) raises -> Member:
     """Version 2 `framework` (mc_make): a state from another framework's model description
     (mojolearn_estimator_new_framework: framework, model, mode, the construct values), owned by a Member (its class the
-    core's answer, mojolearn_estimator_class)."""
-    _ = mojolearn_core_abi_version()  # the C handshake (as Member's constructors)
-    var cn = c_named(keys, values)
-    var framework = c_text(r.text(r.get(fw, "framework")))
-    var model = c_text(r.text(r.get(fw, "model")))
-    var mode = c_text(r.text(r.get(fw, "mode")))
-    var out = Array[Int64, 2](fill=Int64(0))
-    var at = Int(out.unsafe_ptr())
-    capi_check(mojolearn_estimator_new_framework(
-        Int(framework.unsafe_ptr()), Int(model.unsafe_ptr()), Int(mode.unsafe_ptr()), cn.n, cn.keys_at(), cn.kinds_at(),
-        cn.numbers_at(), cn.integers_at(), cn.texts_at(), cn.tuples_at(), cn.handles_at(), at, at + 8))
-    _ = len(framework)
-    _ = len(model)
-    _ = len(mode)
-    _ = len(values)  # read through `cn`'s addresses during the call (AGENTS.md part 6)
-    _ = cn.n
-    return Member(family=Int(out[0]), minted=Int(out[1]))
+    core's answer, mojolearn_estimator_class). Lane thin9-g3: through the Mojo API's public `Member.framework` (the
+    entry call moved there; was laid out here)."""
+    return Member.framework(r.text(r.get(fw, "framework")), r.text(r.get(fw, "model")), r.text(r.get(fw, "mode")),
+                            keys, values)
 
 
 def _mc_take_states(mut c: MCase, r: CaseRecord, o: MOut, node: Int):

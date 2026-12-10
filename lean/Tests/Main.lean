@@ -14,7 +14,8 @@ an unknown keyword's words, labels as text, the saved state and the model file, 
 verify. Then THE ONE CASE FILE, src/capi/tests/conformance.cases (tools/ops/conformance_cases.py; MOJOLEARN_CASES names
 another, the sabotage copy): every estimator case (constructs with its defaults, refuses the case's value at its stage
 in the core's words, refuses an unknown fit keyword in the core's words, and in identical mode answers a 64-digit
-digest) and every split case (THE LIST FORM: a fit of several outputs answers one array per output), and every MEMBER
+digest), every split case (THE LIST FORM: a fit of several outputs answers one array per output), every FUNCTION CASE
+(kind X, lane thin9-g3: `replayFunction`, through `Runtime.function`), and every MEMBER
 CASE (kind M, lane mrun-g3: the C interpreter src/capi/tests/member_cases_run.h's fixed interpreter, through the
 adapter's public API; `mcRunCase`). The runner prints `cases <kind> <n>` and `skipped <n>`, fails when it read fewer
 records of a kind than the header counts, and fails on a record kind it does not know. Test data is made here or read
@@ -221,10 +222,41 @@ def numberWord (s : String) : Option Float :=
   | "-inf" | "-infinity" => some (-(1.0 / 0.0))
   | w => if w.isEmpty then Option.none else some (parseFloat w)
 
-/-- A case value of `kind`, or none when the value is no such kind (that case is LEFT, counted skipped). -/
+/-- A record value as the Lean value Python's would be (lane thin9-g3, for a nested case value: a dict, a tree): null
+None, a bool, an int, a float, a text, a list of them, an object a map of text keys. -/
+partial def jValue : J → Value
+  | .null => .none
+  | .bool b => .bool b
+  | .int i => .int (Int64.ofInt i)
+  | .num f => .float f
+  | .str s => .text s
+  | .arr xs => .list (xs.map jValue)
+  | .obj kv => .map (kv.map fun (k, v) => (Value.text k, jValue v))
+
+/-- A numeric dict's key ("3", "0.5") as the number it names: a whole one an int, else a float. -/
+def numberKey (k : String) : Value :=
+  match k.toInt? with
+  | some i => .int (Int64.ofInt i)
+  | Option.none => .float (parseFloat k)
+
+/-- Hex text ("0a1f") as bytes (a case's byte strings). -/
+def hexBytes (s : String) : ByteArray := Id.run do
+  let cs := s.toList.toArray
+  let mut b := ByteArray.empty
+  for i in [0:cs.size / 2] do
+    b := b.push (hexVal cs[2 * i]! * 16 + hexVal cs[2 * i + 1]!).toUInt8
+  return b
+
+/-- A case value of `kind`, or none when the value is no such kind (that case is LEFT, counted skipped). (Lane thin9-g3:
+`bytes` {bytes: [hex]}, `dict` an object of text keys, `numeric_dict` an object of number keys and `tree` any nested
+value are read too: they were LEFT.) -/
 def caseValue (kind : String) (v : J) : Option Value :=
   match kind, v with
   | "None", _ | "none", _ => some .none
+  | "bytes", .obj _ => some (.bytes ((v.get "bytes").items.map fun h => hexBytes h.text))
+  | "dict", .obj kv => some (.map (kv.map fun (k, x) => (Value.text k, jValue x)))
+  | "numeric_dict", .obj kv => some (.map (kv.map fun (k, x) => (numberKey k, jValue x)))
+  | "tree", x => some (.tree (jValue x))
   | "int", .int i => some (.int (Int64.ofInt i))
   | "int", .num f => if f == f.floor then some (.int f.toInt64) else Option.none
   | "int", .str s => (s.trimAscii.copy.toInt?).map fun i => Value.int (Int64.ofInt i)
@@ -273,12 +305,10 @@ def fixtureOf (j : J) : Fixture :=
 "skip" is one of these words is skipped with that word. -/
 def wholeSkips : Array String := #["c_pending", "unrouted", "spec", "nested", "own_smoke"]
 
-/-- Every function case (kind X) and verify lane (kind V) is skipped by Lean: the functions are checked through the
-generated API (`testFunction`, `testFormsB`) and the verify by `testVerify` (lean_template.py `render`: "the Lean tests
-call the functions they check by their generated names"). -/
+/-- Every verify lane (kind V) is skipped by Lean: the core verify runs them, and `testVerify` runs the whole verify.
+(Lane thin9-g3: the function cases, kind X, are replayed: `replayFunction`.) -/
 def skippedKinds : Array (Char × String) :=
-  #[('X', "a function case: Lean checks its functions through the generated API"),
-    ('V', "a verify lane: Lean runs the whole verify (testVerify)")]
+  #[('V', "a verify lane: Lean runs the whole verify (testVerify)")]
 
 /-! ---- the hand-written tests -/
 
@@ -472,19 +502,46 @@ def testVerify : IO Unit := do
 
 /-! ---- the replay of the case file -/
 
-/-- The case's fit data as its fit takes it (the fit's input words, read from the core). -/
-def caseData (name : String) (fx : Fixture) : IO (Option NDArray × Option NDArray) := do
+/-- The case's fit data as its fit takes it (the fit's input words, read from the core) in the case's fit form (the C
+smoke's `case_fit_of`; lane thin9-g3: every form, was "xy" only): "xy" / "y_only" X and y as the inputs name them (y
+class codes, or the float y; no X for an X-less fit); "label_counts" X one column of ones (each row's label count) and
+y the codes; "y_column" no X, y the float y as rows x 1; "y_pairs" X, y rows x 2 (each row's code, its float y);
+"epochs" X of rank 3 as n epochs of one channel x cols samples. An X the fit takes at rank 3 (MOJOLEARN_INPUT_X3) is n
+sequences of cols steps of one feature. -/
+def caseData (name : String) (fx : Fixture) (form : String := "xy") (seriesTimes : Bool := false) :
+    IO (Option NDArray × Option NDArray) := do
   let info ← Runtime.methodInfo name "fit"
   let inputs := (info[2]!).toUInt64
-  let x := NDArray.ofFloatArray ⟨fx.x⟩ #[fx.rows, fx.cols]
-  let y : Option NDArray :=
-    if inputs &&& 4 != 0 then some (NDArray.vector fx.yCodes)
-    else if inputs &&& 2 != 0 then some (NDArray.vector fx.y)
-    else none
-  let noX := inputs &&& 256 != 0 && y.isSome
-  return (if noX then none else some x, y)
+  let x3 := inputs &&& 512 != 0
+  let shape : Array Nat :=
+    if x3 && form == "epochs" then #[fx.rows, 1, fx.cols]
+    else if x3 then #[fx.rows, fx.cols, 1]
+    else #[fx.rows, fx.cols]
+  let x := NDArray.ofFloatArray ⟨fx.x⟩ shape
+  match form with
+  | "label_counts" =>
+    return (some (NDArray.ofFloatArray ⟨Array.replicate fx.rows 1.0⟩ #[fx.rows, 1]), some (NDArray.vector fx.yCodes))
+  | "y_column" => return (none, some (NDArray.ofFloatArray ⟨fx.y⟩ #[fx.rows, 1]))
+  | "y_pairs" =>
+    let pairs := (Array.range fx.rows).foldl (fun acc i => (acc.push (fx.yCodes[i]?.getD 0.0)).push (fx.y[i]?.getD 0.0)) #[]
+    return (some x, some (NDArray.ofFloatArray ⟨pairs⟩ #[fx.rows, 2]))
+  | _ =>
+    -- (the C smoke's rules: an X-less fit is NO_X without X, an optional X "X?" keeps the fixture's X; a float y of an
+    -- X-less fit, or beside the "series_times" fixture's times, is ONE series of `rows` observations, 1 x rows)
+    let noX := inputs &&& 256 != 0 && inputs &&& 1 == 0
+    let series := inputs &&& 4 == 0 && inputs &&& 2 != 0 && (noX || (inputs &&& 1 != 0 && seriesTimes))
+    let y : Option NDArray :=
+      if inputs &&& 4 != 0 then some (NDArray.vector fx.yCodes)
+      else if series then some (NDArray.ofFloatArray ⟨fx.y⟩ #[1, fx.rows])
+      else if inputs &&& 2 != 0 then some (NDArray.vector fx.y)
+      else none
+    return (if noX then none else some x, y)
 
-def caseFit (e : Estimator) (x y : Option NDArray) (kw : Kwargs) : IO Unit := do
+/-- The case's fit: first its X-less, keyword-free first stage when the case names one (`before`, the method of the
+estimator's conformance_before_fit: AutoARIMA's search), then the fit. -/
+def caseFit (e : Estimator) (x y : Option NDArray) (kw : Kwargs) (before : String := "") : IO Unit := do
+  if !before.isEmpty then
+    let _ ← e.call before
   let _ ← e.call "fit" x y none kw
 
 /-- One estimator record (kind E), as the generated predecessor replayed it. -/
@@ -494,18 +551,18 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
   if wholeSkips.contains why then
     skip t name why
     return
+  -- (lane thin9-g3: every fit form is replayed, `caseData`; was "xy" only, the rest skipped as "replayed by the C
+  -- smoke"; a rank-3 X likewise, was skipped)
   let fitForm := match c.get "fit_form" with
     | .str s => s
-    | .null => "xy"
-    | _ => "?"
-  if fitForm != "xy" then
-    skip t name s!"its fit form {fitForm}: replayed by the C smoke"
-    return
-  if (c.get "before_fit").isTrue then
-    skip t name "it runs an X-less partial fit first"
-    return
-  if (c.get "gpu_only").isTrue && column[0]! == "cpu" then
-    skip t name "GPU kernels only"
+    | _ => "xy"
+  -- the X-less first stage (the C smoke's before_fit, MOJOLEARN_OP_PARTIAL_FIT): the case names its method
+  -- (the case states `before_fit` "PARTIAL_FIT" for the C smoke, which runs that op; a language calls the stage by its
+  -- method name, `before_fit_method`: the schema's conformance_before_fit, AutoARIMA's "search"; FOR the cases lane in
+  -- thin9-g3-RESULT.md until the generator writes it)
+  let before := (c.get "before_fit_method").text
+  if !(c.get "before_fit").isNull && !((c.get "before_fit") matches .bool false) && before.isEmpty then
+    skip t name "its first stage names no method in the case (`before_fit_method`)"
     return
   let fxName := match c.get "fixture" with
     | .str s => s
@@ -514,16 +571,25 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
     | skip t name s!"no fixture {fxName} in the case file"
   let (some construct, some keywords) := (caseKwargs (c.get "construct"), caseKwargs (c.get "fit_keywords"))
     | skip t name "LEFT: a construct value or fit keyword Lean cannot pass"
-  let info ← Runtime.methodInfo name "fit"
-  if (info[2]!).toUInt64 &&& 512 != 0 then
-    skip t name "its fit takes X of rank 3"
+  let dataOf := fun (nm : String) (f : Fixture) => caseData nm f fitForm (fxName == "series_times")
+  let fitOf := fun (e : Estimator) (x y : Option NDArray) (kw : Kwargs) => caseFit e x y kw before
+  if (c.get "gpu_only").isTrue && column[0]! == "cpu" then
+    -- (lane thin9-g3, the C smoke's case_gpu_only_here; was a skip): kernels on a GPU column only (IVFIndex): on the
+    -- CPU library it constructs and its fit is refused in the core's words ("needs a GPU"), nothing after
+    runOne t s!"{name}: constructs, and its fit is refused on a CPU library" do
+      let (x, y) ← dataOf name fx
+      let e ← Estimator.make name construct
+      match ← (fitOf e x y keywords).toBaseIO with
+      | .ok _ => throw (IO.userError "the fit succeeded on a CPU library")
+      | .error err =>
+        check (((toString err).splitOn "needs a GPU").length > 1) s!"refused with {repr (toString err)}"
     return
   runOne t s!"{name}: constructs with its defaults" do
     let _ ← Estimator.make name construct
   runOne t s!"{name}: an unknown fit keyword" do
-    let (x, y) ← caseData name fx
+    let (x, y) ← dataOf name fx
     let e ← Estimator.make name construct
-    expectError (caseFit e x y (keywords.push ("bogus", .bool true))) (c.get "unknown_keyword").text
+    expectError (fitOf e x y (keywords.push ("bogus", .bool true))) (c.get "unknown_keyword").text
   let r := c.get "refusal"
   if !r.isNull then
     match caseValue (r.get "kind").text (r.get "value") with
@@ -536,9 +602,9 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
         if (r.get "stage").text == "construct" then
           expectError (Estimator.make name kw) text
         else
-          let (x, y) ← caseData name fx
+          let (x, y) ← dataOf name fx
           let e ← Estimator.make name kw
-          expectError (caseFit e x y keywords) text
+          expectError (fitOf e x y keywords) text
   -- lane thin6-g3 (decided item 8; tools/ops/gen_member_schema.py `column_cases`): the device case of THIS column.
   -- On a GPU library device='cpu' is SERVED ("served": the core forwards it to libmojolearn_core beside it,
   -- core/column_forward.mojo): construct and fit, expect success. On the CPU library device='gpu' is refused at its
@@ -552,23 +618,23 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
       let kw := (construct.filter (·.1 != param)).push (param, .text asked)
       if (onCol.get "served").isTrue then
         runOne t s!"{name}: {param}='{asked}' is served" do
-          let (x, y) ← caseData name fx
+          let (x, y) ← dataOf name fx
           let e ← Estimator.make name kw
-          caseFit e x y keywords
+          fitOf e x y keywords
       else
         runOne t s!"{name}: refuses {param}='{asked}' on this column" do
           let text := (onCol.get "text").text
           if (d.get "stage").text == "construct" then
             expectError (Estimator.make name kw) text
           else
-            let (x, y) ← caseData name fx
+            let (x, y) ← dataOf name fx
             let e ← Estimator.make name kw
-            expectError (caseFit e x y keywords) text
+            expectError (fitOf e x y keywords) text
   if (c.get "digest").isTrue && column[2]! == "identical" then
     runOne t s!"{name}: the fitted digest" do
-      let (x, y) ← caseData name fx
+      let (x, y) ← dataOf name fx
       let e ← Estimator.make name construct
-      caseFit e x y keywords
+      fitOf e x y keywords
       let d ← e.digest
       check (d.length == 64) s!"digest {d}"
 
@@ -619,12 +685,10 @@ def testSplit (s : J) : IO Unit := do
 `Estimator.call` / `Estimator.callArrays` (mc_method: a method with block arrays answers every output), `attr`
 (mc_attribute_field), `saveModel` + `Estimator.modelFormat` (save), `loadModel` (load), `clone`, `setParams`, `digest`.
 No per-case code: each record is read by this one fixed interpreter (docs/plans/CONFORMANCE_MEMBER_CASES.md). Every
-expectation word the C implements is implemented with its meaning; what Lean cannot read is reported SKIPPED with the
-case's name (never passed silently):
-  - `dtype` (and `bits`) of a rank-0 answer: the adapter answers a rank-0 output as a Lean number (Value.int /
-    .float), its stored dtype and words are not kept (the check is skipped, the case's other checks run);
-  - `framework` (a make through mojolearn_estimator_new_framework): the Lean adapter has no entry for it (the rest of
-    the case is skipped; FOR the Lean adapter lane in mrun2-g3-RESULT.md).
+expectation word the C implements is implemented with its meaning. (Lane thin9-g3, the two former skips gone: a
+`framework` make runs through `Estimator.makeFramework`, mojolearn_estimator_new_framework; a rank-0 answer is read in
+its stored form, a rank-0 NDArray of its dtype and bytes (`Runtime.answerRankZero` on for the case), so `dtype` and
+`bits` of it are checked.)
 (Lane mrun2-g3: a fit's positive `classes` word is passed as the C `classes` word, `Estimator.call (classes := n)`;
 the former skip of it is gone, thin8-g3 closed the adapter gap.)
 VERSION 2 (lane mrun2-g3; the form's section 8, the C reference's version-2 functions named beside each piece below):
@@ -1277,7 +1341,7 @@ def mcParamFields (v : Value) : Array (String × Value) :=
     ("handle", .float (Float.ofInt handle)), ("text", .text text)]
 
 /-- mc_call's forms: method, attribute, digest, save, load, make, clone, set_params; version 2: function, result,
-training_digest, get_param, a framework make (skipped: no Lean entry) and a named constructor's make (ctor: the class
+training_digest, get_param, a framework make (`Estimator.makeFramework`) and a named constructor's make (ctor: the class
 is the core's answer, which `Estimator.make` keeps). -/
 def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) (onSlot : Option MSlot) :
     IO MOutcome := do
@@ -1306,16 +1370,19 @@ def mcOp (c : MCase) (op name : String) (call : J) (onState : Option Estimator) 
       mcFail c "load: no saved bytes (the save refused, or never made)"
       return .broken
   | "make", _ =>
-    if !(call.get "framework").isNull then
-      -- version 2 `framework` (mc_make: mojolearn_estimator_new_framework): the Lean adapter has no entry for it
-      mcSkip c "framework: a make through mojolearn_estimator_new_framework, which the Lean adapter has no entry for (the rest of the case is skipped)"
-      c.stop.set true
-      return .broken
     match ← mcConstruct c (call.get "construct") with
     | .error why =>
       mcFail c why
       return .broken
-    | .ok kw => mcTry c (do return some (.state (← Estimator.make name kw)))
+    | .ok kw =>
+      let fw := call.get "framework"
+      if !fw.isNull then
+        -- version 2 `framework` (mc_make: mojolearn_estimator_new_framework; lane thin9-g3: Estimator.makeFramework,
+        -- the skip deleted): the framework's model description with the construct values, the class the core's
+        mcTry c (do return some (.state (← Estimator.makeFramework (fw.get "framework").text (fw.get "model").text
+          (fw.get "mode").text kw)))
+      else
+        mcTry c (do return some (.state (← Estimator.make name kw)))
   | "clone", some e => mcTry c (do return some (.state (← e.clone)))
   | "set_params", some e =>
     let some kw ← mcOrFail c (← mcValues c (call.get "values")) | return .broken
@@ -1500,9 +1567,9 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
   let some v ← mcOrFail c (mcRead s outName) | return
   let some f ← mcOrFail c ((mcField v).mapError fun why => s!"{what}: {why}") | return
   if let .str want := x.get "dtype" then
-    if f.dtype.isEmpty then
-      mcSkip c s!"{what}: dtype {want}: the Lean adapter answers a rank-0 output as a number, its stored dtype is not kept"
-    else if f.dtype != want then mcFail c s!"{what}: dtype {f.dtype}, expected {want}"
+    -- (lane thin9-g3: a rank-0 answer comes as a rank-0 NDArray of its stored dtype, Runtime.answerRankZero; a bare
+    -- number here is the call's own number, which has no stored dtype: a failure, never a skip)
+    if f.dtype != want then mcFail c s!"{what}: dtype {if f.dtype.isEmpty then "(a number with no stored dtype)" else f.dtype}, expected {want}"
   if let .arr ws := x.get "shape" then
     -- (version 2 `shape_any`: an expected extent -1 matches any extent)
     let same := f.shape.size == ws.size && (Array.range ws.size).all fun k =>
@@ -1539,7 +1606,8 @@ def mcExpect (c : MCase) (s : MSlot) (x : J) : IO Unit := do
   if let .arr ws := x.get "bits" then
     -- version 2 `bits`: the selected elements' stored words (a complex output: its parts)
     if f.part == 0 then
-      mcSkip c s!"{what}: bits: the Lean adapter answers a rank-0 output as a number, its stored words are not kept"
+      -- (lane thin9-g3: a rank-0 answer keeps its stored words, Runtime.answerRankZero; was a skip)
+      mcFail c s!"{what}: bits: the answer is a number with no stored words"
     else
       if n != ws.size then mcFail c s!"{what}: {n} elements, expected {ws.size} words"
       for i in [0:min n ws.size] do
@@ -1748,8 +1816,7 @@ def mcMakeSelf (c : MCase) (r : J) : IO Bool := do
       mcFail c s!"{cls}: no state"
       return false
 
-/-- mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS, every one;
-`framework` is reached and reported SKIPPED with its reason, never passed). -/
+/-- mc_word_known: the version-2 words this runner implements (tools/ops/conformance_cases.py V2_WORDS, every one). -/
 def mcWordsKnown : Array String :=
   #["ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape",
     "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row",
@@ -1789,6 +1856,9 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
       else
         IO.FS.writeFile path (f.get "text").text
   catch e => mcFail c s!"the case's files could not be written: {e}"
+  -- lane thin9-g3: a rank-0 answer is read in its STORED form (a rank-0 NDArray of its dtype and bytes) for the case's
+  -- `dtype` and `bits` checks (Runtime.answerRankZero; the public default, the Lean number, is restored after)
+  Runtime.answerRankZero true
   try
     if (← c.fails.get).isEmpty then
       if (← mcMakeSelf c r) then
@@ -1799,6 +1869,7 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
           mcCall c call
           k := k + 1
   catch e => mcFail c s!"the runner stopped: {e}"
+  Runtime.answerRankZero false
   let fails ← c.fails.get
   let skips ← c.skips.get
   for f in fails do IO.eprintln s!"FAIL {f}"
@@ -1807,7 +1878,227 @@ def mcRunCase (t : IO.Ref Tally) (column : Array String) (r : J) : IO Unit := do
   else if !skips.isEmpty then t.modify fun s => { s with skipped := s.skipped + 1 }
   else t.modify fun s => { s with passed := s.passed + 1 }
 
-/-- The record kinds this runner reads (F E S M replayed; X V skipped with their reason): any other kind is an error
+/-! ---- THE FUNCTION CASES (kind X; lane thin9-g3, the Lean X replay mrun2-g3 owed). The C reference
+src/capi/tests/function_smoke.c, as the Mojo runner replays it (src/mojo_api/tests/conformance_runner.mojo
+`replay_function`), through the adapter's public `Runtime.function` by the function's path: each case's values and
+arrays (any rank, the dtype the record names), its expectations (texts, `contains`, shape, elements within the
+tolerance: 0 the same value, a NaN met by a NaN), a case's stated refusal in the core's exact words, the unknown keyword
+and the function's stated refusal on the first succeeding case's values, and the same call twice answering the same
+values. A value of a kind this runner does not read leaves its case (LEFT, reported skipped, never passed). -/
+
+/-- The repository root as `lake test` sees it (it runs in lean/). -/
+def xRoot : IO String := do
+  return if ← (System.FilePath.mk "../src/capi/tests").pathExists then "../" else ""
+
+/-- A case text naming a repository file ("src/..."): copied into the case directory, its path there; an output path
+("build/..."): a path in the case directory; else the text itself (the Mojo runner's `_case_text`). -/
+def xText (text : String) : IO String := do
+  if !(text.startsWith "src/" || text.startsWith "build/") then return text
+  let dir ← mcCaseDir
+  IO.FS.createDirAll (System.FilePath.mk dir)
+  let dst := s!"{dir}/{text.replace "/" "_"}"
+  if text.startsWith "src/" then
+    IO.FS.writeBinFile (System.FilePath.mk dst) (← IO.FS.readBinFile (System.FilePath.mk ((← xRoot) ++ text)))
+  return dst
+
+/-- A case's named value, its kind's own field read as that kind (the Mojo runner's `_value`); an error for a kind this
+runner does not read (the case is LEFT). -/
+def xValue (v : J) : IO (Except String Value) := do
+  let kind := (v.get "kind").text
+  match kind with
+  | "texts" => return .ok (.texts ((v.get "texts").items.map J.text))
+  | "integers" => return .ok (.integers ((v.get "integers").items.map fun x => Int64.ofInt (mcInt x)))
+  | "None" => return .ok .none
+  | "numbers" => return .ok (.numbers ⟨(v.get "tuple").items.map fun x => (x.number?).getD 0.0⟩)
+  | "int" | "bool" =>
+    let node := if (v.get "integer").isNull then v.get "number" else v.get "integer"
+    if kind == "bool" then return .ok (.bool ((node.number?).getD 0.0 != 0.0))
+    return .ok (.int (Int64.ofInt (mcInt node)))
+  | "float" => return .ok (.float (((v.get "number").number?).getD 0.0))
+  | "str" => return .ok (.text (← xText (v.get "text").text))
+  | k => return .error s!"a case value of kind {k} this runner does not read"
+
+/-- A function's stated refusal value read as its kind (the Mojo runner's `_stated`: kind int, value "3", the int 3). -/
+def xStated (kind : String) (v : J) : Option Value :=
+  match kind, v with
+  | "bool", .str s =>
+    let w := s.trimAscii.copy.toLower
+    some (.bool (w == "true" || w == "1" || w == "yes"))
+  | "bool", .int i => some (.bool (i != 0))
+  | "bool", .num f => some (.bool (f != 0.0))
+  | k, x => caseValue k x
+
+/-- A case's array as an NDArray of its stated dtype and shape (any rank; TEXT its values). -/
+def xArray (a : J) : Except String NDArray := do
+  let dt := (a.get "dtype").text
+  let data := (a.get "data").items
+  let rows := (mcInt (a.get "rows")).toNat
+  let cols := (mcInt (a.get "cols")).toNat
+  let shape : Array Nat := if (a.get "shape").isNull then (if cols > 0 then #[rows, cols] else #[rows])
+    else (a.get "shape").items.map fun s => (mcInt s).toNat
+  if dt == "TEXT" || dt == "text" then
+    let nd ← NDArray.ofStrings (data.map J.text)
+    return nd
+  let some d := mcDType? dt | throw s!"array {(a.get "key").text}: a dtype this runner does not know ({dt})"
+  if d == .f64 then return NDArray.ofFloatArray ⟨data.map fun x => (x.number?).getD 0.0⟩ shape
+  return NDArray.ofBytes (data.foldl (fun b x => b ++ mcStore d ((x.number?).getD 0.0) (mcInt x)) ByteArray.empty) d shape
+
+/-- A case's arrays and values (but `skipKey`) as one call's; an error for one this runner cannot pass (LEFT). -/
+def xCall (cs : J) (skipKey : String) : IO (Except String (Array (String × Option NDArray) × Kwargs)) := do
+  let mut kw : Kwargs := #[]
+  for v in (cs.get "values").items do  -- driver-loop: over the case's values
+    let key := (v.get "key").text
+    if key == skipKey then continue
+    match ← xValue v with
+    | .error why => return .error s!"value {key}: {why}"
+    | .ok x => kw := kw.push (key, x)
+  let mut arrays : Array (String × Option NDArray) := #[]
+  for a in (cs.get "arrays").items do  -- driver-loop: over the case's arrays
+    match xArray a with
+    | .error why => return .error why
+    | .ok nd => arrays := arrays.push ((a.get "key").text, some nd)
+  return .ok (arrays, kw)
+
+/-- The call must refuse in exactly `want` (the core's words). -/
+def xRefused (path : String) (arrays : Array (String × Option NDArray)) (kw : Kwargs) (want what : String) :
+    IO Unit := do
+  match ← (Runtime.function Runtime.noSlot path arrays kw).toBaseIO with
+  | .ok _ => throw (IO.userError s!"function conformance: {what} was not refused (expected: {want})")
+  | .error e =>
+    let got := toString e
+    unless got == want do
+      throw (IO.userError s!"function conformance: {what} refused with {repr got}, expected {repr want}")
+
+/-- The same value (a NaN equals a NaN). -/
+def xSame (a b : Float) : Bool := a == b || (a.isNaN && b.isNaN)
+
+/-- Output `name` of an answer: a field of several outputs (dotted names nested), or the one output itself. -/
+def xOutput (ans : Value) (name : String) : Option Value :=
+  match ans with
+  | .fields _ => mcLookup ans name
+  | v => some v
+
+/-- An expectation's texts: a text of NUL-separated values (a last empty part dropped), a list, else its `values`. -/
+def xTexts (text values : J) : Array String :=
+  match text with
+  | .str s =>
+    let parts := (s.splitOn "\x00").toArray
+    if parts.size > 1 && parts.back! == "" then parts.pop else parts
+  | .arr xs => xs.map J.text
+  | _ => values.items.map J.text
+
+/-- One expectation (the Mojo runner's `_expect`): a TEXT output value for value (or holding each `contains` phrase),
+else its shape and its elements within the tolerance. -/
+def xExpect (ans : Value) (x : J) (what : String) : IO Unit := do
+  let name := (x.get "name").text
+  let bad := fun (s : String) => IO.userError s!"function conformance: {what} {name}: {s}"
+  let some v := xOutput ans name | throw (bad "no output")
+  let .ok f := mcField v | throw (bad s!"an answer this runner reads no elements of: {v}")
+  let text := x.get "text"
+  let contains := x.get "contains"
+  let hasText := !text.isNull
+  let phrases : Array String := match contains with
+    | .str s => #[s]
+    | .arr xs => xs.map J.text
+    | _ => #[]
+  if !hasText && !phrases.isEmpty then
+    let joined := "\n".intercalate (f.texts.getD #[]).toList
+    for p in phrases do
+      unless mcHas joined p do throw (bad s!"the text lacks \"{p}\"")
+    return
+  if hasText || (x.get "dtype").text == "TEXT" then
+    let want := xTexts text (x.get "values")
+    let got := f.texts.getD #[]
+    if got.size != want.size then throw (bad s!"{got.size} texts, expected {want.size}")
+    for i in [0:want.size] do
+      if got[i]! != want[i]! then throw (bad s!"[{i}] = {got[i]!}, expected {want[i]!}")
+    return
+  let shape := (x.get "shape").items
+  if shape.size == 1 || shape.size == 2 then
+    let want := shape.map fun s => (mcInt s).toNat
+    let got := if f.shape.isEmpty then #[f.values.size] else f.shape  -- (a number answer: one element)
+    if got != want then throw (bad s!"shape {got}, expected {want}")
+  let values := (x.get "values").items
+  let tol := ((x.get "tolerance").number?).getD 0.0
+  let got := f.values
+  if got.size != values.size then throw (bad s!"{got.size} elements, expected {values.size}")
+  for i in [0:got.size] do
+    let want := (values[i]!.number?).getD (0.0 / 0.0)
+    let g := got[i]!
+    let good := if tol == 0.0 || want.isNaN then xSame g want
+      else if want.isInf then g == want
+      else decide ((g - want).abs ≤ tol)
+    unless good do throw (bad s!"[{i}] = {g}, expected {want} (tolerance {tol})")
+
+/-- An answer's outputs as (name, elements) (one output: itself under ""). -/
+def xFlat (ans : Value) : Array (String × Array Float) :=
+  let elems : Value → Array Float := fun v => (mcField v).toOption.map (·.values) |>.getD #[]
+  match ans with
+  | .fields fs => fs.map fun (k, v) => (k, elems v)
+  | v => #[("", elems v)]
+
+/-- The same call twice: the same outputs, value for value. -/
+def xTwice (a b : Value) (what : String) : IO Unit := do
+  let fa := xFlat a
+  let fb := xFlat b
+  if fa.size != fb.size then
+    throw (IO.userError s!"function conformance: {what}: two calls answer {fa.size} and {fb.size} outputs")
+  for i in [0:fa.size] do
+    let (k, xs) := fa[i]!
+    let ys := fb[i]!.2
+    if xs.size != ys.size || (Array.range xs.size).any (fun j => !xSame xs[j]! ys[j]!) then
+      throw (IO.userError s!"function conformance: {what}: two calls differ in {k}")
+
+/-- One function record (kind X): the record's skip word reported; each case this runner cannot pass LEFT (skipped);
+then the function's checks as one test. -/
+def replayFunction (t : IO.Ref Tally) (r : J) : IO Unit := do
+  let path := (r.get "function").text
+  let why := (r.get "skip").text
+  if !why.isEmpty then
+    skip t s!"function {path}" why
+    return
+  let cases := (r.get "cases").items
+  let mut good : Array J := #[]
+  for cs in cases do  -- driver-loop: over the function's cases
+    match ← xCall cs "" with
+    | .error left => skip t s!"function {path} case ({(cs.get "source").text})" s!"LEFT: {left}"
+    | .ok _ => good := good.push cs
+  let refused : J → Bool := fun cs => !(cs.get "refusal").text.isEmpty
+  runOne t s!"function {path}" do
+    -- the unknown keyword and the stated refusal, on the first succeeding case's values (none: no values)
+    let base? := good.find? fun cs => !refused cs
+    if base?.isSome || cases.isEmpty then
+      let base := base?.getD J.null
+      let .ok (arrays, kw) ← xCall base "" | throw (IO.userError s!"{path}: its first case's values")
+      xRefused path arrays (kw.push ("bogus", .bool true)) (r.get "unknown_keyword").text s!"{path} unknown keyword"
+      let st := r.get "refusal"
+      if let .obj _ := st then
+        let param := (st.get "param").text
+        let call ← xCall base param
+        match call, xStated (st.get "kind").text (st.get "value") with
+        | .ok (arrays, kw), some value =>
+          xRefused path arrays (kw.push (param, value)) (st.get "text").text s!"{path} stated refusal"
+        | _, _ => IO.println s!"SKIP function {path}: LEFT: its stated refusal's value"
+    else
+      IO.println s!"function conformance: {path} has no succeeding case: the unknown keyword and the stated refusal are not replayed"
+    let twice := match r.get "twice" with
+      | .bool b => b
+      | _ => true
+    let mut g := 0
+    for cs in good do  -- driver-loop: over the function's cases (each one call, twice when stated)
+      let what := s!"{path} case {g} ({(cs.get "source").text})"
+      g := g + 1
+      let .ok (arrays, kw) ← xCall cs "" | throw (IO.userError s!"{what}: its values")
+      if let .str want := cs.get "refusal" then
+        xRefused path arrays kw want what
+      else
+        let ans ← Runtime.function Runtime.noSlot path arrays kw
+        for x in (cs.get "expect").items do xExpect ans x what
+        if twice then xTwice ans (← Runtime.function Runtime.noSlot path arrays kw) what
+    if (r.get "owes_case").isTrue then
+      IO.println s!"function conformance: {path} owes a case (no inline case in the schema)"
+
+/-- The record kinds this runner reads (F E S M X replayed; V skipped with its reason): any other kind is an error
 naming it, so a kind added to the case file later cannot be skipped silently. -/
 def knownKinds : Array Char := #['F', 'E', 'S', 'X', 'V', 'M']
 
@@ -1861,7 +2152,7 @@ def main (args : List String) : IO UInt32 := do
   let fixtures : Array (String × Fixture) := match (file.records.find? (·.1 == 'F')).map (·.2) with
     | some (.obj kv) => kv.map fun (k, v) => (k, fixtureOf v)
     | _ => #[]
-  -- every record, each kind counted; E and S replayed by shard; the kinds Lean does not replay skipped with a reason
+  -- every record, each kind counted; E, S, M and X replayed by shard; the kind Lean does not replay skipped with a reason
   let mut read : Array (Char × Nat) := #[]
   let mut replayed : Array (Char × Nat) := #[]
   let mut skippedN := 0
@@ -1892,6 +2183,7 @@ def main (args : List String) : IO UInt32 := do
       runOne t s!"{(entry.get "estimator").text}.{(entry.get "method").text}: one array per output (the list form)"
         (testSplit entry)
     else if kind == 'M' then mcRunCase t column entry
+    else if kind == 'X' then replayFunction t entry
     replayed := match replayed.findIdx? (·.1 == kind) with
       | some i => replayed.modify i fun (c, n) => (c, n + 1)
       | none => replayed.push (kind, 1)

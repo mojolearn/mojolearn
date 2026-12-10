@@ -43,7 +43,7 @@ from capi.capi_abi import (
 )
 from capi.mojolearn_core_capi import (
     mojolearn_core_last_error, mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count,
-    mojolearn_result_name, mojolearn_result_notice, mojolearn_result_free,
+    mojolearn_result_name, mojolearn_result_notice, mojolearn_result_free, mojolearn_estimator_notice,
 )
 
 #: capi/mojolearn_core.h MOJOLEARN_DTYPE_TEXT (a RESULT field of NUL-ended UTF-8 values)
@@ -600,30 +600,77 @@ def result_names(result: Int) raises -> List[String]:
     var n = Int(count[0])
     var out = List[String](capacity=n)
     for k in range(n):  # small-loop(the RESULT's public fields)
-        var length = Array[Int64, 1](fill=Int64(0))
-        capi_check(mojolearn_result_name(result, k, 0, 0, Int(length.unsafe_ptr())))
-        var m = Int(length[0])
-        var buf = List[UInt8](length=m + 1, fill=0)
-        capi_check(mojolearn_result_name(result, k, Int(buf.unsafe_ptr()), m + 1, 0))
-        out.append(text_of(buf, m))
+        var t = TextBuffer()
+        capi_check(mojolearn_result_name(result, k, 0, 0, t.length_at()))
+        t.size()
+        capi_check(mojolearn_result_name(result, k, t.at(), t.cap(), 0))
+        out.append(t.text())
     return out^
 
 
-def result_notices(result: Int, mut texts: List[String], mut categories: List[Int]) raises:
-    """The warnings a RESULT carries, in Python's order (mojolearn_result_notice: past the end answers category -1)."""
-    var at = 0
-    while True:  # small-loop(the call's warnings: a handful)
-        var words = Array[Int64, 2](fill=Int64(0))  # category, length
-        var w = Int(words.unsafe_ptr())
-        capi_check(mojolearn_result_notice(result, at, w, 0, 0, w + 8))
-        if Int(words[0]) < 0:
-            return
-        var m = Int(words[1])
-        var buf = List[UInt8](length=m + 1, fill=0)
-        capi_check(mojolearn_result_notice(result, at, 0, Int(buf.unsafe_ptr()), m + 1, 0))
-        texts.append(text_of(buf, m))
-        categories.append(Int(words[0]))
-        at += 1
+def notices_into(family: Int, handle: Int, result: Int, mut texts: List[String], mut categories: List[Int]) raises:
+    """THE ONE WARNING LOOP (lane thin9-g3, py-thin's `_warn`; was two, `Member.notices` and `result_notices`): the
+    warnings of RESULT `result` (mojolearn_result_notice: past the end answers category -1; `handle` 0), or of state
+    `handle` of `family` (mojolearn_estimator_notice: its count first; `result` 0), in Python's order, each text read by
+    THE TEXT BUFFER PROTOCOL (`TextBuffer`). Mojo has no warnings module: the caller reads them. A handful per call."""
+    var count = Array[Int64, 1](fill=Int64(-1))  # (a RESULT: no count, read to the end)
+    if handle != 0:
+        capi_check(mojolearn_estimator_notice(family, handle, -1, 0, 0, 0, 0, Int(count.unsafe_ptr())))
+    var k = 0
+    while count[0] < 0 or k < Int(count[0]):  # small-loop(the call's warnings: a handful)
+        var category = Array[Int64, 1](fill=Int64(0))
+        var c = Int(category.unsafe_ptr())
+        var t = TextBuffer()
+        if handle != 0:
+            capi_check(mojolearn_estimator_notice(family, handle, k, 0, 0, t.length_at(), c, 0))
+        else:
+            capi_check(mojolearn_result_notice(result, k, c, 0, 0, t.length_at()))
+            if Int(category[0]) < 0:
+                return
+        t.size()
+        if handle != 0:
+            capi_check(mojolearn_estimator_notice(family, handle, k, t.at(), t.cap(), 0, 0, 0))
+        else:
+            capi_check(mojolearn_result_notice(result, k, 0, t.at(), t.cap(), 0))
+        texts.append(t.text())
+        categories.append(Int(category[0]))
+        k += 1
+
+
+struct TextBuffer(Movable):
+    """THE TEXT BUFFER PROTOCOL'S BUFFER, ONCE (lane thin9-g3, py-thin's `_text_answer`; each reader had its own copy of
+    the sizing word, the n + 1 byte buffer and the text made of it): an entry's sizing call writes the byte count at
+    `length_at()`; `size()` allocates count + 1 bytes once; the copy call writes into `at()` / `cap()`; `text()` is the
+    String (the count's bytes, the NUL left out). One per text read."""
+
+    var length: List[Int64]
+    var bytes: List[UInt8]
+
+    def __init__(out self):
+        self.length = List[Int64](length=1, fill=Int64(0))
+        self.bytes = List[UInt8]()
+
+    @always_inline
+    def length_at(self) -> Int:
+        return Int(self.length.unsafe_ptr())
+
+    @always_inline
+    def count(self) -> Int:
+        return max(Int(self.length[0]), 0)
+
+    def size(mut self):
+        self.bytes = List[UInt8](length=self.count() + 1, fill=0)
+
+    @always_inline
+    def at(self) -> Int:
+        return Int(self.bytes.unsafe_ptr())
+
+    @always_inline
+    def cap(self) -> Int:
+        return len(self.bytes)
+
+    def text(self) -> String:
+        return text_of(self.bytes, min(self.count(), len(self.bytes) - 1))
 
 
 def result_free(result: Int):
