@@ -322,10 +322,10 @@ from xtrees.trees_calibrated_fit_run import (
     CalFitPlan, CalFitOut, calibrated_fit_run, cal_fold_place, cal_cv_check, CAL_ALL_ANSWERED, CAL_FIT_FAILED,
 )
 from xtrees.trees_meta_run import meta_binary_column_check
-# Lane ENS2 (wave 6): THE ITERATIVEIMPUTER KIND's boxes and RUN (a leaf: it imports no member store).
-from x_prep.meta_iterimp_run import (
-    MetaIterImpFitBox, MetaIterImpApplyBox, MetaIterImpOut, META_ITERIMP_BOX, meta_iterimp_fit, meta_iterimp_transform,
-)
+# Lane ENS2 (wave 6): THE ITERATIVEIMPUTER KIND's boxes and RUN. Lane seams (2026-12-10): reached through the prep
+# stack's seam (the run and its boxes stay x_prep's), the box word from core (rule b: was x_prep/meta_iterimp_run.mojo)
+from x_prep.seam_iterimp_run import seam_meta_iterimp_run
+from core.meta_iterimp_words import META_ITERIMP_BOX
 from core.meta_iterimp_words import IterImpHeldStep  # audit layer-ens: moved from x_prep/iterimp_run.mojo (rule b)
 from xtrees.trees_meta_vote_run import (
     VoteMember, VoteRows, vote_codes_run, vote_soft_run, vote_regress_run, vote_transform_run, stack_place_run,
@@ -8258,18 +8258,25 @@ def _iterimp(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
         return
     if call[].param_count != META_ITERIMP_BOX or call[].params == 0:
         raise Error("member ABI: an IterativeImputer member operation takes its request box")
+    # lane seams (2026-12-10): the box and the RUN are the prep stack's, reached through x_prep/seam_iterimp_run.mojo
+    # (inlined in the single library: the same reads and calls in the same order; one prep-unit call per FIT or
+    # TRANSFORM in a split build), so this member names no box type of x_prep/meta_iterimp_run.mojo (rule b)
     if operation == MEMBER_OP_FIT:
-        var box = MutPointer[MetaIterImpFitBox, MutUntrackedOrigin](unsafe_from_address=call[].params)
         _drop_states(slot)
-        slot[].ii_gil = box[].gil
-        meta_iterimp_fit(call, box)
+        var head = List[Int](length=2, fill=0)  # the box's gil and has_member, written before the run (once per fit)
+        try:
+            seam_meta_iterimp_run(MEMBER_OP_FIT, Int(call), 0, False, Int(head.unsafe_ptr()))
+        except problem:
+            slot[].ii_gil = head[0]  # set before the run, as the direct form did
+            raise problem^
+        slot[].ii_gil = head[0]
         # the door's transform route: the member transform whenever an estimator was supplied (its steps may be
         # none: fewer than two kept features), else the ridge's (door `_transform` :1006)
-        slot[].ii_member = box[].has_member
+        slot[].ii_member = head[1] != 0
         slot[].fitted = True
         return
-    var apply = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin](unsafe_from_address=call[].params)
-    meta_iterimp_transform(call, apply, slot[].ii_steps, slot[].ii_member)
+    seam_meta_iterimp_run(MEMBER_OP_TRANSFORM, Int(call), Int(UnsafePointer(to=slot[].ii_steps)), slot[].ii_member,
+                          0)
 
 
 # (lane seams, 2026-12-10: `meta_iterimp_keep_result`, a RESULT STATE's keep of one handed MetaIterImpOut, is deleted:
@@ -8472,7 +8479,7 @@ def _operate(slot: _SlotPtr, call: _CallPtr, operation: Int) raises:
 # `ensemble_member_v2`, and a nested META cloned in such a unit runs that unit's copy. That is safe because every piece
 # of process state this member and its callees touch is a NAMED SharedSlot (core/shared_slot.mojo: one value per name
 # per process, whichever image asks; a layout mismatch aborts, never reinterprets): the state store `_STORE`
-# (MojolearnEnsembleMemberStoreV10) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV6) here, the member state
+# (MojolearnEnsembleMemberStoreV11) and plan store `_PLANS` (MojolearnEnsembleMemberPlanStoreV6) here, the member state
 # table (MojolearnMemberStateTableV15), the split spec store (MojolearnMselSplitSpecStoreV1), the arena stores, the entry
 # tables, the label-weights API, the trees glue's per-section address (MojolearnSplitTreesGlueV1). The tree holds no
 # `_Global` outside core/shared_slot.mojo and no other global mechanism; nothing compares a state's entry with this

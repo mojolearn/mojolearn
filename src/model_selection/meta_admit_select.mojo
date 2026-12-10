@@ -88,8 +88,11 @@ from ensemble.ensemble_member import (
     # SHARED NEED 7 of audit-p3-e1d (core/ensemble_member.mojo, E0's file): applied with this lane's merge
     meta_plan_rfe_door, META_RFE_DOOR_COUNTS, META_RFE_DOOR_STEP,
 )
-from x_prep.meta_iterimp_owner import (
-    meta_iterimp_owner_v1, II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
+# lane seams (2026-12-10): the IterativeImputer owner's NEW words from core and its entry through the prep stack's seam
+# (x_prep/seam_iterimp_owner.mojo: the entry itself in the single library), not the owner's module (rule b)
+from x_prep.seam_iterimp_owner import seam_meta_iterimp_owner
+from core.meta_iterimp_words import (
+    II_OWNER_CAPABILITIES, II_OWNER_KIND, II_OWNER_FAMILY, II_OWNER_NESTED_KIND,
     II_OWNER_INDEX, II_OWNER_MASK, II_OWNER_MARK, II_OWNER_MISSING, II_OWNER_POSTERIOR, II_OWNER_MAX_ITER,
     II_OWNER_TOL, II_OWNER_NNF, II_OWNER_STRATEGY, II_OWNER_FILL, II_OWNER_ORDER, II_OWNER_SKIP, II_OWNER_SEED_LO,
     II_OWNER_SEED_HI, II_OWNER_INDICATOR, II_OWNER_KEEP_EMPTY, II_OWNER_QSELECT, II_OWNER_STATS, II_OWNER_WORK,
@@ -656,6 +659,6 @@ def _admit_iterimp(e: SchemaEstimator, keys: List[String], values: List[SchemaVa
     plan.family = MEMBER_FAMILY_ENSEMBLE
     plan.kind = META_ITERIMP
     plan.route = prep.route
-    plan.member = MemberRef(EntryRef(meta_iterimp_owner_v1, 0), II_OWNER_CAPABILITIES, prep.member.work)
+    plan.member = MemberRef(EntryRef(seam_meta_iterimp_owner(), 0), II_OWNER_CAPABILITIES, prep.member.work)
     plan.params = words^
     return plan^

@@ -109,7 +109,9 @@ from ensemble.ensemble_member import (
     META_ADA_REGRESSOR, META_MULTI_CLASSIFIER, META_MULTI_REGRESSOR, META_RFE_CLASSIFIER, META_RFE_REGRESSOR,
     META_ITERIMP,
 )
-from x_prep.meta_iterimp_owner import meta_iterimp_steps
+# lane seams (2026-12-10): the owner's steps through the digest's seam (core/seam_verify.mojo: the direct call in the
+# single library, the prep unit in a split build), not the owner's module (rule b)
+from core.seam_verify import seam_meta_iterimp_steps
 from core.meta_iterimp_words import MetaIterImpSteps  # audit verify-parts: the type moved to core words
 from xtrees.trees_boost_run import _sub_seed
 from core.meta_fitted_copy import meta_fitted_copy  # lane untangle2-meta: the walk's one body, moved unchanged
@@ -465,7 +467,7 @@ def _iterimp_result(entry: MemberStatePtr, name: String) raises -> List[ResultAr
         return _handles_result(String("initial_imputer_"), one, fam)
     if name != "imputation_sequence_":
         raise Error("AttributeError: 'IterativeImputer' object has no attribute '" + name + "'")
-    var steps = meta_iterimp_steps(entry[].state)
+    var steps = seam_meta_iterimp_steps(entry[].state)  # once per attribute read
     if not steps.member:
         raise Error(_PENDING + "IterativeImputer.imputation_sequence_ of the built-in estimator is not handed out as "
             + "states yet (owed: a BayesianRidge state per step made from the ridge's fitted vectors in the kept run "

@@ -2,7 +2,8 @@
 """THE DIGEST'S AND THE VERIFY'S CALLS INTO FAMILY CODE, SINGLE LIBRARY (audit verify-parts, 2026-12-09; lane
 untangle-front's OWED items 3 and 4: shared code never imports a family). Each an @always_inline direct call: the same
 module edges and cost as the imports they replace. A split build stages capi/split/front/core/seam_verify.mojo over
-this file (tools/ops/capi_units.json front.overlay), which asks the meta unit (core/seam_ids_verify.mojo).
+this file (tools/ops/capi_units.json front.overlay), which asks the unit holding each (core/seam_ids_verify.mojo: the
+steps the prep unit since lane seams, the socket the meta unit).
   seam_meta_iterimp_steps   x_prep/meta_iterimp_owner.mojo `meta_iterimp_steps`: once per digest of a fitted
                             IterativeImputer state (core/member_digest.mojo `_iterimp_steps`), never per step
   seam_cross_socket_open    training/cross_vendor_socket_run.mojo `cross_socket_open`: once per loopback peer knock of a

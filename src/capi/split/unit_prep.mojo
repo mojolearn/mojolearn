@@ -50,6 +50,14 @@ from x_prep.prep_classify_prog_run import ClsRunPlan, ClsProgram, ClsBorrowed, C
 from x_prep.prep_classify_run import cls_borrowed_run_body
 from core.seam_ids_prep import PREP_METRICS_OP_R2, PREP_METRICS_OP_R2_WEIGHTED
 from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
+# lane seams (2026-12-10): the IterativeImputer owner's entry and steps and the META member's IterativeImputer RUN
+# (core/seam_ids_w3.mojo 643-644, core/seam_ids_verify.mojo 450), answered with their single forms' statements
+from core.member_abi import MemberCall, MEMBER_OP_FIT
+from core.seam_ids_w3 import SEAM_PREP_ITERIMP_OWNER, SEAM_PREP_ITERIMP_RUN
+from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS
+from core.meta_iterimp_words import IterImpHeldStep, MetaIterImpSteps
+from x_prep.meta_iterimp_owner import meta_iterimp_owner_v1, meta_iterimp_steps
+from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, meta_iterimp_fit, meta_iterimp_transform
 
 
 def _host_entry(which: Int) raises -> NativeDescriptorCall:
@@ -121,8 +129,30 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         var done_at = MutPointer[Optional[ClsBorrowedDone], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 4))
         done_at[] = Optional[ClsBorrowedDone](cls_borrowed_run_body(plan_at[], program_at[], sources_at[],
                                                                     split_int(pp, np, 1), kept_at[]))
+    elif seam == SEAM_PREP_ITERIMP_RUN:
+        # lane seams (643): x_prep/seam_iterimp_run.mojo's single form, statement for statement, over the caller's
+        # call, steps and two words (once per IterativeImputer fit or transform of a META state)
+        var call_at = MutPointer[MemberCall, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
+        if split_int(pp, np, 1) == MEMBER_OP_FIT:
+            var box = MutPointer[MetaIterImpFitBox, MutUntrackedOrigin](unsafe_from_address=call_at[].params)
+            var head = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 2))
+            head[0] = box[].gil
+            head[1] = 1 if box[].has_member else 0
+            meta_iterimp_fit(call_at, box)
+        else:
+            var apply = MutPointer[MetaIterImpApplyBox, MutUntrackedOrigin](unsafe_from_address=call_at[].params)
+            var held = MutPointer[List[IterImpHeldStep], MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 1))
+            meta_iterimp_transform(call_at, apply, held[], split_int(pp, np, 2) != 0)
     elif seam == SEAM_PREP_ENTRY:
         split_put_result(result, prep_entry_address(_entry(split_int(pp, np, 1))))
+    elif seam == SEAM_PREP_ITERIMP_OWNER:
+        # lane seams (644): once per IterativeImputer construction
+        split_put_result(result, prep_entry_address(meta_iterimp_owner_v1))
+    elif seam == SEAM_META_ITERIMP_STEPS:
+        # core/seam_verify.mojo (450; the meta unit's until lane seams): once per digest or attribute read of a fitted
+        # IterativeImputer state
+        MutPointer[MetaIterImpSteps, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            meta_iterimp_steps(split_int(pp, np, 1)))
     elif seam == SEAM_PREP_SCALER_DIRECT:
         split_put_result(result, _scaler_direct(split_int(pp, np, 1)))
     elif seam == SEAM_PREP_SCRUBLET_PUBLISH:

@@ -38,3 +38,12 @@ comptime SEAM_PREP_RFE_FIT = 642
 #: the caller's Int[2] (FIT: assigned the box's gil and has_member words before the run)]; ints after the id
 #: [operation (MEMBER_OP_FIT / MEMBER_OP_TRANSFORM), has_member 0 / 1 (TRANSFORM)]; no answer word.
 comptime SEAM_PREP_ITERIMP_RUN = 643
+
+# ---- x_prep/seam_iterimp_owner.mojo `seam_meta_iterimp_owner`: the IterativeImputer owner's member entry
+# (x_prep/meta_iterimp_owner.mojo `meta_iterimp_owner_v1`, a host entry on every column), named by the meta admission
+# (model_selection/meta_admit_select.mojo) once per IterativeImputer construction; answered by the prep unit. (Not a
+# PREP_ENTRY_* of x_prep/seam_prep.mojo: that module is imported by route rows the owner's own closure reaches, so
+# naming the owner there would close an import cycle.)
+#: no addresses; no ints after the id; the answer word is the entry's address (core/seam_ids_prep.mojo
+#: `prep_entry_address` / `prep_entry_of`).
+comptime SEAM_PREP_ITERIMP_OWNER = 644
