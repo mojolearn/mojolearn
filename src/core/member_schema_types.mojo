@@ -1407,6 +1407,9 @@ struct SchemaMethod(Copyable, Movable):
     # lane wiring-core (no adapter shifts an index): bit k set: output k holds 0-based positions (bit 0 the method's one
     # output), to which the C library adds the state's index base where it writes them; 0 none
     var out_positions: Int
+    # lane core9 (schema "x_not_features"): the method's X is not a feature matrix (Cholesky's solve takes right-hand
+    # sides B), so a call given feature names matches none of them (src/capi/mojolearn_core_capi.mojo `_feature_names_x`)
+    var x_not_features: Bool
 
     def __init__(out self, var name: String, op: Int, fit_output: Int, inputs: Int, output: Int, output_dtype: Int,
                  role: Int):
@@ -1499,6 +1502,7 @@ struct SchemaMethod(Copyable, Movable):
         self.block_counts = List[String]()
         self.fit_keywords_of = -1
         self.out_positions = 0
+        self.x_not_features = False
 
     def out_role(self, k: Int) -> Int:
         """Output k's SCHEMA_ROLE_* (lane core-labels-out): `out_roles[k]` when GEN wrote them, else the method's
