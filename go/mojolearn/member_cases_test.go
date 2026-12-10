@@ -335,7 +335,9 @@ func textField(s string) mcField {
 func handlesField(models []*Model) mcField {
 	h := make([]int64, len(models))
 	for i, m := range models {
-		h[i] = m.state.Load()
+		if m != nil { // (None: handle 0)
+			h[i] = m.state.Load()
+		}
 	}
 	f := tensorField(&Tensor[int64]{Extents: []int{len(h)}, Data: h})
 	f.dtype = mcDTypeEstimator
@@ -1744,12 +1746,17 @@ func (c *mcCase) result(model *Model, name string) (*mcSlot, error) {
 	}
 	models := make([]*Model, len(states))
 	for i, s := range states {
-		models[i] = s.base()
+		if s != nil { // (a state Python holds as None stays nil: handle 0, family -1, the core's absent handle)
+			models[i] = s.base()
+		}
 	}
 	c.models = append(c.models, models...)
 	fam := make([]int64, len(models))
 	for i, m := range models {
-		fam[i] = m.family
+		fam[i] = -1
+		if m != nil {
+			fam[i] = m.family
+		}
 	}
 	return &mcSlot{first: name, fields: map[string]mcField{name: handlesField(models),
 		"family": tensorField(&Tensor[int64]{Extents: []int{len(fam)}, Data: fam})},
