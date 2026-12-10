@@ -1050,7 +1050,8 @@ def _query_rows(slot: _Slot, call: _Call, mut held: _Rows, inverse: Bool, rows: 
             pca_check_state(_f32p(slot[].components), len(slot[].components), "components_", True, False)
             pca_check_state(_f32p(slot[].mean), len(slot[].mean), "mean_", True, False)
             # The public door's whiten capability refusal, in its old place (after the components_ / mean_ scans,
-            # before the fit-rows refusal; x_decomp/pca_descriptor_boundary_run.mojo pca_whiten_capability, same
+            # before the fit-rows refusal; the deleted x_decomp/pca_descriptor_boundary_run.mojo (at 7389456f98^)
+            # pca_whiten_capability, same
             # words): route.flags is the connection's PCA_CAP_* word, one word test, no table read.
             if (call[].route.flags & PCA_CAP_WHITEN) == 0:
                 raise Error("NotImplementedError: PCA whiten=True requires the compiled whitened transform pair")

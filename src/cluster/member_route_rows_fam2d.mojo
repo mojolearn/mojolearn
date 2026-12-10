@@ -566,7 +566,7 @@ def fam2d_route_words(family: Int, kind: Int, plan: MemberPlan, mut words: List[
         elif kind == XNEIGHBORS_KIND_KERNEL_PCA:
             # [4] the image's resident route: the x_neighbors image's KernelPCA neighbor info capability
             # KPCA_CAP_RESIDENT (bindings/member_xneighbors_boundary_door.mojo:376 `kpca_resident(near)`,
-            # x_decomp/kpca_descriptor_boundary_run.mojo:117; the info is KPCANeighborInfo[DEVICE, RESIDENT],
+            # the deleted x_decomp/kpca_descriptor_boundary_run.mojo:117, at 7389456f98^; the info is KPCANeighborInfo[DEVICE, RESIDENT],
             # core/kpca_native_info.mojo:19-20, RESIDENT False on the host image, XN_KPCA_RESIDENT on the device image:
             # bindings/_mojolearn_x_neighbors_host.mojo:20, bindings/_mojolearn_x_neighbors.mojo:22)
             _grow(words, 11)

@@ -198,14 +198,14 @@ def decomposition_route_row(mode: Int, vendor: Int, kind: Int) raises -> DeviceR
     estimator's kind; the union route and its DECOMP_ROUTE_BY_KIND bit of fam2-e are gone).
     PCA (DECOMP_KIND_PCA; bindings/member_decomposition_boundary_door.mojo:222 `_pca_member_route`): `entry` the PCA
     native entry, `flags` its PCA_CAP_* word (the connection record's copy of the entry's PCA_CAPABILITIES metadata,
-    x_decomp/pca_descriptor_boundary_run.mojo:40-44, which answers K.capabilities(): core/pca_native_api.mojo:136-143).
+    the deleted x_decomp/pca_descriptor_boundary_run.mojo:40-44 at 7389456f98^, which answers K.capabilities(): core/pca_native_api.mojo:136-143).
     TruncatedSVD (DECOMP_KIND_TSVD; `_tsvd_member_route`, :298): `entry` the TSVD native entry, `second` the x_decomp
     image's TSVD provider (bindings/tsvd_route_unpack.mojo:192-197 connects it whenever the image exports it; the
     image's provider is TSVDDecompAPI[HostExec, NoRDev, False] / [DevExec, DevRDev, True],
     bindings/_mojolearn_x_decomp_host.mojo:42, bindings/_mojolearn_x_decomp.mojo:86), `flags` its DECOMP_ROUTE_* word:
     FUSED and RESIDENT from the entry's capabilities, TSQR / TSQR_MISSING from the provider's qfix word and
-    TSVD_CAP_TSQR, RANDOMIZED from its TSVD_CAP_RANDOMIZED (the record's copies, x_decomp/tsvd_descriptor_boundary_run.mojo
-    :40-46, of the metadata that answers K.capabilities() / K.qfix(): core/tsvd_native_api.mojo:114-124). No fold
+    TSVD_CAP_TSQR, RANDOMIZED from its TSVD_CAP_RANDOMIZED (the record's copies, the deleted
+    x_decomp/tsvd_descriptor_boundary_run.mojo:40-46 at 7389456f98^, of the metadata that answers K.capabilities() / K.qfix(): core/tsvd_native_api.mojo:114-124). No fold
     (`fourth` / `fifth`) and no x_decomp store (`third`): both are read only under a row index or a scope
     (core/decomposition_member.mojo:519, :809, :974, :1062), which no C call carries."""
     var route = DeviceRoute(member_route_row_device(vendor))
