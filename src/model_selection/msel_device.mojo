@@ -37,6 +37,7 @@ from core.shared_slot import shared_slot_lock, shared_slot_unlock, SharedSlot
 from model_selection.msel_convert import (
     MSEL_ID_SLOT_BITS,
     MSEL_ID_SLOT_MASK,
+    MselIdTable,
     msel_itemsize,
     msel_load_f32,
 )
@@ -93,36 +94,9 @@ def _status(ctx: DeviceContext, mut d_status: DeviceBuffer[DType.int32]) raises 
 comptime MSEL_STORE_LAYOUT = 5
 
 
-struct _MselTable(Movable):
-    """The store's shared state, in heap storage of its own (the `MselStore`
-    note, THE TABLE IS BEHIND A POINTER)."""
-    var bufs: List[DeviceBuffer[DType.uint8]]
-    #: bytes held by each id; -1 for a freed id
-    var nbytes: List[Int]
-    var released: List[Int]
-    #: generation of each slot, raised on every reuse (MSEL_ID_SLOT_BITS)
-    var gens: List[Int]
-    var live: Int
-
-    def __init__(out self):
-        self.bufs = List[DeviceBuffer[DType.uint8]]()
-        self.nbytes = List[Int]()
-        self.released = List[Int]()
-        self.gens = List[Int]()
-        self.live = 0
-
-    def check_held(self, id: Int, need: Int) raises -> Int:
-        """`MselStore.check` with the store's lock held by the caller."""
-        # Returns the id's slot. An id whose slot was freed and handed out
-        # again carries the old generation and is refused, never read as the
-        # new holder's bytes (MSEL_ID_SLOT_BITS).
-        var slot = id & MSEL_ID_SLOT_MASK
-        if (id < 0 or slot >= len(self.nbytes) or self.nbytes[slot] < 0
-                or self.gens[slot] != (id >> MSEL_ID_SLOT_BITS)):
-            raise Error(String("msel store: id ", id, " is not live"))
-        if self.nbytes[slot] < need:
-            raise Error(String("msel store: id ", id, " holds ", self.nbytes[slot], " bytes, ", need, " read"))
-        return slot
+# The store's shared state: the fold stores' one id table (model_selection/msel_convert.mojo `MselIdTable`, lane
+# dedup-core 2026-12-10: this file's `_MselTable` and msel_host.mojo's `_MselHostTable` were one table twice).
+comptime _MselTable = MselIdTable[DeviceBuffer[DType.uint8]]
 
 
 struct MselStore(Defaultable, Movable):
@@ -193,23 +167,11 @@ struct MselStore(Defaultable, Movable):
         return at
 
     def _insert(self, var buf: DeviceBuffer[DType.uint8], n: Int) -> Int:
+        # The reused id's one-byte placeholder (`free`) is dropped inside `insert`, under the lock, as before.
         var table = self._table()
         var word = self._word()
         shared_slot_lock(word)
-        var slot: Int
-        if len(table[].released) > 0:
-            slot = table[].released.pop()
-            # The reused id's one-byte placeholder (`free`) is dropped here.
-            table[].bufs[slot] = buf^
-            table[].nbytes[slot] = n
-            table[].gens[slot] += 1
-        else:
-            table[].bufs.append(buf^)
-            table[].nbytes.append(n)
-            table[].gens.append(1)
-            slot = len(table[].nbytes) - 1
-        var id = (table[].gens[slot] << MSEL_ID_SLOT_BITS) | slot
-        table[].live += 1
+        var id = table[].insert(buf^, n)
         shared_slot_unlock(word)
         return id
 

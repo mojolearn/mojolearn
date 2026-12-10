@@ -34,6 +34,61 @@ comptime MSEL_U8 = 5
 comptime MSEL_ID_SLOT_BITS = 32
 comptime MSEL_ID_SLOT_MASK = (1 << MSEL_ID_SLOT_BITS) - 1
 
+
+struct MselIdTable[B: Copyable & Movable & Deinitable](Movable):
+    """A fold store's shared id table (the `MselStore` / `MselHostStore` note, THE TABLE IS BEHIND A POINTER),
+    generic over the buffer an id holds: `DeviceBuffer[DType.uint8]` in model_selection/msel_device.mojo,
+    `List[UInt8]` in model_selection/msel_host.mojo. Until lane dedup-core (2026-12-10) each store carried its own
+    copy of this table (`_MselTable`, `_MselHostTable`) with byte-identical `check_held` and `_insert`
+    (dup-mojo-functions.tsv). Every method runs with the store's lock held by the caller; bookkeeping only (a
+    few list operations per put / alloc / read / free, never per row)."""
+    var bufs: List[Self.B]
+    #: bytes held by each id; -1 for a freed id
+    var nbytes: List[Int]
+    var released: List[Int]
+    #: generation of each slot, raised on every reuse (MSEL_ID_SLOT_BITS)
+    var gens: List[Int]
+    var live: Int
+
+    def __init__(out self):
+        self.bufs = List[Self.B]()
+        self.nbytes = List[Int]()
+        self.released = List[Int]()
+        self.gens = List[Int]()
+        self.live = 0
+
+    def check_held(self, id: Int, need: Int) raises -> Int:
+        """The store's `check` with its lock held by the caller."""
+        # Returns the id's slot. An id whose slot was freed and handed out
+        # again carries the old generation and is refused, never read as the
+        # new holder's bytes (MSEL_ID_SLOT_BITS).
+        var slot = id & MSEL_ID_SLOT_MASK
+        if (id < 0 or slot >= len(self.nbytes) or self.nbytes[slot] < 0
+                or self.gens[slot] != (id >> MSEL_ID_SLOT_BITS)):
+            raise Error(String("msel store: id ", id, " is not live"))
+        if self.nbytes[slot] < need:
+            raise Error(String("msel store: id ", id, " holds ", self.nbytes[slot], " bytes, ", need, " read"))
+        return slot
+
+    def insert(mut self, var buf: Self.B, n: Int) -> Int:
+        """A new id holding `buf` (`n` bytes), with the store's lock held by the caller: a released slot is
+        reused with its generation raised (a reused id's placeholder buffer is dropped here), else one is
+        appended."""
+        var slot: Int
+        if len(self.released) > 0:
+            slot = self.released.pop()
+            self.bufs[slot] = buf^
+            self.nbytes[slot] = n
+            self.gens[slot] += 1
+        else:
+            self.bufs.append(buf^)
+            self.nbytes.append(n)
+            self.gens.append(1)
+            slot = len(self.nbytes) - 1
+        var id = (self.gens[slot] << MSEL_ID_SLOT_BITS) | slot
+        self.live += 1
+        return id
+
 comptime _FRAC = UInt64(0x000FFFFFFFFFFFFF)
 
 
