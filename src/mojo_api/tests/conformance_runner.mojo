@@ -416,12 +416,16 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
     for j in range(r.size(arrays)):  # small-loop(the case's arrays)
         var a = r.at(arrays, j)
         var shape = r.get(a, "shape")
+        # lane thin9-g3 (was LEFT: "FunctionArray has no rank above 2"): a rank 3 .. 8 array is its elements as one
+        # vector, then FunctionArray.with_shape of its extents (the Mojo API's any-rank form)
+        var extents = List[Int]()
         if r.size(shape) > 2:
-            raise Error("array of rank " + String(r.size(shape)) + ": FunctionArray has no rank above 2")
+            for e in range(r.size(shape)):  # small-loop(the array's axes)
+                extents.append(Int(r.number(r.at(shape, e))))
         var dtype = r.text(r.get(a, "dtype"))
         var data = r.get(a, "data")
-        var rows = Int(r.number(r.get(a, "rows")))
-        var cols = Int(r.number(r.get(a, "cols")))
+        var rows = Int(r.number(r.get(a, "rows"))) if len(extents) == 0 else r.size(data)
+        var cols = Int(r.number(r.get(a, "cols"))) if len(extents) == 0 else 0
         call.akeys.append(r.text(r.get(a, "key")))
         if dtype == "TEXT" or dtype == "text":
             var texts = List[String]()
@@ -430,28 +434,48 @@ def _call_of(r: CaseRecord, which: Int, skip_key: String, root: String) raises -
             call.arrays.append(FunctionArray.text(texts))
             continue
         var n = r.size(data)
+        var made: FunctionArray
         if dtype == "F32":
             var xs = List[Float32](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(Float32(r.number(r.at(data, k))))
-            call.arrays.append(FunctionArray.f32(xs^, rows, cols))
+            made = FunctionArray.f32(xs^, rows, cols)
         elif dtype == "F64":
             var xs = List[Float64](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(r.number(r.at(data, k)))
-            call.arrays.append(FunctionArray.f64(xs^, rows, cols))
+            made = FunctionArray.f64(xs^, rows, cols)
         elif dtype == "I32":
             var xs = List[Int32](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(Int32(Int(r.number(r.at(data, k)))))
-            call.arrays.append(FunctionArray.i32(xs^, rows, cols))
+            made = FunctionArray.i32(xs^, rows, cols)
         elif dtype == "I64":
             var xs = List[Int64](capacity=n)
             for k in range(n):  # small-loop(the array's elements)
                 xs.append(Int64(Int(r.number(r.at(data, k)))))
-            call.arrays.append(FunctionArray.i64(xs^, rows, cols))
+            made = FunctionArray.i64(xs^, rows, cols)
+        elif dtype == "U8":
+            # (lane thin9-g3: the element types FunctionArray holds beside the four; were LEFT)
+            var xs = List[UInt8](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(UInt8(Int(r.number(r.at(data, k)))))
+            made = FunctionArray.u8(xs^, rows, cols)
+        elif dtype == "I8":
+            var xs = List[Int8](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(Int8(Int(r.number(r.at(data, k)))))
+            made = FunctionArray.i8(xs^, rows, cols)
+        elif dtype == "U32":
+            var xs = List[UInt32](capacity=n)
+            for k in range(n):  # small-loop(the array's elements)
+                xs.append(UInt32(Int(r.number(r.at(data, k)))))
+            made = FunctionArray.u32(xs^, rows, cols)
         else:
             raise Error("array of dtype " + dtype + ": FunctionArray has no such element type")
+        if len(extents) > 0:
+            made = made^.with_shape(extents)
+        call.arrays.append(made^)
     return call^
 
 
