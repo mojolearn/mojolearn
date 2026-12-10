@@ -1937,6 +1937,14 @@ class Array:
     def __len__(self):
         return self.shape[0] if self.shape else 0
 
+    def __bool__(self):
+        """The truth of a one-element Array's element; any other size is ambiguous (ValueError), as the old Array's
+        (lane api-fix, api-parity2-a row 7: old bindings/array_native_door.mojo `_bool`; without it Python took
+        len() != 0, so Array([0.0]) was True)."""
+        if self.size != 1:
+            raise ValueError("mojolearn: the truth value of an Array with more than one element is ambiguous")
+        return bool(self._flat_view()[0])
+
     def __getitem__(self, index):
         return self._view[index]
 
