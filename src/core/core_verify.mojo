@@ -21,9 +21,9 @@ tables, answered from the index alone), so one family's fix re-verifies that uni
 separate processes across the host's cores (tools/ops/core_verify_column.sh): a crash or a stuck lane fails its unit
 and the others finish.
 
-ONE LANE per served estimator (its conformance case: capi/tests/conformance.json, the schema's tiny fixture, a few
+ONE LANE per served estimator (its conformance case: capi/tests/conformance.cases, the schema's tiny fixture, a few
 rows) and one per public function with a conformance case whose outputs have a digest (its first succeeding case of
-capi/tests/function_conformance.json). The lanes, their inputs and their RECORDED REFERENCES are the generated tables
+the same file's function records). The lanes, their inputs and their RECORDED REFERENCES are the generated tables
 (tools/ops/gen_verify_table.py; references in core/verify_references.json, recorded from a run's report by
 `gen_verify_table.py --record`, never from a failing column; the front's index holds them, so a record rebuilds the
 front only).
@@ -99,7 +99,7 @@ from core.verify_types import (
 # the front's index (generated): names, kinds, each lane's table and number in it, its reference, its family
 from core.verify_table import (
     VERIFY_TABLE_SCHEMA_HASH, VERIFY_LANE_COUNT, VERIFY_ESTIMATOR_LANES, VERIFY_LANE_NAMES, VERIFY_COVERAGE_COUNT,
-    VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY, verify_lane_table, verify_lane_at,
+    VERIFY_COVERAGE_NAMES, VERIFY_COVERAGE_FLAGS, VERIFY_COVERAGE_WHY, VERIFY_COVERAGE_BY, verify_lane_table, verify_lane_at,
     verify_lane_expected, verify_lane_family, VERIFY_TABLE_UNITS,
 )
 # the ask of a lane's table (generated: the single library's direct calls; a split build stages the unit-entry form)
@@ -724,6 +724,10 @@ def verify_coverage_report() raises -> Int:
       why        TEXT   why it has no lane ("" when it has one)
       lanes      int64  how many verify lanes are this row's (its name, or a dotted name under it)
       unlisted   int64  one value: the verify lanes named after no row; sum(lanes) + unlisted = mojolearn_verify_count
+      covered    int64  how many verify lanes EXECUTE it: its own, and every lane whose makes, calls, named
+                        constructors or answered states reach it (a lane expecting a refusal never counts); 0 only for
+                        a name tools/ops/verify_coverage_exempt.tsv lists with its reason
+      covered_by TEXT   those lanes' names, joined by ", " ("" none)
     Read from the generated table (tools/ops/gen_verify_table.py writes each row and its reason)."""
     var names = _lines(VERIFY_COVERAGE_NAMES)
     var whys = _lines(VERIFY_COVERAGE_WHY)
@@ -775,6 +779,32 @@ def verify_coverage_report() raises -> Int:
             lanes[found] += 1
         else:
             unlisted += 1
+    # lane verify-cover2 (2026-12-10): THE LANES THAT EXECUTE EACH ROW, from the generated VERIFY_COVERAGE_BY (each
+    # lane's source read by tools/ops/gen_verify_table.py: its own name, its makes, calls, named constructors and the
+    # states they answer; a lane expecting a refusal never counts). Once per listing: one split of the table, the lane
+    # names split once above
+    var by = _lines(VERIFY_COVERAGE_BY)
+    if len(by) != n:
+        raise Error("RuntimeError: " + _WORDS + "the coverage table's executing lanes are not " + String(n)
+            + " rows: run python3 tools/ops/gen_verify_table.py")
+    var covered = List[Int](length=n, fill=0)
+    var covered_by = List[String]()
+    for k in range(n):  # small-loop(the listing's rows, once per listing)
+        var text = String("")
+        if by[k] != "-":
+            var row = String(by[k])
+            var parts = row.split(",")
+            for p in range(len(parts)):  # small-loop(the lanes that execute one row)
+                var which = atol(String(parts[p]))
+                if which < 0 or which >= VERIFY_LANE_COUNT:
+                    raise Error("RuntimeError: " + _WORDS + "the coverage row " + names[k] + " names lane "
+                        + String(which) + " of " + String(VERIFY_LANE_COUNT) + ": run python3 tools/ops/gen_verify_table.py")
+                if p > 0:
+                    text += ", "
+                text += lane_names[which]
+            covered[k] = len(parts)
+            _ = row.byte_length()  # the slices above read it
+        covered_by.append(text^)
     var unlisted_field = List[Int](length=1, fill=unlisted)
     var fields = List[ResultArray]()
     fields.append(_text_field(String("name"), names))
@@ -786,4 +816,6 @@ def verify_coverage_report() raises -> Int:
     fields.append(_int_field(String("digest"), has_digest))
     fields.append(_int_field(String("reference"), has_reference))
     fields.append(_text_field(String("why"), whys))
+    fields.append(_int_field(String("covered"), covered))  # lane verify-cover2
+    fields.append(_text_field(String("covered_by"), covered_by))
     return result_mint(-1, fields^)

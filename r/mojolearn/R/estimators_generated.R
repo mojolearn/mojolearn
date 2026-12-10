@@ -749,7 +749,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "656474653233672418"
+.ml_schema_hash <- "405747329413628854"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L)
@@ -9846,7 +9846,7 @@ lockEnvironment(models_config, bindings = TRUE)
 # ---- THE CORE VERIFY (ABI 12; the manifest's "verify" tables; src/mojolearn_glue.c ml_verify)
 
 .ml_verify_report <- c(lane = "text", kind = "int64", outcome = "int64", digest = "text", expected = "text", text = "text")
-.ml_verify_coverage <- c(name = "text", kind = "int64", lane = "int64", fixture = "int64", digest = "int64", reference = "int64", why = "text")
+.ml_verify_coverage <- c(name = "text", kind = "int64", lane = "int64", fixture = "int64", digest = "int64", reference = "int64", why = "text", covered = "int64", covered_by = "text")
 .ml_verify_outcomes <- c("matched", "differs", "owed", "refused", "not_on_column", "unstable")
 .ml_verify_kinds <- c("estimator", "function")
 .ml_verify_tamper <- 1L

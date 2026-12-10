@@ -10,6 +10,26 @@ the GPU boxes. No builds while lanes are working. This is not a release.
 
 ## 0. STATE ON 2026-12-09, EVENING (read this first; sections 1, 1b and 2 below are history)
 
+### 0c. FIRST BUILD AND FIRST RUN (2026-12-10, about 15:20 UTC); the fix wave (read this first)
+
+- Box cpc1 built the SPLIT C library at 3dea21538d: 26 units, rc=0, 1,928 s. The single-library build (owned host
+  math) was still compiling with no error at 16:00. Native checks job `cpc1-0001` queued on the same box.
+- C smoke against the split library (after one loader fix: a fixture whose targets are not one per row):
+  1,191 member cases replayed, 215 distinct cases FAIL; function smoke 48 failures; twenty hand refusal-text tests
+  (the class word now leads the text); verify lanes in the smoke: 436 matched, 203 differ, 20 refused, 2,897 owed
+  (no reference yet). Every failure with its got / want lines: `~/mojolearn-evidence/briefs-20261210/round1/`.
+- FIX WAVE, six lanes (briefs `_fix_common.md`, `fix-*.md`; worktrees `~/mojolearn-wt/fix-*`, cut from e3ab361a14):
+  fix-metrics, fix-convc, fix-csmoke, fix-conv-ab, fix-hand, fix-verify. Each gets an audit lane
+  (`_audit_common.md`), then merge with `ops/merge_lane.sh`, then rebuild on the box.
+- Split build of the merged head e3ab361a14 started on the box (`/root/next2`, results
+  `/root/mojolearn-evidence`-> `/root/mojolearn/box-out/round2-e3ab361a14/`).
+- Merged since the build (all audited): left-cpp, left-rust (C++ / Rust / Go leave no method out; runtime helpers
+  renamed so generated methods keep the core's names), layer-seq, layer-rest, layer-ens (check_layering b=17),
+  json-compact, legacy-py (schema `python` key gone). Audits still running: cases-one, verify-cover2.
+- Queued lanes, briefs written, not launched: `go-typed.md` (after cases-one merges); the Rust / Go NOT OFFERED lists
+  (table in `left-rust-AUDIT.md`); the 14 owed seams of `layer-ens-AUDIT.md`; dead Mojo files (reachability list
+  first); the generated schema tables' size (after reading their build cost).
+
 ### 0b. Wave 7, launched 2026-12-10 about 15:00 UTC on Andrew's word (briefs `~/mojolearn-evidence/briefs-20261210/`)
 
 Seven Opus lanes, each `~/mojolearn-wt/<lane>` on `lane/<lane>`, cut from 3dea21538d; none is merged. They run nothing;

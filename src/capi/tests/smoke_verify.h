@@ -388,6 +388,32 @@ static void verify_coverage(void) {
         }
         free(per_row);
         free(unlisted);
+        /* lane verify-cover2: "covered" (how many lanes EXECUTE the row, from the lanes' own sources) and
+           "covered_by" (their names joined by ", "): the count equals the names listed, a row with none is printed */
+        int64_t n_covered = 0, n_by = 0, by_bytes = 0, executed = 0;
+        int64_t *covered = verify_ints(result, "covered", &n_covered);
+        char *covered_by = verify_text(result, "covered_by", &n_by, &by_bytes);
+        CHECK(covered && covered_by && n_covered == n_name && n_by == n_name, "the coverage listing's covered / "
+              "covered_by: %s", last_error());
+        if (covered && covered_by && n_covered == n_name && n_by == n_name) {
+            for (int64_t i = 0; i < n_name; i++) {
+                const char *by = verify_text_at(covered_by, by_bytes, i);
+                int64_t listed = by[0] ? 1 : 0;
+                for (const char *p = by; *p; p++)
+                    if (p[0] == ',' && p[1] == ' ') listed++;
+                CHECK(covered[i] == listed, "coverage row %s: covered %lld, covered_by lists %lld lanes ('%s')",
+                      verify_text_at(names, name_bytes, i), (long long)covered[i], (long long)listed, by);
+                if (covered[i] > 0)
+                    executed++;
+                else
+                    printf("capi_smoke: verify coverage not executed %s %s\n", kind[i] ? "function" : "estimator",
+                           verify_text_at(names, name_bytes, i));
+            }
+            printf("capi_smoke: verify coverage %lld of %lld rows executed by a lane\n", (long long)executed,
+                   (long long)n_name);
+        }
+        free(covered);
+        free(covered_by);
         printf("capi_smoke: verify coverage %lld rows: %lld with a lane (%lld estimators, %lld functions), %lld with a "
                "fixture, %lld with a digest, %lld with a reference\n", (long long)n_name, (long long)lanes,
                (long long)lanes_kind[0], (long long)lanes_kind[1], (long long)fixtures, (long long)digests,
