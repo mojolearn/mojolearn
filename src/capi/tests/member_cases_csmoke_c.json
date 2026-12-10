@@ -1693,6 +1693,57 @@
         "refusal": {"text": "ValueError: MoEBlock weight shape does not match the block"}},
        {"method": "set_weights", "arrays": [{"key": "router", "dtype": "F32", "rows": 4, "cols": 3, "data": [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11]}]},
        {"method": "forward", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]}
+     ]},
+    {"name": "cases2_recipe_tiny", "fixture": "capi/tests/smoke_recipe.h:16-74 (7346f9a9e9) smoke_recipe: verify_recipe(recipe_tiny.json as JSON text: Ridge on 24 + 6 rows of the regression generator, digest, parameters, predict on the test rows, score; tamper_test True): the report's value holds exit 0, verdict IDENTICAL, 'TAMPER-TEST PASS: 4 of 4 controls', a digest row and parameter rows on an identical library; exit 3 on a fast one (as the old command refuses the fast binaries) (lane cases2, version 2 function call + contains)",
+     "calls": [
+       {"function": "verify_recipe",
+        "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"estimator\": \"Ridge\", \"params\": {\"alpha\": 1.0}}, \"seed\": null, \"fit\": {}, \"data\": {\"generator\": \"regression\", \"args\": {\"rows\": 24, \"features\": 3, \"test_rows\": 6, \"seed\": 0}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": true}}"},
+                   {"key": "tamper_test", "kind": "bool", "integer": 1}],
+        "expect": [{"of": "value", "column": "identical", "contains": ["\"exit\": 0", "\"verdict\": \"IDENTICAL\"", "TAMPER-TEST PASS: 4 of 4 controls", "\"name\": \"digest\"", "\"name\": \"param:"]},
+                   {"of": "value", "column": "fast", "contains": "\"exit\": 3"}]}
+     ]},
+    {"name": "cases2_recipe_tiny_seq", "fixture": "capi/tests/smoke_recipe.h:24-74 (7346f9a9e9) smoke_recipe: verify_recipe(recipe_tiny_seq.json: a four-layer Sequential trained two epochs on the sequence generator; tamper_test True): as cases2_recipe_tiny (lane cases2)",
+     "calls": [
+       {"function": "verify_recipe",
+        "values": [{"key": "recipe", "kind": "str", "text": "{\"format\": \"mojolearn.recipe.v1\", \"model\": {\"sequential\": {\"numeric_mode\": \"identical\", \"input_shape\": [4, 3], \"layers\": [[\"linear\", 6], [\"tanh\"], [\"flatten\"], [\"linear\", 1]], \"compile\": {\"loss\": \"mse\", \"optimizer\": \"sgd\", \"lr\": 0.01}}}, \"seed\": 0, \"fit\": {\"epochs\": 2, \"batch_size\": 8, \"shuffle\": false}, \"data\": {\"generator\": \"sequence\", \"args\": {\"rows\": 16, \"test_rows\": 4, \"shape\": [4, 3], \"seed\": 7}}, \"outputs\": {\"digest\": true, \"parameters\": true, \"predict\": {\"method\": \"predict\", \"on\": \"test\"}, \"score\": false}}"},
+                   {"key": "tamper_test", "kind": "bool", "integer": 1}],
+        "expect": [{"of": "value", "column": "identical", "contains": ["\"exit\": 0", "\"verdict\": \"IDENTICAL\"", "TAMPER-TEST PASS: 4 of 4 controls", "\"name\": \"digest\"", "\"name\": \"param:"]},
+                   {"of": "value", "column": "fast", "contains": "\"exit\": 3"}]}
+     ]},
+    {"name": "cases2_recipe_unknown_shipped", "fixture": "capi/tests/smoke_recipe.h:66-74 (7346f9a9e9) smoke_recipe: verify_recipe('example:no-such') is answered (not refused as a call) with exit 3 and the old words 'no shipped recipe 'no-such'; they are ridge, logistic' (lane cases2)",
+     "calls": [
+       {"function": "verify_recipe", "values": [{"key": "recipe", "kind": "str", "text": "example:no-such"}, {"key": "tamper_test", "kind": "bool", "integer": 0}],
+        "expect": [{"of": "value", "contains": ["\"exit\": 3", "no shipped recipe 'no-such'; they are ridge, logistic"]}]}
+     ]},
+    {"name": "cases2_seq_dtypes_float16_adam_eps",
+     "fixture": "capi/tests/smoke_seq_dtypes.h:258-282 (7346f9a9e9) sdt_refusals_case: Sequential linear(4) relu linear(1) compiled (loss 'mse', optimizer 'adam', lr 0.01: torch.optim.Adam's default eps 1e-8, 0 in float16), to(dtype='float16'), then fit(conformance X, y 0 .. 11, epochs=3, batch_size=6, seed=0) refused in words naming the alternatives, never trained to NaN: the three phrases (lane cases2, version 2 contains_all)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 4}]},
+       {"method": "relu"},
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adam"}, {"key": "lr", "kind": "float", "number": 0.01}]},
+       {"method": "to", "values": [{"key": "dtype", "kind": "str", "text": "float16"}]},
+       {"method": "fit", "values": [{"key": "epochs", "kind": "int", "integer": 3}, {"key": "batch_size", "kind": "int", "integer": 6}, {"key": "seed", "kind": "int", "integer": 0}],
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                   {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "refusal": {"contains": ["ValueError: Sequential(dtype='float16').fit: eps=", "rounds to 0 in float16", "call .to(dtype='float32') first"]}}
+     ]},
+    {"name": "cases2_p3split_leave_p_out_float_p",
+     "fixture": "capi/tests/smoke_p3split.h:598-608 (7346f9a9e9) p3s_stored_values: LeavePOut(p=2.0): split reads int(p); of 5 rows it answers C(5, 2) = 10 splits in the pairs form (fields 0.0 .. 9.1, each test side p = 2 rows; no field 10.0) (lane cases2, version 2 pairs fields, count, absent)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "float", "value": 2.0}],
+     "calls": [
+       {"method": "split", "arrays": [{"key": "X", "dtype": "F32", "rows": 5, "cols": 0, "data": [0, 1, 2, 3, 4]}],
+        "expect": [{"of": "9.1", "count": 2}, {"of": "10.0", "absent": true}]}
+     ]},
+    {"name": "cases2_p3split_leave_p_out_exact_count",
+     "fixture": "capi/tests/smoke_p3split.h:609-613 (7346f9a9e9) p3s_stored_values: LeavePOut(33).get_n_splits of 66 rows is C(66, 33) = 7219428434016265740 exactly (> 2**53; math.comb): the RESULT's int64 n_splits word 0x64308fe91ae4e60c (lane cases2, version 2 bits, fill arange)",
+     "estimator": "LeavePOut",
+     "construct": [{"param": "p", "kind": "int", "value": 33}],
+     "calls": [
+       {"method": "get_n_splits", "arrays": [{"key": "X", "dtype": "F32", "shape": [66], "fill": {"rule": "arange", "start": 0, "step": 1}}],
+        "expect": [{"of": "n_splits", "dtype": "I64", "bits": ["64308fe91ae4e60c"]}]}
      ]}
   ]
 }

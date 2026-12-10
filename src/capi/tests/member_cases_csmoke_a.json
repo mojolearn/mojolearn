@@ -2773,6 +2773,291 @@
      "refusal": {"text": "ValueError: cross_vendor: on_step callbacks are not accepted; use drain_events or log_path"}},
     {"name": "p1c_p1c_coordinator_float_workers", "fixture": "capi/tests/smoke_p1c.h:243-250 p1c_coordinator: workers 1.0 (a float) refused at construction (cv_int)",
      "estimator": "Coordinator", "construct": [{"param": "port", "kind": "int", "value": 0}, {"param": "workers", "kind": "float", "value": 1.0}, {"param": "logical_shards", "kind": "int", "value": 1}, {"param": "steps", "kind": "int", "value": 1}],
-     "refusal": {"text": "ValueError: workers requires a native int; Python conversion hooks are not accepted"}}
+     "refusal": {"text": "ValueError: workers requires a native int; Python conversion hooks are not accepted"}},
+    {"name": "cases2_lack_b_nc_log", "fixture": "capi/tests/smoke_lack_b.h:23-49 (7346f9a9e9) lackb_nc_log: NearestCentroid on two separated groups, y as given (MOJOLEARN_CLASSES_GIVEN): predict_log_proba = the log of predict_proba (_neighbors_nearest_centroid.py:172-186, the log-softmax of the decision). The C skipped proba <= 0 and bounded |logp - log p| by 1e-4 (1 + |logp|); here exp(logp) = p within 1e-12 + 1.7e-4 p, the same bound for p >= 0.5 (|logp| <= 0.7) and a zero p held to 1e-12 (lane cases2, version 2 apply)",
+     "estimator": "NearestCentroid",
+     "calls": [
+       {"method": "fit", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 1, 0, 0, 1, 1, 1, 10, 10, 11, 10, 10, 11, 11, 11]}, {"key": "y", "dtype": "I32", "rows": 8, "cols": 1, "data": [0, 0, 0, 0, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.5, 0.5, 10.5, 10.5, 5.0, 6.0]}], "as": "$p"},
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 2, "data": [0.5, 0.5, 10.5, 10.5, 5.0, 6.0]}],
+        "expect": [{"shape": [3, 2]}, {"apply": "exp", "same_as": "$p", "tolerance": 1e-12, "rtol": 1.7e-4}]}
+     ]},
+    {"name": "cases2_lack_b2_bayes_sigma", "fixture": "capi/tests/smoke_lack_b2.h:19-41 (7346f9a9e9) lackb2_bayes: BayesianRidge() on 6 x 2 (y as given): sigma_ is 2 x 2 and symmetric (V diag(.) V'), |s01 - s10| <= 1e-6 (1 + |s|), with a positive diagonal (lane cases2, version 2 ref_apply transpose, at)",
+     "estimator": "BayesianRidge",
+     "calls": [
+       {"method": "fit", "classes": -2, "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 1, 1, 0, 2, 1, 1, 2, 3, 1, 2, 3]}, {"key": "y", "dtype": "F32", "rows": 6, "cols": 0, "data": [1, 1, 3, 3, 4, 5]}]},
+       {"attribute": "sigma_", "as": "$s", "expect": [{"shape": [2, 2]}, {"at": [0, 3], "range": [5e-324, "inf"]}]},
+       {"attribute": "sigma_", "expect": [{"same_as": "$s.sigma_", "ref_apply": "transpose", "tolerance": 1e-6, "rtol": 1e-6}]}
+     ]},
+    {"name": "cases2_biomed_cox_tv_relations", "fixture": "capi/tests/smoke_biomed.h:69-97 (7346f9a9e9) biomed_cox_tv: CoxTimeVaryingFitter(penalizer 0.01, ties 'breslow') fitted on the ten-row start-stop table (:28-39) with event_col 2, start_col 0, stop_col 1, id_col 3, robust True: predict_log_partial_hazard = log(predict_partial_hazard) of the (x, z) columns to 1e-12 (1 + |lph|), and hazard_ratios_ = exp(params_) to 1e-12 hr (lane cases2, version 2 ref_apply log / exp)",
+     "estimator": "CoxTimeVaryingFitter",
+     "construct": [{"param": "penalizer", "kind": "float", "value": 0.01}, {"param": "ties", "kind": "str", "value": "breslow"}],
+     "calls": [
+       {"method": "fit",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 6, "data": [0, 4, 0, 1, 0, 0.5, 4, 9, 1, 1, 1, 0.5, 0, 4, 1, 2, 1, -1.0, 0, 6, 0, 3, 0, 1.5, 0, 3, 0, 4, 0, 0.2, 3, 7, 0, 4, 1, 0.2, 7, 9, 1, 4, 0, 0.2, 0, 5, 1, 5, 0, -0.3, 0, 8, 0, 6, 1, 0.9, 0, 2, 1, 7, 1, -0.7]}],
+        "values": [{"key": "event_col", "kind": "int", "integer": 2}, {"key": "start_col", "kind": "int", "integer": 0},
+                   {"key": "stop_col", "kind": "int", "integer": 1}, {"key": "id_col", "kind": "int", "integer": 3},
+                   {"key": "robust", "kind": "bool", "integer": 1}]},
+       {"method": "predict_partial_hazard", "as": "$ph",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0.5, 1, 0.5, 1, -1.0, 0, 1.5, 0, 0.2, 1, 0.2, 0, 0.2, 0, -0.3, 1, 0.9, 1, -0.7]}]},
+       {"method": "predict_log_partial_hazard",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 2, "data": [0, 0.5, 1, 0.5, 1, -1.0, 0, 1.5, 0, 0.2, 1, 0.2, 0, 0.2, 0, -0.3, 1, 0.9, 1, -0.7]}],
+        "expect": [{"count": 10, "same_as": "$ph", "ref_apply": "log", "tolerance": 1e-12, "rtol": 1e-12}]},
+       {"attribute": "params_", "as": "$par"},
+       {"attribute": "hazard_ratios_", "expect": [{"count": 2, "same_as": "$par.params_", "ref_apply": "exp", "rtol": 1e-12}]}
+     ]},
+    {"name": "cases2_biomed_combat_row_alone", "fixture": "capi/tests/smoke_biomed.h:99-123 (7346f9a9e9) biomed_combat: ComBat(batch_col 0, continuous_cols [1]) fit_transform on the twelve subjects of two sites (:44-47); the second training subject (1, 42, 1.6, 5.4) transformed alone gets exactly its fit_transform row (the fitted parameters, never re-estimated: combat/combat.mojo TRANSFORM) (lane cases2, version 2 ref_row)",
+     "estimator": "ComBat",
+     "construct": [{"param": "batch_col", "kind": "int", "value": 0}, {"param": "continuous_cols", "kind": "numbers", "value": [1]}],
+     "calls": [
+       {"method": "fit_transform", "as": "$ft",
+        "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 4, "data": [1, 30, 1.0, 5.0, 1, 42, 1.6, 5.4, 1, 55, 2.1, 6.2, 1, 61, 2.4, 6.0, 1, 35, 1.1, 5.1, 1, 48, 1.9, 5.9, 2, 33, 2.2, 7.1, 2, 44, 2.9, 7.6, 2, 52, 3.1, 8.3, 2, 58, 3.6, 8.0, 2, 39, 2.5, 7.4, 2, 46, 3.0, 7.9]}],
+        "expect": [{"shape": [12, 2]}]},
+       {"method": "transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 1, "cols": 4, "data": [1, 42, 1.6, 5.4]}],
+        "expect": [{"count": 2, "same_as": "$ft", "ref_row": 1}]}
+     ]},
+    {"name": "cases2_new_finance_twin_ledoitwolf", "fixture": "capi/tests/smoke_new_finance.h:35-51 (7346f9a9e9) nf_case: LedoitWolf(block_size 7) fitted twice on data B (16 x 2): one digest when the library answers it (a digest refusal is allowed: or_served) (lane cases2)",
+     "estimator": "LedoitWolf", "construct": [{"param": "block_size", "kind": "int", "value": 7}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "LedoitWolf", "construct": [{"param": "block_size", "kind": "int", "value": 7}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+    {"name": "cases2_new_finance_twin_oas", "fixture": "capi/tests/smoke_new_finance.h:35-51 (7346f9a9e9) nf_case: OAS(store_precision False) fitted twice on data B: one digest when answered (lane cases2)",
+     "estimator": "OAS", "construct": [{"param": "store_precision", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "OAS", "construct": [{"param": "store_precision", "kind": "bool", "value": false}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]},
+       {"attribute": "precision_", "refusal": {"any": true, "or_served": true}, "expect": [{"count": 0}]}
+     ]},
+    {"name": "cases2_new_finance_twin_shrunk", "fixture": "capi/tests/smoke_new_finance.h:35-51 (7346f9a9e9) nf_case: ShrunkCovariance(shrinkage 0.5) fitted twice on data B: one digest when answered (lane cases2)",
+     "estimator": "ShrunkCovariance", "construct": [{"param": "shrinkage", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "ShrunkCovariance", "construct": [{"param": "shrinkage", "kind": "float", "value": 0.5}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+    {"name": "cases2_new_finance_twin_empirical", "fixture": "capi/tests/smoke_new_finance.h:35-51 (7346f9a9e9) nf_case: EmpiricalCovariance(assume_centered True) fitted twice on data B: one digest when answered (lane cases2)",
+     "estimator": "EmpiricalCovariance", "construct": [{"param": "assume_centered", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "EmpiricalCovariance", "construct": [{"param": "assume_centered", "kind": "bool", "value": true}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_nadam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None): Sequential linear(8) relu linear(1) compiled with nadam, grad_scaler (init_scale 1024, growth 2, backoff 0.5, interval 1), fitted 5 epochs (batch 12, seed 0) on the conformance fixture: trained (grad_scaler_state_ [32768, 2, 0.5, 1, 0]) on the host column and a fast NVIDIA / AMD GPU; refused at the scaled fit's admission (autograd/amp.mojo amp_prepare64_admit) on an identical GPU, and on Apple's fast GPU (gpu: or_served) (lane cases2, version 2 or_served)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "nadam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
+                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_radam", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None) with radam: as cases2_mixed_precision_float64_nadam (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "radam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
+                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_adafactor", "fixture": "capi/tests/smoke_mixed_precision.h:84-110 (7346f9a9e9) mp_float64_scalars(None) with adafactor: as cases2_mixed_precision_float64_nadam (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adafactor"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "None"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu_identical"},
+                    {"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_nadam_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") on a fast library: nadam with autocast bfloat16 and the scaler: trained on the host column and a fast NVIDIA / AMD GPU (state grown), refused in the float64 words on Apple's fast GPU (gpu: or_served) (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "nadam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_radam_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") with radam: as cases2_mixed_precision_float64_nadam_bf16 (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "radam"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_mixed_precision_float64_adafactor_bf16", "column": "fast", "fixture": "capi/tests/smoke_mixed_precision.h:84-115 (7346f9a9e9) mp_float64_scalars(\"bfloat16\") with adafactor: as cases2_mixed_precision_float64_nadam_bf16 (lane cases2)",
+     "estimator": "Sequential",
+     "calls": [
+       {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 8}]}, {"method": "relu"}, {"method": "linear", "values": [{"key": "units", "kind": "int", "integer": 1}]},
+       {"method": "compile", "values": [{"key": "loss", "kind": "str", "text": "mse"}, {"key": "optimizer", "kind": "str", "text": "adafactor"}, {"key": "lr", "kind": "float", "number": 0.01}, {"key": "autocast", "kind": "str", "text": "bfloat16"}, {"key": "grad_scaler", "kind": "bool", "integer": 1}, {"key": "init_scale", "kind": "float", "number": 1024.0}, {"key": "growth_factor", "kind": "float", "number": 2.0}, {"key": "backoff_factor", "kind": "float", "number": 0.5}, {"key": "growth_interval", "kind": "int", "integer": 1}]},
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F32", "rows": 12, "cols": 0, "data": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]}],
+        "values": [{"key": "epochs", "kind": "int", "integer": 5}, {"key": "batch_size", "kind": "int", "integer": 12}, {"key": "seed", "kind": "int", "integer": 0}],
+        "refusal": [{"text": "NotImplementedError: grad_scaler with nadam, radam or adafactor computes their step scalars in float64 on the device, which this build's GPU path does not; choose another optimizer or grad_scaler=False", "column": "gpu", "or_served": true}]},
+       {"attribute": "grad_scaler_state_", "refusal": [{"any": true, "column": "gpu", "or_served": true}],
+        "expect": [{"values": [32768, 2, 0.5, 1, 0], "column": "cpu"}, {"values": [32768, 2, 0.5, 1, 0], "column": "gpu_fast_cuda_hip"}]}
+     ]},
+    {"name": "cases2_new_csp_csd_identical_channels", "fixture": "capi/tests/smoke_new_csp.h:96-126 (7346f9a9e9) smoke_new_csp_functions: signal.csd_array_multitaper (sfreq 32) of two epochs whose two channels are IDENTICAL (CSP_FN_NOISE, the second epoch reversed): for each of the 16 frequencies S_01 = S_00 word for word (the same products in the same order), its imaginary part 0, S_00 > 0 (lane cases2, version 2 function call, at / ref_at; the second call is the same call, replayed to name the first's output)",
+     "calls": [
+       {"function": "signal.csd_array_multitaper", "as": "$c", "values": [{"key": "sfreq", "kind": "float", "number": 32.0}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 32], "data": [0.3, -1.2, 0.8, 0.1, -0.5, 1.7, -0.9, 0.4, 1.1, -0.2, -1.4, 0.6, 0.9, -0.7, 0.2, 1.3, -1.1, 0.5, 0.05, -0.6, 1.0, -1.5, 0.7, 0.25, -0.35, 1.2, -0.8, 0.45, -1.0, 0.15, 0.95, -0.4, 0.3, -1.2, 0.8, 0.1, -0.5, 1.7, -0.9, 0.4, 1.1, -0.2, -1.4, 0.6, 0.9, -0.7, 0.2, 1.3, -1.1, 0.5, 0.05, -0.6, 1.0, -1.5, 0.7, 0.25, -0.35, 1.2, -0.8, 0.45, -1.0, 0.15, 0.95, -0.4, -0.4, 0.95, 0.15, -1.0, 0.45, -0.8, 1.2, -0.35, 0.25, 0.7, -1.5, 1.0, -0.6, 0.05, 0.5, -1.1, 1.3, 0.2, -0.7, 0.9, 0.6, -1.4, -0.2, 1.1, 0.4, -0.9, 1.7, -0.5, 0.1, 0.8, -1.2, 0.3, -0.4, 0.95, 0.15, -1.0, 0.45, -0.8, 1.2, -0.35, 0.25, 0.7, -1.5, 1.0, -0.6, 0.05, 0.5, -1.1, 1.3, 0.2, -0.7, 0.9, 0.6, -1.4, -0.2, 1.1, 0.4, -0.9, 1.7, -0.5, 0.1, 0.8, -1.2, 0.3]}]},
+       {"function": "signal.csd_array_multitaper", "values": [{"key": "sfreq", "kind": "float", "number": 32.0}],
+        "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 32], "data": [0.3, -1.2, 0.8, 0.1, -0.5, 1.7, -0.9, 0.4, 1.1, -0.2, -1.4, 0.6, 0.9, -0.7, 0.2, 1.3, -1.1, 0.5, 0.05, -0.6, 1.0, -1.5, 0.7, 0.25, -0.35, 1.2, -0.8, 0.45, -1.0, 0.15, 0.95, -0.4, 0.3, -1.2, 0.8, 0.1, -0.5, 1.7, -0.9, 0.4, 1.1, -0.2, -1.4, 0.6, 0.9, -0.7, 0.2, 1.3, -1.1, 0.5, 0.05, -0.6, 1.0, -1.5, 0.7, 0.25, -0.35, 1.2, -0.8, 0.45, -1.0, 0.15, 0.95, -0.4, -0.4, 0.95, 0.15, -1.0, 0.45, -0.8, 1.2, -0.35, 0.25, 0.7, -1.5, 1.0, -0.6, 0.05, 0.5, -1.1, 1.3, 0.2, -0.7, 0.9, 0.6, -1.4, -0.2, 1.1, 0.4, -0.9, 1.7, -0.5, 0.1, 0.8, -1.2, 0.3, -0.4, 0.95, 0.15, -1.0, 0.45, -0.8, 1.2, -0.35, 0.25, 0.7, -1.5, 1.0, -0.6, 0.05, 0.5, -1.1, 1.3, 0.2, -0.7, 0.9, 0.6, -1.4, -0.2, 1.1, 0.4, -0.9, 1.7, -0.5, 0.1, 0.8, -1.2, 0.3]}],
+        "expect": [{"of": "csd_real", "count": 64},
+                   {"of": "csd_real", "at": [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61], "same_as": "$c.csd_real", "ref_at": [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60]},
+                   {"of": "csd_real", "at": [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 60], "range": [5e-324, "inf"]},
+                   {"of": "csd_imag", "at": [1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49, 53, 57, 61], "range": [0, 0]}]}
+     ]},
+    {"name": "cases2_new_csp_tfr_tone_peak", "fixture": "capi/tests/smoke_new_csp.h:127-157 (7346f9a9e9) smoke_new_csp_functions: signal.tfr_array_multitaper of a pure 10 Hz cosine (sfreq 100, 200 samples: cos(2 pi 10 t / 100) has period 10, so the samples are the tile 1, cos 36, cos 72, -cos 72, -cos 36, -1, ... with cos 36 = (1 + sqrt 5) / 4, cos 72 = (sqrt 5 - 1) / 4), freqs [5, 10, 15], n_cycles 10, output 'power': at the middle time (sample 100) the 10 Hz power exceeds the 5 and 15 Hz powers (each wavelet's band 4 f / n_cycles wide) (lane cases2, version 2 function call, fill tile, at / less_than)",
+     "calls": [
+       {"function": "signal.tfr_array_multitaper", "as": "$t",
+        "values": [{"key": "sfreq", "kind": "float", "number": 100.0}, {"key": "n_cycles", "kind": "float", "number": 10.0}, {"key": "output", "kind": "str", "text": "power"}],
+        "arrays": [{"key": "data", "dtype": "F32", "shape": [1, 1, 200], "fill": {"rule": "tile", "values": [1, 0.8090169943749475, 0.30901699437494745, -0.30901699437494745, -0.8090169943749475, -1, -0.8090169943749475, -0.30901699437494745, 0.30901699437494745, 0.8090169943749475]}},
+                   {"key": "freqs", "dtype": "F64", "shape": [3], "data": [5.0, 10.0, 15.0]}],
+        "expect": [{"of": "power", "count": 600}]},
+       {"function": "signal.tfr_array_multitaper",
+        "values": [{"key": "sfreq", "kind": "float", "number": 100.0}, {"key": "n_cycles", "kind": "float", "number": 10.0}, {"key": "output", "kind": "str", "text": "power"}],
+        "arrays": [{"key": "data", "dtype": "F32", "shape": [1, 1, 200], "fill": {"rule": "tile", "values": [1, 0.8090169943749475, 0.30901699437494745, -0.30901699437494745, -0.8090169943749475, -1, -0.8090169943749475, -0.30901699437494745, 0.30901699437494745, 0.8090169943749475]}},
+                   {"key": "freqs", "dtype": "F64", "shape": [3], "data": [5.0, 10.0, 15.0]}],
+        "expect": [{"of": "power", "at": [100], "less_than": "$t.power", "ref_at": [300]},
+                   {"of": "power", "at": [500], "less_than": "$t.power", "ref_at": [300]}]}
+     ]},
+    {"name": "cases2_new_csp_inverse_and_twin", "fixture": "capi/tests/smoke_new_csp.h:160-206 (7346f9a9e9) smoke_new_csp: CSP(n_components 2) fitted on the four two-class epochs (labels 3, 3, 7, 7): inverse_transform of its transform (4 x 2) is 4 x (2 channels x 2 components); epoch 0, channel 1, component 0 is |log(0.1 x 7/8) sqrt(10 x 8/7)| = 8.2355768613 and channel 0, component 1 |log(0.8 x 7/8) sqrt(5 x 8/7)| = 0.85261619432, up to sign, within 1e-4 (1 + |want|); two fits on the same data give one digest when the library answers it (lane cases2, version 2 at, or_served)",
+     "estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+       {"method": "transform", "as": "$f", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}]},
+       {"method": "inverse_transform", "arrays": [{"key": "X", "ref": "$f"}],
+        "expect": [{"count": 16}, {"at": [2], "abs": true, "tolerance": 1e-4, "rtol": 1e-4, "values": [-8.2355768613]},
+                   {"at": [1], "abs": true, "tolerance": 1e-4, "rtol": 1e-4, "values": [-0.85261619432]}]},
+       {"digest": true, "as": "$d1", "refusal": {"any": true, "or_served": true}},
+       {"make": {"estimator": "CSP", "construct": [{"param": "n_components", "kind": "int", "value": 2}]}, "as": "$twin"},
+       {"method": "fit", "on": "$twin", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2, -2, 2, -2, 1, 1, -1, -1, 2, -2, 2, -2, 1, 1, -1, -1, 1, 1, -1, -1, 3, -3, 3, -3, 1, 1, -1, -1, 3, -3, 3, -3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [3, 3, 7, 7]}]},
+       {"digest": true, "on": "$twin", "refusal": {"any": true, "or_served": true}, "expect": [{"of": "digest", "same_as": "$d1.digest"}]}
+     ]},
+    {"name": "cases2_misca2_split_conformal", "fixture": "capi/tests/smoke_misca2.h:69-121 (7346f9a9e9) ma2_conformal: SplitConformalRegressor(estimator = a LinearRegression state, confidence_level (0.5, 0.7, 0.9), prefit False), the nested state freed at once (the conformal state holds its own copy); fit on y = 2 x0 + 1 (six rows), conformalize on four rows 1, 2, 3, 4 above the line: y_pred_intervals (6, 2, 3) is the line -/+ 3, 4, 4 at the three levels within 1e-3 (the ceil((m + 1) c)-th smallest score, the last clipped to the largest); predict_interval(allow_infinite_bounds=1) refused in the door's words (lane cases2, version 2 construct ref; the C's positional block arrays are named as the manifest declares them)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"make": {"estimator": "SplitConformalRegressor", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "confidence_level", "kind": "numbers", "value": [0.5, 0.7, 0.9]}, {"param": "prefit", "kind": "bool", "value": false}]}, "as": "$scr"},
+       {"method": "fit", "on": "$scr", "arrays": [{"key": "X_train", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}, {"key": "y_train", "dtype": "F32", "rows": 6, "cols": 0, "data": [1, 3, 5, 7, 9, 11]}]},
+       {"method": "conformalize", "on": "$scr", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
+       {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "shape": [6, 2, 3], "tolerance": 1e-3,
+                    "values": [-2, -3, -3, 4, 5, 5, 0, -1, -1, 6, 7, 7, 2, 1, 1, 8, 9, 9, 4, 3, 3, 10, 11, 11, 6, 5, 5, 12, 13, 13, 8, 7, 7, 14, 15, 15]}]},
+       {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "values": [{"key": "allow_infinite_bounds", "kind": "int", "integer": 1}],
+        "refusal": {"text": "TypeError: SplitConformalRegressor.predict_interval: allow_infinite_bounds must be True or False"}}
+     ]},
+    {"name": "cases2_misca2_tree_explainer_additive", "fixture": "capi/tests/smoke_misca2.h:123-196 (7346f9a9e9) ma2_explainers: a three-tree RandomForestRegressor(n_estimators 3, random_state 0) fitted on two informative features (8 rows); TreeExplainer(model = it, data = the 8 x 2 rows): shap_values is (8, 2) and per row the values plus expected_value equal the forest's own prediction within 1e-3 (exact TreeSHAP's additivity) (lane cases2, version 2 construct ref, apply sum_rows, ref_minus)",
+     "calls": [
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$rf"},
+       {"method": "fit", "on": "$rf", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"method": "predict", "on": "$rf", "as": "$pred", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$rf"}, {"param": "data", "kind": "array", "cols": 2, "value": [[0, 0], [0, 1], [1, 0], [1, 1], [5, 5], [5, 6], [6, 5], [6, 6]]}]}, "as": "$ex"},
+       {"attribute": "expected_value", "on": "$ex", "as": "$ev"},
+       {"method": "shap_values", "on": "$ex", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}],
+        "expect": [{"of": "shap_values", "shape": [8, 2]},
+                   {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-3}]}
+     ]},
+    {"name": "cases2_misca2_kernel_explainer_additive", "fixture": "capi/tests/smoke_misca2.h:123-196 (7346f9a9e9) ma2_explainers: a LinearRegression fitted on the same two features; KernelExplainer(model = it, data = the 8 x 2 rows, random_state 0): every coalition enumerated, per row the values plus expected_value equal the model's prediction within 1e-3 (the solve's efficiency) (lane cases2)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"method": "predict", "on": "$lr", "as": "$pred", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}]},
+       {"make": {"estimator": "KernelExplainer", "construct": [{"param": "model", "ref": "$lr"}, {"param": "data", "kind": "array", "cols": 2, "value": [[0, 0], [0, 1], [1, 0], [1, 1], [5, 5], [5, 6], [6, 5], [6, 6]]}, {"param": "random_state", "kind": "int", "value": 0}]}, "as": "$ex"},
+       {"attribute": "expected_value", "on": "$ex", "as": "$ev"},
+       {"method": "shap_values", "on": "$ex", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}],
+        "expect": [{"of": "shap_values", "shape": [8, 2]},
+                   {"of": "shap_values", "apply": "sum_rows", "same_as": "$pred", "ref_minus": "$ev.expected_value", "tolerance": 1e-3}]}
+     ]},
+    {"name": "cases2_misca2_tree_explainer_of_a_linear_model", "fixture": "capi/tests/smoke_misca2.h:181-194 (7346f9a9e9) ma2_explainers: TreeExplainer over a fitted LinearRegression is refused in the door's words (lane cases2, version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"method": "fit", "on": "$lr", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 2, "data": [0, 0, 0, 1, 1, 0, 1, 1, 5, 5, 5, 6, 6, 5, 6, 6]}, {"key": "y", "dtype": "F32", "rows": 8, "cols": 0, "data": [0, 1, 1, 2, 10, 11, 11, 12]}]},
+       {"make": {"estimator": "TreeExplainer", "construct": [{"param": "model", "ref": "$lr"}, {"param": "data", "kind": "array", "cols": 2, "value": [[0, 0], [0, 1], [1, 0], [1, 1], [5, 5], [5, 6], [6, 5], [6, 6]]}]}, "as": "$ex",
+        "refusal": {"text": "NotImplementedError: TreeExplainer requires a fitted built-in flat forest, decision tree or DART model"}}
+     ]},
+    {"name": "cases2_core_params_nested_voting", "fixture": "capi/tests/smoke_core_params.h:43-96 (7346f9a9e9) core_params_nested: VotingClassifier(estimators=[('lr', LogisticRegression), ('nb', GaussianNB)]) (the nested handles kept alive): set_params(lr__C=0.5) served, get_param('lr__C') a FLOAT 0.5 and get_param('lr') an ESTIMATOR; set_params(nb='drop') replaces the member (get_param('nb') the TEXT 'drop'); set_params(svm__C=0.5) refused in scikit-learn's ValueError words ('Invalid parameter 'svm''; python_capi _runtime.py:2851) (lane cases2, version 2 refs with names, get_param)",
+     "calls": [
+       {"make": {"estimator": "LogisticRegression"}, "as": "$lr"},
+       {"make": {"estimator": "GaussianNB"}, "as": "$nb"},
+       {"make": {"estimator": "VotingClassifier", "construct": [{"param": "estimators", "refs": ["$lr", "$nb"], "names": ["lr", "nb"]}]}, "as": "$v"},
+       {"set_params": [{"key": "lr__C", "kind": "float", "number": 0.5}], "on": "$v"},
+       {"get_param": "lr__C", "on": "$v", "expect": [{"of": "kind", "values": [1]}, {"of": "number", "values": [0.5]}]},
+       {"get_param": "lr", "on": "$v", "expect": [{"of": "kind", "values": [8]}]},
+       {"set_params": [{"key": "nb", "kind": "str", "text": "drop"}], "on": "$v"},
+       {"get_param": "nb", "on": "$v", "expect": [{"of": "kind", "values": [3]}, {"of": "text", "text": "drop"}]},
+       {"set_params": [{"key": "svm__C", "kind": "float", "number": 0.5}], "on": "$v", "refusal": {"contains": "Invalid parameter 'svm'"}}
+     ]},
+    {"name": "cases2_core_params_parsnip", "fixture": "capi/tests/smoke_core_params.h:98-118 (7346f9a9e9) core_params_parsnip: new_framework('parsnip', 'logistic_reg', 'classification', penalty=0.25) is a LogisticRegression with C = 4 (r/mojolearn/R/tidymodels.R:154, C = 1 / penalty); linear_reg with a mixture and no penalty refused in R's words ('needs a penalty', tidymodels.R:131) (lane cases2, version 2 framework, get_param)",
+     "calls": [
+       {"make": {"framework": "parsnip", "model": "logistic_reg", "mode": "classification", "construct": [{"param": "penalty", "kind": "float", "value": 0.25}]}, "as": "$p"},
+       {"get_param": "C", "on": "$p", "expect": [{"of": "number", "values": [4.0]}]},
+       {"make": {"framework": "parsnip", "model": "linear_reg", "mode": "regression", "construct": [{"param": "mixture", "kind": "float", "value": 0.3}]}, "as": "$q",
+        "refusal": {"contains": "needs a penalty"}}
+     ]},
+    {"name": "cases2_causal_propensity_increases", "fixture": "capi/tests/smoke_causal.h:356-382 (7346f9a9e9) csl_propensity: LogisticRegressionPropensityModel(clip_bounds [0.2, 0.8]) fitted on x = 0..7 (float32), t = [0,0,1,0,1,0,1,1] (float64): the score increases with x, p[0] < p[7] (lane cases2, version 2 at / less_than / ref_at; the same predict made twice to name the first)",
+     "estimator": "LogisticRegressionPropensityModel",
+     "construct": [{"param": "clip_bounds", "kind": "numbers", "value": [0.2, 0.8]}],
+     "calls": [
+       {"method": "fit", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]},
+                                    {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 0, 1, 0, 1, 0, 1, 1]}]},
+       {"method": "predict", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 4, 5, 6, 7]}],
+        "expect": [{"of": "p", "count": 8}, {"of": "p", "at": [0], "less_than": "$p.p", "ref_at": [7]}]}
+     ]},
+    {"name": "cases2_causal_ipw_propensity_models", "fixture": "capi/tests/smoke_causal.h:384-441 (7346f9a9e9) csl_ipw: IPWEstimator(propensity_model = a LinearRegression state) is made (Python takes it) and its fit refuses it in the door's words (bindings/causal_unpack.mojo logit_spec); IPWEstimator(propensity_model = a LogisticRegression(C=0.5) state) fits x = i mod 4, y = i + 2 t, t alternating: effect_ finite, the propensity model's n_iter_ >= 1 (lane cases2, version 2 construct ref)",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lin"},
+       {"make": {"estimator": "IPWEstimator", "construct": [{"param": "propensity_model", "ref": "$lin"}]}, "as": "$bad"},
+       {"method": "fit", "on": "$bad", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 1, 2, 3]}, {"key": "y", "dtype": "F64", "rows": 4, "cols": 0, "data": [1, 3, 2, 6]}],
+        "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 1, 0, 1]}],
+        "refusal": {"text": "TypeError: IPWEstimator: propensity_model must be None, a mojolearn LogisticRegression or a mojolearn LogisticRegressionPropensityModel; a causal fit runs no other estimator (got LinearRegression)"}},
+       {"make": {"estimator": "LogisticRegression", "construct": [{"param": "C", "kind": "float", "value": 0.5}]}, "as": "$lr"},
+       {"make": {"estimator": "IPWEstimator", "construct": [{"param": "propensity_model", "ref": "$lr"}]}, "as": "$ipw"},
+       {"method": "fit", "on": "$ipw", "classes": 0, "arrays": [{"key": "X", "dtype": "F32", "rows": 8, "cols": 1, "data": [0, 1, 2, 3, 0, 1, 2, 3]}, {"key": "y", "dtype": "F64", "rows": 8, "cols": 0, "data": [0, 3, 2, 5, 4, 7, 6, 9]}],
+        "values": [{"key": "treatment", "kind": "numbers", "tuple": [0, 1, 0, 1, 0, 1, 0, 1]}]},
+       {"attribute": "effect_", "on": "$ipw", "expect": [{"finite": true}]},
+       {"attribute": "n_iter_", "on": "$ipw", "expect": [{"range": [1, "inf"]}]}
+     ]},
+    {"name": "cases2_lacka_gbc_fit_loop", "fixture": "capi/tests/smoke_lacka.h:36-60 (7346f9a9e9) smoke_lacka: GradientBoostingClassifier(n_estimators 4, random_state 3) fitted on the conformance fixture with the codes as float64 labels: fit_loop_ holds two finite values, iterations >= 1 and milliseconds >= 0 (lane cases2, version 2 at)",
+     "estimator": "GradientBoostingClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 4}, {"param": "random_state", "kind": "int", "value": 3}],
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"attribute": "fit_loop_", "expect": [{"count": 2, "finite": true}, {"at": [0], "range": [1, "inf"]}, {"at": [1], "range": [0, "inf"]}]}
+     ]},
+    {"name": "cases2_lacka_gpc_estimators", "fixture": "capi/tests/smoke_lacka.h:124-159 (7346f9a9e9) smoke_lacka2: GaussianProcessClassifier() fitted on the conformance fixture (codes as float64 labels): estimators_ (mojolearn_estimator_result) is ONE new state, and its y_train_ is the parent's word for word (lane cases2, version 2 result + states)",
+     "estimator": "GaussianProcessClassifier",
+     "calls": [
+       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}, {"key": "y", "dtype": "F64", "rows": 12, "cols": 0, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"result": "estimators_", "expect": [{"of": "estimators_", "count": 1}], "states": [{"of": "estimators_", "at": 0, "as": "$child"}]},
+       {"attribute": "y_train_", "as": "$yp"},
+       {"attribute": "y_train_", "on": "$child", "expect": [{"same_as": "$yp.y_train_"}]}
+     ]}
   ]
 }

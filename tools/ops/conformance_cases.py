@@ -141,10 +141,43 @@ class MemberCaseError(ValueError):
 #: the column words: CASE_COLUMNS of gen_function_schema.py, plus cpu / gpu-agnostic mode words (an expectation or
 #: refusal that holds on one column only)
 COLUMNS = ("any", "cpu", "gpu", "identical", "fast", "gpu_identical", "gpu_fast", "gpu_fast_cuda_hip")
-#: conformance_reader.h `cr_construct_values`' kinds (the E records' construct form)
-CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array")
-#: gen_function_schema.py CASE_KINDS (a call value's kind)
-VALUE_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "texts")
+#: conformance_reader.h `cr_construct_values`' kinds (the E records' construct form); version 2 (lane cases2) adds the
+#: exact lists and a dict (an estimator construct value is `{param, ref}` / `{param, refs}`, normalized to the kinds
+#: "estimator" / "estimators")
+CONSTRUCT_KINDS = ("int", "float", "bool", "str", "None", "numbers", "array", "integers", "texts", "dict")
+#: gen_function_schema.py CASE_KINDS (a call value's kind); version 2 adds "dict" and "array" (a float64 vector or
+#: matrix value: a classes= / exog= / W= keyword); "estimator" / "estimators" are a ref's / refs' normalized kinds
+VALUE_KINDS = ("int", "float", "bool", "str", "None", "numbers", "integers", "texts", "dict", "array")
+#: version 2 (lane cases2; docs/plans/CONFORMANCE_MEMBER_CASES.md section 8): every token a runner implements beyond
+#: version 1. A record lists the ones its case uses in "words"; a runner fails a case naming a word it lacks.
+V2_WORDS = ("ref", "refs", "dict", "array_value", "vector", "construct_lists", "from",
+            "bits", "fill", "reshape",
+            "function", "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only",
+            "at", "row", "col", "apply", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than",
+            "at_most", "ratio_to", "shape_any", "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift",
+            "ref_plus", "ref_minus", "case_dir_expect",
+            "or_served", "contains_all", "hex")
+#: the fill rules (section 8.2) and the keys each takes
+FILL_RULES = {"arange": ("start", "step"), "linspace": ("start", "stop"), "lcg": ("seed", "lo", "hi"),
+              "tile": ("values",), "repeat": ("values", "times")}
+FILL_KEYS = ("rule", "start", "step", "stop", "seed", "lo", "hi", "values", "times")
+#: MINSTD's modulus: an lcg seed is 1 .. LCG_M - 1
+LCG_M = 2147483647
+#: generated elements a case may carry (fill rules), beside its CASE_ELEMENTS_MAX inline ones
+FILL_ELEMENTS_MAX = 1 << 20
+#: the selection's transformations (section 8.4)
+APPLY_WORDS = ("exp", "log", "sqrt", "neg", "abs", "sum", "sum_rows", "mean", "count", "count_nonzero", "argmax_rows",
+               "sort_rows", "transpose")
+#: the relation checks: each names the other side ("$k.field"), which ref_* keys select and transform
+RELATIONS = ("same_as", "differs_from", "less_than", "at_most", "ratio_to")
+REF_KEYS = ("ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus")
+#: a state's value kinds a `from` value takes (an earlier output read as a value: a tensor id, a count)
+FROM_KINDS = ("int", "float", "integers", "tensors")
+#: ESTIMATOR_LIST's words for MOJOLEARN_HANDLE_DROP / _PASSTHROUGH
+HANDLE_WORDS = ("drop", "passthrough")
+#: a split's pairs form: fields "<j>.0" (train) and "<j>.1" (test) (core/member_result.mojo member_result_pairs)
+PAIRS_RE = re.compile(r"^[0-9]+\.[01]$")
+HEX_RE = re.compile(r"^[0-9a-fA-F]*$")
 #: gen_function_schema.py CASE_C_TYPES' words (THE ONE dtype table)
 DTYPES = ("F32", "F64", "I32", "I64", "U8", "BF16", "U32", "I8", "C64", "C128", "TEXT", "BOOL")
 DTYPE_PARTS = {"C64": 2, "C128": 2}
@@ -154,20 +187,29 @@ INT_DTYPES = ("I32", "I64", "U8", "U32", "I8", "BF16", "BOOL")
 CASE_ELEMENTS_MAX = 4096
 CASE_KEYS = {"name", "fixture", "estimator", "construct", "column", "files", "refusal", "calls", "note"}
 FILE_KEYS = {"source", "note", "cases"}
-CALL_FORMS = ("method", "attribute", "save", "load", "make", "clone", "set_params", "digest")
-CALL_KEYS = set(CALL_FORMS) | {"on", "as", "values", "arrays", "expect", "refusal", "classes", "estimator", "note"}
+CALL_FORMS = ("method", "attribute", "save", "load", "make", "clone", "set_params", "digest",
+              # version 2 (lane cases2)
+              "function", "result", "training_digest", "get_param")
+CALL_KEYS = set(CALL_FORMS) | {"on", "as", "values", "arrays", "expect", "refusal", "classes", "estimator", "note",
+                               "states"}
 EXPECT_KEYS = {"of", "column", "values", "tolerance", "rtol", "abs", "text", "contains", "not_contains", "dtype",
-               "shape", "same_as", "differs_from", "finite", "range", "rows_sum", "monotone", "in_set", "note"}
+               "shape", "same_as", "differs_from", "finite", "range", "rows_sum", "monotone", "in_set", "note",
+               # version 2
+               "at", "row", "col", "apply", "bits", "nan", "absent", "count", "partition", "distinct", "not_in",
+               "less_than", "at_most", "ratio_to", "ratio"} | set(REF_KEYS)
 EXPECT_CHECKS = ("values", "text", "contains", "not_contains", "dtype", "shape", "same_as", "differs_from", "finite",
-                 "range", "rows_sum", "monotone", "in_set")
+                 "range", "rows_sum", "monotone", "in_set",
+                 "bits", "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most",
+                 "ratio_to")
 #: a refusal's match: the exact text, its prefix, a substring, any refusal at all, or a refusal whose text LACKS a
 #: substring (csmoke-b M2's five)
-REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column"}
+REFUSAL_KEYS = {"text", "prefix", "contains", "not_contains", "any", "column", "or_served"}
 REFUSAL_MATCHES = ("text", "prefix", "contains", "not_contains", "any")
-VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref"}
-ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref"}
-CONSTRUCT_KEYS = {"param", "kind", "value", "cols"}
-FILE_ENTRY_KEYS = {"name", "text"}
+VALUE_KEYS = {"key", "kind", "number", "integer", "text", "tuple", "texts", "integers", "ref",
+              "refs", "names", "dict", "numeric_keys", "cols", "from"}
+ARRAY_KEYS = {"key", "dtype", "rows", "cols", "shape", "data", "ref", "bits", "fill"}
+CONSTRUCT_KEYS = {"param", "kind", "value", "cols", "ref", "refs", "names", "numeric_keys"}
+FILE_ENTRY_KEYS = {"name", "text", "hex"}
 NAME_RE = re.compile(r"^[a-z0-9_]+$")
 STATE_RE = re.compile(r"^\$[A-Za-z0-9_]+$")
 OUT_REF_RE = re.compile(r"^(\$[A-Za-z0-9_]+)(?:\.([A-Za-z0-9_.@:]+))?$")
@@ -223,9 +265,23 @@ class _Manifest:
         self.estimators = {}
         for e in manifest.get("estimators") or []:
             self.estimators.setdefault(e.get("name"), e)
+        # version 2 (lane cases2): the public functions by path ("fft.fft"; a top-level function its name)
+        self.functions = {}
+        for f in manifest.get("functions") or []:
+            if isinstance(f, dict):
+                self.functions.setdefault(f.get("path") or f.get("name"), f)
 
     def estimator(self, name):
         return self.estimators.get(name)
+
+    def function(self, path):
+        return self.functions.get(path)
+
+    def made_class(self, name):
+        """The class a make of `name` answers: the manifest's "constructs" of a named constructor ("SCVI.load" ->
+        "SCVI"), else the name itself."""
+        e = self.estimators.get(name)
+        return (e or {}).get("constructs") or name
 
     @staticmethod
     def method(e, name):
@@ -245,6 +301,9 @@ class _Case:
         self.blobs = {}    # "$k" -> the class name of the saved state
         self.outputs = {}  # "$k" -> the output names it holds (None: any name)
         self.elements = 0
+        self.generated = 0  # elements made by fill rules (version 2)
+        self.words = set()  # the version-2 words the case uses (the record's "words")
+        self.member_names = set()  # the names of the case's estimator lists' members (keys of set_params / get_param)
 
     def fail(self, words, call=None):
         raise MemberCaseError("%s%s: %s" % (self.where, "" if call is None else " call %d" % call, words))
@@ -259,26 +318,112 @@ def _check_keys(case, given, allowed, what, call=None):
                   call)
 
 
+def _refs(case, refs, names, what, call):
+    """An estimator list's refs (states made earlier, or "drop" / "passthrough") and its names ([]: a plain list)."""
+    if not isinstance(refs, list) or not refs or not all(
+            isinstance(r, str) and (r in case.states or r in HANDLE_WORDS) for r in refs):
+        case.fail("%s's refs name states made earlier (or drop / passthrough)" % what, call)
+    names = [] if names is None else names
+    if not isinstance(names, list) or (names and len(names) != len(refs)) or not all(isinstance(n, str) for n in names):
+        case.fail("%s's names are one text per ref (or absent: a plain list)" % what, call)
+    case.words.add("refs")
+    case.member_names.update(names)  # a named member is a set_params / get_param key (scikit-learn's get_params)
+    return list(refs), list(names)
+
+
+def _dict(case, given, numeric, what, call):
+    """A dict value, normalized: dict_keys (texts), dict_numbers ("nan" for a text item), dict_texts ("" for a number),
+    numeric_keys (the keys are numbers: MOJOLEARN_VALUE_DICT with texts NULL)."""
+    if not isinstance(given, dict) or not given:
+        case.fail("%s's dict is a non-empty object" % what, call)
+    if not isinstance(numeric, bool):
+        case.fail("%s's numeric_keys is true or false" % what, call)
+    keys, numbers, texts = [], [], []
+    for k, v in given.items():
+        if numeric:
+            try:
+                float(k)
+            except ValueError:
+                case.fail("%s: numeric_keys, but the key %r is no number" % (what, k), call)
+        if isinstance(v, bool):
+            numbers.append(1.0 if v else 0.0)
+            texts.append("")
+        elif _is_number_word(v):
+            numbers.append(_number(v))
+            texts.append("")
+        elif isinstance(v, str) and not numeric:
+            numbers.append("nan")
+            texts.append(v)
+        else:
+            case.fail("%s: a dict value is a number, true / false or a text (text keys only)" % what, call)
+        keys.append(k)
+    case.words.add("dict")
+    case.elements += 2 * len(keys)
+    return {"dict_keys": keys, "dict_numbers": numbers, "dict_texts": texts, "numeric_keys": numeric}
+
+
 def _construct(case, items, params, lenient, call=None):
     """The construct values ({param, kind, value, cols}), each param one of the estimator's (unless the case expects
-    the construction refused: `lenient`), normalized with cols always given."""
+    the construction refused: `lenient`), normalized with cols always given. Version 2 (lane cases2): `{param, ref}`
+    (kind "estimator"), `{param, refs, names}` (kind "estimators"), kinds integers / texts / dict, and a 1-D array
+    (cols 0 or absent: `value` a flat list)."""
     if not isinstance(items, list):
         case.fail("construct is a list", call)
     out = []
     for c in items:
         _check_keys(case, c, CONSTRUCT_KEYS, "a construct value", call)
-        kind, value = c.get("kind"), c.get("value")
-        if not isinstance(c.get("param"), str) or kind not in CONSTRUCT_KINDS:
-            case.fail("a construct value is {param, kind (%s), value, cols}" % " / ".join(CONSTRUCT_KINDS), call)
+        if not isinstance(c.get("param"), str):
+            case.fail("a construct value names its param", call)
         if params is not None and c["param"] not in params and not lenient:
             case.fail("%s is no parameter of the estimator (a case of an unknown parameter expects its refusal)"
                       % c["param"], call)
+        if "ref" in c or "refs" in c:
+            if set(c) - {"param", "ref", "refs", "names"} or ("ref" in c) == ("refs" in c):
+                case.fail("construct %s is {param, ref} or {param, refs, names}" % c["param"], call)
+            n = {"param": c["param"], "kind": "estimator", "value": None, "cols": 0, "ref": "", "refs": [], "names": []}
+            if "ref" in c:
+                if not isinstance(c["ref"], str) or c["ref"] not in case.states:
+                    case.fail("construct %s's ref names a state made earlier ($self, a make / load / clone's as)"
+                              % c["param"], call)
+                n["ref"] = c["ref"]
+                case.words.add("ref")
+            else:
+                n["kind"] = "estimators"
+                n["refs"], n["names"] = _refs(case, c["refs"], c.get("names"), "construct " + c["param"], call)
+            out.append(n)
+            continue
+        kind, value = c.get("kind"), c.get("value")
+        if kind not in CONSTRUCT_KINDS:
+            case.fail("a construct value is {param, kind (%s), value, cols}" % " / ".join(CONSTRUCT_KINDS), call)
+        if kind == "dict":
+            n = {"param": c["param"], "kind": "dict", "value": None, "cols": 0}
+            n.update(_dict(case, value, c.get("numeric_keys", False), "construct " + c["param"], call))
+            out.append(n)
+            continue
+        if ("names" in c or "numeric_keys" in c) and kind != "dict":
+            case.fail("construct %s: names / numeric_keys belong to refs / a dict" % c["param"], call)
         cols = c.get("cols", 0)
-        if kind == "array":
+        if kind == "array" and (cols == 0 or "cols" not in c):
+            # version 2: a 1-D construct array (cols 0): `value` the flat list (cr_construct_values' vector form)
+            if not isinstance(value, list) or not all(_is_number_word(x) for x in value):
+                case.fail("vector value %s is a flat list of numbers (cols 0)" % c["param"], call)
+            case.elements += len(value)
+            case.words.add("vector")
+            cols = 0
+        elif kind == "array":
             if not _is_int(cols) or cols < 1 or not isinstance(value, list) or not all(
                     isinstance(row, list) and len(row) == cols and all(_is_number_word(x) for x in row) for row in value):
                 case.fail("array value %s is a list of rows of `cols` numbers each" % c["param"], call)
             case.elements += cols * len(value)
+        elif kind == "integers":
+            if not isinstance(value, list) or not all(_is_int(x) for x in value):
+                case.fail("integers value %s is a list of integers" % c["param"], call)
+            case.elements += len(value)
+            case.words.add("construct_lists")
+        elif kind == "texts":
+            if not isinstance(value, list) or not all(isinstance(x, str) for x in value):
+                case.fail("texts value %s is a list of texts" % c["param"], call)
+            case.words.add("construct_lists")
         elif kind == "numbers":
             if not isinstance(value, list) or not all(_is_number_word(x) for x in value):
                 case.fail("numbers value %s is a list of numbers" % c["param"], call)
@@ -313,6 +458,45 @@ def _values(case, items, allowed, lenient, call=None):
                       % (key, ", ".join(sorted(allowed)) or "none"), call)
         n = {"key": key, "kind": v.get("kind"), "number": 0.0, "integer": 0, "text": None, "tuple": [], "texts": [],
              "integers": [], "ref": ""}
+        if "refs" in v:
+            # version 2: an ESTIMATOR_LIST value
+            if set(v) - {"key", "refs", "names"}:
+                case.fail("value %s is {key, refs, names}" % key, call)
+            n["kind"] = "estimators"
+            n["refs"], n["names"] = _refs(case, v["refs"], v.get("names"), "value " + key, call)
+            n["integer"] = len(n["refs"])
+            out.append(n)
+            continue
+        if "from" in v:
+            # version 2: a value read from an earlier output (a session's tensor id, a count)
+            if set(v) - {"key", "from", "kind"} or v.get("kind") not in FROM_KINDS:
+                case.fail("value %s is {key, from: \"$k.field\", kind (%s)}" % (key, " / ".join(FROM_KINDS)), call)
+            _out_ref(case, v["from"], "value %s's from" % key, call)
+            n["from"] = v["from"]
+            case.words.add("from")
+            out.append(n)
+            continue
+        if v.get("kind") == "dict":
+            if set(v) - {"key", "kind", "dict", "numeric_keys"}:
+                case.fail("value %s is {key, kind: dict, dict, numeric_keys}" % key, call)
+            n.update(_dict(case, v.get("dict"), v.get("numeric_keys", False), "value " + key, call))
+            n["integer"] = len(n["dict_keys"])
+            out.append(n)
+            continue
+        if v.get("kind") == "array":
+            # version 2: MOJOLEARN_VALUE_ARRAY (integer: the count, number: cols, tuple: the elements row-major)
+            cols = v.get("cols", 0)
+            if set(v) - {"key", "kind", "tuple", "cols"} or not isinstance(v.get("tuple"), list) or not all(
+                    _is_number_word(x) for x in v["tuple"]) or not _is_int(cols) or cols < 0 or (
+                    cols and len(v["tuple"]) % cols):
+                case.fail("array value %s is {key, kind: array, tuple (its elements), cols (0: a vector)}" % key, call)
+            n["tuple"], n["integer"], n["number"], n["cols"] = v["tuple"], len(v["tuple"]), float(cols), cols
+            case.elements += len(v["tuple"])
+            case.words.add("array_value")
+            out.append(n)
+            continue
+        if set(v) & {"names", "dict", "numeric_keys", "cols"}:
+            case.fail("value %s: names / dict / numeric_keys / cols belong to refs / a dict / an array" % key, call)
         if "ref" in v:
             if set(v) - {"key", "ref"} or not isinstance(v["ref"], str) or v["ref"] not in case.states:
                 case.fail("value %s's ref names a state made earlier in the case ($self, a make / load / clone's as)"
@@ -357,11 +541,63 @@ def _values(case, items, allowed, lenient, call=None):
     return out
 
 
-def _arrays(case, items, method, call):
+def _fill(case, rule, dtype, count, key, call):
+    """A fill rule (section 8.2), normalized with every FILL_KEYS key present."""
+    if not isinstance(rule, dict) or rule.get("rule") not in FILL_RULES or set(rule) - {"rule"} != set(
+            FILL_RULES[rule["rule"]]):
+        case.fail("array %s's fill is {rule (%s) and exactly its keys}" % (key, " / ".join(FILL_RULES)), call)
+    n = {"rule": rule["rule"], "start": 0.0, "step": 0.0, "stop": 0.0, "seed": 0, "lo": 0.0, "hi": 0.0, "values": [],
+         "times": 0}
+    for k in ("start", "step", "stop", "lo", "hi"):
+        if k in rule:
+            if not _is_num(rule[k]):
+                case.fail("array %s's fill %s is a number" % (key, k), call)
+            n[k] = rule[k]
+    if "seed" in rule:
+        if not _is_int(rule["seed"]) or not 1 <= rule["seed"] < LCG_M:
+            case.fail("array %s's lcg seed is an integer in 1 .. %d" % (key, LCG_M - 1), call)
+        n["seed"] = rule["seed"]
+        if dtype not in ("F32", "F64") and not (_is_int(rule["lo"]) and _is_int(rule["hi"]) and rule["lo"] <= rule["hi"]):
+            case.fail("array %s's lcg of an integer dtype has integer lo <= hi" % key, call)
+    if "values" in rule:
+        if not isinstance(rule["values"], list) or not rule["values"] or not all(
+                _is_number_word(x) for x in rule["values"]):
+            case.fail("array %s's fill values are a non-empty list of numbers" % key, call)
+        n["values"] = rule["values"]
+        case.elements += len(rule["values"])
+    if "times" in rule:
+        if not _is_int(rule["times"]) or rule["times"] < 1:
+            case.fail("array %s's repeat times is a positive integer" % key, call)
+        n["times"] = rule["times"]
+    if dtype in ("TEXT", "C64", "C128"):
+        case.fail("array %s: a fill makes real or integer elements (not %s)" % (key, dtype), call)
+    case.generated += count
+    case.words.add("fill")
+    return n
+
+
+def _bits_words(case, words, size, what, call):
+    """Hex words, each 2 x `size` digits (section 8.2)."""
+    if not isinstance(words, list) or not all(
+            isinstance(w, str) and len(w) == 2 * size and HEX_RE.match(w) for w in words):
+        case.fail("%s's bits are hex words of %d digits each" % (what, 2 * size), call)
+    case.words.add("bits")
+    case.elements += len(words)
+    return [w.lower() for w in words]
+
+
+#: the bytes of one stored element of a case dtype (a complex element's PART: its words are its parts)
+DTYPE_BYTES = {"F32": 4, "F64": 8, "I32": 4, "I64": 8, "U8": 1, "BF16": 2, "U32": 4, "I8": 1, "C64": 4, "C128": 8,
+               "BOOL": 1}
+
+
+def _arrays(case, items, method, call, lenient=False, function=None):
     """A call's arrays: literal ({key, dtype, rows, cols | shape, data}) or {key, ref: "$k.field"} (an earlier
     output, passed in its own dtype and shape). Normalized: key, to ("x" / "y" / "weights" / "block"), dtype, shape,
     data, ref, each present. `to`: an array the method declares in its manifest "arrays" goes to the array block; X,
-    y and sample_weight of its "inputs" to the descriptors (a method the manifest does not list: the names alone)."""
+    y and sample_weight of its "inputs" to the descriptors (a method the manifest does not list: the names alone).
+    Version 2: `bits` or `fill` for data, a ref's `shape` (reshape); a function call's arrays all go to the block; an
+    undeclared array is admitted (to the block) in a call that expects a refusal (`lenient`)."""
     if not isinstance(items, list):
         case.fail("arrays is a list", call)
     declared = _names((method or {}).get("arrays"))
@@ -372,23 +608,59 @@ def _arrays(case, items, method, call):
         key = a.get("key")
         if not isinstance(key, str):
             case.fail("an array has a key", call)
-        if key in declared:
+        if function is not None:
+            to = "block"
+            if function and key not in _names(function.get("arrays")) and not lenient:
+                case.fail("array %s is no array of the function (%s)" % (
+                    key, ", ".join(sorted(_names(function.get("arrays")))) or "none"), call)
+        elif key in declared:
             to = "block"
         elif key in DIRECT and (method is None or key in inputs):
             to = DIRECT[key]
+        elif lenient:
+            to = "block"
         else:
             case.fail("array %s is neither an array the method declares (%s) nor one of its inputs X / y / "
                       "sample_weight (%s)" % (key, ", ".join(sorted(declared)) or "none",
                                               ", ".join(sorted(inputs & set(DIRECT))) or "none"), call)
         if "ref" in a:
             match = OUT_REF_RE.match(a["ref"]) if isinstance(a["ref"], str) else None
-            if set(a) - {"key", "ref"} or match is None or match.group(1) not in case.outputs:
+            if set(a) - {"key", "ref", "shape"} or match is None or match.group(1) not in case.outputs:
                 case.fail("array %s's ref is \"$k.field\", $k an earlier call's as" % key, call)
-            out.append({"key": key, "to": to, "dtype": "", "shape": [], "data": [], "ref": a["ref"]})
+            shape = []
+            if "shape" in a:
+                shape = a["shape"]
+                if not isinstance(shape, list) or not shape or len(shape) > 8 or not all(
+                        _is_int(e) and e >= 0 for e in shape):
+                    case.fail("array %s's reshape is a list of 1 .. 8 extents" % key, call)
+                case.words.add("reshape")
+            out.append({"key": key, "to": to, "dtype": "", "shape": shape, "data": [], "ref": a["ref"]})
             continue
         dtype = a.get("dtype")
-        if dtype not in DTYPES or not isinstance(a.get("data"), list):
-            case.fail("array %s is {key, dtype (%s), rows, cols | shape, data}" % (key, " / ".join(DTYPES)), call)
+        if dtype not in DTYPES or sum(1 for k in ("data", "bits", "fill") if k in a) != 1 or (
+                "data" in a and not isinstance(a["data"], list)):
+            case.fail("array %s is {key, dtype (%s), rows, cols | shape, and one of data / bits / fill}"
+                      % (key, " / ".join(DTYPES)), call)
+        if "bits" in a or "fill" in a:
+            if "shape" not in a or not isinstance(a["shape"], list) or len(a["shape"]) > 8 or not all(
+                    _is_int(e) and e >= 0 for e in a["shape"]):
+                case.fail("array %s given by bits / fill states its shape (at most 8 extents)" % key, call)
+            if dtype == "TEXT":
+                case.fail("a TEXT array %s gives its texts as data" % key, call)
+            shape = a["shape"]
+            count = DTYPE_PARTS.get(dtype, 1)
+            for e in shape:
+                count *= e
+            n = {"key": key, "to": to, "dtype": dtype, "shape": shape, "data": [], "ref": ""}
+            if "bits" in a:
+                n["bits"] = _bits_words(case, a["bits"], DTYPE_BYTES[dtype], "array " + key, call)
+                if len(n["bits"]) != count:
+                    case.fail("array %s holds %d words, its shape %s needs %d" % (key, len(n["bits"]), shape, count),
+                              call)
+            else:
+                n["fill"] = _fill(case, a["fill"], dtype, count, key, call)
+            out.append(n)
+            continue
         if "shape" in a:
             shape = a["shape"]
             if not isinstance(shape, list) or len(shape) > 8 or not all(_is_int(e) and e >= 0 for e in shape):
@@ -422,9 +694,43 @@ def _out_ref(case, ref, what, call):
     if match is None or match.group(1) not in case.outputs:
         case.fail("%s is \"$k\" or \"$k.field\", $k an earlier call's as" % what, call)
     names = case.outputs[match.group(1)]
-    if match.group(2) is not None and names is not None and match.group(2) not in names:
+    if match.group(2) is not None and not _has_output(names, match.group(2)):
         case.fail("%s: %s holds no output %s (it holds %s)" % (what, match.group(1), match.group(2),
-                                                               ", ".join(sorted(names))), call)
+                                                               ", ".join(sorted(n for n in names if n != PAIRS))), call)
+
+
+#: an outputs set holding this marks a split method: its pairs fields "<j>.0" / "<j>.1" are outputs too
+PAIRS = "<pairs>"
+
+
+def _has_output(names, name):
+    return names is None or name in names or (PAIRS in names and PAIRS_RE.match(name) is not None)
+
+
+def _selection(case, x, prefix, call):
+    """at / row / col (and apply) of one side of an expectation (prefix "" its own output, "ref_" the other side),
+    checked; the normalized keys present only when given."""
+    out = {}
+    if prefix + "at" in x:
+        at = x[prefix + "at"]
+        if not isinstance(at, list) or not at or not all(_is_int(i) for i in at):
+            case.fail("an expectation's %sat is a non-empty list of flat element indices" % prefix, call)
+        if prefix + "row" in x or prefix + "col" in x:
+            case.fail("an expectation's %sat is not given with %srow / %scol" % (prefix, prefix, prefix), call)
+        out[prefix + "at"] = at
+        case.elements += len(at)
+    for k in ("row", "col"):
+        if prefix + k in x:
+            if not _is_int(x[prefix + k]):
+                case.fail("an expectation's %s%s is an integer" % (prefix, k), call)
+            out[prefix + k] = x[prefix + k]
+    if prefix + "apply" in x:
+        if x[prefix + "apply"] not in APPLY_WORDS:
+            case.fail("an expectation's %sapply is one of %s" % (prefix, " / ".join(APPLY_WORDS)), call)
+        out[prefix + "apply"] = x[prefix + "apply"]
+    for k in out:
+        case.words.add(k)
+    return out
 
 
 def _positions_of(items):
@@ -448,9 +754,18 @@ def _expect(case, items, outputs, call, positions=frozenset()):
             case.fail("an expectation states at least one of %s" % ", ".join(EXPECT_CHECKS), call)
         n = {"of": x.get("of", ""), "column": x.get("column", "any"), "tolerance": 0.0, "rtol": 0.0,
              "abs": bool(x.get("abs", False))}
-        if not isinstance(n["of"], str) or (n["of"] and outputs is not None and n["of"] not in outputs):
-            case.fail("expectation of %r: the call answers %s" % (n["of"], ", ".join(sorted(outputs or ())) or "one output"),
-                      call)
+        if "absent" in x:
+            # version 2: the call answers no such output (alone: nothing else to check)
+            if x["absent"] is not True or set(x) - {"of", "column", "absent", "note"} or not isinstance(n["of"], str) \
+                    or not n["of"]:
+                case.fail("an expectation's absent is true, alone, with the output's name (of)", call)
+            n["absent"] = True
+            case.words.add("absent")
+            out.append(n)
+            continue
+        if not isinstance(n["of"], str) or (n["of"] and outputs is not None and not _has_output(outputs, n["of"])):
+            case.fail("expectation of %r: the call answers %s" % (
+                n["of"], ", ".join(sorted(o for o in outputs or () if o != PAIRS)) or "one output"), call)
         if n["column"] not in COLUMNS:
             case.fail("an expectation's column is %s" % " / ".join(COLUMNS), call)
         for k in ("tolerance", "rtol"):
@@ -469,25 +784,82 @@ def _expect(case, items, outputs, call, positions=frozenset()):
             if not isinstance(x["text"], str):
                 case.fail("an expectation's text is the output's exact text", call)
             n["text"] = x["text"]
+            if "{case_dir}" in x["text"]:
+                case.words.add("case_dir_expect")
         for k in ("contains", "not_contains"):
             if k in x:
                 words = [x[k]] if isinstance(x[k], str) else x[k]
                 if not isinstance(words, list) or not words or not all(isinstance(w, str) and w for w in words):
                     case.fail("an expectation's %s is a text or a list of texts" % k, call)
                 n[k] = words
+                if any("{case_dir}" in w for w in words):
+                    case.words.add("case_dir_expect")
         if "dtype" in x:
             if x["dtype"] not in DTYPES:
                 case.fail("an expectation's dtype is one of %s" % " / ".join(DTYPES), call)
             n["dtype"] = x["dtype"]
         if "shape" in x:
             if not isinstance(x["shape"], list) or len(x["shape"]) > 8 or not all(
-                    _is_int(e) and e >= 0 for e in x["shape"]):
-                case.fail("an expectation's shape is a list of at most 8 extents", call)
+                    _is_int(e) and e >= -1 for e in x["shape"]):
+                case.fail("an expectation's shape is a list of at most 8 extents (-1: any extent)", call)
             n["shape"] = x["shape"]
-        for k in ("same_as", "differs_from"):
+            if -1 in x["shape"]:
+                case.words.add("shape_any")
+        # version 2 (lane cases2): the own side's selection, the relations and the other side's selection
+        n.update(_selection(case, x, "", call))
+        relations = [k for k in RELATIONS if k in x]
+        for k in relations:
+            _out_ref(case, x[k], "an expectation's " + k, call)
+            n[k] = x[k]
+            if k in ("less_than", "at_most", "ratio_to"):
+                case.words.add(k)
+        if ("ratio" in x) != ("ratio_to" in x) or ("ratio" in x and not _is_number_word(x["ratio"])):
+            case.fail("an expectation's ratio_to names the other side and ratio the number", call)
+        if "ratio" in x:
+            n["ratio"] = x["ratio"]
+        if any(k in x for k in REF_KEYS):
+            if len(relations) != 1:
+                case.fail("ref_* keys select the other side of ONE relation (%s)" % " / ".join(RELATIONS), call)
+            n.update(_selection(case, x, "ref_", call))
+            for k in ("ref_scale", "ref_shift"):
+                if k in x:
+                    if not _is_number_word(x[k]):
+                        case.fail("an expectation's %s is a number" % k, call)
+                    n[k] = x[k]
+                    case.words.add(k)
+            for k in ("ref_plus", "ref_minus"):
+                if k in x:
+                    _out_ref(case, x[k], "an expectation's " + k, call)
+                    n[k] = x[k]
+                    case.words.add(k)
+        if "bits" in x:
+            if "apply" in x:
+                case.fail("an expectation's bits compare stored words: no apply beside them", call)
+            if not isinstance(x["bits"], list) or not x["bits"] or len({len(w) for w in x["bits"]
+                                                                       if isinstance(w, str)}) != 1:
+                case.fail("an expectation's bits are hex words of one length", call)
+            size = len(x["bits"][0]) // 2
+            if size not in (1, 2, 4, 8):
+                case.fail("an expectation's bits words are 2, 4, 8 or 16 digits", call)
+            n["bits"] = _bits_words(case, x["bits"], size, "an expectation", call)
+        for k in ("nan", "distinct"):
             if k in x:
-                _out_ref(case, x[k], "an expectation's " + k, call)
+                if x[k] is not True:
+                    case.fail("an expectation's %s is true" % k, call)
+                n[k] = True
+                case.words.add(k)
+        if "count" in x:
+            if not _is_int(x["count"]) or x["count"] < 0:
+                case.fail("an expectation's count is an integer >= 0", call)
+            n["count"] = x["count"]
+            case.words.add("count")
+        for k in ("partition", "not_in"):
+            if k in x:
+                if not isinstance(x[k], list) or not x[k] or not all(_is_number_word(v) for v in x[k]):
+                    case.fail("an expectation's %s is a list of numbers" % k, call)
                 n[k] = x[k]
+                case.elements += len(x[k])
+                case.words.add(k)
         if "finite" in x:
             if x["finite"] is not True:
                 case.fail("an expectation's finite is true", call)
@@ -528,10 +900,17 @@ def _refusal(case, given, call=None):
         if len(matches) != 1:
             case.fail("a refusal states one of text (exact) / prefix / contains / not_contains / any", call)
         match = matches[0]
+        also = []
         if match == "any":
             if r["any"] is not True:
                 case.fail("a refusal's any is true", call)
             text = ""
+        elif match == "contains" and isinstance(r[match], list):
+            # version 2: every phrase of the list is in the words
+            if len(r[match]) < 2 or not all(isinstance(w, str) and w for w in r[match]):
+                case.fail("a refusal's contains list holds two or more texts", call)
+            text, also = r[match][0], list(r[match][1:])
+            case.words.add("contains_all")
         else:
             text = r[match]
             if not isinstance(text, str) or not text:
@@ -539,8 +918,21 @@ def _refusal(case, given, call=None):
         column = r.get("column", "any")
         if column not in COLUMNS:
             case.fail("a refusal's column is %s" % " / ".join(COLUMNS), call)
-        out.append({"match": match, "text": text, "column": column})
+        n = {"match": match, "text": text, "column": column}
+        if also:
+            n["also"] = also
+        if "or_served" in r:
+            if r["or_served"] is not True:
+                case.fail("a refusal's or_served is true", call)
+            n["or_served"] = True
+            case.words.add("or_served")
+        out.append(n)
     return out
+
+
+def _refused_everywhere(refusal):
+    """A refusal that applies on every column and never lets the call be served."""
+    return any(r["column"] == "any" and not r.get("or_served") for r in refusal)
 
 
 def _state(case, ref, call):
@@ -572,10 +964,47 @@ def _call(case, c, index, man):
          "expect": [], "refusal": refusal}
     outputs = None
     positions = frozenset()  # lane core8 (mrun-g2): the outputs the manifest marks as positions
-    if op in ("method", "attribute", "save", "clone", "set_params", "digest"):
+    cls = None
+    if op in ("method", "attribute", "save", "clone", "set_params", "digest", "result", "training_digest",
+              "get_param"):
         n["on"] = c.get("on", "$self")
         cls = _state(case, n["on"], index)
         e = man.estimator(cls) if cls else None
+    if op in ("function", "result", "training_digest", "get_param"):
+        case.words.add(op)
+    if op == "function":
+        # version 2 (lane cases2): a public function by path (mojolearn_function_find / _call; no dst, a RESULT)
+        path = c["function"]
+        if not isinstance(path, str) or not path:
+            case.fail("function names the function's public path", index)
+        f = man.function(path)
+        if f is None and man.functions and not lenient:
+            case.fail("function %s is not in the manifest's functions" % path, index)
+        n["name"] = path
+        allowed = (_names(f.get("params")) | _names(f.get("signature"))) - _names(f.get("arrays")) if f else None
+        n["values"] = _values(case, c.get("values", []), allowed, lenient, index)
+        n["arrays"] = _arrays(case, c.get("arrays", []), None, index, lenient, function=f or {})
+        outputs = None  # entry-made RESULT fields carry names the manifest does not list
+    elif op == "result":
+        name = c["result"]
+        if not isinstance(name, str) or not name:
+            case.fail("result names the attribute whose RESULT is read", index)
+        if e is not None and name not in _names(e.get("attributes")) and not lenient:
+            case.fail("%s has no attribute %s" % (cls, name), index)
+        n["name"] = name
+    elif op == "training_digest":
+        if c["training_digest"] is not True:
+            case.fail("training_digest is true", index)
+        outputs = {"digest"}
+    elif op == "get_param":
+        name = c["get_param"]
+        if not isinstance(name, str) or not name:
+            case.fail("get_param names the parameter", index)
+        if e is not None and "__" not in name and name not in _names(e.get("params")) | case.member_names \
+                and not lenient:
+            case.fail("%s has no parameter %s" % (cls, name), index)
+        n["name"] = name
+        outputs = {"kind", "number", "integer", "handle", "text"}
     if op == "method":
         name = c["method"]
         if not isinstance(name, str) or not name:
@@ -584,9 +1013,11 @@ def _call(case, c, index, man):
         if e is not None and m is None and not lenient:
             case.fail("%s has no method %s" % (cls, name), index)
         n["name"] = name
-        allowed = _names(m.get("params")) if m is not None else None
+        # a call value's key is a method param or (version 2) one of its inputs given as a method keyword (classes=,
+        # exog=, lengths=: ABI 11's keywords)
+        allowed = (_names(m.get("params")) | (_names(m.get("inputs")) - set(DIRECT))) if m is not None else None
         n["values"] = _values(case, c.get("values", []), allowed, lenient, index)
-        n["arrays"] = _arrays(case, c.get("arrays", []), m, index)
+        n["arrays"] = _arrays(case, c.get("arrays", []), m, index, lenient)
         if "classes" in c:
             if not _is_int(c["classes"]):
                 case.fail("classes is the fit's classes word (an integer)", index)
@@ -596,6 +1027,8 @@ def _call(case, c, index, man):
         if m is not None and m.get("outputs"):
             outputs = _names(m["outputs"]) | {"value"}
             positions = _positions_of(m["outputs"])
+            if {"train", "test"} <= outputs:
+                outputs |= {PAIRS}  # a split's pairs fields "<j>.0" / "<j>.1"
     elif op == "attribute":
         name = c["attribute"]
         if not isinstance(name, str) or not name:
@@ -619,31 +1052,48 @@ def _call(case, c, index, man):
             case.fail("load's estimator %s is not in the manifest" % cls, index)
     elif op == "make":
         made = c["make"]
-        if not isinstance(made, dict) or set(made) - {"estimator", "construct"}:
-            case.fail("make is {estimator, construct}", index)
-        cls = made.get("estimator")
-        e = man.estimator(cls)
-        if e is None and man.estimators:
-            case.fail("make's estimator %r is not in the manifest" % (cls,), index)
-        n["name"] = cls
-        n["construct"] = _construct(case, made.get("construct", []), _names(e.get("params")) if e else None, lenient,
-                                    index)
+        if not isinstance(made, dict) or set(made) - {"estimator", "construct", "framework", "model", "mode"}:
+            case.fail("make is {estimator, construct} or {framework, model, mode, construct}", index)
+        if "framework" in made:
+            # version 2: mojolearn_estimator_new_framework (the class is the core's answer)
+            if "estimator" in made or not all(isinstance(made.get(k), str) for k in ("framework", "model", "mode")):
+                case.fail("a framework make is {framework, model, mode (texts), construct}", index)
+            n["framework"] = {"framework": made["framework"], "model": made["model"], "mode": made["mode"]}
+            n["construct"] = _construct(case, made.get("construct", []), None, True, index)
+            case.words.add("framework")
+        else:
+            cls = made.get("estimator")
+            e = man.estimator(cls)
+            if e is None and man.estimators:
+                case.fail("make's estimator %r is not in the manifest" % (cls,), index)
+            n["name"] = cls
+            n["construct"] = _construct(case, made.get("construct", []), _names(e.get("params")) if e else None,
+                                        lenient, index)
+            if man.made_class(cls) != cls:
+                case.words.add("ctor")  # a named constructor: the state's class is the core's answer
+            cls = man.made_class(cls)
     elif op == "clone":
         if c["clone"] is not True:
             case.fail("clone is true", index)
     elif op == "set_params":
-        n["values"] = _values(case, c["set_params"], _names(e.get("params")) if e else None, lenient, index)
+        # a nested key ("lr__C") or a named member ("nb") is scikit-learn's set_params too
+        nested = {v.get("key") for v in c["set_params"] if isinstance(v, dict) and "__" in str(v.get("key"))} \
+            if isinstance(c["set_params"], list) else set()
+        allowed = (_names(e.get("params")) | case.member_names | nested) if e else None
+        n["values"] = _values(case, c["set_params"], allowed, lenient, index)
     elif op == "digest":
         if c["digest"] is not True:
             case.fail("digest is true", index)
         outputs = {"digest"}
     if "estimator" in c and op != "load":
         case.fail("estimator is load's (the class the bytes are expected to hold)", index)
-    if op != "method" and ("arrays" in c or "classes" in c or ("values" in c and op != "set_params")):
-        case.fail("values / arrays / classes are a method call's", index)
+    if op not in ("method", "function") and ("arrays" in c or "classes" in c or ("values" in c and op != "set_params")):
+        case.fail("values / arrays / classes are a method call's (values / arrays also a function call's)", index)
+    if op == "function" and "classes" in c:
+        case.fail("classes is a method call's", index)
     n["as"] = _as(case, c, index, required=op in ("load", "make", "clone"))
     n["expect"] = _expect(case, c.get("expect", []), outputs, index, positions)
-    if n["expect"] and any(r["column"] == "any" for r in refusal):
+    if n["expect"] and _refused_everywhere(refusal):
         case.fail("a call refused on every column expects no outputs", index)
     if n["expect"] and op in ("load", "make", "clone", "set_params"):
         case.fail("%s answers a state, no outputs: read it with a later call" % op, index)
@@ -655,6 +1105,25 @@ def _call(case, c, index, man):
             case.outputs[n["as"]] = outputs
         else:
             case.outputs[n["as"]] = outputs
+    if "states" in c:
+        # version 2: state outputs taken as states of the case (section 8.3)
+        if op not in ("method", "function", "result") or not isinstance(c["states"], list) or not c["states"]:
+            case.fail("states is a non-empty list on a method / function / result call", index)
+        if _refused_everywhere(refusal):
+            case.fail("a call refused on every column answers no states", index)
+        taken = []
+        for s in c["states"]:
+            _check_keys(case, s, {"of", "at", "as"}, "a state taken", index)
+            at = s.get("at", 0)
+            if not isinstance(s.get("of"), str) or not s["of"] or not _is_int(at) or at < 0:
+                case.fail("a state taken is {of (the output), at (its index, default 0), as}", index)
+            if outputs is not None and not _has_output(outputs, s["of"]):
+                case.fail("states: the call answers no output %s" % s["of"], index)
+            name = _as(case, s, index, required=True)
+            case.states[name] = None  # its class is the core's answer: later calls are not checked by name
+            taken.append({"of": s["of"], "at": at, "as": name})
+        n["states"] = taken
+        case.words.add("states")
     return n
 
 
@@ -677,31 +1146,46 @@ def _member_case(lane, index, raw, man, files_seen):
         if e is None and man.estimators:
             case.fail("estimator %r is not in the manifest (capi/mojolearn_api.json)" % (estimator,))
         construct = _construct(case, raw.get("construct", []), _names(e.get("params")) if e else None, bool(refusal))
-        if not refusal or all(r["column"] != "any" for r in refusal):
-            case.states["$self"] = estimator
+        if not _refused_everywhere(refusal):
+            case.states["$self"] = man.made_class(estimator)
+            if man.made_class(estimator) != estimator:
+                case.words.add("ctor")
     elif "construct" in raw or refusal:
         case.fail("construct and refusal are the case estimator's: name it")
     files = []
     for f in raw.get("files", []):
         _check_keys(case, f, FILE_ENTRY_KEYS, "a file")
-        if not isinstance(f.get("name"), str) or not FILE_NAME_RE.match(f["name"]) or not isinstance(f.get("text"), str):
-            case.fail("a file is {name ([A-Za-z0-9_.-]+), text}")
+        if not isinstance(f.get("name"), str) or not FILE_NAME_RE.match(f["name"]) or ("text" in f) == ("hex" in f) \
+                or not isinstance(f.get("text", f.get("hex")), str):
+            case.fail("a file is {name ([A-Za-z0-9_.-]+), text | hex}")
         if f["name"] in files_seen:
             case.fail("file %s is also %s's: every case's files share {case_dir}, so each name is unique"
                       % (f["name"], files_seen[f["name"]]))
         files_seen[f["name"]] = "%s.%s" % (lane, name)
-        files.append({"name": f["name"], "text": f["text"]})
+        if "hex" in f:
+            # version 2: the file's bytes as hexadecimal digits (a binary file: safetensors, a model file)
+            if len(f["hex"]) % 2 or not HEX_RE.match(f["hex"]):
+                case.fail("file %s's hex is an even count of hexadecimal digits" % f["name"])
+            files.append({"name": f["name"], "text": "", "hex": f["hex"].lower()})
+            case.words.add("hex")
+        else:
+            files.append({"name": f["name"], "text": f["text"]})
     calls = raw.get("calls", [])
-    if not isinstance(calls, list) or (not calls and not refusal):
-        case.fail("calls is a list of calls (empty only for a case whose construction is refused)")
-    if calls and any(r["column"] == "any" for r in refusal):
+    if not isinstance(calls, list) or (not calls and not refusal and estimator is None):
+        case.fail("calls is a list of calls (empty only for a case that makes its estimator: the make is the check)")
+    if not calls and not refusal:
+        case.words.add("make_only")
+    if calls and _refused_everywhere(refusal):
         case.fail("a case whose construction is refused on every column makes no calls")
     normalized = [_call(case, c, k, man) for k, c in enumerate(calls)]
     if case.elements > CASE_ELEMENTS_MAX:
         case.fail("a member case carries its arrays and expectations inline: at most %d elements, this one %d"
                   % (CASE_ELEMENTS_MAX, case.elements))
+    if case.generated > FILL_ELEMENTS_MAX:
+        case.fail("a member case generates at most %d elements by its fill rules, this one %d"
+                  % (FILL_ELEMENTS_MAX, case.generated))
     return {"lane": lane, "name": name, "fixture": raw["fixture"], "estimator": estimator, "construct": construct,
-            "column": column, "files": files, "refusal": refusal, "calls": normalized}
+            "column": column, "files": files, "refusal": refusal, "calls": normalized, "words": sorted(case.words)}
 
 
 def member_records(member_case_docs, manifest):
