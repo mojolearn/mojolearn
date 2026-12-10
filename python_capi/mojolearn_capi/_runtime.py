@@ -4331,23 +4331,41 @@ class _MethodAttribute(_Attribute):
 class _PropertySetter:
     """A Python property whose assignment is a method of the C form (nn-graph W5: GCNConv's `layer.cached = v` is
     set_cached(v)); reading it reads the fitted attribute of the same name when the class has one, else the value
-    last assigned. The adapter forwards; the core checks and stores."""
+    last assigned. The adapter forwards; the core checks and stores.
 
-    def __init__(self, name, method):
+    lane api-fix (api-parity2-a row 22): `inner` is the class's attribute descriptor of the same name (the generated
+    class binds the setter after it); a read goes through it (its cached value first when it caches in the instance
+    dict), and an assignment drops that cached value so the next read is the core's."""
+
+    def __init__(self, name, method, inner=None):
         self.name = name
         self.method = method
         self.key = "_set_" + name
+        self.inner = inner
+        self.__doc__ = getattr(inner, "__doc__", None)
+        # a non-data inner descriptor (_Attribute) caches its read in the instance dict; a data one (_LiveAttribute)
+        # answers every read itself (decided once here, not per read)
+        self.cached = inner is not None and not hasattr(type(inner), "__set__")
 
     def __get__(self, obj, cls=None):
         if obj is None:
             return self
-        if self.key in obj.__dict__:
-            return obj.__dict__[self.key]
-        raise AttributeError(self.name)
+        d = obj.__dict__
+        inner = self.inner
+        if inner is None:
+            if self.key in d:
+                return d[self.key]
+            raise AttributeError(self.name)
+        if self.cached and self.name in d:
+            return d[self.name]
+        return inner.__get__(obj, cls)
 
     def __set__(self, obj, value):
         getattr(obj, self.method)(value)
-        obj.__dict__[self.key] = value
+        if self.inner is None:
+            obj.__dict__[self.key] = value
+        elif self.cached:
+            obj.__dict__.pop(self.name, None)  # the cached read is stale: the next read asks the core
 
 
 class _ParamAttribute:

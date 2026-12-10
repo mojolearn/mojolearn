@@ -2360,11 +2360,13 @@ def _class_body(e):
     for m in e["offered_methods"]:
         for name in m.get("python_attribute_setters") or ():
             setters[name] = m["name"]
+    # lane api-fix (api-parity2-a row 22): the property setters are emitted AFTER the attribute descriptors below and
+    # wrap the descriptor of the same name (its read); emitted before them, the attribute descriptor rebound the name
+    # and every such setter was dead (50 in the generated Python: the optimizers' state / exp_avg, the pools' indices_,
+    # Bagging's estimators_)
+    prop_setters = [(m["python_property_setter"], m["name"]) for m in e["offered_methods"]
+                    if m.get("python_property_setter")]
     for m in e["offered_methods"]:
-        prop = m.get("python_property_setter")
-        if prop:
-            out.append("")
-            out.append("    %s = _PropertySetter(%r, %r)" % (prop, prop, m["name"]))
         for attr in m.get("python_attributes_from") or ():
             # lane integ2 (nn2b2 W2): an attribute Python has, built from the hidden method's JSON document (an
             # ImportedProgram's inputs / outputs): read at each access, nothing kept
@@ -2460,6 +2462,17 @@ def _class_body(e):
                 # descriptor so it wins over the construction value the instance dict keeps for get_params
                 head, expr = out[-1].split(" = ", 1)
                 out[-1] = "%s = _LiveAttribute(%r, %s)" % (head, a["name"], expr)
+    if prop_setters:
+        # (lane api-fix, row 22) the class body is executed in order: `X = _PropertySetter('X', 'set_X', X)` takes the
+        # descriptor bound just above as the one it reads through; a name this class body never bound has no reader
+        bound = {line.split(" = ", 1)[0].strip() for line in out[1:]
+                 if line.startswith("    ") and not line.startswith("     ") and " = " in line
+                 and line.split(" = ", 1)[0].strip().isidentifier()
+                 and line.split(" = ", 1)[1].startswith(("_", "property("))}
+        out.append("")
+        for prop, method in prop_setters:
+            out.append("    %s = _PropertySetter(%r, %r%s)" % (prop, prop, method,
+                                                              ", %s" % prop if prop in bound else ""))
     return out
 
 
