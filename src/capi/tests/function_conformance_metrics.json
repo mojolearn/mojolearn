@@ -181,7 +181,7 @@
     {"function": "metrics.accuracy_score", "fixture": "owed-core audit: scikit-learn's type_of_target runs _assert_all_finite on a non-integral float side, so a NaN after a fraction is refused as non-finite (the encoder's words), never as a type mix; y_pred multiclass (three distinct labels) exercises the multiclass name path's neighbour",
      "arrays": [{"key": "y_true", "dtype": "F64", "rows": 3, "cols": 0, "data": [0.5, "nan", 0.0]}, {"key": "y_pred", "dtype": "I32", "rows": 3, "cols": 0, "data": [0, 1, 2]}],
      "refusal": "ValueError: Input y contains NaN or infinity (y_true)."},
-    {"function": "metrics.accuracy_score", "fixture": "owed-core audit: a binary y_true and a continuous multiclass-sized y_pred: the mix words name each side's own type, y_true first",
+    {"function": "metrics.accuracy_score", "fixture": "owed-core audit: a multiclass int64 y_true (three labels) and a continuous float32 y_pred: the mix words name each side's own type, y_true first",
      "arrays": [{"key": "y_true", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 3, "cols": 0, "data": [0.0, 1.0, 2.5]}],
      "refusal": "ValueError: Classification metrics can't handle a mix of multiclass and continuous targets"},
     {"function": "metrics.confusion_matrix", "fixture": "scikit-learn confusion_matrix docstring: [[2, 0, 0], [0, 0, 1], [1, 0, 2]] (row-major)",
