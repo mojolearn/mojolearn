@@ -2433,7 +2433,7 @@ VERIFY_FIELD_DOCS = {"lane": "The lane: the estimator's class name or the functi
                      "reference": "Whether a reference is recorded for its lane.",
                      "why": "Why it has no lane (empty when it has one).",
                      # lane verify-cover2
-                     "covered": "Whether some verify lane executes it (its own, or a lane that makes or calls it).",
+                     "covered": "How many verify lanes execute it (its own, and every lane that makes or calls it).",
                      "covered_by": "The verify lanes that execute it, joined by \", \" (empty: none)."}
 
 
