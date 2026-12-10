@@ -56,7 +56,6 @@ The fitted state is OWNED here, in a process-wide store of fixed chunks (the
 linear member's form); the lock covers only mint, free and the handle lookup.
 Serial by nature here: the store's bookkeeping.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
@@ -83,7 +82,7 @@ from core.member_class_weight import MEMBER_CW_HEAD, MEMBER_CW_NONE, member_cw_m
 from glm.linear_score_run import member_r2_score
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -99,8 +98,7 @@ comptime _I64P = MutPointer[Int64, MutUntrackedOrigin]
 
 
 struct LinearSvmMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var params: List[Float64]
     var fitted: Bool
     var features: Int
@@ -116,8 +114,6 @@ struct LinearSvmMemberSlot(Copyable, Movable, Defaultable):
     var info: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.params = List[Float64]()
         self.fitted = False
         self.features = 0
@@ -141,76 +137,20 @@ struct LinearSvmMemberSlot(Copyable, Movable, Defaultable):
         self.info = List[Float64]()
 
 
-struct LinearSvmMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[LinearSvmMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[LinearSvmMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[LinearSvmMemberStore, "MojolearnLinearSvmMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# LinearSvmMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's state is freed after the unlock). V3: the store became MemberStoreTable[LinearSvmMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together.
+comptime _STORE = MemberStore[LinearSvmMemberSlot, "MojolearnLinearSvmMemberStoreV3", 3, "linear SVM", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[LinearSvmMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[LinearSvmMemberSlot]()
-
-
 def _mint(var params: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live linear SVM member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[LinearSvmMemberSlot](length=_CHUNK, fill=LinearSvmMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].params = params^
-        slot[].forget()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a stale or foreign handle is refused."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].forget()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the parameter words (built here, outside the store's lock; a default state is forgotten)."""
+    var state = LinearSvmMemberSlot()
+    state.params = params^
+    return _STORE.mint(state^)
 
 
 def _kind(slot: _SlotP) -> Int:
@@ -604,7 +544,7 @@ def _capabilities_of(call: _CallP) raises -> Int:
         if call[].params and call[].param_count >= LINEAR_SVM_MEMBER_PARAMS:
             return _capabilities(Int(_F64P(unsafe_from_address=call[].params)[0]), call[].route.has_fifth)
         return _capabilities(-1, call[].route.has_fifth)
-    var asked = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var asked = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     return _capabilities(_kind(asked), call[].route.has_fifth)
 
 
@@ -628,7 +568,7 @@ def _new(call: _CallP) raises -> Int:
 
 def _rest(operation: Int, call: _CallP) raises -> Int:
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -637,7 +577,7 @@ def _rest(operation: Int, call: _CallP) raises -> Int:
         var asked_kind = -1
         var classes = 0
         if call[].state != 0:
-            var held = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+            var held = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
             asked_kind = _kind(held)
             classes = held[].classes
         elif call[].params and call[].param_count >= 1:
@@ -661,7 +601,7 @@ def _rest(operation: Int, call: _CallP) raises -> Int:
             if op == MEMBER_OP_DECISION:
                 call[].out_cols = max(1, 1 if classes == 2 else classes)
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if (call[].row_index.rows > 0 and call[].column_index.rows == 0 and call[].route.device == DEVICE_GPU
             and (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_DECISION
                  or operation == MEMBER_OP_SCORE)):
