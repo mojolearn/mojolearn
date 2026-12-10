@@ -496,6 +496,20 @@ def fit_case(model, X, y, **kw):
         pytest.skip("gpu_only: %s's fit is refused on a CPU library (checked)" % model._NAME)
     if case and case.get("before_fit"):
         before_fit(model, case)
+    fit_in = model._FIT.inputs if model._FIT is not None else 0
+    if (form == "xy" and fit_in & rt._IN["no_x"] and not fit_in & rt._IN["X"]
+            and fit_in & (rt._IN["y"] | rt._IN["y_codes"])):
+        # (audit fix-py-conf: capi_smoke.c `case_fit` (lanes SFIX-BIO, audit-p3-m-prep): a fit with NO X input passes no
+        # X, and a y of values as ONE series of the fixture's rows (1 x rows: the forecasters' "y:F32[s,o]"); a label
+        # transformer's codes alone. This runner passed the fixture's X into y's place (ARIMA.fit(y, exog): "Expected a
+        # 2D array for X, got a 1D array"), then X by its C name: GARCH, ARIMA, the Theta / ETS / Croston forecasters'
+        # digest cases)
+        form = "y_only"
+    if (form == "xy" and fit_in & rt._IN["X"] and fit_in & rt._IN["y"] and not fit_in & rt._IN["y_codes"]
+            and case and case.get("fixture") == "series_times" and y is not None):
+        # (capi_smoke.c: a forecaster taking its times beside the series, fixture series_times (ProphetForecaster), reads
+        # y series-major, 1 x rows, X the rows' times)
+        y = np.asarray(y).reshape(1, -1)
     if form == "none":
         return model.fit(**kw)
     if form in ("y_column", "y_pairs"):
@@ -2068,7 +2082,11 @@ class _MemberCase:
             if a.get("variadic") and a["name"] in c_args and a["name"] not in repeated:
                 c_args[a["name"]] = [c_args[a["name"]]]
         classes = call.get("classes")
-        if classes not in (0, -1, None):
+        # (audit fix-py-conf: only a COUNT of class codes, classes > 0. MOJOLEARN_CLASSES_GIVEN (-2: "y as the caller
+        # holds it", member_cases_run.h passes it to mojolearn_member_fit as is) and MOJOLEARN_CLASSES_LABELS (-1) are
+        # Python's own form, y passed as given; -2 was skipped here (range(-2) is empty), and the case's later calls
+        # then read the unfitted state: "DecisionTree member is not fitted yet", BayesianRidge, RadiusNeighbors ...)
+        if classes is not None and classes > 0:
             # the C's count of class codes (y holds codes 0 .. classes-1). Python passes y as the caller holds it and
             # the core encodes the labels (MOJOLEARN_CLASSES_GIVEN, Python's only form): the same fit exactly when y
             # holds every code 0 .. classes-1 (lane mrun2-py: was a skip of every such case); else SKIPPED
@@ -2095,6 +2113,17 @@ class _MemberCase:
         kwargs.update(absent_as_none(bound, kwargs, method_data(m)))
         star = next((a["name"] for a in m.get("arrays") or () if a.get("variadic")), None)
         return _answer_fields(obj, call["name"], call_with_star(bound, kwargs, star))
+
+    def changes_state(self, call):
+        """Whether `call` changes the state it is made on: set_params, or a method the manifest names a FIT / PARTIAL_FIT
+        (mc_method's mojolearn_member_fit and the fits through member_call_named)."""
+        if call.get("op") == "set_params":
+            return True
+        if call.get("op") != "method":
+            return False
+        obj = self.states.get(call.get("on") or "$self")
+        cls_name = getattr(obj, "_NAME", type(obj).__name__) if obj is not None else ""
+        return api_method(cls_name, call.get("name")).get("op") in ("FIT", "PARTIAL_FIT")
 
     def takes_at_construction(self, obj, call):
         """Whether this call is the C's fit of a class whose Python constructor takes the fit's data (the manifest's
@@ -2292,6 +2321,11 @@ class _MemberCase:
                 # what this call would have made: a later call using it is skipped with it, never failed
                 self.skipped_names.update(n for n in [call.get("as")] + [s.get("as") for s in call.get("states") or ()]
                                           if n)
+                if self.changes_state(call):
+                    # (audit fix-py-conf: a skipped fit / partial_fit / set_params would have changed its state, so a
+                    # later call on that state is skipped with it, never run on the state the skip left: the C ran the
+                    # fit, and a later read of an unfitted state failed here "not fitted yet")
+                    self.skipped_names.add(call.get("on") or "$self")
             except _Broken as why:
                 self.fail(str(why))
         return True
