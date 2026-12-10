@@ -338,6 +338,7 @@ from core.member_container_result import member_container_result  # lane adapter
 from core.member_present import member_present_keeps_label_dtype  # lane doors-data D1
 from core.member_present_entry import member_present_output, member_present_output_into, PRESENT_CALL_RESULT
 from core.member_present_entry import PRESENT_CALL_KEYWORDS  # audit of lane fix-round2b: a keyword-sized field form
+from core.member_present_entry import PRESENT_CALL_DST, PRESENT_CALL_NONE, PRESENT_CALL_SCALAR  # lane behind-c-a (E4)
 from core.member_present_entry import member_present_width_after_fit  # lane fix-csmoke: `_fit_output_result`
 from core.member_host_door import member_host_pending_fit_refuse  # lane fix-csmoke: `_fit_output_result`
 from core.member_abi import member_dtype_bytes  # lane fix-csmoke: `_fit_output_result`'s held dst
@@ -7308,12 +7309,12 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
         return _refused(String(error))
 
 
-#: lane behind-c-a (E4): mojolearn_function_call_form's per-output call forms (capi/mojolearn_core.h
-#: MOJOLEARN_CALL_FORM_DST 0 / _RESULT 1 beside the member's, _NONE 4, _SCALAR 5)
-comptime _FUNCTION_FORM_DST = 0
-comptime _FUNCTION_FORM_RESULT = 1
-comptime _FUNCTION_FORM_NONE = 4
-comptime _FUNCTION_FORM_SCALAR = 5
+#: lane behind-c-a (E4): mojolearn_function_call_form's per-output call forms, the member's words (capi/mojolearn_core.h
+#: MOJOLEARN_CALL_FORM_DST 0, _RESULT 1, _NONE 4, _SCALAR 5; core/member_present_entry.mojo PRESENT_CALL_*)
+comptime _FUNCTION_FORM_DST = PRESENT_CALL_DST
+comptime _FUNCTION_FORM_RESULT = PRESENT_CALL_RESULT
+comptime _FUNCTION_FORM_NONE = PRESENT_CALL_NONE
+comptime _FUNCTION_FORM_SCALAR = PRESENT_CALL_SCALAR
 
 
 def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: Int, dtype: Int,
@@ -7329,9 +7330,9 @@ def _function_output_form(plan_outputs: List[FunctionOutputSpec], k: Int, rank: 
     for j in range(len(plan_outputs)):  # small-loop(the function's outputs)
         if plan_outputs[j].split_by == k or plan_outputs[j].families_of == k:
             return _FUNCTION_FORM_NONE
-    if dtype < 0 and rank == 0:
-        return _FUNCTION_FORM_NONE
-    if (o.kind != FUNCTION_OUTPUT_ARRAY or o.by_entry or o.from_result or o.list_items or o.split_by >= 0
+    if dtype < 0 and rank >= 0:
+        return _FUNCTION_FORM_NONE  # the header's rule: rank >= 0 with dtype -1 is absent (rank -1, dtype -1 exists)
+    if (rank < 0 or o.kind != FUNCTION_OUTPUT_ARRAY or o.by_entry or o.from_result or o.list_items or o.split_by >= 0
             or o.per_item >= 0 or o.container_form != 0 or o.container_rows or o.parts_tuple
             or len(o.field_names) > 0 or o.families_of >= 0 or o.text_form != 0 or dtype < 0):
         return _FUNCTION_FORM_RESULT
