@@ -962,11 +962,10 @@ end
     # a function's text labels: one TEXT array of rank 1
     data, rank, shape, dtype = Mojolearn._function_array(["x", "y", "x"], "y_true")
     @test rank == 1 && shape == [3] && dtype == Mojolearn._DTYPE_TEXT && count(iszero, data) == 3
-    # the grid candidates: the core's positions turned back into the caller's values
-    g = Mojolearn.Estimator{:Grid}(0, 0, 0, Mojolearn._SESSION[], Pair{Symbol,Any}[], false, ReentrantLock(),
-                                   ["a" => Any[1, 2], "b" => Any["u", "v"]], Dict{String,Any}(), Any[])
-    # (ABI 14: a grid goes to the core as ONE TREE value; its entries kept in the order the value lays them out)
-    @test Mojolearn._grid_entries([Dict("a" => [1, 2])]) == ["a" => Any[1, 2]]
+    # the grid candidates: the core's positions turned back into the grid's values (lane thin8-g2: the entries are the
+    # grid the core holds, `_grid_of`; no model keeps a copy of the caller's grid)
+    g = Pair{String,Vector{Any}}["a" => Any[1, 2], "b" => Any["u", "v"]]
+    # (ABI 14: a grid goes to the core as ONE TREE value)
     t = Mojolearn._Named()
     Mojolearn._pack_tree!(t, "param_grid", Dict("a" => [1, 2]))
     @test t.kinds == [Mojolearn._VALUE_TREE] && t.integers == [5]           # dict, key, list, two ints
