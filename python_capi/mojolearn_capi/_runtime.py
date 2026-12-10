@@ -968,26 +968,14 @@ def _strided_in(obj, arg):
         order = ">" if mv.format[:1] in (">", "!") else ("<" if mv.format[:1] == "<" else _NATIVE_ORDER)
         return _describe((mv, hold), hold.address, order + key[0] + str(key[1]), tuple(mv.shape),
                          tuple(mv.strides) if mv.ndim else (), arg)
-    # (lane owed-py: a PyTorch tensor by exact type identity, `_library_of`; was the class's declared module, so a
-    # caller's class posing as "torch" had its `detach()` called)
-    if _library_of(type(obj)) == "torch" and hasattr(obj, "detach") and hasattr(obj, "device"):
-        # a Torch tensor (old package: bindings/native_torch_admission_door.mojo native_torch_numpy, moved by lane
-        # old-python-core): a host tensor is read through its detached numpy VIEW (no copy; requires_grad does not
-        # matter to a read), a device tensor is refused in words, never handed to numpy's asarray (whose error is
-        # torch's). Reached only by an object with no __array_interface__ and no buffer: a numpy array never pays it.
-        if getattr(obj.device, "type", "cpu") != "cpu":
-            raise TypeError("%s: Torch input must be a host buffer; copy device tensors to CPU explicitly" % arg)
-        view = obj.detach().numpy()
-        found = _strided_in(view, arg)
-        found.keep = (found.keep, view, obj)
-        return found
-    device = _device_of(obj)
-    if device is not None:
-        # lane fix-py (round5 test_boundary_device, 2; old test_device_array_refusal.py): an array that lives on a
-        # device and has no host buffer is refused in words naming the argument and the device; no device pointer is
-        # read and no `__dlpack__` is called. Reached only by an object with no __array_interface__ and no buffer
-        raise TypeError("%s lives on a device (%s) and has no host buffer: an estimator reads host arrays; copy it to "
-                        "the host first (cupy: obj.get(); PyTorch: obj.cpu())" % (arg, device))
+    if _device_framework(type(obj)) is not None:
+        # lane interchange: a PyTorch / CuPy / JAX / TensorFlow / registered MAX array (exact type identity) through
+        # its own DLPack export, described by the core (`_dlpack_in`): a host tensor by pointer, a device one the core's
+        # device array (refused in words by every estimator method and function, never copied to the host). Was:
+        # PyTorch's `.detach().numpy()` view, JAX / TensorFlow laid out by numpy.asarray, and a device array refused
+        # here by its `__cuda_array_interface__` / `__dlpack_device__` (`_device_of`, deleted). Reached only by an
+        # object with no __array_interface__ and no buffer: a numpy array never pays it
+        return _dlpack_in(obj, arg)
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)
@@ -3253,7 +3241,7 @@ def _bunch_method(method, spec):
 LAYOUT_DEVICE = _W["LAYOUT_DEVICE"]
 _DEVICE_ARRAY_WORDS = _W["DEVICE_ARRAY_WORDS"]
 #: DLPack's device types (dlpack.h DLDeviceType): host memory is no device array
-_DL_HOST = frozenset((1, 3))  # kDLCPU, kDLCUDAHost
+_DL_HOST = frozenset((1, 3, 11))  # kDLCPU, kDLCUDAHost, kDLROCMHost (lane interchange: the core's host types)
 #: DLPack device type -> MOJOLEARN_VENDOR_* (kDLCUDA 2, kDLMetal 8, kDLROCM 10); any other device type is sent as its
 #: own number and refused by the core in words ("an unknown device")
 _DL_VENDOR = {2: 2, 8: 1, 10: 3, 13: 2}  # (13: kDLCUDAManaged)
@@ -3310,18 +3298,97 @@ def _device_framework(t):
 def _device_array(obj):
     """`obj` as a _DeviceArray when it lives on a device (DLPack's device is not host memory), else None (a host
     array: the ordinary array path; and any object that is not a device framework's own class, `_device_framework`,
-    whose hooks never run). Reads the layout through DLPack once; converts and copies nothing."""
+    whose hooks never run). Lane interchange: its DLPack export described by the CORE (`_dlpack_described`,
+    capi mojolearn_dlpack_describe: the 22 device-array words, a Metal or unknown device refused there in words);
+    converts and copies nothing."""
     t = type(obj)
     if _device_framework(t) is None:
         return None
-    probe = getattr(t, "__dlpack_device__", None)  # (the class's own method: library code)
+    probe = _type_lookup(t, "__dlpack_device__")  # (the class's own method: library code)
     if probe is None:
         return None
-    kind, ordinal = probe(obj)
-    if int(kind) in _DL_HOST:
+    kind = int(probe(obj)[0])
+    if kind in _DL_HOST:
         return None
-    src = obj.detach() if _library_of(t) == "torch" and hasattr(obj, "detach") else obj  # (a grad tensor)
-    return _dlpack_lent(obj, src, kind, ordinal)
+    desc, info, keep = _dlpack_described(obj, "array")
+    rank = int(info[2])
+    return _DeviceArray(desc, rank, tuple(int(desc[6 + a]) for a in range(rank)), int(desc[1]), keep)
+
+
+# ---- lane interchange (capi/mojolearn_core.h "DLPACK AND THE ARROW C DATA INTERFACE"): DLPACK IN. An admitted array
+# library's OWN object (`_device_framework`: PyTorch, CuPy, JAX, TensorFlow, a registered MAX Buffer, by exact type
+# identity) hands its memory over through ITS OWN DLPack export (library code; a caller's hook never runs), and the
+# CORE reads the managed tensor (mojolearn_dlpack_describe): a host tensor becomes the strided descriptor every array
+# path reads (by pointer when the argument takes its dtype; the same bits as the same values given as a NumPy array),
+# a CUDA / ROCm tensor the core's device array (read device to device by a Program's run, refused in words by every
+# estimator method and function: no host copy is ever made of it). The capsule is never consumed here: it stays in the
+# call's keep and its own destructor calls the tensor's deleter once when the call is over (the DLPack rule for an
+# unconsumed capsule). Per library only: which object exports (PyTorch's detached view: its export refuses a tensor
+# that requires grad) and, for TensorFlow, its module function (its tensors have no `__dlpack__` method).
+
+_dlpack_describe_c = _C["mojolearn_dlpack_describe"]
+_dlpack_free_c = _C["mojolearn_dlpack_free"]
+_dlpack_lend_c = _C["mojolearn_dlpack_lend"]
+_arrow_lend_c = _C["mojolearn_arrow_lend"]
+_arrow_release_c = _C["mojolearn_arrow_release"]
+_DLPACK_VERSIONED = 1  # capi MOJOLEARN_DLPACK_VERSIONED
+_DLPACK_READ_ONLY = 2  # capi MOJOLEARN_DLPACK_READ_ONLY
+#: CPython's capsule calls, as private prototypes (the capsule's address as an int: usable inside a destructor)
+_CAPSULE_NAME = ctypes.PYFUNCTYPE(c_char_p, ctypes.py_object)(("PyCapsule_GetName", ctypes.pythonapi))
+_CAPSULE_NAME_AT = ctypes.PYFUNCTYPE(c_char_p, c_void_p)(("PyCapsule_GetName", ctypes.pythonapi))
+_CAPSULE_POINTER_AT = ctypes.PYFUNCTYPE(c_void_p, c_void_p, c_char_p)(("PyCapsule_GetPointer", ctypes.pythonapi))
+_CAPSULE_NEW = ctypes.PYFUNCTYPE(ctypes.py_object, c_void_p, c_char_p, c_void_p)(("PyCapsule_New", ctypes.pythonapi))
+_DLTENSOR, _DLTENSOR_VERSIONED = b"dltensor", b"dltensor_versioned"
+
+
+def _dlpack_capsule(obj):
+    """(capsule, the managed tensor's address, its flags word) of an admitted library object's own DLPack export,
+    asked for DLPack 1.x first (a library that does not take `max_version` gives its 0.x capsule)."""
+    root = _device_framework(type(obj))
+    if root == "tensorflow":
+        capsule = sys.modules["tensorflow"].experimental.dlpack.to_dlpack(obj)
+    else:
+        src = obj.detach() if root == "torch" else obj  # (PyTorch: the detached view, no copy)
+        export = _type_lookup(type(src), "__dlpack__")  # (the class's own method: library code)
+        if export is None:
+            raise TypeError("an array of %s has no DLPack export (__dlpack__), so Mojolearn cannot read it; pass "
+                            "numpy.asarray(obj)" % root)
+        try:
+            capsule = export(src, max_version=(1, 0))
+        except TypeError:
+            capsule = export(src)  # a DLPack 0.x exporter: no max_version keyword
+    name = _CAPSULE_NAME(capsule)
+    if name not in (_DLTENSOR, _DLTENSOR_VERSIONED):
+        raise TypeError("an array of %s exported a capsule named %r, not a DLPack tensor (it was consumed already?)"
+                        % (root, name))
+    return capsule, _CAPSULE_POINTER(capsule, name), (_DLPACK_VERSIONED if name == _DLTENSOR_VERSIONED else 0)
+
+
+def _dlpack_described(obj, arg):
+    """(the 22 descriptor words, info[4], what keeps the memory alive) of an admitted library object, described by the
+    core from its DLPack export (module note above). info[0] is the dtype word to pass (LAYOUT_STRIDED, or
+    LAYOUT_DEVICE | dtype), info[1] 1 when writable, info[2] the rank. The core's refusal names `arg`."""
+    capsule, managed, flags = _dlpack_capsule(obj)
+    desc = (c_int64 * _DEVICE_ARRAY_WORDS)()
+    info = (c_int64 * 4)()
+    rc = _dlpack_describe_c(managed, flags, ctypes.addressof(desc), ctypes.addressof(info))
+    if rc:
+        word, sep, rest = _text_of_error("mojolearn_dlpack_describe", rc).partition(": ")
+        raise _exception(word + sep + arg + ": " + rest if sep else word)  # (the core's words, the argument named)
+    return desc, info, (desc, obj, capsule)
+
+
+def _dlpack_in(obj, arg):
+    """An admitted library object as the call's array (`_strided_in`): a host tensor its strided descriptor (an `_In`
+    over the core's words, LAYOUT_STRIDED; `_descriptor` reads it as the `_Strided` it is), a device tensor its
+    device-array descriptor (LAYOUT_DEVICE | dtype), which the core refuses in words wherever host arrays are read.
+    Nothing copied."""
+    desc, info, keep = _dlpack_described(obj, arg)
+    rank = int(info[2])
+    rows = int(desc[6]) if rank else 1
+    cols = int(desc[7]) if rank >= 2 else 1
+    view = _Strided.from_buffer(desc)  # (the same 22 words)
+    return _In(ctypes.addressof(desc), rows, cols, int(info[0]), (view, keep), False, rank)
 
 
 def _dlpack_lent(obj, src, kind, ordinal):
