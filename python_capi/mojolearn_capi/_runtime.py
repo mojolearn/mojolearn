@@ -1032,8 +1032,13 @@ def _has_buffer(obj):
     """Whether `obj` exports a buffer IN C (bytes, array.array, memoryview, NumPy, ...). A class whose buffer is a
     Python `__buffer__` method (Python 3.12+) is not asked: memoryview() would run the caller's Python (lane fix-py,
     AGENTS.md "No calls back into Python"; round5 test_the_tokenizer_refuses_an_input_with_protocol_hooks). One
-    class attribute read per probe."""
-    if type(getattr(type(obj), "__buffer__", None)) is types.FunctionType and not issubclass(type(obj), Array):
+    class attribute read per probe. (fix-py audit: read from the class's namespaces, `_type_lookup`, never getattr(),
+    which runs a metaclass hook; any `__buffer__` that is not C's slot wrapper is Python's, whatever object it is: a
+    function, a staticmethod, a callable instance.)"""
+    t = type(obj)
+    found = _type_lookup(t, "__buffer__")
+    if (found is not None and type(found) is not types.WrapperDescriptorType
+            and found is not Array.__dict__.get("__buffer__")):
         return False  # (this package's own Array exports its memoryview through a Python __buffer__: it is read)
     try:
         memoryview(obj)
@@ -2224,6 +2229,9 @@ _INT_IDS = _type_ids(int, *_np_types("int8", "int16", "int32", "int64", "uint8",
                                      "short", "ushort"))
 _REAL_IDS = _type_ids(float, *_np_types("float16", "float32", "float64", "longdouble"))
 _STR_IDS = _type_ids(str, *_np_types("str_"))
+#: fix-py audit: the items an object array of texts may hold, each written as the text it was before by C's own str()
+#: (a str, a number, a bool, None); an item of any other type is a caller's object whose __str__ is never run
+_PLAIN_TEXT_IDS = _STR_IDS | _INT_IDS | _REAL_IDS | _BOOL_IDS | _type_ids(type(None))
 #: lane fix-py: the builtin containers / iterators a parameter that takes an array reads as the list of their items
 #: (`_pack`): a range, a list / tuple / range iterator, reversed(list), a dict (its keys) and its two collections
 #: subclasses, bytes / bytearray (their byte values). Exact types: their iteration runs no caller's Python code
@@ -2231,8 +2239,48 @@ _COLLECTIONS = __import__("collections")
 _LISTED_IDS = _type_ids(range, dict, _COLLECTIONS.OrderedDict, _COLLECTIONS.defaultdict, bytes, bytearray,
                         type(iter([])), type(iter(())), type(iter(range(0))), type(reversed([])))
 _NDARRAY = _np.ndarray if _np is not None else None
+_ARRAY_ARRAY = __import__("array").array  # (fix-py audit: `_tree_lists` reads an array.array by its exact type)
 #: the type's own name, read through type's slot (a metaclass property `__name__` is a Python hook: never run)
 _TYPE_NAME = type.__dict__["__name__"].__get__
+#: fix-py audit (EXACT-TYPE ADMISSION, every branch of `_pack`): a class's MRO and its own namespace read through
+#: type's slots, so a lookup on a caller's class never runs a metaclass `__getattr__` / property
+_TYPE_MRO = type.__dict__["__mro__"].__get__
+_TYPE_DICT = type.__dict__["__dict__"].__get__
+
+
+def _type_lookup(t, name):
+    """The attribute `name` as class `t` defines or inherits it (its MRO's namespaces, read through type's slots), or
+    None. Nothing of the class runs: no metaclass hook, no descriptor `__get__`."""
+    for c in _TYPE_MRO(t):  # small-loop(the classes of one value's MRO)
+        d = _TYPE_DICT(c)
+        if name in d:
+            return d[name]
+    return None
+
+
+_TYPE_MODULE = type.__dict__["__module__"].__get__
+
+
+def _library_array(t):
+    """fix-py audit: whether class `t` belongs to an array library other than NumPy and this package
+    (`_ARRAY_LIBRARIES`: pandas, polars, pyarrow, torch, ...), read through type's own slot (no metaclass hook). False
+    without NumPy (nothing would lay it out)."""
+    if _np is None:
+        return False
+    m = _TYPE_MODULE(t)
+    if type(m) is not str:
+        return False
+    root = m.split(".")[0]
+    return root in _ARRAY_LIBRARIES and root != "numpy" and root != "mojolearn_capi"
+
+
+def _as_base_array(x, t):
+    """fix-py audit: a NumPy ndarray SUBCLASS (a matrix, a masked array, a caller's subclass) as the base ndarray it
+    holds, by ndarray's own C view (no subclass hook runs: `__array_finalize__`, a `dtype` / `__array_interface__`
+    override); any other value as it is. One subclass test per value."""
+    if _NDARRAY is not None and t is not _NDARRAY and issubclass(t, _NDARRAY):
+        return _NDARRAY.view(x, _NDARRAY), _NDARRAY
+    return x, t
 
 
 def _is_bool(x):
@@ -2346,18 +2394,22 @@ def _array_value(named, key, kind, x):
                integer=found.rows * (1 if vector else found.cols), tuple_addr=found.addr)
 
 
-def _is_integer_array(x):
-    dtype = getattr(x, "dtype", None)
-    return getattr(dtype, "kind", None) in ("i", "u") and hasattr(x, "__array_interface__")
-
-
 def _bools_mask_value(named, key, x):
     """Lane wiring-rows (the manifest's "bools_mask": TotalCountNormalizer's columns, a boolean mask or integer column
     indices): a bool array or list of bools as INTEGERS | MOJOLEARN_VALUE_BOOLS, an integer array or list of ints as
     INTEGERS (exact). The core reads which it is and refuses any other in its words (a float array stays the ARRAY it
     is). True when sent here. One NumPy conversion of the value, nothing per element in Python."""
-    if _np is None or not (hasattr(x, "__array_interface__") or isinstance(x, (list, tuple))):
+    # (fix-py audit, EXACT-TYPE ADMISSION: an ndarray (`_pack` made a subclass its base), or a list / tuple whose items
+    # are all exact bools / ints, read through the base type's slots; numpy.asarray of a caller's object or of a list
+    # holding one ran its `__array__` / `__len__` / `__index__`. Was hasattr(__array_interface__) / isinstance())
+    if _np is None:
         return False
+    if type(x) is not _NDARRAY:
+        if not _is_seq(x):
+            return False
+        x = _plain_seq(x)
+        if not x or not all(id(type(e)) in _BOOL_IDS or id(type(e)) in _INT_IDS for e in x):  # small-loop(a mask)
+            return False
     a = _np.asarray(x)
     if a.dtype.kind == "b":
         # (lane thin6-core, item 7: the bool array goes as it is, DESCRIBED (MOJOLEARN_VALUE_STRIDED, dtype BOOL): the
@@ -2384,19 +2436,30 @@ def _pack(named, key, x, vtype):
         return _pack_bytes(named, key, [x])
     if vtype and not issubclass(t, (str, bytes, bytearray)):
         parts = str(vtype).split("|")
-        if ("callable_by_name" in parts and callable(x) and not issubclass(t, type)
-                and str(getattr(x, "__module__", "")).split(".")[0] in ("mojolearn", "mojolearn_capi")):
+        if ("callable_by_name" in parts and t is types.FunctionType and type(x.__module__) is str
+                and x.__module__.split(".")[0] in ("mojolearn", "mojolearn_capi")):
             # lane parity-wiring (the manifest's "callable_by_name": SelectKBest(f_classif), make_scorer(fn)): one of
             # this package's functions is sent as its NAME, a spelling the core reads; any other callable stays a
-            # CALLABLE the core refuses in its words
-            x = x.__name__
+            # CALLABLE the core refuses in its words. (fix-py audit: only a plain Python function, whose `__module__`
+            # and `__name__` are its own C members; getattr() on any other callable ran its `__getattr__` / property)
+            x = types.FunctionType.__dict__["__name__"].__get__(x)
             t = type(x)
-        elif "type_name" in parts and (issubclass(t, type) or _TYPE_NAME(t) == "dtype"):
+        elif "type_name" in parts and (issubclass(t, type) or (_np is not None and issubclass(t, _np.dtype))):
+            # (fix-py audit: a NumPy dtype by its type, never by a class's name: a caller's class named "dtype" had
+            # its __str__ run)
             # lane parity-wiring ("type_as_name": contingency_matrix(dtype=np.float32), PhenoGraph partition_type): a
             # class or numpy dtype as the text of its name, as origin/main read it (`__name__`, else str()). (lane
             # fix-py: a class's name is read through type's own slot: a metaclass's `__name__` property never runs)
             x = _TYPE_NAME(x) if issubclass(t, type) else str(x)
             t = type(x)
+    x, t = _as_base_array(x, t)  # (fix-py audit: an ndarray subclass as its base array, no subclass hook)
+    if vtype and t is not _NDARRAY and _library_array(t) and "array" in str(vtype).split("|"):
+        # fix-py audit (test_boundary_value_forms test_preference_pandas_forms / _arrow_numeric_encodings: the old door
+        # read a pandas / Arrow column given to a parameter that takes an array): an array of a known array library
+        # (`_ARRAY_LIBRARIES`: its own conversion is library code, never a caller's hook) is laid out once by
+        # numpy.asarray, as X is (`_laid_out`); then read as any ndarray. One module read per such value
+        x = _np.asarray(x)
+        t = _NDARRAY
     if t is _NDARRAY and x.ndim == 0:
         # lane fix-py (round5 test_boundary_parameter_admission "a zero-dimensional array answers as the plain value",
         # 11; test_boundary_value_forms): a 0-d NumPy array is the container of ONE value: that value, read by NumPy's
@@ -2457,7 +2520,10 @@ def _pack(named, key, x, vtype):
         seq = _is_seq(x)
         if seq:
             x = _plain_seq(x)  # (a list / tuple subclass read through the base type's own slots)
-        kind = None if seq else getattr(getattr(x, "dtype", None), "kind", None)
+        # (fix-py audit: the dtype is read of NumPy's ndarray and this package's Array only, by their exact types; any
+        # other object's `dtype` / `__array_interface__` attribute is a caller's property, never read)
+        arrayish = t is _NDARRAY or t is Array
+        kind = x.dtype.kind if t is _NDARRAY else None  # (an Array's dtype is its typestr: no kind, as before)
         found = _estimator_list(x) if seq else None
         if found is not None:
             items, names = found
@@ -2493,19 +2559,27 @@ def _pack(named, key, x, vtype):
             # `_kind_phase`; was `_array_only`'s choice here)
             named.push(key, _VALUE["tuple"], number=0.0, integer=len(x),
                        tuple_addr=_doubles(named, [float(e) for e in x]))
-        elif _is_integer_array(x):
+        elif kind in ("i", "u"):
             # ABI 10: an integer array is INTEGERS by its TYPE, exact (classes above 2**53, index lists); the core makes
             # it the param's ARRAY or list (lane py-thin, core10 M4: was a choice by the param's "array" type here)
             _array_value(named, key, _VALUE["integers"], x)
-        elif not seq and (kind in ("U", "S") or (kind == "O" and _is_str(next(iter(x), None)))):
-            # a numpy array of str (or object holding str): TEXTS, once (the first value of an object array decides,
-            # by its type)
-            values = [v.decode("utf-8") for v in x.tolist()] if kind == "S" else [str(v) for v in x.tolist()]
+        elif kind in ("U", "S"):
+            # a numpy array of str: TEXTS, once (their items are exact str / bytes: nothing of a caller runs)
+            values = [v.decode("utf-8") for v in x.tolist()] if kind == "S" else x.tolist()
             _texts_value(named, key, values)
+        elif kind == "O" and t is _NDARRAY and _is_str(next(iter(x), None)):
+            # a numpy array of objects holding str (the first value decides, by its type): TEXTS, once. (fix-py audit:
+            # each item is read by its exact type, str through str's own slot; an item of any other type was str()-ed,
+            # running its __str__ / __repr__: such an array is an object the core refuses at the parameter's stage)
+            values = x.tolist()
+            if all(id(type(v)) in _PLAIN_TEXT_IDS for v in values):  # small-loop(the items of one object parameter)
+                _texts_value(named, key, [str.__str__(v) if id(type(v)) in _STR_IDS else str(v) for v in values])
+            else:
+                _push_object(named, key, t)
         elif kind == "M" and _np is not None:
             # ABI 11: a datetime array as DATETIMES (any unit, described; the core converts it to nanoseconds once)
             _array_value(named, key, _DATETIMES_KIND, x)
-        elif hasattr(x, "__array_interface__") or (t is not bytes and t is not bytearray and _has_buffer(x)):
+        elif arrayish or (not seq and t is not bytes and t is not bytearray and _has_buffer(x)):
             # an ARRAY (any rank, any dtype, described): the core converts it once to its float64 form and takes a
             # vector as a list where the param takes a list (core/member_schema.mojo `_kind_phase`). (lane fix-py: an
             # object with the buffer protocol, array.array / memoryview, is an array with NumPy installed too: was
@@ -2517,8 +2591,16 @@ def _pack(named, key, x, vtype):
             _pack_tree(named, key, list(x))
         elif callable(x):
             # ABI 11 (decision (s)): a Python callable is never called; it travels as CALLABLE with its repr, and the
-            # core refuses it in the parameter's own words (never this adapter)
-            text = repr(x).replace("\0", "")
+            # core refuses it in the parameter's own words (never this adapter). (fix-py audit: the repr is C's own
+            # only for a plain function, a builtin and a class (type's repr); a callable object's repr is its Python
+            # __repr__, and a bound method's repr runs its instance's: those are described by their type's name)
+            if t is types.FunctionType or t is types.BuiltinFunctionType:
+                text = repr(x)
+            elif issubclass(t, type):
+                text = type.__repr__(x)
+            else:
+                text = "<%s object>" % _TYPE_NAME(t)
+            text = text.replace("\0", "")
             named.keep.append(text)
             named.push(key, _CALLABLE_KIND, text=text.encode("utf-8", "replace"))
         else:
@@ -2773,7 +2855,12 @@ def _tree_layout(value, key, arrays, digest):
             kind, count = (_W["TREE_TUPLE"] if isinstance(v, tuple) else _W["TREE_LIST"]), len(v)
             for x in v:
                 node(x)
-        elif (isinstance(v, np_items) if digest else (hasattr(v, "__array_interface__") or _has_buffer(v))):
+        elif (isinstance(v, np_items) if digest else
+              (issubclass(t, _NDARRAY) if _NDARRAY is not None else False) or t is Array or _has_buffer(v)):
+            # (fix-py audit: a call's array node by its type: NumPy's ndarray (a subclass as its base array, below),
+            # this package's Array, a C buffer; a caller's `__array_interface__` property was read by hasattr())
+            if not digest:
+                v, t = _as_base_array(v, t)
             # (a call's bytes have the buffer protocol: an item here, as before; digest's bytes are no numpy item)
             # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described).
             # core12 (last-g3 5): a call with no block (a function's values) sends the ARRAY node with no item (-1); the
@@ -2790,8 +2877,10 @@ def _tree_layout(value, key, arrays, digest):
             if digest:
                 exact = len(texts[j]) + 1
         elif issubclass(t, dict) and (not digest or t is dict):
-            kind, count = _W["TREE_DICT"], len(v)
-            for k, x in v.items():
+            # (fix-py audit: a dict subclass's entries read through dict's own slots: its Python `__len__` / `items`
+            # never run)
+            kind, count = _W["TREE_DICT"], dict.__len__(v)
+            for k, x in dict.items(v):
                 node(k)
                 node(x)
         elif digest and (isinstance(v, dict) or hasattr(v, "__dict__")):
@@ -2813,7 +2902,10 @@ def _tree_layout(value, key, arrays, digest):
 
 
 def _is_bytes_list(x):
-    return isinstance(x, (list, tuple)) and bool(x) and all(isinstance(b, (bytes, bytearray)) for b in x)
+    # (fix-py audit, EXACT-TYPE ADMISSION: by type(); isinstance() ran a caller's `__class__` property and bool() a
+    # list subclass's __len__)
+    t = type(x)
+    return (t is list or t is tuple) and len(x) > 0 and all(type(b) is bytes or type(b) is bytearray for b in x)
 
 
 _DIGEST_ARRAY_DTYPES = ("float32", "float64", "int32", "int64")
@@ -3475,37 +3567,63 @@ def _fs_path(x, what):
     "No calls back into Python", the old door's admission): a str as it is, bytes decoded by the file system's
     encoding, a pathlib path by the standard library's own method; any other os.PathLike refused in words naming the
     native form. One type test per path argument."""
-    if isinstance(x, str):
-        return x
-    if isinstance(x, bytes):
-        return os.fsdecode(x)
-    if isinstance(x, _PurePath) and type(x).__fspath__ is _PurePath.__fspath__:
+    t = type(x)  # (fix-py audit: by type(), never isinstance(), which ran a caller's `__class__` property)
+    if issubclass(t, str):
+        return str.__str__(x)  # (a str subclass as the plain text it holds: its hooks never run)
+    if issubclass(t, bytes):
+        return os.fsdecode(bytes.__getitem__(x, slice(None)))
+    if issubclass(t, _PurePath) and _type_lookup(t, "__fspath__") is _PurePath.__fspath__:
         return os.fspath(x)
     raise TypeError("%s: an object of type %s is not read through its __fspath__ hook; pass the path as str "
-                    "(os.fspath(obj)) or a pathlib.Path" % (what, type(x).__name__))
+                    "(os.fspath(obj)) or a pathlib.Path" % (what, _TYPE_NAME(t)))
 
 
 def _pack_value(named, key, x, vtype, reading=None):
     """`_pack` with the readings of the wave-1 surface (the manifest's param "reading" / "path"): a tensor list as
-    TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`."""
-    if reading == "tensor" and isinstance(x, (list, tuple)):
+    TENSORS, a path-like object as its text (os.fspath, C58), a list of byte strings as BYTES; anything else `_pack`.
+    (fix-py audit, EXACT-TYPE ADMISSION: every test by type(): isinstance() ran a caller's `__class__` property; a
+    list / tuple subclass is read through the base type's slots, once, here.)"""
+    if _is_seq(x):
+        x = _plain_seq(x)
+    t = type(x)
+    if reading == "tensor" and (t is list or t is tuple):
         return _pack_tensors(named, key, x)
-    if reading == "json_text" and isinstance(x, _Estimator) and callable(getattr(x, "to_dict", None)):
+    if reading == "json_text" and issubclass(t, _Estimator) and callable(getattr(x, "to_dict", None)):
         # lane leftovers-b (parity-main G03 W8): a state whose class answers its document as a dict (models.HFConfig)
         # goes as that dict, the core's own answer (models.plan_for(HFConfig), as origin/main's config.py took)
         x = x.to_dict()
-    if reading in ("json_text", "tree") and isinstance(x, (dict, list, tuple)):
+        t = type(x)
+    if reading in ("json_text", "tree") and issubclass(t, (dict, list, tuple)):
         # ABI 14 (core-params row 11): a structured value the core reads as JSON text goes as ONE TREE value; the core
         # writes the JSON (a path-like value of a param that takes a dict OR a file is its path, below)
         return _pack_tree(named, key, x)
-    if reading == "tuple_texts" and isinstance(x, (list, tuple)):
+    if reading == "tuple_texts" and (t is list or t is tuple):
         # lane integ2 (nn1b W4, "tuple_items": [item types]): a list of tuples as TEXTS, each item the tuple's fields
-        # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names)
-        x = ["\x1f".join(str(int(f)) if isinstance(f, int) and not isinstance(f, bool) else str(f) for f in t)
-             if isinstance(t, (list, tuple)) else t for t in x]
-    if hasattr(type(x), "__fspath__") and not isinstance(x, (str, bytes)):
+        # joined by "\x1f" (ints in decimal); the core splits them (load_weights' names). (fix-py audit: a field is
+        # written only when its type is a plain int / str (Python's or NumPy's); str() of any other field ran its
+        # __str__: such a value is an object the core refuses at the parameter's stage)
+        rows = []
+        for item in x:  # small-loop(the names of one load_weights call)
+            if type(item) is not list and type(item) is not tuple:
+                rows.append(item)
+                continue
+            fields = []
+            for f in item:  # small-loop(the fields of one name)
+                if id(type(f)) in _INT_IDS:
+                    fields.append(str(int(f)))
+                elif id(type(f)) in _STR_IDS:
+                    fields.append(str.__str__(f))
+                elif id(type(f)) in _PLAIN_TEXT_IDS:
+                    fields.append(str(f))  # (a bool, a float, None: C's own text, as before)
+                else:
+                    _push_object(named, key, type(f))
+                    return named
+            rows.append("\x1f".join(fields))
+        x = rows
+        t = list
+    if not issubclass(t, (str, bytes)) and _type_lookup(t, "__fspath__") is not None:
         x = _fs_path(x, key.decode("utf-8", "replace"))
-    elif reading == "path" and isinstance(x, bytes):
+    elif reading == "path" and t is bytes:
         x = os.fsdecode(x)
     if _is_bytes_list(x):
         return _pack_bytes(named, key, x)
@@ -4164,20 +4282,33 @@ def _nested_sequences(x):
     # (lane fix-py: by type(), EXACT-TYPE ADMISSION: an item's `__class__` property never runs)
     def seq(v):
         t = type(v)
-        return t is list or t is tuple or (not issubclass(t, (str, bytes)) and getattr(v, "ndim", None) == 1)
+        # (fix-py audit: a 1-d array by its type, ndarray (its subclass's ndim read through ndarray's own slot) or
+        # this package's Array; getattr(v, "ndim") ran a caller's property)
+        if t is list or t is tuple:
+            return True
+        if _NDARRAY is not None and issubclass(t, _NDARRAY):
+            return _NDARRAY.ndim.__get__(v) == 1
+        return t is Array and v.ndim == 1
     return (_is_seq(x) and len(x) > 0
             and all((type(p) is list or type(p) is tuple) and p and all(seq(s) for s in p) for p in x))
 
 
 def _tree_lists(v):
     """A nested value whose array nodes (anything with `tolist`, a NumPy array) are their Python lists, so the TREE
-    holds number nodes only (lane parity-wiring: a JSON-text or "tree_value" param has no array block). Layout only."""
-    if isinstance(v, dict):
-        return {k: _tree_lists(x) for k, x in v.items()}
-    if isinstance(v, (list, tuple)):
-        made = [_tree_lists(x) for x in v]
-        return tuple(made) if isinstance(v, tuple) else made
-    if hasattr(v, "tolist") and not isinstance(v, (str, bytes)):
+    holds number nodes only (lane parity-wiring: a JSON-text or "tree_value" param has no array block). Layout only.
+    (fix-py audit, EXACT-TYPE ADMISSION: by type(), never isinstance() / hasattr(); a dict / list / tuple subclass is
+    read through the base type's slots and only NumPy's ndarray, this package's Array, array.array and memoryview are
+    made lists: a caller's `tolist` / `items` / `__iter__` / `__class__` never runs; any other leaf stays as it is and
+    `_tree_layout` admits or refuses it by its type.)"""
+    t = type(v)
+    if issubclass(t, dict):
+        return {k: _tree_lists(x) for k, x in dict.items(v)}
+    if issubclass(t, (list, tuple)):
+        made = [_tree_lists(x) for x in _plain_seq(v)]
+        return tuple(made) if issubclass(t, tuple) else made
+    if _NDARRAY is not None and issubclass(t, _NDARRAY):
+        return _NDARRAY.tolist(v)
+    if t is Array or t is memoryview or t is _ARRAY_ARRAY:
         return v.tolist()
     return v
 

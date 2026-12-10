@@ -61,8 +61,15 @@ def test_from_buffer_is_a_view_over_numpy():
     assert a.address == x.ctypes.data
     x[2, 3] = -1.0
     assert a[2, 3] == -1.0
-    with pytest.raises(ValueError, match="contiguous"):
-        Array.from_buffer(x[:, ::2])
+    # fix-py audit: a strided buffer is COPIED once into C order (Array.from_buffer's documented rule since the
+    # thin-core audit: the core's mojolearn_array_contiguous), never refused; writes to the source do not reach it
+    strided = x[:, ::2]
+    c = Array.from_buffer(strided)
+    assert c.shape == (3, 2) and c.dtype == "<f4"
+    assert c.tolist() == strided.tolist()
+    assert c.address != x.ctypes.data
+    x[0, 0] = 42.0
+    assert c[0, 0] == 0.0
 
 
 def test_from_buffer_keeps_its_storage_and_a_subclass():
