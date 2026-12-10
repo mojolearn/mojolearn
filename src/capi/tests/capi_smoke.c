@@ -1935,8 +1935,8 @@ static void restore_case(void) {
 #include "smoke_new_finance.h"
 /* lane NEW-CSP: SIGNAL_SPATIAL (74) and the cross-spectral functions */
 #include "smoke_new_csp.h"
-/* lane NEW-BIOMED: BIOMED (73): the time-varying Cox model, the ECG detectors, ComBat */
-#include "smoke_biomed.h"
+/* (lane NEW-BIOMED's smoke_biomed.h: every check is a member case now, member_cases_csmoke_a.json biomed_* and
+   cases2_biomed_*; lanes csmoke2-a and cases2) */
 /* lane W2-CAPI: ABI 11's own entries and words (class, model format, result notices, families, a given empty y, the
    array value's columns, LENT, CALLABLE) */
 #include "smoke_w2c.h"
@@ -2094,7 +2094,7 @@ static void names_case(void) {
               p3xcl digest    one wave-1 lane's cases (pass 3)
    capi_smoke abi10           ABI 10's entries (lane W1C-CAPI)
    capi_smoke p3hdb p3vote p3boost p3search p3select p3surv p3sv_audit p3seqss p3mixbayes p3nlme p3geo p3rand p3fcstx
-              p3prophet p3autoarima p3graph p3sigspec new_finance new_csp biomed metasave lent
+              p3prophet p3autoarima p3graph p3sigspec new_finance new_csp metasave lent
                               one second-batch lane's cases (pass 3, wired by lane W2-CAPI; metasave lane META-SAVE's,
                               lent lane LENT's)
    capi_smoke abi11           ABI 11's entries (lane W2-CAPI: class, model format, result notices, the new words)
@@ -2120,7 +2120,7 @@ int main(int argc, char **argv) {
         "p3gbdt", "p3split", "p3trees", "p3nbr", "p3xcl", "digest", "abi10",
         "p3hdb", "p3vote", "p3boost", "p3search", "p3select", "p3surv", "p3sv_audit", "p3seqss", "p3mixbayes",
         "p3nlme", "p3geo", "p3rand", "p3fcstx", "p3prophet", "p3autoarima", "p3graph", "p3sigspec", "new_finance",
-        "new_csp", "biomed", "abi11", "metasave", "lent", "verify",
+        "new_csp", "abi11", "metasave", "lent", "verify",
         /* wave 1 (lane wire-core) */
         "p3nn1", "p3nn3", "p3nn2b", "p3lm1", "p3lm2", "p3lm3", "p1b", "p1c", "misc_b", "sparse", "lacka", "lack_b",
         "causal",
@@ -2253,7 +2253,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "p3sigspec")) smoke_p3sigspec();
     if (!part || !strcmp(part, "new_finance")) smoke_new_finance();
     if (!part || !strcmp(part, "new_csp")) smoke_new_csp();
-    if (!part || !strcmp(part, "biomed")) smoke_biomed();
     if (!part || !strcmp(part, "abi11")) smoke_abi11();
     if (!part || !strcmp(part, "verify")) smoke_verify(); /* lane CORE-VERIFY: the verify inside the core */
     /* wave 1 of everything behind the C interface (lane wire-core) */
