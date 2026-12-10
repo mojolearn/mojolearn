@@ -1296,10 +1296,8 @@
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"same_as": "$w"}]},
        {"set_params": [{"key": "max_depth", "kind": "int", "integer": 2}]},
        {"get_param": "max_depth", "expect": [{"of": "integer", "values": [2]}]},
-       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "n_jobs", "kind": "int", "value": 2}]}, "as": "$j"},
-       {"method": "fit", "on": "$j", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}], "refusal": {"contains": ["NotImplementedError", "n_jobs"]}},
-       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "inference_engine", "kind": "str", "value": "typo"}]}, "as": "$e"},
-       {"method": "fit", "on": "$e", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}], "refusal": {"contains": ["ValueError", "inference_engine"]}}
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "n_jobs", "kind": "int", "value": 2}]}, "as": "$j", "refusal": {"contains": ["NotImplementedError", "n_jobs"]}},
+       {"make": {"estimator": "RandomForestClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "inference_engine", "kind": "str", "value": "typo"}]}, "as": "$e", "refusal": {"contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"}}
      ]},
     {"name": "py99_random_forest_regressor_refused_settings_keep_the_fit", "fixture": "test_parity_forest.py:54-67, 250-262, 317-325 (archive) [RandomForestRegressor], as the classifier case; lcg targets in [0, 3) (checks-a missing-python 99 100)",
      "estimator": "RandomForestRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}],
@@ -1312,10 +1310,8 @@
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"same_as": "$w"}]},
        {"set_params": [{"key": "max_depth", "kind": "int", "integer": 2}]},
        {"get_param": "max_depth", "expect": [{"of": "integer", "values": [2]}]},
-       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "n_jobs", "kind": "int", "value": 2}]}, "as": "$j"},
-       {"method": "fit", "on": "$j", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}], "refusal": {"contains": ["NotImplementedError", "n_jobs"]}},
-       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "inference_engine", "kind": "str", "value": "typo"}]}, "as": "$e"},
-       {"method": "fit", "on": "$e", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}], "refusal": {"contains": ["ValueError", "inference_engine"]}}
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "n_jobs", "kind": "int", "value": 2}]}, "as": "$j", "refusal": {"contains": ["NotImplementedError", "n_jobs"]}},
+       {"make": {"estimator": "RandomForestRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "inference_engine", "kind": "str", "value": "typo"}]}, "as": "$e", "refusal": {"contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"}}
      ]},
     {"name": "py99_extra_trees_classifier_refused_settings_keep_the_fit", "fixture": "test_parity_forest.py:54-67, 250-262, 317-325 (archive) [ExtraTreesClassifier], as the RandomForestClassifier case (checks-a missing-python 99 100)",
      "estimator": "ExtraTreesClassifier", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}],
@@ -1328,10 +1324,8 @@
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"same_as": "$w"}]},
        {"set_params": [{"key": "max_depth", "kind": "int", "integer": 2}]},
        {"get_param": "max_depth", "expect": [{"of": "integer", "values": [2]}]},
-       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "n_jobs", "kind": "int", "value": 2}]}, "as": "$j"},
-       {"method": "fit", "on": "$j", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}], "refusal": {"contains": ["NotImplementedError", "n_jobs"]}},
-       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "inference_engine", "kind": "str", "value": "typo"}]}, "as": "$e"},
-       {"method": "fit", "on": "$e", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "I32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 1}}], "refusal": {"contains": ["ValueError", "inference_engine"]}}
+       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "n_jobs", "kind": "int", "value": 2}]}, "as": "$j", "refusal": {"contains": ["NotImplementedError", "n_jobs"]}},
+       {"make": {"estimator": "ExtraTreesClassifier", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "inference_engine", "kind": "str", "value": "typo"}]}, "as": "$e", "refusal": {"contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"}}
      ]},
     {"name": "py99_extra_trees_regressor_refused_settings_keep_the_fit", "fixture": "test_parity_forest.py:54-67, 250-262, 317-325 (archive) [ExtraTreesRegressor], as the RandomForestRegressor case (checks-a missing-python 99 100)",
      "estimator": "ExtraTreesRegressor", "construct": [{"param": "n_estimators", "kind": "int", "value": 2}, {"param": "max_depth", "kind": "int", "value": 3}, {"param": "random_state", "kind": "int", "value": 0}],
@@ -1344,10 +1338,29 @@
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}], "expect": [{"same_as": "$w"}]},
        {"set_params": [{"key": "max_depth", "kind": "int", "integer": 2}]},
        {"get_param": "max_depth", "expect": [{"of": "integer", "values": [2]}]},
-       {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "n_jobs", "kind": "int", "value": 2}]}, "as": "$j"},
-       {"method": "fit", "on": "$j", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}], "refusal": {"contains": ["NotImplementedError", "n_jobs"]}},
-       {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "inference_engine", "kind": "str", "value": "typo"}]}, "as": "$e"},
-       {"method": "fit", "on": "$e", "arrays": [{"key": "X", "dtype": "F32", "shape": [40, 4], "fill": {"rule": "lcg", "seed": 3, "lo": 0, "hi": 1}}, {"key": "y", "dtype": "F32", "shape": [40], "fill": {"rule": "lcg", "seed": 9, "lo": 0, "hi": 3}}], "refusal": {"contains": ["ValueError", "inference_engine"]}}
+       {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "n_jobs", "kind": "int", "value": 2}]}, "as": "$j", "refusal": {"contains": ["NotImplementedError", "n_jobs"]}},
+       {"make": {"estimator": "ExtraTreesRegressor", "construct": [{"param": "max_depth", "kind": "int", "value": 3}, {"param": "inference_engine", "kind": "str", "value": "typo"}]}, "as": "$e", "refusal": {"contains": "inference_engine must be 'auto', 'sequential' or 'parallel_groves'"}}
+     ]},
+    {"name": "py168_gpr_normalize_y_must_be_a_bool", "fixture": "test_parity_gaussian_process.py:81-84 (archive) test_non_bool_normalize_y_is_refused_by_name: GaussianProcessRegressor(normalize_y='yes') refused TypeError 'normalize_y must be a bool' (the Python class deferred it to fit; the core admits values at the make: core/schema/gp.json normalize_y kind_texts) (checks-a missing-python 168)",
+     "estimator": "GaussianProcessRegressor", "construct": [{"param": "normalize_y", "kind": "str", "value": "yes"}],
+     "refusal": {"contains": ["TypeError", "normalize_y must be a bool"]}},
+    {"name": "py208_agglo_prediction_data_must_be_an_exact_bool", "fixture": "test_parity_agglo.py:30-38, 123-127 (archive) test_agglo_prediction_data_must_be_an_exact_bool: AgglomerativeClustering(n_clusters=2, linkage='single', metric='euclidean', prediction_data=1) refused TypeError 'prediction_data must be a bool' (the Python class deferred it to fit; the core admits values at the make: core/schema/hierarchy.json prediction_data kind_texts, so nothing exists to be fitted) (checks-a missing-python 208)",
+     "estimator": "AgglomerativeClustering", "construct": [{"param": "n_clusters", "kind": "int", "value": 2}, {"param": "linkage", "kind": "str", "value": "single"}, {"param": "metric", "kind": "str", "value": "euclidean"}, {"param": "prediction_data", "kind": "int", "value": 1}],
+     "refusal": {"contains": ["TypeError", "prediction_data must be a bool"]}},
+    {"name": "py220_lof_novelty_false_methods_refused_before_the_query", "fixture": "test_parity_lof.py:20-25, 52-59 (archive) test_lof_novelty_refusal_precedes_query_finite_check: LocalOutlierFactor(n_neighbors=2, novelty=False) after fit_predict([[0, 0], [1, 0], [2, 0], [9, 0]]): score_samples, decision_function and predict of a query holding NaN are refused \"has no attribute '<method>'\" before the NaN is read (checks-a missing-python 220)",
+     "estimator": "LocalOutlierFactor", "construct": [{"param": "n_neighbors", "kind": "int", "value": 2}, {"param": "novelty", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit_predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0, 0, 1, 0, 2, 0, 9, 0]}]},
+       {"method": "score_samples", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": ["nan", 0, 8, 0]}], "refusal": {"contains": "has no attribute 'score_samples'"}},
+       {"method": "decision_function", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": ["nan", 0, 8, 0]}], "refusal": {"contains": "has no attribute 'decision_function'"}},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": ["nan", 0, 8, 0]}], "refusal": {"contains": "has no attribute 'predict'"}}
+     ]},
+    {"name": "py158_linear_svr_target_refusal_leaves_no_fit", "fixture": "test_parity_linear_e3.py:108-114, 133-138 (archive) test_linear_svr_target_refusal_leaves_no_fit: LinearSVR(C=2, epsilon=0.1, penalty='l2', loss='squared_epsilon_insensitive', tol=1e-6, max_iter=200, numeric_mode='identical').fit(8 rows, [1]) ValueError 'inconsistent numbers of samples: [8, 1]' and coef_ cannot be read after it (checks-a missing-python 158)",
+     "column": "identical",
+     "estimator": "LinearSVR", "construct": [{"param": "C", "kind": "float", "value": 2}, {"param": "epsilon", "kind": "float", "value": 0.1}, {"param": "penalty", "kind": "str", "value": "l2"}, {"param": "loss", "kind": "str", "value": "squared_epsilon_insensitive"}, {"param": "tol", "kind": "float", "value": 1e-6}, {"param": "max_iter", "kind": "int", "value": 200}, {"param": "numeric_mode", "kind": "str", "value": "identical"}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [8, 2], "data": [-1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0, -1, 0, 1, 0]}, {"key": "y", "dtype": "F32", "shape": [1], "data": [1]}], "refusal": {"contains": ["ValueError", "inconsistent numbers of samples: [8, 1]"]}},
+       {"attribute": "coef_", "refusal": {"any": true}}
      ]}
   ]
 }
