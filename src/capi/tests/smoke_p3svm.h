@@ -131,7 +131,6 @@ static void svm_log_proba_case(void) {
     const char *svc = MOJOLEARN_EST_SVC;
     const float *x = MOJOLEARN_CONFORMANCE_X;
     int64_t family = -1, state = 0, op = -1, query = -1, oc = -1, od = -1;
-    double p[SVM_R * SVM_K], lp[SVM_R * SVM_K];
     OK(mojolearn_estimator_method(svc, "predict_log_proba", 0, NULL, 0, NULL, &op, NULL, NULL, NULL, NULL, NULL,
                                   &query));
     CHECK(op == MOJOLEARN_OP_PREDICT_PROBA && query == 4, "SVC.predict_log_proba op %lld query %lld (PREDICT_PROBA, 4)",
@@ -151,12 +150,8 @@ static void svm_log_proba_case(void) {
     OK(mojolearn_member_outputs(family, state, op, query + 1, SVM_R, SVM_C, 0, NULL, &oc, &od));
     CHECK(oc == SVM_K && od == MOJOLEARN_DTYPE_F64, "SVC.predict_log_proba outputs %lld, dtype %lld (classes, float64)",
           (long long)oc, (long long)od);
-    OK(svm_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, x, SVM_R, SVM_C, MOJOLEARN_DTYPE_F32, p, SVM_K,
-                MOJOLEARN_DTYPE_F64, 0));
-    OK(svm_call(family, state, op, x, SVM_R, SVM_C, MOJOLEARN_DTYPE_F32, lp, SVM_K, MOJOLEARN_DTYPE_F64, query + 1));
-    for (int i = 0; i < SVM_R * SVM_K; i++)
-        CHECK(lp[i] <= 0.0 && fabs(exp(lp[i]) - p[i]) <= 1e-12 * (1.0 + p[i]),
-              "SVC predict_log_proba [%d] %.17g, log of predict_proba %.17g", i, lp[i], p[i]);
+    /* lane conv-b: predict_log_proba = log(predict_proba) (<= 0, exp within 1e-12 (1 + p)) is the member case
+       conv_b.p3svm_log_proba_relation; the method lookup and the two-call sizing above are the C interface */
     OK(mojolearn_member_free(family, state));
     /* (probability=False: available_if's words, unfitted with a wrong width and fitted: member case
        csmoke_c.p3svm_log_proba_case_without_probability) */

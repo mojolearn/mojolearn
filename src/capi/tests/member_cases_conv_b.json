@@ -1520,6 +1520,17 @@
        {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
                                                   {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
        {"attribute": "Cs_", "expect": [{"count": 10, "dtype": "F64"}, {"at": [0], "values": [1e-4], "tolerance": 1e-12}, {"at": [9], "values": [1e4], "tolerance": 1e-8}]}
+     ]},
+    {"name": "p3svm_log_proba_relation",
+     "fixture": "capi/tests/smoke_p3svm.h:128-163 (5962180d95) svm_log_proba_case: SVC(kernel 'linear', C 10, probability True, random_state 0) on the conformance fixture (codes, classes 2): predict_log_proba is <= 0 and is the natural log of predict_proba, exp of it within 1e-12 (1 + p) (_svm_impl.py:677) (lane conv-b, version 2 apply exp; the method lookup and the two-call sizing stay C; the tanimoto / minmax Gram-matrix comparisons stay C: the Gram values are computed there)",
+     "estimator": "SVC",
+     "construct": [{"param": "kernel", "kind": "str", "value": "linear"}, {"param": "C", "kind": "float", "value": 10.0}, {"param": "probability", "kind": "bool", "value": true}, {"param": "random_state", "kind": "int", "value": 0}],
+     "calls": [
+       {"method": "fit", "classes": 2, "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]},
+                                                  {"key": "y", "dtype": "I32", "rows": 12, "cols": 1, "data": [0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]}]},
+       {"method": "predict_proba", "as": "$p", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}]},
+       {"method": "predict_log_proba", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
+        "expect": [{"range": ["-inf", 0]}, {"apply": "exp", "same_as": "$p", "tolerance": 1e-12, "rtol": 1e-12}]}
      ]}
   ]
 }
