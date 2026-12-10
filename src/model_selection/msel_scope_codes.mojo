@@ -30,13 +30,31 @@ through bindings/arena_cache_run.mojo's per-family op map, so the scope's
 close frees its slots with MH_STORE_FREE.
 
 No Python object; called with the interpreter lock released.
+
+BEHIND THE C INTERFACE (lane caps-behind-c, 2026-12-10). The door that kept the codes (e8b04101e1^
+bindings/msel_scope_rows_door.mojo `msel_scope_codes_slot`, `msel_scope_helper_codes_id`) was deleted with bindings/,
+and the C route always passed no kept slot, so a split inside the caller-held resident scope of the C library
+(core/resident_scope.mojo `resident_open`, the old `resident()` block restored) uploaded its codes on every call. The
+two slot answers are here now, for every language: `msel_scope_codes_slot` (StratifiedKFold's program route) and
+`msel_scope_helper_codes_id` (the stratified default folds). The key is the codes buffer the core encoded from y
+(its address and n 4-byte words), stamped WHOLE by `resident_scope_block` (a core-made buffer's address is reused
+by the next call: a changed stamp drops the old device copy first, the identity rule of core/resident_scope.mojo),
+so the same labels in the scope find the slot and upload nothing; other labels at a reused address are put afresh.
+COST: outside every caller-held scope one named-slot probe and one atomic load per split call (`resident_active`);
+inside one, the whole stamp of the n codes (one parallel read) and one cache lookup. Same words, same bits.
 """
 from core.arena_cache_run import (
     ArenaCachePut, ArenaStoreOps, arena_store_ops_transport, arena_scope_cache, arena_cache_put, arena_cache_free,
 )
 from core.arena_state import ARENA_CACHES, arena_handle
 from core.entry_table import EntryRef
+from core.member_abi import MEMBER_SCOPE_NONE
+from core.resident_scope import resident_active, resident_scope_block
 from model_selection.msel_entry_table import MH_STORE_PUT, MH_STORE_FREE
+from core.msel_split_words import MselSplitRoute
+from model_selection.msel_split_plan_run import (
+    MselCodes, msel_prog_store, msel_stratified_on_slot, msel_default_folds_stored,
+)
 
 #: The scope cache of model selection's label codes on the program image's
 #: x_prep store (StratifiedKFold's program route).
@@ -92,3 +110,41 @@ def msel_scope_codes_put(scope: Int, store: EntryRef, ops: ArenaStoreOps, prefix
         arena_cache_free(store, ops, store_id)
         return ArenaCachePut(kept, False)
     return ArenaCachePut(store_id, True)
+
+
+def msel_scope_codes_slot(route: MselSplitRoute, labels: MselCodes, form: Int, k: Int) raises -> Int:
+    """StratifiedKFold's codes slot kept by the calling thread's caller-held resident scope (module note, BEHIND THE C
+    INTERFACE), or -1: no scope (also the CPU column, `resident_scope_block`), a plan that reads no program slot
+    (`msel_stratified_on_slot`), or codes below the scope's floor; the plan then puts and frees its own slot as before.
+    `labels` the core's codes, alive through the plan. Once per split call."""
+    if resident_active() == MEMBER_SCOPE_NONE:
+        return -1
+    if labels.n <= 0 or labels.address == 0 or not msel_stratified_on_slot(route, labels, form, k):
+        return -1
+    var block = List[Int]()
+    if resident_scope_block(labels.address, labels.n, block) == 0:
+        return -1
+    var put = msel_scope_codes_put(block[0], msel_prog_store(route), labels.address, labels.n, labels.address,
+                                   labels.n, block[1])
+    _ = len(block)  # its scope and pin words are read above
+    return put.store_id
+
+
+def msel_scope_helper_codes_id(route: MselSplitRoute, n: Int, k: Int, codes: MselCodes, coded: Bool,
+                               sabotage: Bool) raises -> Int:
+    """The stratified default folds' codes block kept by the calling thread's caller-held resident scope in the
+    model-selection helper table's own store (prefix MSEL_HELPER_CODES_PREFIX, its operation numbers
+    `msel_helper_store_ops` registered with the scope's first cache), or -1 (no scope, a plan that puts no codes:
+    `msel_default_folds_stored`, codes below the floor; the plan then puts and frees its own block as before). Once
+    per default-folds plan."""
+    if resident_active() == MEMBER_SCOPE_NONE:
+        return -1
+    if codes.address == 0 or not msel_default_folds_stored(n, k, codes, coded, sabotage):
+        return -1
+    var block = List[Int]()
+    if resident_scope_block(codes.address, codes.n, block) == 0:
+        return -1
+    var put = msel_scope_codes_put(block[0], route.helpers, msel_helper_store_ops(), String(MSEL_HELPER_CODES_PREFIX),
+                                   codes.address, codes.n, codes.address, codes.n, block[1])
+    _ = len(block)  # its scope and pin words are read above
+    return put.store_id
