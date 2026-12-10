@@ -74,7 +74,9 @@ def _key_text(address: Int) -> String:
     while src[i] != 0:  # small-loop(the bytes of one array name)
         bytes.append(src[i])
         i += 1
-    return String(StringSlice(unsafe_from_utf8=Span(bytes)))
+    var result = String(StringSlice(unsafe_from_utf8=Span(bytes)))  # (lane core-audit2: as capi `_c_text`, the bytes
+    _ = len(bytes)  # named again after the copy: AGENTS.md part 6)
+    return result^
 
 
 def _what(est: String, method: String) -> String:
