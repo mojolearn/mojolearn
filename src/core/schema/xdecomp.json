@@ -1111,7 +1111,7 @@
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit_xy", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "n_neighbors", "type": "number", "truncate": true, "default": 5, "none": -1, "pack": {"word": 4},
          "refuse_when": [
            {"if": {"all": [{"param": "@self", "none": false}, {"param": "radius", "none": false}]}, "text": "Both n_neighbors and radius are provided. Use Isomap(radius={param_str:radius}, n_neighbors=None) if intended to use radius-based neighbors"},
@@ -1206,7 +1206,7 @@
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit_xy", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "method", "type": "enum", "default": "standard", "pack": {"word": 4},
          "spellings": {"standard": 0, "ltsa": 1, "hessian": 2, "modified": 3},
          "enum_text": "LocallyLinearEmbedding: unrecognized method {repr}",
@@ -1285,7 +1285,7 @@
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit_xy", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "metric", "type": "hook", "hook": "x_decomp/xdecomp_schema.mojo manifold_metric_hook", "default": "euclidean",
          "pack": {"word": 4},
          "note": "FILE FIX manifold_metric (p_default 2, params_param metric_params, who MDS, power_word 5): the hook packs the code into word 4 and minkowski's p code / power into word 5.",
@@ -1368,7 +1368,7 @@
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit_xy", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."},
         {"name": "metric", "type": "hook", "hook": "x_decomp/xdecomp_schema.mojo manifold_metric_hook", "default": "euclidean",
          "pack": {"word": 4},
          "note": "FILE FIX manifold_metric (p_default 2, params_param metric_params, who ClassicalMDS, power_word 5): as MDS's.",
@@ -1436,7 +1436,7 @@
         {"name": "device", "type": "device", "default": null,
          "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""],
          "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}",
-         "stage": "fit", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
+         "stage": "construct", "value": "str|None", "doc": "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation."}
       ],
       "methods": [
         {"name": "fit", "op": "FIT", "inputs": ["X:F32[n,d]"], "output": "self", "input_names": {"X": "user_items"}, "python_no_y": true, "python_positional": ["show_progress"],
