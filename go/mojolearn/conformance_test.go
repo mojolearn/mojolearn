@@ -6,7 +6,7 @@
 // per estimator is refused with the core's exact text at the stage Python refuses it; an unknown fit keyword is
 // refused in Python's words; numeric labels are the core's, and text labels (one packed TEXT y: classes_ in Python's
 // str order, predict answering the labels, score on text); a target axis; the library's column, device and
-// numeric_mode by its rule; the fitted digest; each function's inline cases (capi/tests/function_conformance.json,
+// numeric_mode by its rule; the fitted digest; each function's inline cases (capi/tests/conformance.cases,
 // replayed as capi/tests/function_smoke.c does). Every expected text comes from the JSON (the core's words).
 
 package mojolearn
@@ -97,7 +97,7 @@ type functionCase struct {
 	cases          []functionInlineCase
 }
 
-// functionInlineCase is one lane case of a function, inline in capi/tests/function_conformance.json (lane P3-W1B):
+// functionInlineCase is one lane case of a function, inline in capi/tests/conformance.cases (lane P3-W1B):
 // its named values, its arrays as data, its expected outputs and its refusal ("": the call succeeds).
 type functionInlineCase struct {
 	source  string
@@ -775,7 +775,7 @@ func TestGeneratedMethodsMatchTheCore(t *testing.T) {
 
 // chdirRepositoryRoot makes the repository root the working directory until the test ends: a function case text naming a
 // repository file or output directory ("src/..." or "build/...": lm_corpus.prepare's corpus, rank file and cache in
-// capi/tests/function_conformance.json) is relative to the root, and `go test` runs in go/mojolearn (parity-api audit,
+// capi/tests/conformance.cases) is relative to the root, and `go test` runs in go/mojolearn (parity-api audit,
 // 2026-12-09; was: the core could not open those files from the package directory). No test of this package is
 // parallel, so the working directory is this test's alone while it runs.
 func chdirRepositoryRoot(t *testing.T) {

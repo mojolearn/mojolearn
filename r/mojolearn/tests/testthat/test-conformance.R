@@ -18,7 +18,7 @@ test_that("the conformance cases are of the package's schema", {
   expect_identical(conformance_cases$schema_hash, mojolearn:::.ml_schema_hash)
 })
 
-# The fixture of a case (spec C29: "shared", or "counts" for the count-data estimators; capi/tests/conformance.json
+# The fixture of a case (spec C29: "shared", or "counts" for the count-data estimators; capi/tests/conformance.cases
 # "fixtures"), and its X as a matrix.
 case_fixture <- function(case) conformance_cases$fixtures[[case$fixture]]
 case_x <- function(fx) matrix(fx$x, nrow = fx$rows, ncol = fx$cols, byrow = TRUE)
@@ -141,7 +141,7 @@ test_that("ABI 10: the fit forms of the cases (y alone, label counts, rank-3 X) 
 })
 
 test_that("an estimator the C path does not serve yet is refused by name at construction (spec C27, C31)", {
-  # conformance.json "skip": c_pending (the core's words for the estimator) or unrouted (its family has no route
+  # conformance.cases "skip": c_pending (the core's words for the estimator) or unrouted (its family has no route
   # in this library): mojolearn_estimator_new_named refuses it before any parameter is read
   pending <- conformance_cases$skipped[conformance_cases$skipped %in% c("c_pending", "unrouted")]
   for (est in names(pending)) {
@@ -160,7 +160,7 @@ test_that("a keyword-only parameter is never filled positionally; a misspelled n
 })
 
 test_that("the ABI 6 cases: an unknown fit keyword, numeric labels in the core, a target axis", {
-  # every adapter replays these (capi/tests/conformance.json; lane CORE-ADMIT)
+  # every adapter replays these (capi/tests/conformance.cases; lane CORE-ADMIT)
   for (case in conformance_cases$cases) {
     fx <- case_fixture(case)
     est <- case$estimator
@@ -226,7 +226,7 @@ test_that("KMeans accepts tol = Inf, as scikit-learn and the core do", {
 })
 
 test_that("the ABI 7 cases: the library's column, device and numeric_mode by its rule, the fitted digest", {
-  # every adapter replays these (capi/tests/conformance.json `column_cases`; lane CAPI-DEVICES)
+  # every adapter replays these (capi/tests/conformance.cases `column_cases`; lane CAPI-DEVICES)
   col <- mojolearn_column()
   expect_true(col$device %in% c("cpu", "gpu"))
   expect_true(col$numeric_mode %in% c("identical", "fast"))
