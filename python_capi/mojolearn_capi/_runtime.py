@@ -6754,7 +6754,13 @@ def _function_call(f, arrays, values, outs=()):
                     outputs[k] = _json.loads(_result_bytes(result.value, f.out_names[k]).rstrip(b"\0")
                                              .decode("utf-8"))
                 else:
-                    outputs[k] = _result_field(result.value, f.out_names[k])
+                    try:
+                        outputs[k] = _result_field(result.value, f.out_names[k])
+                    except _CoreKeyError:
+                        # (lane fix-py-conf: an output the call's RESULT does not hold is not answered for these
+                        # values, None, as "@present" says where the core adds it: linalg.svd's U for
+                        # compute_uv=False. Error path only: no probe when the field is there)
+                        outputs[k] = None
     finally:
         if result.value:
             _result_free(result.value)
