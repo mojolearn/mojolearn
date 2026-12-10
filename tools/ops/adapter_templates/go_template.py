@@ -312,9 +312,15 @@ def go_positional(m):
                          "(python3 tools/ops/gen_member_schema.py)" % m["name"])
     takes = {i["name"] for i in m["inputs"]}
     names = [n for n in order if n in ("X", "y") and n in takes]
+    if "X" in takes and "X" not in names:
+        # lane left-rust: an X Python takes by keyword only (econml's fit(Y, T, *, X=None): DRLearner, S/T/X-Learner)
+        # is the argument after the positional ones (was: no X argument at all, so Go could not pass it); an optional
+        # one may be nil
+        names.append("X")
     # lane A3-GO: a method without X (a label transformer's y, a forecaster's series, __len__) takes y alone or
-    # nothing (mojolearn_member_call_named and mojolearn_member_fit take x NULL)
-    if names not in ([], ["y"], ["X"], ["X", "y"]):
+    # nothing (mojolearn_member_call_named and mojolearn_member_fit take x NULL). lane left-rust: y then X in Python's
+    # order (NearestNeighborMatch.estimate_att(y, X, treatment)) as Python gives them
+    if names not in ([], ["y"], ["X"], ["X", "y"], ["y", "X"]):
         raise ValueError("go_template: method %s has the positional order %s: the Go form passes X then y; add a "
                          "rule" % (m["name"], order))
     return [{"X": "x", "y": "y"}[n] for n in names]
@@ -334,26 +340,47 @@ def go_estimator_reason(e):
 def go_method_name(m):
     """The Go name of a method: its protocol's (Len, Items, At, Call) for a container or callable method, else
     Pascal of its PUBLIC name (offer.public_name: MCMC's fit is Python's `run`, Go's Run)."""
+    if m.get("go_name"):
+        return m["go_name"]  # lane left-rust: the naming rule's step 2 named it (go_offered)
     if m["hidden"]:
         # lane adapt2 (nn2b2 W2): the adapter's own call (bind_params through Model.bindHeld): unexported
         return go_name(lower_first(pascal(m["public"])), "method")
     return PROTOCOL_NAMES.get(m.get("protocol")) or go_name(pascal(m["public"]), "method")
 
 
+#: lane left-rust (the naming rule's step 2, as rust_template's Names.take `core`): the suffix a method or accessor
+#: takes when its Go name and its core name's Pascal are both taken in its type
+STEP2_SUFFIX = {"method": "Method", "attribute": "Attr"}
+
+
+def step2_name(core, go, taken, kind):
+    """THE NAMING RULE'S STEP 2 (lane left-rust, 2026-12-10): a method or accessor whose Go name `go` is taken in its
+    type (by the embedded *Model's Close / Save / VendorUsed, or by another method: Conv2d's forward_tensor is Python's
+    `forward`, beside Forward) takes the Pascal of its CORE name when that is free (ForwardTensor), else `go` with the
+    kind's suffix (CloseMethod, AteAttr), so the type's member keeps its name and the class's own is served beside it;
+    None when both are taken."""
+    for alt in (go_name(pascal(core), kind), go + STEP2_SUFFIX[kind]):
+        if alt and alt not in taken:
+            return alt
+    return None
+
+
 def type_name(name):
     """An estimator's Go type: its Python class name as it is (KMeans); a core name that is not a Go type name
     (make_scorer, a dotted name) is Pascal of it (MakeScorer), and its type's doc says its core name
-    (names.renamed_doc). A name with a leading underscore stays as it is (refused by Names.take: private in the core's
-    Python surface, never exported)."""
+    (names.renamed_doc). A name with a leading underscore (the core's `_IterableCV`, a class Python keeps private) is the
+    Pascal of it too (IterableCV), as C++ serves it (n_IterableCV) and Python (its one leading underscore kept): lane
+    left-rust (was: kept as it is and refused by Names.take, the type LEFT)."""
     name = str(name)
-    if IDENT.match(name) or name.startswith("_"):
+    if IDENT.match(name):
         return name
     return go_name(pascal(name), "type")
 
 
 def accessor_name(a):
-    """The Go name of a fitted attribute's accessor: Pascal of its name (cluster_centers_ -> ClusterCenters)."""
-    return go_name(pascal(a["name"]), "attribute")
+    """The Go name of a fitted attribute's accessor: Pascal of its name (cluster_centers_ -> ClusterCenters); the
+    naming rule's step 2 may have named it (go_offered, lane left-rust)."""
+    return a.get("go_name") or go_name(pascal(a["name"]), "attribute")
 
 
 # lane thin8-g1 (core8 / capi-root2 FOR THE LANGUAGE LANES): an estimator's check(X, *, method=None) is ITS OWN admit
@@ -535,7 +562,14 @@ def go_offered(plans):
             why = go_offer_reason(m)
             go = go_method_name(m)
             if why is None and go in taken:
-                why = "Go name %s meets %s" % (go, taken[go])
+                # lane left-rust: the naming rule's step 2 (step2_name) serves it beside the name it meets (an
+                # unexported adapter call keeps the refusal: no exported form of it is written)
+                alt = None if m["hidden"] else step2_name(m["name"], go, taken, "method")
+                if alt is None:
+                    why = "Go name %s meets %s" % (go, taken[go])
+                else:
+                    m = dict(m, go_name=alt, go_taken=go)
+                    go = alt
             if why:
                 left.append((e["name"], m["name"], why))
                 continue
@@ -547,7 +581,13 @@ def go_offered(plans):
             go = accessor_name(a)
             why = attribute_reason(a)
             if why is None and go in taken:
-                why = "no accessor: its Go name %s meets %s; read it with Attribute" % (go, taken[go])
+                # lane left-rust: the naming rule's step 2 (step2_name): DRLearner's ate_ beside its method Ate is AteAttr
+                alt = step2_name(a["name"], go, taken, "attribute")
+                if alt is None:
+                    why = "no accessor: its Go name %s meets %s; read it with Attribute" % (go, taken[go])
+                else:
+                    a = dict(a, go_name=alt)
+                    go = alt
             if why:
                 left.append((e["name"], a["name"], why))
                 continue
@@ -914,6 +954,9 @@ def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): what the caller hands over;
     the runtime adds nothing (a rank-4 Tensor is already n rows of c*h*w in C order: Tensor.view)."""
     out = ""
+    if m.get("go_taken"):
+        # lane left-rust (the naming rule's step 2, go_offered)
+        out += " Its Go name: %s is taken in this type (the naming rule's step 2)." % m["go_taken"]
     if m.get("x_table"):
         # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (runtime_table.go: a
         # *Table is an Array, MOJOLEARN_X_TABLE), its columns lent for the call
@@ -1229,6 +1272,8 @@ def admit_method_go(names, t, m, var, made, call_options):
     kinds = [o.get("kind") for o in outs]
     doc = "// %s runs the Python method %s (a typed core admission: the values in Python's order, checked by the core)" % (
         go, m["public"])
+    if m.get("go_taken"):
+        doc += " (its Go name: %s is taken in this type, the naming rule's step 2)" % m["go_taken"]
     if call_options:
         doc += ". Its keyword options: %s" % ", ".join(call_options)
     lines = []
@@ -1512,7 +1557,7 @@ def method_mixin(m):
         return None
     if m.get("label_sets"):
         return None  # lane thin8-g1: y the samples' label sets, a form of its own (method_go)
-    if m.get("x_rank4") or m.get("fit_keywords_of"):
+    if m.get("x_rank4") or m.get("fit_keywords_of") or m.get("go_taken"):
         return None  # a doc of its own (method_forms_doc), kept on its method
     if m.get("python_name") and m["python_name"] != m["name"]:
         return None
@@ -1546,8 +1591,8 @@ _ACCESSOR_EXPR = re.compile(r'^(attributeScalar|attributeVector|attributeAs)\[(\
 def accessor_mixin(a):
     """The mixin field type of a fitted attribute's accessor (runtime_mixins.go: `nFeaturesInScalar[int64]`), or None
     when it keeps its generated form: the same Go name, attribute and read as the mixin's."""
-    if a.get("compose_given"):
-        return None
+    if a.get("compose_given") or a.get("go_name"):
+        return None  # (lane left-rust: a step-2 name is no mixin's)
     try:
         _ret, expr, _tail = accessor_parts(a, None)
     except (KeyError, TypeError, ValueError):
@@ -1728,7 +1773,12 @@ def estimator_go(names, e):
         # (the class's fit as estimatorInfo.fit: the conformance runner's; the constructor runs it in its one call)
         out.append(method_info(fit_var, construct_fit))
         out.append("")
-    if e.get("python_def"):
+    if e.get("python_def") and pascal(e["python_def"]) == t:
+        # lane left-rust: the class IS Python's function (the core's make_scorer, Go's type MakeScorer): its Pascal is
+        # the type's own name, so the type's New is the function (was LEFT: the alias met the type)
+        out.append("// %s is Python's %s(...): %s." % (t, e["python_def"], new))
+        out.append("")
+    elif e.get("python_def"):
         # ABI 11 (f8 R2-F8b): Python makes it with a module-level function (make_scorer): that name, the same call
         alias = names.take(pascal(e["python_def"]), "estimator %s (its Python function %s)" % (t, e["python_def"]))
         out.append("// %s is Python's %s(...): %s." % (alias, e["python_def"], new))
@@ -1760,12 +1810,14 @@ def estimator_go(names, e):
     # info.params: deleted here, five lines each per estimator)
     out += options
     attrs = {a["name"]: a for a in e["attributes"]}
+    attrs.update({a["name"]: a for a in e["go_attributes"]})  # (lane left-rust: an accessor's step-2 name, go_offered)
     offered_attrs = {a["name"] for a in e["go_attributes"] if not a["compose_given"]}
     method_vars = []
     for m in e["offered_methods"]:
         var = names.take(lc + pascal(m["name"]) + "Method", "estimator %s method %s (its data)" % (t, m["name"]))
         method_vars.append((m, var))
-        prefix = t + pascal(m["public"])
+        # (lane left-rust: a method the naming rule's step 2 named keys its tables by that name: Conv2dForwardTensor)
+        prefix = t + (go_method_name(m) if m.get("go_taken") else pascal(m["public"]))
         owner = "estimator %s method %s" % (t, m["name"])
         # lane thin6-g1 (THE PARAMETER TABLE, decided item 7): the method's keywords are ONE table <T><Method>Keywords,
         # given with Arg and read by the runtime's splitCall through methodInfo.keywords. (Deleted: option_funcs'

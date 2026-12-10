@@ -508,3 +508,43 @@ def test_a_nested_constant_is_an_any_tree():
         "var", 'map[string]any{"gpt": []any{nil, "byte", "note"}, "mamba": []any{nil, "", "x"}}')
     assert go_template.const_value({"value": [1, "a", None, 2.5]}) == ("var", '[]any{int64(1), "a", nil, float64(2.5)}')
     assert go_template.const_value({"value": [float("nan"), "a"]}) is None
+
+
+def test_a_taken_name_takes_the_core_name_then_the_suffix():
+    # lane left-rust (the naming rule's step 2, step2_name): a method whose Go name is taken in its type is served
+    # beside it: Python's `forward` of forward_tensor by its core name; a class's own close beside the embedded
+    # *Model's Close by the suffix; an accessor beside a method of its name by "Attr"
+    fwd = method("forward", "PREDICT", "rows")
+    tensor = method("forward_tensor", "PREDICT", "rows", python_name="forward")
+    close = method("close", "PREDICT", "rows")
+    ate = {"name": "forward_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
+    text = render(manifest([estimator(methods=[method(), fwd, tensor, close], attributes=[ate])]))[ESTIMATORS]
+    assert "meets" not in text
+    assert "func (e *T) Forward(" in text and "func (e *T) ForwardTensor(" in text
+    assert "func (e *T) CloseMethod(" in text and "Close is taken in this type" in text
+    assert "ForwardAttr()" in text
+
+
+def test_python_def_of_the_types_own_name_is_its_new():
+    # lane left-rust: the core's make_scorer is Go's type MakeScorer; Python's function is its New (was LEFT: the
+    # alias met the type)
+    text = render(manifest([estimator("make_scorer", python_def="make_scorer", role="spec", methods=[])]))[ESTIMATORS]
+    assert "// LEFT" not in text
+    assert "type MakeScorer struct" in text and "func MakeScorer(" not in text
+    assert "// MakeScorer is Python's make_scorer(...): NewMakeScorer." in text
+
+
+def test_a_private_core_class_is_its_pascal():
+    # lane left-rust: _IterableCV (Python keeps it private) is Go's IterableCV, its doc naming the core name
+    text = render(manifest([estimator("_IterableCV")]))[ESTIMATORS]
+    assert "// LEFT" not in text and "type IterableCV struct" in text and "`_IterableCV`" in text
+
+
+def test_y_then_x_and_a_keyword_only_x():
+    # lane left-rust: Python's (y, X, treatment) order is Go's (y, x); econml's fit(Y, T, *, X=None) takes x after y
+    ys = [x_input(), {"name": "y", "dtype": "F32", "shape": "[n]", "optional": False, "class_codes": False,
+                      "labels": False}]
+    att = method("estimate_att", "PREDICT", "rows", inputs=ys, positional=["y", "X", "treatment"])
+    assert go_template.go_positional(plan.method_plan(att)) == ["y", "x"]
+    dr = method(inputs=[x_input(optional=True), ys[1]], positional=["y", "T"])
+    assert go_template.go_positional(plan.method_plan(dr)) == ["y", "x"]
