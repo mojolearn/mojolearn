@@ -12,8 +12,22 @@ from geostat.device import run_device
 from geostat.native_abi import GEOSTAT_NATIVE_ABI, GEOSTAT_OP_DEVICE_RUN
 
 
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
+
+
 def geostat_native_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                        result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
+    """THE DEVICE-WORK LOCK (lane pin-rest, core/device_work_lock.mojo DEVICE_WORK_ROOT0): `run_device` runs on
+    geostat/device.mojo `geo_ctx`, fixed at device 0, so the entry holds the caller's record and device 0's around
+    its body (it held none before: the GEOSTAT member's plain hold, the caller's plan root, was all)."""
+    var hold = DeviceWorkHold(device_work_entry_root0())
+    var status = _geostat_native_v1_body(operation, aa, na, pp, np, ff, nf, result, context, sink)
+    hold.give()
+    return status
+
+
+def _geostat_native_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
+                            result: Int, context: Int, sink: NativeDescriptorError) -> Int:
     try:
         if operation != GEOSTAT_OP_DEVICE_RUN or na != 1 or np != 1 or nf != 0 or aa == 0 or pp == 0 or result == 0:
             raise Error("geostat native ABI: invalid request")

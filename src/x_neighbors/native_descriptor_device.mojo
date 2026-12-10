@@ -1118,7 +1118,7 @@ def xn_operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -
     raise Error("x_neighbors native ABI: unknown operation")
 
 
-from core.device_work_lock import DeviceWorkHold, device_work_entry
+from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 
 
 def xn_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -1126,7 +1126,7 @@ def xn_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
     """THE DEVICE-WORK LOCK (audit-device-lock, core/device_work_lock.mojo): the published GPU entry (the
     x_neighbors member's route and the C library's) holds the device's lock around its body, for every adapter;
     the body touches no Python."""
-    var hold = DeviceWorkHold(device_work_entry())
+    var hold = DeviceWorkHold(device_work_entry_root0())
     var status = _xn_native_v1_body(op, aa, na, pp, np, ff, nf, result, context, sink)
     hold.give()
     return status

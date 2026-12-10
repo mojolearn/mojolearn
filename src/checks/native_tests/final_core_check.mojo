@@ -16,8 +16,9 @@
    in front of a text naming no class).
 5. THE ROOT-0 WORK ADDRESS (core/device_work_lock.mojo DEVICE_WORK_ROOT0, lock-fix2 2(b)): on a thread bound to a plan
    rooted at device 3, a plain take selects device 3's record and a ROOT-0 take device 0's; a plain take made while the
-   thread holds device 0's record nests in it (no second record taken); `member_family_root0_context` names x_decomp and
-   x_neighbors and not the neural layers.
+   thread holds device 0's record nests in it (no second record taken); `member_family_root0_context` names x_decomp,
+   x_neighbors and the neural layers and not the neural blocks. Lane pin-rest: a ROOT-0 `DeviceWorkHold` takes device
+   3's record first, then device 0's, and `give()` frees both (fault arm: drop the `own` take in `DeviceWorkHold`).
 
 FAIL-PROOF EDITS (each must make a case fail): drop the DATA test in `_takes_no_dst` (case 1); drop the split_by scan
 (case 1, the sizes output); make `_dst_flat` row-major only (case 2); compare kinds without the `& 63` mask (case 3, the
@@ -38,11 +39,11 @@ from core.last_error import last_error_store, last_error_get
 from capi.capi_error import capi_error_set
 from core.device_work_lock import (
     device_work_at, device_work_at_root0, device_work_take, device_work_give, device_work_plan_bind,
-    device_work_plan_unbind, DEVICE_WORK_ROOT0,
+    device_work_plan_unbind, DEVICE_WORK_ROOT0, DeviceWorkHold, device_work_lend_at, device_work_lend_end,
 )
 from core.member_families import (
     member_family_root0_context, MEMBER_FAMILY_XDECOMP, MEMBER_FAMILY_XNEIGHBORS, MEMBER_FAMILY_NN_LAYER,
-    MEMBER_FAMILY_KMEANS,
+    MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_NN_BLOCK,
 )
 
 
@@ -164,11 +165,23 @@ def test_root0_work_address() raises:
             require(nested == at, "a plain take while holding device 0's record nests there")
             device_work_give(nested)
             device_work_give(pinned)
+            # lane pin-rest: a ROOT-0 HOLD takes the thread's own record (device 3's) first, then device 0's
+            var hold = DeviceWorkHold(at | DEVICE_WORK_ROOT0)
+            require(hold.own == at + 3 * 8 * 8, "a ROOT-0 hold takes the caller's own record first")
+            require(hold.token == at, "then device 0's record")
+            hold.give()
+            require(hold.own == 0 and hold.token == 0, "give() returns both records")
+            # the thread owns no record any more (a lend finds none to lend)
+            var lent = device_work_lend_at(at)
+            device_work_lend_end(lent)
+            require(lent == 0, "both records were freed")
         finally:
             device_work_plan_unbind()
     require(member_family_root0_context(MEMBER_FAMILY_XDECOMP), "x_decomp runs on device 0's context")
     require(member_family_root0_context(MEMBER_FAMILY_XNEIGHBORS), "x_neighbors runs on device 0's context")
-    require(not member_family_root0_context(MEMBER_FAMILY_NN_LAYER), "the neural layers follow the plan root")
+    # lane pin-rest: the neural layers run on the one sequence context (device 0); the blocks follow the plan root
+    require(member_family_root0_context(MEMBER_FAMILY_NN_LAYER), "the neural layers run on device 0's context")
+    require(not member_family_root0_context(MEMBER_FAMILY_NN_BLOCK), "the neural blocks follow the plan root")
     require(not member_family_root0_context(MEMBER_FAMILY_KMEANS), "a multi-GPU driver family follows its plan")
 
 
