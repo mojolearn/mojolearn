@@ -1091,6 +1091,22 @@
         "states": [{"of": "batches", "at": 0, "as": "$b"}]},
        {"get_param": "length", "on": "$b", "expect": [{"of": "kind", "values": [0]}, {"of": "integer", "values": [4]}]},
        {"get_param": "tokens_dir", "on": "$b", "expect": [{"of": "kind", "values": [3]}, {"of": "text", "same_as": "$dir.text"}]}
+     ]},
+    {"name": "p3nn1_refusal_case", "fixture": "capi/tests/smoke_p3nn1.h:400-466 (5962180d95) nn1_refusal_case: an inference Session(record False) with x = tensor([[1, 2], [3, 4]], requires_grad False): one refusal per admission group of autograd/session_op_admit.mojo in the door's words (the C compared substrings): linear(x, x, None, 'gelu') (ops door :1502), mse(x, x, 'none') (:1661), dropout(x, 1.0) (:1643), layer_norm(x, x, x, 0.0) (:1600); after close(), scalar(x) is refused ('this session is closed', :818) (version 2 from: the tensor id as an INT value; the C passed the values positionally, here by the manifest's names)",
+     "estimator": "Session", "construct": [{"param": "record", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "tensor", "as": "$x", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}], "arrays": [{"key": "x", "dtype": "F32", "rows": 2, "cols": 2, "data": [1.0, 2.0, 3.0, 4.0]}]},
+       {"method": "linear", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight", "from": "$x.result", "kind": "int"}, {"key": "bias", "kind": "None"}, {"key": "activation", "kind": "str", "text": "gelu"}],
+        "refusal": {"contains": "activation must be None"}},
+       {"method": "mse", "values": [{"key": "prediction", "from": "$x.result", "kind": "int"}, {"key": "target", "from": "$x.result", "kind": "int"}, {"key": "reduction", "kind": "str", "text": "none"}],
+        "refusal": {"contains": "reduction must be 'mean' or 'sum'"}},
+       {"method": "dropout", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "p", "kind": "float", "number": 1.0}],
+        "refusal": {"contains": "p must be in [0, 1)"}},
+       {"method": "layer_norm", "values": [{"key": "x", "from": "$x.result", "kind": "int"}, {"key": "weight", "from": "$x.result", "kind": "int"}, {"key": "bias", "from": "$x.result", "kind": "int"}, {"key": "eps", "kind": "float", "number": 0.0}],
+        "refusal": {"contains": "eps must be positive"}},
+       {"method": "close"},
+       {"method": "scalar", "values": [{"key": "h", "from": "$x.result", "kind": "int"}],
+        "refusal": {"contains": "this session is closed"}}
      ]}
   ]
 }
