@@ -791,7 +791,8 @@ def _x_admit_ranks(x_vector: Int, given: Bool) -> Int:
     return admission_x_ranks(x_vector, given)
 
 
-def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld, x_vector: Int = 0) raises:
+def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _StridedHeld, x_vector: Int = 0,
+                ids: Bool = False) raises:
     """THE STRIDED X, y AND WEIGHTS of a call (interface version 14, lane core-admission W-ADM2, applied by lane
     wire5-core at the C boundary so no core cast changes its signature): each view whose dtype word carries
     MOJOLEARN_LAYOUT_STRIDED is admitted by core/admission_array.mojo `admission_array` in Python's words and replaced by
@@ -816,7 +817,12 @@ def _strided_in(mut call: MemberCall, mask: Int, family: Int, mut held: _Strided
             accept |= _ACCEPT_FP_WORDS
         var x_ranks = _x_admit_ranks(x_vector, given)
         var desc = call.x.data
-        var a = admission_array(desc, accept, x_ranks, "X", False, not given, held.x)
+        # lane core12 (core11 / last-g2 doubt, the ids X): a method whose X is int64 ids (`ids`, SchemaMethod.x_ids)
+        # never meets the float32 conversion (a float64 id above 2^24 would round) and its integers go to int64 (an
+        # int64 id above 2^53 would round in float64): a dense X (a size-1 axis of any stride is dense: `_c_dense`,
+        # MATLAB's 1 x n X(:).') is taken by pointer as before; a non-dense one is copied exactly, then cast to int64
+        # once by `member_call_ids_x`. One Bool for every other call
+        var a = admission_array(desc, accept, x_ranks, "X", ids, not given and not ids, held.x)
         var steps = 0
         if a.rank == 3 and x_vector < METHOD_X_LEAD_ROWS:
             steps = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[7])  # extents[1]
@@ -1475,12 +1481,14 @@ def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, col
         var strided = _StridedHeld()
         # (lane thin2-core, row 23: a rank-1 X in the method's stated form; one bit test without a strided X)
         _x_table_refuse(entry, op, query - 1 if query > 0 else -1, x, x_dtype)  # lane core12: one bit test else
+        # lane core12: the ids method's test read once, before the admission (it takes an ids X exactly) and after
+        var ids = len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, query - 1 if query > 0 else -1)
         _strided_in(call, entry[].record.mask, family, strided,
-                    _x_vector(entry, op, query - 1 if query > 0 else -1, x, x_dtype & ~CAPI_ARRAY_INOUT))
+                    _x_vector(entry, op, query - 1 if query > 0 else -1, x, x_dtype & ~CAPI_ARRAY_INOUT), ids)
         if len(strided.x) > 0:
             x_inout = False  # lane core11: a converted X is a copy, nothing is written back (as `_call_named_body`)
         var ids_held = List[Int64]()
-        if len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, query - 1 if query > 0 else -1):
+        if ids:
             # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core (one length
             # test for every state without an id method)
             member_call_ids_x(entry[].record.name, call, ids_held)
@@ -2270,14 +2278,16 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         # (lane thin4-core, D1 a: a fit too, every x form; kept for the RESULT answer in X's terms below)
         var x_form = _x_vector(entry, op, method_query, x, x_dtype & ~CAPI_ARRAY_INOUT)
         _x_table_refuse(entry, op, method_query, x, x_dtype)  # lane core12: one bit test without a table X
-        _strided_in(call, entry[].record.mask, family, strided, x_form)
+        # lane core12: the ids method's test read once, before the admission (it takes an ids X exactly) and after
+        var ids = len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, method_query)
+        _strided_in(call, entry[].record.mask, family, strided, x_form, ids)
         if len(strided.x) > 0:
             # lane core11 (py-thin FOR core 3): an X the core CONVERTED (a copy in `strided.x`) is never the caller's
             # words, so copy=False writes nothing back (numpy keeps a converted array a copy; the old dense path marked
             # only a float32 X taken by pointer); an X admitted by pointer keeps the write-back. One length test
             x_inout = False
         var ids_held = List[Int64]()
-        if len(entry[].record.ids_ops) > 0 and entry[].record.takes_ids(op, method_query):
+        if ids:
             # lane core10 (item 4): int64 ids given as float64 / float32 / int32, cast once by the core
             member_call_ids_x(entry[].record.name, call, ids_held)
         var names_held = List[UInt64]()
