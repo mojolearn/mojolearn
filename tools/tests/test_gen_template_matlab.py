@@ -106,6 +106,31 @@ def test_matlab_own_names_take_the_suffix_and_keep_the_core_name():
     assert "Est.size" not in files[PKG + "+internal/ml_generated.m"]
 
 
+def test_matlab_own_names_are_read_from_their_file():
+    # audit matlab-mojo: MATLAB_OWN is derived from matlab_own_names.txt (its sources in its header), not a hand set;
+    # the operators the hand set missed take the suffix too
+    for name in ("delete", "isvalid", "subsref", "numArgumentsFromSubscript", "uminus", "mrdivide", "power", "int32",
+                 "string", "size", "sort"):
+        assert name in mt.MATLAB_OWN, name
+    assert "contains" not in mt.MATLAB_OWN and "sum" not in mt.MATLAB_OWN
+    text = render(manifest([estimator(methods=[fit(), method("uminus")])]))[PKG + "Est.m"]
+    assert "        function varargout = uminus_(obj, varargin)" in text
+
+
+def test_protocol_contains_keeps_its_core_name_with_iskey_beside_it():
+    # audit matlab-mojo (the names rule): Python's `key in obj` is the core method `contains`, offered by that name;
+    # isKey (containers.Map's word) forwards to it
+    has = method("contains", inputs=(), form="result", protocol="contains", python_name="__contains__", call="admit",
+                 outputs=[{"name": "found", "kind": "int", "dtype": "I64", "shape": None, "role": "values"}],
+                 params=[{"name": "name", "value": "str", "default": None, "keyword_only": False, "stage": "call",
+                          "doc": "The name.", "required": True}])
+    text = render(manifest([estimator(methods=[fit(), has])]))[PKG + "Est.m"]
+    assert "        function varargout = contains(obj, varargin)" in text
+    assert "obj.apply_method('contains', varargin{:});" in text
+    assert "        function varargout = isKey(obj, varargin)" in text
+    assert "[varargout{1:max(nargout, 1)}] = obj.contains(varargin{:});" in text
+
+
 def test_a_runtime_name_fails_generation():
     # lane matlab-mojo (the names rule, as Rust's / Go's NameClash): a core member meeting a name of
     # +mojolearn/Model.m (read from the file) fails generation, naming both sides; never LEFT, never suffixed

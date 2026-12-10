@@ -78,17 +78,29 @@ RUNTIME_VERBS = {"fit", "partial_fit", "predict", "transform", "inverse_transfor
 #: MATLAB'S OWN NAMES (lane matlab-mojo; was half of RUNTIME_NAMES, whose members were LEFT): the names of MATLAB's
 #: handle class and of the functions MATLAB calls on any object. A generated method or property of one of these names
 #: would overload MATLAB's own for the class (size, end, sort, ...), so it takes the one suffix rule
-#: (names.RENAME_SUFFIX: `size` -> `size_`), its help naming the core name (`member_name`)
-MATLAB_OWN = frozenset({
-    # handle
-    "delete", "addlistener", "listener", "notify", "findobj", "findprop", "isvalid", "eq", "ne", "lt", "le", "gt", "ge",
-    # any object
-    "display", "size", "numel", "length", "ndims", "isempty", "end", "subsref", "subsasgn", "subsindex", "horzcat",
-    "vertcat", "cat", "repmat", "reshape", "class", "isa", "properties", "methods", "events", "isprop", "ismethod",
-    "saveobj", "loadobj", "copy", "set", "get", "double", "single", "char", "logical", "struct", "cell", "disp",
-    "isequal", "sort", "plus", "minus", "times", "mtimes", "and", "or", "not", "transpose", "ctranspose", "colon",
-    "empty",
-})
+#: (names.RENAME_SUFFIX: `size` -> `size_`), its help naming the core name (`member_name`). Audit matlab-mojo: DERIVED,
+#: read from matlab_own_names.txt beside this file (its sources in its header: `methods('handle')`, which
+#: run_tests.m checks live, and MATLAB's documented default-behavior and operator functions); the hand set it replaces
+#: missed uminus / uplus / rdivide / ldivide / mrdivide / mldivide / power / mpower, the integer and text converters
+#: and numArgumentsFromSubscript
+MATLAB_OWN_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "matlab_own_names.txt")
+
+
+def _matlab_own_names(path=MATLAB_OWN_PATH):
+    """The names of matlab_own_names.txt (one per line; `#` starts a comment). Raises when the file lists no handle
+    method or no indexing function (a moved or emptied file)."""
+    out = set()
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            line = line.split("#", 1)[0].strip()
+            if line:
+                out.add(line)
+    if "delete" not in out or "subsref" not in out:
+        raise ValueError("matlab_template: %s does not list MATLAB's own names" % path)
+    return frozenset(out)
+
+
+MATLAB_OWN = _matlab_own_names()
 #: the hand-written classes beside the generated ones in +mojolearn (one file per name): an estimator of one of these
 #: names FAILS generation (NameClash)
 RUNTIME_CLASSES = frozenset({"Model", "Tensor", "Error", "Windows"})
@@ -142,9 +154,10 @@ def member_name(source, what, owner, core):
 PROTOCOL_NAMES = {"len": "len", "iter": "items", "getitem": "getitem", "call": "invoke",
                   # audit doors-data D: Python's obj[key] = value (WaveletPacket's node edit): setitem(obj, key, value)
                   "setitem": "setitem",
-                  # lane matlab-mojo (never LEFT): Python's `key in obj` (Checkpoint / SafetensorsFile / HFConfig),
-                  # MATLAB's containers.Map word: m.isKey(name) answers the core's found word
-                  "contains": "isKey"}
+                  # lane matlab-mojo (never LEFT): Python's `key in obj` (Checkpoint / SafetensorsFile / HFConfig);
+                  # audit matlab-mojo: by its CORE name, m.contains(name) (the names rule; the lane had renamed it
+                  # isKey), with isKey beside it as containers.Map's word (estimator_file)
+                  "contains": "contains"}
 #: the inputs the runtime passes (X, y, sample_weight) and the array-valued keywords (plan.KEYWORD_INPUTS)
 MATLAB_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 #: MATLAB'S OFFER RULES (plan.method_left_reason / estimator_left_reason; the differences from plan.OFFER_RULES are
@@ -464,6 +477,11 @@ def matlab_offered(estimators, taken):
                     why, m["name"])))
                 continue
             members[mname.lower()] = "the method " + m["name"]
+            if m["protocol"] == "contains":
+                # (audit matlab-mojo: the isKey word estimator_file writes beside `contains` is a member name too)
+                if "iskey" in members:
+                    raise NameClash("MATLAB: %s's isKey (the word of its contains) meets %s" % (name, members["iskey"]))
+                members["iskey"] = "the isKey of " + m["name"]
             methods.append((mname, m))
         attrs = []
         for a in e["attributes"]:
@@ -762,6 +780,13 @@ def estimator_file(e):
                                                                                     m["name"])),
                   "            [varargout{1:max(nargout, 1)}] = obj.apply_method('%s', varargin{:});" % m["name"],
                   "        end"]
+        if m["protocol"] == "contains":
+            # (audit matlab-mojo: Python's `key in obj` keeps its core name, `contains`; MATLAB's containers.Map word
+            # `isKey` answers the same call, one line, no logic of its own)
+            lines += ["", "        function varargout = isKey(obj, varargin)",
+                      "            %%ISKEY  m.contains(key) by containers.Map's word: the core's found word.",
+                      "            [varargout{1:max(nargout, 1)}] = obj.%s(varargin{:});" % mname,
+                      "        end"]
     lines += ["    end", "end"]
     return "\n".join(lines) + "\n"
 

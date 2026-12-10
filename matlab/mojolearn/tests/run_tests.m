@@ -140,6 +140,36 @@ T = run_one(T, 'runtime: containers, explicit folds, record parts (lane forms-b)
 T = run_one(T, 'runtime: a table X laid out as the header says (lane forms-c)', @test_table_x);
 T = run_one(T, 'runtime: the warning classes of every notice category (lane forms-c)', @test_notice_words);
 T = run_one(T, 'runtime: a split method answers one matrix per output (lane adapter-split-key)', @test_split_outputs);
+T = run_one(T, 'runtime: every handle method is one of MATLAB''s own names (matlab_own_names.txt)', ...
+            @test_matlab_own_names);
+end
+
+% audit matlab-mojo: the generator suffixes a core name that is one of MATLAB's own (matlab_template.py MATLAB_OWN, read
+% from tools/ops/adapter_templates/matlab_own_names.txt). Its handle section is checked against the live list here: a
+% handle method the file lacks fails, naming itself (add it to the file and regenerate). Skipped outside a checkout.
+function test_matlab_own_names()
+here = fileparts(mfilename('fullpath'));
+file = fullfile(fileparts(fileparts(fileparts(here))), 'tools', 'ops', 'adapter_templates', 'matlab_own_names.txt');
+if exist(file, 'file') ~= 2
+    skip('no checkout beside the package: %s', file);
+end
+text = fileread(file);
+lines = regexp(text, '\r?\n', 'split');
+listed = {};
+for k = 1:numel(lines)  % (the file's few lines)
+    line = strtrim(regexprep(lines{k}, '#.*$', ''));
+    if ~isempty(line)
+        listed{end + 1} = line; %#ok<AGROW>
+    end
+end
+try
+    own = methods('handle');
+catch err
+    skip('methods(''handle'') is not answered here: %s', err.message);
+end
+own = own(~strcmp(own, 'handle'));  % (the constructor, where the list names it)
+missing = own(~ismember(own, listed));
+check(isempty(missing), 'handle methods missing from %s: %s', file, strjoin(missing(:)', ', '));
 end
 
 % lane adapter-split-key: a fit on rows x outputs labels answers a split method (the manifest's split_by_attribute) as
