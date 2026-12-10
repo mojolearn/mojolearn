@@ -300,7 +300,8 @@ def test_function_lists_dtypes_list_outputs_sparse_and_out():
                  params=[param("out", None, dst_of="ys")])
     text = pt.functions_py(manifest(estimator(), functions=[f]))
     compile(text, "_generated_functions.py", "exec")
-    assert "dtypes={'xs': ('F64', 'C64'), 'named': ('U8',)}" in text
+    # (core12 last-py N3: every array is described; the core admits the dtypes each takes, so none is emitted)
+    assert "dtypes=" not in text
     assert "lists={'xs': 'list', 'named': 'named'}" in text
     # (lane adapters-thin: the core answers list and per-item outputs as "<output>.<i>" fields)
     assert "list_outputs={'ys': 'ys.', 'per': 'per.'}" in text

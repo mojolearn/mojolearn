@@ -192,8 +192,9 @@ def test_attribute_containers_and_spelling_and_split_fields():
 
 
 def test_g12_w1_closed_text_and_g03_w9_tuple_constants():
+    # core12: the words after close are the core's (mojolearn_estimator_closed_text): the class carries none
     text = estimators_text(estimator(closed_text="RuntimeError: closed"))
-    assert "_CLOSED_TEXT = 'RuntimeError: closed'" in text
+    assert "_CLOSED_TEXT" not in text
     assert pt._deep_tuple([[1, 2], [3]]) == ((1, 2), (3,))
 
 
