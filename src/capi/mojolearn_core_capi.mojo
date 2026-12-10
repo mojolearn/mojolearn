@@ -6282,7 +6282,9 @@ def _c_views(n: Int, keys: Int, data: Int, ranks: Int, shapes: Int, dtypes: Int,
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=shapes)[i] if shapes != 0 else 0
         var rank = Int(rk[i])
         if address == 0 and (rank == 0 or at == 0) and data != 0:
-            given.views.append(FunctionView(0, 0, 0, 0))  # not given
+            # not given (an optional array left out), or a None item of an ARRAY LIST (lane core12: NULL data with
+            # rank 0 is the one None form in every language; an empty array has rank >= 1 and its shape)
+            given.views.append(FunctionView.no_array())
             continue
         if address != 0 and dtypes != 0 and (Int(t[i]) & ADMIT_LAYOUT_STRIDED) != 0:
             # interface version 14 (lane core-admission W-ADM3): a `mojolearn_strided` descriptor (its rank / shape

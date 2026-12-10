@@ -820,6 +820,10 @@ struct FunctionView(ImplicitlyCopyable, Movable):
     var dtype: Int
     var rank: Int
     var shape_at: Int
+    # lane core12 (last-g3 FOR core 1, last-py doubt): the caller gave NO ARRAY in this entry (NULL data with rank 0 or
+    # no shape: an optional array left out, or a None item of an ARRAY LIST). An EMPTY array (rank >= 1, an extent 0,
+    # data may be NULL: the Mojo API's address of no elements) is given and never this. Set by capi `_c_views` only.
+    var none: Bool
 
     def __init__(out self, data: Int, rows: Int, cols: Int, dtype: Int):
         """The rank 1 (`cols` 0) or rank 2 form: what every caller before ABI 9's ranks passes (no shape read)."""
@@ -829,6 +833,15 @@ struct FunctionView(ImplicitlyCopyable, Movable):
         self.dtype = dtype
         self.rank = 1 if cols == 0 else 2
         self.shape_at = 0
+        self.none = False
+
+    @staticmethod
+    def no_array() -> Self:
+        """An entry given as no array (NULL data, rank 0 or no shape): "not given" for an optional array, a None item
+        in an ARRAY LIST (`function_list_none_items`). Lane core12."""
+        var view = Self(0, 0, 0, 0)
+        view.none = True
+        return view
 
     @staticmethod
     def ranked(data: Int, rank: Int, shape_at: Int, dtype: Int) raises -> Self:
@@ -1095,6 +1108,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
 # ---- the refusal texts
 
 
+# lane core12 (last-py doubt): the words for a None item of an ARRAY LIST whose schema gives no `none_item_text`
+# (`function_list_none_items`); {item} is the item's 0-based place in the list. Python's words for a None where an
+# array is taken (the adapter's old `_array_in(None)` TypeError), now the core's in every language.
+comptime FUNCTION_NONE_ITEM_TEXT = "TypeError: {fn}() argument '{name}' item {item} is None, not an array"
+
+
 def _fill(text: String, fn_name: String, name: String) -> String:
     """`text` with {fn} and {name} filled (the function's and the argument's names)."""
     return text.replace("{fn}", fn_name).replace("{name}", name)
@@ -1254,14 +1273,19 @@ def function_list_none_items(plan: FunctionPlan, items: List[List[Int]], arrays:
     """Lane core11 (py-thin R7; was python_capi `_no_none_items`, before the call): an ARRAY LIST whose spec carries
     `none_item_text` refuses an item given as no array (NULL data: an adapter's None) in those words. Right after
     `function_admit_lists`, before any param is read, as Python raised it. One length test per list spec; the items of
-    such a list only (signal.waverec's coefficients)."""
+    such a list only (signal.waverec's coefficients).
+    Lane core12 (last-py doubt, last-g3 FOR core 1): EVERY array list refuses a None item, a list with no
+    `none_item_text` in the core's one default words (`FUNCTION_NONE_ITEM_TEXT`: Python's TypeError for a None where an
+    array is taken), so no language wraps a list; and a None item is the entry's `none` mark (NULL data with rank 0,
+    capi `_c_views`), never `data == 0` alone (an EMPTY array of the Mojo API has address 0 and is given). One Bool
+    per list item per call."""
     ref lay = plan.layout
     for i in range(len(items)):  # small-loop(the function's arrays)
-        if len(items[i]) == 0 or lay.arrays[i].none_item_text.byte_length() == 0:
-            continue
-        for j in range(len(items[i])):  # small-loop(the list's items)
-            if arrays[items[i][j]].data == 0:
-                raise Error(_fill(lay.arrays[i].none_item_text, lay.name, lay.arrays[i].name))
+        for j in range(len(items[i])):  # small-loop(the list's items; none for an array that is no list)
+            if arrays[items[i][j]].none:
+                var text = lay.arrays[i].none_item_text.copy() if lay.arrays[i].none_item_text.byte_length() > 0 else (
+                    String(FUNCTION_NONE_ITEM_TEXT).replace("{item}", String(j)))
+                raise Error(_fill(text, lay.name, lay.arrays[i].name))
 
 
 def function_bind_lists(plan: FunctionPlan, items: List[List[Int]], arrays: List[FunctionView],
