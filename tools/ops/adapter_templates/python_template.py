@@ -95,9 +95,10 @@ PROTOCOLS = {"len": "__len__", "iter": "__iter__", "getitem": "__getitem__", "ca
 # by the runtime's `_function_call` (layout only), and the function's own ("python_zip")
 # (lane thin6-core, item 1: "python_fields" and "python_nested" left this list: the core answers both nested,
 # core/function_call.mojo `_contain_outputs`, read by `nested_outputs`)
-FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "none_when_result",
-                         "result_word", "optional", "given_param", "handle_family", "text",
-                         "python_namedtuple")
+# (lane py-thin, core10 M12: "none_when_result" left this list: the core answers that output absent; "result_word"
+# stays, the word Python does not return)
+FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word", "optional", "given_param",
+                         "handle_family", "text", "python_namedtuple")
 FUNCTION_FORMS = ("python_zip", "python_bunch")
 # the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
 # transformer's methods of y)
@@ -551,14 +552,14 @@ def python_method_reason(m):
         rank = x["shape"].count(",") + 1
         if x.get("dtype") == "given":
             if rank not in (1, 2, 3):
-                # (parity-nn W-NN17: rank 3 in its own dtype too, n rows of t * f with MOJOLEARN_X_STEPS, `_x_in`)
+                # (parity-nn W-NN17: rank 3 in its own dtype too, one descriptor whose steps the core reads, `_x_in`)
                 # a "given" X (audit-p3-n-prophet X4) travels as a vector or a matrix in its own dtype
                 return "takes X of shape %s in its own dtype: the runtime passes a vector or a matrix" % x["shape"]
         elif x.get("dtype") == "C64":
             if rank != 2:
                 return "takes a complex X of shape %s: the runtime passes a complex matrix" % x["shape"]
         elif rank not in (2, 3):
-            # a matrix, or X of rank 3 (n x t x f) passed as n rows of t * f columns with MOJOLEARN_X_STEPS(t)
+            # a matrix, or X of rank 3 (n x t x f): one descriptor, the core reads t from its second extent
             return "takes X of shape %s: the runtime passes a matrix or a rank-3 array" % x["shape"]
     if y is not None and y.get("class_codes") and not y.get("labels") and op == "SCORE":
         pass  # lack-b W10: SCORE's y is the codes predict returns (EllipticEnvelope's +-1), passed as int32 as given
@@ -605,7 +606,7 @@ def python_method_reason(m):
             # (lane parity29: genfix round 8 let a tuple argument of keywords (the recurrent step's `state`) and a dict
             # argument whose entries are keywords (the recurrent load_state_dict's `state`) through the
             # python_positional check above but not this one, so both methods were still refused for LSTM / GRU / RNN
-            # x6 although method_lines lays them out: `_tuple_items` / `_dict_given`)
+            # x6 although method_lines lays them out: `_tuple_items` / `_kw_given`)
             return "takes the positional argument %s, which the runtime does not pass" % name
     for name, _method, _returns in m["flags"]:
         try:
@@ -1523,7 +1524,7 @@ def method_lines(e, m):
         given = "_with_arrays(%s, (%s,))" % (given, ", ".join("(%r, %s)" % (a, a) for a in fit_keyword_arrays(m)))
     if dict_kw:
         # (genfix round 8: the dict's entries as the call's keywords, by name; the core checks every name and shape)
-        given = "_dict_given(%s, %s)" % (given, dict_kw)
+        given = "_kw_given(%s, %s, \"array\")" % (given, dict_kw)
     if m.get("fit_keywords_of"):
         # lane wiring-core (parity-main G01 W1): RFE.fit(**fit_params): the nested estimator's fit keywords, sent by
         # name; the core reads them by that estimator's fit view (an unknown one refused in its words)
@@ -1564,7 +1565,7 @@ def method_lines(e, m):
     # (Deleted, lane thin4-core D1 a: the x forms' layout here, `_is_vector` / `_row_of`, `_rank_of` / `_column_of`,
     # `_shape_of` / `_lead_rows` / `_flat_column`, and the answer's `_scalar_if` / `_in_rank` / `_in_shape`. X goes as the
     # caller holds it (any rank, its strided descriptor); the core takes it in the method's form (SchemaMethod.x_vector)
-    # and answers in X's terms: mojolearn_member_output_form_x for a dst (the slot's `xform`), the RESULT laid out by
+    # and answers in X's terms: mojolearn_member_output_form_x for a dst (every call given X), the RESULT laid out by
     # the core for a named call.)
     # lack-a W2 / ABI 14 (lane wire5-gen, core-params row 26): the CORE chooses the method a call with these flags runs
     # (mojolearn_estimator_method_for: two flags, or a flag whose method is not served, refused in its words); the
@@ -2048,12 +2049,11 @@ def slot_lines(e, m):
     x = next((i for i in m["inputs"] if i["name"] == "X"), None)
     if x is not None and x.get("optional"):
         extra.append("x_optional=True")
-    if x is not None and x.get("dtype") in ("given", "C64"):
+    if x is not None and x.get("dtype") == "given":
+        # (lane py-thin, core10 M3: only "given" is read, `_x_given_in`; a C64 X and an x-form method's X are their
+        # descriptors like any X, every sizing call with X is mojolearn_member_output_form_x: the "C64" xdtype and the
+        # `xform` word deleted)
         extra.append("xdtype=%r" % x["dtype"])
-    if x is not None and any(m.get(k) for k in plan.X_FORM_KEYS):
-        # lane thin4-core (D1 a): the method states an x form (plan.CORE_READ_KEYS): its dst is sized by
-        # mojolearn_member_output_form_x from X's descriptor (the answer in X's terms); X goes as the caller holds it
-        extra.append("xform=True")
     fields = result_object_fields(m, {a["name"]: a for a in e["attributes"]})
     if fields:
         extra.append("result_object=(%r, %s)" % (m["result_object"]["class"], py_value(tuple(fields))))
@@ -2089,11 +2089,8 @@ def slot_lines(e, m):
     array_kw.update({a: (1 if fit_kw_arrays[a].get("variadic") else 0) for a in fit_keyword_arrays(m)})
     if array_kw:
         extra.append("array_kw=%s" % py_value(array_kw))
-    # parity-classic W4 (lane parity): a list keyword holding exactly one tuple, refused in the schema's words otherwise
-    array_one = {p["name"]: p["list_one_text"] for p in m.get("params", []) if p.get("array_block")
-                 and isinstance(p.get("list_one_text"), str)}
-    if array_one:
-        extra.append("array_one=%s" % py_value(array_one))
+    # (Deleted, lane py-thin (core10 M6): the "array_one" word; the core counts a list keyword's tuples and refuses in
+    # the schema's list_one_text, capi `_array_one_refusal`)
     absent = [o["name"] for o in m.get("outputs") or [] if o.get("absent_when_empty")]
     if absent:
         extra.append("absent=%s" % py_value(tuple(absent)))
@@ -2454,8 +2451,10 @@ def _class_body(e):
                 # the hidden method's named RESULT ("<i>.row_var", ...): layout only, read at each access
                 lo = a["list_of"]
                 target = next(mm for mm in e["offered_methods"] if mm["name"] == lo["method"])
-                # (ABI 14, lane wire5-gen, core-state row 30: the item count is the RESULT's own, "@nesting")
-                out.append("    %s = property(lambda self: _list_of_items(self.%s()), doc=%r)"
+                # (ABI 14, lane wire5-gen, core-state row 30: the item count is the RESULT's own, "@nesting"; lane
+                # py-thin, core10 M14: the core always answers it, so the one nested reader reads the list:
+                # `_list_of_items` and its count fallback deleted)
+                out.append("    %s = property(lambda self: _nest_flat(self.%s() or {}), doc=%r)"
                            % (a["name"], def_name(target), doc))
             elif a["answer"] == "class_value":
                 # lane integ2 (nn2b2 W2): the class's constant (a schedule's config kind), no C read
@@ -2480,12 +2479,11 @@ def _class_body(e):
                 rank, want = attribute_entry(a)
                 # (lane thin7-core: each list item's shape is the core's, item_shapes_from read by the core)
                 out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
-            elif a.get("state"):
-                # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
-                out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))
-            elif a.get("result"):
-                # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attribute (cv_results_, best_params_,
-                # best_score_, named_estimators_, ...) read through mojolearn_estimator_result, every field by name
+            elif a.get("state") or a.get("result"):
+                # ABI 11: a handle-valued attribute (handles wrapped in their class) or a meta-estimator's RESULT
+                # attribute (audit-p3-e0b SHARED NEED B: cv_results_, best_params_, named_estimators_, ...): both read
+                # through mojolearn_estimator_result, every field by name (lane py-thin: `_StateAttribute`, the same
+                # read, merged into `_ResultAttribute`)
                 out.append("    %s = _ResultAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a["compose_given"]:
                 fields, cparams = compose_fields(a, by_attribute)
@@ -2642,14 +2640,14 @@ def _estimators_lines(plans):
     out += plan.header_lines(left, "#")
     out += ['"""The estimators of mojolearn (generated from the Mojolearn core\'s schema)."""', "",
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
-            "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
+            "                       _ResultAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
             "                       _x_items, _ragged_items, _record_class,",
             "                       _PropertySetter,",  # (lane thin7-core: `_DictAttribute` is the core's mapping)
             # lane adapt2: the second wave's Python idioms (python_capi/mojolearn_capi/_runtime.py)
             "                       _ParamAttribute, _held_block, _delivered_block, _flatten_dict, _is_tensor_id,",
-            "                       _rebuild_from_state, _with_arrays, _list_of_items, _LiveAttribute,",
-            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_given, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
+            "                       _rebuild_from_state, _with_arrays, _nest_flat, _LiveAttribute,",
+            "                       _state_dict_out, _state_dict_in, _tuple_items, _dict_entry,", "                       _is_mapping, _is_bytes_like, _dict_of_block, _dict_of_value, _UNSET,",
             # adapters4 (genfix4 G4-2): another object's held arrays (GradScaler.step's optimizer)
             # lane parity-wiring (plan.container_of): a read presented as a tuple / list / dict; a method's call shaped
             "                       _held_of, _Contained,",  # (lane thin6-core: `_contain` deleted, the core's)
@@ -2965,7 +2963,7 @@ def function_lines(f, def_name=None):
                        if folded[n][0] in pairs else "_item(%s, %d)" % folded[n])) if n in folded else (n, expr)
                   for n, expr in arrays]
         # a folded value: its item when the tuple holds it, else its default object (nothing sent)
-        values = [(n, "_item_or(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
+        values = [(n, "_item(%s, %d, %s)" % (folded[n][0], folded[n][1], dflt), dflt) if n in folded
                   else (n, expr, dflt) for n, expr, dflt in values]
     kw_to = f.get("python_kwargs_to") if isinstance(f.get("python_kwargs_to"), dict) else None
     kw_pre = []
@@ -3144,18 +3142,11 @@ def function_lines(f, def_name=None):
         if items:
             arrays = list(arrays) + [(items, "_filled_items")]
         values = list(values) + [(structure, "_filled_tree", "None")]
-    item_texts = {p["name"]: p["item_text"] for p in f["params"] if p.get("item_text")}
-    if item_texts:
-        # lane wiring-core (parity-main G10 W6): a tuple / list value whose item is a bool or no number is refused in
-        # the param's words before the call (a bool would travel as a number); a check of types, no arithmetic
-        values = [(n, "_numbers_items(%s, %r)" % (expr, item_texts[n]), dflt) if n in item_texts else (n, expr, dflt)
-                  for n, expr, dflt in values]
+    # (Deleted, lane py-thin (core10 M5): the "item_text" `_numbers_items` check and the "undefined_returns"
+    # `_number_or` selection: the core refuses a bool or non-number item in the param's item words
+    # (SchemaParam.item_text) and reads any non-number of an undefined_returns param as its NaN (.undefined_any); the
+    # value is sent as given)
     ur = f.get("undefined_returns")
-    if ur:
-        # lane wiring-core (parity-main G01 W4): a value of that param that is no number is not sent (the core's NaN
-        # default), and the caller's own object is the answer when the result is undefined (the NaN)
-        values = [(n, "_number_or(%s, %s)" % (expr, dflt), dflt) if n == ur else (n, expr, dflt)
-                  for n, expr, dflt in values]
     # (Deleted, lane thin5-core D3: the "python_dict_data" wrapper's `_per_key` / `_chains` / `_unchain`. The core
     # loops a dict of arrays' keys (core/function_call.mojo `_per_key_call`, var_names its selection; the dict goes as
     # named items: `lists` "per_key" above), folds a (chain, draw, *shape) array ("fold_tail") and answers in the
@@ -3227,7 +3218,7 @@ def functions_py(plans):
            "# placed in its Python module by python_capi/mojolearn_capi/__init__.py (FUNCTIONS).", REGEN, "#"]
     out += plan.header_lines(left, "#")
     out += ['"""The public functions of mojolearn (generated from the Mojolearn core\'s function schema)."""', "",
-            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item, _item_or  # noqa: F401",
+            "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401",
             "from ._runtime import _pair_item  # noqa: F401",
             "from ._runtime import _digest_tree  # noqa: F401",
             # lane parity-wiring (python_kwargs_to): a nested estimator made from Python's **kwds by its class name
@@ -3241,8 +3232,8 @@ def functions_py(plans):
             "from ._runtime import _flat, _as_bytes, _no_none_items  # noqa: F401",
             # lane old-python-core r2 F2 (python_shards): a list of shards of arrays as the flat ARRAY LIST
             "from ._runtime import _shards_flat  # noqa: F401",
-            # lane wiring-core: a number param's undefined answer; an argument laid out by the manifest's forms
-            "from ._runtime import _number_or, _arg_form, _numbers_items  # noqa: F401", "",
+            # lane wiring-core: an argument laid out by the manifest's forms
+            "from ._runtime import _arg_form  # noqa: F401", "",
             # the names NUMBERS writes for a non-finite default (astro.propagate_orbits has an infinite one)
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", ""]
     out += default_name_lines(plans, True)

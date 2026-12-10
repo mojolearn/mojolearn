@@ -55,7 +55,9 @@ def test_g18_w1_none_when_result_and_g18_w5_fields():
         {"name": "rate", "kind": "scalar", "none_when_result": 0, "result_word": "has"},
         {"name": "has", "kind": "scalar"},
         {"name": "tests", "kind": "array", "python_fields": ["n", "mean"], "core_nested": True}]))
-    assert "'none_when_result': 0" in text and "'result_word': 'has'" in text
+    # lane py-thin (core10 M12): the core answers the output absent when its result word says so; Python keeps only the
+    # word to leave out of its answer
+    assert "'none_when_result'" not in text and "'result_word': 'has'" in text
     # (lane thin6-core, item 1: the mapping by name is the core's; the output is read nested, no Python form)
     assert "'python_fields'" not in text and "nested_outputs=('tests',)" in text
 
@@ -88,9 +90,11 @@ def test_g01_w4_undefined_returns_and_g10_w6_item_text():
                  outputs=[{"name": "score", "kind": "data"}], undefined_returns="replace_undefined_by")
     text = functions_text(f)
     # audit runtime-decisions: the argument stands in for the core's absent answer (was `_undefined_as`, a NaN test)
-    assert "_number_or(" in text and "return replace_undefined_by if _r is None else _r" in text
+    assert "return replace_undefined_by if _r is None else _r" in text
     assert "_undefined_as(" not in text
-    assert "_numbers_items(" in text and "'TypeError: bounds'" in text
+    # lane py-thin (core10 M5): the core reads a non-number as its NaN and refuses an item in the param's item words
+    # (SchemaParam.undefined_any / item_text): the wrapper sends both values as given
+    assert "_number_or(" not in text and "_numbers_items(" not in text
 
 
 def test_g05_w2_dict_data_and_g08_w3_bunch_and_g02_w11():
