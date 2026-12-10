@@ -22,6 +22,10 @@
  *     each cited beside its case).
  * Plus the weights admission of the linear families (core/linear_models_admit.mojo): a negative weight and a weights
  * vector of the wrong length, in the Python doors' words.
+ *
+ * Lane csmoke2-a (2026-12-09): the two-fit digest, each row's refusal and the weights refusals are member cases now
+ * (member_cases_csmoke_a.json fam2a_*; C recoverable at 830ccb6d3b). Here stay the walk (FORM W), the digest printed
+ * for the release's cross-column comparison, the route / capability entries and the C pointer / length-0 rule.
  */
 
 enum { FAM2A_MAX_PARAMS = 3 };
@@ -34,12 +38,6 @@ typedef struct {
     double numbers[FAM2A_MAX_PARAMS];
     const char *texts[FAM2A_MAX_PARAMS];
     int fixture;                     /* 0 the conformance fixture; 1 its first column (one feature); 2 y + 1 (y > 0) */
-    const char *bad_key;             /* the refusal: one parameter, its value */
-    int64_t bad_kind;
-    double bad_number;
-    const char *bad_text;
-    int bad_stage;                   /* 0 refused at construction, 1 at fit */
-    const char *refusal;             /* the exact text */
     const char *pending_attr;        /* an attribute the schema marks c_pending (refused in its words), or NULL */
 } fam2a_case;
 
@@ -242,45 +240,15 @@ static void fam2a_run(const fam2a_case *k, int64_t column_mode) {
     if (state == 0) return;
     fam2a_attributes(k, state, cols, (inputs & MOJOLEARN_INPUT_Y_CODES) != 0);
     fam2a_methods(k, family, state, x, cols, y, inputs);
-    /* determinism: two equal fits, one digest (identical columns only: a fast state has no digest) */
+    /* the fitted digest printed for the cross-column comparison of the release's verification (identical columns
+       only: a fast state has no digest). The twin fit's equal digest and each row's refusal are the member cases
+       fam2a_<class>_digest_twice / fam2a_<class>_refusal (member_cases_csmoke_a.json, lane csmoke2-a) */
     if (column_mode == MOJOLEARN_MODE_IDENTICAL) {
-        char a[65] = "", b[65] = "";
-        int64_t family2 = -1, inputs2 = 0;
+        char a[65] = "";
         /* lane CAPI-STATE: served (Python's digest_) or refused in words, as the estimator's conformance case says */
         int served = digest_or_refused(k->est, family, state, a);
-        int64_t again = fam2a_fit(k, x, cols, y, &family2, &inputs2);
-        if (again) {
-            (void)digest_or_refused(k->est, family2, again, b);
-            CHECK(strcmp(a, b) == 0, "%s: two equal fits gave digests %s and %s", k->est, a, b);
-            OK(mojolearn_member_free(family2, again));
-        }
         printf("capi_smoke: fam2a digest %s %s\n", k->est, served ? a : "refused");
     }
-    OK(mojolearn_member_free(family, state));
-    /* the refusal, at its stage, with the exact text */
-    const char *keys[1] = {k->bad_key};
-    int64_t kinds[1] = {k->bad_kind}, integers[1] = {(int64_t)k->bad_number};
-    double numbers[1] = {k->bad_number};
-    const char *texts[1] = {k->bad_text};
-    state = 0;
-    if (k->bad_stage == 0) {
-        REFUSED(mojolearn_estimator_new_named(k->est, 1, keys, kinds, numbers, integers, texts, NULL, &family, &state),
-                k->est);
-        EXPECT_TEXT(k->refusal);
-        return;
-    }
-    OK(mojolearn_estimator_new_named(k->est, 1, keys, kinds, numbers, integers, texts, NULL, &family, &state));
-    if (state == 0) return;
-    const int n = MOJOLEARN_CONFORMANCE_ROWS;
-    int labelled = (inputs & MOJOLEARN_INPUT_Y_CODES) != 0;
-    const void *fy = labelled ? (const void *)MOJOLEARN_CONFORMANCE_Y_CODES
-                              : ((inputs & MOJOLEARN_INPUT_Y) ? (const void *)y : NULL);
-    REFUSED(mojolearn_member_fit(family, state, x, n, cols, MOJOLEARN_DTYPE_F32, fy, fy ? n : 0, fy ? 1 : 0,
-                                 labelled ? MOJOLEARN_DTYPE_I32 : MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                 labelled ? MOJOLEARN_CONFORMANCE_CLASSES : 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
-                                 NULL, NULL, NULL),
-            k->est);
-    EXPECT_TEXT(k->refusal);
     OK(mojolearn_member_free(family, state));
 }
 
@@ -289,79 +257,49 @@ static void fam2a_run(const fam2a_case *k, int64_t column_mode) {
 #define FAM2A_B MOJOLEARN_VALUE_BOOL
 #define FAM2A_T MOJOLEARN_VALUE_TEXT
 
-/* the cases: {class, n, keys, kinds, numbers, texts, fixture, bad key, kind, number, text, stage, refusal, pending} */
+/* the cases: {class, n, keys, kinds, numbers, texts, fixture, pending}. Each row's refusal (its parameter, value,
+   stage and exact text) and its twin-fit digest are member cases of member_cases_csmoke_a.json (fam2a_<class>_refusal,
+   fam2a_<class>_digest_twice; lane csmoke2-a, C recoverable at 830ccb6d3b). The walk stays here: FORM W (every method
+   by index, every attribute, the score property) is the generic E record's job, not a member case. */
 static const fam2a_case FAM2A_CASES[] = {
-    /* Logistic (core/schema/logistic.json): C's min text (:40), QNRegressor's construct-stage l1 / l2 text (:137) */
-    {"LogisticRegression", 1, {"C"}, {FAM2A_F}, {10.0}, {NULL}, 0, "C", FAM2A_F, 0.0, NULL, 1,
-     "C must be positive, got 0.0", NULL},
-    {"QNRegressor", 1, {"l2_strength"}, {FAM2A_F}, {0.5}, {NULL}, 0, "l1_strength", FAM2A_F, -1.0, NULL, 0,
-     "mojolearn QNRegressor: l1_strength and l2_strength must be non-negative, got -1.0 and 0.0", NULL},
-    /* LinearSvm (core/schema/linear_svm.json): penalized_intercept (:48), LinearSVR epsilon (:139) */
-    {"LinearSVC", 1, {"C"}, {FAM2A_F}, {0.5}, {NULL}, 0, "penalized_intercept", FAM2A_B, 1.0, NULL, 1,
-     "NotImplementedError: mojolearn LinearSVC: penalized_intercept=True is not implemented (the reference appends a "
-     "column of ones to X and fits without a bias, linear.cu:150-163); the intercept is never penalized here", NULL},
-    {"LinearSVR", 1, {"epsilon"}, {FAM2A_F}, {0.1}, {NULL}, 0, "epsilon", FAM2A_F, -1.0, NULL, 1,
-     "mojolearn LinearSVR: epsilon must be finite and non-negative, got -1.0", NULL},
-    /* Cd (core/schema/cd.json): positive=True (:55, Lasso :151 says ElasticNet: the shared door's words) */
-    {"ElasticNet", 1, {"alpha"}, {FAM2A_F}, {0.1}, {NULL}, 0, "positive", FAM2A_B, 1.0, NULL, 1,
-     "NotImplementedError: mojolearn ElasticNet: positive=True is not supported (cuML raises UnsupportedOnGPU for it "
-     "too, elastic_net.py:143)", NULL},
-    {"Lasso", 1, {"alpha"}, {FAM2A_F}, {0.1}, {NULL}, 0, "positive", FAM2A_B, 1.0, NULL, 1,
-     "NotImplementedError: mojolearn ElasticNet: positive=True is not supported (cuML raises UnsupportedOnGPU for it "
-     "too, elastic_net.py:143)", NULL},
-    /* Sgd (core/schema/sgd.json): early_stopping (:19 ...), PassiveAggressive C (:169, :215), nu (:256) */
-    /* loss='log_loss': predict_proba exists for log_loss / modified_huber only (the schema lists it; Python raises
-       AttributeError for hinge), and every listed method is called */
-    {"SGDClassifier", 2, {"random_state", "loss"}, {FAM2A_I, FAM2A_T}, {0, 0}, {NULL, "log_loss"}, 0, "early_stopping",
-     FAM2A_B, 1.0, NULL, 1,
-     "mojolearn SGDClassifier: early_stopping is not implemented (x_linear/NOT_IMPLEMENTED.tsv)", NULL},
-    {"SGDRegressor", 1, {"random_state"}, {FAM2A_I}, {0}, {NULL}, 0, "early_stopping", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn SGDRegressor: early_stopping is not implemented (x_linear/NOT_IMPLEMENTED.tsv)", NULL},
-    {"Perceptron", 1, {"random_state"}, {FAM2A_I}, {1}, {NULL}, 0, "early_stopping", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn Perceptron: early_stopping is not implemented (x_linear/NOT_IMPLEMENTED.tsv)", NULL},
-    {"PassiveAggressiveClassifier", 2, {"C", "random_state"}, {FAM2A_F, FAM2A_I}, {0.5, 0}, {NULL, NULL}, 0, "C",
-     FAM2A_F, 0.0, NULL, 1, "mojolearn PassiveAggressiveClassifier: C must be > 0", NULL},
-    {"PassiveAggressiveRegressor", 2, {"C", "random_state"}, {FAM2A_F, FAM2A_I}, {0.5, 0}, {NULL, NULL}, 0, "C",
-     FAM2A_F, 0.0, NULL, 1, "mojolearn PassiveAggressiveRegressor: C must be > 0", NULL},
-    {"SGDOneClassSVM", 2, {"nu", "random_state"}, {FAM2A_F, FAM2A_I}, {0.3, 0}, {NULL, NULL}, 0, "nu", FAM2A_F, 0.0,
-     NULL, 1, "mojolearn SGDOneClassSVM: nu must be in (0, 1]", NULL},
-    /* XLinear (core/schema/xlinear.json): the refuse-unless-default texts (:16 ...), Huber epsilon (:105), Quantile
-       alpha (:278), the CV classes' selection (:371, :411), LogisticRegressionCV dual (:454), Isotonic bounds */
-    {"PoissonRegressor", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 0, "warm_start", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn PoissonRegressor: warm_start is not implemented", NULL},
-    {"GammaRegressor", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 2, "warm_start", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn GammaRegressor: warm_start is not implemented", NULL},
-    {"TweedieRegressor", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 0, "warm_start", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn TweedieRegressor: warm_start is not implemented", NULL},
-    {"HuberRegressor", 1, {"epsilon"}, {FAM2A_F}, {1.5}, {NULL}, 0, "epsilon", FAM2A_F, 0.5, NULL, 1,
-     "mojolearn HuberRegressor: epsilon must be >= 1.0", NULL},
-    {"BayesianRidge", 1, {"max_iter"}, {FAM2A_I}, {50}, {NULL}, 0, "compute_score", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn BayesianRidge: compute_score is not implemented", NULL},
-    {"ARDRegression", 1, {"max_iter"}, {FAM2A_I}, {50}, {NULL}, 0, "compute_score", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn ARDRegression: compute_score is not implemented", NULL},
-    {"Lars", 1, {"n_nonzero_coefs"}, {FAM2A_I}, {2}, {NULL}, 0, "jitter", FAM2A_F, 0.1, NULL, 1,
-     "mojolearn Lars: jitter is not implemented", NULL},
-    {"LassoLars", 1, {"alpha"}, {FAM2A_F}, {0.1}, {NULL}, 0, "jitter", FAM2A_F, 0.1, NULL, 1,
-     "mojolearn LassoLars: jitter is not implemented", NULL},
-    {"QuantileRegressor", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 0, "alpha", FAM2A_F, -1.0, NULL, 1,
-     "mojolearn QuantileRegressor: alpha must be >= 0", NULL},
-    {"RidgeClassifier", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 0, "positive", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn RidgeClassifier: positive=True is not implemented", NULL},
-    {"RidgeCV", 1, {"store_cv_results"}, {FAM2A_B}, {1.0}, {NULL}, 0, "alpha_per_target", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn RidgeCV: only scoring=None, alpha_per_target=False are implemented", NULL},
-    {"LassoCV", 1, {"max_iter"}, {FAM2A_I}, {500}, {NULL}, 0, "selection", FAM2A_T, 0.0, "random", 1,
-     "mojolearn LassoCV: selection='random' is not implemented", NULL},
-    {"ElasticNetCV", 1, {"max_iter"}, {FAM2A_I}, {500}, {NULL}, 0, "selection", FAM2A_T, 0.0, "random", 1,
-     "mojolearn ElasticNetCV: selection='random' is not implemented", NULL},
-    {"LogisticRegressionCV", 1, {"Cs"}, {FAM2A_I}, {4}, {NULL}, 0, "dual", FAM2A_B, 1.0, NULL, 1,
-     "mojolearn LogisticRegressionCV: only penalty='l2' (primal) is implemented", NULL},
-    {"IsotonicRegression", 1, {"out_of_bounds"}, {FAM2A_T}, {0.0}, {"clip"}, 1, "out_of_bounds", FAM2A_T, 0.0, "bogus",
-     1, "mojolearn IsotonicRegression: out_of_bounds must be 'nan', 'clip' or 'raise'", NULL},
+    /* Logistic (core/schema/logistic.json) */
+    {"LogisticRegression", 1, {"C"}, {FAM2A_F}, {10.0}, {NULL}, 0, NULL},
+    {"QNRegressor", 1, {"l2_strength"}, {FAM2A_F}, {0.5}, {NULL}, 0, NULL},
+    /* LinearSvm (core/schema/linear_svm.json) */
+    {"LinearSVC", 1, {"C"}, {FAM2A_F}, {0.5}, {NULL}, 0, NULL},
+    {"LinearSVR", 1, {"epsilon"}, {FAM2A_F}, {0.1}, {NULL}, 0, NULL},
+    /* Cd (core/schema/cd.json) */
+    {"ElasticNet", 1, {"alpha"}, {FAM2A_F}, {0.1}, {NULL}, 0, NULL},
+    {"Lasso", 1, {"alpha"}, {FAM2A_F}, {0.1}, {NULL}, 0, NULL},
+    /* Sgd (core/schema/sgd.json); loss='log_loss': predict_proba exists for log_loss / modified_huber only (the schema
+       lists it; Python raises AttributeError for hinge), and every listed method is called */
+    {"SGDClassifier", 2, {"random_state", "loss"}, {FAM2A_I, FAM2A_T}, {0, 0}, {NULL, "log_loss"}, 0, NULL},
+    {"SGDRegressor", 1, {"random_state"}, {FAM2A_I}, {0}, {NULL}, 0, NULL},
+    {"Perceptron", 1, {"random_state"}, {FAM2A_I}, {1}, {NULL}, 0, NULL},
+    {"PassiveAggressiveClassifier", 2, {"C", "random_state"}, {FAM2A_F, FAM2A_I}, {0.5, 0}, {NULL, NULL}, 0, NULL},
+    {"PassiveAggressiveRegressor", 2, {"C", "random_state"}, {FAM2A_F, FAM2A_I}, {0.5, 0}, {NULL, NULL}, 0, NULL},
+    {"SGDOneClassSVM", 2, {"nu", "random_state"}, {FAM2A_F, FAM2A_I}, {0.3, 0}, {NULL, NULL}, 0, NULL},
+    /* XLinear (core/schema/xlinear.json) */
+    {"PoissonRegressor", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 0, NULL},
+    {"GammaRegressor", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 2, NULL},
+    {"TweedieRegressor", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 0, NULL},
+    {"HuberRegressor", 1, {"epsilon"}, {FAM2A_F}, {1.5}, {NULL}, 0, NULL},
+    {"BayesianRidge", 1, {"max_iter"}, {FAM2A_I}, {50}, {NULL}, 0, NULL},
+    {"ARDRegression", 1, {"max_iter"}, {FAM2A_I}, {50}, {NULL}, 0, NULL},
+    {"Lars", 1, {"n_nonzero_coefs"}, {FAM2A_I}, {2}, {NULL}, 0, NULL},
+    {"LassoLars", 1, {"alpha"}, {FAM2A_F}, {0.1}, {NULL}, 0, NULL},
+    {"QuantileRegressor", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 0, NULL},
+    {"RidgeClassifier", 1, {"alpha"}, {FAM2A_F}, {0.5}, {NULL}, 0, NULL},
+    {"RidgeCV", 1, {"store_cv_results"}, {FAM2A_B}, {1.0}, {NULL}, 0, NULL},
+    {"LassoCV", 1, {"max_iter"}, {FAM2A_I}, {500}, {NULL}, 0, NULL},
+    {"ElasticNetCV", 1, {"max_iter"}, {FAM2A_I}, {500}, {NULL}, 0, NULL},
+    {"LogisticRegressionCV", 1, {"Cs"}, {FAM2A_I}, {4}, {NULL}, 0, NULL},
+    {"IsotonicRegression", 1, {"out_of_bounds"}, {FAM2A_T}, {0.0}, {"clip"}, 1, NULL},
 };
 
 /* THE WEIGHTS ADMISSION of the linear families on the C path (core/linear_models_admit.mojo
- * `linear_models_weights_admit`): the Python doors' words, before the member (bindings/admitted_family_door.mojo
- * :448-450, admitted_input_unpack.mojo:855) */
+ * `linear_models_weights_admit`). The unit weights, the negative weight and the wrong length are the member case
+ * fam2a_weights_case; what stays is the C interface's own pointer / length rule. */
 static void fam2a_weights_case(void) {
     const int n = MOJOLEARN_CONFORMANCE_ROWS, d = MOJOLEARN_CONFORMANCE_COLS;
     const char *keys[1] = {"random_state"};
@@ -372,21 +310,6 @@ static void fam2a_weights_case(void) {
     for (int i = 0; i < n; i++) w[i] = 1.0f;
     OK(mojolearn_estimator_new_named("SGDRegressor", 1, keys, kinds, numbers, integers, NULL, NULL, &family, &state));
     if (state == 0) return;
-    OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, n, d, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y, n,
-                            1, MOJOLEARN_DTYPE_F32, w, n, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL,
-                            NULL, NULL, NULL));
-    w[3] = -1.0f;
-    REFUSED(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, n, d, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y,
-                                 n, 1, MOJOLEARN_DTYPE_F32, w, n, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
-                                 NULL, NULL, NULL, NULL),
-            "SGDRegressor.fit with a negative sample weight");
-    EXPECT_TEXT("Negative values in data passed to `sample_weight`");
-    w[3] = 1.0f;
-    REFUSED(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, n, d, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y,
-                                 n, 1, MOJOLEARN_DTYPE_F32, w, 3, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
-                                 NULL, NULL, NULL, NULL),
-            "SGDRegressor.fit with 3 sample weights for 12 rows");
-    EXPECT_TEXT("sample_weight.shape == (3,), expected (12,)!");
     /* lane doors-meta D6: a non-NULL weights pointer with weights_len 0 is a GIVEN EMPTY sample_weight, refused in the
      * deleted door's words (check_sample_weight); it was read as "none" and ignored */
     REFUSED(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, n, d, MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y,

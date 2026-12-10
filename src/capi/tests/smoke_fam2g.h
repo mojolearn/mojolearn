@@ -42,6 +42,12 @@
  *   ETS              damped=False (model 'AAN' undamped), the same series: fits; model='AMN' refused at
  *                    construction in sequence/forecast_seq_admit.mojo ets_spec_check's words.
  *   DampedETS        alpha=0.5, the same series: fits (family ForecastSeq).
+ *
+ * Lane csmoke2-a (2026-12-09): the checks the member case form expresses moved to member_cases_csmoke_a.json
+ * (fam2g_*: the MLP / CNN fits' outputs, attributes, twin digest and every construction / fit refusal; C recoverable
+ * at 830ccb6d3b). Here stay the family codes (C interface), ARIMA's lifetime rule and buffer-too-small refusal (C
+ * interface), the relations between outputs (score = metric of its own predict, loss_curve_ / fit_loop_ against
+ * n_iter_), and the forecasters' fits on series built by sin() (FORM NEEDED: a fill rule, the inputs are computed).
  */
 #ifndef MOJOLEARN_SMOKE_FAM2G_H
 #define MOJOLEARN_SMOKE_FAM2G_H
@@ -96,6 +102,10 @@ static int64_t fam2g_mlp_regressor(int64_t *family) {
     return state;
 }
 
+/* KEPT (C interface): the family code of the new entry. WAITING (FORM NEEDED, relations between outputs):
+   loss_curve_ of n_iter_ epochs, fit_loop_ = (n_iter_, ms >= 0), the member's R^2 score = R^2 of its own predict.
+   (predict finite, n_iter_ in 1 .. 5, n_features_in_, the twin digest and solver='lbfgs': member cases
+   fam2g_mlp_regressor*, lane csmoke2-a) */
 static void fam2g_mlp_regressor_case(void) {
     int64_t family = -1;
     int64_t state = fam2g_mlp_regressor(&family);
@@ -104,13 +114,8 @@ static void fam2g_mlp_regressor_case(void) {
     for (int i = 0; i < F2G_N; i++) got[i] = NAN;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
                              MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, got, F2G_N, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
-    int finite = 1;
-    for (int i = 0; i < F2G_N; i++) finite = finite && isfinite(got[i]);
-    CHECK(finite, "MLPRegressor predict is not finite");
     double n_iter = fam2g_attr_f64("MLPRegressor", state, "n_iter_");
-    CHECK(n_iter >= 1 && n_iter <= 5, "MLPRegressor n_iter_ %g (max_iter 5)", n_iter);
     CHECK(fam2g_attr_size("MLPRegressor", state, "loss_curve_") == (int64_t)n_iter, "MLPRegressor loss_curve_ size");
-    CHECK(attr_i64("MLPRegressor", state, "n_features_in_") == F2G_D, "MLPRegressor n_features_in_");
     /* fit_loop_: (epochs, the loop's milliseconds), the Python door's tuple (mlp.json fit_loop_, float64 [2]) */
     double loop[2] = {-1, -1};
     int64_t r = 0, c = 0, t = -1;
@@ -125,48 +130,11 @@ static void fam2g_mlp_regressor_case(void) {
                              NULL, 0, 0, 0, 0, &value));
     double want = fam2g_r2(MOJOLEARN_CONFORMANCE_Y, got, F2G_N);
     CHECK(fabs(value - want) <= 1e-4 * (1.0 + fabs(want)), "MLPRegressor score %g, R^2 of its predict %g", value, want);
-    if (column_mode == MOJOLEARN_MODE_IDENTICAL) {
-        int64_t family2 = -1;
-        int64_t again = fam2g_mlp_regressor(&family2);
-        char a[65], b[65];
-        fam2g_digest(family, state, "MLPRegressor", a);
-        fam2g_digest(family2, again, "MLPRegressor", b);
-        CHECK(strcmp(a, b) == 0, "MLPRegressor: two fits of random_state=0 gave digests %s and %s", a, b);
-        printf("capi_smoke: digest MLPRegressor %s\n", a);
-        OK(mojolearn_member_free(family2, again));
-    }
-    OK(mojolearn_member_free(family, state));
-    /* solver='lbfgs': checked at fit, in the door's words */
-    const char *bk[1] = {"solver"};
-    int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};
-    double bnn[1] = {0};
-    const char *bt[1] = {"lbfgs"};
-    OK(mojolearn_estimator_new_named("MLPRegressor", 1, bk, bkk, bnn, NULL, bt, NULL, &family, &state));
-    REFUSED(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D, MOJOLEARN_DTYPE_F32,
-                                 MOJOLEARN_CONFORMANCE_Y, F2G_N, 1, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0,
-                                 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MLPRegressor(solver='lbfgs').fit");
-    EXPECT_TEXT("NotImplementedError: solver='lbfgs' is not implemented (adam and sgd are)");
     OK(mojolearn_member_free(family, state));
 }
 
-/* a fitted classifier's predict codes in {0, 1}, predict_proba rows summing to 1, and its score equal to the
- * accuracy of its own predict */
-static void fam2g_classifier_checks(const char *est, int64_t family, int64_t state) {
-    int32_t codes[F2G_N];
-    float proba[F2G_N * 2];
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, codes, F2G_N, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
-    int valid = 1;
-    for (int i = 0; i < F2G_N; i++) valid = valid && (codes[i] == 0 || codes[i] == 1);
-    CHECK(valid, "%s predict codes outside {0, 1}", est);
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, F2G_N, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
-    for (int i = 0; i < F2G_N; i++)
-        CHECK(fabs((double)proba[2 * i] + proba[2 * i + 1] - 1.0) <= 1e-5, "%s predict_proba row %d sums to %g", est, i,
-              (double)proba[2 * i] + proba[2 * i + 1]);
-    CHECK(attr_i64(est, state, "n_features_in_") == F2G_D, "%s n_features_in_", est);
-}
-
+/* WAITING: MLPClassifier's score (accuracy composed through predict) = the accuracy of its own predict. (Its codes,
+   probability rows, n_features_in_ and activation='softplus': member cases fam2g_mlp_classifier*) */
 static void fam2g_mlp_classifier_case(void) {
     const char *k[3] = {"hidden_layer_sizes", "max_iter", "random_state"};
     int64_t kk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
@@ -177,7 +145,6 @@ static void fam2g_mlp_classifier_case(void) {
     OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D, MOJOLEARN_DTYPE_F32,
                             MOJOLEARN_CONFORMANCE_Y_CODES, F2G_N, 1, MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32,
                             MOJOLEARN_CONFORMANCE_CLASSES, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    fam2g_classifier_checks("MLPClassifier", family, state);
     /* score: accuracy composed through predict (core/schema/mlp.json "score": "accuracy", spec C25) */
     int32_t codes[F2G_N];
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D,
@@ -191,20 +158,10 @@ static void fam2g_mlp_classifier_case(void) {
     CHECK(fabs(value - (double)hits / F2G_N) <= 1e-12, "MLPClassifier score %g, accuracy of its predict %g", value,
           (double)hits / F2G_N);
     OK(mojolearn_member_free(family, state));
-    /* activation='softplus': checked at fit, in the door's words */
-    const char *bk[1] = {"activation"};
-    int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};
-    double bnn[1] = {0};
-    const char *bt[1] = {"softplus"};
-    OK(mojolearn_estimator_new_named("MLPClassifier", 1, bk, bkk, bnn, NULL, bt, NULL, &family, &state));
-    REFUSED(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D, MOJOLEARN_DTYPE_F32,
-                                 MOJOLEARN_CONFORMANCE_Y_CODES, F2G_N, 1, MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                 MOJOLEARN_CONFORMANCE_CLASSES, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-            "MLPClassifier(activation='softplus').fit");
-    EXPECT_TEXT("activation must be one of ['identity', 'logistic', 'relu', 'tanh']");
-    OK(mojolearn_member_free(family, state));
 }
 
+/* KEPT (C interface): CNNClassifier's family code. (Its codes, probability rows, n_features_in_, fit_loop_ /
+   loss_curve_ sizes and optimizer='rmsprop': member cases fam2g_cnn*) */
 static void fam2g_cnn_case(void) {
     const char *k[5] = {"input_shape", "kernel_size", "pool_size", "max_iter", "random_state"};
     int64_t kk[5] = {MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT,
@@ -216,23 +173,7 @@ static void fam2g_cnn_case(void) {
     int64_t family = -1, state = 0;
     OK(mojolearn_estimator_new_named("CNNClassifier", 5, k, kk, nn, ii, NULL, tt, &family, &state));
     CHECK(family == MOJOLEARN_FAMILY_CNN, "CNNClassifier family %lld", (long long)family);
-    OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, F2G_N, F2G_D, MOJOLEARN_DTYPE_F32,
-                            MOJOLEARN_CONFORMANCE_Y_CODES, F2G_N, 1, MOJOLEARN_DTYPE_I32, NULL, 0, MOJOLEARN_DTYPE_F32,
-                            MOJOLEARN_CONFORMANCE_CLASSES, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    fam2g_classifier_checks("CNNClassifier", family, state);
-    CHECK(fam2g_attr_size("CNNClassifier", state, "fit_loop_") == 2, "CNNClassifier fit_loop_ is two words");
-    CHECK(fam2g_attr_size("CNNClassifier", state, "loss_curve_") == 2, "CNNClassifier loss_curve_ of max_iter 2");
-    OK(mojolearn_member_free(family, state));
-    /* optimizer='rmsprop': refused at construction, as the Python constructor refuses it */
-    const char *bk[2] = {"input_shape", "optimizer"};
-    int64_t bkk[2] = {MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_TEXT};
-    double bnn[2] = {0, 0};
-    int64_t bii[2] = {3, 0};
-    const char *bt[2] = {NULL, "rmsprop"};
-    const double *btt[2] = {shape, NULL};
-    REFUSED(mojolearn_estimator_new_named("CNNClassifier", 2, bk, bkk, bnn, bii, bt, btt, &family, &state),
-            "CNNClassifier(optimizer='rmsprop')");
-    EXPECT_TEXT("ValueError: optimizer must be sgd, adam or adamw");
+    if (state != 0) OK(mojolearn_member_free(family, state));
 }
 
 static void fam2g_arima_case(void) {
@@ -296,12 +237,7 @@ static void fam2g_arima_case(void) {
                                   NULL, 0, 0, out, S, 3, MOJOLEARN_DTYPE_F32, 0, NULL), "ARIMA predict() into S x 3");
     EXPECT_TEXT("ValueError: ARIMA.predict writes series x (end - start) = 2 x 30 values; the output buffer is 2 x 3");
     OK(mojolearn_member_free(family, state));
-    /* verbose=True: refused at construction (forecast.json verbose refuse_text) */
-    const char *bk[1] = {"verbose"};
-    int64_t bkk[1] = {MOJOLEARN_VALUE_BOOL};
-    double bnn[1] = {1};
-    REFUSED(mojolearn_estimator_new_named("ARIMA", 1, bk, bkk, bnn, NULL, NULL, NULL, &family, &state), "ARIMA(verbose=True)");
-    EXPECT_TEXT("NotImplementedError: mojolearn ARIMA: verbose is refused; this implementation prints no log lines");
+    /* (verbose=True refused at construction: member case fam2g_arima_verbose) */
 }
 
 static void fam2g_forecast_seq_case(void) {
@@ -324,13 +260,7 @@ static void fam2g_forecast_seq_case(void) {
     REFUSED(mojolearn_estimator_attribute("AutoTheta", state, "model_", NULL, 0, -1, &r, &c, &t), "AutoTheta.model_");
     EXPECT_TEXT("AttributeError: 'AutoTheta' object has no attribute 'model_'");
     OK(mojolearn_member_free(family, state));
-    const char *bk[1] = {"decomposition_type"};
-    int64_t bkk[1] = {MOJOLEARN_VALUE_TEXT};
-    double bnn[1] = {0};
-    const char *bt[1] = {"x"};
-    REFUSED(mojolearn_estimator_new_named("AutoTheta", 1, bk, bkk, bnn, NULL, bt, NULL, &family, &state),
-            "AutoTheta(decomposition_type='x')");
-    EXPECT_TEXT("ValueError: decomposition_type must be 'multiplicative' or 'additive'");
+    /* (decomposition_type='x' refused at construction: member case fam2g_autotheta_decomposition_type_x) */
     /* the four fixed theta models: each fits (family ForecastSeq); two fits of one series give one digest */
     const char *thetas[4] = {"Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta"};
     for (int m = 0; m < 4; m++) {
@@ -360,10 +290,7 @@ static void fam2g_forecast_seq_case(void) {
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, T, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     OK(mojolearn_member_free(family, state));
-    const char *mk[1] = {"model"};
-    const char *mt[1] = {"AMN"};
-    REFUSED(mojolearn_estimator_new_named("ETS", 1, mk, bkk, bnn, NULL, mt, NULL, &family, &state), "ETS(model='AMN')");
-    EXPECT_TEXT("NotImplementedError: ETS: multiplicative trend is not implemented");
+    /* (model='AMN' refused at construction: member case fam2g_ets_model_amn) */
     /* DampedETS(alpha=0.5): fits one series */
     const char *hk[1] = {"alpha"};
     int64_t hkk[1] = {MOJOLEARN_VALUE_FLOAT};

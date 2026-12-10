@@ -17,6 +17,13 @@
  * refusal with its exact text (the schema's text, traced to the Python door by fam1-d / afam1-d: core/schema/*.json).
  * Properties where no stored reference exists: the two groups split (clusterers), the codes come back (classifiers),
  * probabilities sum to one, a KernelDensity score is the sum of its score_samples.
+ * Lane csmoke2-a (2026-12-09): the two equal fits' one digest, every class's refusal and the expressible properties
+ * (codes back, a +1 / -1 predict, KNNImputer's identity, KernelPCA's transform and eigenvalue order, KMeans's explicit
+ * centres, GaussianMixture's probability rows, DBSCAN's no-noise labels, the ward predict refusal) moved to
+ * member_cases_csmoke_a.json (fam2d_*; C recoverable at 830ccb6d3b). Here stay the walk (FORM W, the generic E
+ * record's job), the describe / param entries (C interface), and the checks waiting on a form: the two groups split
+ * (canonical labels), a range per row group (KNeighborsRegressor), KernelDensity's score = the sum of score_samples,
+ * the 46,341-row refusal (more than the 4,096 inline elements) and HDBSCAN's bare make.
  * Not served: none left. HDBSCAN is served since lane M-HDB (capi/tests/smoke_p3hdb.h, wired by W2-CAPI).
  * LabelPropagation / LabelSpreading are served since lane M-XNB (their cases, with the
  * unlabeled -1, are capi/tests/smoke_p3xnb.h); RadiusNeighbors* and IVFIndex since lane M-NBR (smoke_p3nbr.h). KernelPCA is
@@ -279,43 +286,24 @@ static void fam2d_digest(const char *est, int64_t family, int64_t state, char *t
     (void)digest_or_refused(est, family, state, text);
 }
 
-/* a case: NEW by name with `p`, fit, every method and attribute, the digest of two equal fits; the first state is
- * left fitted in *family / *state for the caller's own checks (the caller frees it) */
+/* a case: NEW by name with `p`, fit, every method and attribute (FORM W: the walk stays here), the digest printed; the
+ * state is left fitted in *family / *state for the caller's own checks (the caller frees it). The two equal fits' one
+ * digest and each class's refusal are member cases (member_cases_csmoke_a.json fam2d_*, lane csmoke2-a) */
 static void fam2d_run(const char *est, const fam2d_params *p, const float *fx, const char *skip, int64_t *family,
                       int64_t *state) {
-    int64_t f2 = -1, s2 = 0;
     *state = 0;
     OK(fam2d_new(est, p, family, state));
     if (*state == 0) return;
     OK(fam2d_fit(est, *family, *state, fx, 0, NULL, 0, 0));
-    char a[65], b[65];
+    char a[65];
     fam2d_digest(est, *family, *state, a);
     fam2d_methods(est, *family, *state, fx, skip);
     fam2d_attributes(est, *state);
-    OK(fam2d_new(est, p, &f2, &s2));
-    OK(fam2d_fit(est, f2, s2, fx, 0, NULL, 0, 0));
-    fam2d_digest(est, f2, s2, b);
-    OK(mojolearn_member_free(f2, s2));
-    CHECK(strcmp(a, b) == 0, "%s: two equal fits gave digests %s and %s", est, a, b);
     if (a[0]) printf("capi_smoke: digest %s %s\n", est, a);
 }
 
-/* the one refusal of a case: NEW by name with `p`, then (when NEW takes it) the fit; the text is `want` exactly */
-static void fam2d_refusal(const char *est, const fam2d_params *p, const float *fx, const char *want) {
-    int64_t family = -1, state = 0;
-    char got[2048];
-    int64_t rc = fam2d_new(est, p, &family, &state);
-    if (rc == 0) rc = fam2d_fit(est, family, state, fx, 0, NULL, 0, 0);
-    snprintf(got, sizeof got, "%s", last_error());
-    if (state != 0) OK(mojolearn_member_free(family, state));
-    CHECK(rc != 0, "%s: not refused (want: %s)", est, want);
-    if (rc != 0) {
-        CHECK(strcmp(got, want) == 0, "%s refusal text\n  got:  %s\n  want: %s", est, got, want);
-        printf("capi_smoke: refused as expected (%s): %s\n", est, got);
-    }
-}
-
-/* the fixture's two groups split: rows 0-5 one label, rows 6-11 another (labels as int32) */
+/* WAITING (FORM NEEDED, canonical labels): the fixture's two groups split: rows 0-5 one label, rows 6-11 another
+ * (labels as int32) */
 static void fam2d_two_groups(const char *est, const int32_t *labels) {
     int same0 = 1, same1 = 1;
     for (int i = 1; i < 6; i++) same0 = same0 && labels[i] == labels[0];
@@ -335,12 +323,6 @@ static void fam2d_predict(int64_t family, int64_t state, const float *fx, int32_
                              NULL, 0, 0, 0, NULL, 0, 0, labels, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
 }
 
-static void fam2d_codes_back(const char *est, const int32_t *labels) {
-    for (int i = 0; i < FAM2D_ROWS; i++)
-        CHECK(labels[i] == MOJOLEARN_CONFORMANCE_Y_CODES[i], "%s predicts %d for row %d (code %d)", est, labels[i], i,
-              MOJOLEARN_CONFORMANCE_Y_CODES[i]);
-}
-
 #define FAM2D_I MOJOLEARN_VALUE_INT
 #define FAM2D_F MOJOLEARN_VALUE_FLOAT
 #define FAM2D_B MOJOLEARN_VALUE_BOOL
@@ -348,32 +330,18 @@ static void fam2d_codes_back(const char *est, const int32_t *labels) {
 
 static void smoke_fam2d_neighbors(const float *fx) {
     int64_t family = -1, state = 0;
-    int32_t got[FAM2D_ROWS];
     /* NearestNeighbors(n_neighbors=3): fit and export. kneighbors is served since lane M-NBR with TWO outputs (float32
      * distances, int64 ids: scikit-learn's return_distance=True pair), which this one-output method loop does not give:
      * it is in the skip list here and called with both outputs in capi/tests/smoke_p3nbr.h (nbr_kneighbors_case) */
     fam2d_params nn = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
     fam2d_run("NearestNeighbors", &nn, fx, "kneighbors", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params nnb = {1, {"metric"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("NearestNeighbors", &nnb, fx,
-                  "mojolearn NearestNeighbors: unknown metric 'bogus'. Implemented: braycurtis, canberra, chebyshev, "
-                  "cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, "
-                  "manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab");
-    /* KNeighborsClassifier(n_neighbors=3): each training row's three nearest are its own group's: the codes back */
+    /* KNeighborsClassifier(n_neighbors=3) (its codes back: member case fam2d_neighbors_kneighborsclassifier) */
     fam2d_params kc = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
     fam2d_run("KNeighborsClassifier", &kc, fx, "kneighbors", &family, &state);
-    if (state) {
-        fam2d_predict(family, state, fx, got);
-        fam2d_codes_back("KNeighborsClassifier", got);
-        OK(mojolearn_member_free(family, state));
-    }
-    fam2d_params kcb = {1, {"metric"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("KNeighborsClassifier", &kcb, fx,
-                  "mojolearn KNeighborsClassifier: unknown metric 'bogus'. Implemented: braycurtis, canberra, chebyshev, "
-                  "cityblock, correlation, cosine, euclidean, inner_product, jaccard, jensenshannon, l1, l2, linf, lp, "
-                  "manhattan, minkowski, minmax, sqeuclidean, tanimoto, taxicab");
-    /* KNeighborsRegressor(n_neighbors=3, weights='distance'): each row's prediction stays in its group's y range */
+    if (state) OK(mojolearn_member_free(family, state));
+    /* KNeighborsRegressor(n_neighbors=3, weights='distance'): WAITING (FORM NEEDED, a range per row group): each row's
+     * prediction stays in its group's y range */
     fam2d_params kr = {2, {"n_neighbors", "weights"}, {FAM2D_I, FAM2D_T}, {3, 0}, {NULL, "distance"}};
     fam2d_run("KNeighborsRegressor", &kr, fx, "kneighbors", &family, &state);
     if (state) {
@@ -385,147 +353,59 @@ static void smoke_fam2d_neighbors(const float *fx) {
                   "KNeighborsRegressor predicts %g for row %d", pred[i], i);
         OK(mojolearn_member_free(family, state));
     }
-    fam2d_params krb = {1, {"weights"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("KNeighborsRegressor", &krb, fx,
-                  "mojolearn KNeighborsRegressor: weights='bogus' is not a weighting; use 'uniform' or 'distance'");
 }
 
 static void smoke_fam2d_xneighbors(const float *fx, const float *fpos) {
     int64_t family = -1, state = 0;
-    int32_t got[FAM2D_ROWS];
-    /* NearestCentroid(metric='manhattan'): the codes back (decision_function and predict_proba exist for
-     * metric='euclidean' only, scikit-learn's available_if: refused for these settings, any refusal printed;
-     * predict_log_proba, served since lane lack-b, is predict_proba's log and refused with it: rt-classical) */
+    /* NearestCentroid(metric='manhattan'): decision_function and predict_proba exist for metric='euclidean' only
+     * (scikit-learn's available_if: refused for these settings, any refusal printed; predict_log_proba, served since
+     * lane lack-b, is predict_proba's log and refused with it: rt-classical). The codes back and the two refusals'
+     * exact words: member case fam2d_xneighbors_nearestcentroid */
     fam2d_params nc = {1, {"metric"}, {FAM2D_T}, {0}, {"manhattan"}};
     fam2d_run("NearestCentroid", &nc, fx, "decision_function,predict_proba,predict_log_proba", &family, &state);
-    if (state) {
-        fam2d_predict(family, state, fx, got);
-        fam2d_codes_back("NearestCentroid", got);
-        /* the two methods ARE refused for metric='manhattan', in the Python door's words (lane AUDIT-CFIX: the
-         * method loop above accepts their refusal; this states it; neighbors/neighbors_local_run.mojo
-         * `nc_refuse_decision_metric`, bindings/xneighbors_public_door.mojo the same call) */
-        static float ncd[FAM2D_ROWS * 8];
-        const int64_t nc_ops[2] = {MOJOLEARN_OP_DECISION, MOJOLEARN_OP_PREDICT_PROBA};
-        for (int o = 0; o < 2; o++) {
-            REFUSED(mojolearn_member_call(family, state, nc_ops[o], fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                          NULL, 0, 0, 0, NULL, 0, 0, ncd, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
-                    "NearestCentroid(metric='manhattan') decision_function / predict_proba");
-            EXPECT_TEXT("AttributeError: decision_function is available for metric='euclidean' only");
-        }
-        OK(mojolearn_member_free(family, state));
-    }
-    fam2d_params ncb = {1, {"metric"}, {FAM2D_T}, {0}, {"cosine"}};
-    fam2d_refusal("NearestCentroid", &ncb, fx, "NearestCentroid: metric must be 'euclidean' or 'manhattan'");
+    if (state) OK(mojolearn_member_free(family, state));
     /* LocalOutlierFactor(n_neighbors=3): fit, fit_predict (novelty=False); predict, decision_function and
      * score_samples exist only with novelty=True (scikit-learn's available_if: refused in Python's AttributeError
      * words, lane M-XNB; their novelty=True case is capi/tests/smoke_p3xnb.h) */
     fam2d_params lof = {1, {"n_neighbors"}, {FAM2D_I}, {3}, {NULL}};
     fam2d_run("LocalOutlierFactor", &lof, fx, "predict,decision_function,score_samples", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params lofb = {1, {"n_neighbors"}, {FAM2D_I}, {0}, {NULL}};
-    fam2d_refusal("LocalOutlierFactor", &lofb, fx, "n_neighbors must be >= 1");
-    /* OneClassSVM(nu=0.25, gamma=0.5): predict answers +1 / -1, as int64 labels (the member's predict dtype,
-     * core/xneighbors_member.mojo `_out_dtype`; core/schema/xneighbors.json I64[n]) */
+    /* OneClassSVM(nu=0.25, gamma=0.5) (predict in {+1, -1}: member case fam2d_xneighbors_oneclasssvm) */
     fam2d_params oc = {2, {"nu", "gamma"}, {FAM2D_F, FAM2D_F}, {0.25, 0.5}, {NULL, NULL}};
     fam2d_run("OneClassSVM", &oc, fx, NULL, &family, &state);
-    if (state) {
-        int64_t ocl[FAM2D_ROWS];
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, NULL, 0, 0, ocl, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I64, 0, NULL));
-        for (int i = 0; i < FAM2D_ROWS; i++)
-            CHECK(ocl[i] == 1 || ocl[i] == -1, "OneClassSVM predicts %lld for row %d", (long long)ocl[i], i);
-        OK(mojolearn_member_free(family, state));
-    }
-    fam2d_params ocb = {1, {"nu"}, {FAM2D_F}, {0.0}, {NULL}};
-    fam2d_refusal("OneClassSVM", &ocb, fx, "nu must be in (0, 1]");
+    if (state) OK(mojolearn_member_free(family, state));
     /* PolynomialCountSketch(n_components=8, random_state=0) */
     fam2d_params pcs = {2, {"n_components", "random_state"}, {FAM2D_I, FAM2D_I}, {8, 0}, {NULL, NULL}};
     fam2d_run("PolynomialCountSketch", &pcs, fx, NULL, &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params pcsb = {1, {"n_components"}, {FAM2D_T}, {0}, {"x"}};
-    fam2d_refusal("PolynomialCountSketch", &pcsb, fx, "ValueError: invalid literal for int() with base 10: 'x'");
     /* AdditiveChi2Sampler(sample_steps=3) on the shifted fixture (its X must be non-negative) */
     fam2d_params ac = {1, {"sample_steps"}, {FAM2D_I}, {3}, {NULL}};
     fam2d_run("AdditiveChi2Sampler", &ac, fpos, NULL, &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params acb = {1, {"sample_steps"}, {FAM2D_T}, {0}, {"x"}};
-    fam2d_refusal("AdditiveChi2Sampler", &acb, fpos, "ValueError: invalid literal for int() with base 10: 'x'");
     /* SkewedChi2Sampler(n_components=8, random_state=0) (X > -skewedness = -1 holds on the fixture) */
     fam2d_params sc = {2, {"n_components", "random_state"}, {FAM2D_I, FAM2D_I}, {8, 0}, {NULL, NULL}};
     fam2d_run("SkewedChi2Sampler", &sc, fx, NULL, &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params scb = {1, {"n_components"}, {FAM2D_T}, {0}, {"x"}};
-    fam2d_refusal("SkewedChi2Sampler", &scb, fx, "ValueError: invalid literal for int() with base 10: 'x'");
-    /* KNNImputer(n_neighbors=2): a complete X transforms to itself */
+    /* KNNImputer(n_neighbors=2) (a complete X transforms to itself: member case fam2d_xneighbors_knnimputer) */
     fam2d_params im = {1, {"n_neighbors"}, {FAM2D_I}, {2}, {NULL}};
     fam2d_run("KNNImputer", &im, fx, NULL, &family, &state);
-    if (state) {
-        float z[FAM2D_ROWS * FAM2D_COLS];
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, NULL, 0, 0, z, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32, 0, NULL));
-        for (int i = 0; i < FAM2D_ROWS * FAM2D_COLS; i++)
-            CHECK(z[i] == fx[i], "KNNImputer changed a present value: %g -> %g (cell %d)", fx[i], z[i], i);
-        OK(mojolearn_member_free(family, state));
-    }
-    fam2d_params imb = {1, {"weights"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("KNNImputer", &imb, fx, "NotImplementedError: KNNImputer: weights must be 'uniform' or 'distance'");
+    if (state) OK(mojolearn_member_free(family, state));
     /* SVGP(n_inducing=4) on y = the row numbers (predict_f / predict_y write two outputs, the mean and the variance:
      * mojolearn_member_call_named's, run by capi/tests/smoke_p3xnb.h; the method loop's one dst is refused by the
      * member's variance-buffer check) */
     fam2d_params sv = {1, {"n_inducing"}, {FAM2D_I}, {4}, {NULL}};
     fam2d_run("SVGP", &sv, fx, "predict_f,predict_y", &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params svb = {1, {"n_inducing"}, {FAM2D_T}, {0}, {"x"}};
-    fam2d_refusal("SVGP", &svb, fx, "ValueError: invalid literal for int() with base 10: 'x'");
-    /* KernelPCA(n_components=2, kernel='rbf', gamma=0.1) (lane afam2-d: routed on the x_decomp image's eigensolver):
-     * transform writes rows x 2, every value finite; the eigenvalues come in decreasing order (the attribute's doc,
-     * core/schema/xneighbors.json) */
+    /* KernelPCA(n_components=2, kernel='rbf', gamma=0.1) (lane afam2-d: routed on the x_decomp image's eigensolver;
+     * transform 12 x 2 finite, eigenvalues_ decreasing: member case fam2d_xneighbors_kernelpca) */
     fam2d_params kp = {3, {"n_components", "kernel", "gamma"}, {FAM2D_I, FAM2D_T, FAM2D_F}, {2, 0, 0.1},
                        {NULL, "rbf", NULL}};
     fam2d_run("KernelPCA", &kp, fx, NULL, &family, &state);
-    if (state) {
-        float z[FAM2D_ROWS * 2];
-        float lam[2];
-        int64_t r = 0, c = 0, t = -1;
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, 0, NULL, 0, 0, z, FAM2D_ROWS, 2, MOJOLEARN_DTYPE_F32, 0, NULL));
-        for (int i = 0; i < FAM2D_ROWS * 2; i++) CHECK(isfinite(z[i]), "KernelPCA.transform cell %d is %g", i, z[i]);
-        OK(mojolearn_estimator_attribute("KernelPCA", state, "eigenvalues_", lam, (int64_t)sizeof lam, -1, &r, &c, &t));
-        CHECK(r * c == 2 && lam[0] >= lam[1], "KernelPCA eigenvalues_ (%lld values) %g, %g not decreasing",
-              (long long)(r * c), lam[0], lam[1]);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* the kernel admission of the door (bindings/kpca_native_door.mojo:219, the schema's enum_text) */
-    fam2d_params kpb = {1, {"kernel"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("KernelPCA", &kpb, fx, "NotImplementedError: KernelPCA: kernel='bogus' is not implemented");
+    if (state) OK(mojolearn_member_free(family, state));
 }
 
-static void smoke_fam2d_kmeans(const float *fx) {
-    /* KMeans's explicit centres (fam1-d, core/schema/kmeans.json): init='array' with init_centroids [[0,0,0],
-     * [10,10,10]] keeps their order: the centres are the two group means (0 and 10) */
-    int64_t family = -1, state = 0, r = 0, c = 0, t = -1;
-    static const double centroids[6] = {0, 0, 0, 10, 10, 10};
-    const char *keys[3] = {"n_clusters", "init", "init_centroids"};
-    int64_t kinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_ARRAY};
-    double numbers[3] = {2, 0, 3};
-    int64_t integers[3] = {2, 0, 6};
-    const char *texts[3] = {NULL, "array", NULL};
-    const double *tuples[3] = {NULL, NULL, centroids};
-    OK(mojolearn_estimator_new_named("KMeans", 3, keys, kinds, numbers, integers, texts, tuples, &family, &state));
-    if (state) {
-        float centers[6];
-        OK(fam2d_fit("KMeans", family, state, fx, 0, NULL, 0, 0));
-        OK(mojolearn_estimator_attribute("KMeans", state, "cluster_centers_", centers, (int64_t)sizeof centers, -1,
-                                         &r, &c, &t));
-        for (int j = 0; j < 3; j++)
-            CHECK(fabsf(centers[j]) < 0.5f && fabsf(centers[3 + j] - 10.0f) < 0.5f,
-                  "KMeans(init=array) centres [%d]: %g, %g", j, centers[j], centers[3 + j]);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* init='array' without init_centroids: the member's own refusal at fit (core/kmeans_member.mojo:435) */
-    fam2d_params kb = {1, {"init"}, {FAM2D_T}, {0}, {"array"}};
-    fam2d_refusal("KMeans", &kb, fx, "mojolearn: init='array' needs init_centroids");
-}
+/* (KMeans's explicit centres and its init='array' refusal: member cases fam2d_kmeans_explicit_centres /
+   fam2d_kmeans_array_without_centroids, lane csmoke2-a) */
 
 static void smoke_fam2d_clusters(const float *fx) {
     int64_t family = -1, state = 0;
@@ -539,8 +419,6 @@ static void smoke_fam2d_clusters(const float *fx) {
         fam2d_two_groups("MiniBatchKMeans", labels);
         OK(mojolearn_member_free(family, state));
     }
-    fam2d_params mbb = {1, {"init"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("MiniBatchKMeans", &mbb, fx, "init must be 'k-means++', 'random' or an array, got 'bogus'");
     /* BisectingKMeans(n_clusters=2, random_state=0) */
     fam2d_params bk = {2, {"n_clusters", "random_state"}, {FAM2D_I, FAM2D_I}, {2, 0}, {NULL, NULL}};
     fam2d_run("BisectingKMeans", &bk, fx, NULL, &family, &state);
@@ -549,9 +427,6 @@ static void smoke_fam2d_clusters(const float *fx) {
         fam2d_two_groups("BisectingKMeans", labels);
         OK(mojolearn_member_free(family, state));
     }
-    fam2d_params bkb = {1, {"bisecting_strategy"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("BisectingKMeans", &bkb, fx,
-                  "bisecting_strategy must be 'biggest_inertia' or 'largest_cluster', got 'bogus'");
     /* MeanShift(bandwidth=2.0): the groups are 10 apart */
     fam2d_params ms = {1, {"bandwidth"}, {FAM2D_F}, {2.0}, {NULL}};
     fam2d_run("MeanShift", &ms, fx, NULL, &family, &state);
@@ -560,27 +435,18 @@ static void smoke_fam2d_clusters(const float *fx) {
         fam2d_two_groups("MeanShift", labels);
         OK(mojolearn_member_free(family, state));
     }
-    fam2d_params msb = {1, {"bandwidth"}, {FAM2D_F}, {-1.0}, {NULL}};
-    fam2d_refusal("MeanShift", &msb, fx, "bandwidth needs to be greater than zero or None, got -1.000000");
     /* OPTICS(min_samples=3) */
     fam2d_params op = {1, {"min_samples"}, {FAM2D_I}, {3}, {NULL}};
     fam2d_run("OPTICS", &op, fx, NULL, &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params opb = {1, {"cluster_method"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("OPTICS", &opb, fx, "cluster_method must be 'xi' or 'dbscan', got 'bogus'");
     /* AffinityPropagation(damping=0.6, random_state=0) */
     fam2d_params ap = {2, {"damping", "random_state"}, {FAM2D_F, FAM2D_I}, {0.6, 0}, {NULL, NULL}};
     fam2d_run("AffinityPropagation", &ap, fx, NULL, &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params apb = {1, {"damping"}, {FAM2D_F}, {0.25}, {NULL}};
-    fam2d_refusal("AffinityPropagation", &apb, fx, "damping must be in [0.5, 1), got 0.25");
     /* BayesianGaussianMixture(n_components=2, random_state=0) */
     fam2d_params bg = {2, {"n_components", "random_state"}, {FAM2D_I, FAM2D_I}, {2, 0}, {NULL, NULL}};
     fam2d_run("BayesianGaussianMixture", &bg, fx, NULL, &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params bgb = {1, {"weight_concentration_prior_type"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("BayesianGaussianMixture", &bgb, fx,
-                  "weight_concentration_prior_type must be 'dirichlet_process' or 'dirichlet_distribution'");
 }
 
 static void smoke_fam2d_mixture_density(const float *fx) {
@@ -594,18 +460,8 @@ static void smoke_fam2d_mixture_density(const float *fx) {
     if (state) {
         fam2d_predict(family, state, fx, labels);
         fam2d_two_groups("GaussianMixture", labels);
-        float proba[FAM2D_ROWS * 2];
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, fx, FAM2D_ROWS, FAM2D_COLS,
-                                 MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, FAM2D_ROWS, 2, MOJOLEARN_DTYPE_F32, 0,
-                                 NULL));
-        for (int i = 0; i < FAM2D_ROWS; i++)
-            CHECK(fabsf(proba[2 * i] + proba[2 * i + 1] - 1.0f) <= 1e-4f, "GaussianMixture.predict_proba row %d sums %g",
-                  i, proba[2 * i] + proba[2 * i + 1]);
         OK(mojolearn_member_free(family, state));
     }
-    fam2d_params gmb = {1, {"init_params"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("GaussianMixture", &gmb, fx,
-                  "init_params must be one of ['k-means++', 'kmeans', 'random', 'random_from_data'], got 'bogus'");
     /* the option route's settings (lane P3-M-MIX: served, was refused in words): covariance_type='diag' fits on the
      * x_cluster member's kind 5 inside the mixture member; every method and attribute (sample: the default fit's,
      * refused in the Python door's words, run by capi/tests/smoke_p3mix.h) */
@@ -634,22 +490,16 @@ static void smoke_fam2d_mixture_density(const float *fx) {
               sum);
         OK(mojolearn_member_free(family, state));
     }
-    fam2d_params kdb = {1, {"algorithm"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("KernelDensity", &kdb, fx,
-                  "mojolearn KernelDensity: algorithm='bogus' is refused; this is cuML's brute-force KDE, there is no "
-                  "tree to choose");
-    /* DBSCAN(eps=1.0, min_samples=2, prediction_data=True): two clusters, no noise; predict serves the fit */
+    /* DBSCAN(eps=1.0, min_samples=2, prediction_data=True): two clusters (no noise: member case
+     * fam2d_mixture_density_dbscan); predict serves the fit */
     fam2d_params db = {3, {"eps", "min_samples", "prediction_data"}, {FAM2D_F, FAM2D_I, FAM2D_B}, {1.0, 2, 1},
                        {NULL, NULL, NULL}};
     fam2d_run("DBSCAN", &db, fx, NULL, &family, &state);
     if (state) {
         fam2d_labels("DBSCAN", family, state, fx, labels);
         fam2d_two_groups("DBSCAN", labels);
-        CHECK(labels[0] >= 0 && labels[6] >= 0, "DBSCAN marked a group as noise (%d, %d)", labels[0], labels[6]);
         OK(mojolearn_member_free(family, state));
     }
-    fam2d_params dbb = {1, {"eps"}, {FAM2D_F}, {0.0}, {NULL}};
-    fam2d_refusal("DBSCAN", &dbb, fx, "mojolearn DBSCAN eps must be positive");
 }
 
 static void smoke_fam2d_hierarchy_spectral(const float *fx) {
@@ -695,22 +545,11 @@ static void smoke_fam2d_hierarchy_spectral(const float *fx) {
     if (state) {
         fam2d_labels("AgglomerativeClustering", family, state, fx, labels);  /* est is the NAME (it reads the fit method) */
         fam2d_two_groups("AgglomerativeClustering() (ward)", labels);
-        REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, fx, FAM2D_ROWS, FAM2D_COLS, MOJOLEARN_DTYPE_F32,
-                                      NULL, 0, 0, 0, NULL, 0, 0, labels, FAM2D_ROWS, 1, MOJOLEARN_DTYPE_I32, 0, NULL),
-                "AgglomerativeClustering() predict with the default linkage 'ward'");
-        /* leftovers-a: origin/main python/mojolearn/_hierarchy_impl.py:332 @available_if(prediction_data or _fit_X):
-           with the default prediction_data=False the method does not exist */
-        EXPECT_TEXT("AttributeError: This 'AgglomerativeClustering' has no attribute 'predict'");
+        /* (predict on it refused in Python's AttributeError words: member case fam2d_hierarchy_agglomerative_ward) */
         OK(mojolearn_member_free(family, state));
     }
-    /* prediction_data=True with the default linkage: NEW takes it (its stage is fit_xy), the fit refuses */
-    fam2d_params agp = {1, {"prediction_data"}, {FAM2D_B}, {1}, {NULL}};
-    fam2d_refusal("AgglomerativeClustering", &agp, fx,
-                  "NotImplementedError: mojolearn AgglomerativeClustering: prediction_data=True needs linkage='single' "
-                  "with metric='euclidean' or 'l2', the only settings with a predict rule (the cluster of the nearest "
-                  "training row, DEVIATION 2740); fit with AgglomerativeClustering(linkage='single', "
-                  "prediction_data=True), or leave prediction_data=False");
-    /* the tree route's dense bound: 46,341 rows x 1 (zeros, 185 KB) refused before the 8.0 GiB matrix is allocated */
+    /* WAITING (FORM NEEDED, an array of more than 4,096 elements: a fill rule): the tree route's dense bound: 46,341
+     * rows x 1 (zeros, 185 KB) refused before the 8.0 GiB matrix is allocated */
     {
         static float big[46341];
         int64_t bfam = -1, bstate = 0;
@@ -728,9 +567,6 @@ static void smoke_fam2d_hierarchy_spectral(const float *fx) {
             OK(mojolearn_member_free(bfam, bstate));
         }
     }
-    fam2d_params agb = {1, {"linkage"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("AgglomerativeClustering", &agb, fx,
-                  "linkage must be one of ['average', 'complete', 'single', 'ward'], got 'bogus'");
     /* SpectralClustering(n_clusters=2, affinity='nearest_neighbors', n_neighbors=3, random_state=0): the groups
      * split (predict needs prediction data, which these settings do not ask for: any refusal is printed) */
     fam2d_params sc = {4, {"n_clusters", "affinity", "n_neighbors", "random_state"}, {FAM2D_I, FAM2D_T, FAM2D_I, FAM2D_I},
@@ -741,17 +577,11 @@ static void smoke_fam2d_hierarchy_spectral(const float *fx) {
         fam2d_two_groups("SpectralClustering", labels);
         OK(mojolearn_member_free(family, state));
     }
-    fam2d_params scb = {1, {"assign_labels"}, {FAM2D_T}, {0}, {"bogus"}};
-    fam2d_refusal("SpectralClustering", &scb, fx,
-                  "mojolearn SpectralClustering: assign_labels='bogus' must be one of ['kmeans', 'discretize', "
-                  "'cluster_qr']");
     /* SpectralEmbedding(n_components=2, n_neighbors=3, random_state=0) */
     fam2d_params se = {3, {"n_components", "n_neighbors", "random_state"}, {FAM2D_I, FAM2D_I, FAM2D_I}, {2, 3, 0},
                        {NULL, NULL, NULL}};
     fam2d_run("SpectralEmbedding", &se, fx, NULL, &family, &state);
     if (state) OK(mojolearn_member_free(family, state));
-    fam2d_params seb = {1, {"n_components"}, {FAM2D_I}, {0}, {NULL}};
-    fam2d_refusal("SpectralEmbedding", &seb, fx, "mojolearn SpectralEmbedding: n_components must be at least 1");
 }
 
 static void smoke_fam2d(void) {
@@ -762,7 +592,6 @@ static void smoke_fam2d(void) {
     for (int i = 0; i < FAM2D_ROWS * FAM2D_COLS; i++) fpos[i] = fx[i] + 1.0f;
     smoke_fam2d_neighbors(fx);
     smoke_fam2d_xneighbors(fx, fpos);
-    smoke_fam2d_kmeans(fx);
     smoke_fam2d_clusters(fx);
     smoke_fam2d_mixture_density(fx);
     smoke_fam2d_hierarchy_spectral(fx);

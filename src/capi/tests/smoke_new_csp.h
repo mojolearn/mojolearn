@@ -52,14 +52,6 @@ static const float CSP_X[5 * CSP_C * CSP_T] = {
     1, 1, -1, -1, 1, -1, 1, -1};
 static const double CSP_Y[5] = {3, 3, 7, 7, 9};
 
-/* SPoC: ch0 = s [1,-1,1,-1], ch1 = [1,1,-1,-1], s = 1, 2, 3, 4 */
-static const float SPOC_X[4 * CSP_C * CSP_T] = {
-    1, -1, 1, -1, 1, 1, -1, -1,
-    2, -2, 2, -2, 1, 1, -1, -1,
-    3, -3, 3, -3, 1, 1, -1, -1,
-    4, -4, 4, -4, 1, 1, -1, -1};
-static const float SPOC_Y[4] = {1, 4, 9, 16};
-
 static int csp_close(double got, double want, double tol) {
     return fabs(fabs(got) - fabs(want)) <= tol * (1.0 + fabs(want));
 }
@@ -76,15 +68,6 @@ static void csp_fit(int64_t family, int64_t state, int64_t epochs) {
                             MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS,
                             MOJOLEARN_X_STEPS(CSP_C), 0, NULL, 0, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL,
                             NULL, NULL));
-}
-
-static void csp_attr(const char *est, int64_t state, const char *name, float *dst, int64_t bytes, int64_t want_rows,
-                     int64_t want_cols) {
-    int64_t rows = 0, cols = 0, dtype = -1;
-    OK(mojolearn_estimator_attribute(est, state, name, dst, bytes, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
-    CHECK(rows * (cols > 0 ? cols : 1) == want_rows * (want_cols > 0 ? want_cols : 1),
-          "%s %s shape %lld x %lld, want %lld x %lld", est, name, (long long)rows, (long long)cols,
-          (long long)want_rows, (long long)want_cols);
 }
 
 /* ---- THE FUNCTIONS of mojolearn.signal.cross.v1 (closed forms; X rank 3 through the ABI 9 array words) ----
@@ -184,35 +167,13 @@ static void smoke_new_csp(void) {
         int64_t integers[1] = {2};
         int64_t state = csp_new("CSP", 1, keys, kinds, numbers, integers, NULL, &family);
         csp_fit(family, state, 4);
-        float filt[4], pat[4], mean[2], std_[2], ev[2];
-        csp_attr("CSP", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(fabs(filt[0]) <= 1e-6 && csp_close(filt[1], sqrt(CSP_UB / 10.0), 1e-5)
-                  && csp_close(filt[2], sqrt(CSP_UB / 5.0), 1e-5) && fabs(filt[3]) <= 1e-6,
-              "CSP filters_ [%g %g; %g %g], want [0 %g; %g 0] up to sign", filt[0], filt[1], filt[2], filt[3],
-              sqrt(CSP_UB / 10.0), sqrt(CSP_UB / 5.0));
-        csp_attr("CSP", state, "patterns_", pat, sizeof pat, 2, 2);
-        CHECK(fabs(pat[0]) <= 1e-5 && csp_close(pat[1], sqrt(10.0 / CSP_UB), 1e-5)
-                  && csp_close(pat[2], sqrt(5.0 / CSP_UB), 1e-5) && fabs(pat[3]) <= 1e-5,
-              "CSP patterns_ [%g %g; %g %g], want [0 %g; %g 0] up to sign", pat[0], pat[1], pat[2], pat[3],
-              sqrt(10.0 / CSP_UB), sqrt(5.0 / CSP_UB));
-        csp_attr("CSP", state, "mean_", mean, sizeof mean, 1, 2);
-        csp_attr("CSP", state, "std_", std_, sizeof std_, 1, 2);
-        CHECK(csp_close(mean[0], 0.5 * CSP_UB, 1e-5) && csp_close(mean[1], 0.5 * CSP_UB, 1e-5)
-                  && csp_close(std_[0], 0.4 * CSP_UB, 1e-5) && csp_close(std_[1], 0.3 * CSP_UB, 1e-5),
-              "CSP mean_ [%g %g] std_ [%g %g], want 7/8 of [0.5 0.5] [0.4 0.3]", mean[0], mean[1], std_[0], std_[1]);
-        csp_attr("CSP", state, "eigenvalues_", ev, sizeof ev, 1, 2);
-        CHECK(csp_close(ev[0], 0.1, 1e-5) && csp_close(ev[1], 0.8, 1e-5), "CSP eigenvalues_ [%g %g], want [0.1 0.8]",
-              ev[0], ev[1]);
-        /* transform: log of the band power */
+        /* transform: log of the band power (its values, filters_, patterns_, mean_, std_ and eigenvalues_: member case
+           new_csp_csp_two_classes, lane csmoke2-a) */
         float feats[8];
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, CSP_X, 4, CSP_C * CSP_T, MOJOLEARN_DTYPE_F32,
                                  NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, feats, 4, 2,
                                  MOJOLEARN_DTYPE_F32, MOJOLEARN_X_STEPS(CSP_C), NULL));
-        CHECK(csp_close(feats[0], log(0.1 * CSP_UB), 1e-5) && csp_close(feats[1], log(0.8 * CSP_UB), 1e-5)
-                  && csp_close(feats[6], log(0.9 * CSP_UB), 1e-5) && csp_close(feats[7], log(0.2 * CSP_UB), 1e-5),
-              "CSP transform [%g %g .. %g %g], want [%g %g .. %g %g]", feats[0], feats[1], feats[6], feats[7],
-              log(0.1 * CSP_UB), log(0.8 * CSP_UB), log(0.9 * CSP_UB), log(0.2 * CSP_UB));
-        /* inverse_transform: X (4 x 2) times patterns_' -> 4 x (2 channels x 2 components) */
+        /* WAITING (FORM NEEDED, element selection): inverse_transform: X (4 x 2) times patterns_' -> 4 x (2 channels x 2 components) */
         float back[16];
         OK(mojolearn_member_call(family, state, MOJOLEARN_OP_INVERSE_TRANSFORM, feats, 4, 2, MOJOLEARN_DTYPE_F32, NULL,
                                  0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, back, 4, 4,
@@ -223,7 +184,7 @@ static void smoke_new_csp(void) {
                   && csp_close(back[1], log(0.8 * CSP_UB) * sqrt(5.0 / CSP_UB), 1e-4),
               "CSP inverse_transform [%g %g], want %g %g up to sign", back[2], back[1],
               log(0.1 * CSP_UB) * sqrt(10.0 / CSP_UB), log(0.8 * CSP_UB) * sqrt(5.0 / CSP_UB));
-        /* the digest of two fits on the same data is one digest */
+        /* WAITING (FORM NEEDED, served or refused): the digest of two fits on the same data is one digest */
         int64_t state2 = csp_new("CSP", 1, keys, kinds, numbers, integers, NULL, &family);
         csp_fit(family, state2, 4);
         char d1[128] = "", d2[128] = "";
@@ -238,138 +199,8 @@ static void smoke_new_csp(void) {
         OK(mojolearn_member_free(family, state2));
         OK(mojolearn_member_free(family, state));
     }
-    /* ---- CSP(log=False, component_order='alternate'): standardized features, the other order */
-    {
-        int64_t family = -1;
-        const char *keys[3] = {"n_components", "log", "component_order"};
-        int64_t kinds[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_TEXT};
-        double numbers[3] = {2, 0, 0};
-        int64_t integers[3] = {2, 0, 0};
-        const char *texts[3] = {NULL, NULL, "alternate"};
-        int64_t state = csp_new("CSP", 3, keys, kinds, numbers, integers, texts, &family);
-        csp_fit(family, state, 4);
-        float filt[4];
-        csp_attr("CSP", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(csp_close(filt[0], sqrt(CSP_UB / 5.0), 1e-5) && fabs(filt[1]) <= 1e-6 && fabs(filt[2]) <= 1e-6
-                  && csp_close(filt[3], sqrt(CSP_UB / 10.0), 1e-5),
-              "CSP(alternate) filters_ [%g %g; %g %g], want [%g 0; 0 %g]", filt[0], filt[1], filt[2], filt[3],
-              sqrt(CSP_UB / 5.0), sqrt(CSP_UB / 10.0));
-        float feats[8];
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, CSP_X, 4, CSP_C * CSP_T, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, feats, 4, 2,
-                                 MOJOLEARN_DTYPE_F32, MOJOLEARN_X_STEPS(CSP_C), NULL));
-        /* filter 0 = ch0: class 3 power 0.8 -> (0.8 - 0.5) / 0.3 = 1; class 7 -> -1 */
-        CHECK(fabs(feats[0] - 1.0) <= 1e-4 && fabs(feats[6] + 1.0) <= 1e-4,
-              "CSP(log=False) transform [%g .. %g], want [1 .. -1]", feats[0], feats[6]);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* ---- CSP, three classes: Pham's joint diagonalization and the mutual-information order */
-    {
-        int64_t family = -1;
-        const char *keys[1] = {"n_components"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-        double numbers[1] = {2};
-        int64_t integers[1] = {2};
-        int64_t state = csp_new("CSP", 1, keys, kinds, numbers, integers, NULL, &family);
-        csp_fit(family, state, 5);
-        float filt[4];
-        csp_attr("CSP", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(fabs(filt[0]) <= 1e-5 && csp_close(filt[1], sqrt(63.0 / 268.0), 1e-5)
-                  && csp_close(filt[2], sqrt(63.0 / 148.0), 1e-5) && fabs(filt[3]) <= 1e-5,
-              "CSP(3 classes) filters_ [%g %g; %g %g], want [0 0.484845; 0.652438 0]", filt[0], filt[1], filt[2],
-              filt[3]);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* ---- CSP(reg='ledoit_wolf', cov_est='epoch'): served end to end (the values are the oracle fixtures') */
-    {
-        int64_t family = -1;
-        const char *keys[2] = {"reg", "cov_est"};
-        int64_t kinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
-        double numbers[2] = {0, 0};
-        int64_t integers[2] = {0, 0};
-        const char *texts[2] = {"ledoit_wolf", "epoch"};
-        int64_t state = csp_new("CSP", 2, keys, kinds, numbers, integers, texts, &family);
-        csp_fit(family, state, 4);
-        float filt[4];
-        csp_attr("CSP", state, "filters_", filt, sizeof filt, 2, 2);
-        printf("capi_smoke: new_csp CSP(reg='ledoit_wolf', cov_est='epoch') filters_ [%g %g; %g %g]\n", filt[0],
-               filt[1], filt[2], filt[3]);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* ---- SPoC(n_components=2): the target-weighted covariance */
-    {
-        int64_t family = -1;
-        const char *keys[1] = {"n_components"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-        double numbers[1] = {2};
-        int64_t integers[1] = {2};
-        int64_t state = csp_new("SPoC", 1, keys, kinds, numbers, integers, NULL, &family);
-        OK(mojolearn_member_fit(family, state, SPOC_X, 4, CSP_C * CSP_T, MOJOLEARN_DTYPE_F32, SPOC_Y, 4, 1,
-                                MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, 0, MOJOLEARN_X_STEPS(CSP_C), 0,
-                                NULL, 0, 0, MOJOLEARN_DTYPE_F32, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-        float filt[4], ev[2];
-        csp_attr("SPoC", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(csp_close(filt[0], 1.0 / sqrt(10.0), 1e-5) && fabs(filt[1]) <= 1e-6 && fabs(filt[2]) <= 1e-6
-                  && csp_close(filt[3], sqrt(0.75), 1e-5),
-              "SPoC filters_ [%g %g; %g %g], want [0.316228 0; 0 0.866025]", filt[0], filt[1], filt[2], filt[3]);
-        csp_attr("SPoC", state, "eigenvalues_", ev, sizeof ev, 1, 2);
-        CHECK(csp_close(ev[0], 0.757188, 1e-5) && fabs(ev[1]) <= 1e-6, "SPoC eigenvalues_ [%g %g], want [0.757188 0]",
-              ev[0], ev[1]);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* ---- Xdawn(nfilter=1) (audit-new-csp; pyriemann.spatialfilters.Xdawn), classes 3 and 7 above: Cx = scm of all
-     * epochs = (2 * 4 diag(4, 1) + 2 * 4 diag(1, 9)) / 16 = diag(2.5, 5); class 3's scm(P) = diag(4, 1): eigh
-     * eigenvalues 1.6 (e0) and 0.2; class 7's diag(1, 9): 0.4 and 1.8 (e1). The largest of each, unit norm:
-     * filters_ = [e0; e1] (signs the solver's), evokeds_ = [+-[2,-2,2,-2]; +-[3,-3,3,-3]], and transform(epoch 0) =
-     * [+-ch0; +-ch1] = [+-[2,-2,2,-2]; +-[1,1,-1,-1]] */
-    {
-        int64_t family = -1;
-        const char *keys[1] = {"nfilter"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_INT};
-        double numbers[1] = {1};
-        int64_t integers[1] = {1};
-        int64_t state = csp_new("Xdawn", 1, keys, kinds, numbers, integers, NULL, &family);
-        csp_fit(family, state, 4);
-        float filt[4], evo[8];
-        csp_attr("Xdawn", state, "filters_", filt, sizeof filt, 2, 2);
-        CHECK(csp_close(filt[0], 1.0, 1e-5) && fabs(filt[1]) <= 1e-6 && fabs(filt[2]) <= 1e-6
-                  && csp_close(filt[3], 1.0, 1e-5),
-              "Xdawn filters_ [%g %g; %g %g], want [1 0; 0 1] up to sign", filt[0], filt[1], filt[2], filt[3]);
-        csp_attr("Xdawn", state, "evokeds_", evo, sizeof evo, 2, 4);
-        CHECK(csp_close(evo[0], 2.0, 1e-5) && csp_close(evo[4], 3.0, 1e-5),
-              "Xdawn evokeds_ [%g .. | %g ..], want [2 .. | 3 ..] up to sign", evo[0], evo[4]);
-        float proj[8];
-        OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, CSP_X, 1, CSP_C * CSP_T, MOJOLEARN_DTYPE_F32,
-                                 NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, MOJOLEARN_DTYPE_F32, proj, 1, 8,
-                                 MOJOLEARN_DTYPE_F32, MOJOLEARN_X_STEPS(CSP_C), NULL));
-        CHECK(csp_close(proj[0], 2.0, 1e-5) && csp_close(proj[4], 1.0, 1e-5),
-              "Xdawn transform [%g .. | %g ..], want [2 .. | 1 ..] up to sign", proj[0], proj[4]);
-        OK(mojolearn_member_free(family, state));
-    }
-    /* ---- one refusal, MNE 1.13.2's words (CSP._validate_params, `_validate_type(n_components, int)`: the TypeError
-     * core/schema/csp.json carries since 1d28be5271; the old text was MNE 1.8's), at construction */
-    {
-        int64_t family = -1, state = 0;
-        const char *keys[1] = {"n_components"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_FLOAT};
-        double numbers[1] = {1.5};
-        REFUSED(mojolearn_estimator_new_named("CSP", 1, keys, kinds, numbers, NULL, NULL, NULL, &family, &state),
-                "CSP(n_components=1.5)");
-        EXPECT_TEXT("TypeError: n_components must be an instance of int, got <class 'float'> instead.");
-    }
-    /* ---- and log=True with transform_into='csp_space' (MNE 1.13.2's words, core/schema/csp.json) */
-    {
-        int64_t family = -1, state = 0;
-        const char *keys[2] = {"transform_into", "log"};
-        int64_t kinds[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_BOOL};
-        double numbers[2] = {0, 1};
-        int64_t integers[2] = {0, 1};
-        const char *texts[2] = {"csp_space", NULL};
-        REFUSED(mojolearn_estimator_new_named("CSP", 2, keys, kinds, numbers, integers, texts, NULL, &family, &state),
-                "CSP(transform_into='csp_space', log=True)");
-        EXPECT_TEXT("TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> "
-                    "instead.");
-    }
+    /* (CSP alternate / three classes / ledoit_wolf, SPoC, Xdawn and the two construction refusals: member cases
+       new_csp_*, lane csmoke2-a, C recoverable at 830ccb6d3b) */
 }
 
 #endif /* MOJOLEARN_SMOKE_NEW_CSP_H */
