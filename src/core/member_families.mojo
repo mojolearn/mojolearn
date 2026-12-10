@@ -127,6 +127,21 @@ comptime MEMBER_FAMILY_CROSS_VENDOR = 77    # lane P1c: BatchFeed, LearningRateT
 comptime MEMBER_FAMILY_COUNT = 78
 
 
+def member_family_root0_context(family: Int) -> Bool:
+    """The family's device work runs on DEVICE 0's context whatever device plan the calling thread has bound (lane
+    final-core, lock-fix2 item 2(b)): its GPU code lives in a directory whose only context is a single process
+    context or one opened at root 0 explicitly, and that directory opens no plan-root context (no process_ctx or
+    neural_ctx call there besides the root-0 opener): x_linear `_LinearContext` (XLINEAR), x_neighbors
+    `xn_ctx` (XNEIGHBORS), sequence `sequence_ctx` and x_cnn on it (SEQUENCE, CNN), x_cluster `_ClusterContext`
+    (XCLUSTER), x_decomp `xd_ctx` (XDECOMP). Its member work then takes device 0's lock (core/device_work_lock.mojo
+    DEVICE_WORK_ROOT0), the lock of the device its context and caches are on. A family that ALSO opens a plan-root
+    context (x_prep, xtrees SHAP, geostat over `xn_ctx`) is not listed: pinning it would put its device-r work under
+    device 0's lock. No family a multi-GPU driver partitions (core/device_plan.mojo DEVICE_PLAN_* masks) and no neural
+    family is listed. Once per state, at its route."""
+    return (family == MEMBER_FAMILY_XLINEAR or family == MEMBER_FAMILY_XNEIGHBORS or family == MEMBER_FAMILY_SEQUENCE
+            or family == MEMBER_FAMILY_CNN or family == MEMBER_FAMILY_XCLUSTER or family == MEMBER_FAMILY_XDECOMP)
+
+
 def member_family_name(family: Int) -> String:
     """The family's name in a refusal."""
     if family == MEMBER_FAMILY_LINEAR:

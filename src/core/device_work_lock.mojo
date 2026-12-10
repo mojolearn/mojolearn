@@ -170,6 +170,28 @@ def device_work_at(vendor: Int) raises -> Int:
     return Int(slot[].words.unsafe_ptr())
 
 
+#: THE ROOT-0 WORK ADDRESS (lane final-core, lock-fix2 item 2(b)): bit 1 of a work address (the table is 8-byte
+#: aligned) says the operation's device work runs on DEVICE 0's context whatever plan the calling thread has bound:
+#: the families whose context is fixed at root 0 (x_decomp `xd_ctx`, x_neighbors `xn_ctx`, the single-context slots:
+#: x_linear, sequence / x_cnn, x_cluster, x_prep, xtrees SHAP). Their unlocked per-context caches rely on the lock of
+#: the device their context is on; before, a thread bound to a plan rooted at device r took device r's lock and raced
+#: a thread on device 0 over device 0's context. `_take` then selects device 0's record (ROOT-0 NESTING in `_record`).
+comptime DEVICE_WORK_ROOT0 = 2
+
+
+def device_work_at_root0(vendor: Int) raises -> Int:
+    """`device_work_at` for a family whose device work runs on device 0's context (DEVICE_WORK_ROOT0): 0 for the CPU.
+    Resolved once where the state or plan is built (core/member_route_resolve.mojo `member_route`)."""
+    var at = device_work_at(vendor)
+    return at | DEVICE_WORK_ROOT0 if at != 0 else 0
+
+
+def device_work_entry_root0() -> Int:
+    """`device_work_entry` for a published GPU entry of such a family (DEVICE_WORK_ROOT0)."""
+    var at = device_work_entry()
+    return at | DEVICE_WORK_ROOT0 if at != 0 else 0
+
+
 def device_work_entry() -> Int:
     """The work address for a GPU image's published C entry (lane device-lock:
     the entry holds the lock around its body, for every adapter): the table in
@@ -216,14 +238,20 @@ def _guest_mark(words: _Words) -> Int:
     return external_call["pthread_getspecific", Int](Int(key - 1))
 
 
-def _record(words: _Words, me: Int64, mark: Int) -> _Words:
-    """The calling thread's device record: its bound plan's root while any
-    plan is bound in the process, else the lending record's device when it
-    runs a task of a lending split (`mark`), else device 0."""
+def _record(words: _Words, me: Int64, mark: Int, pinned: Bool) -> _Words:
+    """The calling thread's device record: device 0's for a ROOT-0 work address (`pinned`, DEVICE_WORK_ROOT0), else
+    its bound plan's root while any plan is bound in the process, else the lending record's device when it runs a
+    task of a lending split (`mark`), else device 0. ROOT-0 NESTING (lane final-core): a thread that already owns
+    device 0's record (a pinned operation's inner entries, which take `device_work_entry()`) stays on it, so a holder
+    of device 0's record never waits for another record (every wait across records goes toward device 0: no cycle)."""
     var device = 0
+    if pinned:
+        return words
     if mark > DEVICE_WORK_IN_TASK:  # 1: a task of a split that lent nothing (no record)
         device = Int(_Words(unsafe_from_address=mark)[_INDEX])
     if Atomic.load[ordering=Ordering.ACQUIRE](words + _BOUND_AT) != 0:
+        if Atomic.load[ordering=Ordering.ACQUIRE](words + _OWNER) == me:
+            return words  # (device 0's record, held by this thread: ROOT-0 NESTING above)
         for s in range(_PLAN_SLOTS):  # driver-loop: over the bound device plans (multi-GPU drivers only)
             if Atomic.load[ordering=Ordering.ACQUIRE](words + _PLANS_AT + 2 * s) == me:
                 device = Int(words[_PLANS_AT + 2 * s + 1]) % DEVICE_WORK_DEVICES
@@ -259,10 +287,11 @@ def device_work_take(at: Int) -> Int:
 
 
 def _take(at: Int) -> Int:
-    var words = _Words(unsafe_from_address=at)
+    var pinned = (at & DEVICE_WORK_ROOT0) != 0
+    var words = _Words(unsafe_from_address=at - (at & DEVICE_WORK_ROOT0))
     var me = _me()
     var mark = _guest_mark(words)
-    var rec = _record(words, me, mark)
+    var rec = _record(words, me, mark, pinned)
     while True:  # driver-loop: at most twice (a lend that ended while a guest entered)
         var owner = Atomic.load[ordering=Ordering.ACQUIRE](rec + _OWNER)
         if owner == me:

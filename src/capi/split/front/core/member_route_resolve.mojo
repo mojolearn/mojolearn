@@ -16,8 +16,9 @@ device-work address and the CrossVendor exception here, after the unit's plan, a
 its rows. ONCE PER STATE (construction) or route question; never per call.
 """
 from core.member_abi import MemberPlan
-from core.device_work_lock import device_work_at
+from core.device_work_lock import device_work_at, device_work_at_root0
 from core.member_families import MEMBER_FAMILY_COUNT, MEMBER_FAMILY_CROSS_VENDOR, member_family_name
+from core.member_families import member_family_root0_context  # lane final-core (lock-fix2 2(b))
 from core.member_route_rule import (
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal, member_route_column_name,
 )
@@ -100,7 +101,11 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
     if unit < 0:
         raise Error(member_route_refusal(family, MEMBER_ROUTE_KIND_ANY, device, mode, vendor))
     var plan = split_unit_route(unit, family, kind, device, mode, vendor)
-    plan.member.work = device_work_at(plan.route.vendor)
+    # lane final-core (lock-fix2 2(b)), as core/member_route_resolve.mojo: a family on device 0's context, ROOT-0
+    if member_family_root0_context(family):
+        plan.member.work = device_work_at_root0(plan.route.vendor)
+    else:
+        plan.member.work = device_work_at(plan.route.vendor)
     if family == MEMBER_FAMILY_CROSS_VENDOR:
         # lane P1c (W-2), as core/member_route_resolve.mojo: a Coordinator's run takes the device-work lock itself
         plan.member.work = 0

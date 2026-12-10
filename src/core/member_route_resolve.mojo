@@ -70,7 +70,8 @@ and, for KMeans and a few pass 2 families, one metadata call of a compiled entry
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_abi import MemberPlan, MemberRef
-from core.device_work_lock import device_work_at
+from core.device_work_lock import device_work_at, device_work_at_root0
+from core.member_families import member_family_root0_context  # lane final-core (lock-fix2 2(b))
 from core.member_families import (
     MEMBER_FAMILY_SCALER, MEMBER_FAMILY_KMEANS, MEMBER_FAMILY_LINEAR, MEMBER_FAMILY_FOREST, MEMBER_FAMILY_COUNT,
     MEMBER_FAMILY_CROSS_VENDOR, MEMBER_FAMILY_NN_LAYER, member_family_name,
@@ -371,7 +372,11 @@ def member_route(family: Int, kind: Int, device: Int, mode: Int, vendor: Int) ra
     free, a META's nested members) holds the device's lock with no lookup; a CPU route gets 0 (nothing taken). This
     path runs no Python, so no GIL can be changed by a holder."""
     var plan = _member_route_rows(family, kind, device, mode, vendor)
-    plan.member.work = device_work_at(plan.route.vendor)
+    # lane final-core (lock-fix2 2(b)): a family whose context is device 0's takes device 0's lock (ROOT-0)
+    if member_family_root0_context(family):
+        plan.member.work = device_work_at_root0(plan.route.vendor)
+    else:
+        plan.member.work = device_work_at(plan.route.vendor)
     if family == MEMBER_FAMILY_CROSS_VENDOR:
         # lane P1c (W-2): a Coordinator's run waits on the network for its whole length; holding the device-work lock
         # for it would stop every other GPU call of the process (and deadlock a worker of the same process). Its device
