@@ -10,6 +10,27 @@ the GPU boxes. No builds while lanes are working. This is not a release.
 
 ## 0. STATE ON 2026-12-09, EVENING (read this first; sections 1, 1b and 2 below are history)
 
+### 0d. STATE AT ABOUT 16:45 UTC ON 2026-12-10 (read this first)
+
+- Integration head 4ae9bdc9ee: ALL SIX fix lanes merged, each after its audit lane (reports `fix-*-RESULT.md`,
+  `fix-*-AUDIT.md` in `~/mojolearn-evidence/briefs-20261210/`); cases-one and verify-cover2 merged too (the two
+  conformance JSON files are out of git; `check_verify_coverage.py` runs at every merge). All generators and checks
+  pass, 1,460 tool tests pass, check_layering b=17. No lane is running.
+- Box cpc1: the single library built at 3dea21538d (rc=0, 5,503 s, owned host math stage ran). Builds with a smoke
+  after each: round3 (34d2df7a3a, three fix lanes), round4 (859083abf3, five), round5 (4ae9bdc9ee, all six); progress
+  in `~/mojolearn-evidence/compile-20261210/box/round5-progress.txt`, results on the box under
+  `/root/mojolearn/box-out/round<N>-<sha>/`. Native checks job `cpc1-0001` (at 3dea21538d) was still on its build.
+- OWED for the next fix round: `fit_forest` str class labels (schema form `[m] or [m,t]`); PCA fit_transform keeping
+  its own projection (now fit then transform for n_components None / fraction / 'mle'); the spherical transforms'
+  sizing with a caller's buffer and `pairs=True`; `trees-multi.rf-cw-dicts` (five prints in `fix-verify-AUDIT.md`);
+  `accuracy_score` float labels (scikit-learn serves them); Cholesky solve with an n x 0 B refusal words; the 14
+  layering seams of `layer-ens-AUDIT.md` and the store-leaf choice of `layer-rest-AUDIT.md`.
+- After a green smoke: re-record verify references on the box (`gen_verify_table.py --record <file> --new-version
+  --explained ~/mojolearn-evidence/briefs-20261210/fix-verify-explained.txt`; procedure in `fix-verify-AUDIT.md`);
+  smoke the single library; native checks; the other eight adapters' runners and the Python tests; then GPU.
+- Queued lanes, briefs written, not launched: `go-typed.md`; Rust / Go NOT OFFERED lists (table in
+  `left-rust-AUDIT.md`); dead Mojo files (reachability list first); the generated schema tables' size.
+
 ### 0c. FIRST BUILD AND FIRST RUN (2026-12-10, about 15:20 UTC); the fix wave (read this first)
 
 - Box cpc1 built the SPLIT C library at 3dea21538d: 26 units, rc=0, 1,928 s. The single-library build (owned host
