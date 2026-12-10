@@ -1450,10 +1450,27 @@ static void column_conformance_case(void) {
             OK(case_new(k, &v, &family, &state));
             OK(mojolearn_member_free(family, state));
             state = 0;
-            if (k->device_stage == 0) {
+            if (k->device_stage == 0 && column_device == MOJOLEARN_DEVICE_CPU) {
                 case_values(k, k->device_param, MOJOLEARN_VALUE_TEXT, 0.0, 0, bad, &v);
                 REFUSED(case_new(k, &v, &family, &state), k->estimator);
                 EXPECT_TEXT(want);
+            } else if (k->device_stage == 0) {
+                /* fix-py audit: device='cpu' on a GPU library is SERVED (the case's on_gpu "served": the GPU
+                 * library forwards to the CPU library beside it, core/column_forward.mojo) where the family's
+                 * devices mask holds the CPU bit; it was expected refused, a CPU request turned into a refusal */
+                int64_t devices = 0;
+                OK(mojolearn_member_capabilities(family, 0, NULL, &devices, NULL));
+                case_values(k, k->device_param, MOJOLEARN_VALUE_TEXT, 0.0, 0, bad, &v);
+                int64_t rc = case_new(k, &v, &family, &state);
+                if (devices & ((int64_t)1 << MOJOLEARN_DEVICE_CPU)) {
+                    CHECK(rc == 0, "%s device='cpu' on a GPU library with the CPU library beside: %s", k->estimator,
+                          last_error());
+                    if (rc == 0) OK(mojolearn_member_free(family, state));
+                } else {
+                    CHECK(rc != 0, "%s device='cpu' was served on a GPU library with no CPU library beside",
+                          k->estimator);
+                }
+                state = 0;
             }
         }
         if (k->mode_param) {
