@@ -76,8 +76,15 @@ jobs:
         run: python3 tools/ops/check_split_seams.py
       - name: the single library's closure reaches no split-build module
         run: python3 tools/ops/check_single_closure.py
-      - name: The Python adapter's C declarations agree with the header
-        run: python3 tools/ops/check_python_signatures.py
+      - name: The generated schema tables, header, cases and every adapter are what their generators write
+        # lane cicd-eval (2026-12-10): this step ran tools/ops/check_python_signatures.py, deleted at 304c409c8a when
+        # the Python adapter's C declarations became generated from the header (_generated_constants.C_SIGNATURES), so
+        # the step failed on a missing file and checked nothing. What it checked is now the generators' agreement: the
+        # same chain as merge_checks.sh `schema` (stdlib only, no Mojo)
+        run: |
+          python3 tools/ops/gen_member_schema.py --check
+          python3 tools/ops/gen_function_schema.py --check
+          python3 tools/ops/gen_adapters.py --check
       - name: No pipefail shell script decides through a reader that can exit early
         # lane pipefail-scripts (2026-12-09): `printf ... | grep -q` under pipefail read a FOUND as NOT FOUND (grep's
         # early exit SIGPIPEs the writer) and failed a good 114-minute library build; the box scripts had the same
