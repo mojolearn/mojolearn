@@ -779,6 +779,14 @@ def rich_info(m, array_kw=False):
     elif not m["rich"]:
         return "[]"
     order = m["positional_order"]
+    if m["label_sets"] and not array_kw:
+        # lane mlb-fix: THE LABEL SETS (plan `label_sets`: MultiLabelBinarizer's y, the samples' label sets): y is ONE
+        # positional argument, the cell of sets (`fit(model, {[1 2], 3})`), the plan's `positional`, each set a block
+        # entry 'y' (Model.m call_rich: a declared array's value before the call's y); its one output the plan's
+        # `form_outputs` (named as the method, as the core names it), so transform / fit_transform answer the matrix
+        # (with no output named, call_rich answered [] for transform and the model for fit_transform)
+        order = m["positional"]
+        outs = m["outputs"] or m["form_outputs"]
     if m["call"] == "admit" and not array_kw:
         # (lane adapt2: Python's order, block_signature's: the declared arrays that are not held, a variadic one only
         # when Python takes it as ONE positional list (python_positional: step(grads)), then the values not keyword-only)

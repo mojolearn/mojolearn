@@ -1874,7 +1874,9 @@ classdef Model < handle
                 remove(given, intersect(given.keys(), r.unused));
             end
             if isKey(given, 'X'), X = given('X'); remove(given, 'X'); end
-            if isKey(given, 'y'), y = given('y'); remove(given, 'y'); end
+            % (lane mlb-fix: y is taken as the call's y after the declared arrays, below: a method whose array is named
+            % 'y' (THE LABEL SETS, MultiLabelBinarizer: one block entry 'y' per sample) has its value in the block. Was:
+            % taken here first, so the sets went as one y and the block was empty)
             if isKey(given, 'sample_weight'), w = given('sample_weight'); remove(given, 'sample_weight'); end
             if r.ragged && ~isempty(X)
                 % thin4-g2 (thin3-core row 31, core/member_call_forms.mojo member_call_ragged): a RAGGED X (lm1 G4) is
@@ -1965,6 +1967,8 @@ classdef Model < handle
                     arrays{end + 1} = mojolearn.Model.rich_array(v, r.array_dtypes{a}); %#ok<AGROW>
                 end
             end
+            % the call's y: what the declared arrays left (lane mlb-fix: moved here from before the block)
+            if isKey(given, 'y'), y = given('y'); remove(given, 'y'); end
             rest = given.keys();  % (adapters4: the method form; `keys` is this function's array-name list)
             for k = 1:numel(rest)
                 kw(:, end + 1) = {rest{k}; mojolearn.Model.rich_value(given(rest{k}))}; %#ok<AGROW>
