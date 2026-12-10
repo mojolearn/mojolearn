@@ -328,7 +328,12 @@ extern "C" {
  * int-or-float rule by the parameter's value type; also or-ed into a TREE's FLOAT node kind word, read by the nested
  * parameter that node becomes: a grid candidate, a param group's option); a construction's ARRAY may always carry MOJOLEARN_VALUE_LENT (the
  * core alone decides view or copy). Contract text: docs of each word below; the adapters' side in
- * tools/ops/adapter_templates/plan.py (THE CORE FORMS). */
+ * tools/ops/adapter_templates/plan.py (THE CORE FORMS).
+ * Lane fix-py (2026-12-10; same bump, signatures unchanged: ABI 15 has not shipped): MOJOLEARN_STATE_NO_SET_PARAMS
+ * (bit 59 of a STATE's mojolearn_member_capabilities mask: its class has no set_params); MOJOLEARN_VALUE_OBJECT 18 (an
+ * object that is no value the core reads, described by its type's name only, refused by the core at the parameter's
+ * stage); a TREE container node's child count is never read as MOJOLEARN_VALUE_UNTYPED (the node word's one layout,
+ * "A NESTED VALUE" below). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
  * docs/plans/WIRE_MOVE_CONTRACT.md). Every ABI 13 signature is unchanged. New entries: mojolearn_estimator_new_with_block
  * (construction, array block and construct fit in one call), mojolearn_state_save / mojolearn_state_load (THE STATE
