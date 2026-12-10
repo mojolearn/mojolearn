@@ -1892,7 +1892,10 @@ int64_t mojolearn_estimator_attribute_shape_n(const char *estimator, int64_t sta
  * folds TREE MOJOLEARN_VALUE_BASE1 (a marked one is still taken once). A method keyword the schema marks "positions"
  * (ParameterGrid.__getitem__'s ind) is taken in the state's base likewise.
  * Lane core12: mojolearn_member_call_named takes the reserved INT keyword "__classes__" on a fit: its class count (y
- * int32 codes 0 .. count-1, as mojolearn_member_fit's `classes`), so a fit with handles or a RESULT form passes it. */
+ * int32 codes 0 .. count-1, as mojolearn_member_fit's `classes`), so a fit with handles or a RESULT form passes it.
+ * Lane core-audit3: mojolearn_member_fit takes the same keyword (it then overrides `classes`), so a language passes a
+ * class count the same way on either entry. A value given MOJOLEARN_VALUE_BASE1 is shifted once, never again by the
+ * state's base. */
 int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
 
 /* ABI 10 (decision (d)): A HANDLE-VALUED ATTRIBUTE (an attribute whose value is an estimator: a GP's fitted kernel_,

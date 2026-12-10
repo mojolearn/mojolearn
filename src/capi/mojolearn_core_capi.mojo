@@ -1388,7 +1388,14 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
                            "mojolearn_member_fit", base_state=state)  # lane core12: folds in the state's base
         if fit.refusal.byte_length() > 0:
             return _named_refusal(fit)
-        if not entry[].record.named() and n_keywords > 0:
+        if n_keywords > 0:
+            # lane core-audit3 (del-g1 FOR core 1): the reserved "__classes__" INT keyword, the fit's class count, taken
+            # as mojolearn_member_call_named takes it (`_take_classes`): it overrides `classes` (y holds int32 codes
+            # 0 .. count-1), so every adapter passes a class count one way on either entry. One compare per keyword
+            var classes_given = _take_classes(fit)
+            if classes_given > 0:
+                call.classes = classes_given
+        if not entry[].record.named() and len(fit.keys) > 0:
             return _arguments("mojolearn_member_fit: fit keywords need a state made by mojolearn_estimator_new_named")
         # interface version 14 (lane core-admission W-ADM8): the reserved "feature_names_in" keyword (one compare per
         # keyword; nothing without keywords), kept by the fit below
