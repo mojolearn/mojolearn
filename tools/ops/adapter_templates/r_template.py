@@ -32,6 +32,7 @@ signature forms and fills are the plan's; R's own rule of what its runtime calls
 """
 import json
 import re
+from pathlib import Path
 
 from adapter_templates import names
 from adapter_templates import plan
@@ -178,9 +179,11 @@ def r_function_name(name, module=None):
     return s + "_" if not module and s in R_BASE_NAMES else s
 
 
-def r_constant_name(name):
-    """The R name of a public constant: r_ident's "constant"."""
-    return r_ident(name, "constant")
+def r_constant_name(name, module=None):
+    """The R name of a public constant: r_ident's "constant"; a TOP-LEVEL one whose name R's attached packages
+    define (R_BASE_NAMES) + "_", as a top-level function (a module's constant lives in its environment)."""
+    s = r_ident(name, "constant")
+    return s + "_" if not module and s in R_BASE_NAMES else s
 
 
 def snake(name):
@@ -191,36 +194,35 @@ def snake(name):
     return s.lower()
 
 
-# R's idiom: an estimator whose snake name is a function of R's attached base packages (base, stats, utils,
-# graphics, methods) keeps R's meaning; its constructor is offered under the name + "_model" (ARIMA: stats::arima).
-# The set lists the base functions a snake name of a scikit-learn-style class can meet (lane AUDIT-GEN, brief item 9).
-R_BASE_NAMES = {"arima", "ar", "density", "factanal", "kmeans", "lm", "glm", "nls", "loess", "lowess", "optim",
-                "prcomp", "princomp", "hclust", "cmdscale", "cancor", "mahalanobis", "scale", "filter", "spline",
-                "smooth", "ppr", "sample", "solve", "search", "apply", "split", "merge", "update", "summary", "plot",
-                "print", "transform", "predict", "residuals", "fitted", "coef", "cov", "cor", "var", "mad", "median",
-                "quantile", "rank", "sort", "order", "embed", "binomial", "poisson", "gaussian", "decompose", "stl",
-                # pass 3: the module environments of the functions (stats::fft, graphics::image, stats::optimize)
-                "fft", "image", "optimize",
-                # lane fix-julia-r (2026-12-10, round5 R log: "Error in UseMethod("eval"): no applicable method for
-                # 'eval' applied to an object of class "{"" from base::local): every name the generated package
-                # defined that is also a function of base, stats, utils, graphics, grDevices or methods. Each was a
-                # package-level generic `name <- function(model, ...) UseMethod(name)` (or the Sum kernel's
-                # constructor `sum`, the functions `solve` and `cite`) that MASKED R's function once the package was
-                # attached: base::local's `eval(quote(expr), envir)`, a user's names(list) / sum(x) / max(x) and the
-                # package's own R/model.R `sum(bad)` and `names(...)` reached the generic and failed. Renamed by this
-                # idiom (Session.abs -> abs_model, BatchNorm2d.eval -> eval_model, Sum -> sum_model, solve -> solve_),
-                # the doc naming the core name. The full list of those packages' names was intersected with the
-                # package's exports (R 4.x help/AnIndex and NAMESPACE files); tests/testthat/test-names.R fails on
-                # any new one. (Not an S3 method of R's function instead: most are not generics, `abs` / `log` / ...
-                # are 1-argument primitives that refuse Session's (session, tensor) call, and a fall-through generic
-                # changes `save`'s / `detach`'s NSE and `eval`'s / `get`'s caller frame.)
-                "abs", "all", "any", "close", "cos", "cummax", "cummin", "cumprod", "cumsum", "detach", "digamma",
-                "eval", "exp", "floor", "gamma", "get", "lgamma", "log", "match", "max", "mean", "min", "names",
-                "outer", "round", "save", "scan", "sign", "sin", "sqrt", "sum", "tanh", "profile", "reshape",
-                "simulate", "step", "clip", "pdf", "stack", "cite",
-                # the rest of R's Math and Summary groups (a tensor op of these names would meet them; none today)
-                "ceiling", "trunc", "signif", "expm1", "log1p", "tan", "acos", "asin", "atan", "cosh", "sinh",
-                "acosh", "asinh", "atanh", "trigamma", "cospi", "sinpi", "tanpi", "prod", "range"}
+# R's idiom, ONE rule for every package-level name the R adapter defines: a name that is a function of a package
+# attached beside Mojolearn (R's six default packages base, stats, utils, graphics, grDevices, methods, and testthat in
+# the package's own tests) keeps R's meaning, and Mojolearn's takes R's suffix: an estimator's constructor or a
+# method's generic + "_model" (ARIMA: arima_model; BatchNorm2d's eval: eval_model; Session's sub: sub_model), a
+# top-level function or constant + "_" (linalg's solve: solve_), a module environment + "_fns" (stats::fft: fft_fns);
+# its docs say the core name. The list is DERIVED from those packages' exports (r_attached_names.txt beside this file,
+# with the R line that refreshes it), never written by hand: the hand list it replaces (lane fix-julia-r, 115 names)
+# missed base::sub, which Session's generated `sub` masked, breaking R/model.R's own `sub(".*\\.", "", path)`.
+# Round 5's stop ("Error in UseMethod("eval"): no applicable method for 'eval' applied to an object of class "{"" from
+# base::local) was the same cause: the generated generic `eval` masked base::eval. (Not an S3 method of R's function
+# instead: most are not generics, `abs` / `log` / ... are 1-argument primitives that refuse Session's (session, tensor)
+# call, and a fall-through generic changes `save`'s / `detach`'s NSE and `eval`'s / `get`'s caller frame.)
+# r/mojolearn/tests/testthat/test-names.R checks the installed package against the live R.
+R_ATTACHED_PATH = Path(__file__).resolve().with_name("r_attached_names.txt")
+
+
+def _attached_names(path=R_ATTACHED_PATH):
+    """The names of r_attached_names.txt (one per line; `#` starts a comment)."""
+    out = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            out.add(line)
+    if "eval" not in out or "sub" not in out:
+        raise ValueError("r_template: %s does not list R's attached names" % path)
+    return frozenset(out)
+
+
+R_BASE_NAMES = _attached_names()
 
 
 def r_name(name):
@@ -1038,7 +1040,7 @@ def function_doc(f):
 
 def constant_doc(c):
     """A constant's doc line, with its core name where the name rule renamed it."""
-    return doc_line(c["doc"]) + renamed_note(c["name"], r_constant_name(c["name"]))
+    return doc_line(c["doc"]) + renamed_note(c["name"], r_constant_name(c["name"], c["module"]))
 
 
 def function_text(f):
@@ -1143,11 +1145,11 @@ def functions_r(plans):
     for c in plans["constants"]:
         shown = r_value([list(x) for x in c["value"]] if c["form"] == "pairs" else c["value"])
         if c["module"]:
-            out.append("%s$%s <- %s  # %s" % (module_env(c["module"]), r_constant_name(c["name"]), shown,
+            out.append("%s$%s <- %s  # %s" % (module_env(c["module"]), r_constant_name(c["name"], c["module"]), shown,
                                               constant_doc(c)))
         else:
             # a top-level constant (lane RECONCILE: it was dropped silently): bound and exported by its name
-            out.append("%s <- %s  # %s" % (r_constant_name(c["name"]), shown, constant_doc(c)))
+            out.append("%s <- %s  # %s" % (r_constant_name(c["name"], c["module"]), shown, constant_doc(c)))
     out.append("")
     for env in envs:
         out.append("lockEnvironment(%s, bindings = TRUE)" % module_env(env))
@@ -1212,7 +1214,7 @@ def function_exports(plans):
     functions, _ = r_functions(plans)
     return ([module_env(m) for m in module_names(plans, functions)]
             + [r_function_name(f["name"], f["module"]) for f in functions if not f["module"]]
-            + [r_constant_name(c["name"]) for c in plans["constants"] if not c["module"]])
+            + [r_constant_name(c["name"], c["module"]) for c in plans["constants"] if not c["module"]])
 
 
 def function_pages(plans):
@@ -1225,7 +1227,7 @@ def function_pages(plans):
         env = module_env(m)
         items = ["%s(%s): %s" % (r_function_name(f["name"], f["module"]), function_formals(f), function_doc(f))
                  for f in functions if f["module"] == m]
-        items += ["%s: %s" % (r_constant_name(c["name"]), constant_doc(c)) for c in plans["constants"]
+        items += ["%s: %s" % (r_constant_name(c["name"], c["module"]), constant_doc(c)) for c in plans["constants"]
                   if c["module"] == m]
         pages[env] = "\n".join([
             "% GENERATED by tools/ops/gen_adapters.py --lang r (tools/ops/adapter_templates/r_template.py); do not edit.",
@@ -1811,7 +1813,7 @@ def identifiers(plans):
         out += [("list:%s.outputs" % f["path"], "key", o["name"], r_key(o["name"])) for o in f["outputs"]]
     for c in plans["constants"]:
         out.append(("env:%s" % c["module"] if c["module"] else "package", "constant", c["name"],
-                    r_constant_name(c["name"])))
+                    r_constant_name(c["name"], c["module"])))
     out += [("file:man", "file", core, name) for name, core in pages]
     return out
 
