@@ -252,7 +252,7 @@ struct ByteOffloadedReplayTier[MODE: Int](Movable, Writable):
         self.m = m.copy()
         self.v = v.copy()
         self.g = List[Float32](length=shape.n_total(),fill=Float32(0))
-        # one process-lifetime context per device (core/process_device_ctx.mojo,
+        # one process-lifetime context per device (core/neural_context.mojo `process_ctx`; was core/process_device_ctx.mojo,
         # lane metal-long-process): a context per open was a new
         # Metal command queue per trainer, and a long Apple process ran out of them;
         # keyed by the opening thread's record (core/driver_device_ctx.mojo, lane driver-ctx)

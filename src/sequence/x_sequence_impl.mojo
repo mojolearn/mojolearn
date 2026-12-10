@@ -19,7 +19,7 @@ comptime _DRIVER_CTX = (
 def device_executors(ids: List[Int]) raises -> List[DeviceExec]:
     """Open one `DeviceExec` per physical device id, in order. The first rank
     on a device takes that device's process-lifetime context
-    (`process_device_ctx`, lane metal-long-process, 2026-12-02: a context per
+    (`process_ctx` of core/neural_context.mojo (was `process_device_ctx`), lane metal-long-process, 2026-12-02: a context per
     open is a new Metal command queue, and a long Apple process runs out of
     them); a device named again in `ids` (the logical-shard test option)
     still gets its own context, so every rank keeps its own stream."""

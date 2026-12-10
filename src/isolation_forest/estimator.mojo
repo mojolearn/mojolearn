@@ -540,7 +540,7 @@ def iforest_run_host(
 comptime IF_RESIDENT_CAP = 8
 
 # Name V<n> and version made equal (lane fix-slots, 2026-12-06): the layout is unchanged; the lower of the two moved up.
-comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV2" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV2"
+comptime _IF_RESIDENT_SLOT = "MojolearnIForestResidentIdenticalV3" if _DEVCTX_MODE == _DEVCTX_IDENTICAL else "MojolearnIForestResidentOtherV3"
 
 
 @fieldwise_init
@@ -645,7 +645,7 @@ struct _IFResidentStore(Defaultable, Movable):
 
 
 # Version 2: the lock word joined the layout.
-comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 2]
+comptime IF_RESIDENT_STORE = SharedSlot[_IFResidentStore, _IF_RESIDENT_SLOT, 3]  # V3: a shard keeps its driver key (lane driver-ctx2)
 
 
 @always_inline

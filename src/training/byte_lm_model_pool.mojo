@@ -198,7 +198,7 @@ struct ByteModelPoolTier[MODE: Int](Movable, Writable):
         self.completed = completed
         self.logical_shards = shards
         self.layers.open(devices,p,shape,reserve_head_device=True)
-        # one process-lifetime context per device (core/process_device_ctx.mojo,
+        # one process-lifetime context per device (core/neural_context.mojo `process_ctx`; was core/process_device_ctx.mojo,
         # lane metal-long-process): a context per open was a new
         # Metal command queue per trainer, and a long Apple process ran out of them;
         # keyed by the opening thread's record (core/driver_device_ctx.mojo, lane driver-ctx)

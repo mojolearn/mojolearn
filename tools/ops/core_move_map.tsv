@@ -503,7 +503,6 @@ core/prep_member.mojo	stay	-	prep,trees,shared	prep	shared, proved by prep:_mojo
 core/prep_program_native_device.mojo	move	x_prep/prep_program_native_device.mojo	prep	prep	only family prep reaches it (1 bindings); direct importers: 2
 core/prep_program_native_host.mojo	move	x_prep/prep_program_native_host.mojo	prep	prep	only family prep reaches it (1 bindings); direct importers: 2
 core/preprocessing_program.mojo	stay	-	kernel,shared,neural,decomp,prep,trees,linear,tokenizer	kernel,prep,trees,tokenizer	shared, proved by kernel:_mojolearn_runtime_family_host; shared:_mojolearn_runtime_classical_host; neural:_mojolearn_runtime_xseq_host
-core/process_device_ctx.mojo	stay	-	causal,cluster,decomp,geostat,kernel,linalg,linear,metrics,neural,series,shared,trees	causal,cluster,decomp,geostat,kernel,linalg,linear,metrics,neural,series,shared,trees	listed 2026-12-04 (absent from the 2026-11-28 map); reach from tools/ops/move_core_files.py family_reach over bindings/release_families.json
 core/prophet_input_marshal.mojo	stay	-	neural	-	one family reaches it but its name and callers belong to another family or to no family directory; owner decides after the family map (lane release-family-1) settles
 core/py2mojo_cluster_est_impl.mojo	move	dbscan/py2mojo_cluster_est_impl.mojo	linear	linear	only family linear reaches it (1 bindings); direct importers: 3
 core/py2mojo_linear.mojo	stay	-	kernel,linear,trees,prep,shared	kernel,linear	shared, proved by kernel:_mojolearn_runtime_family_host; linear:_mojolearn_x_linear; trees:_mojolearn_runtime_trees_host

@@ -24,7 +24,7 @@ moves.
 KEYED BY THE CALLER'S DEVICE (lane driver-ctx, 2026-12-10; lane pin-rest found it, item 2 "still wrong"). One
 thread drives every rank of a driver call while it holds ONE device-work record (core/device_work_lock.mojo): the
 record its device work takes, normally its plan root's. Before, rank k of EVERY driver got the one process context
-of device k (`process_device_ctx`, one per device per slot name), so two drivers on two threads with overlapping
+of device k (`process_ctx` of core/neural_context.mojo (was `process_device_ctx`), one per device per slot name), so two drivers on two threads with overlapping
 device sets (plans [0, 1] and [1, 0]: records 0 and 1, both using device 1) enqueued on, waited on and pooled
 buffers on device 1's one context under two different records at once. Taking the other devices' records in the
 driver is not a fix: a root-r holder waiting for device k while a root-k holder waits for r is a cycle. Now the

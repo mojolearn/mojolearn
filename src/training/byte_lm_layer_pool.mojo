@@ -131,7 +131,7 @@ struct ByteLayerPool(Movable):
         self.config = shape.copy()
         var caller = driver_caller_device()  # lane driver-ctx: the opening thread's record, read once
         for i in range(len(devices)):  # small-loop(devices: device ids, at most 64): one context, rope table and cache per device
-            # one process-lifetime context per device (core/process_device_ctx.mojo,
+            # one process-lifetime context per device (core/neural_context.mojo `process_ctx`; was core/process_device_ctx.mojo,
             # lane metal-long-process): a context per open was a new
             # Metal command queue per trainer, and a long Apple process ran out of them;
             # keyed by (caller, device) (core/driver_device_ctx.mojo, lane driver-ctx)
