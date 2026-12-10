@@ -2101,6 +2101,19 @@ public:
     const double *const *tuples() const noexcept { return tuples_.empty() ? nullptr : tuples_.data(); }
     const std::int64_t *const *handles() const noexcept { return handles_.empty() ? nullptr : handles_.data(); }
 
+    /// lane thin8-g1 (core8 / capi-root2): true when a value travels only through the calls that take `handles`
+    /// (ESTIMATOR, ESTIMATOR_LIST, TENSORS, BYTES, TREE: capi/mojolearn_core.h), so a fit or a partial step goes through
+    /// mojolearn_member_call_named (mojolearn_member_fit has no `handles`). A scan of the few keywords, once per fit.
+    bool takes_handles() const noexcept {
+        for (const std::int64_t k : kinds_) {  // small-loop(the call's keywords)
+            const std::int64_t kind = k & 127;
+            if ((kind >= MOJOLEARN_VALUE_ESTIMATOR && kind <= MOJOLEARN_VALUE_TENSORS) ||
+                kind == MOJOLEARN_VALUE_BYTES || kind == MOJOLEARN_VALUE_TREE)
+                return true;
+        }
+        return false;
+    }
+
 private:
     bool lend_ = false;
     std::vector<const char *> keys_;
@@ -3247,6 +3260,23 @@ public:
         case MOJOLEARN_VALUE_ESTIMATOR_LIST:
             read_param_items(key, v);
             break;
+        case MOJOLEARN_VALUE_TREE: {
+            // lane thin8-g1 (core8, g2 #6): a NESTED value (a param_grid, param groups) whole, in the TREE form this
+            // Value holds a sent one (integer_ nodes, handles_ their two words, numbers_ one double each, text_ one
+            // NUL-ended text each): mojolearn_estimator_get_param_tree sized, then filled; nothing decoded here
+            std::int64_t nodes = 0, bytes = 0;
+            detail::check(mojolearn_estimator_get_param_tree(state_, key, &nodes, nullptr, nullptr, nullptr, 0, &bytes),
+                          "estimator_get_param_tree");
+            v.handles_.assign(static_cast<std::size_t>(2 * nodes), 0);
+            v.numbers_.assign(static_cast<std::size_t>(nodes), 0.0);
+            v.text_.assign(static_cast<std::size_t>(bytes), '\0');
+            detail::check(mojolearn_estimator_get_param_tree(state_, key, &nodes, v.handles_.data(), v.numbers_.data(),
+                                                             bytes ? &v.text_[0] : nullptr, bytes, &bytes),
+                          "estimator_get_param_tree");
+            v.integer_ = nodes;
+            v.has_text_ = true;
+            break;
+        }
         default:
             break;
         }
@@ -4374,9 +4404,15 @@ private:
         flags |= MOJOLEARN_CALL_NOTICES;
         const std::int64_t y_word = y_fit_word(y);
         const detail::XView x(X);
-        if (!keywords.arrays().empty() && !out) {
+        if ((!keywords.arrays().empty() || kw.takes_handles()) && !out) {
             // lane wire-gen2 (lack-a2 W9 / W10; contract A3.1 (b)): the fit's keyword arrays in the array block of
-            // mojolearn_member_call_named, op FIT, no RESULT (the plain fit); each array's view as given
+            // mojolearn_member_call_named, op FIT, no RESULT (the plain fit); each array's view as given. lane thin8-g1
+            // (core8 / capi-root2): a fit or a PARTIAL step whose keywords hold ESTIMATOR / TREE / BYTES values (they
+            // travel through `handles`) goes this way too: the core takes both ops here (a partial step: no query, no
+            // block; the classes word is the core's MOJOLEARN_CLASSES_GIVEN route, as this adapter passes it)
+            const bool partial = (flags & MOJOLEARN_QUERY_MASK) == MOJOLEARN_OP_PARTIAL_FIT;
+            const std::int64_t op = partial ? MOJOLEARN_OP_PARTIAL_FIT : m.op;
+            if (partial) flags &= ~static_cast<std::int64_t>(MOJOLEARN_QUERY_MASK);
             const auto &given = keywords.arrays();
             const std::size_t n = given.size();
             std::vector<const char *> akeys(n);
@@ -4400,11 +4436,12 @@ private:
                 ashapes[k] = &extents[2 * k];
             }
             detail::check(noticed(mojolearn_member_call_named(
-                              family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(),
+                              family_, state_, op, x.data, X.rows(), X.cols(), x.dtype, y_given(y), y.rows(),
                               y.cols(), y_word, w.data(), w.size(), w.dtype(), kw.size(), kw.keys(), kw.kinds(),
                               kw.numbers(), kw.integers(), kw.texts(), kw.tuples(), kw.handles(),
-                              static_cast<std::int64_t>(n), akeys.data(), aptrs.data(), aranks.data(), ashapes.data(),
-                              adtypes.data(), 0, nullptr, nullptr, nullptr, nullptr, flags, nullptr, nullptr),
+                              static_cast<std::int64_t>(n), n ? akeys.data() : nullptr, n ? aptrs.data() : nullptr,
+                              n ? aranks.data() : nullptr, n ? ashapes.data() : nullptr, n ? adtypes.data() : nullptr,
+                              0, nullptr, nullptr, nullptr, nullptr, flags, nullptr, nullptr),
                                   flags),
                           "call_named");
             read_notices();
@@ -5183,6 +5220,23 @@ private:
             visible->is_text = field.is_text;
             visible->states = std::move(field.states);
             visible->tree = std::move(field.tree);  // lane adapters-thin: a nested output (its fields "<name>.<...>")
+        }
+        // lane thin8-g1 (core8): WHICH VISIBLE OUTPUTS EXIST for these values, as the call found them: the RESULT's form
+        // field "@present" (uint8, one byte per visible output in this function's order; present only when one is
+        // absent), read by name once per call that kept a RESULT. The sizing ask's dtype -1 told it before the call;
+        // this is the core's answer after it (an absent scalar is told from a real NaN). No guess here.
+        std::int64_t p_rows = 0, p_cols = 0, p_dtype = 0;
+        if (n > 0 && mojolearn_result_get(kept.handle, "@present", nullptr, 0, -1, &p_rows, &p_cols, &p_dtype) == 0) {
+            std::vector<std::uint8_t> present(static_cast<std::size_t>(p_rows * (p_cols > 0 ? p_cols : 1)));
+            if (!present.empty()) {
+                check(mojolearn_result_get(kept.handle, "@present", present.data(),
+                                           static_cast<std::int64_t>(present.size()), MOJOLEARN_DTYPE_U8, &p_rows,
+                                           &p_cols, &p_dtype),
+                      "result_get");
+            }
+            for (std::size_t k = 0; k < n && k < present.size(); ++k) {  // small-loop(the visible outputs)
+                if (present[k] == 0) result.entries_[k].present = false;
+            }
         }
         return result;
     }
