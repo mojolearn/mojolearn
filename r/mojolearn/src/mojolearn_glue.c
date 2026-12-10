@@ -942,15 +942,9 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
             continue;
         }
         /* (lane adapters-thin K7 rows 7, 8: the FOLD_PAIRS branch is gone: explicit folds are a TREE, R/model.R) */
-        if (kind == MOJOLEARN_VALUE_DICT) {
-            /* ABI 8: a DICT: its values as a double vector; text keys joined by "\x1f" in texts[i] (n entries), or
-             * texts[i] NA and the vector n keys then n values */
-            SEXP tv = VECTOR_ELT(tuples, i);
-            if (TYPEOF(tv) != REALSXP) Rf_error("mojolearn: %s: a dict value is a double vector", out->keys[i]);
-            out->tuples[i] = REAL(tv);
-            out->integers[i] = out->texts[i] != NULL ? (int64_t)XLENGTH(tv) : (int64_t)(XLENGTH(tv) / 2);
-            continue;
-        }
+        /* (Deleted, lane del2 after core-audit3 C3: the DICT value's packing, 9 lines: R/model.R sends every dict as ONE
+         * TREE (`.ml_tree`) since lane core12 / del-g2, and the core decodes a flat one as the DICT; no R value has kind
+         * MOJOLEARN_VALUE_DICT) */
         if (kind != MOJOLEARN_VALUE_INT) continue;
         double whole = REAL(integers)[i];
         if (LOGICAL(bits)[i] == TRUE) {

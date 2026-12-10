@@ -6961,22 +6961,33 @@ impl<'a> FunctionCall<'a> {
         let mut shapes_out: Vec<Vec<usize>> = Vec::with_capacity(n_out);
         let mut n_scalars = 0usize;
         let mut given_dtypes: Vec<Option<i64>> = Vec::with_capacity(n_out);
+        // a given out='s own extent (rank 1: its length), per output; built only for a call given one (not written
+        // after the pointers to it are taken below)
+        let given_extents: Vec<i64> = if self.outs.is_empty() {
+            Vec::new()
+        } else {
+            meta.outputs
+                .iter()
+                .map(|(name, _)| {
+                    let mine = self.outs.iter().find(|(o, _, _, _)| *o == name.as_c_str());
+                    mine.map_or(Ok(0), |&(_, _, len, _)| word(len, "an out= length"))
+                })
+                .collect::<Result<Vec<i64>>>()?
+        };
         let answered = meta.outputs.iter().zip(&out_ranks).zip(out_shapes.chunks_exact(rank_max)).zip(&out_dtypes);
         for ((((name, kind), &rank), extents), &dtype) in answered {
             dst_shapes.push(extents.as_ptr());
             let extents = extents.get(..usize::try_from(rank).unwrap_or(0).min(rank_max)).unwrap_or_default();
             let known: Option<Vec<usize>> = extents.iter().map(|&e| usize::try_from(e).ok()).collect();
-            // out= (ABI 11): this output into the caller's buffer, of exactly the core's element count (a scan of the
-            // one or two given outputs per call)
+            // out= (ABI 11): this output into the caller's buffer, described by ITS OWN rank 1 and length; the core
+            // refuses another element count in its words (lane core-audit3 C2; deleted, lane del2: this runtime's
+            // element-count check). A scan of the one or two given outputs per call
             let mine = self.outs.iter().find(|(o, _, _, _)| *o == name.as_c_str());
-            if let (Some(shape), Some(&(_, p, len, given))) = (&known, mine) {
+            if let (Some(shape), Some(&(_, p, _, given))) = (&known, mine) {
                 if *kind == sys::MOJOLEARN_OUTPUT_KIND_ARRAY && dtype >= 0 {
-                    let count = shape.iter().try_fold(1usize, |acc, &e| product(acc, e))?;
-                    if count != len {
-                        return Err(Error::adapter(
-                            "ValueError",
-                            format!("out= for {} holds {len} elements; this output has {count}", name.to_string_lossy()),
-                        ));
+                    let k = dsts.len(); // (this output's index: one dst is pushed per output)
+                    if let (Some(slot), Some(own)) = (dst_shapes.last_mut(), given_extents.get(k)) {
+                        *slot = own as *const i64;
                     }
                     dsts.push(p);
                     buffers.push(None);
@@ -7008,10 +7019,12 @@ impl<'a> FunctionCall<'a> {
                 }
             }
         }
-        // out= outputs: the dst dtype is the caller's buffer's (the core converts to it or refuses in words)
-        for (slot, given) in out_dtypes.iter_mut().zip(&given_dtypes) {
+        // out= outputs: the dst dtype is the caller's buffer's (the core converts to it or refuses in words), its rank
+        // the buffer's own (1: a slice; its length in given_extents)
+        for ((slot, rank), given) in out_dtypes.iter_mut().zip(out_ranks.iter_mut()).zip(&given_dtypes) {
             if let Some(d) = given {
                 *slot = *d;
+                *rank = 1;
             }
         }
         let mut values = zeroed::<f64>(n_scalars, "the scalar outputs")?;
@@ -7023,7 +7036,8 @@ impl<'a> FunctionCall<'a> {
         let rc = {
             // SAFETY: as mojolearn_function_outputs above, plus the arrays' data pointers (caller slices of their
             // shapes and dtypes, "borrowed for the call"); dsts[k] NULL ("NULL to keep that output in the RESULT") or
-            // a buffer of exactly the extents and dtype the core answered for output k; values n_values writable
+            // a buffer of exactly the extents and dtype the core answered for output k, or a caller's out= slice
+            // described by its own rank 1 and length (given_extents, alive to the end of this call); values n_values writable
             // doubles (NULL when n_values is 0); result a live local.
             unsafe {
                 sys::mojolearn_function_call(

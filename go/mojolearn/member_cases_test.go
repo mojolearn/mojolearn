@@ -19,8 +19,8 @@
 // Shape() [] (lane thin8-g1); the `result` call answers the models of Model.Estimators: its field `<name>` holds their
 // state handles and "family" their families; a get_param's `handle` reads 0 (the read asks no handle); a ctor make
 // ("SCVI.load") is made by NewModel and its state handed to a model of the class the core answers (answeredModel); a
-// `framework` make is NewFramework (lane thin9-g1: was SKIPPED). A fit stating a classes COUNT above 0 is SKIPPED by
-// name (class codes, the C form: the Go fit passes MOJOLEARN_CLASSES_GIVEN, -2, the word every runtime passes).
+// `framework` make is NewFramework (lane thin9-g1: was SKIPPED). A fit stating a classes COUNT above 0 (class codes,
+// the C form) passes it as the reserved INT keyword "__classes__" (lane del2; was SKIPPED).
 //
 // OWNERSHIP: every model a case makes, loads, clones or takes is closed at the case's end; every input array is kept
 // referenced to the case's end (the header's BORROWED INPUTS rule: GCNConv's forward borrows x until its next
@@ -1610,6 +1610,12 @@ func (c *mcCase) method(on *Model, name string, call caseNode) (*mcSlot, error, 
 	if !ok {
 		return nil, nil, false
 	}
+	// a fit stating its classes COUNT (class codes 0 .. count-1, the C form): the reserved INT keyword "__classes__",
+	// which mojolearn_member_fit and _call_named both take (lane core-audit3 C1); 0 / -1 / -2: the fit's own
+	// MOJOLEARN_CLASSES_GIVEN
+	if cl := call.field("classes"); cl.kind == 'i' && cl.i > 0 {
+		opts = append(opts, Keyword("__classes__", Int(cl.i)))
+	}
 	for _, a := range call.field("arrays").items {
 		to := a.field("to").text()
 		arr, ok := c.array(a, to)
@@ -1970,12 +1976,6 @@ func runMemberCase(t *testing.T, r caseNode, col LibraryColumn) {
 		if !mcWords[w.text()] {
 			c.fail("a word this runner does not implement: %s", w.text())
 			return
-		}
-	}
-	for _, call := range r.field("calls").items {
-		if cl := call.field("classes"); cl.kind == 'i' && cl.i > 0 {
-			t.Skipf("SKIPPED member case %s.%s: its fit states the classes count %d (class codes, the C form); the Go "+
-				"fit passes MOJOLEARN_CLASSES_GIVEN", c.lane, c.name, cl.i)
 		}
 	}
 	if !c.files(r.field("files")) {

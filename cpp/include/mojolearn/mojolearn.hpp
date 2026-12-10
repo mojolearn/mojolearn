@@ -5224,6 +5224,8 @@ private:
         result.entries_.resize(n);
         std::vector<void *> dsts(slots, nullptr);
         std::vector<const std::int64_t *> dst_shapes(slots, nullptr);
+        // a given out='s own extents (rows, cols), only when the call is given one (the one or two of a call)
+        std::vector<std::int64_t> given_extents(given.size() != 0 ? 2 * slots : 0);
         std::size_t by_key = n;  // adapters4 (genfix4 G4-1): the fields-by-key output's index (n: none)
         for (std::size_t k = 0; k < n; ++k) {
             Outputs::Entry &e = result.entries_[k];
@@ -5249,16 +5251,14 @@ private:
                 if (g.second != nullptr && e.name == g.first) mine = g.second;
             }
             if (mine != nullptr) {
-                // out=: the caller's buffer, of exactly the element count the core answered (a scan of the one or two
-                // given outputs per call)
-                std::int64_t count = 1;
-                for (std::int64_t a = 0; a < out_ranks[k]; ++a) count = checked_count(count, s[a]);
-                if (count != checked_count(mine->rows(), mine->cols())) {
-                    throw Error("ValueError: mojolearn: out= for " + e.name + " holds " +
-                                std::to_string(mine->rows() * mine->cols()) + " elements; this output has " +
-                                std::to_string(count));
-                }
+                // out=: the caller's buffer described by ITS OWN rank 2 and extents (rows, cols); the core refuses
+                // another element count in its words and takes a row-major buffer of the same count in another shape
+                // (lane core-audit3 C2; deleted, lane del2: this adapter's element-count check)
+                given_extents[2 * k] = mine->rows();
+                given_extents[2 * k + 1] = mine->cols();
                 dsts[k] = mine->data();
+                out_ranks[k] = 2;
+                dst_shapes[k] = &given_extents[2 * k];
                 out_dtypes[k] = mine->dtype();
                 continue;
             }

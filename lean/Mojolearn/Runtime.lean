@@ -220,7 +220,8 @@ inductive Nested where
 (`numbers`); exact integers, texts; an array; a dict (`map`); a nested estimator or a list of them; a nested value
 sent whole (`tree`, Python's lists and dicts of anything: a param grid; arrays inside it go in a construction's array
 block); byte strings. `list`, `tuple` and `fields` come back from the core (a list attribute, a result's named
-fields); a `list`, `tuple` or `map` of nested values given as a parameter is sent as one nested value. `tensor` is a
+fields); a `list` or `tuple` of nested values, and every `map`, given as a parameter is sent as one nested value (the
+core reads a flat map of numbers or booleans as a dict). `tensor` is a
 tensor of a neural session (the session model and the core's id: the session's operations take and return them; a
 list of tensors goes as the core's tensor list); `record` is an object for the digest functions (its class name and
 every field); `folds` is scikit-learn's explicit cross-validation folds, a `cv` given as (train, test) row-index pairs

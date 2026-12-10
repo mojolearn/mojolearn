@@ -1213,12 +1213,11 @@ is_live <- function(model) {
     .ml_warn_result(r$fields)
     out <- .ml_result_value(r$fields, meth)
   } else if (!is.null(names_in) ||
-             (m[[2L]] == 0L && !is.null(keywords) && (!all(vapply(keywords[[8L]], is.null, logical(1))) ||
-                                                      "__classes__" %in% keywords[[1L]]))) {
+             (m[[2L]] == 0L && !is.null(keywords) && !all(vapply(keywords[[8L]], is.null, logical(1))))) {
     # (the fit that keeps X's names, or (lane thin8-g2, capi-root2 thin7 FOR 8, core8 item 1) a fit / partial_fit
     # given models as keywords: mojolearn_member_call_named, op FIT or PARTIAL_FIT, no output; the handles carried.
-    # Lane del-g2 (core12 `_take_classes`): a fit given the reserved "__classes__" class count goes there too, the
-    # one entry that reads it)
+    # Deleted, lane del2: the "__classes__" route here; mojolearn_member_fit takes that keyword too since lane
+    # core-audit3 C1, so a class count goes on either entry)
     .ml_na_words(.Call(C_ml_call_named, state, m[[1L]], X, y, sample_weight, keywords,
                        x3$steps * 65536, 0L, integer(0), integer(0), FALSE),
                  X = X, y = y, sample_weight = sample_weight)

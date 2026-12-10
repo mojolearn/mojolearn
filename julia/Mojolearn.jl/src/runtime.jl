@@ -2205,12 +2205,12 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     kw = _keywords(kwargs, s.types)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
     # so an (n, 1) matrix y for a vector-y method raises its DataConversionWarning; `noticed` set when it left some)
-    if s.fit_output == 0 && (any(e -> e !== nothing, kw.handles) || "__classes__" in kw.keys)
+    if s.fit_output == 0 && any(e -> e !== nothing, kw.handles)
         # lane thin8-g2 (capi-root2 thin7 FOR 8, core8 item 1): a fit / partial_fit given models (or tensors, byte
         # lists) as keywords goes through mojolearn_member_call_named, the entry that carries their handles
         # (mojolearn_member_fit takes none); the core routes y as given and fits. One scan of the call's few keywords.
-        # Lane del-g2 (core12 `_take_classes`): the reserved "__classes__" keyword (a class count: y the int32 codes
-        # 0 .. count - 1) is read by that entry only, so a fit given it goes there too.
+        # (Deleted, lane del2: the "__classes__" route here; mojolearn_member_fit takes that keyword too since lane
+        # core-audit3 C1, so a class count goes on either entry.)
         _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false)
         _after_fit!(m)
         return m
@@ -3551,25 +3551,22 @@ end
 
 _function_value(A, rank) = rank == 0 ? A[1] : rank > 2 ? PermutedDimsArray(A, ndims(A):-1:1) : A
 
-# The caller's out= array as the dst of an output (lane W2-GEN, feature 7): written in place, never copied, so it must
-# be what the core writes: a Vector (rank 0 / 1) or a Matrix (rank 2, column-major) of the output's element type and
-# extents; a rank above 2 is a PermutedDimsArray(A, (N, ..., 1)) over a dense Array of the reversed extents. Any other
-# is refused in words (a copy back would not be in place).
-function _out_dst(A, code::Integer, rank::Integer, shape::AbstractVector{Int64}, name::AbstractString)
-    T = _io_type(code)
-    ok = eltype(A) === T && if rank <= 1
-        A isa Vector && length(A) == (rank == 0 ? 1 : shape[1])
-    elseif rank == 2
-        A isa Matrix && size(A) == (shape[1], shape[2])
-    else
-        A isa PermutedDimsArray && parent(A) isa Array && collect(size(A)) == shape[1:rank] &&
-            typeof(A).parameters[3] == Tuple(rank:-1:1)
+# The caller's out= array as the dst of an output (lane W2-GEN, feature 7): written in place, never copied, and
+# described by ITS OWN element type, rank and extents: (buffer, dtype word, rank, extents). A Vector is rank 1, a
+# Matrix rank 2 column-major, a PermutedDimsArray(A, (N, ..., 1)) over a dense Array its row-major memory of size(A).
+# The core converts the dtype (float32 / float64 / int32 / int64) or refuses it, and refuses another element count or
+# shape, in its words (lane core-audit3 C2; deleted, lane del2: this function's eltype and size test against the
+# output). Any other container is refused here (it is not one buffer the core can write in place).
+function _out_dst(A, name::AbstractString)
+    if A isa Vector
+        return (A, Int64(_dword(eltype(A))), Int64(1), Int64[length(A)])
+    elseif A isa Matrix
+        return (A, Int64(_dword(eltype(A))) | _LAYOUT_COLUMN_MAJOR, Int64(2), Int64[size(A, 1), size(A, 2)])
+    elseif A isa PermutedDimsArray && parent(A) isa Array && typeof(A).parameters[3] == Tuple(ndims(A):-1:1)
+        return (parent(A), Int64(_dword(eltype(A))), Int64(ndims(A)), Int64[size(A)...])
     end
-    ok || throw(ArgumentError("out (the output $name) must be an array of eltype $T and size $(Tuple(shape[1:rank])) " *
-                              "that the core writes in place: a Vector, a Matrix, or for rank above 2 a " *
-                              "PermutedDimsArray over an Array of the reversed size"))
-    rank > 2 && return (parent(A), Int64(code))
-    return (A, rank == 2 ? Int64(code) | _LAYOUT_COLUMN_MAJOR : Int64(code))
+    throw(ArgumentError("out (the output $name) must be an array the core writes in place: a Vector, a Matrix, or " *
+                        "for rank above 2 a PermutedDimsArray over an Array of the reversed size"))
 end
 
 # ONE CALL of a function: its arrays (nothing or not given: an absent optional one, Python's None), its values (not
@@ -3643,6 +3640,8 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
     sshapes = zeros(Int64, max(no, 1) * _RANK_MAX)
     dsts = Any[nothing for _ in 1:no]
     dranks, ddtypes = zeros(Int64, no), zeros(Int64, no)
+    # a given out='s own extents per output (empty: none given); made only for a call given an out= (none otherwise)
+    oshapes = isempty(given_dst) ? nothing : Vector{Int64}[Int64[] for _ in 1:no]
     values_out = Vector{Float64}(undef, max(no, 1))
     result = Ref{Int64}(0)
     outputs = Vector{Any}(nothing, no)
@@ -3678,14 +3677,19 @@ function _function_call(f::_Function, arrays::NamedTuple, values::NamedTuple, ex
                        all(>=(0), s[1:sranks[k]]) && !(f.out_names[k] in f.by_key) &&
                        !(f.out_names[k] in f.nested) && !(f.out_names[k] in f.sizes) && !(f.out_names[k] in f.texts)
                         given = get(given_dst, f.out_names[k], nothing)
-                        dsts[k], ddtypes[k] = given === nothing ? _function_dst(sdtypes[k], sranks[k], s) :
-                                              _out_dst(given, sdtypes[k], sranks[k], s, f.out_names[k])
-                        dranks[k] = sranks[k]
+                        if given === nothing
+                            dsts[k], ddtypes[k] = _function_dst(sdtypes[k], sranks[k], s)
+                            dranks[k] = sranks[k]
+                        else
+                            # (out=: its own dtype, rank and extents; the core checks them against the output)
+                            dsts[k], ddtypes[k], dranks[k], oshapes[k] = _out_dst(given, f.out_names[k])
+                        end
                     end
                 end
                 op = Ptr{Cvoid}[_data_ptr(d) for d in dsts]
-                shp = Ptr{Int64}[pointer(sshapes, (k - 1) * _RANK_MAX + 1) for k in 1:no]
-                GC.@preserve dsts op shp begin
+                shp = Ptr{Int64}[oshapes === nothing || isempty(oshapes[k]) ?
+                                 pointer(sshapes, (k - 1) * _RANK_MAX + 1) : pointer(oshapes[k]) for k in 1:no]
+                GC.@preserve dsts op shp oshapes begin
                     rc = ccall(_fp_function_call[], Int64,
                                (Int64, Int64, Ptr{Ptr{UInt8}}, Ptr{Int64}, Ptr{Float64}, Ptr{Int64}, Ptr{Ptr{UInt8}},
                                 Ptr{Ptr{Float64}}, Ptr{Ptr{Int64}}, Int64, Ptr{Ptr{UInt8}}, Ptr{Ptr{Cvoid}}, Ptr{Int64},

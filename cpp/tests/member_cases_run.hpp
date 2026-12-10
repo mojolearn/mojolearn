@@ -16,9 +16,9 @@
 //
 // Every word of the C interpreter is implemented with its meaning, version 2's included (mc_word_known lists them; a
 // case naming another word FAILS naming it). A `framework` make is Estimator::from_framework; a dict value with text
-// values is Value::dict(keys, numbers, texts) (lane thin9-g1: both were SKIPPED). SKIPPED by name with the reason,
-// never passed: a fit stating a classes COUNT above 0 (class codes with their count, the C form: Estimator::fit passes
-// MOJOLEARN_CLASSES_GIVEN, -2, the word every runtime passes; 0 / -1 / -2 replay). What C++ reads differently: a
+// values is Value::dict(keys, numbers, texts) (lane thin9-g1: both were SKIPPED). A fit stating a classes COUNT above
+// 0 (class codes with their count, the C form) passes it as the reserved INT keyword "__classes__" (lane del2; was
+// SKIPPED); 0 / -1 / -2 replay as the fit's MOJOLEARN_CLASSES_GIVEN. What C++ reads differently: a
 // get_param of an ESTIMATOR answers its handle as `integer` and `handle` (Value::integer() holds the handle).
 // A ctor make ("SCVI.load") is Estimator::by_entry, adopted as the class the core answers.
 //
@@ -1210,6 +1210,11 @@ bool mc_do(McCase &c, const Node &call, const std::string &op, const std::string
         Input X, y, w;
         Keywords kw;
         if (!mc_keywords(c, call, kw)) return false;
+        // a fit stating its classes COUNT (class codes 0 .. count-1, the C form): the reserved INT keyword
+        // "__classes__", which mojolearn_member_fit and _call_named both take (lane core-audit3 C1); 0 / -1 / -2: the
+        // fit's own MOJOLEARN_CLASSES_GIVEN
+        const Node cl = call.get("classes");
+        if (cl.kind() == 'i' && cl.integer() > 0) kw.set("__classes__", Value(static_cast<std::int64_t>(cl.integer())));
         for (const Node &a : call.get("arrays").items()) {
             Input in;
             if (!mc_array(c, a, in)) return false;
@@ -1396,14 +1401,6 @@ int member_case_record(const Node &r, const mojolearn::Column &col) {
         if (!mc_word_known(w.text())) {
             c.fail("a word this runner does not implement: " + w.text());
             return 1;
-        }
-    }
-    for (const Node &call : r.get("calls").items()) {
-        const Node cl = call.get("classes");
-        if (cl.kind() == 'i' && cl.integer() > 0) {
-            mc_skipped(c, "its fit states the classes count " + std::to_string(cl.integer()) +
-                              " (class codes, the C form); the C++ fit passes MOJOLEARN_CLASSES_GIVEN");
-            return 0;
         }
     }
     if (!mc_files(c, r.get("files"))) return 1;
