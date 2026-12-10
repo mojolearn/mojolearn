@@ -2027,6 +2027,12 @@ class _MemberCase:
         for a in call.get("arrays") or ():
             key = _TO_INPUT.get(a.get("to"), a["key"])
             value = self.array(a)
+            if key == "X" and "X" in (m.get("input_names") or {}) and len(a.get("shape") or ()) == 1 \
+                    and np.ndim(value) == 2:
+                # an X Python names otherwise (LabelEncoder's y, a signal, ids) is passed as the record gives it, a
+                # vector: the C's n x 1 descriptor of a rank-1 X is the C's layout, not the Python caller's ("LabelEncoder
+                # writes 4 x 1 int32 values into dst")
+                value = np.ravel(value)
             if key in c_args:
                 if key not in repeated:
                     c_args[key] = [c_args[key]]
