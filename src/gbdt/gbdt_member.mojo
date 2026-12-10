@@ -2845,8 +2845,9 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
             call[].flags = flags
         return
     if (which == GB_QUERY_LEAF_COUNTS or which == GB_QUERY_LEAF_VALUES) and booster:
-        if not slot[].fitted:
-            raise Error("RuntimeError: mojolearn: tree inspection before fit()")
+        # lane fix-csmoke (round 1: csmoke_b.p3gbdt_audit_logloss_tree_inspection; the audit deleted-doors-audit G1 row 4
+        # changed `_require_fitted`'s class to NotFittedError and missed this sizing site): one refusal, one class
+        _require_fitted(slot, "tree inspection")
         return
     raise Error("member ABI: a " + _name(kind) + " member has no query " + String(which))
 
