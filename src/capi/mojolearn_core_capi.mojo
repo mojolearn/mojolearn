@@ -3563,6 +3563,16 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             for k in range(t_n):  # small-loop(the nodes of one caller's nested value, once per call)
                 node_doubles.append(d_src[k])
                 var node_kind = Int(node_words[2 * k]) & 255
+                if (Int(node_words[2 * k]) & CAPI_VALUE_UNTYPED) != 0:
+                    # lane core8 (thin6-g2 FOR 4, open decision 3): a FLOAT leaf of a language with no int literal (R,
+                    # MATLAB) marked MOJOLEARN_VALUE_UNTYPED: the mark goes into the node's second word (unread for a
+                    # FLOAT) and the leaf is read by the nested parameter's value type where it meets it
+                    # (core/member_param_tree.mojo `tree_node_value` -> core/member_untyped.mojo). One bit test a node
+                    if node_kind != SCHEMA_VALUE_FLOAT:
+                        return _Named.refused(what + ": " + named[i] + ": node " + String(k) + " of the TREE carries "
+                            + "MOJOLEARN_VALUE_UNTYPED on a kind other than FLOAT")
+                    node_words[2 * k] = node_words[2 * k] & ~Int64(CAPI_VALUE_UNTYPED)
+                    node_words[2 * k + 1] = UNTYPED_MARK
                 var stated = Int(node_words[2 * k + 1]) if (
                     node_kind == SCHEMA_VALUE_TEXT or node_kind == TREE_BYTES) else 0
                 # (lane thin3-core, thin3-g3 NEEDS FROM CORE 1: a BYTES leaf with its length is read as a TEXT one, its

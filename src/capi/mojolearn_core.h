@@ -314,7 +314,8 @@ extern "C" {
  * TREE (the core writes the structure text itself: no adapter encoder); EXPLICIT FOLDS given as a TREE (a list of
  * (train, test) lists of INT nodes) are recognised by the core (no adapter detects or lays out folds words);
  * MOJOLEARN_VALUE_UNTYPED 1024 (a whole double of a language with no int literal: R, MATLAB; the core applies their
- * int-or-float rule by the parameter's value type); a construction's ARRAY may always carry MOJOLEARN_VALUE_LENT (the
+ * int-or-float rule by the parameter's value type; also or-ed into a TREE's FLOAT node kind word, read by the nested
+ * parameter that node becomes: a grid candidate, a param group's option); a construction's ARRAY may always carry MOJOLEARN_VALUE_LENT (the
  * core alone decides view or copy). Contract text: docs of each word below; the adapters' side in
  * tools/ops/adapter_templates/plan.py (THE CORE FORMS). */
 /* 14 (2026-12-07, lane wire5-core: THE MOVE LANES' LOGIC BEHIND THE C INTERFACE, ONE BUMP for every addition;
