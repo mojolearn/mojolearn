@@ -409,6 +409,9 @@ struct FnExpect {
     text: Option<String>,
     dtype: Option<String>,
     shape: Option<Vec<usize>>,
+    /// lane mrun2-g1 (cases2: function_smoke.c's econtains): a substring the TEXT field must hold (its values' NULs
+    /// read as newlines); the expectation is then that alone
+    contains: Option<String>,
 }
 
 /// One inline case of a function: its values and arrays, then its expectations or its exact refusal text.
@@ -769,6 +772,7 @@ fn fn_case(c: &Node) -> Result<FnCase, String> {
             text: x.get("text").text().map(str::to_owned),
             dtype,
             shape: matches!(x.get("shape"), Node::Array(_)).then(|| x.get("shape").items().iter().map(Node::usize).collect()),
+            contains: x.get("contains").text().map(str::to_owned),
         });
     }
     Ok(FnCase {
@@ -1510,6 +1514,19 @@ fn every_served_function_replays_its_cases_refusals_and_unknown_keyword() {
                     None => failures.push(format!("{what}: no output {}", x.name)),
                     // ABI 11 (THE ONE LIST row 5): a TEXT field compared exactly, as the C smoke compares it (its
                     // first value, up to its NUL)
+                    // lane mrun2-g1 (function_smoke.c, lane cases2): a TEXT field holding the substring, its values' NULs
+                    // read as newlines (every value, each followed by one)
+                    Some(o) if x.contains.is_some() => {
+                        let joined: Option<String> = match o {
+                            FunctionOutput::Texts(t) => Some(t.iter().map(|s| format!("{s}\n")).collect()),
+                            FunctionOutput::Text(t) => Some(format!("{t}\n")),
+                            _ => None,
+                        };
+                        let want = x.contains.as_deref().unwrap_or("");
+                        if !joined.as_deref().is_some_and(|j| j.contains(want)) {
+                            failures.push(format!("{what}: {} is {joined:?}, expected a text holding {want:?}", x.name));
+                        }
+                    }
                     Some(o) if x.text.is_some() => {
                         let got = match o {
                             FunctionOutput::Texts(t) => t.first().map(String::as_str),

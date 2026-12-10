@@ -1,19 +1,29 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// THE MEMBER CASE INTERPRETER of the Rust runner (lane mrun-g1, 2026-12-09; the form: docs/plans/CONFORMANCE_MEMBER_CASES.md;
-// the records: tools/ops/conformance_cases.py `member_records`; THE REFERENCE: src/capi/tests/member_cases_run.h, whose
-// function each piece names in brackets). A module of tests/conformance.rs (its Node, case_value, value, stated_float,
-// repository_text, each). Each M record is ONE CASE replayed through the crate's PUBLIC API: the case's estimator made
-// by name (Estimator::new), then each call in order: a method by its Python name (Estimator::call_member: X, y,
-// Options' keywords, sample weight and Options::array for the arrays its block takes), an attribute
-// (attribute_stored, attribute_shape), a save (save, Estimator::model_format), a load (Estimator::load_any), a make, a
-// clone (clone_unfitted), set_params, a digest (digest). After each call the refusal that applies on this library's
-// column, else every expectation that applies. NO per-case code.
+// THE MEMBER CASE INTERPRETER of the Rust runner (lane mrun-g1, 2026-12-09; version 2: lane mrun2-g1; the form:
+// docs/plans/CONFORMANCE_MEMBER_CASES.md sections 3 to 5 and 8; the records: tools/ops/conformance_cases.py
+// `member_records`; THE REFERENCE: src/capi/tests/member_cases_run.h, whose function each piece names in brackets). A
+// module of tests/conformance.rs (its Node, case_value, stated_float, repository_text, each). Each M record is ONE CASE
+// replayed through the crate's PUBLIC API: the case's estimator made by name (Estimator::new), then each call in order:
+// a method by its Python name (Estimator::call_member: X, y, Options' keywords, sample weight and Options::array for the
+// arrays its block takes), an attribute (attribute_stored, attribute_shape), a save (save, Estimator::model_format), a
+// load (Estimator::load_any), a make, a clone (clone_unfitted), set_params, a digest (digest); version 2: a public
+// function (call_function), a handle attribute's models (attribute_estimators: the `result` call), the training digest
+// (training_digest), get_params()[key] (get_param), state outputs taken as estimators (Outputs::take_estimators). After
+// each call the refusal that applies on this library's column, else every expectation that applies. NO per-case code.
 //
-// Every expectation word of the C interpreter is implemented with its meaning. SKIPPED (by name, never passed): a case
-// whose X is of an element type the crate's View does not take (U8, U32, I8, BF16, complex, BOOL, TEXT: View holds
-// f32 / f64 / i32 / i64 only), a block array of BF16 (no ArrayElement for it), and a fit stating a classes word other
-// than the core's label encoding (0 / -1: the crate's fit passes MOJOLEARN_CLASSES_GIVEN).
+// Every word of the C interpreter is implemented with its meaning, version 2's included (WORDS; a case naming another
+// word FAILS naming it). An X / y / sample_weight of any element type the core takes goes DESCRIBED (lane thin8-g1's
+// `Described`: u8, u32, i8, bf16, complex, bool; was SKIPPED). SKIPPED by name with the reason, never passed: a case
+// using `framework` (the crate has no framework constructor: mojolearn_estimator_new_framework is R's parsnip front
+// door); a `ctor` make ("SCVI.load": Estimator::new keeps the constructor's name as its class and the crate has no
+// public rename or adoption of a state); `states` read from (family, handle) words (no public adoption of a raw state
+// handle: the crate's own take_estimators / attribute_estimators forms replay); a dict value with a text value
+// (Dict carries numbers only); a TEXT X (the crate's View has no TEXT form); a fit stating a classes COUNT above 0
+// (class codes, the C form: the crate's fit passes MOJOLEARN_CLASSES_GIVEN, -2). What Rust reads differently: the
+// `result` call answers the models of attribute_estimators: its field `<name>` holds one element per model (a state
+// handle is not public: the elements read NaN; `count` and the states are exact) and "family" their families; a
+// get_param answers its kind and its number / integer / text by the ParamValue's form (handle 0).
 //
 // OWNERSHIP: every model of a case is dropped (freed) at the case's end, BEFORE the input buffers it may borrow (the
 // header's BORROWED INPUTS rule: the slots are cleared first, then `keep`, declared after them, drops; a moved Vec
@@ -24,7 +34,9 @@
 // core's process lock serializes the calls of a kind that is not free-threaded. Each case's files have unique names.
 
 use super::*;
+use mojolearn::{Bf16, Described, Dict, NdArray, Nested, ParamValue, View};
 use mojolearn_sys as sys;
+use std::collections::HashMap;
 
 /// One output read as data [mc_field].
 #[derive(Clone, Default)]
@@ -34,6 +46,9 @@ struct Field {
     values: Vec<f64>,
     text: Vec<u8>,
     is_text: bool,
+    none: bool,
+    /// the bytes as stored (`bits`; a reshaped input)
+    raw: Vec<u8>,
     /// the output as the crate read it (an input of a later call)
     source: Option<FunctionOutput>,
 }
@@ -45,6 +60,8 @@ struct Slot {
     value: f64,
     fields: Vec<(String, Field)>,
     bytes: Option<Vec<u8>>,
+    /// version 2 `states`: the models of an output (a function's States, a `result` call's), taken once, by index
+    taken: HashMap<String, Vec<Option<Estimator>>>,
 }
 
 /// An input array the case owns (kept to the case's end).
@@ -58,6 +75,7 @@ enum Owned {
     I8(Vec<i8>),
     C64(Vec<[f32; 2]>),
     C128(Vec<[f64; 2]>),
+    Bf16(Vec<Bf16>),
     Bool(Vec<bool>),
     Text(PackedText),
     Nd(NdArray),
@@ -81,6 +99,8 @@ struct Case<'c> {
     op: String,
     col: &'c mojolearn::Column,
     failures: Vec<String>,
+    /// a SKIP reason met while running (the case is reported SKIPPED, never passed)
+    skip: Option<String>,
 }
 
 impl Case<'_> {
@@ -96,6 +116,10 @@ impl Case<'_> {
 
     fn slot_mut(&mut self, name: &str) -> Option<&mut Slot> {
         self.slots.iter_mut().rev().find(|(k, _)| k == name).map(|(_, s)| s)
+    }
+
+    fn model(&self, name: &str) -> Option<&Estimator> {
+        self.slot(name).and_then(|s| s.model.as_ref())
     }
 }
 
@@ -132,7 +156,7 @@ fn number(n: &Node) -> f64 {
     stated_float(n).unwrap_or(0.0)
 }
 
-// ---- data [mc_element, mc_field_values] -----------------------------------------------------------------------------
+// ---- data [mc_element, mc_field_values, mc_word] --------------------------------------------------------------------
 
 fn half(h: u16) -> f64 {
     let (e, m) = (i32::from((h >> 10) & 31), f64::from(h & 1023));
@@ -146,6 +170,22 @@ fn half(h: u16) -> f64 {
         -v
     } else {
         v
+    }
+}
+
+/// The bytes of one element as stored (a complex dtype: one PART; 0 for a dtype with none) [mc_element_bytes].
+fn part_bytes(dtype: i64) -> usize {
+    match dtype {
+        sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_I8 | sys::MOJOLEARN_DTYPE_BOOL | sys::MOJOLEARN_DTYPE_TEXT => 1,
+        sys::MOJOLEARN_DTYPE_F16 | sys::MOJOLEARN_DTYPE_BF16 | sys::MOJOLEARN_DTYPE_I16 | sys::MOJOLEARN_DTYPE_U16 => 2,
+        sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_I32 | sys::MOJOLEARN_DTYPE_U32 | sys::MOJOLEARN_DTYPE_C64 => 4,
+        sys::MOJOLEARN_DTYPE_F64
+        | sys::MOJOLEARN_DTYPE_I64
+        | sys::MOJOLEARN_DTYPE_U64
+        | sys::MOJOLEARN_DTYPE_C128
+        | sys::MOJOLEARN_DTYPE_ESTIMATOR
+        | sys::MOJOLEARN_DTYPE_DATETIME_NS => 8,
+        _ => 0,
     }
 }
 
@@ -169,7 +209,9 @@ fn element(b: &[u8], dtype: i64, i: usize) -> f64 {
             let w = at(4);
             f64::from(u32::from_ne_bytes([w[0], w[1], w[2], w[3]]))
         }
-        sys::MOJOLEARN_DTYPE_I64 => i64::from_ne_bytes(at(8)) as f64,
+        sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_ESTIMATOR | sys::MOJOLEARN_DTYPE_DATETIME_NS => {
+            i64::from_ne_bytes(at(8)) as f64
+        }
         sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_BOOL => f64::from(b[i]),
         sys::MOJOLEARN_DTYPE_I8 => f64::from(b[i] as i8),
         sys::MOJOLEARN_DTYPE_F16 => {
@@ -182,6 +224,17 @@ fn element(b: &[u8], dtype: i64, i: usize) -> f64 {
         }
         _ => f64::NAN,
     }
+}
+
+/// Element i of a field as an exact int64 (a tensor id, a count: never through a double when stored as int64)
+/// [mc_word].
+fn word(f: &Field, i: usize) -> i64 {
+    if matches!(f.dtype, sys::MOJOLEARN_DTYPE_I64 | sys::MOJOLEARN_DTYPE_ESTIMATOR) && (i + 1) * 8 <= f.raw.len() {
+        let mut w = [0u8; 8];
+        w.copy_from_slice(&f.raw[8 * i..8 * i + 8]);
+        return i64::from_ne_bytes(w);
+    }
+    f.values.get(i).map_or(0, |&v| v as i64)
 }
 
 /// The bytes the crate holds an array in (its ArrayData, in the stored dtype's layout).
@@ -198,18 +251,19 @@ fn bytes_of(a: &NdArray) -> Vec<u8> {
 fn array_field(a: &NdArray) -> Field {
     let dtype = a.dtype();
     let raw = bytes_of(a);
-    let size = match dtype {
-        sys::MOJOLEARN_DTYPE_U8 | sys::MOJOLEARN_DTYPE_I8 | sys::MOJOLEARN_DTYPE_BOOL => 1,
-        sys::MOJOLEARN_DTYPE_F16 | sys::MOJOLEARN_DTYPE_BF16 => 2,
-        sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_I32 | sys::MOJOLEARN_DTYPE_U32 | sys::MOJOLEARN_DTYPE_C64 => 4,
-        _ => 8,
-    };
+    let size = part_bytes(dtype).max(1);
     let values = (0..raw.len() / size).map(|i| element(&raw, dtype, i)).collect();
-    Field { dtype, shape: a.shape().iter().map(|&e| e as i64).collect(), values, ..Field::default() }
+    Field { dtype, shape: a.shape().iter().map(|&e| e as i64).collect(), values, raw, ..Field::default() }
 }
 
 fn scalar_field(v: f64) -> Field {
-    Field { dtype: sys::MOJOLEARN_DTYPE_F64, values: vec![v], source: Some(FunctionOutput::Scalar(v)), ..Field::default() }
+    Field {
+        dtype: sys::MOJOLEARN_DTYPE_F64,
+        values: vec![v],
+        raw: v.to_ne_bytes().to_vec(),
+        source: Some(FunctionOutput::Scalar(v)),
+        ..Field::default()
+    }
 }
 
 fn text_field(s: &str) -> Field {
@@ -240,7 +294,15 @@ fn output_field(o: &FunctionOutput) -> Field {
             f.dtype = sys::MOJOLEARN_DTYPE_BOOL;
             f
         }
-        // None and every container: no element (a container's leaves are read by their dotted names)
+        // version 2: NEW states (an ESTIMATOR output): one element per state (a handle is not public: NaN)
+        FunctionOutput::States(h) => Field {
+            dtype: sys::MOJOLEARN_DTYPE_ESTIMATOR,
+            shape: vec![h.len() as i64],
+            values: vec![f64::NAN; h.len()],
+            ..Field::default()
+        },
+        FunctionOutput::None => Field { dtype: sys::MOJOLEARN_DTYPE_NONE, none: true, ..Field::default() },
+        // every container: no element (a container's leaves are read by their dotted names)
         _ => Field { dtype: -1, ..Field::default() },
     };
     f.source = Some(o.clone());
@@ -261,20 +323,30 @@ fn named_output<'o>(outs: &'o Outputs, name: &str) -> Option<&'o FunctionOutput>
     Some(at)
 }
 
-// [mc_read]: output `name` of slot `sname` ("" its one output)
-fn read(c: &mut Case<'_>, sname: &str, name: &str) -> Option<Field> {
+// [mc_read_quiet]: output `name` of slot `sname` ("" its one output: its one data output, else its one scalar (a
+// function's), else the call's number); `quiet` records nothing (the `absent` check)
+fn read_as(c: &mut Case<'_>, sname: &str, name: &str, quiet: bool) -> Option<Field> {
     let Some(s) = c.slot(sname) else {
-        c.fail(format!("{sname}: no earlier result (refused, or never made)"));
+        if !quiet {
+            c.fail(format!("{sname}: no earlier result (refused, or never made)"));
+        }
         return None;
     };
     if let Some(outs) = &s.outs {
         let mut name = name.to_owned();
         if name.is_empty() {
-            match outs.len() {
-                0 => return Some(scalar_field(s.value)),
-                1 => name = outs.iter().next().map(|(k, _)| k.to_owned()).unwrap_or_default(),
-                n => {
-                    c.fail(format!("{sname} answers {n} outputs: the expectation names one (of)"));
+            let data: Vec<String> =
+                outs.iter().filter(|(_, o)| !matches!(o, FunctionOutput::Scalar(_))).map(|(k, _)| k.to_owned()).collect();
+            let scalars: Vec<String> =
+                outs.iter().filter(|(_, o)| matches!(o, FunctionOutput::Scalar(_))).map(|(k, _)| k.to_owned()).collect();
+            match (data.len(), scalars.len()) {
+                (1, _) => name.clone_from(&data[0]),
+                (0, 1) => name.clone_from(&scalars[0]),
+                (0, 0) => return Some(scalar_field(s.value)),
+                (d, k) => {
+                    if !quiet {
+                        c.fail(format!("{sname} answers {} outputs: the expectation names one (of)", d + k));
+                    }
                     return None;
                 }
             }
@@ -285,14 +357,20 @@ fn read(c: &mut Case<'_>, sname: &str, name: &str) -> Option<Field> {
         if name == "value" {
             return Some(scalar_field(s.value));
         }
-        c.fail(format!("no output {name}"));
+        if !quiet {
+            c.fail(format!("no output {name}"));
+        }
         return None;
     }
     let found = s.fields.iter().find(|(k, _)| name.is_empty() || k == name).map(|(_, f)| f.clone());
-    if found.is_none() {
+    if found.is_none() && !quiet {
         c.fail(format!("{sname} holds no output {}", if name.is_empty() { "(its one)" } else { name }));
     }
     found
+}
+
+fn read(c: &mut Case<'_>, sname: &str, name: &str) -> Option<Field> {
+    read_as(c, sname, name, false)
 }
 
 // [mc_read_ref]: "$k" or "$k.field"
@@ -301,11 +379,72 @@ fn read_ref(c: &mut Case<'_>, reference: &str) -> Option<Field> {
     read(c, head, field)
 }
 
-// ---- inputs [mc_values, mc_arrays] ------------------------------------------------------------------------------------
+// ---- inputs [mc_values_h, mc_construct, mc_arrays] ------------------------------------------------------------------
 
+/// version 2 `refs` [mc_ref_handles, mc_joined]: an estimator list ("drop" / "passthrough"), named by `names` ([]: a
+/// plain list).
+fn refs_value(c: &mut Case<'_>, v: &Node) -> Option<Value> {
+    let mut items = Vec::new();
+    for r in v.get("refs").items() {
+        let reference = r.str_or("");
+        items.push(match reference {
+            "drop" => Nested::Drop,
+            "passthrough" => Nested::Passthrough,
+            _ => match c.model(reference) {
+                Some(m) => Nested::from(m),
+                None => {
+                    c.fail(format!("refs: {reference} is no state of this case"));
+                    return None;
+                }
+            },
+        });
+    }
+    let names: Vec<String> = v.get("names").items().iter().map(|n| n.str_or("").to_owned()).collect();
+    Some(Value::EstimatorList { names: (!names.is_empty()).then_some(names), items })
+}
+
+/// version 2 `dict` [mc_value_dict]: text or numeric keys with number values; a dict with a text value has no Rust
+/// form (the case is SKIPPED with it).
+fn dict_value(c: &mut Case<'_>, v: &Node) -> Option<Value> {
+    if v.get("dict_texts").items().iter().any(|t| !t.str_or("").is_empty()) {
+        c.skip = Some("a dict value with a text value (the crate's Dict carries numbers only)".to_owned());
+        return None;
+    }
+    let keys = v.get("dict_keys").items();
+    let numbers: Vec<f64> = v.get("dict_numbers").items().iter().map(number).collect();
+    let at = |k: usize| numbers.get(k).copied().unwrap_or(0.0);
+    Some(Value::Dict(if matches!(v.get("numeric_keys"), Node::Bool(true)) {
+        Dict::Numbers(keys.iter().enumerate().map(|(k, key)| (key.str_or("").trim().parse().unwrap_or(f64::NAN), at(k))).collect())
+    } else {
+        Dict::Text(keys.iter().enumerate().map(|(k, key)| (key.str_or("").to_owned(), at(k))).collect())
+    }))
+}
+
+/// A call value as the Value passed [mc_values_h] (version 2: refs, dict, array, from).
 fn call_value(c: &mut Case<'_>, v: &Node) -> Option<Value> {
     let items = |k: &str| v.get(k).items().to_vec();
-    Some(match v.get("kind").str_or("") {
+    let kind = v.get("kind").str_or("");
+    if let Some(from) = v.get("from").text() {
+        // version 2 `from`: the value read from an earlier output (int / float: its first element; integers: its
+        // elements as int64; tensors: the ids)
+        let f = read_ref(c, from)?;
+        if matches!(kind, "int" | "float") && f.values.is_empty() {
+            c.fail(format!("value {}: {from} holds no element", v.get("key").str_or("")));
+            return None;
+        }
+        let ids = || (0..f.values.len()).map(|i| word(&f, i)).collect::<Vec<i64>>();
+        return Some(match kind {
+            "int" => Value::Int(word(&f, 0)),
+            "float" => Value::Float(f.values[0]),
+            "integers" => Value::Integers { data: ids(), cols: 0 },
+            "tensors" => Value::Tensors(ids()),
+            _ => {
+                c.fail(format!("a from value of kind {kind} this runner does not know"));
+                return None;
+            }
+        });
+    }
+    Some(match kind {
         "int" => Value::Int(v.get("integer").int().unwrap_or(0)),
         "float" => Value::Float(number(v.get("number"))),
         "bool" => Value::Bool(v.get("integer").int().unwrap_or(0) != 0),
@@ -316,7 +455,7 @@ fn call_value(c: &mut Case<'_>, v: &Node) -> Option<Value> {
         "texts" => Value::texts(&items("texts").iter().map(|x| case_text(x.str_or(""))).collect::<Vec<_>>()),
         "estimator" => {
             let reference = v.get("ref").str_or("");
-            match c.slot(reference).and_then(|s| s.model.as_ref()) {
+            match c.model(reference) {
                 Some(m) => Value::from(m),
                 None => {
                     c.fail(format!("value {}: {reference} is no state of this case", v.get("key").str_or("")));
@@ -324,6 +463,10 @@ fn call_value(c: &mut Case<'_>, v: &Node) -> Option<Value> {
                 }
             }
         }
+        "estimators" => return refs_value(c, v),
+        "dict" => return dict_value(c, v),
+        // version 2 `array_value`: MOJOLEARN_VALUE_ARRAY, the elements and their cols (0 a vector)
+        "array" => Value::Array { data: items("tuple").iter().map(number).collect(), cols: v.get("cols").usize() },
         kind => {
             c.fail(format!("a value of kind {kind} this runner does not know"));
             return None;
@@ -331,32 +474,225 @@ fn call_value(c: &mut Case<'_>, v: &Node) -> Option<Value> {
     })
 }
 
-/// A record array {key, to, dtype, shape, data, ref} as an owned buffer; Err(skip reason) for a form the crate has no
-/// input for; None: a failure (recorded).
-fn input(c: &mut Case<'_>, a: &Node) -> Option<Result<Input, String>> {
+/// The construct values (the E records' form: case_value; version 2: estimator / estimators, dict, integers, texts) as
+/// Params [mc_construct]; None: one this runner cannot pass (recorded, or c.skip).
+fn construct(c: &mut Case<'_>, list: &Node) -> Option<Params> {
+    let mut p = Params::new();
+    for k in list.items() {
+        let kind = k.get("kind").str_or("");
+        let param = k.get("param").str_or("");
+        let given = match kind {
+            "estimator" => {
+                let reference = k.get("ref").str_or("");
+                match c.model(reference) {
+                    Some(m) => Value::from(m),
+                    None => {
+                        c.fail(format!("construct {param}: {reference} is no state of this case"));
+                        return None;
+                    }
+                }
+            }
+            "estimators" => refs_value(c, k)?,
+            "dict" => dict_value(c, k)?,
+            "integers" => Value::integers(&k.get("value").items().iter().map(|x| x.int().unwrap_or(0)).collect::<Vec<_>>()),
+            "texts" => Value::texts(&k.get("value").items().iter().map(|x| case_text(x.str_or(""))).collect::<Vec<_>>()),
+            _ => match case_value(kind, k.get("value"), k.get("cols").usize()) {
+                Ok(CaseValue::Str(s)) => Value::Text(case_text(&s)),
+                Ok(v) => value(&v),
+                Err(why) => {
+                    c.fail(format!("a construct value this runner cannot pass: {why}"));
+                    return None;
+                }
+            },
+        };
+        p.set(param, given);
+    }
+    Some(p)
+}
+
+fn hex_digit(ch: u8) -> Option<u64> {
+    (ch as char).to_digit(16).map(u64::from)
+}
+
+/// One hexadecimal word of 2 x size digits (most significant first) as its `size` bytes in the host's order
+/// [mc_bits_bytes].
+fn hex_word(w: &str, size: usize) -> Option<Vec<u8>> {
+    if !(1..=8).contains(&size) || w.len() != 2 * size {
+        return None;
+    }
+    let mut u = 0u64;
+    for ch in w.bytes() {
+        u = (u << 4) | hex_digit(ch)?;
+    }
+    Some(match size {
+        8 => u.to_ne_bytes().to_vec(),
+        4 => (u as u32).to_ne_bytes().to_vec(),
+        2 => (u as u16).to_ne_bytes().to_vec(),
+        _ => vec![u as u8],
+    })
+}
+
+/// Element (or complex part) i of a buffer of `dtype` written from d (a float dtype) or w (an integer dtype; BF16 its
+/// bits) [mc_store].
+fn store(b: &mut [u8], dtype: i64, i: usize, d: f64, w: i64) {
+    match dtype {
+        sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_C64 => b[4 * i..4 * i + 4].copy_from_slice(&(d as f32).to_ne_bytes()),
+        sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_DTYPE_C128 => b[8 * i..8 * i + 8].copy_from_slice(&d.to_ne_bytes()),
+        sys::MOJOLEARN_DTYPE_I32 => b[4 * i..4 * i + 4].copy_from_slice(&(w as i32).to_ne_bytes()),
+        sys::MOJOLEARN_DTYPE_U32 => b[4 * i..4 * i + 4].copy_from_slice(&(w as u32).to_ne_bytes()),
+        sys::MOJOLEARN_DTYPE_I64 => b[8 * i..8 * i + 8].copy_from_slice(&w.to_ne_bytes()),
+        sys::MOJOLEARN_DTYPE_BF16 => b[2 * i..2 * i + 2].copy_from_slice(&(w as u16).to_ne_bytes()),
+        sys::MOJOLEARN_DTYPE_I8 => b[i] = (w as i8) as u8,
+        _ => b[i] = w as u8, // U8, BOOL
+    }
+}
+
+/// version 2 `fill` [mc_fill_bytes]: n elements (parts) of `dtype` generated; each operation its own statement (Rust
+/// never fuses a multiply and an add), so every language makes the same words. None: an unknown rule.
+fn fill_bytes(fill: &Node, dtype: i64, n: usize) -> Option<Vec<u8>> {
+    let rule = fill.get("rule").str_or("");
+    let real = matches!(dtype, sys::MOJOLEARN_DTYPE_F32 | sys::MOJOLEARN_DTYPE_F64 | sys::MOJOLEARN_DTYPE_C64 | sys::MOJOLEARN_DTYPE_C128);
+    let (start, step, stop) = (number(fill.get("start")), number(fill.get("step")), number(fill.get("stop")));
+    let (lo, hi) = (number(fill.get("lo")), number(fill.get("hi")));
+    let values: Vec<f64> = fill.get("values").items().iter().map(number).collect();
+    let times = fill.get("times").int().unwrap_or(0);
+    let mut x = fill.get("seed").int().unwrap_or(0);
+    let mut b = vec![0u8; n * part_bytes(dtype).max(1)];
+    let d = if rule == "linspace" && n > 1 { (stop - start) / (n - 1) as f64 } else { 0.0 };
+    for i in 0..n {
+        let mut w = 0i64;
+        let v = match rule {
+            "arange" => start + i as f64 * step,
+            "linspace" if i == n - 1 && n > 1 => stop,
+            "linspace" => start + i as f64 * d,
+            "lcg" => {
+                x = (48271 * x) % 2147483647; // exact in int64
+                if real {
+                    let u = x as f64 / 2147483647.0;
+                    let span = hi - lo;
+                    lo + span * u
+                } else {
+                    let (ilo, ihi) = (lo as i64, hi as i64);
+                    w = ilo + x % (ihi - ilo + 1);
+                    w as f64
+                }
+            }
+            "tile" if !values.is_empty() => values[i % values.len()],
+            "repeat" if !values.is_empty() && times > 0 => values[(i / times as usize) % values.len()],
+            _ => return None,
+        };
+        if rule != "lcg" || real {
+            w = v as i64;
+        }
+        store(&mut b, dtype, i, v, w);
+    }
+    Some(b)
+}
+
+/// The array of `dtype` whose stored bytes are `raw`, as a typed buffer (bits, fill, a reshaped output).
+fn owned_of(dtype: i64, raw: &[u8]) -> Option<Owned> {
+    fn chunks<const N: usize, T>(raw: &[u8], f: impl Fn([u8; N]) -> T) -> Vec<T> {
+        raw.chunks_exact(N).map(|c| f(c.try_into().unwrap_or([0u8; N]))).collect()
+    }
+    Some(match dtype {
+        sys::MOJOLEARN_DTYPE_F32 => Owned::F32(chunks(raw, f32::from_ne_bytes)),
+        sys::MOJOLEARN_DTYPE_F64 => Owned::F64(chunks(raw, f64::from_ne_bytes)),
+        sys::MOJOLEARN_DTYPE_I32 => Owned::I32(chunks(raw, i32::from_ne_bytes)),
+        sys::MOJOLEARN_DTYPE_I64 => Owned::I64(chunks(raw, i64::from_ne_bytes)),
+        sys::MOJOLEARN_DTYPE_U8 => Owned::U8(raw.to_vec()),
+        sys::MOJOLEARN_DTYPE_U32 => Owned::U32(chunks(raw, u32::from_ne_bytes)),
+        sys::MOJOLEARN_DTYPE_I8 => Owned::I8(raw.iter().map(|&b| b as i8).collect()),
+        sys::MOJOLEARN_DTYPE_BOOL => Owned::Bool(raw.iter().map(|&b| b != 0).collect()),
+        sys::MOJOLEARN_DTYPE_BF16 => Owned::Bf16(chunks(raw, |w: [u8; 2]| Bf16(u16::from_ne_bytes(w)))),
+        sys::MOJOLEARN_DTYPE_C64 => Owned::C64(chunks(raw, |w: [u8; 8]| {
+            [f32::from_ne_bytes([w[0], w[1], w[2], w[3]]), f32::from_ne_bytes([w[4], w[5], w[6], w[7]])]
+        })),
+        sys::MOJOLEARN_DTYPE_C128 => Owned::C128(chunks(raw, |w: [u8; 16]| {
+            let (a, b) = w.split_at(8);
+            [f64::from_ne_bytes(a.try_into().unwrap_or([0u8; 8])), f64::from_ne_bytes(b.try_into().unwrap_or([0u8; 8]))]
+        })),
+        _ => return None,
+    })
+}
+
+fn dtype_of_word(word: &str) -> Option<i64> {
+    if word == "BOOL" {
+        return Some(sys::MOJOLEARN_DTYPE_BOOL);
+    }
+    dtype_word(word)
+}
+
+/// A record array {key, to, dtype, shape, data, ref; version 2: bits, fill, ref with shape (reshape)} as an owned
+/// buffer [mc_arrays]; None: a failure (recorded).
+fn input(c: &mut Case<'_>, a: &Node) -> Option<Input> {
     let key = a.get("key").str_or("").to_owned();
     let to = a.get("to").str_or("").to_owned();
+    let shape: Vec<usize> = a.get("shape").items().iter().map(Node::usize).collect();
     let reference = a.get("ref").str_or("");
     if !reference.is_empty() {
         let f = read_ref(c, reference)?;
+        if !shape.is_empty() && !f.is_text {
+            // version 2 `reshape`: the same elements under another shape
+            let (count, have) = (shape.iter().product::<usize>(), f.shape.iter().product::<i64>());
+            if count as i64 != have {
+                c.fail(format!("array {key}: {reference} holds {have} elements, the reshape asks {count}"));
+                return None;
+            }
+            let Some(owned) = owned_of(f.dtype, &f.raw) else {
+                c.fail(format!("array {key}: {reference} is of a dtype this runner cannot pass reshaped"));
+                return None;
+            };
+            return Some(Input { key, to, shape, owned });
+        }
         let shape: Vec<usize> = f.shape.iter().map(|&e| e as usize).collect();
         let owned = match f.source {
             Some(FunctionOutput::Array(nd)) => Owned::Nd(nd),
             Some(FunctionOutput::Texts(t)) => match PackedText::new(&t) {
                 Ok(p) => Owned::Text(p),
-                Err(e) => return Some(Err(format!("a text output passed on: {}", e.text()))),
+                Err(e) => {
+                    c.fail(format!("a text output passed on: {}", e.text()));
+                    return None;
+                }
             },
             Some(FunctionOutput::Scalar(v)) => Owned::F64(vec![v]),
-            _ => return Some(Err(format!("{reference}: an output of no array form passed as an array"))),
+            _ => {
+                c.fail(format!("{reference}: an output of no array form passed as an array"));
+                return None;
+            }
         };
-        return Some(Ok(Input { key, to, shape, owned }));
+        return Some(Input { key, to, shape, owned });
     }
-    let shape: Vec<usize> = a.get("shape").items().iter().map(Node::usize).collect();
+    let dtype_name = a.get("dtype").str_or("");
+    if a.has("bits") || a.has("fill") {
+        // version 2: the elements as IEEE / integer words, or generated by a fill rule
+        let Some(dtype) = dtype_of_word(dtype_name) else {
+            c.fail(format!("array {key}: a dtype {dtype_name} this runner does not know"));
+            return None;
+        };
+        let parts = if matches!(dtype, sys::MOJOLEARN_DTYPE_C64 | sys::MOJOLEARN_DTYPE_C128) { 2 } else { 1 };
+        let n = shape.iter().product::<usize>() * parts;
+        let size = part_bytes(dtype);
+        let raw = if a.has("bits") {
+            let words = a.get("bits").items();
+            if words.len() == n {
+                words.iter().map(|w| hex_word(w.str_or(""), size)).collect::<Option<Vec<Vec<u8>>>>().map(|v| v.concat())
+            } else {
+                None
+            }
+        } else {
+            fill_bytes(a.get("fill"), dtype, n)
+        };
+        let Some(owned) = raw.and_then(|r| owned_of(dtype, &r)) else {
+            c.fail(format!("array {key}: its bits or fill could not be read"));
+            return None;
+        };
+        return Some(Input { key, to, shape, owned });
+    }
     let data = a.get("data").items();
     let ints = || data.iter().map(|x| x.int().unwrap_or_else(|| number(x) as i64));
     let floats = || data.iter().map(number);
     let pairs = |v: Vec<f64>| v.chunks(2).map(|p| [p[0], p.get(1).copied().unwrap_or(0.0)]).collect::<Vec<[f64; 2]>>();
-    let owned = match a.get("dtype").str_or("") {
+    let owned = match dtype_name {
         "F32" => Owned::F32(floats().map(|x| x as f32).collect()),
         "F64" => Owned::F64(floats().collect()),
         "I32" => Owned::I32(ints().map(|x| x as i32).collect()),
@@ -365,22 +701,25 @@ fn input(c: &mut Case<'_>, a: &Node) -> Option<Result<Input, String>> {
         "U32" => Owned::U32(ints().map(|x| x as u32).collect()),
         "I8" => Owned::I8(ints().map(|x| x as i8).collect()),
         "BOOL" => Owned::Bool(ints().map(|x| x != 0).collect()),
+        "BF16" => Owned::Bf16(ints().map(|x| Bf16(x as u16)).collect()), // (its bits, as the C stores them)
         "C64" => Owned::C64(pairs(floats().collect()).iter().map(|p| [p[0] as f32, p[1] as f32]).collect()),
         "C128" => Owned::C128(pairs(floats().collect())),
         "TEXT" => {
             let texts: Vec<&str> = data.iter().map(|x| x.str_or("")).collect();
             match PackedText::new(&texts) {
                 Ok(p) => Owned::Text(p),
-                Err(e) => return Some(Err(format!("a TEXT array: {}", e.text()))),
+                Err(e) => {
+                    c.fail(format!("a TEXT array: {}", e.text()));
+                    return None;
+                }
             }
         }
-        "BF16" => return Some(Err(format!("array {key} of dtype BF16: the crate has no BF16 element type"))),
         other => {
             c.fail(format!("array {key}: a dtype {other} this runner does not know"));
             return None;
         }
     };
-    Some(Ok(Input { key, to, shape, owned }))
+    Some(Input { key, to, shape, owned })
 }
 
 /// The array as a block entry (its own rank, extents and dtype).
@@ -395,15 +734,16 @@ fn block_ref(i: &Input) -> Result<ArrayRef<'_>, Error> {
         Owned::I8(v) => ArrayRef::of(v, &i.shape),
         Owned::C64(v) => ArrayRef::of(v, &i.shape),
         Owned::C128(v) => ArrayRef::of(v, &i.shape),
+        Owned::Bf16(v) => ArrayRef::of(v, &i.shape),
         Owned::Bool(v) => ArrayRef::bools(v, &i.shape),
         Owned::Text(p) => Ok(ArrayRef::from(p)),
         Owned::Nd(nd) => Ok(nd.as_array_ref()),
     }
 }
 
-/// The array as X / y / the weights (rank 1 a vector, rank 2 rows x cols, rank 3 a sequence batch); Err: an element
-/// type View does not take (the case is SKIPPED with it).
-fn view_of(i: &Input) -> Result<View<'_>, String> {
+/// The array as X / y / the weights in a real element type (rank 1 a vector, rank 2 rows x cols, rank 3 a sequence
+/// batch); None: another element type (it goes DESCRIBED, `Described`).
+fn real_view(i: &Input) -> Option<Result<View<'_>, String>> {
     fn shaped<'a, T: mojolearn::Element>(d: &'a [T], s: &[usize]) -> Result<View<'a>, String> {
         let r = match s.len() {
             0 | 1 => Ok(MatrixView::vector(d).into()),
@@ -413,24 +753,24 @@ fn view_of(i: &Input) -> Result<View<'_>, String> {
         };
         r.map_err(|e| e.text().to_owned())
     }
-    let nd_shape: Vec<usize>;
-    let (shape, data): (&[usize], Option<&ArrayData>) = match &i.owned {
-        Owned::Nd(nd) => {
-            nd_shape = nd.shape().to_vec();
-            (&nd_shape, Some(nd.data()))
-        }
-        _ => (&i.shape, None),
+    let shape: &[usize] = match &i.owned {
+        Owned::Nd(nd) => nd.shape(),
+        _ => &i.shape,
     };
-    match (&i.owned, data) {
-        (Owned::F32(v), _) | (_, Some(ArrayData::F32(v))) => shaped(v, shape),
-        (Owned::F64(v), _) | (_, Some(ArrayData::F64(v))) => shaped(v, shape),
-        (Owned::I32(v), _) | (_, Some(ArrayData::I32(v))) => shaped(v, shape),
-        (Owned::I64(v), _) | (_, Some(ArrayData::I64(v))) => shaped(v, shape),
-        _ => Err(format!("array {} ({}): the crate's View takes f32 / f64 / i32 / i64 elements only", i.key, i.to)),
-    }
+    Some(match (&i.owned, if let Owned::Nd(nd) = &i.owned { Some(nd.data()) } else { None }) {
+        (Owned::F32(v), _) => shaped(v, shape),
+        (Owned::F64(v), _) => shaped(v, shape),
+        (Owned::I32(v), _) => shaped(v, shape),
+        (Owned::I64(v), _) => shaped(v, shape),
+        (Owned::Nd(nd), Some(ArrayData::F32(v))) if nd.dtype() == sys::MOJOLEARN_DTYPE_F32 => shaped(v, shape),
+        (Owned::Nd(nd), Some(ArrayData::F64(v))) if nd.dtype() == sys::MOJOLEARN_DTYPE_F64 => shaped(v, shape),
+        (Owned::Nd(nd), Some(ArrayData::I32(v))) if nd.dtype() == sys::MOJOLEARN_DTYPE_I32 => shaped(v, shape),
+        (Owned::Nd(nd), Some(ArrayData::I64(v))) if nd.dtype() == sys::MOJOLEARN_DTYPE_I64 => shaped(v, shape),
+        _ => return None,
+    })
 }
 
-// ---- refusals and expectations [mc_refusal_here, mc_check_refusal, mc_close, mc_expect] ----------------------------
+// ---- refusals and expectations [mc_refusal_here, mc_check_refusal, mc_close, mc_view_of, mc_other_side, mc_expect] ---
 
 fn refusal_here<'n>(c: &Case<'_>, list: &'n Node) -> Option<&'n Node> {
     list.items().iter().find(|r| column_matches(r.get("column").str_or(""), c.col) == Some(true))
@@ -442,7 +782,7 @@ fn check_refusal(c: &mut Case<'_>, got: Option<String>, r: &Node) {
         c.fail(format!("was not refused (expected {how} \"{want}\")"));
         return;
     };
-    let good = match how {
+    let mut good = match how {
         "text" => got == want,
         "prefix" => got.starts_with(want),
         "contains" => got.contains(want),
@@ -450,9 +790,16 @@ fn check_refusal(c: &mut Case<'_>, got: Option<String>, r: &Node) {
         "any" => !got.is_empty(),
         _ => false,
     };
+    // version 2 `contains_all`: the list's other phrases ("also") are in the words too
+    good = good && r.get("also").items().iter().all(|p| got.contains(p.str_or("")));
     if !good {
         c.fail(format!("refused with\n  got:  {got}\n  want ({how}): {want}"));
     }
+}
+
+/// version 2 `or_served` [mc_or_served]
+fn or_served(r: &Node) -> bool {
+    matches!(r.get("or_served"), Node::Bool(true))
 }
 
 fn close(got: f64, want: f64, tol: f64, rtol: f64, absolute: bool) -> bool {
@@ -469,15 +816,160 @@ fn close(got: f64, want: f64, tol: f64, rtol: f64, absolute: bool) -> bool {
     (got - want).abs() <= tol + rtol * want.abs()
 }
 
-fn dtype_of_word(word: &str) -> Option<i64> {
-    if word == "BOOL" {
-        return Some(sys::MOJOLEARN_DTYPE_BOOL);
-    }
-    dtype_word(word)
-}
-
 fn first_text(t: &[u8]) -> String {
     String::from_utf8_lossy(t.split(|&b| b == 0).next().unwrap_or(&[])).into_owned()
+}
+
+/// version 2: a side of an expectation as a view (its selection, then its apply); rows x cols: the first axis and the
+/// rest (rank 0 / 1: cols 1); idx: each selected element's flat index in the stored output (bits read its bytes).
+struct ViewOf {
+    v: Vec<f64>,
+    idx: Vec<usize>,
+    rows: usize,
+    cols: usize,
+}
+
+// [mc_view_of]: the view of f under the expectation's `<prefix>at / row / col / apply` (prefix "" or "ref_"); None
+// (recorded) when an index is outside the output
+fn view_of(c: &mut Case<'_>, f: &Field, x: &Node, prefix: &str, what: &str) -> Option<ViewOf> {
+    let n = f.values.len();
+    let rows = match f.shape.first() {
+        Some(&r) if r > 0 => r as usize,
+        _ => n,
+    };
+    let cols = if rows > 0 { (n / rows).max(1) } else { 1 };
+    let mut w = ViewOf { v: f.values.clone(), idx: (0..n).collect(), rows, cols };
+    let key = |k: &str| format!("{prefix}{k}");
+    let (at, row, col) = (x.get(&key("at")), x.get(&key("row")), x.get(&key("col")));
+    let (has_at, has_row, has_col) = (x.has(&key("at")), x.has(&key("row")), x.has(&key("col")));
+    if has_at || has_row || has_col {
+        let ats = at.items();
+        let m = if has_at { ats.len() } else if has_row && has_col { 1 } else if has_row { w.cols } else { w.rows };
+        let mut rr = row.int().unwrap_or(0);
+        let mut cc = col.int().unwrap_or(0);
+        if rr < 0 {
+            rr += w.rows as i64;
+        }
+        if cc < 0 {
+            cc += w.cols as i64;
+        }
+        if (has_row && (rr < 0 || rr >= w.rows as i64)) || (has_col && (cc < 0 || cc >= w.cols as i64)) {
+            c.fail(format!("{what}: {prefix}row / {prefix}col outside its {} x {}", w.rows, w.cols));
+            return None;
+        }
+        let (rr, cc) = (rr as usize, cc as usize);
+        let mut v = Vec::with_capacity(m);
+        let mut idx = Vec::with_capacity(m);
+        for i in 0..m {
+            let flat: i64 = if has_at {
+                let a = ats[i].int().unwrap_or(0);
+                if a < 0 {
+                    a + n as i64
+                } else {
+                    a
+                }
+            } else if has_row && has_col {
+                (rr * w.cols + cc) as i64
+            } else if has_row {
+                (rr * w.cols + i) as i64
+            } else {
+                (i * w.cols + cc) as i64
+            };
+            if flat < 0 || flat >= n as i64 {
+                c.fail(format!("{what}: element {flat} is outside its {n}"));
+                return None;
+            }
+            v.push(w.v[flat as usize]);
+            idx.push(flat as usize);
+        }
+        w = ViewOf { v, idx, rows: m, cols: 1 };
+    }
+    let apply = x.get(&key("apply")).str_or("");
+    match apply {
+        "" => {}
+        "exp" | "log" | "sqrt" | "neg" | "abs" => {
+            for e in &mut w.v {
+                *e = match apply {
+                    "exp" => e.exp(),
+                    "log" => e.ln(),
+                    "sqrt" => e.sqrt(),
+                    "neg" => -*e,
+                    _ => e.abs(),
+                };
+            }
+        }
+        "sort_rows" => {
+            for r in w.v.chunks_mut(w.cols.max(1)) {
+                r.sort_by(f64::total_cmp);
+            }
+        }
+        "transpose" => {
+            let mut t = vec![0.0; w.v.len()];
+            for i in 0..w.rows {
+                for j in 0..w.cols {
+                    if let (Some(slot), Some(&e)) = (t.get_mut(j * w.rows + i), w.v.get(i * w.cols + j)) {
+                        *slot = e;
+                    }
+                }
+            }
+            w = ViewOf { v: t, idx: Vec::new(), rows: w.cols, cols: w.rows };
+        }
+        _ => {
+            // the reductions: one element (sum, mean, count, count_nonzero) or one a row (sum_rows, argmax_rows)
+            let per_row = matches!(apply, "sum_rows" | "argmax_rows");
+            let (m, span) = if per_row { (w.rows, w.cols) } else { (1, w.v.len()) };
+            let mut v = Vec::with_capacity(m);
+            for i in 0..m {
+                let p = &w.v[(i * span).min(w.v.len())..((i + 1) * span).min(w.v.len())];
+                v.push(match apply {
+                    "argmax_rows" => {
+                        let mut best = 0;
+                        for (j, e) in p.iter().enumerate() {
+                            if *e > p[best] {
+                                best = j;
+                            }
+                        }
+                        best as f64
+                    }
+                    "count" => span as f64,
+                    "count_nonzero" => p.iter().filter(|e| **e != 0.0).count() as f64,
+                    "mean" if span > 0 => p.iter().sum::<f64>() / span as f64,
+                    "mean" => f64::NAN,
+                    _ => p.iter().sum::<f64>(),
+                });
+            }
+            w = ViewOf { v, idx: Vec::new(), rows: m, cols: 1 };
+        }
+    }
+    Some(w)
+}
+
+// [mc_other_side]: the reference read, its ref_* view, then ref_scale / ref_shift and ref_plus / ref_minus element by
+// element (a one-element side broadcast)
+fn other_side(c: &mut Case<'_>, x: &Node, reference: &str, what: &str) -> Option<ViewOf> {
+    let g = read_ref(c, reference)?;
+    let mut w = view_of(c, &g, x, "ref_", what)?;
+    if x.has("ref_scale") {
+        let a = number(x.get("ref_scale"));
+        w.v.iter_mut().for_each(|e| *e *= a);
+    }
+    if x.has("ref_shift") {
+        let b = number(x.get("ref_shift"));
+        w.v.iter_mut().for_each(|e| *e += b);
+    }
+    for (key, minus) in [("ref_plus", false), ("ref_minus", true)] {
+        let Some(other) = x.get(key).text() else { continue };
+        let h = read_ref(c, other)?;
+        if h.values.len() != w.v.len() && h.values.len() != 1 {
+            c.fail(format!("{what}: {other} holds {} elements, the other side {}", h.values.len(), w.v.len()));
+            return None;
+        }
+        for (i, e) in w.v.iter_mut().enumerate() {
+            let d = h.values[if h.values.len() == 1 { 0 } else { i }];
+            *e = if minus { *e - d } else { *e + d };
+        }
+    }
+    Some(w)
 }
 
 fn expect(c: &mut Case<'_>, sname: &str, x: &Node) {
@@ -488,17 +980,27 @@ fn expect(c: &mut Case<'_>, sname: &str, x: &Node) {
     let (tol, rtol) = (number(x.get("tolerance")), number(x.get("rtol")));
     let absolute = matches!(x.get("abs"), Node::Bool(true));
     let what = if of.is_empty() { "its output" } else { of };
+    if x.has("absent") {
+        // version 2 `absent`: the call answers no output of that name
+        if read_as(c, sname, of, true).is_some_and(|f| !f.none) {
+            c.fail(format!("{what}: answered, expected absent"));
+        }
+        return;
+    }
     let Some(f) = read(c, sname, of) else { return };
     if x.has("dtype") && Some(f.dtype) != dtype_of_word(x.get("dtype").str_or("")) {
         c.fail(format!("{what}: dtype {}, expected {}", f.dtype, x.get("dtype").str_or("")));
     }
     if x.has("shape") {
         let want: Vec<i64> = x.get("shape").items().iter().map(|e| e.int().unwrap_or(-1)).collect();
-        if want != f.shape {
+        // (version 2 `shape_any`: -1 any extent)
+        let same = want.len() == f.shape.len() && want.iter().zip(&f.shape).all(|(w, g)| *w < 0 || w == g);
+        if !same {
             c.fail(format!("{what}: shape {:?} differs from the expected shape {want:?}", f.shape));
         }
     }
     if let Some(want) = x.get("text").text() {
+        let want = case_text(want);
         if !f.is_text || first_text(&f.text) != want {
             let got = if f.is_text { first_text(&f.text) } else { "(no text)".to_owned() };
             c.fail(format!("{what}: text\n  got:  {got}\n  want: {want}"));
@@ -510,59 +1012,133 @@ fn expect(c: &mut Case<'_>, sname: &str, x: &Node) {
         }
         let joined: String = String::from_utf8_lossy(&f.text).replace('\0', "\n");
         for p in x.get(key).items() {
-            let phrase = p.str_or("");
-            let has = f.is_text && joined.contains(phrase);
+            let phrase = case_text(p.str_or("")); // (version 2: {case_dir} replaced)
+            let has = f.is_text && joined.contains(&phrase);
             if has == neg {
                 let shown: String = joined.chars().take(600).collect();
                 c.fail(format!("{what}: the text {} \"{phrase}\": {shown}", if neg { "holds" } else { "lacks" }));
             }
         }
     }
+    let Some(w) = view_of(c, &f, x, "", what) else { return };
+    let (v, n) = (&w.v, w.v.len());
     if x.has("values") {
         let want = x.get("values").items();
-        if want.len() != f.values.len() {
-            c.fail(format!("{what}: {} elements, expected {}", f.values.len(), want.len()));
+        if want.len() != n {
+            c.fail(format!("{what}: {n} elements, expected {}", want.len()));
         }
-        for (i, (g, w)) in f.values.iter().zip(want).enumerate() {
+        for (i, (g, w)) in v.iter().zip(want).enumerate() {
             let w = number(w);
             if !close(*g, w, tol, rtol, absolute) {
                 c.fail(format!("{what}[{i}] = {g:e}, expected {w:e} (tolerance {tol}, rtol {rtol}, sign-free {absolute})"));
             }
         }
     }
+    if x.has("bits") {
+        // version 2 `bits`: the selected elements' stored bytes (a complex output: its parts)
+        let size = part_bytes(f.dtype);
+        let words = x.get("bits").items();
+        if words.len() != n {
+            c.fail(format!("{what}: {n} elements, expected {} words", words.len()));
+        }
+        for (i, word) in words.iter().enumerate().take(n.min(w.idx.len())) {
+            let at = w.idx[i];
+            let ok = hex_word(word.str_or(""), size)
+                .is_some_and(|want| f.raw.get(at * size..(at + 1) * size).is_some_and(|got| got == &want[..]));
+            if !ok {
+                c.fail(format!("{what}[{i}]: stored word differs from {}", word.str_or("?")));
+            }
+        }
+    }
     for (key, differ) in [("same_as", false), ("differs_from", true)] {
         let Some(reference) = x.get(key).text() else { continue };
-        let Some(g) = read_ref(c, reference) else { continue };
-        let mut same = g.values.len() == f.values.len() && g.is_text == f.is_text;
-        if same && f.is_text {
-            same = f.text == g.text;
+        if f.is_text && !x.has("ref_apply") && !x.has("at") {
+            // a TEXT output against another: byte for byte
+            let Some(g) = read_ref(c, reference) else { continue };
+            let same = g.is_text && f.text == g.text;
+            if same == differ {
+                c.fail(format!("{what} {} {reference}", if differ { "is the same as" } else { "differs from" }));
+            }
+            continue;
         }
-        if same && !f.is_text {
-            let (t, r) = if differ { (0.0, 0.0) } else { (tol, rtol) };
-            same = f.values.iter().zip(&g.values).all(|(a, b)| close(*a, *b, t, r, absolute));
+        let Some(o) = other_side(c, x, reference, what) else { continue };
+        let mut same = o.v.len() == n || o.v.len() == 1 || n == 1;
+        let (t, r) = if differ { (0.0, 0.0) } else { (tol, rtol) };
+        for i in 0..n.max(o.v.len()) {
+            if !same {
+                break;
+            }
+            same = close(v[if n == 1 { 0 } else { i }], o.v[if o.v.len() == 1 { 0 } else { i }], t, r, absolute);
         }
         if same == differ {
             c.fail(format!("{what} {} {reference}", if differ { "is the same as" } else { "differs from" }));
         }
     }
+    for (which, name) in ["less_than", "at_most", "ratio_to"].into_iter().enumerate() {
+        // version 2 relations: less_than (<), at_most (<= + tolerance), ratio_to (got / other = ratio)
+        let Some(reference) = x.get(name).text() else { continue };
+        let Some(o) = other_side(c, x, reference, what) else { continue };
+        if o.v.len() != n && o.v.len() != 1 && n != 1 {
+            c.fail(format!("{what}: {n} elements against {reference}'s {}", o.v.len()));
+            continue;
+        }
+        let ratio = number(x.get("ratio"));
+        for i in 0..n.max(o.v.len()) {
+            let (a, b) = (v[if n == 1 { 0 } else { i }], o.v[if o.v.len() == 1 { 0 } else { i }]);
+            let good = match which {
+                0 => a < b,
+                1 => a <= b + tol,
+                _ => (a / b - ratio).abs() <= tol + rtol * ratio.abs(),
+            };
+            if !good {
+                c.fail(format!("{what}[{i}] = {a:e} is not {name} {reference} ({b:e})"));
+                break;
+            }
+        }
+    }
     if x.has("finite") {
-        if let Some((i, v)) = f.values.iter().enumerate().find(|(_, v)| !v.is_finite()) {
-            c.fail(format!("{what}[{i}] = {v} is not finite"));
+        if let Some((i, e)) = v.iter().enumerate().find(|(_, e)| !e.is_finite()) {
+            c.fail(format!("{what}[{i}] = {e} is not finite"));
+        }
+    }
+    if x.has("nan") {
+        if let Some((i, e)) = v.iter().enumerate().find(|(_, e)| !e.is_nan()) {
+            c.fail(format!("{what}[{i}] = {e:e} is not NaN"));
+        }
+    }
+    if x.has("count") && Some(n as i64) != x.get("count").int() {
+        c.fail(format!("{what}: {n} elements, expected {:?}", x.get("count").int()));
+    }
+    if x.has("distinct") {
+        if let Some((i, j)) = (0..n).flat_map(|i| (i + 1..n).map(move |j| (i, j))).find(|&(i, j)| v[i] == v[j]) {
+            c.fail(format!("{what}[{i}] = {what}[{j}] = {:e}: not distinct", v[i]));
+        }
+    }
+    if x.has("partition") {
+        // the same grouping as the labels: equal here iff equal there (labels up to renaming)
+        let labels: Vec<f64> = x.get("partition").items().iter().map(number).collect();
+        if labels.len() != n {
+            c.fail(format!("{what}: {n} elements, the partition {}", labels.len()));
+        } else if let Some((a, b)) =
+            (0..n).flat_map(|a| (a + 1..n).map(move |b| (a, b))).find(|&(a, b)| (v[a] == v[b]) != (labels[a] == labels[b]))
+        {
+            let word = |t: bool| if t { "together" } else { "apart" };
+            c.fail(format!("{what}: elements {a} and {b} are {}, the partition has them {}", word(v[a] == v[b]), word(labels[a] == labels[b])));
         }
     }
     if x.has("range") {
         let r = x.get("range").items();
         let (lo, hi) = (r.first().map_or(0.0, number), r.get(1).map_or(0.0, number));
-        if let Some((i, v)) = f.values.iter().enumerate().find(|(_, v)| !(**v >= lo && **v <= hi)) {
-            c.fail(format!("{what}[{i}] = {v:e} is outside [{lo}, {hi}]"));
+        if let Some((i, e)) = v.iter().enumerate().find(|(_, e)| !(**e >= lo && **e <= hi)) {
+            c.fail(format!("{what}[{i}] = {e:e} is outside [{lo}, {hi}]"));
         }
     }
     if x.has("rows_sum") {
         let want = number(x.get("rows_sum"));
-        let rows = if f.shape.len() == 2 { f.shape[0].max(0) as usize } else { 1 };
-        let cols = if rows > 0 && !f.values.is_empty() { f.values.len() / rows } else { 0 };
+        let rows = if f.shape.len() == 2 && n == f.values.len() { f.shape[0].max(0) as usize } else { 1 };
+        let cols = if rows > 0 && n > 0 { n / rows } else { 0 };
         for i in 0..rows {
-            let sum: f64 = f.values[i * cols..(i + 1) * cols].iter().sum();
+            let sum: f64 = v[i * cols..(i + 1) * cols].iter().sum();
             if !((sum - want).abs() <= tol + rtol * want.abs()) {
                 c.fail(format!("{what} row {i} sums to {sum:e}, expected {want} (tolerance {tol}, rtol {rtol})"));
             }
@@ -570,95 +1146,113 @@ fn expect(c: &mut Case<'_>, sname: &str, x: &Node) {
     }
     if let Some(dir) = x.get("monotone").text() {
         let up = dir == "up";
-        if let Some(i) = (1..f.values.len()).find(|&i| if up { f.values[i] < f.values[i - 1] } else { f.values[i] > f.values[i - 1] }) {
+        if let Some(i) = (1..n).find(|&i| if up { v[i] < v[i - 1] } else { v[i] > v[i - 1] }) {
             c.fail(format!("{what} is not monotone {dir} at {i}"));
         }
     }
-    if x.has("in_set") {
-        let set: Vec<f64> = x.get("in_set").items().iter().map(number).collect();
-        if let Some((i, v)) = f.values.iter().enumerate().find(|(_, v)| !set.iter().any(|w| close(**v, *w, tol, rtol, absolute))) {
-            c.fail(format!("{what}[{i}] = {v:e} is in none of the expected values"));
+    for (key, negate) in [("in_set", false), ("not_in", true)] {
+        // in_set: every element is one of these; not_in (version 2): none is
+        if !x.has(key) {
+            continue;
+        }
+        let set: Vec<f64> = x.get(key).items().iter().map(number).collect();
+        if let Some((i, e)) = v.iter().enumerate().find(|(_, e)| set.iter().any(|s| close(**e, *s, tol, rtol, absolute)) == negate) {
+            c.fail(format!("{what}[{i}] = {e:e} is {} the expected values", if negate { "one of" } else { "in none of" }));
         }
     }
 }
 
-// ---- the calls [mc_make, mc_method, mc_call] -------------------------------------------------------------------------
+// ---- the calls [mc_make, mc_method, mc_function, mc_take_states, mc_call] -------------------------------------------
 
-/// The construct values (the E records' form: case_value) as Params; None: one this runner cannot pass (recorded).
-fn construct(c: &mut Case<'_>, list: &Node) -> Option<Params> {
-    let mut p = Params::new();
-    for k in list.items() {
-        let kind = k.get("kind").str_or("");
-        match case_value(kind, k.get("value"), k.get("cols").usize()) {
-            Ok(CaseValue::Str(s)) => p.set(k.get("param").str_or(""), Value::Text(case_text(&s))),
-            Ok(v) => p.set(k.get("param").str_or(""), value(&v)),
-            Err(why) => {
-                c.fail(format!("a construct value this runner cannot pass: {why}"));
-                return None;
-            }
-        };
+/// The call's values as (key, Value); None: one this runner cannot pass (recorded, or c.skip).
+fn values_of(c: &mut Case<'_>, call: &Node) -> Option<Vec<(String, Value)>> {
+    let mut values = Vec::new();
+    for v in call.get("values").items() {
+        values.push((v.get("key").str_or("").to_owned(), call_value(c, v)?));
     }
-    Some(p)
+    Some(values)
 }
 
-/// What one call did: Ok(slot) answered, Err(text) refused; None: the runner could not make it (recorded, or a SKIP
-/// reason in `skip`).
-fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str, skip: &mut Option<String>) -> Option<Result<Slot, String>> {
+fn inputs_of(c: &mut Case<'_>, call: &Node) -> Option<Vec<Input>> {
+    let mut inputs = Vec::new();
+    for a in call.get("arrays").items() {
+        inputs.push(input(c, a)?);
+    }
+    Some(inputs)
+}
+
+/// What one call did: Ok(slot) answered, Err(text) refused; None: the runner could not make it (recorded, or c.skip).
+fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Option<Result<Slot, String>> {
     fn refused<T>(e: Error) -> Result<T, String> {
         Err(e.text().to_owned())
     }
-    let mut s =Slot { value: f64::NAN, ..Slot::default() };
+    let mut s = Slot { value: f64::NAN, ..Slot::default() };
     let result: Result<(), String> = match op {
         "method" => {
-            let mut values = Vec::new();
-            for v in call.get("values").items() {
-                values.push((v.get("key").str_or("").to_owned(), call_value(c, v)?));
+            let values = values_of(c, call)?;
+            let inputs = inputs_of(c, call)?;
+            if let Some(i) = inputs.iter().find(|i| i.to == "x" && matches!(i.owned, Owned::Text(_))) {
+                c.skip = Some(format!("a TEXT X ({}): the crate's View has no TEXT form", i.key));
+                return None;
             }
-            let mut inputs = Vec::new();
-            for a in call.get("arrays").items() {
-                match input(c, a)? {
-                    Ok(i) => inputs.push(i),
-                    Err(why) => {
-                        *skip = Some(why);
-                        return None;
-                    }
-                }
-            }
-            let mut x = None;
-            let mut y: Option<Target<'_>> = None;
-            let mut options = Options::new();
-            for (k, v) in values {
-                options = options.keyword(&k, v);
-            }
-            for i in &inputs {
-                let as_view = || view_of(i);
-                match i.to.as_str() {
-                    "x" | "y" | "weights" => match as_view() {
-                        Ok(v) if i.to == "x" => x = Some(v),
-                        Ok(v) if i.to == "y" => y = Some(Target::from(v)),
-                        Ok(v) => options = options.sample_weight(v),
-                        Err(_) if i.to == "y" && matches!(i.owned, Owned::Text(_)) => {
-                            if let Owned::Text(p) = &i.owned {
-                                y = Some(Target::from(p));
+            let answer = {
+                // an X / y / weights of an element type View does not hold goes DESCRIBED (lane thin8-g1)
+                let mut described: Vec<(usize, Described<'_>)> = Vec::new();
+                for (k, i) in inputs.iter().enumerate() {
+                    if matches!(i.to.as_str(), "x" | "y" | "weights") && !matches!(i.owned, Owned::Text(_)) && real_view(i).is_none() {
+                        match block_ref(i) {
+                            Ok(r) => described.push((k, Described::new(r))),
+                            Err(e) => {
+                                c.fail(format!("array {}: {}", i.key, e.text()));
+                                return None;
                             }
                         }
-                        Err(why) => {
-                            *skip = Some(why);
-                            return None;
-                        }
-                    },
-                    _ => match block_ref(i) {
-                        Ok(r) => options = options.array(&i.key, r),
-                        Err(e) => {
-                            c.fail(format!("array {}: {}", i.key, e.text()));
-                            return None;
-                        }
-                    },
+                    }
                 }
-            }
-            let Some(model) = c.slot_mut(on).and_then(|s| s.model.as_mut()) else { return None };
-            let answer = model.call_member(name, x, y, &options);
-            drop(options);
+                let mut x = None;
+                let mut y: Option<Target<'_>> = None;
+                let mut options = Options::new();
+                for (k, v) in values {
+                    options = options.keyword(&k, v);
+                }
+                for (k, i) in inputs.iter().enumerate() {
+                    if !matches!(i.to.as_str(), "x" | "y" | "weights") {
+                        match block_ref(i) {
+                            Ok(r) => options = options.array(&i.key, r),
+                            Err(e) => {
+                                c.fail(format!("array {}: {}", i.key, e.text()));
+                                return None;
+                            }
+                        }
+                        continue;
+                    }
+                    if let (Owned::Text(p), "y") = (&i.owned, i.to.as_str()) {
+                        y = Some(Target::from(p));
+                        continue;
+                    }
+                    let view: View<'_> = match real_view(i) {
+                        Some(Ok(v)) => v,
+                        Some(Err(why)) => {
+                            c.fail(format!("array {} ({}): {why}", i.key, i.to));
+                            return None;
+                        }
+                        None => match described.iter().find(|(j, _)| *j == k) {
+                            Some((_, d)) => View::from(d),
+                            None => {
+                                c.fail(format!("array {} ({}): no form to pass it in", i.key, i.to));
+                                return None;
+                            }
+                        },
+                    };
+                    match i.to.as_str() {
+                        "x" => x = Some(view),
+                        "y" => y = Some(Target::from(view)),
+                        _ => options = options.sample_weight(view),
+                    }
+                }
+                let Some(model) = c.slot_mut(on).and_then(|s| s.model.as_mut()) else { return None };
+                model.call_member(name, x, y, &options)
+            };
             c.keep.push(inputs);
             match answer {
                 Ok((outs, value)) => {
@@ -669,13 +1263,72 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str, skip: 
                 Err(e) => refused(e),
             }
         }
+        "function" => {
+            // version 2 [mc_function]: the public function by its path, every array in the block as ranked; its
+            // scalar outputs are outputs of their names
+            let values = values_of(c, call)?;
+            let inputs = inputs_of(c, call)?;
+            let answer = {
+                let mut views = Vec::with_capacity(inputs.len());
+                for i in &inputs {
+                    match block_ref(i) {
+                        Ok(r) => views.push((i.key.as_str(), r)),
+                        Err(e) => {
+                            c.fail(format!("array {}: {}", i.key, e.text()));
+                            return None;
+                        }
+                    }
+                }
+                let named: Vec<(&str, Value)> = values.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
+                call_function(name, &views, &named)
+            };
+            c.keep.push(inputs);
+            match answer {
+                Ok(outs) => {
+                    s.outs = Some(outs);
+                    Ok(())
+                }
+                Err(e) => refused(e),
+            }
+        }
+        "result" => {
+            // version 2: a handle-valued attribute's models (attribute_estimators); field `name` one element per model
+            // (NaN: a handle is not public), "family" their families
+            match c.model(on)?.attribute_estimators(name) {
+                Ok(models) => {
+                    let families: Vec<i64> = models.iter().map(Estimator::family).collect();
+                    s.fields.push((
+                        name.to_owned(),
+                        Field {
+                            dtype: sys::MOJOLEARN_DTYPE_ESTIMATOR,
+                            shape: vec![models.len() as i64],
+                            values: vec![f64::NAN; models.len()],
+                            ..Field::default()
+                        },
+                    ));
+                    s.fields.push((
+                        "family".to_owned(),
+                        Field {
+                            dtype: sys::MOJOLEARN_DTYPE_I64,
+                            shape: vec![families.len() as i64],
+                            values: families.iter().map(|&f| f as f64).collect(),
+                            raw: families.iter().flat_map(|f| f.to_ne_bytes()).collect(),
+                            ..Field::default()
+                        },
+                    ));
+                    s.taken.insert(name.to_owned(), models.into_iter().map(Some).collect());
+                    Ok(())
+                }
+                Err(e) => refused(e),
+            }
+        }
         "attribute" => {
-            let model = c.slot(on)?.model.as_ref()?;
+            let model = c.model(on)?;
             match model.attribute_stored(name) {
                 Ok(o) => {
                     let mut f = match &o {
                         Some(out) => output_field(out),
-                        None => Field { dtype: -1, ..Field::default() },
+                        None => Field { dtype: sys::MOJOLEARN_DTYPE_NONE, none: true, ..Field::default() },
                     };
                     if o.is_some() && !f.is_text {
                         match model.attribute_shape(name) {
@@ -692,14 +1345,46 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str, skip: 
                 Err(e) => refused(e),
             }
         }
-        "digest" => match c.slot(on)?.model.as_ref()?.digest() {
-            Ok(d) => {
-                s.fields.push(("digest".to_owned(), text_field(&d)));
+        "digest" | "training_digest" => {
+            let model = c.model(on)?;
+            match if op == "digest" { model.digest() } else { model.training_digest() } {
+                Ok(d) => {
+                    s.fields.push(("digest".to_owned(), text_field(&d)));
+                    Ok(())
+                }
+                Err(e) => refused(e),
+            }
+        }
+        "get_param" => match c.model(on)?.get_param(name) {
+            // version 2: get_params()[key] as the C's five fields, by the ParamValue's form
+            Ok(p) => {
+                let (kind, number, integer, text) = match &p {
+                    ParamValue::None => (sys::MOJOLEARN_VALUE_NONE, 0.0, 0, String::new()),
+                    ParamValue::Int(i) => (sys::MOJOLEARN_VALUE_INT, *i as f64, *i, String::new()),
+                    ParamValue::Float(f) => (sys::MOJOLEARN_VALUE_FLOAT, *f, 0, String::new()),
+                    ParamValue::Bool(b) => (sys::MOJOLEARN_VALUE_BOOL, f64::from(u8::from(*b)), i64::from(*b), String::new()),
+                    ParamValue::Text(t) => (sys::MOJOLEARN_VALUE_TEXT, 0.0, 0, t.clone()),
+                    ParamValue::Estimator(_) => (sys::MOJOLEARN_VALUE_ESTIMATOR, 0.0, 0, String::new()),
+                    ParamValue::Numbers(v) => (sys::MOJOLEARN_VALUE_NUMBERS, 0.0, v.len() as i64, String::new()),
+                    ParamValue::Array { data, .. } => (sys::MOJOLEARN_VALUE_ARRAY, 0.0, data.len() as i64, String::new()),
+                    ParamValue::Dict(_) => (sys::MOJOLEARN_VALUE_DICT, 0.0, 0, String::new()),
+                    ParamValue::EstimatorList { items, .. } => (sys::MOJOLEARN_VALUE_ESTIMATOR_LIST, 0.0, items.len() as i64, String::new()),
+                    ParamValue::Integers { data, .. } => (sys::MOJOLEARN_VALUE_INTEGERS, 0.0, data.len() as i64, String::new()),
+                    ParamValue::Texts(t) => (sys::MOJOLEARN_VALUE_TEXTS, 0.0, t.len() as i64, String::new()),
+                    ParamValue::DateTimes(_) => (sys::MOJOLEARN_VALUE_DATETIMES, 0.0, 0, String::new()),
+                    ParamValue::Tree(_) => (sys::MOJOLEARN_VALUE_TREE, 0.0, 0, String::new()),
+                    ParamValue::Other { kind, count } => (*kind, 0.0, *count, String::new()),
+                };
+                s.fields.push(("kind".to_owned(), scalar_field(kind as f64)));
+                s.fields.push(("number".to_owned(), scalar_field(number)));
+                s.fields.push(("integer".to_owned(), scalar_field(integer as f64)));
+                s.fields.push(("handle".to_owned(), scalar_field(0.0)));
+                s.fields.push(("text".to_owned(), text_field(&text)));
                 Ok(())
             }
             Err(e) => refused(e),
         },
-        "save" => match c.slot(on)?.model.as_ref()?.save().and_then(|b| Estimator::model_format(&b).map(|f| (b, f))) {
+        "save" => match c.model(on)?.save().and_then(|b| Estimator::model_format(&b).map(|f| (b, f))) {
             Ok((bytes, format)) => {
                 s.fields.push(("format".to_owned(), text_field(&format)));
                 s.fields.push(("length".to_owned(), scalar_field(bytes.len() as f64)));
@@ -722,6 +1407,14 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str, skip: 
             }
         }
         "make" => {
+            if call.has("framework") {
+                c.skip = Some("a framework make (the crate has no framework constructor)".to_owned());
+                return None;
+            }
+            if name.contains('.') {
+                c.skip = Some(format!("a ctor make ({name}): the crate keeps the constructor's name as its class"));
+                return None;
+            }
             let p = construct(c, call.get("construct"))?;
             match Estimator::new(name, &p) {
                 Ok(m) => {
@@ -731,7 +1424,7 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str, skip: 
                 Err(e) => refused(e),
             }
         }
-        "clone" => match c.slot(on)?.model.as_ref()?.clone_unfitted() {
+        "clone" => match c.model(on)?.clone_unfitted() {
             Ok(m) => {
                 s.model = Some(m);
                 Ok(())
@@ -740,9 +1433,8 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str, skip: 
         },
         "set_params" => {
             let mut p = Params::new();
-            for v in call.get("values").items() {
-                let val = call_value(c, v)?;
-                p.set(v.get("key").str_or(""), val);
+            for (k, v) in values_of(c, call)? {
+                p.set(&k, v);
             }
             match c.slot_mut(on)?.model.as_mut()?.set_params(&p) {
                 Ok(()) => Ok(()),
@@ -757,37 +1449,98 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str, skip: 
     Some(result.map(|()| s))
 }
 
-fn run_call(c: &mut Case<'_>, call: &Node) -> Result<(), String> {
+/// version 2 `states` [mc_take_states]: each {of, at, as} of the answer (slot `sname`) taken as a state of the case:
+/// a function's States output (Outputs::take_estimators, once) or a `result` call's models, by index. (family,
+/// handle) words have no public adoption: SKIPPED.
+fn take_states(c: &mut Case<'_>, sname: &str, list: &Node) {
+    for e in list.items() {
+        let (of, as_) = (e.get("of").str_or(""), e.get("as").str_or(""));
+        let at = e.get("at").usize();
+        let taken: Result<Option<Estimator>, String> = (|| {
+            let slot = c.slot_mut(sname).ok_or_else(|| format!("states: {sname} is no answer of this case"))?;
+            if !slot.taken.contains_key(of) {
+                if let Some(FunctionOutput::States(_)) = slot.outs.as_ref().and_then(|o| o.get(of)) {
+                    let models = slot.outs.as_ref().map(|o| o.take_estimators(of)).transpose().map_err(|e| e.text().to_owned())?;
+                    slot.taken.insert(of.to_owned(), models.unwrap_or_default());
+                }
+            }
+            match slot.taken.get_mut(of) {
+                Some(models) => Ok(models.get_mut(at).and_then(Option::take)),
+                None => Err(String::new()),
+            }
+        })();
+        match taken {
+            Ok(Some(m)) => c.slots.push((as_.to_owned(), Slot { model: Some(m), value: f64::NAN, ..Slot::default() })),
+            Ok(None) => c.fail(format!("states: {of} holds no state at {at}")),
+            Err(why) if why.is_empty() => {
+                c.skip = Some(format!("states of {of} as (family, handle) words: the crate adopts no raw state handle"));
+                return;
+            }
+            Err(why) => c.fail(why),
+        }
+    }
+}
+
+fn run_call(c: &mut Case<'_>, call: &Node) {
     let (op, name) = (call.get("op").str_or(""), call.get("name").str_or(""));
     let (on, as_) = (call.get("on").str_or(""), call.get("as").str_or(""));
     op.clone_into(&mut c.op);
-    if op != "make" && op != "load" && c.slot(on).and_then(|s| s.model.as_ref()).is_none() {
+    if !matches!(op, "make" | "load" | "function") && c.model(on).is_none() {
         c.fail(format!("on {on}: no such state (refused, or never made)"));
-        return Ok(());
+        return;
     }
-    let mut skip = None;
-    let Some(answer) = do_call(c, call, op, name, on, &mut skip) else {
-        return skip.map_or(Ok(()), Err);
-    };
-    if let Some(r) = refusal_here(c, call.get("refusal")) {
+    let Some(answer) = do_call(c, call, op, name, on) else { return };
+    let mut refusal = refusal_here(c, call.get("refusal"));
+    if refusal.is_some_and(or_served) && answer.is_ok() {
+        refusal = None; // version 2: served, so checked
+    }
+    if let Some(r) = refusal {
         check_refusal(c, answer.err(), r);
-        return Ok(());
+        return;
     }
     match answer {
         Err(got) => c.fail(format!("{} refused: {got}", if name.is_empty() { op } else { name })),
         Ok(slot) => {
-            if !as_.is_empty() {
-                c.slots.push((as_.to_owned(), slot));
-            } else {
-                c.slots.push((String::new(), slot)); // (unnamed: read by its expectations below, freed at the end)
-            }
-            let sname = c.slots.last().map(|(k, _)| k.clone()).unwrap_or_default();
+            // (unnamed: kept under "", read by its expectations below, freed at the end)
+            c.slots.push((as_.to_owned(), slot));
             for x in call.get("expect").items() {
-                expect(c, &sname, x);
+                expect(c, as_, x);
+            }
+            if call.has("states") {
+                take_states(c, as_, call.get("states")); // version 2
             }
         }
     }
-    Ok(())
+}
+
+/// The version-2 words this runner implements [mc_word_known] (tools/ops/conformance_cases.py V2_WORDS: every one;
+/// `framework` and `ctor` are known and SKIPPED, their reasons in do_call)
+const WORDS: [&str; 44] = [
+    "ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape", "function",
+    "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row", "col", "apply",
+    "nan", "absent", "count", "partition", "distinct", "not_in", "less_than", "at_most", "ratio_to", "shape_any",
+    "ref_at", "ref_row", "ref_col", "ref_apply", "ref_scale", "ref_shift", "ref_plus", "ref_minus", "case_dir_expect",
+    "or_served", "contains_all", "hex",
+];
+
+// [mc_files]: the case's files under {case_dir} (version 2 `hex`: its bytes)
+fn write_files(c: &mut Case<'_>, files: &Node) -> bool {
+    for f in files.items() {
+        let path = format!("{}/{}", case_dir(), f.get("name").str_or(""));
+        let bytes: Vec<u8> = match f.get("hex").text() {
+            Some(hex) => hex
+                .as_bytes()
+                .chunks_exact(2)
+                .map(|p| (hex_digit(p[0]).unwrap_or(0) * 16 + hex_digit(p[1]).unwrap_or(0)) as u8)
+                .collect(),
+            None => f.get("text").str_or("").as_bytes().to_vec(),
+        };
+        if let Err(e) = std::fs::write(&path, bytes) {
+            c.fail(format!("the case's file {path} could not be written: {e}"));
+            return false;
+        }
+    }
+    true
 }
 
 // [mc_run_case]: one M record; its failures appended; Err(reason): SKIPPED
@@ -801,6 +1554,7 @@ fn run_case(r: &Node, col: &mojolearn::Column, failures: &mut Vec<String>) -> Re
         op: "make".to_owned(),
         col,
         failures: Vec::new(),
+        skip: None,
     };
     let skipped = |c: &Case<'_>, why: String| Err(format!("SKIPPED member case {}.{}: {why}", c.lane, c.name));
     let outcome = (|| {
@@ -812,22 +1566,35 @@ fn run_case(r: &Node, col: &mojolearn::Column, failures: &mut Vec<String>) -> Re
             Some(false) => return Ok(()),
             Some(true) => {}
         }
-        for call in r.get("calls").items() {
-            if let Some(k) = call.get("classes").int().filter(|&k| k != 0 && k != -1) {
-                return skipped(&c, format!("its fit states the classes word {k}; the crate's fit passes the core's label encoding only"));
-            }
-        }
-        for f in r.get("files").items() {
-            let path = format!("{}/{}", case_dir(), f.get("name").str_or(""));
-            if let Err(e) = std::fs::write(&path, f.get("text").str_or("")) {
-                c.fail(format!("the case's file {path} could not be written: {e}"));
+        // version 2: every word the case uses must be one this runner implements (a partly updated runner never passes
+        // a case by ignoring a key)
+        for w in r.get("words").items() {
+            if !WORDS.contains(&w.str_or("")) {
+                c.fail(format!("a word this runner does not implement: {}", w.str_or("?")));
                 return Ok(());
             }
         }
+        for call in r.get("calls").items() {
+            if let Some(k) = call.get("classes").int().filter(|&k| k > 0) {
+                return skipped(&c, format!("its fit states the classes count {k} (class codes, the C form); the crate's fit passes MOJOLEARN_CLASSES_GIVEN"));
+            }
+        }
+        if !write_files(&mut c, r.get("files")) {
+            return Ok(());
+        }
         if let Some(est) = r.get("estimator").text() {
-            let Some(p) = construct(&mut c, r.get("construct")) else { return Ok(()) };
+            if est.contains('.') {
+                return skipped(&c, format!("a ctor make ({est}): the crate keeps the constructor's name as its class"));
+            }
+            let Some(p) = construct(&mut c, r.get("construct")) else {
+                return c.skip.take().map_or(Ok(()), |why| skipped(&c, why));
+            };
             let made = Estimator::new(est, &p);
-            if let Some(refusal) = refusal_here(&c, r.get("refusal")) {
+            let mut refusal = refusal_here(&c, r.get("refusal"));
+            if refusal.is_some_and(or_served) && made.is_ok() {
+                refusal = None; // version 2
+            }
+            if let Some(refusal) = refusal {
                 check_refusal(&mut c, made.err().map(|e| e.text().to_owned()), refusal);
                 return Ok(());
             }
@@ -841,7 +1608,8 @@ fn run_case(r: &Node, col: &mojolearn::Column, failures: &mut Vec<String>) -> Re
         }
         for (k, call) in r.get("calls").items().iter().enumerate() {
             c.call = k as i64;
-            if let Err(why) = run_call(&mut c, call) {
+            run_call(&mut c, call);
+            if let Some(why) = c.skip.take() {
                 return skipped(&c, why);
             }
         }
