@@ -1962,6 +1962,115 @@ def test_text_pool_proves_the_repository_table():
     assert "SCHEMA_TEXT_" not in text and "    schema_kind_texts(p0, e.name, " in text
     # a param's own kind texts are rows now (a gate's or form's check keeps its `.check.kind_texts[k]` lines)
     assert not any(re.match(r"    [a-z0-9_]+\.kind_texts\[", x) for x in text.split("\n"))
+    # (audit schema-compact) durable, needs no old file: the EMITTED text, read by a parser that shares nothing with
+    # `Texts`, expands every row (each in a builder with its `var e = SchemaEstimator(...)`, every pool entry
+    # declared) and leaves no slot mark in any text a user can see
+    assert not any("{@" in x for x in _canon_table(text))
+
+
+# ---- (audit schema-compact) THE INDEPENDENT PROOF: the emitted pool form, expanded the way the core reads it, against
+# the committed OLD-FORM table (named SCHEMA_TEXT_* constants), both read from their Mojo text by the parser below.
+
+_CONST_LINE = re.compile(r'^comptime (\w+): StaticString = ("(?:[^"\\]|\\.)*")[ \t]*$', re.M)
+_LIT = r'("(?:[^"\\]|\\.)*")'
+_PARAM_LINE = re.compile(r"    var (\w+) = SchemaParam\(%s, (\w+)(?:, (\w+), (\w+))?\)$" % _LIT)
+_OWNER_LINE = re.compile(r"    var e = SchemaEstimator\(%s, " % _LIT)
+_ROW_LINE = re.compile(r"    schema_kind_texts\((\w+), e\.name, (.*)\)$")
+_OLD_KIND_LINE = re.compile(r"    (\w+)\.kind_texts\[(\d+)\] = String\((\w+)\)$")
+_STAGE_LINE = re.compile(r"    (\w+)\.(stage|value_stage) = (\w+)$")
+_STRING_REF = re.compile(r"\bString\((\w+)\)")
+
+
+def _canon_table(text):
+    """A schema table's Mojo text in one canonical form, whichever form wrote it: every text constant (named or
+    pooled) written in place as its literal, a param's stages in its constructor, its kind texts one line per kind
+    with the slots filled from the param's and its builder's `SchemaEstimator` names the way
+    core/member_schema_types.mojo `_schema_kind_text` fills them (owner, then param; every occurrence); comments,
+    blank lines and the declarations dropped. Written independently of the generator's `Texts`."""
+    consts = {m.group(1): m.group(2) for m in _CONST_LINE.finditer(text)}
+    out, ctor, names, owner = [], {}, {}, None
+    for line in _CONST_LINE.sub("", text).split("\n"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        line = line.replace(", schema_kind_texts,", ",")  # the pool form's one extra import
+        if line.startswith("def "):
+            owner = None  # a row's owner is its own builder's estimator, never the previous builder's
+        m = _OWNER_LINE.match(line)
+        if m:
+            owner = m.group(1)[1:-1]
+        m = _PARAM_LINE.match(line)
+        if m:
+            v = m.group(1)
+            names[v] = m.group(2)[1:-1]
+            ctor[v] = [len(out), m.group(2), m.group(3), m.group(4), m.group(5)]
+            # the pool form writes the stages here; the old form's two stage lines below fill them in
+            out.append("    var %s = SchemaParam(%s, %s, %s, %s)" % tuple([v] + ctor[v][1:]))
+            continue
+        m = _STAGE_LINE.match(line)
+        if m and m.group(1) in ctor and ctor[m.group(1)][3 if m.group(2) == "stage" else 4] is None:
+            ctor[m.group(1)][3 if m.group(2) == "stage" else 4] = m.group(3)  # the old form's two stage lines
+            out[ctor[m.group(1)][0]] = "    var %s = SchemaParam(%s, %s, %s, %s)" % tuple([m.group(1)]
+                                                                                         + ctor[m.group(1)][1:])
+            continue
+        m = _OLD_KIND_LINE.match(line)
+        if m and m.group(3) in consts:
+            out.append("    %s.kind_texts[%s] = %s" % (m.group(1), m.group(2), consts[m.group(3)]))
+            continue
+        m = _ROW_LINE.match(line)
+        if m:
+            v, args = m.group(1), [a.strip() for a in m.group(2).split(",")]
+            assert len(args) == 10 and owner is not None and v in names, line
+            for k, a in enumerate(args):
+                if a == '""':
+                    continue
+                lit = consts[a]
+                if "{@P}" in lit or "{@E}" in lit:
+                    lit = lit.replace("{@E}", owner).replace("{@P}", names[v])
+                out.append("    %s.kind_texts[%d] = %s" % (v, k, lit))
+            continue
+        out.append(_STRING_REF.sub(lambda r: "String(%s)" % consts.get(r.group(1), r.group(1)), line))
+        if line.startswith("    var ") and " = SchemaParam(" in line:
+            raise AssertionError("a SchemaParam line the parser does not read: %r" % line)
+    # every text reference resolved: no declared constant's name is left outside a literal
+    leftover = [x for x in out if any(w in consts for w in re.findall(r"\b\w+\b", re.sub(_LIT, '""', x)))]
+    assert not leftover, leftover[:3]
+    return out
+
+
+def _committed(path):
+    """The committed (HEAD) text of a repository file."""
+    import subprocess
+    done = subprocess.run(["git", "show", "HEAD:%s" % path], cwd=ROOT, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr[-400:]
+    return done.stdout
+
+
+def _assert_same_canon(old_text, new_text, what):
+    old, new = _canon_table(old_text), _canon_table(new_text)
+    for i, (a, b) in enumerate(zip(old, new)):
+        assert a == b, "%s: canonical line %d differs:\n old %s\n new %s" % (what, i, a[:300], b[:300])
+    assert len(old) == len(new), "%s: %d canonical lines before, %d after" % (what, len(old), len(new))
+
+
+def test_text_pool_gives_the_committed_old_tables():
+    # ONE-SHOT (audit schema-compact): runs while HEAD still holds the old-form tables (the orchestrator regenerates,
+    # then runs this before committing the regenerated tables); every text a user can see, every other table line,
+    # equal to the committed old table's, read from the committed FILE, not recomputed by the generator. Once the
+    # pool form is committed there is no old file to read: the durable checks are the expansion check above and the
+    # conformance cases (capi/tests/conformance.cases pin refusal texts byte for byte on the C smoke).
+    old_member = _committed("src/core/member_schema_table.mojo")
+    old_function = _committed("src/core/function_schema_table.mojo")
+    if "\ncomptime SCHEMA_TEXT_" not in old_member and "\ncomptime SCHEMA_TEXT_" not in old_function:
+        pytest.skip("one-shot: the committed tables are already the pool form (the proof ran before that commit)")
+    estimators, functions, _constants, digest = gen.load_all()
+    if "\ncomptime SCHEMA_TEXT_" in old_member:
+        _assert_same_canon(old_member, gen.mojo_text(estimators, digest), "member_schema_table.mojo")
+    if "\ncomptime SCHEMA_TEXT_" in old_function:
+        _fspec = importlib.util.spec_from_file_location("gen_function_schema_proof", OPS / "gen_function_schema.py")
+        fn = importlib.util.module_from_spec(_fspec)
+        _fspec.loader.exec_module(fn)
+        new_function = fn.outputs_of(gen, functions, gen.abi_numbers(), digest)[fn.MOJO_OUT]
+        _assert_same_canon(old_function, new_function, "function_schema_table.mojo")
 
 
 # ---- the repository's own schema (the deciding test: every file obeys rule zero and the generator's checks)
