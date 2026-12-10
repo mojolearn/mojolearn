@@ -262,7 +262,8 @@ s = mojolearn.Model.read_result({'data', 'indices', 'indptr', 'shape'}, {[5 6], 
                                 int64([2 3])}, struct('ml_form', [5 0]));
 check(issparse(s) && isequal(size(s), [2 3]) && full(s(1, 2)) == 5 && full(s(2, 1)) == 6, 'a CSR RESULT is sparse');
 % explicit folds (lane adapters-thin K7 rows 7, 8): a nested cell like any other, ONE TREE in the gateway (MATLAB's
-% rows from 1 with MOJOLEARN_VALUE_BASE1; the core recognises the folds); core_value leaves the cell as it is
+% rows from 1, unmarked: the core recognises the folds and shifts them by the call's base, lane core12); core_value
+% leaves the cell as it is
 folds = {{[1 2 3], [4 5]}, {[4 5], [1 2 3]}};
 check(isequal(mojolearn.Model.core_value(folds), folds), 'core_value leaves explicit folds a cell');
 % a cv of explicit folds through the core (cross_validate, when this library serves it)
@@ -1636,9 +1637,6 @@ function out = mc_method(c, on, method, call)
 % [mc_method] a method call through m.apply: X, y and sample_weight by name, the declared arrays and the values by
 % name; its outputs by the schema's names
 classes = g(call, 'classes', 0);
-if ~any(classes == [0 -1])
-    mc_skip('a fit''s classes word %d: the adapter sends the class word itself', classes);
-end
 s = mojolearn.Model.schema_of(on.cls);
 mi = mojolearn.Model.method_schema(s, method);
 pnames = {};
@@ -1646,6 +1644,11 @@ ptypes = {};
 if isfield(mi, 'param_names'), pnames = mi.param_names; end
 if isfield(mi, 'param_types'), ptypes = mi.param_types; end
 args = mc_values(c, g(call, 'values', {}), pnames, ptypes);
+if classes > 0
+    % lane del-g2 (core12): a class COUNT goes as the reserved '__classes__' keyword of the named call (was SKIPPED: the
+    % adapter sends the class word itself); 0, -1 (labels) and -2 (given) are the words the fit sends by itself
+    args = [args, {'__classes__', int64(classes)}];
+end
 arrays = g(call, 'arrays', {});
 for k = 1:numel(arrays)
     a = arrays{k};
