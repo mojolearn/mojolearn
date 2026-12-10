@@ -244,17 +244,18 @@ comptime _SlotPtr = MutPointer[MixedMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
-def _empty_blocks(slot: _SlotPtr):
-    slot[].scalars = List[Float64]()
-    slot[].blocks = List[List[Float64]](length=MM_BLOCKS, fill=List[Float64]())
-    slot[].rows = List[Int](length=MM_BLOCKS, fill=0)
-    slot[].cols = List[Int](length=MM_BLOCKS, fill=0)
-    slot[].dtypes = List[Int](length=MM_BLOCKS, fill=MEMBER_F64)
+def _empty_blocks(mut slot: MixedMemberSlot):
+    # (audit store-rollout) by reference, so _mint fills its new state with this one body (as pls_member's
+    # _empty_blocks), not a second copy of these lines
+    slot.scalars = List[Float64]()
+    slot.blocks = List[List[Float64]](length=MM_BLOCKS, fill=List[Float64]())
+    slot.rows = List[Int](length=MM_BLOCKS, fill=0)
+    slot.cols = List[Int](length=MM_BLOCKS, fill=0)
+    slot.dtypes = List[Int](length=MM_BLOCKS, fill=MEMBER_F64)
 
 
 def _mint(words: F64P, count: Int, kind: Int) raises -> Int:
-    """A new state holding the NEW words and empty blocks (built here, outside the store's lock; the five block lists
-    as `_empty_blocks` writes them)."""
+    """A new state holding the NEW words and empty blocks (built here, outside the store's lock)."""
     var state = MixedMemberSlot()
     state.kind = kind
     var params = List[Float64](unsafe_uninit_length=count)
@@ -263,10 +264,7 @@ def _mint(words: F64P, count: Int, kind: Int) raises -> Int:
         # read in the caller's memory at every fit and predict, core/member_lent.mojo)
         unsafe_memcpy(dest=params.unsafe_ptr(), src=words, count=count)
     state.params = params^
-    state.blocks = List[List[Float64]](length=MM_BLOCKS, fill=List[Float64]())
-    state.rows = List[Int](length=MM_BLOCKS, fill=0)
-    state.cols = List[Int](length=MM_BLOCKS, fill=0)
-    state.dtypes = List[Int](length=MM_BLOCKS, fill=MEMBER_F64)
+    _empty_blocks(state)
     return _STORE.mint(state^)
 
 
@@ -664,7 +662,7 @@ def _fit_gee(slot: _SlotPtr, call: _CallPtr) raises:
     _ = len(beta0)
     _ = len(groups.codes)
     # PACK's words (:184-202): the covariance cov_type chose, both covariances, the scalars
-    _empty_blocks(slot)
+    _empty_blocks(slot[])
     var chosen = cov_robust.copy() if cov_type == MM_COV_ROBUST else cov_naive.copy()
     _coefs(slot, params^, chosen^, p)
     _set(slot, MM_B_COV_ROBUST, cov_robust^, p, p)
@@ -795,7 +793,7 @@ def _fit_mixed(slot: _SlotPtr, call: _CallPtr, glmm: Bool) raises:
     _ = len(ones)  # read through its address above (exog_re None)
     _ = len(groups.codes)
     # PACK's words
-    _empty_blocks(slot)
+    _empty_blocks(slot[])
     _coefs(slot, fe^, cov_fe^, p)
     _set(slot, MM_B_COV_RE, cov_re^, q, q)
     re.resize(g_count * q, 0.0)
