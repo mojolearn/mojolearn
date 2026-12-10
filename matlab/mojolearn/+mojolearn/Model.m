@@ -1968,7 +1968,20 @@ classdef Model < handle
                 end
                 v = [];
                 if isKey(given, name), v = given(name); remove(given, name); end
-                if r.array_variadic(a)
+                if r.array_variadic(a) && r.arrays_named && isstruct(v)
+                    % audit fix-cpp-args (2026-12-10): a named block's list given as a struct (the conformal
+                    % fit_params_arrays = struct('sample_weight', w)) goes under the caller's field names, as R's and
+                    % C++'s do; it went whole under the list's own name and the core found no entry by key
+                    fns = fieldnames(v);
+                    for k = 1:numel(fns)
+                        keys{end + 1} = fns{k}; %#ok<AGROW>
+                        arrays{end + 1} = mojolearn.Model.rich_array(v.(fns{k}), r.array_dtypes{a}); %#ok<AGROW>
+                    end
+                    for k = 1:numel(extra)
+                        keys{end + 1} = name; %#ok<AGROW>
+                        arrays{end + 1} = mojolearn.Model.rich_array(extra{k}, r.array_dtypes{a}); %#ok<AGROW>
+                    end
+                elseif r.array_variadic(a)
                     items = extra;
                     if iscell(v), items = [v(:).', extra]; elseif ~isempty(v), items = [{v}, extra]; end
                     for k = 1:numel(items)

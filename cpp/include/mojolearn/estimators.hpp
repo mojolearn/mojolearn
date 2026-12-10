@@ -201,6 +201,7 @@
 #ifndef MOJOLEARN_CPP_ESTIMATORS_HPP
 #define MOJOLEARN_CPP_ESTIMATORS_HPP
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -1079,11 +1080,16 @@ public:
     static constexpr const char *python_class = "SplitConformalRegressor"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit SplitConformalRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    SplitConformalRegressor &fit(const std::vector<std::pair<std::string, Input>> &X_train, const std::vector<std::pair<std::string, Input>> &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
+    SplitConformalRegressor &fit(const Input &X_train, const Input &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
+        keys_.push_back("X_train");
+        arrays_.push_back(X_train);
+        keys_.push_back("y_train");
+        arrays_.push_back(y_train);
         for (const auto &item : fit_params_arrays) {
+            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) continue;
             keys_.push_back(item.first);
             arrays_.push_back(item.second);
         }
@@ -1091,11 +1097,16 @@ public:
         return *this;
     }
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    SplitConformalRegressor &conformalize(const std::vector<std::pair<std::string, Input>> &X_conformalize, const std::vector<std::pair<std::string, Input>> &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
+    SplitConformalRegressor &conformalize(const Input &X_conformalize, const Input &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
+        keys_.push_back("X_conformalize");
+        arrays_.push_back(X_conformalize);
+        keys_.push_back("y_conformalize");
+        arrays_.push_back(y_conformalize);
         for (const auto &item : predict_params_arrays) {
+            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) continue;
             keys_.push_back(item.first);
             arrays_.push_back(item.second);
         }
@@ -1141,11 +1152,16 @@ public:
     static constexpr const char *python_class = "SplitConformalClassifier"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit SplitConformalClassifier(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    SplitConformalClassifier &fit(const std::vector<std::pair<std::string, Input>> &X_train, const std::vector<std::pair<std::string, Input>> &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
+    SplitConformalClassifier &fit(const Input &X_train, const Input &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
+        keys_.push_back("X_train");
+        arrays_.push_back(X_train);
+        keys_.push_back("y_train");
+        arrays_.push_back(y_train);
         for (const auto &item : fit_params_arrays) {
+            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) continue;
             keys_.push_back(item.first);
             arrays_.push_back(item.second);
         }
@@ -1153,11 +1169,16 @@ public:
         return *this;
     }
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    SplitConformalClassifier &conformalize(const std::vector<std::pair<std::string, Input>> &X_conformalize, const std::vector<std::pair<std::string, Input>> &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
+    SplitConformalClassifier &conformalize(const Input &X_conformalize, const Input &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
+        keys_.push_back("X_conformalize");
+        arrays_.push_back(X_conformalize);
+        keys_.push_back("y_conformalize");
+        arrays_.push_back(y_conformalize);
         for (const auto &item : predict_params_arrays) {
+            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) continue;
             keys_.push_back(item.first);
             arrays_.push_back(item.second);
         }
@@ -1205,11 +1226,16 @@ public:
     static constexpr const char *python_class = "CrossConformalRegressor"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit CrossConformalRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     /// fit_conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    CrossConformalRegressor &fit_conformalize(const std::vector<std::pair<std::string, Input>> &X, const std::vector<std::pair<std::string, Input>> &y, const std::vector<std::pair<std::string, Input>> &params_arrays, const Keywords &keywords = Keywords()) {
+    CrossConformalRegressor &fit_conformalize(const Input &X, const Input &y, const std::vector<std::pair<std::string, Input>> &params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit_conformalize");
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
+        keys_.push_back("X");
+        arrays_.push_back(X);
+        keys_.push_back("y");
+        arrays_.push_back(y);
         for (const auto &item : params_arrays) {
+            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) continue;
             keys_.push_back(item.first);
             arrays_.push_back(item.second);
         }
@@ -1250,11 +1276,16 @@ public:
     static constexpr const char *python_class = "ConformalizedQuantileRegressor"; static constexpr bool has_model_file = true; static constexpr const char *file_format = "mojolearn-meta-1";
     explicit ConformalizedQuantileRegressor(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
     /// fit: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    ConformalizedQuantileRegressor &fit(const std::vector<std::pair<std::string, Input>> &X_train, const std::vector<std::pair<std::string, Input>> &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
+    ConformalizedQuantileRegressor &fit(const Input &X_train, const Input &y_train, const std::vector<std::pair<std::string, Input>> &fit_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "fit");
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
+        keys_.push_back("X_train");
+        arrays_.push_back(X_train);
+        keys_.push_back("y_train");
+        arrays_.push_back(y_train);
         for (const auto &item : fit_params_arrays) {
+            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) continue;
             keys_.push_back(item.first);
             arrays_.push_back(item.second);
         }
@@ -1262,11 +1293,16 @@ public:
         return *this;
     }
     /// conformalize: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    ConformalizedQuantileRegressor &conformalize(const std::vector<std::pair<std::string, Input>> &X_conformalize, const std::vector<std::pair<std::string, Input>> &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
+    ConformalizedQuantileRegressor &conformalize(const Input &X_conformalize, const Input &y_conformalize, const std::vector<std::pair<std::string, Input>> &predict_params_arrays, const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "conformalize");
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
+        keys_.push_back("X_conformalize");
+        arrays_.push_back(X_conformalize);
+        keys_.push_back("y_conformalize");
+        arrays_.push_back(y_conformalize);
         for (const auto &item : predict_params_arrays) {
+            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) continue;
             keys_.push_back(item.first);
             arrays_.push_back(item.second);
         }
@@ -9061,13 +9097,21 @@ public:
         return *this;
     }
     /// set_weights: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: self (self).
-    MoEBlock &set_weights(const std::vector<std::pair<std::string, Input>> &router, const std::vector<std::pair<std::string, Input>> &gate_up_proj, const std::vector<std::pair<std::string, Input>> &down_proj, const Keywords &keywords = Keywords()) {
+    MoEBlock &set_weights(const Input &router = Input(), const Input &gate_up_proj = Input(), const Input &down_proj = Input(), const Keywords &keywords = Keywords()) {
         static const detail::Method method_ = detail::method_of(python_class, "set_weights");
         std::vector<Input> arrays_;
         std::vector<std::string> keys_;
-        for (const auto &item : down_proj) {
-            keys_.push_back(item.first);
-            arrays_.push_back(item.second);
+        if (router.present()) {
+            keys_.push_back("router");
+            arrays_.push_back(router);
+        }
+        if (gate_up_proj.present()) {
+            keys_.push_back("gate_up_proj");
+            arrays_.push_back(gate_up_proj);
+        }
+        if (down_proj.present()) {
+            keys_.push_back("down_proj");
+            arrays_.push_back(down_proj);
         }
         call_admit(method_, arrays_, keys_, {"self"}, keywords);
         return *this;
