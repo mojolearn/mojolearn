@@ -3,7 +3,7 @@
 
 test_that("a list of tuples is ONE TREE value (lane thin8-g2: tuple_texts deleted)", {
   v <- mojolearn:::.ml_values("KMeans", list(named = list(list("w", 1), list("b", 2))), types = NULL,
-                              readings = NULL, pos_params = character(0))
+                              readings = NULL)
   expect_identical(bitwAnd(as.integer(v$kinds[[1L]]), 255L), 16L)
 })
 
