@@ -52,9 +52,10 @@ The t-SNE float words are rounded to Float32 by the body, the same
 are unchanged. The resident operations exist on the device column only (the
 host binding never had them); the CPU column refuses them.
 
-The resident registry (x_ann/resident.mojo) is guarded by the GIL, not by a
-lock word: its owners call ANN_OP_INDEX_* with the GIL HELD, as the Python
-exports ran. The other operations are called with the GIL released.
+The resident registry (x_ann/resident.mojo) has its own lock
+(core/registry_lock.mojo, one dictionary step; lane lock-device, 2026-12-09:
+before, the GIL, then the core's process lock): ANN_OP_INDEX_* may be called
+from several threads at once on different handles.
 
 The fit operations (lane dw-neighbors, 2026-11-21: operations 10 to 15,
 appended; the bodies of the `x_ann_*_build` exports). The five builds are
