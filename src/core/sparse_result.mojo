@@ -99,4 +99,8 @@ def dense_f32_result(sink: Int, rows: Int, cols: Int, src: Int) raises:
         unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(values.unsafe_ptr())),
                       src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=src), count=count * 4)
     var result = MutPointer[List[ResultArray], MutUntrackedOrigin](unsafe_from_address=sink)
-    result[].append(ResultArray(String("fit_output"), MEMBER_F32, 2, rows, cols, values^))
+    var field = ResultArray(String("fit_output"), MEMBER_F32, 2, rows, cols, values^)
+    # rows x 0 (a forecast at h 0, scikit-learn's (n, 0)) is a ZERO-WIDTH field (core/result_store.mojo `zero_width`):
+    # `cols` 0 alone reads as a vector of `rows` values it does not hold
+    field.zero_width = cols == 0
+    result[].append(field^)

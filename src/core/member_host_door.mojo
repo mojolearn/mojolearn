@@ -3665,16 +3665,20 @@ def _score_composed(plan: MemberPlan, record: MemberSchemaRecord, mut call: Memb
 
 
 def member_host_outputs(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, features: Int,
-                        targets: Int, rows: Int = 0) raises -> List[Int]:
+                        targets: Int, rows: Int = 0, steps: Int = 0) raises -> List[Int]:
     """[columns per row, dtype, rows the member writes (0: one per X row)] of `operation`'s output for a call of
     `features` X columns and `targets` y columns (MEMBER_OP_OUTPUTS; dtype -1: the member does not say). `rows` the
     coming call's X rows (0 not known): a member whose output rows are not X's (ProphetForecaster: series x times;
-    audit-p3-n-prophet X6) answers them in OUTPUTS as `call.dst.rows`. A classifier fitted on numeric labels answers
-    its PREDICT in the labels' dtype (float64 or int64), read in its `record`."""
+    audit-p3-n-prophet X6) answers them in OUTPUTS as `call.dst.rows`. `steps` a rank-3 X's steps (its second extent;
+    0 a matrix X): the member's sizing reads them as its call does (fix-csmoke audit: Xdawn's csp_space transform of a
+    rank-3 X was refused by every adapter's mojolearn_member_output_form; the lane passed them on the RESULT path
+    only). A classifier fitted on numeric labels answers its PREDICT in the labels' dtype (float64 or int64), read in
+    its `record`."""
     var call = MemberCall(plan.route, state)
     call.flags = operation
     call.x.rows = rows
     call.x.cols = features
+    call.x.steps = steps
     call.y.cols = targets
     _ = member_call(plan.member, MEMBER_OP_OUTPUTS, call)
     var answer: List[Int] = [call.out_cols, call.out_dtype, call.dst.rows]
@@ -3711,7 +3715,7 @@ def _x_optional(record: MemberSchemaRecord, operation: Int) raises -> Bool:
 
 
 def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, state: Int, operation: Int, query: Int,
-                              rows: Int, features: Int, targets: Int) raises -> List[Int]:
+                              rows: Int, features: Int, targets: Int, steps: Int = 0) raises -> List[Int]:
     """[rows, columns, dtype] of the output of (`operation`, `query`: -1 none) for a coming call of `rows` X rows,
     `features` X columns and `targets` y columns: THE SIZING OF THE TWO-CALL PROTOCOL (ask, allocate, call; lane
     P3-W1B, mojolearn_member_outputs). A plain method: `member_host_outputs` (the member's OUTPUTS, which an unfitted
@@ -3731,7 +3735,7 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
         # predict_proba, X None the training rows) is sized as a plain method: its member's OUTPUTS answers the rows
         # it writes when X is not given (`rows` 0: the fitted rows, `call.dst.rows`), else the call's rows. Only a
         # state that has an X-less method pays the schema walk
-        var plain = member_host_outputs(plan, record, state, operation, features, targets, rows)
+        var plain = member_host_outputs(plan, record, state, operation, features, targets, rows, steps)
         var own_rows = plain[2]
         plain[2] = plain[1]
         plain[1] = plain[0]
@@ -3762,21 +3766,21 @@ def member_host_outputs_sized(plan: MemberPlan, record: MemberSchemaRecord, stat
             return scalar^
         if rule == SCHEMA_SIZE_SQUARE:
             # d x d, d the member's OUTPUTS width of the method's op (get_precision / get_covariance: audit-new-finance 2)
-            var sq = member_host_outputs(plan, record, state, sized_as, features, targets)
+            var sq = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
             var square: List[Int] = [sq[0], sq[0], sq[1]]
             return square^
         if rule != SCHEMA_SIZE_BASE:
             raise Error("NotImplementedError: mojolearn core C API: the output of " + e.name + "." + name + " is not "
                 + "sized before the call (its shape names a size the inputs do not give; c_pending: its member's OUTPUTS "
                 + "does not size it): pass its dst as its documented shape (capi/mojolearn_estimators.h) or read a RESULT")
-        var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets)
+        var base_answer = member_host_outputs(plan, record, state, sized_as, features, targets, 0, steps)
         # [cols, dtype, member rows] reordered in place into [rows, cols, dtype] (lane care-spine: one list per sizing
         # call, the member's answer; a second list was built per call)
         base_answer[2] = base_answer[1]
         base_answer[1] = base_answer[0]
         base_answer[0] = rows
         return base_answer^
-    var answer = member_host_outputs(plan, record, state, operation, features, targets, rows)
+    var answer = member_host_outputs(plan, record, state, operation, features, targets, rows, steps)
     # the member's own rows where its output's rows are not X's (audit-p3-n-prophet X6), else the call's; reordered in
     # place into [rows, cols, dtype] (lane care-spine: the sizing call of every two-call predict built a second list)
     var member_rows = answer[2]

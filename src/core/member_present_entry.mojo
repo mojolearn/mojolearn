@@ -19,6 +19,7 @@ COST: once per sizing call, where every adapter made the same decisions after it
 `member_present_output_into`, which allocates nothing beyond the sizing call's own answer.
 """
 from core.member_abi import MemberPlan, MEMBER_OP_FIT, MEMBER_OP_INVERSE_TRANSFORM, MEMBER_I32, MEMBER_COLS_ZERO_WIDTH
+from core.member_abi import MEMBER_FIT_OUTPUT_HELD  # fix-csmoke audit: a fit that holds its own output
 from core.member_host_door import member_host_outputs_sized, member_host_fit_outputs_sized
 from core.member_host_door import member_host_list_sizes  # lane adapters-thin (row 1, THE LIST FORM)
 from core.member_present import (
@@ -103,7 +104,11 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
             # presented as a RESULT of unknown width (`member_present_width_after_fit`: rank 0, dtype -1, cols 0), so
             # the caller passes no dst and the C root's fit sizes it after the fit (capi/mojolearn_core_capi.mojo
             # `_fit_output_result`). Any other refusal stands. Only a refused fit-output ask pays the text test
-            if String(error).find(_WIDTH_AFTER_FIT) < 0:
+            # fix-csmoke audit: a kind whose fit HOLDS its own output (MEMBER_FIT_OUTPUT_HELD: a forecaster's
+            # forecast(y, h), sized by h and the fitted series, which no sizing before the fit gives; TargetEncoder;
+            # IterativeImputer) is presented the same way whatever its sizing said: its one fit sizes the output and
+            # refuses in its own words (forecast(y, h) was refused "not sized before the call" in every adapter)
+            if String(error).find(_WIDTH_AFTER_FIT) < 0 and (record.mask & MEMBER_FIT_OUTPUT_HELD) == 0:
                 raise error^
             var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=dst)
             w[0] = Int64(rows)
@@ -116,7 +121,9 @@ def member_present_output_into(plan: MemberPlan, record: MemberSchemaRecord, sta
             w[7] = Int64(PRESENT_CALL_RESULT)
             return
     else:
-        sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets)
+        # fix-csmoke audit: a rank-3 X's steps reach the member's sizing (Xdawn's csp_space transform), as they reach
+        # its call and the RESULT path's sizing (core/member_host_door.mojo `member_host_call_result`)
+        sized = member_host_outputs_sized(plan, record, state, operation, query, rows, features, targets, steps)
     if sized[1] == MEMBER_COLS_ZERO_WIDTH:
         # parity-api (2026-12-09): a ZERO-WIDTH output (scikit-learn's (n, 0)) is presented as a matrix of rows x 0 in a
         # RESULT (a dst of cols 0 would read as a vector): rows, 0, its dtype, rank 2, extents (rows, 0), the RESULT
