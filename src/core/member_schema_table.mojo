@@ -48,7 +48,7 @@ from core.member_schema_hooks import schema_hooks_dispatch
 
 comptime SCHEMA_ESTIMATOR_COUNT = 435
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`; capi mojolearn_core_schema_hash).
-comptime SCHEMA_HASH = 794486931754551823
+comptime SCHEMA_HASH = 412184536852664278
 # The package version (capi/VERSION.txt; lane P3-F9).
 comptime SCHEMA_PACKAGE_VERSION: StaticString = "0.9.1"
 # The fit flags an estimator or a union form ORs into a staged fit's call.flags (C19), read from the
@@ -71108,6 +71108,7 @@ def _estimator_152() -> SchemaEstimator:
     e.fixed_value.append(0.0)
     e.drops_values = False
     e.tree_params = False
+    e.unknown_text = String("TypeError: ParallelCausalLM: unexpected constructor keyword {key}")
     # plan
     var p0 = SchemaParam("plan", SCHEMA_ESTIMATOR)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -93621,6 +93622,7 @@ def _estimator_239() -> SchemaEstimator:
     e.admit = String("training/optim_member.mojo optim_member_v2")
     e.drops_values = False
     e.tree_params = False
+    e.unknown_text = String("TypeError: mojolearn.SGD: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)")
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -94536,6 +94538,7 @@ def _estimator_240() -> SchemaEstimator:
     e.admit = String("training/optim_member.mojo optim_member_v2")
     e.drops_values = False
     e.tree_params = False
+    e.unknown_text = String("TypeError: mojolearn.Adam: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)")
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -95448,6 +95451,7 @@ def _estimator_241() -> SchemaEstimator:
     e.admit = String("training/optim_member.mojo optim_member_v2")
     e.drops_values = False
     e.tree_params = False
+    e.unknown_text = String("TypeError: mojolearn.AdamW: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)")
     # params
     var p0 = SchemaParam("params", SCHEMA_NAMED_ARRAYS)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -102836,6 +102840,7 @@ def _estimator_260() -> SchemaEstimator:
     m10.out_dtypes.append(-1)
     m10.out_ranks.append(0)
     m10.out_blocks.append(-1)
+    m10.unknown_text = String("TypeError: SCVI.save: unexpected keyword arguments ['{key}'] (not offered)")
     m10.out_roles.append(0)
     m10.admit = True
     m10.out_kinds.append(8)
@@ -102881,6 +102886,7 @@ def _estimator_261() -> SchemaEstimator:
     e.constructs = 260
     e.drops_values = False
     e.tree_params = False
+    e.unknown_text = String("TypeError: SCVI.load: unexpected keyword arguments ['{key}'] (not offered)")
     # dir_path
     var p0 = SchemaParam("dir_path", SCHEMA_IGNORED)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))

@@ -213,7 +213,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 794486931754551823LL;
+inline constexpr std::int64_t schema_hash = 412184536852664278LL;
 inline constexpr std::int64_t abi_version = 15;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.1";
@@ -5840,6 +5840,7 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit ParallelCausalLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
+    const char *closed_text() const noexcept override { return "RuntimeError: ParallelCausalLM is closed"; }
     // LEFT: ParallelCausalLM.load: cpp_template: constructor ParallelCausalLM.load 'load' meets the runtime Model's member load of the same C++ name in class ParallelCausalLM
 
     ParallelCausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("ParallelCausalLM", params.pack(), weights, Input()) {}  ///< Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.

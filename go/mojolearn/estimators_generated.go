@@ -530,7 +530,7 @@ package mojolearn
 // built from others.
 const abiVersion = 15
 
-const schemaHash int64 = 794486931754551823
+const schemaHash int64 = 412184536852664278
 
 // PackageVersion is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded library's).
 const PackageVersion = "0.9.1"
@@ -10373,7 +10373,7 @@ func (e *ParallelCausalLM) NormEps() (float64, error) {
 	return attributeScalar[float64](e.base(), "norm_eps")
 }
 
-var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: ParallelCausalLMParams, wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}}
+var parallelCausalLMInfo = &estimatorInfo{name: "ParallelCausalLM", params: ParallelCausalLMParams, wrap: wrapAs[ParallelCausalLM], fit: nil, methods: []*methodInfo{parallelCausalLMForwardMethod, parallelCausalLMStepMethod, parallelCausalLMAllocateStateMethod, parallelCausalLMResetStateMethod, parallelCausalLMGenerateMethod, parallelCausalLMStreamMethod, parallelCausalLMGenerateTextMethod, parallelCausalLMStreamTextMethod, parallelCausalLMResumeGenerationMethod, parallelCausalLMStateDictMethod, parallelCausalLMParametersMethod, parallelCausalLMNamedParametersMethod, parallelCausalLMLoadStateDictMethod, parallelCausalLMCheckMethod, parallelCausalLMBlocksMethod}, attributes: []string{"kind", "model_type", "numeric_profile", "device", "weight_format", "digest_", "plan", "d_model", "vocab_size", "n_layers", "max_positions", "norm_eps", "unused_names", "config"}, closed: "RuntimeError: ParallelCausalLM is closed"}
 
 // CausalLMState is The decode state of a CausalLM: one block state per layer, the batch size, the capacity and the positions consumed. Made by CausalLM.allocate_state, or from the layers' arrays.
 //

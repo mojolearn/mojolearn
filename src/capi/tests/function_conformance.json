@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_function_schema.py from core/schema/functions/*.json and capi/tests/function_conformance_<lane>.json; do not edit",
-  "schema_hash": 794486931754551823,
+  "schema_hash": 412184536852664278,
   "case_elements_max": 4096,
   "functions": [
     {
@@ -11298,7 +11298,7 @@
             }
           ],
           "expect": [],
-          "refusal": "expected a square matrix, got 2 x 3"
+          "refusal": "ValueError: expected a square matrix, got 2 x 3"
         }
       ],
       "owes_case": false,
@@ -11415,7 +11415,7 @@
             }
           ],
           "expect": [],
-          "refusal": "trans must be 0, 1 or 2"
+          "refusal": "ValueError: trans must be 0, 1 or 2"
         },
         {
           "source": "audit: Python's lu_solve(b=...) without its pair: TypeError lu_solve() missing 1 required positional argument: 'lu_and_piv' (neither lu_factor's RESULT nor the arrays lu and piv given)",
@@ -11528,7 +11528,7 @@
             }
           ],
           "expect": [],
-          "refusal": "b has 3 rows, the factorization has 2"
+          "refusal": "ValueError: b has 3 rows, the factorization has 2"
         }
       ],
       "owes_case": false,
@@ -11643,7 +11643,7 @@
             }
           ],
           "expect": [],
-          "refusal": "Incompatible dimensions"
+          "refusal": "ValueError: Incompatible dimensions"
         }
       ],
       "owes_case": false,
@@ -11750,7 +11750,7 @@
             }
           ],
           "expect": [],
-          "refusal": "n_components must be in [1, min(n_samples, n_features)]"
+          "refusal": "ValueError: n_components must be in [1, min(n_samples, n_features)]"
         }
       ],
       "owes_case": false,
@@ -11961,7 +11961,7 @@
           ],
           "arrays": [],
           "expect": [],
-          "refusal": "The JL bound is defined for eps in ]0, 1["
+          "refusal": "ValueError: The JL bound is defined for eps in ]0, 1["
         }
       ],
       "owes_case": false,
@@ -19914,7 +19914,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."
+          "refusal": "ValueError: mojolearn.linalg.matmul: transpose_a=True with transpose_b=True is refused. mojolearn.identical.gemm.fp32.v1 has exactly three operations (contract section 0.1: OP_NN, OP_NT, OP_TN) and a.T @ b.T is not one of them. This function will not materialize a transpose to fake a fourth. If you want it, write the identity yourself:\n    np.ascontiguousarray(np.asarray(matmul(b, a)).T)\nwhich is (b @ a).T == a.T @ b.T, runs as OP_NN, and leaves the extra step visible in your source where you can price it."
         },
         {
           "source": "[[1,2],[3,4]] @ [[5,6],[7,8]] in float64",
@@ -21353,7 +21353,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn.linalg.matmul: contracted extents disagree, a gives k=2 and b gives k=3 (a.shape=(1, 2), b.shape=(3, 1), transpose_a=False, transpose_b=False). The row-major shapes for each op are in this function's table and in contract section 0.1."
+          "refusal": "ValueError: mojolearn.linalg.matmul: contracted extents disagree, a gives k=2 and b gives k=3 (a.shape=(1, 2), b.shape=(3, 1), transpose_a=False, transpose_b=False). The row-major shapes for each op are in this function's table and in contract section 0.1."
         },
         {
           "source": "bindings/linalg_ops_lowbit_door.mojo:328-335 lin_operand (a float64 operand is refused, never cast; audit P3-F3a)",
@@ -23074,7 +23074,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn.lowbit: weights mix formats ['bfloat16', 'int8']; store a model one way"
+          "refusal": "ValueError: mojolearn.lowbit: weights mix formats ['bfloat16', 'int8']; store a model one way"
         }
       ],
       "owes_case": false,
@@ -29908,7 +29908,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn mean_absolute_error: sample_weight must have finite nonnegative entries"
+          "refusal": "ValueError: mojolearn mean_absolute_error: sample_weight must have finite nonnegative entries"
         }
       ],
       "owes_case": false,
@@ -35814,7 +35814,7 @@
             }
           ],
           "expect": [],
-          "refusal": "test_size=1.5 should be either positive and smaller than the number of samples 4 or a float in the (0, 1) range"
+          "refusal": "ValueError: test_size=1.5 should be either positive and smaller than the number of samples 4 or a float in the (0, 1) range"
         },
         {
           "source": "bindings/msel_split_door.mojo:1489-1493 (shuffle=False: the leading n_train rows, then n_test; an int test_size is the row count, core/msel_split_plan_run.mojo:1265-1272; audit p3-f8: y's pieces with X's rows)",
@@ -36034,7 +36034,7 @@
           ],
           "arrays": [],
           "expect": [],
-          "refusal": "'nope' is not a valid scoring value. Use sklearn.metrics.get_scorer_names() to get valid options."
+          "refusal": "ValueError: 'nope' is not a valid scoring value. Use sklearn.metrics.get_scorer_names() to get valid options."
         }
       ],
       "owes_case": false,
@@ -41239,7 +41239,7 @@
         "value": "tpu",
         "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"
       },
-      "unknown_keyword": "TypeError: clip_grad_norm_() got an unexpected keyword argument 'bogus'",
+      "unknown_keyword": "TypeError: mojolearn.clip_grad_norm_: unexpected keyword bogus=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "data_outputs": [
         "total_norm"
       ],
@@ -41388,7 +41388,7 @@
         "value": "avg",
         "text": "ValueError: cross_entropy reduction must be 'none', 'sum' or 'mean'"
       },
-      "unknown_keyword": "TypeError: cross_entropy() got an unexpected keyword argument 'bogus'",
+      "unknown_keyword": "TypeError: mojolearn.cross_entropy: unexpected keyword bogus=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "data_outputs": [
         "loss",
         "dlogits"
@@ -63538,7 +63538,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"
+          "refusal": "ValueError: mojolearn bootstrap(paired=False): statistic 'mean' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"
         },
         {
           "source": "old test_resample_options main (unpaired point estimate = mean(x) - mean(y)): data = (x, y) with paired=False, statistic 'diff_means': x = (1, 2, 3), y = (4, 5): 2 - 4.5 = -2.5",
@@ -63641,7 +63641,7 @@
             }
           ],
           "expect": [],
-          "refusal": "mojolearn bootstrap(paired=False): statistic 'pearson' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"
+          "refusal": "ValueError: mojolearn bootstrap(paired=False): statistic 'pearson' is refused by name: the unpaired bootstrap's two-sample statistic is 'diff_means' (a one-sample statistic has no pairing; pearson needs pairs)"
         },
         {
           "source": "SciPy: pearsonr over a constant column is NaN (the canonical NaN)",

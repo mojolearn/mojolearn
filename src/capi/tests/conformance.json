@@ -1,6 +1,6 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
-  "schema_hash": 794486931754551823,
+  "schema_hash": 412184536852664278,
   "fixture": {
     "rows": 12,
     "cols": 3,
@@ -8436,7 +8436,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit_xy",
-        "text": "linkage must be one of ['average', 'complete', 'single', 'ward'], got None"
+        "text": "ValueError: linkage must be one of ['average', 'complete', 'single', 'ward'], got None"
       },
       "unknown_keyword": "TypeError: AgglomerativeClustering.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -8804,7 +8804,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "mojolearn LinearSVC: multi_class must be 'ovr', got None"
+        "text": "ValueError: mojolearn LinearSVC: multi_class must be 'ovr', got None"
       },
       "unknown_keyword": "TypeError: LinearSVC.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
@@ -12620,7 +12620,7 @@
         "kind": "None",
         "value": null,
         "stage": "construct",
-        "text": "Expected loss to be one of ['squared_error', 'absolute_error'], got None"
+        "text": "ValueError: Expected loss to be one of ['squared_error', 'absolute_error'], got None"
       },
       "unknown_keyword": "TypeError: QNRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -13909,7 +13909,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "solver must be one of ['adam', 'sgd']"
+        "text": "ValueError: solver must be one of ['adam', 'sgd']"
       },
       "unknown_keyword": "TypeError: MLPRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -14171,7 +14171,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "mojolearn NearestNeighbors: algorithm=None is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
+        "text": "ValueError: mojolearn NearestNeighbors: algorithm=None is refused. Three are accepted: 'brute' (exact brute force), 'auto' (which means 'brute' here), and 'rbc' (exact k-NN over a RANDOM BALL COVER, an index). 'kd_tree' and 'ball_tree' are refused, and it is an ENGINEERING refusal rather than an attribution one: a kd-tree query is a per-query stack walk with data-dependent branching and divergent memory access, which is the shape a GPU is worst at, and above roughly 15 dimensions the pruning bound stops firing and it degenerates to a full scan, so it would lose to 'brute' on exactly the workloads it claims to help. If what you want is an index instead of a full scan, that is 'rbc': it is EXACT, not approximate, it has no per-query stack, and it is the same structure RadiusNeighbors uses (neighbors/impl/ball_cover/knn.mojo)."
       },
       "unknown_keyword": "TypeError: NearestNeighbors.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -14203,7 +14203,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "mojolearn KNeighborsClassifier: metric must be a name, got None. A callable metric is not implemented: it would have to run inside a GPU kernel."
+        "text": "ValueError: mojolearn KNeighborsClassifier: metric must be a name, got None. A callable metric is not implemented: it would have to run inside a GPU kernel."
       },
       "unknown_keyword": "TypeError: KNeighborsClassifier.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,
@@ -14235,7 +14235,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "mojolearn KNeighborsRegressor: metric must be a name, got None. A callable metric is not implemented: it would have to run inside a GPU kernel."
+        "text": "ValueError: mojolearn KNeighborsRegressor: metric must be a name, got None. A callable metric is not implemented: it would have to run inside a GPU kernel."
       },
       "unknown_keyword": "TypeError: KNeighborsRegressor.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -18833,7 +18833,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "PLSCanonical: algorithm must be 'nipals' or 'svd'"
+        "text": "ValueError: PLSCanonical: algorithm must be 'nipals' or 'svd'"
       },
       "unknown_keyword": "TypeError: PLSCanonical.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -19796,7 +19796,7 @@
         "kind": "str",
         "value": "bogus",
         "stage": "fit",
-        "text": "copy, with_mean and with_std must be bools"
+        "text": "ValueError: copy, with_mean and with_std must be bools"
       },
       "unknown_keyword": "TypeError: StandardScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -19837,7 +19837,7 @@
         "kind": "str",
         "value": "bogus",
         "stage": "fit",
-        "text": "copy must be a bool"
+        "text": "ValueError: copy must be a bool"
       },
       "unknown_keyword": "TypeError: MinMaxScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -19878,7 +19878,7 @@
         "kind": "str",
         "value": "bogus",
         "stage": "fit",
-        "text": "copy, with_mean and with_std must be bools"
+        "text": "ValueError: copy, with_mean and with_std must be bools"
       },
       "unknown_keyword": "TypeError: HostStandardScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -19897,7 +19897,7 @@
         "kind": "str",
         "value": "bogus",
         "stage": "fit",
-        "text": "copy must be a bool"
+        "text": "ValueError: copy must be a bool"
       },
       "unknown_keyword": "TypeError: HostMinMaxScaler.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -20984,7 +20984,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "mojolearn SpectralClustering: affinity=None is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
+        "text": "ValueError: mojolearn SpectralClustering: affinity=None is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable or another kernel name builds the affinity outside every identity column."
       },
       "unknown_keyword": "TypeError: SpectralClustering.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -21003,7 +21003,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "mojolearn SpectralEmbedding: affinity=None is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run."
+        "text": "ValueError: mojolearn SpectralEmbedding: affinity=None is refused; it must be one of ['nearest_neighbors', 'precomputed', 'rbf', 'precomputed_nearest_neighbors']. A callable affinity is Python code that no identity column can run."
       },
       "unknown_keyword": "TypeError: SpectralEmbedding.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -22848,7 +22848,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "cluster_method must be 'xi' or 'dbscan', got None"
+        "text": "ValueError: cluster_method must be 'xi' or 'dbscan', got None"
       },
       "unknown_keyword": "TypeError: OPTICS.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -22889,7 +22889,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "affinity must be 'euclidean' or 'precomputed', got None"
+        "text": "ValueError: affinity must be 'euclidean' or 'precomputed', got None"
       },
       "unknown_keyword": "TypeError: AffinityPropagation.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -22930,7 +22930,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got None"
+        "text": "ValueError: covariance_type must be one of ['diag', 'full', 'spherical', 'tied'], got None"
       },
       "unknown_keyword": "TypeError: BayesianGaussianMixture.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -23338,7 +23338,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "svd_method must be 'lapack' or 'randomized'"
+        "text": "ValueError: svd_method must be 'lapack' or 'randomized'"
       },
       "unknown_keyword": "TypeError: FactorAnalysis.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -23379,7 +23379,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "fit_algorithm must be 'lars' or 'cd'"
+        "text": "ValueError: fit_algorithm must be 'lars' or 'cd'"
       },
       "unknown_keyword": "TypeError: DictionaryLearning.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -23420,7 +23420,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "fit_algorithm must be 'lars' or 'cd'"
+        "text": "ValueError: fit_algorithm must be 'lars' or 'cd'"
       },
       "unknown_keyword": "TypeError: MiniBatchDictionaryLearning.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -23520,7 +23520,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "method must be 'lars' or 'cd'"
+        "text": "ValueError: method must be 'lars' or 'cd'"
       },
       "unknown_keyword": "TypeError: SparsePCA.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -23686,7 +23686,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "learning_method must be 'batch' or 'online'"
+        "text": "ValueError: learning_method must be 'batch' or 'online'"
       },
       "unknown_keyword": "TypeError: LatentDirichletAllocation.fit() got an unexpected keyword argument 'bogus'",
       "labels": false,
@@ -24579,7 +24579,7 @@
         "kind": "None",
         "value": null,
         "stage": "fit",
-        "text": "NearestCentroid: metric must be 'euclidean' or 'manhattan'"
+        "text": "ValueError: NearestCentroid: metric must be 'euclidean' or 'manhattan'"
       },
       "unknown_keyword": "TypeError: NearestCentroid.fit() got an unexpected keyword argument 'bogus'",
       "labels": true,

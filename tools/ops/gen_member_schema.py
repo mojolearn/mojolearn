@@ -2412,6 +2412,8 @@ def check_unknown_text(d, where):
     if "unknown_text" not in d:
         return
     t = d["unknown_text"]
+    if arrays_text(d):
+        return  # a method's C54 text for an unknown ARRAY name (no "{key}"): `check_arrays` owns it
     if (not isinstance(t, str) or "{key}" not in t or "\n" in t
             or set(PLACEHOLDER_RE.findall(t)) != {"key"}):
         problem(where, "unknown_text is one line naming the keyword as {key} (no other placeholder)")
@@ -2419,9 +2421,17 @@ def check_unknown_text(d, where):
         problem(where, "unknown_text beside unknown_kept: a kept keyword is never refused")
 
 
+def arrays_text(m):
+    """True when a method's "unknown_text" is the C54 refusal of an unknown ARRAY name (it goes with "arrays" and
+    carries no "{key}"); with "{key}" the same key is lane core9's refusal of an unknown KEYWORD. (The two uses met
+    at the core9 merge: nn_blocks.json load_state_dict has the first, nn_scvi.json save the second.)"""
+    t = m.get("unknown_text")
+    return isinstance(t, str) and "{key}" not in t and "arrays" in m
+
+
 def unknown_text_line(target, d):
     """The generated line setting `target`.unknown_text, or None."""
-    if d.get("unknown_text"):
+    if d.get("unknown_text") and not arrays_text(d):
         return "    %s.unknown_text = String(%s)" % (target, mojo_str(d["unknown_text"]))
     return None
 
@@ -3035,7 +3045,7 @@ def check_arrays(e, m, w):
         problem(w, "at most one variadic array list per method")
     if "named" in m and not isinstance(m["named"], bool):
         problem(w, "named is true / false (the caller names the arrays, C54)")
-    if "unknown_text" in m:
+    if "unknown_text" in m and arrays_text(m):
         check_text(m["unknown_text"], w + " unknown_text", e)
 
 
@@ -3055,7 +3065,7 @@ def check_wave1_method(e, m, w):
             problem(w, "an admit method (C59) takes no X-shaped input: its data is its \"arrays\" block")
     if "arrays" in m:
         check_arrays(e, m, w)
-    elif "named" in m or "unknown_text" in m:
+    elif "named" in m or ("unknown_text" in m and "{key}" not in str(m["unknown_text"])):
         problem(w, "named / unknown_text go with arrays (C54)")
     if "sparse" in m:
         check_sparse_rule(m["sparse"], w)
@@ -5758,7 +5768,7 @@ def wave1_method_lines(e, m, k, texts):
             out.append("    m%d.arrays[%d].shape_of = %d" % (k, j, names.index(other) if other in names else -2))
     if m.get("named"):
         out.append("    m%d.arrays_named = True" % k)
-    if "unknown_text" in m:
+    if arrays_text(m):
         out.append("    m%d.arrays_unknown_text = %s" % (k, texts.add("SCHEMA_TEXT_%s_METHOD_%s_UNKNOWN_ARRAY" % (
             c_name(e["name"]), _what(m["name"])), m["unknown_text"])))
     outs = m.get("outputs") or []
@@ -7475,7 +7485,7 @@ def admit_cases(e):
     # (core/member_schema_cache.mojo `defined_in`: Python's "_Croston.fit() got an unexpected keyword argument")
     owner = fit.get("defined_in") or e["name"]
     # lane core9: a fit with its own unknown-keyword words ("unknown_text") refuses in them
-    unknown = (fit["unknown_text"].replace("{key}", "bogus") if fit.get("unknown_text")
+    unknown = (fit["unknown_text"].replace("{key}", "bogus") if fit.get("unknown_text") and not arrays_text(fit)
                else "TypeError: %s.fit() got an unexpected keyword argument 'bogus'" % owner)
     return {"unknown_keyword": unknown,
             "labels": y.startswith("y:labels") and predicts, "targets": 2 if ",t]" in y else 0}

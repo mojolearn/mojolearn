@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 794486931754551823
+comptime FUNCTION_SCHEMA_HASH = 412184536852664278
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -60015,6 +60015,7 @@ def _params_362() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.tree_params = False
+    e.unknown_text = String("TypeError: mojolearn.clip_grad_norm_: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)")
     # max_norm
     var p0 = SchemaParam("max_norm", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
@@ -60128,6 +60129,7 @@ def _params_363() -> SchemaEstimator:
     e.devices = 3
     e.modes = 3
     e.tree_params = False
+    e.unknown_text = String("TypeError: mojolearn.cross_entropy: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)")
     # ignore_index
     var p0 = SchemaParam("ignore_index", SCHEMA_NUMBER)
     p0.default_value = SchemaValue(SCHEMA_VALUE_INT, -100.0, String(""))

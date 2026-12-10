@@ -1,7 +1,7 @@
 {
   "generated": "tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
   "abi_version": 15,
-  "schema_hash": 794486931754551823,
+  "schema_hash": 412184536852664278,
   "package_version": "0.9.1",
   "value_kinds": {
     "int": 0,
@@ -48713,6 +48713,7 @@
           "text": "json"
         }
       ],
+      "closed_text": "RuntimeError: ParallelCausalLM is closed",
       "modules": [
         "models",
         "models.parallel_causal_lm"

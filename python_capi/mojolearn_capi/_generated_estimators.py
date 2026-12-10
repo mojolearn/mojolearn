@@ -18056,6 +18056,7 @@ class ParallelCausalLM(_Estimator):
     _NAME = 'ParallelCausalLM'
     _PARAMS = ('plan', 'weights', 'layer_devices')
     _VALUE_TYPES = {'weights': 'dict', 'layer_devices': 'list'}
+    _CLOSED_TEXT = 'RuntimeError: ParallelCausalLM is closed'
     _ATTRIBUTE_NAMES = ('kind', 'model_type', 'numeric_profile', 'device', 'weight_format', 'plan', 'd_model', 'vocab_size', 'n_layers', 'max_positions', 'norm_eps', 'unused_names', 'config')
     _MODEL_FILE = False
     save = _Unavailable('the core writes no model file for ParallelCausalLM')
