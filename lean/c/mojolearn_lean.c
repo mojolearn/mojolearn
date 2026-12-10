@@ -4265,7 +4265,7 @@ LEAN_EXPORT lean_obj_res ml_lean_function_filled(uint32_t slot, b_lean_obj_arg p
     lean_inc(value);
     vals = lean_array_push(vals, ml_pair(param_key, ml_v_obj(V_TREE, value)));
     (void)world;
-    lean_obj_res r = ml_function_body(slot, path, arrays, vals, NULL, NULL, 1);
+    lean_obj_res r = ml_function_body(slot, path, arrays, vals, NULL, 0, 1);
     lean_dec(arrays);
     lean_dec(vals);
     return r;
