@@ -1406,8 +1406,8 @@ static const char *ml_tree_walk(ml_tree *t, b_lean_obj_arg v, const char *key) {
             }
             /* an array inside the value: the call's array block takes it, the node names its position */
             if (t->blk == NULL) {
-                return ml_fail("%s: an array inside a nested value is taken by a construction only (this call has no "
-                               "array block)", key);
+                return ml_fail("%s: an array inside a nested value is taken by a construction or a function call (this "
+                               "call has no array block)", key);
             }
             int64_t pos = (int64_t)t->blk->n;
             const char *why = ml_block_push(t->blk, t->sc, "", lean_ctor_get(v, 0));
@@ -4103,10 +4103,13 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     ml_block blk;
     memset(&blk, 0, sizeof blk);
     if ((why = ml_block_opt_pairs(&blk, &sc, arrays)) != NULL) goto done;
+    /* lane del-g3 (core12 last-g3 5): an array inside a function value goes into the same block after the call's own
+     * arrays, its TREE node naming its position (mojolearn_function_call reads a TREE's ARRAY nodes as the call's
+     * arrays: core/member_param_tree.mojo; a reader that takes none refuses it in its words). Was refused here. */
+    if ((why = ml_pack_values(&pk, values, 0, tree_items, &blk, NULL, &sc)) != NULL) goto done;
     ml_block_seal(&blk);
     int64_t na;
     na = (int64_t)blk.n;
-    if ((why = ml_pack_values(&pk, values, 0, tree_items, NULL, NULL, &sc)) != NULL) goto done;
     if ((why = ml_fslot_of(slot, lean_string_cstr(path), &f, &tmp)) != NULL) goto done;
     no = f->n_outputs;
     dranks = (int64_t *)ml_salloc(&sc, (size_t)(no ? no : 1) * sizeof(int64_t));
