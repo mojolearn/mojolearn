@@ -225,7 +225,7 @@
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
-        {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The random projection matrix."},
+        {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "assignable": true, "doc": "The random projection matrix."},
         {"name": "inverse_components_", "block": "FAMILY+1", "shape": "[d,c]", "dtype": "F32", "doc": "Pseudo-inverse of the components (with `compute_inverse_components`)."},
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Target dimension."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen during `fit`."}
@@ -287,7 +287,7 @@
          "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility: checked against the fitted features, never used."}]}
       ],
       "attributes": [
-        {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "doc": "The random projection matrix."},
+        {"name": "components_", "block": "FAMILY", "shape": "[c,d]", "dtype": "F32", "assignable": true, "doc": "The random projection matrix."},
         {"name": "inverse_components_", "block": "FAMILY+1", "shape": "[d,c]", "dtype": "F32", "doc": "Pseudo-inverse of the components (with `compute_inverse_components`)."},
         {"name": "n_components_", "block": "SCALARS", "at": 0, "shape": "scalar", "dtype": "F64", "as": "I64", "doc": "Target dimension."},
         {"name": "density_", "block": "SCALARS", "at": 2, "shape": "scalar", "dtype": "F64", "doc": "The density used."},

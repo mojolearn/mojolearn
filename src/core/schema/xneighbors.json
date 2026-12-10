@@ -588,7 +588,7 @@
         {"name": "get_feature_names_out", "op": "NAMES", "inputs": [], "python_positional": ["input_features"],"names": {"attribute": "random_offset_", "axis": 0, "ignores_input": true}, "note": "lane lack-b: skewedchi2sampler<i> for i below n_components (bindings/neighbors_feature_names_pyapi_door.mojo :169-170); random_offset_ holds n_components values after a fit, the core's PREFIXED rule over its length (core/member_names.mojo)", "params": [{"name": "input_features", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", ""], "stage": "call", "value": "list|None", "doc": "Accepted for scikit-learn compatibility; not used."}]}
       ],
       "attributes": [
-        {"name": "random_weights_", "block": "FAMILY", "shape": "[d,c]", "dtype": "F32", "doc": "Random projection weights."},
+        {"name": "random_weights_", "block": "FAMILY", "shape": "[d,c]", "dtype": "F32", "assignable": true, "doc": "Random projection weights."},
         {"name": "random_offset_", "block": "FAMILY+1", "shape": "[c]", "dtype": "F32", "doc": "Random offsets."},
         {"name": "n_features_in_", "shape_query": "features", "shape": "scalar", "dtype": "I64", "doc": "Number of features seen at `fit`."}
       ]
