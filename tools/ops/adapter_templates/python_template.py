@@ -2375,6 +2375,15 @@ def _class_body(e):
     # torch's nn.Module): every class offering a public forward and no __call__ of its own is callable. Python only
     # (a callable object); the alias is bound once in the class body, nothing per call
     publics = {def_name(m) for m in e["offered_methods"] if id(m) not in renamed} | {p for p, _k in dispatch}
+    check_m = next((m for m in e.get("methods", ()) if m.get("name") == "check"), None)
+    check_arrays = [a["name"] for a in (check_m or {}).get("arrays") or () if not a.get("held")]
+    if len(check_arrays) == 1 and check_arrays[0] != "X" and "check" not in publics:
+        # lane api-fix (api-parity2-b row 11): the runtime's check under the name the schema gives its data
+        # (CausalLM.check(ids, *, method=None)); the same call, the argument renamed only
+        ids = check_arrays[0]
+        out += ["", "    def check(self, %s, *, method=None, **kwargs):" % ids,
+                '        """The estimator check of this model on %s (the core\'s check; see _Estimator.check)."""' % ids,
+                "        return _Estimator.check(self, %s, method=method, **kwargs)" % ids]
     if "forward" in publics and "__call__" not in publics:
         out += ["", "    __call__ = forward"]
     # lane deleted-api-audit (the manifest's "python_operators": {"__add__": "Sum", "__mul__": "Product"}): a SPEC
