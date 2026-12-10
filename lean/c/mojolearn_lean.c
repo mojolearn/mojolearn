@@ -914,6 +914,32 @@ static const char *ml_block_pairs(ml_block *b, ml_scratch *sc, b_lean_obj_arg pa
     return NULL;
 }
 
+/* every entry of an Array (String x Option NDArray): a function's arrays (lane last-g3: was ml_function_body's own
+ * second describer of the same block). A none entry goes with NULL data, rank 0 (a list item None: the core refuses it
+ * in the list's words, core11 R7 `none_item_text`; an optional array left out: the core's default). */
+static const char *ml_block_opt_pairs(ml_block *b, ml_scratch *sc, b_lean_obj_arg pairs) {
+    for (size_t j = 0; j < lean_array_size(pairs); j++) {
+        lean_object *p = lean_array_get_core(pairs, j);
+        lean_object *k = lean_ctor_get(p, 0), *o = lean_ctor_get(p, 1);
+        if (!(strlen(lean_string_cstr(k)) + 1 == lean_string_size(k))) return ml_fail("an array key holding a NUL byte");
+        if (!lean_is_scalar(o)) {
+            const char *why = ml_block_push(b, sc, lean_string_cstr(k), lean_ctor_get(o, 0));
+            if (why) return why;
+            continue;
+        }
+        if (!ml_block_grow(b)) return ml_fail("out of memory");
+        size_t i = b->n++;
+        b->keys[i] = lean_string_cstr(k);
+        b->objs[i] = NULL;
+        if (b->keys[i][0]) b->named = 1;
+        memset(b->words + 8 * i, 0, 8 * sizeof(int64_t));
+        b->ptrs[i] = NULL;
+        b->ranks[i] = 0;
+        b->dtypes[i] = MOJOLEARN_DTYPE_F32;
+    }
+    return NULL;
+}
+
 /* the extents' addresses (after the last push: `words` may have moved while it grew) */
 static int ml_block_seal(ml_block *b) {
     if (b->n == 0) return 1;
@@ -4011,55 +4037,14 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     lean_object **outs = NULL;
     double *vals = NULL;
     memset(&tmp, 0, sizeof tmp);
-    size_t na = lean_array_size(arrays);
-    const char **akeys = (const char **)ml_salloc(&sc, (na ? na : 1) * sizeof(char *));
-    const void **aptrs = (const void **)ml_salloc(&sc, (na ? na : 1) * sizeof(void *));
-    int64_t *aranks = (int64_t *)ml_salloc(&sc, (na ? na : 1) * sizeof(int64_t));
-    int64_t *adtypes = (int64_t *)ml_salloc(&sc, (na ? na : 1) * sizeof(int64_t));
-    const int64_t **ashapes = (const int64_t **)ml_salloc(&sc, (na ? na : 1) * sizeof(int64_t *));
-    int64_t *ashape_words = (int64_t *)ml_salloc(&sc, (na ? na : 1) * 8 * sizeof(int64_t));
-    if (!akeys || !aptrs || !aranks || !adtypes || !ashapes || !ashape_words) {
-        why = ml_fail("out of memory");
-        goto done;
-    }
-    for (size_t i = 0; i < na; i++) {
-        lean_object *p = lean_array_get_core(arrays, i);
-        akeys[i] = lean_string_cstr(lean_ctor_get(p, 0));
-        ashapes[i] = ashape_words + 8 * i;
-        ml_nd a;
-        int g = ml_opt_nd(lean_ctor_get(p, 1), &a, akeys[i]);
-        if (g < 0) {
-            why = t_err;
-            goto done;
-        }
-        if (g == 0) {
-            aptrs[i] = NULL;
-            aranks[i] = 0;
-            adtypes[i] = MOJOLEARN_DTYPE_F32;
-            continue;
-        }
-        if (a.sparse) {
-            /* a sparse matrix: its descriptor, MOJOLEARN_LAYOUT_SPARSE, rank 2 (the core admits CSR / CSC / COO) */
-            /* (the fifteen words: the descriptor and its counts, MOJOLEARN_SPARSE_COUNTED) */
-            void *s = ml_salloc(&sc, sizeof a.sp + sizeof a.sp_counts);
-            if (s == NULL) {
-                why = ml_fail("out of memory");
-                goto done;
-            }
-            memcpy(s, &a.sp, sizeof a.sp + sizeof a.sp_counts);
-            aptrs[i] = s;
-            aranks[i] = 2;
-            adtypes[i] = MOJOLEARN_LAYOUT_SPARSE;
-            ashape_words[8 * i] = a.ext[0];
-            ashape_words[8 * i + 1] = a.ext[1];
-            continue;
-        }
-        /* a dense row-major array by pointer: its rank, extents and dtype (the core converts another dtype once) */
-        aptrs[i] = a.data;
-        aranks[i] = a.rank;
-        adtypes[i] = a.dtype;
-        for (int k = 0; k < a.rank; k++) ashape_words[8 * i + k] = a.ext[k];
-    }
+    /* (lane last-g3: the call's arrays are THE ARRAY BLOCK, ml_block_opt_pairs, the one describer every call uses;
+     * was a second inline describer here: keys / pointers / ranks / extents / dtypes in scratch) */
+    ml_block blk;
+    memset(&blk, 0, sizeof blk);
+    if ((why = ml_block_opt_pairs(&blk, &sc, arrays)) != NULL) goto done;
+    ml_block_seal(&blk);
+    int64_t na;
+    na = (int64_t)blk.n;
     if ((why = ml_pack_values(&pk, values, 0, tree_items, NULL, NULL, &sc)) != NULL) goto done;
     if ((why = ml_fslot_of(slot, lean_string_cstr(path), &f, &tmp)) != NULL) goto done;
     no = f->n_outputs;
@@ -4076,7 +4061,7 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     }
     /* (lane thin6-g3: no lock here; the core's function_run takes the process lock for the call) */
     rc = ml_function_outputs(f->id, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples,
-                             pk.handles, (int64_t)na, akeys, aranks, ashapes, dranks, dshapes_w, ddtypes);
+                             pk.handles, na, blk.keys, blk.ranks, blk.shapes, dranks, dshapes_w, ddtypes);
     if (rc != 0) {
         why = ml_core_text("mojolearn_function_outputs", rc);
         goto done;
@@ -4084,7 +4069,7 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     if (follows) {
         /* lane thin3-g3 (thin2-core row 18): the core sets the dtype an output follows (matmul's product in a's
          * float64), once per call of such a function */
-        rc = ml_function_output_dtypes(f->id, (int64_t)na, akeys, adtypes, no, ddtypes);
+        rc = ml_function_output_dtypes(f->id, na, blk.keys, blk.dtypes, no, ddtypes);
         if (rc != 0) {
             why = ml_core_text("mojolearn_function_output_dtypes", rc);
             goto done;
@@ -4116,7 +4101,7 @@ static lean_obj_res ml_function_body(uint32_t slot, b_lean_obj_arg path, b_lean_
     }
     for (int64_t j = 0; j < n_values; j++) vals[j] = NAN;
     rc = ml_function_call(f->id, pk.n, pk.keys, pk.kinds, pk.numbers, pk.integers, pk.texts, pk.tuples, pk.handles,
-                          (int64_t)na, akeys, aptrs, aranks, ashapes, adtypes, no, dsts, dranks, dshapes, ddtypes,
+                          na, blk.keys, blk.ptrs, blk.ranks, blk.shapes, blk.dtypes, no, dsts, dranks, dshapes, ddtypes,
                           n_values ? vals : NULL, n_values, &result);
     if (rc != 0) {
         why = ml_core_text("mojolearn_function_call", rc);
@@ -4202,6 +4187,7 @@ done:
     ml_nest_close(&nest);
     if (result != 0) (void)ml_result_free(result);
     if (f == &tmp && tmp.resolved) ml_fslot_drop(&tmp);
+    ml_block_free(&blk);
     ml_sfree(&sc);
     if (why) return ml_io_error_text(why);
     return lean_io_result_mk_ok(answer);
