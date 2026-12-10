@@ -3632,7 +3632,10 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     var source = Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=desc)[1]) if desc != 0 else -1
     var accept = 1 << MEMBER_F64
     if kind == CAPI_VALUE_INTEGERS:
-        accept = 1 << MEMBER_I64
+        # lane core12 (last-g2 FOR core 8; was MATLAB `ml_row_major_int64` / R's whole-double INTEGERS rule): a float
+        # array given as INTEGERS (R's and MATLAB's doubles) is taken as float64 and each element read as its whole
+        # number below, a fraction refused in words; an integer array goes to int64 as before
+        accept = (1 << MEMBER_I64) | (1 << MEMBER_F64)
     elif kind == CAPI_VALUE_DATETIMES:
         accept = 1 << MEMBER_DATETIME_NS
     # lane runtime-decisions: an ARRAY of rank 3 .. 8 is taken in the X_STEPS form (rows its leading axis, cols the
@@ -3645,10 +3648,21 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
     var fortran = (a.dtype & ADMIT_LAYOUT_COLUMN_MAJOR) != 0
     var views = List[Float64](capacity=count)
     var exact = List[Int64]()
-    if kind == SCHEMA_VALUE_ARRAY:
+    if kind == SCHEMA_VALUE_ARRAY or kind == SCHEMA_VALUE_NUMBERS:
         var src = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a.address)
         for k in range(count):  # small-loop(the elements of one named value, once per call)
             views.append(src[(k % a.cols) * a.rows + k // a.cols] if fortran else src[k])
+    elif (a.dtype & 255) == MEMBER_F64:
+        # lane core12: INTEGERS given as float64 (above): each element its whole number, exact to 2^53; a fraction, a
+        # NaN or an infinity refused in the words MATLAB's gateway used
+        exact = List[Int64](capacity=count)
+        var fsrc = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a.address)
+        for k in range(count):  # small-loop(the elements of one named value, once per call)
+            var f = fsrc[(k % a.cols) * a.rows + k // a.cols] if fortran else fsrc[k]
+            if not (f == f and f > -9.2e18 and f < 9.2e18 and Float64(Int64(f)) == f):
+                raise Error("TypeError: " + name + " holds a value that is not a whole number")
+            exact.append(Int64(f))
+            views.append(f)
     else:
         exact = List[Int64](capacity=count)
         var isrc = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)
@@ -3666,8 +3680,8 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
             whole.integer = Int64(SCHEMA_ARRAY_FROM_F32)
         elif source == ADMIT_DTYPE_F16:
             whole.integer = Int64(SCHEMA_ARRAY_FROM_F16)
-    elif columns == 0:
-        whole = SchemaValue(views^)
+    elif kind == SCHEMA_VALUE_NUMBERS or columns == 0:
+        whole = SchemaValue(views^)  # (lane core12: a NUMBERS value's elements in order, a 1 x n row included)
     else:
         whole = SchemaValue(SCHEMA_VALUE_ARRAY, views^, columns, List[String]())
     whole.exact = exact^
@@ -3890,9 +3904,11 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
             # element type, datetime unit): admitted by the core (core/admission_array.mojo) and copied once into the
             # core's own form, as the dense kinds are. One compare for every other value
             kind = kind - CAPI_VALUE_STRIDED
-            if kind != SCHEMA_VALUE_ARRAY and kind != CAPI_VALUE_INTEGERS and kind != CAPI_VALUE_DATETIMES:
+            # (lane core12, last-g2 FOR core 8: a NUMBERS value, a tuple of numbers, too: its elements in order)
+            if (kind != SCHEMA_VALUE_ARRAY and kind != CAPI_VALUE_INTEGERS and kind != CAPI_VALUE_DATETIMES
+                    and kind != SCHEMA_VALUE_NUMBERS):
                 return _Named.refused(what + ": " + named[i] + " is STRIDED (MOJOLEARN_VALUE_STRIDED) with kind "
-                    + String(kind) + "; the flag marks an ARRAY, INTEGERS or DATETIMES value only")
+                    + String(kind) + "; the flag marks an ARRAY, NUMBERS, INTEGERS or DATETIMES value only")
             var desc = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=tuples)[i] if tuples != 0 else 0
             try:
                 var strided = _strided_value(desc, kind, named[i])
