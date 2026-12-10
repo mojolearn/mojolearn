@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(405747329413628854LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(109855799802656860LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -3908,7 +3908,7 @@ struct prepare_params {
 /// Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.
 /// Python: prepare(corpus, *, vocab=None, cache_dir=None, vocab_size=50256, min_frequency=2, vocab_sample_bytes=10000000, document_bytes=1048576, batch_documents=16, progress=None, device=None). Returns the number corpus.
 inline double prepare(const prepare_params &params = prepare_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lm_corpus.prepare");  // found once per process
+    static const detail::FunctionTable table("lm_corpus.prepare", {}, false, {{"corpus", false, true, 70, "", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -3929,7 +3929,7 @@ struct require_vocabulary_params {
 /// Check that tokenizer is the vocabulary model was trained on, and return it.
 /// Python: require_vocabulary(model, tokenizer). Returns the number tokenizer.
 inline double require_vocabulary(const require_vocabulary_params &params = require_vocabulary_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lm_corpus.require_vocabulary");  // found once per process
+    static const detail::FunctionTable table("lm_corpus.require_vocabulary", {}, false, {{"tokenizer", false, true, 70, "tokenizer", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);
@@ -3950,7 +3950,7 @@ struct tokenizer_for_params {
 /// A tokenizer for vocabulary, checked against the vocabulary model was trained on.
 /// Python: tokenizer_for(model, vocabulary). Returns the number tokenizer.
 inline double tokenizer_for(const tokenizer_for_params &params = tokenizer_for_params(), const Keywords &keywords = Keywords()) {
-    static const detail::FunctionTable table("lm_corpus.tokenizer_for");  // found once per process
+    static const detail::FunctionTable table("lm_corpus.tokenizer_for", {}, false, {{"tokenizer", false, true, 70, "vocabulary", false, false}});  // found once per process
     detail::Pack values = params.pack();
     values.add_all(keywords);
     Outputs answer = table.call(nullptr, nullptr, 0, values);

@@ -106,7 +106,7 @@ from core.device_route import DEVICE_GPU, DEVICE_CPU, DEVICE_INSTALL
 from core.member_route_rule import member_route_device_refusal, MEMBER_ROUTE_MODE
 from core.member_schema import (
     SchemaAt, schema_check_at, schema_words_staged_on, SchemaGiven, schema_given, schema_check_given, schema_check_missing,
-    SchemaPacked,
+    SchemaPacked, schema_check_param,
 )
 from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE, SCHEMA_ESTIMATOR,
@@ -2592,10 +2592,20 @@ def _call_body(plan: FunctionPlan, keys: List[String], values: List[SchemaValue]
     function_list_none_items(plan, items, arrays)  # lane core11 (R7): a None item, in the list's words
     # 2. the device, then the params read before any array. A stage no param is checked at is skipped (audit
     # P3-F0-AUDIT, Care: every `schema_check_at` re-matches every key and copies every value; the lane ran all five)
-    var device_refusal = member_route_device_refusal(_device_of(plan, given_at, values))
+    var device = _device_of(plan, given_at, values)
+    var device_refusal = member_route_device_refusal(device)
     if device_refusal.byte_length() > 0:
         raise Error(device_refusal)
     var at = SchemaAt()
+    # lane fix-metrics (C smoke 3dea21538d, conv_c fn956 fbeta_score): a device word the reader refuses ('tpu', 0,
+    # 'GPU') is refused FIRST, in the device param's own words, before any other param's check, as the old package
+    # did (fbeta_score(y_true, y_pred, beta=None, device='tpu') said "device must be 'gpu', 'cpu' or None"; the stage
+    # checks below go in param order and said beta's words first). The refusal path only: a served word ('gpu',
+    # 'cpu'), None or no device costs the one compare of `device` and the given index already read.
+    if device == DEVICE_INSTALL and plan.device_param >= 0:
+        var device_at = given_at[plan.device_param]
+        if device_at >= 0 and values[device_at].kind != SCHEMA_VALUE_NONE:
+            schema_check_param(e, keys, values, plan.device_param, True, at)
     # the named values matched to the params ONCE per call, at the first stage that checks any (lane LOOP-SPINE:
     # each `schema_check_at` matched every key and copied every value again, up to five times a call)
     var read = SchemaGiven()

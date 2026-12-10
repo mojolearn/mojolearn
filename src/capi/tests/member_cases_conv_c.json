@@ -1,6 +1,6 @@
 {
  "source": "lane conv-c (2026-12-09): the old-test rows that waited on the case form: checks-fn RESULT 'FORM NEEDED' (row ids: checks-b-work/missing.tsv; oR<n>: checks-a-owed-remaining.tsv line n) and mrun-py RESULT 'FOR member cases' (py<n>: checks-a-missing-python.tsv line n). Data and words from the archived tests, git show origin/archive/python-tests-disaster-20261209:python_capi/tests/<file>, cited per case. Case names: fn<id>_ / or<n>_ / py<n>_ then what the case checks.",
- "note": "Old tests that drew numpy random data: a refusal case passes a hand-sized literal of the same shape and dtype (a refusal's words do not depend on the values); a value case is listed as waiting in the lane RESULT, never written with invented numbers. Python-only checks (signatures, isinstance, pickling, Python containers) are the Python adapter's tests, not cases.",
+ "note": "Old tests that drew numpy random data: a refusal case passes a hand-sized literal of the same shape and dtype (a refusal's words do not depend on the values); a value case is listed as waiting in the lane RESULT, never written with invented numbers. Python-only checks (signatures, isinstance, pickling, Python containers) are the Python adapter's tests, not cases. Old tests that passed None for a function's required ARRAYS (fn956: test_parity_device_words.py _metric_call): C has no None array, and a required array left out is Python's own 'missing ... required positional argument' TypeError, raised before the function body; so each call passes a hand-sized literal of the array's schema dtype and rank (the device is refused at the door's step 2, before any shape or content is read), an OPTIONAL array the old test filled with None is left out (None), and a required keyword-only param it filled with None is given as None (lane fix-metrics, 2026-12-10).",
  "cases": [
   {
    "name": "fn956_metrics_r2_score_device_words",
@@ -8,6 +8,7 @@
    "calls": [
     {
      "function": "metrics.r2_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -21,6 +22,7 @@
     },
     {
      "function": "metrics.r2_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -34,6 +36,7 @@
     },
     {
      "function": "metrics.r2_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -61,6 +64,7 @@
    "calls": [
     {
      "function": "metrics.mean_squared_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -74,6 +78,7 @@
     },
     {
      "function": "metrics.mean_squared_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -87,6 +92,7 @@
     },
     {
      "function": "metrics.mean_squared_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -114,6 +120,7 @@
    "calls": [
     {
      "function": "metrics.mean_absolute_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -127,6 +134,7 @@
     },
     {
      "function": "metrics.mean_absolute_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -140,6 +148,7 @@
     },
     {
      "function": "metrics.mean_absolute_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -167,6 +176,7 @@
    "calls": [
     {
      "function": "metrics.root_mean_squared_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -180,6 +190,7 @@
     },
     {
      "function": "metrics.root_mean_squared_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -193,6 +204,7 @@
     },
     {
      "function": "metrics.root_mean_squared_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -220,6 +232,7 @@
    "calls": [
     {
      "function": "metrics.mean_squared_log_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -233,6 +246,7 @@
     },
     {
      "function": "metrics.mean_squared_log_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -246,6 +260,7 @@
     },
     {
      "function": "metrics.mean_squared_log_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -273,6 +288,7 @@
    "calls": [
     {
      "function": "metrics.root_mean_squared_log_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -286,6 +302,7 @@
     },
     {
      "function": "metrics.root_mean_squared_log_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -299,6 +316,7 @@
     },
     {
      "function": "metrics.root_mean_squared_log_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -326,6 +344,7 @@
    "calls": [
     {
      "function": "metrics.mean_absolute_percentage_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -339,6 +358,7 @@
     },
     {
      "function": "metrics.mean_absolute_percentage_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -352,6 +372,7 @@
     },
     {
      "function": "metrics.mean_absolute_percentage_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -379,6 +400,7 @@
    "calls": [
     {
      "function": "metrics.median_absolute_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -392,6 +414,7 @@
     },
     {
      "function": "metrics.median_absolute_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -405,6 +428,7 @@
     },
     {
      "function": "metrics.median_absolute_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -432,6 +456,7 @@
    "calls": [
     {
      "function": "metrics.explained_variance_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -445,6 +470,7 @@
     },
     {
      "function": "metrics.explained_variance_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -458,6 +484,7 @@
     },
     {
      "function": "metrics.explained_variance_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -485,6 +512,7 @@
    "calls": [
     {
      "function": "metrics.regression_report",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -498,6 +526,7 @@
     },
     {
      "function": "metrics.regression_report",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -511,6 +540,7 @@
     },
     {
      "function": "metrics.regression_report",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -538,6 +568,7 @@
    "calls": [
     {
      "function": "metrics.max_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -551,6 +582,7 @@
     },
     {
      "function": "metrics.max_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -564,6 +596,7 @@
     },
     {
      "function": "metrics.max_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -591,6 +624,7 @@
    "calls": [
     {
      "function": "metrics.mean_poisson_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -604,6 +638,7 @@
     },
     {
      "function": "metrics.mean_poisson_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -617,6 +652,7 @@
     },
     {
      "function": "metrics.mean_poisson_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -644,6 +680,7 @@
    "calls": [
     {
      "function": "metrics.mean_gamma_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -657,6 +694,7 @@
     },
     {
      "function": "metrics.mean_gamma_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -670,6 +708,7 @@
     },
     {
      "function": "metrics.mean_gamma_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -697,6 +736,7 @@
    "calls": [
     {
      "function": "metrics.d2_absolute_error_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -710,6 +750,7 @@
     },
     {
      "function": "metrics.d2_absolute_error_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -723,6 +764,7 @@
     },
     {
      "function": "metrics.d2_absolute_error_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -750,6 +792,7 @@
    "calls": [
     {
      "function": "metrics.mean_pinball_loss",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -763,6 +806,7 @@
     },
     {
      "function": "metrics.mean_pinball_loss",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -776,6 +820,7 @@
     },
     {
      "function": "metrics.mean_pinball_loss",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -803,6 +848,7 @@
    "calls": [
     {
      "function": "metrics.mean_tweedie_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -816,6 +862,7 @@
     },
     {
      "function": "metrics.mean_tweedie_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -829,6 +876,7 @@
     },
     {
      "function": "metrics.mean_tweedie_deviance",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -856,6 +904,7 @@
    "calls": [
     {
      "function": "metrics.d2_tweedie_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -869,6 +918,7 @@
     },
     {
      "function": "metrics.d2_tweedie_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -882,6 +932,7 @@
     },
     {
      "function": "metrics.d2_tweedie_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -909,6 +960,7 @@
    "calls": [
     {
      "function": "metrics.d2_pinball_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -922,6 +974,7 @@
     },
     {
      "function": "metrics.d2_pinball_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -935,6 +988,7 @@
     },
     {
      "function": "metrics.d2_pinball_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}],
      "values": [
       {
        "key": "device",
@@ -962,6 +1016,7 @@
    "calls": [
     {
      "function": "metrics.dcg_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -975,6 +1030,7 @@
     },
     {
      "function": "metrics.dcg_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -988,6 +1044,7 @@
     },
     {
      "function": "metrics.dcg_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1015,6 +1072,7 @@
    "calls": [
     {
      "function": "metrics.ndcg_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1028,6 +1086,7 @@
     },
     {
      "function": "metrics.ndcg_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1041,6 +1100,7 @@
     },
     {
      "function": "metrics.ndcg_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1068,6 +1128,7 @@
    "calls": [
     {
      "function": "metrics.coverage_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1081,6 +1142,7 @@
     },
     {
      "function": "metrics.coverage_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1094,6 +1156,7 @@
     },
     {
      "function": "metrics.coverage_error",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1121,6 +1184,7 @@
    "calls": [
     {
      "function": "metrics.label_ranking_average_precision_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1134,6 +1198,7 @@
     },
     {
      "function": "metrics.label_ranking_average_precision_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1147,6 +1212,7 @@
     },
     {
      "function": "metrics.label_ranking_average_precision_score",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1174,6 +1240,7 @@
    "calls": [
     {
      "function": "metrics.label_ranking_loss",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1187,6 +1254,7 @@
     },
     {
      "function": "metrics.label_ranking_loss",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1200,6 +1268,7 @@
     },
     {
      "function": "metrics.label_ranking_loss",
+     "arrays": [{"key": "y_true", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 2, "data": [0.75, 0.25, 0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1227,6 +1296,7 @@
    "calls": [
     {
      "function": "metrics.auc",
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y", "dtype": "F64", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1240,6 +1310,7 @@
     },
     {
      "function": "metrics.auc",
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y", "dtype": "F64", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1253,6 +1324,7 @@
     },
     {
      "function": "metrics.auc",
+     "arrays": [{"key": "x", "dtype": "F64", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y", "dtype": "F64", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1280,6 +1352,7 @@
    "calls": [
     {
      "function": "metrics.roc_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1293,6 +1366,7 @@
     },
     {
      "function": "metrics.roc_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1306,6 +1380,7 @@
     },
     {
      "function": "metrics.roc_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1333,6 +1408,7 @@
    "calls": [
     {
      "function": "metrics.det_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1346,6 +1422,7 @@
     },
     {
      "function": "metrics.det_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1359,6 +1436,7 @@
     },
     {
      "function": "metrics.det_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1386,6 +1464,7 @@
    "calls": [
     {
      "function": "metrics.ranking_report",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1399,6 +1478,7 @@
     },
     {
      "function": "metrics.ranking_report",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1412,6 +1492,7 @@
     },
     {
      "function": "metrics.ranking_report",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1439,6 +1520,7 @@
    "calls": [
     {
      "function": "metrics.log_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1452,6 +1534,7 @@
     },
     {
      "function": "metrics.log_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1465,6 +1548,7 @@
     },
     {
      "function": "metrics.log_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1492,6 +1576,7 @@
    "calls": [
     {
      "function": "metrics.accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1505,6 +1590,7 @@
     },
     {
      "function": "metrics.accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1518,6 +1604,7 @@
     },
     {
      "function": "metrics.accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1545,6 +1632,7 @@
    "calls": [
     {
      "function": "metrics.confusion_matrix",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1558,6 +1646,7 @@
     },
     {
      "function": "metrics.confusion_matrix",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1571,6 +1660,7 @@
     },
     {
      "function": "metrics.confusion_matrix",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1598,6 +1688,7 @@
    "calls": [
     {
      "function": "metrics.precision_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1611,6 +1702,7 @@
     },
     {
      "function": "metrics.precision_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1624,6 +1716,7 @@
     },
     {
      "function": "metrics.precision_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1651,6 +1744,7 @@
    "calls": [
     {
      "function": "metrics.recall_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1664,6 +1758,7 @@
     },
     {
      "function": "metrics.recall_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1677,6 +1772,7 @@
     },
     {
      "function": "metrics.recall_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1704,6 +1800,7 @@
    "calls": [
     {
      "function": "metrics.f1_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1717,6 +1814,7 @@
     },
     {
      "function": "metrics.f1_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1730,6 +1828,7 @@
     },
     {
      "function": "metrics.f1_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1757,6 +1856,7 @@
    "calls": [
     {
      "function": "metrics.roc_auc_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1770,6 +1870,7 @@
     },
     {
      "function": "metrics.roc_auc_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1783,6 +1884,7 @@
     },
     {
      "function": "metrics.roc_auc_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1810,6 +1912,7 @@
    "calls": [
     {
      "function": "metrics.precision_recall_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1823,6 +1926,7 @@
     },
     {
      "function": "metrics.precision_recall_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1836,6 +1940,7 @@
     },
     {
      "function": "metrics.precision_recall_curve",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -1863,6 +1968,7 @@
    "calls": [
     {
      "function": "metrics.adjusted_rand_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1876,6 +1982,7 @@
     },
     {
      "function": "metrics.adjusted_rand_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1889,6 +1996,7 @@
     },
     {
      "function": "metrics.adjusted_rand_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1916,6 +2024,7 @@
    "calls": [
     {
      "function": "metrics.completeness_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1929,6 +2038,7 @@
     },
     {
      "function": "metrics.completeness_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1942,6 +2052,7 @@
     },
     {
      "function": "metrics.completeness_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1969,6 +2080,7 @@
    "calls": [
     {
      "function": "metrics.entropy",
+     "arrays": [{"key": "clustering", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1982,6 +2094,7 @@
     },
     {
      "function": "metrics.entropy",
+     "arrays": [{"key": "clustering", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -1995,6 +2108,7 @@
     },
     {
      "function": "metrics.entropy",
+     "arrays": [{"key": "clustering", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2022,6 +2136,7 @@
    "calls": [
     {
      "function": "metrics.fowlkes_mallows_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2035,6 +2150,7 @@
     },
     {
      "function": "metrics.fowlkes_mallows_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2048,6 +2164,7 @@
     },
     {
      "function": "metrics.fowlkes_mallows_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2075,6 +2192,7 @@
    "calls": [
     {
      "function": "metrics.homogeneity_completeness_v_measure",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2088,6 +2206,7 @@
     },
     {
      "function": "metrics.homogeneity_completeness_v_measure",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2101,6 +2220,7 @@
     },
     {
      "function": "metrics.homogeneity_completeness_v_measure",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2128,6 +2248,7 @@
    "calls": [
     {
      "function": "metrics.homogeneity_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2141,6 +2262,7 @@
     },
     {
      "function": "metrics.homogeneity_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2154,6 +2276,7 @@
     },
     {
      "function": "metrics.homogeneity_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2181,6 +2304,7 @@
    "calls": [
     {
      "function": "metrics.kl_divergence",
+     "arrays": [{"key": "P", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "Q", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, 0.5]}],
      "values": [
       {
        "key": "device",
@@ -2194,6 +2318,7 @@
     },
     {
      "function": "metrics.kl_divergence",
+     "arrays": [{"key": "P", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "Q", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, 0.5]}],
      "values": [
       {
        "key": "device",
@@ -2207,6 +2332,7 @@
     },
     {
      "function": "metrics.kl_divergence",
+     "arrays": [{"key": "P", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, 0.5]}, {"key": "Q", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.5, 0.5]}],
      "values": [
       {
        "key": "device",
@@ -2234,6 +2360,7 @@
    "calls": [
     {
      "function": "metrics.mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2247,6 +2374,7 @@
     },
     {
      "function": "metrics.mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2260,6 +2388,7 @@
     },
     {
      "function": "metrics.mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2287,6 +2416,7 @@
    "calls": [
     {
      "function": "metrics.rand_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2300,6 +2430,7 @@
     },
     {
      "function": "metrics.rand_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2313,6 +2444,7 @@
     },
     {
      "function": "metrics.rand_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2340,6 +2472,7 @@
    "calls": [
     {
      "function": "metrics.silhouette_samples",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -2353,6 +2486,7 @@
     },
     {
      "function": "metrics.silhouette_samples",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -2366,6 +2500,7 @@
     },
     {
      "function": "metrics.silhouette_samples",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -2393,6 +2528,7 @@
    "calls": [
     {
      "function": "metrics.silhouette_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -2406,6 +2542,7 @@
     },
     {
      "function": "metrics.silhouette_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -2419,6 +2556,7 @@
     },
     {
      "function": "metrics.silhouette_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -2446,6 +2584,7 @@
    "calls": [
     {
      "function": "metrics.trustworthiness",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
        "key": "device",
@@ -2459,6 +2598,7 @@
     },
     {
      "function": "metrics.trustworthiness",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
        "key": "device",
@@ -2472,6 +2612,7 @@
     },
     {
      "function": "metrics.trustworthiness",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "X_embedded", "dtype": "F32", "rows": 4, "cols": 1, "data": [0, 0.5, 5, 5.5]}],
      "values": [
       {
        "key": "device",
@@ -2499,6 +2640,7 @@
    "calls": [
     {
      "function": "metrics.v_measure_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2512,6 +2654,7 @@
     },
     {
      "function": "metrics.v_measure_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2525,6 +2668,7 @@
     },
     {
      "function": "metrics.v_measure_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2552,6 +2696,7 @@
    "calls": [
     {
      "function": "metrics.balanced_accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2565,6 +2710,7 @@
     },
     {
      "function": "metrics.balanced_accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2578,6 +2724,7 @@
     },
     {
      "function": "metrics.balanced_accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2605,6 +2752,7 @@
    "calls": [
     {
      "function": "metrics.class_likelihood_ratios",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2618,6 +2766,7 @@
     },
     {
      "function": "metrics.class_likelihood_ratios",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2631,6 +2780,7 @@
     },
     {
      "function": "metrics.class_likelihood_ratios",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2658,6 +2808,7 @@
    "calls": [
     {
      "function": "metrics.classification_report",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2671,6 +2822,7 @@
     },
     {
      "function": "metrics.classification_report",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2684,6 +2836,7 @@
     },
     {
      "function": "metrics.classification_report",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2711,6 +2864,7 @@
    "calls": [
     {
      "function": "metrics.cohen_kappa_score",
+     "arrays": [{"key": "y1", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y2", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2724,6 +2878,7 @@
     },
     {
      "function": "metrics.cohen_kappa_score",
+     "arrays": [{"key": "y1", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y2", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2737,6 +2892,7 @@
     },
     {
      "function": "metrics.cohen_kappa_score",
+     "arrays": [{"key": "y1", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y2", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2764,7 +2920,12 @@
    "calls": [
     {
      "function": "metrics.fbeta_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
+      {
+       "key": "beta",
+       "kind": "None"
+      },
       {
        "key": "device",
        "kind": "str",
@@ -2777,7 +2938,12 @@
     },
     {
      "function": "metrics.fbeta_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
+      {
+       "key": "beta",
+       "kind": "None"
+      },
       {
        "key": "device",
        "kind": "int",
@@ -2790,7 +2956,12 @@
     },
     {
      "function": "metrics.fbeta_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
+      {
+       "key": "beta",
+       "kind": "None"
+      },
       {
        "key": "device",
        "kind": "str",
@@ -2817,6 +2988,7 @@
    "calls": [
     {
      "function": "metrics.hamming_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2830,6 +3002,7 @@
     },
     {
      "function": "metrics.hamming_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2843,6 +3016,7 @@
     },
     {
      "function": "metrics.hamming_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2870,6 +3044,7 @@
    "calls": [
     {
      "function": "metrics.jaccard_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2883,6 +3058,7 @@
     },
     {
      "function": "metrics.jaccard_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2896,6 +3072,7 @@
     },
     {
      "function": "metrics.jaccard_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2923,6 +3100,7 @@
    "calls": [
     {
      "function": "metrics.matthews_corrcoef",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2936,6 +3114,7 @@
     },
     {
      "function": "metrics.matthews_corrcoef",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2949,6 +3128,7 @@
     },
     {
      "function": "metrics.matthews_corrcoef",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2976,6 +3156,7 @@
    "calls": [
     {
      "function": "metrics.multilabel_confusion_matrix",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -2989,6 +3170,7 @@
     },
     {
      "function": "metrics.multilabel_confusion_matrix",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3002,6 +3184,7 @@
     },
     {
      "function": "metrics.multilabel_confusion_matrix",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3029,6 +3212,7 @@
    "calls": [
     {
      "function": "metrics.precision_recall_fscore_support",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3042,6 +3226,7 @@
     },
     {
      "function": "metrics.precision_recall_fscore_support",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3055,6 +3240,7 @@
     },
     {
      "function": "metrics.precision_recall_fscore_support",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3082,6 +3268,7 @@
    "calls": [
     {
      "function": "metrics.zero_one_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3095,6 +3282,7 @@
     },
     {
      "function": "metrics.zero_one_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3108,6 +3296,7 @@
     },
     {
      "function": "metrics.zero_one_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3135,6 +3324,7 @@
    "calls": [
     {
      "function": "metrics.average_precision_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3148,6 +3338,7 @@
     },
     {
      "function": "metrics.average_precision_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3161,6 +3352,7 @@
     },
     {
      "function": "metrics.average_precision_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3188,6 +3380,7 @@
    "calls": [
     {
      "function": "metrics.top_k_accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3201,6 +3394,7 @@
     },
     {
      "function": "metrics.top_k_accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3214,6 +3408,7 @@
     },
     {
      "function": "metrics.top_k_accuracy_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_score", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3241,6 +3436,7 @@
    "calls": [
     {
      "function": "metrics.brier_score_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3254,6 +3450,7 @@
     },
     {
      "function": "metrics.brier_score_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3267,6 +3464,7 @@
     },
     {
      "function": "metrics.brier_score_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3294,6 +3492,7 @@
    "calls": [
     {
      "function": "metrics.d2_brier_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3307,6 +3506,7 @@
     },
     {
      "function": "metrics.d2_brier_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3320,6 +3520,7 @@
     },
     {
      "function": "metrics.d2_brier_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "y_proba", "dtype": "F32", "rows": 2, "cols": 0, "data": [0.25, 0.75]}],
      "values": [
       {
        "key": "device",
@@ -3347,6 +3548,7 @@
    "calls": [
     {
      "function": "metrics.d2_log_loss_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3360,6 +3562,7 @@
     },
     {
      "function": "metrics.d2_log_loss_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3373,6 +3576,7 @@
     },
     {
      "function": "metrics.d2_log_loss_score",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3400,6 +3604,7 @@
    "calls": [
     {
      "function": "metrics.hinge_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "pred_decision", "dtype": "F32", "rows": 2, "cols": 0, "data": [-0.5, 0.5]}],
      "values": [
       {
        "key": "device",
@@ -3413,6 +3618,7 @@
     },
     {
      "function": "metrics.hinge_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "pred_decision", "dtype": "F32", "rows": 2, "cols": 0, "data": [-0.5, 0.5]}],
      "values": [
       {
        "key": "device",
@@ -3426,6 +3632,7 @@
     },
     {
      "function": "metrics.hinge_loss",
+     "arrays": [{"key": "y_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "pred_decision", "dtype": "F32", "rows": 2, "cols": 0, "data": [-0.5, 0.5]}],
      "values": [
       {
        "key": "device",
@@ -3453,6 +3660,7 @@
    "calls": [
     {
      "function": "metrics.adjusted_mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3466,6 +3674,7 @@
     },
     {
      "function": "metrics.adjusted_mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3479,6 +3688,7 @@
     },
     {
      "function": "metrics.adjusted_mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3506,6 +3716,7 @@
    "calls": [
     {
      "function": "metrics.calinski_harabasz_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -3519,6 +3730,7 @@
     },
     {
      "function": "metrics.calinski_harabasz_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -3532,6 +3744,7 @@
     },
     {
      "function": "metrics.calinski_harabasz_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -3559,6 +3772,7 @@
    "calls": [
     {
      "function": "metrics.contingency_matrix",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3572,6 +3786,7 @@
     },
     {
      "function": "metrics.contingency_matrix",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3585,6 +3800,7 @@
     },
     {
      "function": "metrics.contingency_matrix",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3612,6 +3828,7 @@
    "calls": [
     {
      "function": "metrics.davies_bouldin_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -3625,6 +3842,7 @@
     },
     {
      "function": "metrics.davies_bouldin_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -3638,6 +3856,7 @@
     },
     {
      "function": "metrics.davies_bouldin_score",
+     "arrays": [{"key": "X", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 0, 1, 5, 5, 5, 6]}, {"key": "labels", "dtype": "I32", "rows": 4, "cols": 0, "data": [0, 0, 1, 1]}],
      "values": [
       {
        "key": "device",
@@ -3665,6 +3884,7 @@
    "calls": [
     {
      "function": "metrics.normalized_mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3678,6 +3898,7 @@
     },
     {
      "function": "metrics.normalized_mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3691,6 +3912,7 @@
     },
     {
      "function": "metrics.normalized_mutual_info_score",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3718,6 +3940,7 @@
    "calls": [
     {
      "function": "metrics.pair_confusion_matrix",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3731,6 +3954,7 @@
     },
     {
      "function": "metrics.pair_confusion_matrix",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
@@ -3744,6 +3968,7 @@
     },
     {
      "function": "metrics.pair_confusion_matrix",
+     "arrays": [{"key": "labels_true", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}, {"key": "labels_pred", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 1]}],
      "values": [
       {
        "key": "device",
