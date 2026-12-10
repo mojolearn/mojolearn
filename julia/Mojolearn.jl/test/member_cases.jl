@@ -619,7 +619,12 @@ function mc_make(c::McCase, cls::AbstractString, construct)
             throw(McSkip("named constructor $cls: its class $owner is not offered in Julia"))
         T = Estimator{owner}
         params = mc_construct(c, construct, String[String(p) for p in Mojolearn._position_params(T)])
-        m = Mojolearn._construct(T, (; params...), (); entry = String(cls))
+        # the generated function of the named constructor (`from_checkpoint(Estimator{:X}; ...)`: its entry's types)
+        # where Julia has one, else the construction by the entry's name
+        ctor = Symbol(split(cls, '.')[2])
+        f = isdefined(Mojolearn, ctor) ? getproperty(Mojolearn, ctor) : nothing
+        m = f isa Function && hasmethod(f, Tuple{Type{T}}) ? f(T; params...) :
+            Mojolearn._construct(T, (; params...), (); entry = String(cls))
         core = String(Mojolearn._state_class_name(getfield(m, :handle)))
         core == String(owner) && return McState(m, core)
         h, family = getfield(m, :handle), getfield(m, :family)
