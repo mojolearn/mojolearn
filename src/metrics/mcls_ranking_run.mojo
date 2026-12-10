@@ -352,7 +352,7 @@ comptime ROC_OVR_WEIGHTED = 2
 comptime ROC_OVO = 3
 comptime ROC_OVO_WEIGHTED = 4
 comptime _ROC_ONE_CLASS_WORDS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
-comptime _ROC_ROWS_WORDS = "Target scores need to be probabilities for multiclass roc_auc, i.e. they should sum up to 1.0 over classes"
+comptime _ROC_ROWS_WORDS = "ValueError: Target scores need to be probabilities for multiclass roc_auc, i.e. they should sum up to 1.0 over classes"
 
 
 def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: Int, k: Int) raises -> Float64:
@@ -390,14 +390,14 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
     var width = 1 if problem == ROC_BINARY else k
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scores), n * width):
         if problem == ROC_BINARY:
-            raise Error("binary ranking scores must be finite")
-        raise Error("mojolearn roc_auc_score: y_score must be finite")
+            raise Error("ValueError: binary ranking scores must be finite")
+        raise Error("ValueError: mojolearn roc_auc_score: y_score must be finite")
     if problem == ROC_BINARY:
         # the default call (`_roc_auc` with its defaults): two classes in y_true
         if k > 2 or present > 2:
-            raise Error("multi_class must be in ('ovo', 'ovr')")
+            raise Error("ValueError: multi_class must be in ('ovo', 'ovr')")
         if present != 2:
-            raise Error("roc_auc_score requires both positive and negative classes")
+            raise Error("ValueError: roc_auc_score requires both positive and negative classes")
         var plan = MetricProgramPlan()
         var out = mc_roc_binary_stages(plan, n, w != 0, False, 0.0)
         var addresses: List[Int] = [scores, Int(codes.unsafe_ptr())]
@@ -411,9 +411,9 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
         return got.value if got.defined else _roc_nan()
     if k == 2 and present <= 2:
         # `_roc_options`' binary arm reads 1-D scores: an (n, 2) array is refused there
-        raise Error("mojolearn roc_auc_score: y_score must be 1-D, got shape (" + String(n) + ", 2)")
+        raise Error("ValueError: mojolearn roc_auc_score: y_score must be 1-D, got shape (" + String(n) + ", 2)")
     if present != k:
-        raise Error("Number of classes in y_true not equal to the number of columns in 'y_score'")
+        raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     if problem == ROC_OVR or problem == ROC_OVR_WEIGHTED:
         var plan = MetricProgramPlan()
         var slots = mc_roc_ovr_stages(plan, n, k, w != 0, True, problem == ROC_OVR_WEIGHTED)
@@ -428,14 +428,14 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
             raise Error(_ROC_ROWS_WORDS)
         return arena.f64(slots.res)
     if w != 0:
-        raise Error("sample_weight is not supported for multiclass one-vs-one ROC AUC, "
+        raise Error("ValueError: sample_weight is not supported for multiclass one-vs-one ROC AUC, "
                     + "'sample_weight' must be None in this case.")
     var got = roc_ovo_run(route, scores, Int(codes.unsafe_ptr()), n, k, problem == ROC_OVO_WEIGHTED)
     _ = len(codes)
     if got.status == ROC_OVO_ROWS:
         raise Error(_ROC_ROWS_WORDS)
     if got.status == ROC_OVO_LABEL:
-        raise Error("mojolearn roc_auc_score: a y_true label is not among the classes")
+        raise Error("ValueError: mojolearn roc_auc_score: a y_true label is not among the classes")
     return got.value
 
 
@@ -479,13 +479,13 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
     var multiclass = present > 2 or cols > 2
     if not multiclass:
         if cols != 1:
-            raise Error("mojolearn roc_auc_score: y_score must be 1-D, got shape (" + String(n) + ", "
+            raise Error("ValueError: mojolearn roc_auc_score: y_score must be 1-D, got shape (" + String(n) + ", "
                         + String(cols) + ")")
         if present != 2:
             undefined = 1
             return _roc_nan()
         if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scores), n):
-            raise Error("mojolearn roc_auc_score: y_score must be finite")
+            raise Error("ValueError: mojolearn roc_auc_score: y_score must be finite")
         var flags = List[Int32](length=max(n, 1), fill=Int32(0))
         for i in range(n):  # driver-loop: over the rows (y_true == the second present class)
             flags[i] = rank[Int(t[i])]
@@ -504,10 +504,10 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
             return _roc_nan()
         return got.value
     if partial:
-        raise Error("Partial AUC computation not available in multiclass setting, 'max_fpr' must be "
+        raise Error("ValueError: Partial AUC computation not available in multiclass setting, 'max_fpr' must be "
                     + "set to `None`, received `max_fpr=" + max_fpr_shown + "` instead")
     if problem == ROC_BINARY:
-        raise Error("multi_class must be in ('ovo', 'ovr')")
+        raise Error("ValueError: multi_class must be in ('ovo', 'ovr')")
     var ovo = problem == ROC_OVO or problem == ROC_OVO_WEIGHTED
     var nclasses = present
     var codes = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -521,7 +521,7 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
             at[Int(sel[j])] = Int32(j)
         for c in range(k):  # small-loop(the classes y_true holds: each among the labels)
             if rank[c] >= 0 and at[c] < 0 and not ovo:
-                raise Error("'y_true' contains labels not in parameter 'labels'")
+                raise Error("ValueError: 'y_true' contains labels not in parameter 'labels'")
         for i in range(n):  # driver-loop: over the rows (their places among the labels; -1 outside)
             codes[i] = at[Int(t[i])]
         nclasses = sel_n
@@ -529,19 +529,19 @@ def roc_auc_options_run(route: MetricRoute, problem: Int, truth: Int, scores: In
         for i in range(n):  # driver-loop: over the rows (the codes over the present classes)
             codes[i] = rank[Int(t[i])]
     if nclasses != cols:
-        raise Error("Number of classes in y_true not equal to the number of columns in 'y_score'")
+        raise Error("ValueError: Number of classes in y_true not equal to the number of columns in 'y_score'")
     if not host_all_finite_f32(MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=scores), n * cols):
-        raise Error("mojolearn roc_auc_score: y_score must be finite")
+        raise Error("ValueError: mojolearn roc_auc_score: y_score must be finite")
     if ovo:
         if w != 0:
-            raise Error("sample_weight is not supported for multiclass one-vs-one ROC AUC, "
+            raise Error("ValueError: sample_weight is not supported for multiclass one-vs-one ROC AUC, "
                         + "'sample_weight' must be None in this case.")
         var got = roc_ovo_run(route, scores, Int(codes.unsafe_ptr()), n, cols, problem == ROC_OVO_WEIGHTED)
         _ = len(codes)
         if got.status == ROC_OVO_ROWS:
             raise Error(_ROC_ROWS_WORDS)
         if got.status == ROC_OVO_LABEL:
-            raise Error("mojolearn roc_auc_score: a y_true label is not among the classes")
+            raise Error("ValueError: mojolearn roc_auc_score: a y_true label is not among the classes")
         undefined = got.undefined
         return got.value
     if problem == ROC_OVR_MICRO:

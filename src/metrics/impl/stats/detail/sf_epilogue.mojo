@@ -161,7 +161,7 @@ def _fold_levels(
     var dst_off = nch
     if n <= 0:
         # lane/review-fixes: an empty fold would never reach one sum
-        raise Error("sf_epilogue: the fold needs at least one partial")
+        raise Error("ValueError: sf_epilogue: the fold needs at least one partial")
     while True:
         var nd = ceildiv(n, EPI_CH)
         ctx.enqueue_function[sf_level_kernel](
@@ -248,7 +248,7 @@ def _pair_sum_launches(
     var dst_off = nch
     if n <= 0:
         # lane/review-fixes: an empty fold would never reach one sum
-        raise Error("sf_epilogue: the fold needs at least one partial")
+        raise Error("ValueError: sf_epilogue: the fold needs at least one partial")
     # driver-loop: over the levels of the integer fold
     while True:
         var nd = ceildiv(n, EPI_CH)

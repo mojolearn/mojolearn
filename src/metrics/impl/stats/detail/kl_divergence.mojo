@@ -193,7 +193,7 @@ def kl_divergence_launch_traced[
     reasons on two vendors is still two different stages. Both values are
     host floats; `size <= 0` is refused before either is formed."""
     if size <= 0:
-        raise Error("kl_divergence: size must be positive, got " + String(size))
+        raise Error("ValueError: kl_divergence: size must be positive, got " + String(size))
     var chunks = chunk_count(size)
     var gx = chunks if grid_x_override <= 0 else grid_x_override
     var gy = ceildiv(chunks, gx)

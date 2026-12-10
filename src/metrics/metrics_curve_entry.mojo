@@ -144,20 +144,20 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # The door's refusals, in its words.
             if program == CV_AUC:
                 if n < 2:
-                    raise Error("At least 2 points are needed to compute area under curve, but x.shape = ("
+                    raise Error("ValueError: At least 2 points are needed to compute area under curve, but x.shape = ("
                                 + String(n) + ",)")
                 if form == 0 and (not a[0] or not a[1]):
                     raise Error("RuntimeError: metrics curve entry: auc's values must be host buffers")
             if program == CV_TOP_K:
                 if topk < 1:
-                    raise Error("k must be a positive integer")
+                    raise Error("ValueError: k must be a positive integer")
                 if form != 0 and topk == 1:
                     # the door's host read of the scores (an outside caller's are a host buffer)
                     if q[6] >= 0 or (n > 0 and not a[0]):
                         raise Error("RuntimeError: metrics curve entry: binary top-k scores must be a host buffer")
                     threshold = top_k_threshold(a[0], n)
             if sized and n <= 0:
-                raise Error("mojolearn metrics: an empty curve has no thresholds")
+                raise Error("ValueError: mojolearn metrics: an empty curve has no thresholds")
         if program != CV_AUC and (flags & METRICS_CURVE_FLAG_CODES_ADMITTED) == 0:
             # An outside caller's flags or codes: a host buffer, range-checked
             # once here (the door's encoders guarantee the range and set the flag).
@@ -210,7 +210,7 @@ def metrics_curve_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             # An outside caller (the C function call, lane P3-F1) gets the door's refusal itself
             # (bindings/metrics_exp_curve_door.mojo `_auc`: x printed as Python prints the float list); the door,
             # admitted, raises it from the result word as before.
-            raise Error("x is neither increasing nor decreasing : " + _float_list_text(a[0], n) + ".")
+            raise Error("ValueError: x is neither increasing nor decreasing : " + _float_list_text(a[0], n) + ".")
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         _ = call
         return 0

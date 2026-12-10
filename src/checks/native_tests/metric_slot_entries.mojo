@@ -201,13 +201,13 @@ def _case(which: Int) raises:
         var a = _floats(9, False)
         var b = _floats(10, False)
         b[60001] = bitcast[DType.float32](UInt32(0x7FC00000))
-        _refused(MS_MSE, none_i, a, b, False, "regression_error: inputs must be finite Float32")
+        _refused(MS_MSE, none_i, a, b, False, "ValueError: regression_error: inputs must be finite Float32")
         var y = _labels(11, 2)
         var s = _floats(12, False)
         y[65000] = 2
-        _refused(MS_ROC_AUC, y, none_f, s, True, "binary ranking: labels must encode 0 or 1")
+        _refused(MS_ROC_AUC, y, none_f, s, True, "ValueError: binary ranking: labels must encode 0 or 1")
         var one = List[Int32](length=N, fill=Int32(1))
-        _refused(MS_ROC_AUC, one, none_f, s, True, "roc_auc_score: both classes required")
+        _refused(MS_ROC_AUC, one, none_f, s, True, "ValueError: roc_auc_score: both classes required")
 
 
 def test_cases() raises:

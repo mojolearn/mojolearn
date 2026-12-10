@@ -17,7 +17,7 @@
         {"name": "weights", "role": "tensors", "list": true, "named": true, "any_rank": true, "optional": true, "none_positional": true, "min_items": 0, "dtypes": ["F32", "F64", "I32", "I64", "U8", "BF16", "I8"], "shape": "[n]", "pack": {"address": 22}, "doc": "The tensors by name: one array per key 'weights.<name>' (an Int8Weight: 'weights.<name>' int8 codes and 'weights.<name>.exponents' int32)."}
       ],
       "params": [
-        {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "The target format."},
+        {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "ValueError: mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "The target format."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
       "outputs": [
@@ -116,7 +116,7 @@
         {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "The float32 tensor, 2-D."}
       ],
       "params": [
-        {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "'float32', 'bfloat16' or 'int8'."},
+        {"name": "fmt", "type": "enum", "required": true, "default": null, "pack": {"int": 0}, "spellings": {"float32": 0, "bfloat16": 1, "int8": 2}, "enum_text": "ValueError: mojolearn.lowbit: unknown format {repr}; one of ('float32', 'bfloat16', 'int8')", "kind_texts": ["TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "TypeError: mojolearn.lowbit: format must be an exact string", "", "TypeError: mojolearn.lowbit: format must be an exact string"], "stage": "construct", "value": "str", "doc": "'float32', 'bfloat16' or 'int8'."},
         {"name": "name", "type": "ignored", "default": "weight", "kind_texts": ["TypeError: mojolearn.lowbit: tensor names must be exact strings", "TypeError: mojolearn.lowbit: tensor names must be exact strings", "TypeError: mojolearn.lowbit: tensor names must be exact strings", "", "TypeError: mojolearn.lowbit: tensor names must be exact strings"], "stage": "construct", "value": "str", "doc": "The tensor's name in error messages."},
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's column."}
       ],
@@ -126,7 +126,7 @@
         {"name": "codes", "kind": "data", "entry": true, "dtype": "I8", "doc": "fmt 'int8': the Int8Weight's codes."},
         {"name": "exponents", "kind": "data", "entry": true, "dtype": "I32", "doc": "fmt 'int8': the Int8Weight's exponents, one per row."}
       ],
-      "conformance": {"refusal": {"param": "fmt", "kind": "str", "value": "float16", "text": "mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"}}
+      "conformance": {"refusal": {"param": "fmt", "kind": "str", "value": "float16", "text": "ValueError: mojolearn.lowbit: unknown format 'float16'; one of ('float32', 'bfloat16', 'int8')"}}
     },
     {
       "name": "materialize_one",

@@ -174,7 +174,7 @@ def contingency_matrix(
     var out_dim = Int(max_label - min_label + 1)
     if out_dim <= 0:
         raise Error(
-            "contingency_matrix: maxLabel < minLabel ("
+            "ValueError: contingency_matrix: maxLabel < minLabel ("
             + String(max_label)
             + " < "
             + String(min_label)
@@ -182,7 +182,7 @@ def contingency_matrix(
         )
     if len(out_mat) < out_dim * out_dim:
         raise Error(
-            "contingency_matrix: out_mat holds "
+            "ValueError: contingency_matrix: out_mat holds "
             + String(len(out_mat))
             + " ints, needs "
             + String(out_dim * out_dim)

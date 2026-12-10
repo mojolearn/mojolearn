@@ -57,14 +57,14 @@ from metrics.metrics_fn_text import fn_py_repr, fn_py_fixed, fn_py_len, fn_rjust
 comptime _NAN = bitcast[DType.float64](UInt64(0x7FF8000000000000))
 #: The exp doors' zero_division words (`mx_zero_division_value`, metrics_exp_common_unpack.mojo:564-575) and the
 #: precision door's weighted route's (`_zero_division_value`, bindings/mcls_classify_door.mojo:488-499: the same).
-comptime _ZD_TEXT = "zero_division must be 'warn', 0.0, 1.0 or np.nan"
+comptime _ZD_TEXT = "ValueError: zero_division must be 'warn', 0.0, 1.0 or np.nan"
 #: The precision door's unweighted words (bindings/mcls_classify_door.mojo:603-607).
-comptime _ZD_TEXT_01 = "zero_division must be 'warn', 0 or 1"
+comptime _ZD_TEXT_01 = "ValueError: zero_division must be 'warn', 0 or 1"
 comptime _SAMPLES = ": average='samples' applies to multilabel targets, which are NOT IMPLEMENTED (metrics/NOT_IMPLEMENTED.tsv)"
 #: The two precision routes' average words (mcls_classify_door.mojo:509 the weighted `_set_wise_labels`, :602 the
 #: unweighted `_prf`): the schema marks any other value (FF_PARAM2 1.0) and the op refuses it in its route's words.
-comptime _AVG_TEXT_SET_WISE = "average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"
-comptime _AVG_TEXT_01 = "average must be 'binary', 'micro', 'macro', 'weighted' or None"
+comptime _AVG_TEXT_SET_WISE = "ValueError: average has to be one of (None, 'micro', 'macro', 'weighted', 'samples', 'binary')"
+comptime _AVG_TEXT_01 = "ValueError: average must be 'binary', 'micro', 'macro', 'weighted' or None"
 #: zero_division given as None, a bool or a str other than 'warn': the precision rows' schema marks it 2.0 in
 #: FF_ZD_NUMBER, refused in the route's words.
 comptime _ZD_OTHER = 2.0
@@ -217,13 +217,13 @@ def _set_wise(a: FnWords, q: FnWords, pair: FnPair, avg: Int, caller: String, mu
         raise Error("NotImplementedError: mojolearn " + caller + _SAMPLES)
     if avg == FN_AVG_BINARY:
         if pair.present.count() > 2:
-            raise Error("Target is multiclass but average='binary'. Please choose another "
+            raise Error("ValueError: Target is multiclass but average='binary'. Please choose another "
                         + "average setting, one of [None, 'micro', 'macro', 'weighted'].")
         var pos = _pos_listed(a, q)
         if pos.text != pair.kind_text():
-            raise Error("pos_label must use the same type as the targets")
+            raise Error("ValueError: pos_label must use the same type as the targets")
         if pair.present.find(pos, 0) < 0 and pair.present.count() >= 2:
-            raise Error("pos_label=" + pos.item_text(0, False) + " is not a valid label. It should be one of "
+            raise Error("ValueError: pos_label=" + pos.item_text(0, False) + " is not a valid label. It should be one of "
                         + fn_list_text(pair.present))
         return pos^
     # `pos_label not in (None, 1)`: True == 1, and a str never equals 1
@@ -239,7 +239,7 @@ def _beta(f: FnFloats) raises -> Float64:
     """`_check_beta` (metrics_exp_cls_door.mojo:222-225): the schema refused a bool or a non-number."""
     var beta = f[FF_PARAM]
     if not (beta >= 0.0):
-        raise Error("beta should be >=0 in the F-beta score")
+        raise Error("ValueError: beta should be >=0 in the F-beta score")
     return beta
 
 
@@ -426,7 +426,7 @@ def _matthews(a: FnWords, q: FnWords) raises -> Int:
     var head = _Head()
     _ = _present_run(a, q, "matthews_corrcoef", CLS_MCC, 0, head)
     if head.i32(0) != 0:
-        raise Error("math domain error")
+        raise Error("ValueError: math domain error")
     fn_scalar(a, FA_OUT0, head.f64(2))
     return 0
 
@@ -495,11 +495,11 @@ def _kappa(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
             in_y1 = True
             break
     if not in_y1:
-        raise Error("At least one label in `labels` must be present in `y1` (even though "
+        raise Error("ValueError: At least one label in `labels` must be present in `y1` (even though "
                     + "`cohen_kappa_score` is otherwise agnostic to the order of `y1` and `y2`).")
     var k = chosen.count()
     if k > 4096:
-        raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix")
+        raise Error("ValueError: mojolearn metrics: at most 4096 labels in a confusion matrix")
     # the codes in `chosen`'s order, -1 for a label outside it (`mx_codes`)
     var rank = fn_index_in(chosen, pair.present)
     var t = List[Int32]()
@@ -541,7 +541,7 @@ def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
     pair, in the door's order."""
     var pair = _pair(a, q, "class_likelihood_ratios")
     if pair.present.count() > 2:
-        raise Error("class_likelihood_ratios only supports binary classification problems, "
+        raise Error("ValueError: class_likelihood_ratios only supports binary classification problems, "
                     + "got targets of type: multiclass")
     var r = f[FF_PARAM]
     var r_pos = r
@@ -570,21 +570,21 @@ def _likelihood_ratios(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         var neg = values[at_neg] if at_neg >= 0 else 0.0
         if (count != 2 or at_pos < 0 or at_neg < 0 or not (pos != pos or pos >= 1.0)
                 or not (neg != neg or (neg >= 0.0 and neg <= 1.0))):
-            raise Error("The dictionary passed as `replace_undefined_by` needs to be in the form "
+            raise Error("ValueError: The dictionary passed as `replace_undefined_by` needs to be in the form "
                         + "`{'LR+': `value_1`, 'LR-': `value_2`}`")
         r_pos = pos
         r_neg = neg
     elif not (r != r or r == 1.0):
-        raise Error("replace_undefined_by must be np.nan, 1.0 or a dict")
+        raise Error("ValueError: replace_undefined_by must be np.nan, 1.0 or a dict")
     var chosen = _chosen(a, q, pair)
     if chosen.count() == 1:
         var unused = List[Int32]()
         chosen = fn_order(chosen, pair.present, unused)
     var k = chosen.count()
     if k > 4096:
-        raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix")
+        raise Error("ValueError: mojolearn metrics: at most 4096 labels in a confusion matrix")
     if k != 2:
-        raise Error("class_likelihood_ratios needs a 2 x 2 confusion matrix")
+        raise Error("ValueError: class_likelihood_ratios needs a 2 x 2 confusion matrix")
     var rank = fn_index_in(chosen, pair.present)
     var t = List[Int32]()
     var p = List[Int32]()
@@ -653,7 +653,7 @@ def _report(a: FnWords, q: FnWords, f: FnFloats) raises -> Int:
         if not labels_given:
             chosen_n = fn_union_count(t0, p0)
         if q[FI_NAMES_COUNT] != chosen_n:
-            raise Error("Number of classes, " + String(chosen_n) + ", does not match size of target_names, "
+            raise Error("ValueError: Number of classes, " + String(chosen_n) + ", does not match size of target_names, "
                         + String(q[FI_NAMES_COUNT]) + ". Try specifying the labels parameter")
     var zd = fn_zero_division(f, True, _ZD_TEXT)
     var pair = fn_pair_of(t0^, p0^, a[FA_WEIGHTS], caller)
@@ -839,7 +839,7 @@ def _accuracy(a: FnWords, q: FnWords) raises -> Int:
                            fn_label_cols(q[FI_PRED_COLS], q[FI_PRED_DTYPE]), "y_pred", held_p)
     if q[FI_PRED_ROWS] != n:
         # `mc_pair_check(yt, yp, "y_true", "y_pred")` (bindings/mcls_common_unpack.mojo:747-753)
-        raise Error("mojolearn metrics: y_true has " + String(n) + " entries and y_pred has " + String(q[FI_PRED_ROWS])
+        raise Error("ValueError: mojolearn metrics: y_true has " + String(n) + " entries and y_pred has " + String(q[FI_PRED_ROWS])
                     + "; they must be the same length")
     var weighted = a[FA_WEIGHTS] != 0
     if weighted:
@@ -873,10 +873,10 @@ def _confusion(a: FnWords, q: FnWords) raises -> Int:
             hit = True
             break
     if not hit:
-        raise Error("At least one label specified must be in y_true")
+        raise Error("ValueError: At least one label specified must be in y_true")
     var k = chosen.count()
     if k > 4096:
-        raise Error("mojolearn metrics: at most 4096 labels in a confusion matrix" if weighted
+        raise Error("ValueError: mojolearn metrics: at most 4096 labels in a confusion matrix" if weighted
                     else "confusion_matrix supports at most 4096 output labels")
     var rank = fn_index_in(chosen, pair.present)
     var t = List[Int32]()
@@ -923,13 +923,13 @@ def _prf_selected(a: FnWords, q: FnWords, pair: FnPair, binary: Bool, mut positi
     if not binary:
         return _chosen(a, q, pair)
     if pair.present.count() > 2:
-        raise Error("average='binary' requires at most two observed classes")
+        raise Error("ValueError: average='binary' requires at most two observed classes")
     var pos = _pos_listed(a, q)
     if pos.text != pair.kind_text():
-        raise Error("pos_label must use the same type as the targets")
+        raise Error("ValueError: pos_label must use the same type as the targets")
     var at = pair.present.find(pos, 0)
     if at < 0 and pair.present.count() == 2:
-        raise Error("pos_label is not a valid observed label")
+        raise Error("ValueError: pos_label is not a valid observed label")
     var selected = pair.present.copy()
     if at < 0:
         selected.append_from(pos, 0)
@@ -995,7 +995,7 @@ def _prf(a: FnWords, q: FnWords, f: FnFloats, metric: Int) raises -> Int:
     var rank = List[Int32]()
     var all_labels = fn_order(selected, pair.present, rank)
     if all_labels.count() > 715827882:
-        raise Error("classification metrics exceed the native class-index bound")
+        raise Error("ValueError: classification metrics exceed the native class-index bound")
     var t = List[Int32]()
     var p = List[Int32]()
     fn_pair_codes(pair, rank, t, p)

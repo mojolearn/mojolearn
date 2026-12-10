@@ -90,7 +90,7 @@ def proba_check(arena: MetricArenaOwner, flags: Int, caller: String) raises:
     elif arena.i32(flags + 2) != 0:
         reason = "rows must sum to one within sqrt(float32 eps)"
     if reason.byte_length() > 0:
-        raise Error("mojolearn " + caller + ": y_proba " + reason)
+        raise Error("ValueError: mojolearn " + caller + ": y_proba " + reason)
 
 
 def dcg_table(mut plan: MetricProgramPlan, c: Int, b: Float64) raises -> Int:
@@ -217,7 +217,7 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
     var width = 2
     if binary:
         if present > 2:
-            raise Error("The type of the target inferred from y_true is multiclass but should be binary "
+            raise Error("ValueError: The type of the target inferred from y_true is multiclass but should be binary "
                         + "according to the shape of y_prob.")
         var positive = given if given >= 0 else brier_marks_positive(marks, rank, k)
         for i in range(n):  # driver-loop: over the rows (y_true == pos_label)
@@ -225,13 +225,13 @@ def brier_options_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int
     elif sel_n > 0:
         # lane mf-score8: `_proba`'s labels branch
         width = cols
-        _ = labels_rank(truth, n, k, sel_at, sel_n, codes, "y_true contains values not belonging to the passed labels")
+        _ = labels_rank(truth, n, k, sel_at, sel_n, codes, "ValueError: y_true contains values not belonging to the passed labels")
         if sel_n != cols:
-            raise Error("y_true and y_proba contain different number of classes: " + String(sel_n)
+            raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(sel_n)
                         + " vs " + String(cols))
     else:
         if present != cols:
-            raise Error("y_true and y_proba contain different number of classes: " + String(present)
+            raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(present)
                         + " vs " + String(cols))
         width = cols
         for i in range(n):  # driver-loop: over the rows (the codes among the classes y_true holds)
@@ -270,7 +270,7 @@ def labels_rank(truth: Int, n: Int, k: Int, sel_at: Int, sel_n: Int, mut codes: 
     for j in range(sel_n):  # small-loop(the caller's labels: their ranks)
         var c = Int(sel[j])
         if c < 0 or rank[c] >= 0:
-            raise Error("labels must be unique")
+            raise Error("ValueError: labels must be unique")
         rank[c] = Int32(j)
     var t = _RKI32P(unsafe_from_address=truth)
     codes = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -350,17 +350,17 @@ def hinge_run(route: MetricRoute, truth: Int, scores: Int, n: Int, cols: Int, k:
     var res: Int
     if nu > 2:
         if cols == 1:
-            raise Error("The shape of pred_decision cannot be 1d array with a multiclass target.")
+            raise Error("ValueError: The shape of pred_decision cannot be 1d array with a multiclass target.")
         if cols != nu:
             if sel_n == 0:
-                raise Error("Please include all labels in y_true or pass labels as third argument")
-            raise Error("The shape of pred_decision is not consistent with the number of classes.")
+                raise Error("ValueError: Please include all labels in y_true or pass labels as third argument")
+            raise Error("ValueError: The shape of pred_decision is not consistent with the number of classes.")
         res = hinge_stages(plan, n, cols, True, False, w != 0)
         addresses.append(Int(codes.unsafe_ptr()))
         sizes.append(n)
     else:
         if cols != 1:
-            raise Error("pred_decision must be 1-D for a binary target")
+            raise Error("ValueError: pred_decision must be 1-D for a binary target")
         if nu == 2:
             for i in range(n):  # driver-loop: over the rows (y_true == the last label)
                 codes[i] = Int32(1) if codes[i] == Int32(1) else Int32(0)
@@ -432,7 +432,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
                 rank1[c] = Int32(held)
                 held += 1
         if held > 2:
-            raise Error("The type of the target inferred from y_true is multiclass but should be binary "
+            raise Error("ValueError: The type of the target inferred from y_true is multiclass but should be binary "
                         + "according to the shape of y_prob.")
         var positive = given if given >= 0 else brier_marks_positive(marks, rank1, k)
         codes = List[Int32](length=max(n, 1), fill=Int32(0))
@@ -454,7 +454,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
         return arena1.f64(got1[1])
     if sel_n > 0:
         classes = labels_rank(truth, n, k, sel_at, sel_n, codes,
-                              "y_true contains values not belonging to the passed labels")
+                              "ValueError: y_true contains values not belonging to the passed labels")
     else:
         var t = _RKI32P(unsafe_from_address=truth)
         var rank = List[Int32](length=max(k, 1), fill=Int32(-1))
@@ -472,7 +472,7 @@ def d2_proba_run(route: MetricRoute, truth: Int, proba: Int, n: Int, k: Int, col
         for i in range(n):  # driver-loop: over the rows (their ranks)
             codes[i] = rank[Int(t[i])]
     if classes != cols:
-        raise Error("y_true and y_proba contain different number of classes: " + String(classes) + " vs "
+        raise Error("ValueError: y_true and y_proba contain different number of classes: " + String(classes) + " vs "
                     + String(cols))
     if n < 2:
         few = True
@@ -627,8 +627,8 @@ def rank_request_run(route: MetricRoute, program: Int, s: Int, y: Int, w: Int, n
         proba_check(arena, flag, caller)
     elif program == RK_NDCG:
         if arena.i32(flag) != 0:
-            raise Error("ndcg_score should not be used on negative y_true values.")
+            raise Error("ValueError: ndcg_score should not be used on negative y_true values.")
     elif program != RK_HINGE and program != RK_DCG:
         if arena.i32(flag) != 0:
-            raise Error(caller + " requires a binary label indicator y_true")
+            raise Error("ValueError: " + caller + " requires a binary label indicator y_true")
     MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=value)[] = arena.f64(res)

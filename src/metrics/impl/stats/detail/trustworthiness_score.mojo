@@ -204,7 +204,7 @@ def trustworthiness_rank_sum(
     (lane vdf-xm-kernels, 2026-11-24: the upload moved ahead of the k-NN,
     a queue-order change only; the same words reach the same kernels)."""
     if n * m < 1 or len(x_host) < n * m:
-        raise Error("trustworthiness: X holds " + String(len(x_host)) + " floats, needs " + String(n * m))
+        raise Error("ValueError: trustworthiness: X holds " + String(len(x_host)) + " floats, needs " + String(n * m))
     var x_dev = ctx.enqueue_create_buffer[DType.float32](n * m)
     ctx.enqueue_copy(dst_buf=x_dev, src_ptr=x_host.unsafe_ptr())
     var r = trustworthiness_rank_sum_dx(ctx, trace, x_dev, x_embedded_host, n, m, d, n_neighbors,
@@ -246,9 +246,9 @@ def trustworthiness_rank_sum_dx(
     integer rank sum: no bit moves. 0: X_embedded is the host list, read in
     place by the search's upload."""
     if len(x_dev) < n * m:
-        raise Error("trustworthiness: X holds " + String(len(x_dev)) + " floats, needs " + String(n * m))
+        raise Error("ValueError: trustworthiness: X holds " + String(len(x_dev)) + " floats, needs " + String(n * m))
     if n_neighbors < 1:
-        raise Error("trustworthiness: n_neighbors must be >= 1")
+        raise Error("ValueError: trustworthiness: n_neighbors must be >= 1")
     # cuML's own surface (`python/cuml/cuml/metrics/trustworthiness.pyx:
     # 114`): `if n_neighbors < 1 or 2 * n_neighbors >= n_samples: raise
     # ValueError`. Mirrored here so the closed form's denominator `(n k)
@@ -258,7 +258,7 @@ def trustworthiness_rank_sum_dx(
     # n` refusal.
     if 2 * n_neighbors >= n:
         raise Error(
-            "trustworthiness: n_neighbors ("
+            "ValueError: trustworthiness: n_neighbors ("
             + String(n_neighbors)
             + ") must be >= 1 and < n_samples / 2; n_samples is "
             + String(n)
@@ -266,7 +266,7 @@ def trustworthiness_rank_sum_dx(
         )
     if n_neighbors + 1 > TRUST_MAX_K:
         raise Error(
-            "trustworthiness: n_neighbors + 1 = "
+            "ValueError: trustworthiness: n_neighbors + 1 = "
             + String(n_neighbors + 1)
             + " exceeds TRUST_MAX_K = "
             + String(TRUST_MAX_K)
@@ -386,7 +386,7 @@ def trustworthiness_score_traced(
     X distance rows and is validated (>= 1) and otherwise scheduling here
     (no tile is materialized)."""
     if batch_size < 1:
-        raise Error("trustworthiness: batchSize must be >= 1")
+        raise Error("ValueError: trustworthiness: batchSize must be >= 1")
     var r = trustworthiness_rank_sum(
         ctx, trace, x_host, x_embedded_host, n, m, d, n_neighbors, False, 0, False
     )

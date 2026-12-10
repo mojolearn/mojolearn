@@ -3,7 +3,7 @@
 @@ -66,7 +66,14 @@
      if not curve:
          if not has_zero or not has_one:
-             raise Error("roc_auc_score: both classes required")
+             raise Error("ValueError: roc_auc_score: both classes required")
 -    return host_binary_ranking(y, scores, n, curve)
 +    # SABOTAGE (coverage-metrics-metrics_host_entries_impl): every ranking output (AUC or curve) one ulp off
 +    from std.memory import bitcast

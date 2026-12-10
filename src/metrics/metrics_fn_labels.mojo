@@ -229,7 +229,7 @@ def fn_lab(address: Int, dtype: Int, n: Int, name: String) raises -> FnLab:
     """`mx_encode(values, name)` / `mc_labels` (module note) of `n` labels at `address` of MEMBER dtype `dtype`
     (int32, int64 or TEXT; float refused in `mx_list_labels`' words), in its order: no label, then the dtype."""
     if n < 1:
-        raise Error(name + " must contain at least one label")
+        raise Error("ValueError: " + name + " must contain at least one label")
     if dtype == MEMBER_F32 or dtype == MEMBER_F64:
         raise Error("TypeError: " + name + FN_FLOAT_LABELS)
     if dtype != MEMBER_I32 and dtype != MEMBER_I64 and dtype != MEMBER_LABELS_TEXT:
@@ -261,7 +261,7 @@ def fn_refuse_rank2(rank: Int, dtype: Int, name: String) raises:
     mcls_common_unpack.mojo:323-325): a label vector given as a matrix (an (n, 1) column included; the multilabel
     refusal ran first for more columns) is refused in their words. A TEXT array is one-dimensional."""
     if rank == 2 and dtype != MEMBER_LABELS_TEXT:
-        raise Error(name + " must be one-dimensional single-label data")
+        raise Error("ValueError: " + name + " must be one-dimensional single-label data")
 
 
 # ---- the pair
@@ -339,8 +339,8 @@ def fn_pair_of(var true: FnLab, var pred: FnLab, w: Int, caller: String) raises 
     var n = true.n
     if n != pred.n:
         if caller.byte_length() == 0:
-            raise Error("y_true and y_pred lengths differ")
-        raise Error("mojolearn " + caller + ": y_true and y_pred lengths differ")
+            raise Error("ValueError: y_true and y_pred lengths differ")
+        raise Error("ValueError: mojolearn " + caller + ": y_true and y_pred lengths differ")
     # `caller` "": `mc_classification_pair`'s plain words (bindings/mcls_classify_door.mojo:144-155)
     if true.classes.text != pred.classes.text:
         if caller.byte_length() == 0:
@@ -348,8 +348,8 @@ def fn_pair_of(var true: FnLab, var pred: FnLab, w: Int, caller: String) raises 
         raise Error("TypeError: mojolearn " + caller + ": y_true and y_pred must use the same label type")
     if n > FN_INT32_MAX:
         if caller.byte_length() == 0:
-            raise Error("classification counts require at most INT32_MAX rows")
-        raise Error("mojolearn " + caller + ": at most INT32_MAX rows")
+            raise Error("ValueError: classification counts require at most INT32_MAX rows")
+        raise Error("ValueError: mojolearn " + caller + ": at most INT32_MAX rows")
     if w != 0:
         reg_check_weights(w, n, caller)
     var t_union = List[Int32]()
@@ -365,7 +365,7 @@ def fn_given_labels(address: Int, dtype: Int, count: Int, name: String) raises -
     """A label list the caller lends (`labels=`, `[pos_label]`): `mx_list_labels(values, name)`'s refusals (empty,
     then a float dtype) and its values in their order (int32 / int64 numbers or TEXT)."""
     if count < 1:
-        raise Error(name + " must contain at least one label")
+        raise Error("ValueError: " + name + " must contain at least one label")
     if dtype == MEMBER_F32 or dtype == MEMBER_F64:
         raise Error("TypeError: " + name + FN_FLOAT_LABELS)
     if dtype == MEMBER_LABELS_TEXT:
@@ -467,7 +467,7 @@ def fn_selected(labels_at: Int, labels_dtype: Int, labels_count: Int, text: Bool
     if given.text != text:
         raise Error("TypeError: labels must use the same type as the targets")
     if not fn_unique(given):
-        raise Error("labels must be unique")
+        raise Error("ValueError: labels must be unique")
     return given^
 
 
@@ -556,16 +556,16 @@ def fn_i32_labels(address: Int, dtype: Int, n: Int, cols: Int, name: String, mut
     (`mc_dtype_name`: a buffer's format, a list's type). Answers the int32 words' address (`held` keeps a narrowed
     copy alive)."""
     if cols > 1:
-        raise Error("mojolearn metrics: " + name + " must be 1-D, got shape (" + String(n) + ", " + String(cols) + ")")
+        raise Error("ValueError: mojolearn metrics: " + name + " must be 1-D, got shape (" + String(n) + ", " + String(cols) + ")")
     if n == 0:
-        raise Error("mojolearn metrics: " + name + " is empty")
+        raise Error("ValueError: mojolearn metrics: " + name + " is empty")
     if dtype == MEMBER_I32:
         return address
     if dtype == MEMBER_I64:
         held = List[Int32](unsafe_uninit_length=max(n, 1))  # every word is written by the narrowing
         if not admitted_narrow_i32(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=address), n,
                                    MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(held.unsafe_ptr()))):
-            raise Error("mojolearn metrics: " + name + " does not fit in int32; the implemented "
+            raise Error("ValueError: mojolearn metrics: " + name + " does not fit in int32; the implemented "
                         + "kernels are the int32 instantiation (the int64 overload of "
                         + "adjusted_rand_index is the same code at a wider type and is "
                         + "not instantiated, metrics/NOT_IMPLEMENTED.tsv)")
@@ -582,7 +582,7 @@ def fn_i32_labels(address: Int, dtype: Int, n: Int, cols: Int, name: String, mut
         got = "<U" + String(_text_widest(address, n))
     else:
         got = "dtype code " + String(dtype)
-    raise Error("mojolearn metrics: " + name + " must be an integer label array, got " + got
+    raise Error("ValueError: mojolearn metrics: " + name + " must be an integer label array, got " + got
                 + "; the ported kernels take int32 labels")
 
 

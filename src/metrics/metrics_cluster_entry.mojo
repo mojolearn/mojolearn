@@ -106,11 +106,11 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         if not admitted and rows:
             # The door's label-count refusal, in its words.
             if not (1 < kb and kb < n):
-                raise Error("Number of labels is " + String(kb) + ". Valid values are 2 to n_samples - 1 (inclusive)")
+                raise Error("ValueError: Number of labels is " + String(kb) + ". Valid values are 2 to n_samples - 1 (inclusive)")
         elif not admitted:
             # The door's UNPACK decisions, in its order and words.
             if scored and (method < 0 or method > 3):
-                raise Error("'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'")
+                raise Error("ValueError: 'average_method' must be 'min', 'geometric', 'arithmetic', or 'max'")
             if scored and ka == kb and (kb == 1 or kb == 0):
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 1.0
                 return 0
@@ -118,7 +118,7 @@ def metrics_cluster_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
                 MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=a[2])[] = 0.0
                 return 0
             if ka * kb > CLU_MAX_CELLS:
-                raise Error("mojolearn metrics: the contingency matrix exceeds 2^24 cells")
+                raise Error("ValueError: mojolearn metrics: the contingency matrix exceeds 2^24 cells")
         if (flags & METRICS_CLUSTER_FLAG_CODES_ADMITTED) == 0:
             # An outside caller's codes: host buffers, range-checked once here
             # (the door's encoders guarantee the range and set the flag).

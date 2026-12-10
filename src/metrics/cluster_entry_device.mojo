@@ -79,7 +79,7 @@ def metrics_cluster_device_run(operation: Int, yt_addr: Int, yp_addr: Int, n: In
         dst[1] = c
         dst[2] = v
         return 3
-    raise Error("metrics cluster ops: unknown operation " + String(operation))
+    raise Error("ValueError: metrics cluster ops: unknown operation " + String(operation))
 
 
 # TOMBSTONE: `metrics_silhouette_device_run` (the body of the binding's by-name `silhouette` export, its last caller) deleted
@@ -109,7 +109,7 @@ def metrics_confusion_device_run(yt_addr: Int, yp_addr: Int, n: Int, k: Int, nor
     `confusion_matrix_run` writing the k x k cells at `address` (int64 for
     normalization 0, else float32); answers k * k."""
     if address == 0:
-        raise Error("confusion_matrix: null output")
+        raise Error("ValueError: confusion_matrix: null output")
     var y = read_i32(yt_addr, max(0, n))
     var p = read_i32(yp_addr, max(0, n))
     return _confusion_device_loaded(y, p, n, k, normalization, address)
@@ -158,7 +158,7 @@ def metrics_cluster_device_load(target: Int, first: Int, second: Int, p: Cluster
         # lane typed-core-L8 wave 4f: the bodies of the former `roc_auc_score` / `precision_recall_curve` exports.
         var n = p[0]
         if n <= 0 or n > 2147483647:
-            raise Error(("roc_auc_score" if target == CLUSTER_OP_ROC_AUC else "precision_recall_curve")
+            raise Error("ValueError: " + ("roc_auc_score" if target == CLUSTER_OP_ROC_AUC else "precision_recall_curve")
                         + ": invalid n")
         loaded.first_i32 = read_i32(first, n)
         loaded.second_f32 = read_f32(second, n)
@@ -170,7 +170,7 @@ def metrics_cluster_device_load(target: Int, first: Int, second: Int, p: Cluster
         # lane R3-FUN, wave 7 round 3: `metrics_confusion_device_run`'s null-output refusal (p[3]: the output
         # address), then its two copies (the former `confusion_matrix` export's `_load_i32`, GIL held).
         if p[3] == 0:
-            raise Error("confusion_matrix: null output")
+            raise Error("ValueError: confusion_matrix: null output")
         loaded.first_i32 = read_i32(first, max(0, p[0]))
         loaded.second_i32 = read_i32(second, max(0, p[0]))
     elif target == CLUSTER_OP_PRF:
@@ -242,7 +242,7 @@ def metrics_cluster_device_loaded(mut loaded: ClusterLoaded, out0: Int, out1: In
         # lane R3-FUN: words [n, k, average, positive, zero_division, selected]; out0 the 3 * width + 3 float32.
         return _prf_device_loaded(loaded.first_i32, loaded.second_i32, loaded.words[0], loaded.words[1],
                                   loaded.words[2], loaded.words[3], loaded.words[4], loaded.words[5], out0)
-    raise Error("metrics cluster ops: operation " + String(target) + " has no two-phase form")
+    raise Error("ValueError: metrics cluster ops: operation " + String(target) + " has no two-phase form")
 
 
 from core.device_work_lock import DeviceWorkHold, device_work_entry

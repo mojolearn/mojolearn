@@ -8,7 +8,7 @@ from core.admitted_ids import admitted_ids_i32
 
 
 def _metric_i32_range(name: String) raises:
-    raise Error("mojolearn metrics: " + name + " does not fit in int32; the implemented "
+    raise Error("ValueError: mojolearn metrics: " + name + " does not fit in int32; the implemented "
                 + "kernels are the int32 instantiation (the int64 overload of "
                 + "adjusted_rand_index is the same code at a wider type and is "
                 + "not instantiated, metrics/NOT_IMPLEMENTED.tsv)")

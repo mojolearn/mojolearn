@@ -319,7 +319,7 @@ def check_weight_refusals() raises:
     var one_bits = _bits(ones)
     words = _refusal(_weighted(msel_scorer_code("roc_auc_ovo", False), one_bits, 6), none, Int(to.unsafe_ptr()),
                      Int(so.unsafe_ptr()), 6, 3, 3, -1)
-    require(words == "sample_weight is not supported for multiclass one-vs-one ROC AUC, 'sample_weight' must be "
+    require(words == "ValueError: sample_weight is not supported for multiclass one-vs-one ROC AUC, 'sample_weight' must be "
             + "None in this case.", "ovo: " + words)
     # the length refusal before average='samples'
     var both = MselScorerOptions()

@@ -131,7 +131,7 @@ def accuracy_score(
     """`accuracy_score(predictions, ref_predictions, n, stream)` (:84-101)."""
     if n <= 0:
         raise Error(
-            "accuracy_score: n must be positive, got "
+            "ValueError: accuracy_score: n must be positive, got "
             + String(n)
             + " (0 / 0 is refused by name)"
         )
@@ -333,7 +333,7 @@ def r2_score_parts_traced[
     moves 13 of 16 stages with the output bit-identical) applied to the
     one fold this lane owns."""
     if n <= 0:
-        raise Error("r2_score: n must be positive, got " + String(n))
+        raise Error("ValueError: r2_score: n must be positive, got " + String(n))
     var chunks = chunk_count(n)
     var gx = chunks if grid_x_override <= 0 else grid_x_override
     var gy = ceildiv(chunks, gx)

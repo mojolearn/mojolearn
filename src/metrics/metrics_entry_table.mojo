@@ -139,9 +139,9 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
         want = 4
         ints = 2
     if want < 0:
-        raise Error("metrics r2: unknown operation " + String(operation))
+        raise Error("ValueError: metrics r2: unknown operation " + String(operation))
     if not result or na != want or np != ints or nf != 0 or not aa or not pp:
-        raise Error("metrics r2: invalid request spans")
+        raise Error("ValueError: metrics r2: invalid request spans")
     var a = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=aa)
     # The accuracy operations read their label buffers as the Python entries did (an empty pair's address may be
     # 0); only their out address is required. The two-phase handle word may be 0 (a host image's LOAD copies
@@ -159,13 +159,13 @@ def metrics_r2_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, n
         if handle_first and i == 0:
             continue
         if not a[i] and (not accuracy or i == want - 1):
-            raise Error("metrics r2: null buffer address")
+            raise Error("ValueError: metrics r2: null buffer address")
     return MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)[0]
 
 
 def _metrics_key_check(key: MetricsEntryKey) raises:
     if key.mode < 0 or key.mode > 1 or key.vendor < 0 or key.vendor > 3:
-        raise Error("native metrics entries: invalid tier/vendor key")
+        raise Error("ValueError: native metrics entries: invalid tier/vendor key")
 
 
 def metrics_r2_publish(key: MetricsEntryKey, publisher: Int, entry: NativeDescriptorCall) raises:
@@ -190,7 +190,7 @@ def metrics_r2_publish(key: MetricsEntryKey, publisher: Int, entry: NativeDescri
     elif key.mode == 0 and key.vendor == 3:
         entry_table_publish["MojolearnEntriesMetricsR2FastHIPV1"](key.mode, key.vendor, publisher, schemas, operations, entries)
     else:
-        raise Error("native metrics entries: unsupported execution key")
+        raise Error("ValueError: native metrics entries: unsupported execution key")
     _ = schemas
     _ = operations
     _ = entries
@@ -215,7 +215,7 @@ def metrics_r2_entry(key: MetricsEntryKey) raises -> NativeDescriptorCall:
         return entry_table_read["MojolearnEntriesMetricsR2IdenticalHIPV1"](key.mode, key.vendor, 0, schema, MR_OP_COUNT)
     if key.mode == 0 and key.vendor == 3:
         return entry_table_read["MojolearnEntriesMetricsR2FastHIPV1"](key.mode, key.vendor, 0, schema, MR_OP_COUNT)
-    raise Error("native metrics entries: unsupported execution key")
+    raise Error("ValueError: native metrics entries: unsupported execution key")
 
 
 struct MetricsR2Owner(Defaultable, Movable):
@@ -290,7 +290,7 @@ def metrics_loaded_keep(var loaded: MetricsLoaded) -> Int:
 def metrics_loaded_at(handle: Int) raises -> MetricsLoadedPtr:
     """MR_ON_LOADED on an image that copies: the handle MR_LOAD wrote (refused when null)."""
     if handle == 0:
-        raise Error("metrics r2: null load handle")
+        raise Error("ValueError: metrics r2: null load handle")
     return MetricsLoadedPtr(unsafe_from_address=handle)
 
 

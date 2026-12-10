@@ -305,7 +305,7 @@ def host_accuracy_score(
     """`accuracy_score`, `scores.mojo:106`: the count, one division."""
     if n <= 0:
         raise Error(
-            "accuracy_score: n must be positive, got "
+            "ValueError: accuracy_score: n must be positive, got "
             + String(n)
             + " (0 / 0 is refused by name)"
         )
@@ -330,7 +330,7 @@ def host_accuracy_score_ptr(
     """Pointer/parallel form of `host_accuracy_score`; integer counts merge exactly."""
     if n <= 0:
         raise Error(
-            "accuracy_score: n must be positive, got " + String(n)
+            "ValueError: accuracy_score: n must be positive, got " + String(n)
             + " (0 / 0 is refused by name)"
         )
     var tasks = host_predict_task_count(n)
@@ -382,7 +382,7 @@ def host_r2_score(
 ) raises -> Float32:
     """`r2_score_parts_traced`, `scores.mojo:262`, the ratio."""
     if n <= 0:
-        raise Error("r2_score: n must be positive, got " + String(n))
+        raise Error("ValueError: r2_score: n must be positive, got " + String(n))
     var y_sum = host_tree_sum(y, n)
     var ratio = ftz(Float32(1.0) / Float32(n))
     var y_bar = ftz(y_sum * ratio)
@@ -454,7 +454,7 @@ def host_contingency(
     var k = Int(max_label - min_label + 1)
     if k <= 0:
         raise Error(
-            "contingency_matrix: maxLabel < minLabel ("
+            "ValueError: contingency_matrix: maxLabel < minLabel ("
             + String(max_label)
             + " < "
             + String(min_label)
@@ -564,7 +564,7 @@ def host_weighted_accuracy(
     """`weighted_accuracy_score`: `tree(w where equal) / tree(w)` through
     `identical_div`."""
     if n <= 0:
-        raise Error("weighted accuracy_score: n must be positive, got " + String(n))
+        raise Error("ValueError: weighted accuracy_score: n must be positive, got " + String(n))
     var num = List[Float32](length=n, fill=Float32(0.0))
     var den = List[Float32](length=n, fill=Float32(0.0))
     for i in range(n):
@@ -580,7 +580,7 @@ def host_weighted_accuracy(
     var sn = host_tree_sum(num, n)
     var sd = host_tree_sum(den, n)
     if sd <= Float32(0.0):
-        raise Error("weighted accuracy_score: the weights must have positive total")
+        raise Error("ValueError: weighted accuracy_score: the weights must have positive total")
     return ftz(identical_div(sn, sd))
 
 
@@ -592,7 +592,7 @@ def host_weighted_accuracy_ptr(
 ) raises -> Float32:
     """Pointer/slab spelling with the pinned tree unchanged."""
     if n <= 0:
-        raise Error("weighted accuracy_score: n must be positive, got " + String(n))
+        raise Error("ValueError: weighted accuracy_score: n must be positive, got " + String(n))
     var chunks = host_chunk_count(n)
     var num_partials = List[Float32](length=chunks, fill=Float32(0.0))
     var den_partials = List[Float32](length=chunks, fill=Float32(0.0))
@@ -624,7 +624,7 @@ def host_weighted_accuracy_ptr(
     var sn = host_fold_partials(num_partials, chunks)
     var sd = host_fold_partials(den_partials, chunks)
     if sd <= Float32(0.0):
-        raise Error("weighted accuracy_score: the weights must have positive total")
+        raise Error("ValueError: weighted accuracy_score: the weights must have positive total")
     return ftz(identical_div(sn, sd))
 
 
@@ -634,7 +634,7 @@ def host_weighted_r2(
     """`weighted_r2_score`: the weighted mean, then `tree(w * (y - y_hat)^2)`
     and `tree(w * (y - y_avg)^2)`, then the unweighted metric's epilogue."""
     if n <= 0:
-        raise Error("weighted r2_score: n must be positive, got " + String(n))
+        raise Error("ValueError: weighted r2_score: n must be positive, got " + String(n))
     var wy = List[Float32](length=n, fill=Float32(0.0))
     var ww = List[Float32](length=n, fill=Float32(0.0))
     for i in range(n):
@@ -648,7 +648,7 @@ def host_weighted_r2(
     var swy = host_tree_sum(wy, n)
     var sw = host_tree_sum(ww, n)
     if sw <= Float32(0.0):
-        raise Error("weighted r2_score: the weights must have positive total")
+        raise Error("ValueError: weighted r2_score: the weights must have positive total")
     var y_avg = ftz(identical_div(swy, sw))
     var se = List[Float32](length=n, fill=Float32(0.0))
     var st = List[Float32](length=n, fill=Float32(0.0))
@@ -800,7 +800,7 @@ def _host_mutual_info(
 ) raises -> Float64:
     if size <= 0:
         raise Error(
-            "mutual_info_score: size must be positive, got "
+            "ValueError: mutual_info_score: size must be positive, got "
             + String(size)
             + " (0 / 0 is refused by name)"
         )
@@ -841,14 +841,14 @@ def host_mutual_info_ptr(
     """
     if size <= 0:
         raise Error(
-            "mutual_info_score: size must be positive, got "
+            "ValueError: mutual_info_score: size must be positive, got "
             + String(size)
             + " (0 / 0 is refused by name)"
         )
     var k = Int(upper - lower + 1)
     if k <= 0:
         raise Error(
-            "contingency_matrix: maxLabel < minLabel ("
+            "ValueError: contingency_matrix: maxLabel < minLabel ("
             + String(upper)
             + " < "
             + String(lower)
@@ -968,7 +968,7 @@ def host_silhouette(
     per-sample coefficients; the return is their mean."""
     if not (n_labels >= 2 and n_labels <= n_rows - 1):
         raise Error(
-            "silhouette_score: silhouette Score not defined for the given"
+            "ValueError: silhouette_score: silhouette Score not defined for the given"
             " number of labels (n_labels="
             + String(n_labels)
             + ", n_rows="
@@ -976,17 +976,17 @@ def host_silhouette(
             + ")"
         )
     if n_cols <= 0:
-        raise Error("silhouette_score: n_cols must be positive")
+        raise Error("ValueError: silhouette_score: n_cols must be positive")
     if metric != DISTANCE_L2_SQRT_UNEXPANDED:
         raise Error(
-            "silhouette_score: metric "
+            "ValueError: silhouette_score: metric "
             + String(metric)
             + " is refused; only DistanceType::L2SqrtUnexpanded (5, cuML"
             " 'euclidean'/'l2') is implemented (NOT_IMPLEMENTED.tsv)"
         )
     if chunk < 1:
         raise Error(
-            "silhouette_score: chunk (cuML chunksize) must be >= 1, got "
+            "ValueError: silhouette_score: chunk (cuML chunksize) must be >= 1, got "
             + String(chunk)
         )
     # get_cluster_counts -> countLabels over [0, n_labels)
