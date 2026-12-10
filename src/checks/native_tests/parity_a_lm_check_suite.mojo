@@ -165,18 +165,22 @@ def _train_step(mut m: Member, ids: List[Int32], rows: Int, cols: Int) raises ->
     return _query(m, MEMBER_OP_TRANSFORM, 1, ids, rows, cols, _no_k(), _no_v())
 
 
-def _text(r: NamedOutputs, name: String) -> String:
+def _text(r: NamedOutputs, name: String) raises -> String:
     var k = r.index(name)
     if k < 0:
         return String("")
-    return String(StringSlice(unsafe_from_utf8=Span(r.fields[k].data)))
+    var data = r.bytes_of(name)
+    var text = String(StringSlice(unsafe_from_utf8=Span(data)))
+    _ = len(data)
+    return text^
 
 
-def _bytes_of(r: NamedOutputs, name: String) -> List[UInt8]:
+def _bytes_of(r: NamedOutputs, name: String) raises -> List[UInt8]:
+    """Field `name`'s bytes as stored (mojolearn_result_get), empty when absent."""
     var k = r.index(name)
     if k < 0:
         return List[UInt8]()
-    return r.fields[k].data.copy()
+    return r.bytes_of(name)
 
 
 def _any_set(b: List[UInt8]) -> Bool:
@@ -348,9 +352,9 @@ def _owned_inference() raises:
 
 def _sha_field(mut m: LanguageModelInference) raises -> String:
     var r = m.parameters_sha256()
-    if len(r.fields) == 0:
+    if r.field_count() == 0:
         return String("")
-    return String(StringSlice(unsafe_from_utf8=Span(r.fields[0].data)))
+    return _text(r, r.name_at(0))
 
 
 def _raw(values: List[Float32]) -> List[UInt8]:
@@ -768,8 +772,8 @@ def _block_forward(mut m: Member, x: List[Float32]) raises -> List[UInt8]:
     ym.steps = 3
     var r = m.call_named(MEMBER_OP_TRANSFORM, 0, xm, MemberMatrix(), MemberMatrix(), _no_k(), _no_v(), ym, MemberMatrix())
     _ = len(x)
-    if len(r.fields) > 0:
-        return r.fields[0].data.copy()
+    if r.field_count() > 0:
+        return r.bytes_of(r.name_at(0))
     return _raw(y)
 
 
@@ -851,7 +855,7 @@ def _checkpoint(d: String) raises:
     require(info.nbytes() == 24 and info.size() == 6, "Checkpoint info('w') is not 6 values, 24 bytes")
     var r = ck.read_value(name=Optional[String](String("w")))
     var want: List[Float32] = [0, 1, 2, 3, 4, 5]
-    require(len(r.fields) > 0 and same_bytes(r.fields[0].data, _raw(want)), "Checkpoint read('w') is not 0 .. 5")
+    require(r.field_count() > 0 and same_bytes(r.bytes_of(r.name_at(0)), _raw(want)), "Checkpoint read('w') is not 0 .. 5")
     var problem = String("")
     try:
         _ = ck.info(name=Optional[String](String("missing")))

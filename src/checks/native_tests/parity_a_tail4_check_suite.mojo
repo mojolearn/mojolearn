@@ -346,7 +346,7 @@ def _ivf_metric() raises:
     try:
         m.member.set_params(one_key("metric"), one_value(named_text("sqeuclidean")))
         var r = m.search(q, 1, 4)
-        _ = len(r.fields)
+        _ = r.result
     except error:
         problem = String(error)
     _refused(problem, "metric", "a search of an index fitted under 'euclidean' set to 'sqeuclidean'")
@@ -513,11 +513,11 @@ def _theta_one(name: String) raises:
     var h_keys = one_key(String("h"))
     var r = batch.call_result(MEMBER_OP_PREDICT, -1, MemberMatrix(), MemberMatrix(), MemberMatrix(), h_keys,
                               one_value(named_int(7)))
-    require(len(r.fields) > 0, name + ": predict(7) answered nothing")
+    require(r.field_count() > 0, name + ": predict(7) answered nothing")
     var k = r.index(String("mean"))
     if k < 0:
         k = 0
-    require(r.fields[k].count() == 14, name + ": two series do not forecast 2 x 7")
+    require(r.count_of(r.name_at(k)) == 14, name + ": two series do not forecast 2 x 7")
     var single = made(name, _keys(String("season_length"), String("alpha")), _vals(named_int(1), named_float(0.3)))
     var first = List[Float32](capacity=48)
     for t in range(48):  # small-loop(observations)
@@ -528,7 +528,7 @@ def _theta_one(name: String) raises:
     var j = s.index(String("mean"))
     if j < 0:
         j = 0
-    require(s.fields[j].count() == 7, name + ": one series does not forecast 7 values")
+    require(s.count_of(s.name_at(j)) == 7, name + ": one series does not forecast 7 values")
 
 
 def _theta_shapes() raises:
@@ -750,7 +750,7 @@ def _lr_edit() raises:
     try:
         edited.member.set_params(one_key("peak_lr"), one_value(named_text("not a number")))
         var r = edited.lr_at(t=Optional[Int](1))
-        _ = len(r.fields)
+        _ = r.result
     except error:
         problem = String(error)
     require(problem.byte_length() > 0, "peak_lr = 'not a number' answered lr_at(1)")

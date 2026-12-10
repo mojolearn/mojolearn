@@ -22,6 +22,7 @@ was the deleted Python lowering; what is checked is what it held beyond it.
 from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     has, expect_words, one_key, one_value, call, NdArg, nd_f32, nd_i64, admit_named, fields_bytes, same_byte_lists,
+    adopt_output,
 )
 from checks.native_tests.parity_a_files import scratch_dir, drop_dir
 from checks.native_tests.parity_a_graphs import (
@@ -94,7 +95,7 @@ def _import(path: String, name: String, shape: List[Int], with_shapes: Bool, ext
         keys.append(String("shapes"))
         values.append(_shapes_value(name, shape, extra))
     var out = call(String("import_model"), keys, values, List[String](), List[FunctionArray]())
-    return Member(minted=out.handle(String("program")))
+    return adopt_output(out, String("program"))  # (a STATE output [family, handle], owned by the Member)
 
 
 def _import_refusal(path: String, name: String, shape: List[Int], with_shapes: Bool, extra: Bool) -> String:
@@ -127,11 +128,12 @@ def _run(mut p: Member, m: ImportedModel) raises -> NamedOutputs:
     return r^
 
 
-def _outputs(r: NamedOutputs) -> List[Int]:
+def _outputs(r: NamedOutputs) raises -> List[Int]:
     """The element count of each output field (the run's RESULT: one field per output, in order)."""
     var out = List[Int]()
-    for k in range(len(r.fields)):  # small-loop(the result's fields)
-        out.append(r.fields[k].count())
+    var names = r.names()
+    for k in range(len(names)):  # small-loop(the result's fields)
+        out.append(r.count_of(names[k]))
     return out^
 
 

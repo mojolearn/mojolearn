@@ -91,8 +91,6 @@ from core.member_labels import MEMBER_CLASSES_GIVEN
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_BOOL
 from core.member_route_rule import MEMBER_ROUTE_MODE
 from core.member_used import member_used_mode_name
-from core.seam_meta import seam_meta_admit_result
-from core.result_store import result_copy
 
 comptime PARITY_MEMBERS_CASES = 22
 
@@ -596,11 +594,11 @@ def _result_words(m: Member, name: String) raises -> List[Float64]:
     """Every numeric field of a container attribute's RESULT, end to end (loss_curve_'s items)."""
     var r = m.attribute_result(name)
     var out = List[Float64]()
-    for k in range(len(r.fields)):  # small-loop(the RESULT's fields)
-        if not r.fields[k].name.startswith("@"):
-            var v = r.f64(r.fields[k].name)
-            for i in range(len(v)):  # small-loop(the field's values)
-                out.append(v[i])
+    var names = r.names()  # (the public fields only: the '@' form fields are never listed)
+    for k in range(len(names)):  # small-loop(the RESULT's fields)
+        var v = r.f64(names[k])
+        for i in range(len(v)):  # small-loop(the field's values)
+            out.append(v[i])
     return out^
 
 
@@ -671,21 +669,19 @@ struct ResultArrayCopy(Copyable, Movable):
 
 
 def _sequence_fields(imp: Member) raises -> List[ResultArrayCopy]:
-    """imputation_sequence_'s int fields (feat_idx, neighbor_feat_idx, ...) as ints; its NEW states freed."""
-    var arrays = seam_meta_admit_result(imp.entry, String("imputation_sequence_"))
+    """imputation_sequence_'s int fields (feat_idx, neighbor_feat_idx, ...) as ints; its NEW states freed. Read
+    through the C entry mojolearn_estimator_result (Member.attribute_result; lane mojo-fix: was the core's
+    seam_meta_admit_result run in place)."""
+    var r = imp.attribute_result(String("imputation_sequence_"))
     var out = List[ResultArrayCopy]()
-    for k in range(len(arrays)):  # small-loop(the RESULT's fields)
-        if arrays[k].dtype == MEMBER_I64:
-            var words = List[Int64](length=arrays[k].count(), fill=0)
-            if len(words) > 0:
-                result_copy(arrays[k], Int(words.unsafe_ptr()), len(words) * 8, MEMBER_I64)
-            var ints = List[Int](capacity=len(words))
-            for j in range(len(words)):  # small-loop(the field's words)
-                ints.append(Int(words[j]))
-            out.append(ResultArrayCopy(arrays[k].name, ints^))
-    var states = _int_field(out, String("imputation_sequence_"))
-    for j in range(len(states)):  # small-loop(the steps)
-        var drop = Member(minted=states[j])
+    var names = r.names()
+    for k in range(len(names)):  # small-loop(the RESULT's fields)
+        if r.dtype_of(names[k]) == MEMBER_I64:
+            out.append(ResultArrayCopy(names[k], r.ints(names[k])))
+    var hs = r.ints(String("imputation_sequence_"))
+    var fs = r.ints(String("family"))
+    for j in range(min(len(hs), len(fs))):  # small-loop(the steps)
+        var drop = Member(family=fs[j], minted=hs[j])
         _ = drop.handle
     return out^
 

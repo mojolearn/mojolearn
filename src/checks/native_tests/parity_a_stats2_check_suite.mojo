@@ -226,16 +226,16 @@ def _cross_regressor() raises:
     _ = ccr.fit_conformalize(_xy_keys(), f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"), List[MemberMatrix]())
     require(len(ccr.folds_()) == 50 and len(ccr.conformity_scores_()) == 50, "folds_ / conformity_scores_ are not 50 long")
     var answer = ccr.predict_interval(f32_matrix(tail, 10, 2, "X"))
-    var y_pred = answer.f64(answer.fields[0].name)
-    var iv = answer.f64(answer.fields[1].name)
+    var y_pred = answer.f64(answer.name_at(0))
+    var iv = answer.f64(answer.name_at(1))
     require(len(iv) == 40, "predict_interval is not (10, 2, 2)")
     for r in range(10):  # small-loop(the query rows): [r, side, level], levels 0.8 then 0.9
         require(iv[r * 4 + 1] <= iv[r * 4 + 0] and iv[r * 4 + 3] >= iv[r * 4 + 2], "the 0.9 interval does not contain the 0.8 one")
     var p = ccr.predict(f32_matrix(tail, 10, 2, "X"))
-    require(same_f64(p.f64(p.fields[0].name), y_pred), "predict differs from predict_interval's y_pred")
+    require(same_f64(p.f64(p.name_at(0)), y_pred), "predict differs from predict_interval's y_pred")
     var med = ccr.member.call_admit(MEMBER_OP_PREDICT, 3, one_key("aggregate_predictions"), one_value(named_text("median")),
                                     _views1(f32_matrix(tail, 10, 2, "X")), _flags(2), _words())
-    require(same_f64(med.f64(med.fields[1].name), iv), "aggregate_predictions='median' moved the plus intervals")
+    require(same_f64(med.f64(med.name_at(1)), iv), "aggregate_predictions='median' moved the plus intervals")
     var again = HeldCcr(levels)
     _ = again.ccr.fit_conformalize(_xy_keys(), f32_matrix(head, 50, 2, "X"), f32_matrix(y50, 50, 1, "y"),
                                    List[MemberMatrix]())
@@ -395,7 +395,7 @@ def _classifier() raises:
     _ = scc.fit(fk, f32_matrix(even_x, 30, 2, "X"), f32_matrix(even_y, 30, 1, "y"), List[MemberMatrix]())
     _ = scc.conformalize(ck, f32_matrix(odd_x, 30, 2, "X"), f32_matrix(odd_y, 30, 1, "y"), List[MemberMatrix]())
     var sets = scc.predict_set(f32_matrix(data[0], 5, 2, "X"))
-    require(len(sets.f64(sets.fields[1].name)) == 10, "predict_set's sets are not (5, 2, 1)")
+    require(len(sets.f64(sets.name_at(1))) == 10, "predict_set's sets are not (5, 2, 1)")
     var kd: List[String] = ["k"]
     var vd: List[Float64] = [1.0]
     var problem = String("")
@@ -644,12 +644,12 @@ def _matching() raises:
     var pairs = _match_call(m, 1, List[Float32]())
     var treated: List[Float64] = [1.0, 3.0, 6.0]
     var control: List[Float64] = [4.0, 2.0, 2.0]
-    require(same_f64(pairs.f64(pairs.fields[0].name), treated), "treated rows are not [1, 3, 6]")
-    require(same_f64(pairs.f64(pairs.fields[1].name), control), "control rows are not [4, 2, 2]")
+    require(same_f64(pairs.f64(pairs.name_at(0)), treated), "treated rows are not [1, 3, 6]")
+    require(same_f64(pairs.f64(pairs.name_at(1)), control), "control rows are not [4, 2, 2]")
     var y7: List[Float32] = [0.0, 3.0, 1.0, 4.0, 2.0, 2.0, 5.0]
     var att = _match_call(m, 2, y7)
-    var a = att.f64(att.fields[0].name)[0]
-    var se = att.f64(att.fields[1].name)[0]
+    var a = att.f64(att.name_at(0))[0]
+    var se = att.f64(att.name_at(1))[0]
     require(abs(a - 8.0 / 3.0) <= 1e-15 * 8.0 / 3.0, "estimate_att is not 8/3")
     require(abs(se - sqrt(7.0) / 3.0) <= 1e-14 * sqrt(7.0) / 3.0, "the att stderr is not sqrt(7)/3")
     require(m.attribute_int(String("n_matched_")) == 3 and isinf(m.attribute_float(String("caliper_"))),
@@ -657,11 +657,11 @@ def _matching() raises:
     var g = _matcher(True, False, 1)
     var greedy: List[Float64] = [4.0, 2.0, 5.0]
     var gp = _match_call(g, 1, List[Float32]())
-    require(same_f64(gp.f64(gp.fields[1].name), greedy), "greedy matching without replacement is not [4, 2, 5]")
+    require(same_f64(gp.f64(gp.name_at(1)), greedy), "greedy matching without replacement is not [4, 2, 5]")
     var k = _matcher(True, True, 2)
     var two: List[Float64] = [4.0, 5.0, 2.0, 4.0, 2.0, 4.0]
     var kp = _match_call(k, 1, List[Float32]())
-    require(same_f64(kp.f64(kp.fields[1].name), two), "ratio 2 matching is not [4, 5, 2, 4, 2, 4]")
+    require(same_f64(kp.f64(kp.name_at(1)), two), "ratio 2 matching is not [4, 5, 2, 4, 2, 4]")
     var settings: List[String] = ["ratio", "caliper", "n_jobs"]
     for which in range(3):  # small-loop(the three settings)
         var v = named_int(0) if which == 0 else (named_float(-1.0) if which == 1 else named_int(4))
@@ -692,7 +692,7 @@ def _learners() raises:
           one_key("T"), one_value(named_array(d[1], 0)))
     var se = s.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(d[0], 40, 1, "X"), MemberMatrix(), MemberMatrix(),
                           List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())
-    var effect = se.f64(se.fields[0].name)
+    var effect = se.f64(se.name_at(0))
     for i in range(40):  # small-loop(fixture rows)
         require(abs(effect[i] - 0.5) <= 1e-4, "SLearner's effect is not 0.5 at row " + String(i))
     var names: List[String] = ["TLearner", "XLearner"]
@@ -702,7 +702,7 @@ def _learners() raises:
               one_key("T"), one_value(named_array(d[1], 0)))
         var r = m.call_named(MEMBER_OP_PREDICT, -1, f32_matrix(d[0], 40, 1, "X"), MemberMatrix(), MemberMatrix(),
                              List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())
-        var e = r.f64(r.fields[0].name)
+        var e = r.f64(r.name_at(0))
         for i in range(40):  # small-loop(fixture rows)
             require(abs(e[i] - (0.5 + Float64(d[0][i]))) <= 1e-3, names[k] + "'s effect is not 0.5 + x at row " + String(i))
     _ = len(d[0])

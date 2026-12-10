@@ -240,7 +240,7 @@ def _backward_refusal(mut b: Block, x: List[Float32], dy: List[Float32], rows: I
     try:
         var r = b.member.call_named(MEMBER_OP_TRANSFORM, 2, _seq(x, rows, length, DM), _seq(dy, rows, dy_length, DM),
                                     MemberMatrix(), List[String](), List[SchemaValue](), MemberMatrix(), MemberMatrix())
-        _ = len(r.fields)
+        _ = r.result
     except problem:
         return String(problem)
     _ = len(x) + len(dy)
@@ -451,15 +451,17 @@ def _backward_case() raises:
         var got = _backward(b, x, dy, 2, 4)
         var again = _backward(b, x, dy, 2, 4)
         var names = _grad_names(kind)
-        require(len(got.fields) >= len(names), _class(kind) + ": backward answered " + String(len(got.fields))
+        var got_names = got.names()
+        require(len(got_names) >= len(names), _class(kind) + ": backward answered " + String(len(got_names))
                 + " gradients")
         for i in range(len(names)):  # small-loop(gradients)
-            require(got.fields[i].name == names[i], _class(kind) + ": gradient " + String(i) + " is "
-                    + got.fields[i].name + ", not " + names[i])
-            require(got.fields[i].dtype == MEMBER_F32, _class(kind) + ": " + names[i] + " is not float32")
+            require(got_names[i] == names[i], _class(kind) + ": gradient " + String(i) + " is "
+                    + got_names[i] + ", not " + names[i])
+            require(got.dtype_of(names[i]) == MEMBER_F32, _class(kind) + ": " + names[i] + " is not float32")
             var size = len(x) if i == 0 else len(w.values[i - 1])
-            require(got.fields[i].count() == size, _class(kind) + ": " + names[i] + " holds "
-                    + String(got.fields[i].count()) + " values, its tensor " + String(size))
+            var held = got.count_of(names[i])
+            require(held == size, _class(kind) + ": " + names[i] + " holds " + String(held) + " values, its tensor "
+                    + String(size))
         if _identical(b):
             require(same_byte_lists(fields_bytes(got), fields_bytes(again)), _class(kind) + ": a second backward differs")
         # refusals
@@ -481,18 +483,19 @@ def _zero_cotangent() raises:
         var x = _tokens(2, 4, 0)
         var zero = List[Float32](length=len(x), fill=0.0)
         var r = _backward(b, x, zero, 2, 4)
-        for i in range(len(r.fields)):  # small-loop(gradients)
-            var bytes = r.fields[i].data.copy()
+        var grad_names = r.names()
+        for i in range(len(grad_names)):  # small-loop(gradients)
+            var bytes = r.bytes_of(grad_names[i])
             for k in range(len(bytes)):  # small-loop(a gradient's bytes; -0.0 is a zero too)
                 require(bytes[k] == 0 or (k % 4 == 3 and bytes[k] == 0x80), _class(kind) + ": gradient "
-                        + r.fields[i].name + " of a zero cotangent is not zero")
+                        + grad_names[i] + " of a zero cotangent is not zero")
 
 
 def _follows_weights() raises:
     var b = _block(1, 0)
     var x = _tokens(2, 4, 0)
     var dy = _cotangent(len(x))
-    var before = _backward(b, x, dy, 2, 4).fields[0].data.copy()
+    var before = _first_bytes(_backward(b, x, dy, 2, 4))
     var changed = _weights(1, 0)
     var at = changed.index(String("out_proj.weight"))
     for k in range(len(changed.values[at])):  # small-loop(a tensor's values)
@@ -501,11 +504,16 @@ def _follows_weights() raises:
     var flags = List[Bool]()
     _ = b.member.call_admit_named(MEMBER_OP_TRANSFORM, 4, List[String](), List[SchemaValue](), changed.matrices(),
                                   changed.names, flags, words)
-    var after = _backward(b, x, dy, 2, 4).fields[0].data.copy()
+    var after = _first_bytes(_backward(b, x, dy, 2, 4))
     require(not same_bytes(after, before), "the x gradient did not change after load_state_dict")
     var fresh = _block_of(1, changed^)
-    require(same_bytes(after, _backward(fresh, x, dy, 2, 4).fields[0].data), "the reloaded block's x gradient is not a "
+    require(same_bytes(after, _first_bytes(_backward(fresh, x, dy, 2, 4))), "the reloaded block's x gradient is not a "
             + "fresh block's of those weights")
+
+
+def _first_bytes(r: NamedOutputs) raises -> List[UInt8]:
+    """The first public field's bytes as stored (a backward's x gradient)."""
+    return r.bytes_of(r.name_at(0))
 
 
 def mamba_case(index: Int) raises:

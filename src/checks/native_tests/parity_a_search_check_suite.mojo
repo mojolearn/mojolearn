@@ -77,7 +77,7 @@ from checks.native_tests.testsuite_cases import check_cases_serial, require
 from checks.native_tests.parity_a_public import (
     expect_words, one_key, one_value, call, call_refusal, pseudo, take_rows, take_f64, fit_y, fit_refused, made, plain,
     predict64, grid_reals, grid_ints, grid_bools, every_fold, folds_of, complement, meta_state, same_f64, near_f64,
-    est_list,
+    est_list, adopt_answered,
 )
 from mojo_api.member import (
     Member, FoldPairs, named_text, named_int, named_float, named_bool, named_none, f32_matrix, apply_float64,
@@ -652,9 +652,9 @@ def _check_cv() raises:
     var arrays = List[FunctionArray]()
     arrays.append(FunctionArray.f64(data[1].copy(), 36, 0))
     var got = call(String("model_selection.check_cv"), keys, values, ak, arrays)
-    var answered = got.take_handle(String("cv"), 57)
-    var splitter = Member(minted=answered.handle)
-    answered.handle = 0  # owned by `splitter` from here
+    # (the splitter owned by a Member from here, with its family: functions_generated.mojo
+    # FN_MODEL_SELECTION_CHECK_CV_CV_HANDLE_FAMILY)
+    var splitter = adopt_answered(got.take_handle(String("cv"), 57))
     var folds = _split_member(splitter, data[0], 36, 3)
     require(len(folds[1]) == 3, "check_cv(3) does not split in three")
     var seen = List[Int](length=36, fill=0)

@@ -160,11 +160,12 @@ def _rows(n: Int) -> List[Float32]:
     return x^
 
 
-def _shape_of(outs: NamedOutputs, name: String) -> Tuple[Int, Int]:
-    var k = outs.index(name)
-    if k < 0:
+def _shape_of(outs: NamedOutputs, name: String) raises -> Tuple[Int, Int]:
+    """(rows, cols) of field `name` by its extents (a rank-1 field: cols 0), (-1, -1) when absent."""
+    if outs.index(name) < 0:
         return (-1, -1)
-    return (outs.fields[k].rows, outs.fields[k].cols)
+    var s = outs.shape_of(name)
+    return (s[0] if len(s) > 0 else 1, s[1] if len(s) > 1 else 0)
 
 
 def _ivf() raises:

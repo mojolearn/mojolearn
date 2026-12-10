@@ -142,9 +142,10 @@ def _repeats() raises:
         b.extend(x, 12, 2)
         var ra = a.search(x, 12, 2)
         var rb = b.search(x, 12, 2)
-        for k in range(len(ra.fields)):  # small-loop(the search's fields)
-            require(same_f64(ra.f64(ra.fields[k].name), rb.f64(ra.fields[k].name)),
-                    "IVFIndex: a second index searches other bits in " + ra.fields[k].name)
+        var names = ra.names()
+        for k in range(len(names)):  # small-loop(the search's fields)
+            require(same_f64(ra.f64(names[k]), rb.f64(names[k])),
+                    "IVFIndex: a second index searches other bits in " + names[k])
 
 
 def _ivf() raises -> IVFIndex:
@@ -527,8 +528,9 @@ def _neighbors_reload() raises:
     var back = IVFIndex.load(ivf.save())
     var a = ivf.search(x, 12, 2)
     var b = back.search(x, 12, 2)
-    for k in range(len(a.fields)):  # small-loop(the search's fields)
-        require(same_f64(a.f64(a.fields[k].name), b.f64(a.fields[k].name)), "a reloaded IVFIndex searches other bits")
+    var names = a.names()
+    for k in range(len(names)):  # small-loop(the search's fields)
+        require(same_f64(a.f64(names[k]), b.f64(names[k])), "a reloaded IVFIndex searches other bits")
 
 
 def _iforest_outputs() raises:

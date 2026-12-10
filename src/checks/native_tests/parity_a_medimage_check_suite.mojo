@@ -303,9 +303,9 @@ def _unet_labels() raises:
     var words = List[Int64]()
     var r = admit_flags(net, MEMBER_OP_TRANSFORM, 126, List[String](), List[SchemaValue](), args, List[Bool](), words)
     _ = len(x)
-    require(len(r.fields) > 0 and r.fields[0].dtype == MEMBER_I32 and r.fields[0].count() == 2 * 64,
+    require(r.field_count() > 0 and r.dtype_of(r.name_at(0)) == MEMBER_I32 and r.count_of(r.name_at(0)) == 2 * 64,
             "predict_labels is not int32 (2, 8, 8)")
-    var labels = r.ints(r.fields[0].name)
+    var labels = r.ints(r.name_at(0))
     for i in range(2):  # small-loop(images)
         for p in range(64):  # small-loop(pixels)
             var k = labels[i * 64 + p]

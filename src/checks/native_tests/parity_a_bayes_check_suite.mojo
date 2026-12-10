@@ -129,11 +129,8 @@ def _none_v() -> List[SchemaValue]:
     return List[SchemaValue]()
 
 
-def _names(r: NamedOutputs) -> List[String]:
-    var out = List[String]()
-    for k in range(len(r.fields)):  # small-loop(the result's fields)
-        out.append(r.fields[k].name.copy())
-    return out^
+def _names(r: NamedOutputs) raises -> List[String]:
+    return r.names()
 
 
 def _names_are(r: NamedOutputs, want: List[String]) -> Bool:
@@ -195,7 +192,7 @@ def _extra_fields() raises:
     require(len(acc) == 40 and shape_is(field_shape(e, String("accept_prob")), ints2(2, 20)), "accept_prob is not 2 x 20")
     for i in range(40):  # small-loop(draws)
         require(acc[i] >= 0.0 and acc[i] <= 1.0, "accept_prob " + String(acc[i]) + " is outside [0, 1]")
-    require(e.fields[e.index(String("num_steps"))].dtype == MEMBER_I64, "num_steps is not int64")
+    require(e.dtype_of(String("num_steps")) == MEMBER_I64, "num_steps is not int64")
     var depth = e.f64(String("tree_depth"))
     for i in range(len(depth)):  # small-loop(draws)
         require(depth[i] >= 1.0 and depth[i] <= 10.0, "tree_depth " + String(depth[i]) + " is outside [1, 10]")
@@ -362,7 +359,7 @@ def _refusals() raises:
     var problem = String("")
     try:
         var r = unrun.get_samples()
-        _ = len(r.fields)
+        _ = r.result
     except error:
         problem = String(error)
     expect_words(problem, "run", "get_samples before run")
