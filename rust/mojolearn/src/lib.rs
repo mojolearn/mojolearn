@@ -35,6 +35,8 @@ pub use runtime::{
     Table, TableColumn, CodeElement,
     // lane thin8-g1: a method's X / y / weights of any element type (described), bfloat16 elements
     Bf16, Described,
+    // lane thin9-g1: a dict value with text values
+    DictValue,
 };
 // adapters3 (item 4): an ndarray view of any strides, described for the core (the strided descriptor)
 #[cfg(feature = "ndarray")]

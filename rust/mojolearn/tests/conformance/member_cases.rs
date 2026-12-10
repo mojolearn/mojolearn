@@ -14,13 +14,11 @@
 //
 // Every word of the C interpreter is implemented with its meaning, version 2's included (WORDS; a case naming another
 // word FAILS naming it). An X / y / sample_weight of any element type the core takes goes DESCRIBED (lane thin8-g1's
-// `Described`: u8, u32, i8, bf16, complex, bool; was SKIPPED). SKIPPED by name with the reason, never passed: a case
-// using `framework` (the crate has no framework constructor: mojolearn_estimator_new_framework is R's parsnip front
-// door); a `ctor` make ("SCVI.load": Estimator::new keeps the constructor's name as its class and the crate has no
-// public rename or adoption of a state); `states` read from (family, handle) words (no public adoption of a raw state
-// handle: the crate's own take_estimators / attribute_estimators forms replay); a dict value with a text value
-// (Dict carries numbers only); a TEXT X (the crate's View has no TEXT form); a fit stating a classes COUNT above 0
-// (class codes, the C form: the crate's fit passes MOJOLEARN_CLASSES_GIVEN, -2). What Rust reads differently: the
+// `Described`: u8, u32, i8, bf16, complex, bool; was SKIPPED). Lane thin9-g1 (were SKIPPED): a `framework` make is
+// Estimator::from_framework; a `ctor` make ("SCVI.load") is Estimator::new, of the class the core answers; `states`
+// read from (family, handle) words are adopted by Estimator::from_raw; a dict value with text values is Dict::Mixed; a
+// TEXT X is View::from(&PackedText). SKIPPED by name with the reason, never passed: a fit stating a classes COUNT
+// above 0 (class codes, the C form: the crate's fit passes MOJOLEARN_CLASSES_GIVEN, -2). What Rust reads differently: the
 // `result` call answers the models of attribute_estimators: its field `<name>` holds one element per model (a state
 // handle is not public: the elements read NaN; `count` and the states are exact) and "family" their families; a
 // get_param answers its kind and its number / integer / text by the ParamValue's form (handle 0).
@@ -34,7 +32,7 @@
 // core's process lock serializes the calls of a kind that is not free-threaded. Each case's files have unique names.
 
 use super::*;
-use mojolearn::{Bf16, Described, Dict, NdArray, Nested, ParamValue, View};
+use mojolearn::{Bf16, Described, Dict, DictValue, NdArray, Nested, ParamValue, View};
 use mojolearn_sys as sys;
 use std::collections::HashMap;
 
@@ -403,16 +401,27 @@ fn refs_value(c: &mut Case<'_>, v: &Node) -> Option<Value> {
     Some(Value::EstimatorList { names: (!names.is_empty()).then_some(names), items })
 }
 
-/// version 2 `dict` [mc_value_dict]: text or numeric keys with number values; a dict with a text value has no Rust
-/// form (the case is SKIPPED with it).
-fn dict_value(c: &mut Case<'_>, v: &Node) -> Option<Value> {
-    if v.get("dict_texts").items().iter().any(|t| !t.str_or("").is_empty()) {
-        c.skip = Some("a dict value with a text value (the crate's Dict carries numbers only)".to_owned());
-        return None;
-    }
+/// version 2 `dict` [mc_value_dict]: text or numeric keys with number values; text keys with text values too
+/// (Dict::Mixed).
+fn dict_value(_c: &mut Case<'_>, v: &Node) -> Option<Value> {
     let keys = v.get("dict_keys").items();
     let numbers: Vec<f64> = v.get("dict_numbers").items().iter().map(number).collect();
     let at = |k: usize| numbers.get(k).copied().unwrap_or(0.0);
+    let texts: Vec<&str> = v.get("dict_texts").items().iter().map(|t| t.str_or("")).collect();
+    if texts.iter().any(|t| !t.is_empty()) {
+        return Some(Value::Dict(Dict::Mixed(
+            keys.iter()
+                .enumerate()
+                .map(|(k, key)| {
+                    let item = match texts.get(k) {
+                        Some(t) if !t.is_empty() => DictValue::Text((*t).to_owned()),
+                        _ => DictValue::Number(at(k)),
+                    };
+                    (key.str_or("").to_owned(), item)
+                })
+                .collect(),
+        )));
+    }
     Some(Value::Dict(if matches!(v.get("numeric_keys"), Node::Bool(true)) {
         Dict::Numbers(keys.iter().enumerate().map(|(k, key)| (key.str_or("").trim().parse().unwrap_or(f64::NAN), at(k))).collect())
     } else {
@@ -1191,10 +1200,6 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
         "method" => {
             let values = values_of(c, call)?;
             let inputs = inputs_of(c, call)?;
-            if let Some(i) = inputs.iter().find(|i| i.to == "x" && matches!(i.owned, Owned::Text(_))) {
-                c.skip = Some(format!("a TEXT X ({}): the crate's View has no TEXT form", i.key));
-                return None;
-            }
             let answer = {
                 // an X / y / weights of an element type View does not hold goes DESCRIBED (lane thin8-g1)
                 let mut described: Vec<(usize, Described<'_>)> = Vec::new();
@@ -1226,9 +1231,16 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
                         }
                         continue;
                     }
-                    if let (Owned::Text(p), "y") = (&i.owned, i.to.as_str()) {
-                        y = Some(Target::from(p));
-                        continue;
+                    match (&i.owned, i.to.as_str()) {
+                        (Owned::Text(p), "y") => {
+                            y = Some(Target::from(p));
+                            continue;
+                        }
+                        (Owned::Text(p), "x") => {
+                            x = Some(View::from(p)); // a TEXT X (lane thin9-g1: View from PackedText)
+                            continue;
+                        }
+                        _ => {}
                     }
                     let view: View<'_> = match real_view(i) {
                         Some(Ok(v)) => v,
@@ -1407,16 +1419,15 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
             }
         }
         "make" => {
-            if call.has("framework") {
-                c.skip = Some("a framework make (the crate has no framework constructor)".to_owned());
-                return None;
-            }
-            if name.contains('.') {
-                c.skip = Some(format!("a ctor make ({name}): the crate keeps the constructor's name as its class"));
-                return None;
-            }
+            // a ctor ("SCVI.load") is of the class the core answers; a framework make through Estimator::from_framework
             let p = construct(c, call.get("construct"))?;
-            match Estimator::new(name, &p) {
+            let fw = call.get("framework");
+            let made = if call.has("framework") {
+                Estimator::from_framework(fw.get("framework").str_or(""), fw.get("model").str_or(""), fw.get("mode").str_or(""), &p)
+            } else {
+                Estimator::new(name, &p)
+            };
+            match made {
                 Ok(m) => {
                     s.model = Some(m);
                     Ok(())
@@ -1450,8 +1461,8 @@ fn do_call(c: &mut Case<'_>, call: &Node, op: &str, name: &str, on: &str) -> Opt
 }
 
 /// version 2 `states` [mc_take_states]: each {of, at, as} of the answer (slot `sname`) taken as a state of the case:
-/// a function's States output (Outputs::take_estimators, once) or a `result` call's models, by index. (family,
-/// handle) words have no public adoption: SKIPPED.
+/// a function's States output (Outputs::take_estimators, once) or a `result` call's models, by index; else (family,
+/// handle) words, adopted by Estimator::from_raw.
 fn take_states(c: &mut Case<'_>, sname: &str, list: &Node) {
     for e in list.items() {
         let (of, as_) = (e.get("of").str_or(""), e.get("as").str_or(""));
@@ -1469,13 +1480,29 @@ fn take_states(c: &mut Case<'_>, sname: &str, list: &Node) {
                 None => Err(String::new()),
             }
         })();
+        let taken = match taken {
+            // (family, handle) words [mc_take_states]: handle of[at] with family family[at], else of's int64 pairs;
+            // adopted with Estimator::from_raw (lane thin9-g1: was SKIPPED)
+            Err(why) if why.is_empty() => {
+                let Some(f) = read(c, sname, of) else { continue };
+                let fam = read_as(c, sname, "family", true);
+                let (family, state) = match &fam {
+                    Some(fam) if at < f.values.len() && at < fam.values.len() => (word(fam, at), word(&f, at)),
+                    None if 2 * at + 1 < f.values.len() => (word(&f, 2 * at), word(&f, 2 * at + 1)),
+                    _ => (-1, 0),
+                };
+                if state == 0 {
+                    Ok(None)
+                } else {
+                    // SAFETY: a state the call answered as new (the case names it once; nothing else owns it).
+                    unsafe { Estimator::from_raw(family, state) }.map(Some).map_err(|e| e.text().to_owned())
+                }
+            }
+            other => other,
+        };
         match taken {
             Ok(Some(m)) => c.slots.push((as_.to_owned(), Slot { model: Some(m), value: f64::NAN, ..Slot::default() })),
             Ok(None) => c.fail(format!("states: {of} holds no state at {at}")),
-            Err(why) if why.is_empty() => {
-                c.skip = Some(format!("states of {of} as (family, handle) words: the crate adopts no raw state handle"));
-                return;
-            }
             Err(why) => c.fail(why),
         }
     }
@@ -1514,7 +1541,7 @@ fn run_call(c: &mut Case<'_>, call: &Node) {
 }
 
 /// The version-2 words this runner implements [mc_word_known] (tools/ops/conformance_cases.py V2_WORDS: every one;
-/// `framework` and `ctor` are known and SKIPPED, their reasons in do_call)
+/// `framework` and `ctor` included)
 const WORDS: [&str; 44] = [
     "ref", "refs", "dict", "array_value", "vector", "construct_lists", "from", "bits", "fill", "reshape", "function",
     "result", "states", "training_digest", "get_param", "framework", "ctor", "make_only", "at", "row", "col", "apply",

@@ -162,6 +162,21 @@ impl Error {
         &self.fields
     }
 
+    /// The constructs an import refused (Python's `UnsupportedModel.problems`), in graph order: (name, op, why), op
+    /// None for a value (lane core10 M2: one "problem" field line each, `<name>\t<op>\t<why>`); empty for any other
+    /// refusal.
+    pub fn problems(&self) -> Vec<(&str, Option<&str>, &str)> {
+        self.fields
+            .iter()
+            .filter(|(n, _)| n == "problem")
+            .filter_map(|(_, v)| {
+                let mut parts = v.splitn(3, '\t');
+                let (name, op, why) = (parts.next()?, parts.next()?, parts.next()?);
+                Some((name, (!op.is_empty()).then_some(op), why))
+            })
+            .collect()
+    }
+
     /// An error this adapter raises itself (a buffer that cannot hold its shape, a text with a NUL byte, ...), in the
     /// core's form `"<Class>: <message>"`.
     pub(crate) fn adapter(class: &str, message: impl fmt::Display) -> Error {
@@ -447,17 +462,8 @@ pub fn column() -> Result<Column> {
 /// file, read by the core's generator.
 pub fn core_version() -> Result<String> {
     ensure_loaded()?;
-    let mut len = 0i64;
-    // SAFETY: buf NULL asks the length (NULL RULES: "buf may be NULL (asks the length)"); len a live local.
-    let rc = unsafe { sys::mojolearn_core_version(ptr::null_mut(), 0, &mut len) };
-    check("core_version", rc)?;
-    let size = text_size(len, "the core's version")?;
-    let mut buf = zeroed::<u8>(size, "the core's version")?;
-    let cap = word(size, "the version's buffer")?;
-    // SAFETY: buf is len + 1 writable bytes and cap says so ("a short buffer refused, nothing written").
-    let rc = unsafe { sys::mojolearn_core_version(buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut()) };
-    check("core_version", rc)?;
-    text_until_nul(&buf, "mojolearn_core_version")
+    // SAFETY: buf NULL with cap 0 asks the length, else buf is cap writable bytes (answer_bytes); len a live local.
+    answer_text("core_version", |buf, cap, len| unsafe { sys::mojolearn_core_version(buf, cap, len) })
 }
 
 /// The bytes of a text of `len` bytes and its NUL (the text buffer protocol's second call).
@@ -465,6 +471,42 @@ fn text_size(len: i64, what: &str) -> Result<usize> {
     whole(len, what)?
         .checked_add(1)
         .ok_or_else(|| Error::adapter("RuntimeError", format!("mojolearn core answered {what} of {len} bytes")))
+}
+
+/// THE ONE READER OF THE TEXT BUFFER PROTOCOL (capi/mojolearn_core.h: *length written first, always; buf NULL asks the
+/// length; a short buffer refused, nothing written): `call(buf, cap, length)` twice, the length (buf NULL, cap 0) then
+/// the bytes into a buffer of length + 1 (the NUL dropped); None when `stop()`, read after the first call, ends the
+/// read (a notice past the end, a parameter that is no text). A refusal in the core's words. Once per read (lane
+/// thin9-g1: the copies in core_version, model_format, state_class, result_names, both warning loops, get_param,
+/// function_output, save and save_state merged into this one).
+fn answer_bytes(
+    what: &str,
+    mut call: impl FnMut(*mut c_char, i64, *mut i64) -> i64,
+    stop: impl FnOnce() -> bool,
+) -> Result<Option<Vec<u8>>> {
+    let mut len = 0i64;
+    check(what, call(ptr::null_mut(), 0, &mut len))?;
+    if stop() {
+        return Ok(None);
+    }
+    let size = text_size(len, what)?;
+    let mut buf = zeroed::<u8>(size, what)?;
+    let cap = word(size, what)?;
+    check(what, call(buf.as_mut_ptr().cast::<c_char>(), cap, &mut len))?;
+    buf.truncate(usize::try_from(len).unwrap_or(0).min(size - 1));
+    Ok(Some(buf))
+}
+
+/// [`answer_bytes`] read whole, as UTF-8 text.
+fn answer_text(what: &str, call: impl FnMut(*mut c_char, i64, *mut i64) -> i64) -> Result<String> {
+    let bytes = answer_bytes(what, call, || false)?.unwrap_or_default();
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// [`answer_text`] as a C string (a class or field name handed back to the core).
+fn answer_cstring(what: &str, call: impl FnMut(*mut c_char, i64, *mut i64) -> i64) -> Result<CString> {
+    let bytes = answer_bytes(what, call, || false)?.unwrap_or_default();
+    CString::new(bytes).map_err(|_| Error::adapter("RuntimeError", format!("mojolearn core: {what} wrote a NUL inside a name")))
 }
 
 /// A column from the header's three words (mojolearn_core_column, mojolearn_member_used).
@@ -713,32 +755,7 @@ impl<'a> View<'a> {
         let mut p = XPass { desc: None, data: self.data, dtype: self.dtype };
         if self.steps > 0 && !self.data.is_null() {
             // exact: the extents came from usize values shape_check bounded (View::sequences)
-            let es = element_size(self.dtype) as i64;
-            let f = self.cols / self.steps;
-            p.desc = Some(sys::mojolearn_strided {
-                data: self.data,
-                dtype: self.dtype,
-                rank: 3,
-                unit: -1,
-                flags: 0,
-                count: 0,
-                extent0: self.rows,
-                extent1: self.steps,
-                extent2: f,
-                extent3: 0,
-                extent4: 0,
-                extent5: 0,
-                extent6: 0,
-                extent7: 0,
-                stride0: es * self.cols,
-                stride1: es * f,
-                stride2: es,
-                stride3: 0,
-                stride4: 0,
-                stride5: 0,
-                stride6: 0,
-                stride7: 0,
-            });
+            p.desc = Some(describe(self.data, self.dtype, &[self.rows, self.steps, self.cols / self.steps], None, 0));
         }
         p
     }
@@ -1119,29 +1136,53 @@ pub struct Table<'a> {
 }
 
 fn rank1(l: &Lent) -> sys::mojolearn_strided {
+    let data = if l.len == 0 { ptr::addr_of!(EMPTY_CELL).cast::<c_void>() } else { l.data };
+    describe(data, l.dtype, &[l.len as i64], Some(&[l.size as i64]), 0)
+}
+
+/// THE ONE ARRAY DESCRIPTION (header `mojolearn_strided`; lane thin9-g1: the five copies that wrote its 22 words, the
+/// sequence X's, a table piece's, a float32 value's, ArrayRef's and the ndarray view's, merged): `extents` (at most 8)
+/// of `dtype` at `data`, with the BYTE strides `byte_strides`, or (None) dense row-major ones of `size` bytes per
+/// element (0: the dtype's own). The caller's bytes by pointer, nothing copied; once per array per call.
+pub(crate) fn describe(
+    data: *const c_void,
+    dtype: i64,
+    extents: &[i64],
+    byte_strides: Option<&[i64]>,
+    size: i64,
+) -> sys::mojolearn_strided {
+    let r = extents.len().min(8);
+    let (mut ext, mut st) = ([0i64; 8], [0i64; 8]);
+    let mut step = if size > 0 { size } else { element_size(dtype) as i64 };
+    for k in (0..r).rev() {
+        // driver-loop: over the axes (at most 8), last first
+        ext[k] = extents[k];
+        st[k] = byte_strides.map_or(step, |s| s[k]);
+        step = step.saturating_mul(extents[k].max(1));
+    }
     sys::mojolearn_strided {
-        data: if l.len == 0 { ptr::addr_of!(EMPTY_CELL).cast::<c_void>() } else { l.data },
-        dtype: l.dtype,
-        rank: 1,
-        unit: 0,
+        data,
+        dtype,
+        rank: r as i64,
+        unit: -1,
         flags: 0,
         count: 0,
-        extent0: l.len as i64,
-        extent1: 0,
-        extent2: 0,
-        extent3: 0,
-        extent4: 0,
-        extent5: 0,
-        extent6: 0,
-        extent7: 0,
-        stride0: l.size as i64,
-        stride1: 0,
-        stride2: 0,
-        stride3: 0,
-        stride4: 0,
-        stride5: 0,
-        stride6: 0,
-        stride7: 0,
+        extent0: ext[0],
+        extent1: ext[1],
+        extent2: ext[2],
+        extent3: ext[3],
+        extent4: ext[4],
+        extent5: ext[5],
+        extent6: ext[6],
+        extent7: ext[7],
+        stride0: st[0],
+        stride1: st[1],
+        stride2: st[2],
+        stride3: st[3],
+        stride4: st[4],
+        stride5: st[5],
+        stride6: st[6],
+        stride7: st[7],
     }
 }
 
@@ -1264,6 +1305,22 @@ impl<'b, 'a: 'b> From<&'b Table<'a>> for View<'b> {
             rows: t.rows as i64,
             cols: t.columns.len() as i64,
             dtype: sys::MOJOLEARN_X_TABLE,
+            steps: 0,
+            matrix: false,
+            _borrow: PhantomData,
+        }
+    }
+}
+
+impl<'a> From<&'a PackedText> for View<'a> {
+    /// A TEXT X (a text vectorizer's or a tokenizer's documents: x_dtype MOJOLEARN_DTYPE_TEXT, rows its value count,
+    /// one column; the NUL-ended values back to back), borrowed. A method that takes no text X refuses it in words.
+    fn from(t: &'a PackedText) -> View<'a> {
+        View {
+            data: t.bytes.as_ptr().cast::<c_void>(),
+            rows: t.count as i64, // PackedText::new checked the count fits int64
+            cols: 1,
+            dtype: sys::MOJOLEARN_DTYPE_TEXT,
             steps: 0,
             matrix: false,
             _borrow: PhantomData,
@@ -1652,6 +1709,18 @@ pub enum Dict {
     Text(Vec<(String, f64)>),
     /// Numeric keys (`class_weight={0: 1.0, 1: 3.0}`).
     Numbers(Vec<(f64, f64)>),
+    /// Text keys whose values are numbers or texts (`rope_scaling={"type": "linear", "factor": 2.0}`; header
+    /// MOJOLEARN_VALUE_DICT, ABI 13: the value texts after "\x1e").
+    Mixed(Vec<(String, DictValue)>),
+}
+
+/// One value of a [`Dict::Mixed`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum DictValue {
+    /// A number.
+    Number(f64),
+    /// A text.
+    Text(String),
 }
 
 /// One parameter value: Python's int, float, bool, str, None, tuple of numbers, array, dict, estimator or list of
@@ -1978,34 +2047,11 @@ impl Value {
 /// The `mojolearn_strided` of a [`Value::Float32`]: rank 2 row-major (byte strides 4 x cols, 4), or rank 1 for a vector.
 fn f32_descriptor(data: &SharedF32, cols: usize) -> sys::mojolearn_strided {
     // a buffer's length is at most isize::MAX: `as i64` is exact
-    let (rank, e0, e1, s0, s1) = if cols == 0 {
-        (1, data.len() as i64, 0, 4, 0)
+    let p = data.as_ptr().cast::<c_void>();
+    if cols == 0 {
+        describe(p, sys::MOJOLEARN_DTYPE_F32, &[data.len() as i64], None, 0)
     } else {
-        (2, (data.len() / cols) as i64, cols as i64, 4 * cols as i64, 4)
-    };
-    sys::mojolearn_strided {
-        data: data.as_ptr().cast::<c_void>(),
-        dtype: sys::MOJOLEARN_DTYPE_F32,
-        rank,
-        unit: -1,
-        flags: 0,
-        count: 0,
-        extent0: e0,
-        extent1: e1,
-        extent2: 0,
-        extent3: 0,
-        extent4: 0,
-        extent5: 0,
-        extent6: 0,
-        extent7: 0,
-        stride0: s0,
-        stride1: s1,
-        stride2: 0,
-        stride3: 0,
-        stride4: 0,
-        stride5: 0,
-        stride6: 0,
-        stride7: 0,
+        describe(p, sys::MOJOLEARN_DTYPE_F32, &[(data.len() / cols) as i64, cols as i64], None, 0)
     }
 }
 
@@ -2605,6 +2651,35 @@ impl<'v> Packed<'v> {
                 self.owned_f64.push(values);
                 self.row(sys::MOJOLEARN_VALUE_DICT, 0.0, entries.len() as i64, k, v, ptr::null());
             }
+            Value::Dict(Dict::Mixed(entries)) => {
+                // the keys, "\x1e", the value texts ("" for a number), each list joined by "\x1f"; NaN for a text value
+                let keys = joined(entries.iter().map(|(k, _)| k.as_str()), "a dict key")?;
+                let texts = joined(
+                    entries.iter().map(|(_, v)| match v {
+                        DictValue::Text(t) => t.as_str(),
+                        DictValue::Number(_) => "",
+                    }),
+                    "a dict value",
+                )?;
+                if keys.as_bytes().contains(&0x1e) || texts.as_bytes().contains(&0x1e) {
+                    return Err(Error::adapter("ValueError", "a dict key or value holds the record separator (0x1e)"));
+                }
+                let mut text = keys.into_bytes();
+                text.push(0x1e);
+                text.extend_from_slice(texts.as_bytes());
+                let c = CString::new(text).map_err(|_| nul_error("a dict"))?;
+                let values: Vec<f64> = entries
+                    .iter()
+                    .map(|(_, v)| match v {
+                        DictValue::Number(x) => *x,
+                        DictValue::Text(_) => f64::NAN,
+                    })
+                    .collect();
+                let (k, v) = (c.as_ptr(), values.as_ptr());
+                self.owned_text.push(c);
+                self.owned_f64.push(values);
+                self.row(sys::MOJOLEARN_VALUE_DICT, 0.0, entries.len() as i64, k, v, ptr::null());
+            }
             Value::Dict(Dict::Numbers(entries)) => {
                 let mut flat: Vec<f64> = entries.iter().map(|(k, _)| *k).collect();
                 flat.extend(entries.iter().map(|(_, v)| *v));
@@ -3197,39 +3272,81 @@ impl Estimator {
     }
 
     fn make(name: Key, params: Params) -> Result<Estimator> {
-        ensure_loaded()?;
-        // ABI 11: ARRAY / INTEGERS values LENT (no copy): `params` moves into the estimator below and keeps them (a
-        // value's heap buffer does not move with it) until the state is freed
-        let packed = Packed::lent_params(&params)?;
-        let (mut family, mut state) = (0i64, 0i64);
-        // no family lock: "CONSTRUCTION and FREE ... may run on any thread at once: the state table takes its own
-        // lock"; the nested states' use locks: "A nested handle given to a construction is read ... during the call"
-        let nested = lock_states(None, &packed.nested);
-        let rc = {
-            // SAFETY: name is NUL-terminated; packed holds n keys, kinds, numbers, integers, texts, tuples and handles,
-            // each array n long (the header reads keys[i] .. handles[i] for i < n; NULL only when n is 0, where no
-            // element is read), every pointer into storage `packed` or `params` owns, alive for the call; "every array
-            // is borrowed for the call" (mojolearn_estimator_new_named); family and state are live locals.
+        // a named constructor's entry ("SCVI.load": the header's "<Class>.<method>") names no class: the state is of
+        // the class the core answers for it (one read, at that construction only)
+        // (the name's bytes do not move when the Key moves: a CString's heap buffer, or a static)
+        let entry = name.as_ptr();
+        let (class, _entry) = if name.to_bytes().contains(&b'.') { (None, Some(name)) } else { (Some(name), None) };
+        Estimator::made(class, params, |p, family, state| {
+            // SAFETY: entry is NUL-terminated and alive (held by `class` or `_entry` past the call); p holds n keys,
+            // kinds, numbers, integers, texts, tuples and handles, each array n long (NULL only when n is 0), every
+            // pointer into storage `p` or `params` owns, alive for the call; "every array is borrowed for the call";
+            // family and state are live locals.
             unsafe {
                 sys::mojolearn_estimator_new_with_handles(
-                    name.as_ptr(),
-                    packed.n(),
-                    packed.keys(),
-                    packed.kinds(),
-                    packed.numbers(),
-                    packed.integers(),
-                    packed.texts(),
-                    packed.tuples(),
-                    packed.handles(),
-                    &mut family,
-                    &mut state,
+                    entry, p.n(), p.keys(), p.kinds(), p.numbers(), p.integers(), p.texts(), p.tuples(), p.handles(),
+                    family, state,
                 )
             }
-        };
+        })
+    }
+
+    /// A model made from ANOTHER FRAMEWORK's model description (mojolearn_estimator_new_framework, ABI 14): framework
+    /// "parsnip" (tidymodels: model "logistic_reg", mode "classification"; parsnip's main arguments by parsnip's names
+    /// and set_engine()'s by the estimator's, in `params`). The core chooses the estimator and converts the arguments;
+    /// the model is of the class the core answers.
+    pub fn from_framework(framework: &str, model: &str, mode: &str, params: &Params) -> Result<Estimator> {
+        let f = c_string(framework, "a framework name")?;
+        let m = c_string(model, "a model name")?;
+        let d = c_string(mode, "a mode")?;
+        Estimator::made(None, params.clone(), |p, family, state| {
+            // SAFETY: as `make`; framework, model and mode NUL-terminated.
+            unsafe {
+                sys::mojolearn_estimator_new_framework(
+                    f.as_ptr(), m.as_ptr(), d.as_ptr(), p.n(), p.keys(), p.kinds(), p.numbers(), p.integers(),
+                    p.texts(), p.tuples(), p.handles(), family, state,
+                )
+            }
+        })
+    }
+
+    /// THE ONE CONSTRUCTION from values (lane thin9-g1: by name, by a named constructor, by a framework's description):
+    /// `call` makes the state from the packed values, under the nested states' use locks ("A nested handle given to a
+    /// construction is read ... during the call"; no family lock: "CONSTRUCTION and FREE ... may run on any thread at
+    /// once"). ABI 11: ARRAY / INTEGERS values LENT (no copy): `params` moves into the estimator and keeps them until the
+    /// state is freed. `class` the class it is (None: the class the core answers for the state).
+    fn made(class: Option<Key>, params: Params, call: impl FnOnce(&Packed<'_>, &mut i64, &mut i64) -> i64) -> Result<Estimator> {
+        ensure_loaded()?;
+        let packed = Packed::lent_params(&params)?;
+        let (mut family, mut state) = (0i64, 0i64);
+        let nested = lock_states(None, &packed.nested);
+        let rc = call(&packed, &mut family, &mut state);
         drop(nested);
         check("estimator_new", rc)?;
         drop(packed); // its pointers into `params` end here; the values move into the estimator
-        Estimator::adopt(name, family, state, params, true)
+        match class {
+            Some(name) => Estimator::adopt(name, family, state, params, true),
+            None => Estimator::adopt_minted(family, state, params, true),
+        }
+    }
+
+    /// A state the core minted for this caller, owned now (Drop frees it, also when the class read refuses), of the
+    /// class the core answers for it (mojolearn_estimator_class).
+    fn adopt_minted(family: i64, state: i64, params: Params, params_known: bool) -> Result<Estimator> {
+        let mut est = Estimator::adopt(Cow::Borrowed(c""), family, state, params, params_known)?;
+        est.name = Cow::Owned(est.state_class()?);
+        Ok(est)
+    }
+
+    /// ADOPTS A RAW STATE (the C form of a state answered as (family, handle) words: a RESULT's int64 pairs, a handle a
+    /// C caller hands over): owned from here on, freed once by Drop, of the class the core answers for it.
+    ///
+    /// # Safety
+    /// `state` is a live handle of `family` that the core minted for this caller and that nothing else owns (no other
+    /// [`Estimator`], no RESULT that frees it): two owners would free it twice.
+    pub unsafe fn from_raw(family: i64, state: i64) -> Result<Estimator> {
+        ensure_loaded()?;
+        Estimator::adopt_minted(family, state, Params::new(), false)
     }
 
     /// THE ONE-CALL CONSTRUCTION (ABI 14, lane adapters2; core-state row 28: mojolearn_estimator_new_with_block): the
@@ -3481,21 +3598,14 @@ impl Estimator {
     pub fn save(&self) -> Result<Vec<u8>> {
         let (family, state) = (self.family, self.state);
         let _states = lock_states(self.shared.get(), &[]);
-        let mut len = 0i64;
-        // SAFETY: buf NULL asks the length and keeps the built file for the copy call (NULL RULES: "buf NULL asks the
-        // length ...; not both NULL"); len a live local.
-        let rc = unsafe { sys::mojolearn_model_save(family, state, ptr::null_mut(), 0, &mut len) };
-        check("model_save", rc)?;
-        let mut bytes = zeroed::<u8>(whole(len, "a model file's length")?, "a model file")?;
-        if !bytes.is_empty() {
-            let cap = word(bytes.len(), "a model file's length")?;
-            let dst = bytes.as_mut_ptr().cast::<c_void>();
-            // SAFETY: dst is `cap` writable bytes, the length the first call answered ("call again with a buffer of
-            // that length, which takes the kept bytes"); length NULL with a buf (NULL RULES).
-            let rc = unsafe { sys::mojolearn_model_save(family, state, dst, cap, ptr::null_mut()) };
-            check("model_save", rc)?;
-        }
-        Ok(bytes)
+        // SAFETY: buf NULL asks the length and keeps the built file for the copy call, then buf is cap writable bytes
+        // (answer_bytes; "call again with a buffer of that length, which takes the kept bytes"); len a live local.
+        let bytes = answer_bytes(
+            "model_save",
+            |buf, cap, len| unsafe { sys::mojolearn_model_save(family, state, buf.cast::<c_void>(), cap, len) },
+            || false,
+        )?;
+        Ok(bytes.unwrap_or_default())
     }
 
     /// [`Estimator::save`] written to `path` (the file is this language's; its content is the core's).
@@ -3572,8 +3682,7 @@ impl Estimator {
         // SAFETY: as Estimator::load_named (the core takes the process-wide lock for a load).
         let rc = unsafe { sys::mojolearn_model_load(bytes.as_ptr().cast::<c_void>(), length, device, &mut family, &mut state) };
         check("model_load", rc)?;
-        let mut est = Estimator::adopt(Cow::Borrowed(c""), family, state, Params::new(), false)?;
-        est.name = Cow::Owned(est.state_class()?);
+        let mut est = Estimator::adopt_minted(family, state, Params::new(), false)?;
         est.load_warnings()?;
         Ok(est)
     }
@@ -3584,18 +3693,9 @@ impl Estimator {
         ensure_loaded()?;
         let length = word(bytes.len(), "a model file's length")?;
         let src = bytes.as_ptr().cast::<c_void>();
-        let mut len = 0i64;
-        // SAFETY: `length` readable bytes; buf NULL asks the length (NULL RULES); "it reads the caller's bytes only":
-        // no lock.
-        let rc = unsafe { sys::mojolearn_model_format(src, length, ptr::null_mut(), 0, &mut len) };
-        check("model_format", rc)?;
-        let size = text_size(len, "a format tag")?;
-        let mut buf = zeroed::<u8>(size, "a format tag")?;
-        let cap = word(size, "a format tag's buffer")?;
-        // SAFETY: buf is len + 1 writable bytes and cap says so.
-        let rc = unsafe { sys::mojolearn_model_format(src, length, buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut()) };
-        check("model_format", rc)?;
-        text_until_nul(&buf, "mojolearn_model_format")
+        // SAFETY: `length` readable bytes; buf NULL asks the length, else cap writable bytes (answer_bytes); "it reads
+        // the caller's bytes only": no lock.
+        answer_text("model_format", |buf, cap, len| unsafe { sys::mojolearn_model_format(src, length, buf, cap, len) })
     }
 
     /// scikit-learn's `clone` (mojolearn_estimator_clone, ABI 10): a NEW UNFITTED estimator with this one's parameters
@@ -3859,34 +3959,12 @@ impl Estimator {
             }
         });
         check("estimator_notice", rc)?;
-        for i in 0..count {
-            let (mut len, mut category) = (0i64, 0i64);
-            let rc = self.locked(&[], || {
-                // SAFETY: buf NULL asks the length alone; len and category live locals.
-                unsafe {
-                    sys::mojolearn_estimator_notice(family, state, i, ptr::null_mut(), 0, &mut len, &mut category, ptr::null_mut())
-                }
-            });
-            check("estimator_notice", rc)?;
-            let size = whole(len, "a warning's length")?
-                .checked_add(1)
-                .ok_or_else(|| Error::adapter("RuntimeError", format!("mojolearn core answered a warning of {len} bytes")))?;
-            let mut buf = zeroed::<u8>(size, "a warning's text")?;
-            let cap = word(size, "a warning's buffer")?;
-            let rc = self.locked(&[], || {
-                // SAFETY: buf is len + 1 writable bytes and cap says so: the text and its NUL fit (the header: "a
-                // buffer too short is refused, nothing written into it").
-                unsafe {
-                    sys::mojolearn_estimator_notice(family, state, i, buf.as_mut_ptr().cast::<c_char>(), cap, &mut len, &mut category, ptr::null_mut())
-                }
-            });
-            check("estimator_notice", rc)?;
-            buf.truncate(usize::try_from(len).unwrap_or(0).min(size - 1));
-            self.warnings.push(Warning {
-                category: WarningCategory::from_word(category),
-                text: String::from_utf8_lossy(&buf).into_owned(),
-            });
-        }
+        let found = read_warnings("estimator_notice", Some(count), |i, buf, cap, len, category| {
+            // SAFETY: buf NULL with cap 0 asks the length, else buf is cap writable bytes (answer_bytes); len and
+            // category live locals.
+            self.locked(&[], || unsafe { sys::mojolearn_estimator_notice(family, state, i, buf, cap, len, category, ptr::null_mut()) })
+        })?;
+        self.warnings.extend(found);
         Ok(())
     }
 
@@ -4941,6 +5019,33 @@ impl Estimator {
         Ok(out)
     }
 
+    /// ASSIGN A FITTED ATTRIBUTE (Python's `est.components_ = values`; mojolearn_estimator_set_attribute): `values`
+    /// (any element type and rank, described: [`ArrayRef`]) converted once and copied by the core into the fitted
+    /// state; the next call uses them. Only an attribute the core marks assignable (IncrementalPCA's components_, a CNN
+    /// layer's gradients, BatchNorm's running statistics, Dropout's mask_, SkewedChi2Sampler's random_weights_, ...)
+    /// is taken; any other is refused in AttributeError's words, a shape in ValueError's, a dtype in TypeError's.
+    pub fn set_attribute(&mut self, attribute: &str, values: &ArrayRef<'_>) -> Result<()> {
+        let key = c_string(attribute, "an attribute name")?;
+        let desc = values.described();
+        let state = self.state;
+        let rc = self.locked(&[], || {
+            // SAFETY: estimator and attribute NUL-terminated; src is a live mojolearn_strided (MOJOLEARN_LAYOUT_STRIDED
+            // in dtype: "rows, cols then read from it") over the caller's borrowed elements; nothing is kept.
+            unsafe {
+                sys::mojolearn_estimator_set_attribute(
+                    self.name.as_ptr(),
+                    state,
+                    key.as_ptr(),
+                    ptr::addr_of!(desc).cast::<c_void>(),
+                    0,
+                    0,
+                    sys::MOJOLEARN_LAYOUT_STRIDED,
+                )
+            }
+        });
+        check("estimator_set_attribute", rc)
+    }
+
     /// Fitted attribute `attribute` by its Python name, in its stored dtype (the core says where it is stored and
     /// refuses an unknown name in Python's AttributeError words).
     pub fn attribute(&self, attribute: &str) -> Result<Attribute> {
@@ -5071,23 +5176,11 @@ impl Estimator {
     /// buffer), under this state's locks (a state call).
     fn state_class(&self) -> Result<CString> {
         let state = self.state;
-        let mut len = 0i64;
-        // SAFETY: buf NULL with cap 0 asks the length alone ("buf NULL asks the length"; "*length always written"); a
-        // live handle; len a live local.
-        let rc = self.locked(&[], || unsafe { sys::mojolearn_estimator_class(state, ptr::null_mut(), 0, &mut len) });
-        check("estimator_class", rc)?;
-        let size = text_size(len, "a class name")?;
-        let mut buf = zeroed::<u8>(size, "a class name")?;
-        let cap = word(size, "a class name's buffer")?;
-        // SAFETY: buf is len + 1 writable bytes and cap says so (a short buffer is refused, nothing written); len a live
+        // SAFETY: a live handle; buf NULL with cap 0 asks the length, else cap writable bytes (answer_bytes); len a live
         // local (*length is always written).
-        let rc = self.locked(&[], || unsafe {
-            sys::mojolearn_estimator_class(state, buf.as_mut_ptr().cast::<c_char>(), cap, &mut len)
-        });
-        check("estimator_class", rc)?;
-        CStr::from_bytes_until_nul(&buf)
-            .map(CStr::to_owned)
-            .map_err(|_| Error::adapter("RuntimeError", "mojolearn core: estimator_class wrote a name with no NUL"))
+        answer_cstring("estimator_class", |buf, cap, len| {
+            self.locked(&[], || unsafe { sys::mojolearn_estimator_class(state, buf, cap, len) })
+        })
     }
 
     // ---- scikit-learn's parameter calls (ABI 9) --------------------------------------------------------------------
@@ -5131,40 +5224,28 @@ impl Estimator {
     /// scikit-learn's `get_params()[key]`: the value the state was made with, else the parameter's default.
     pub fn get_param(&self, key: &str) -> Result<ParamValue> {
         let k = c_string(key, "a parameter name")?;
-        let (mut kind, mut number, mut integer, mut length, mut handle) = (0i64, 0f64, 0i64, 0i64, 0i64);
+        let (kind, number, integer, handle) = (Cell::new(0i64), Cell::new(0f64), Cell::new(0i64), Cell::new(0i64));
         let state = self.state;
-        let rc = self.locked(&[], || {
-            // SAFETY: NUL-terminated key; text_buf NULL with cap 0 asks the length alone (the header: "text_buf NULL
-            // asks the length alone"; "*text_length is ALWAYS written"); the other out-pointers live locals.
-            unsafe {
-                sys::mojolearn_estimator_get_param(state, k.as_ptr(), &mut kind, &mut number, &mut integer, ptr::null_mut(), 0, &mut length, &mut handle)
-            }
-        });
-        check("estimator_get_param", rc)?;
+        // the text buffer protocol's second call only for a TEXT value (answer_bytes)
+        let text = answer_bytes(
+            "estimator_get_param",
+            |buf, cap, len| {
+                // SAFETY: NUL-terminated key; text_buf NULL with cap 0 asks the length alone ("*text_length is ALWAYS
+                // written"), else cap writable bytes; the other out-pointers live cells.
+                self.locked(&[], || unsafe {
+                    sys::mojolearn_estimator_get_param(state, k.as_ptr(), kind.as_ptr(), number.as_ptr(), integer.as_ptr(), buf, cap, len, handle.as_ptr())
+                })
+            },
+            || kind.get() != sys::MOJOLEARN_VALUE_TEXT,
+        )?;
+        let (kind, number, integer, handle) = (kind.get(), number.get(), integer.get(), handle.get());
         Ok(match kind {
             sys::MOJOLEARN_VALUE_NONE => ParamValue::None,
             sys::MOJOLEARN_VALUE_INT => ParamValue::Int(integer),
             sys::MOJOLEARN_VALUE_FLOAT => ParamValue::Float(number),
             sys::MOJOLEARN_VALUE_BOOL => ParamValue::Bool(number != 0.0),
             sys::MOJOLEARN_VALUE_ESTIMATOR => ParamValue::Estimator(self.nested_ref(handle)),
-            sys::MOJOLEARN_VALUE_TEXT => {
-                // THE TEXT BUFFER PROTOCOL: the first call answered the length; a buffer of length + 1 bytes holds the
-                // text and its NUL (a buffer too short would be refused with nothing written: never a cut text)
-                let size = whole(length, "a parameter text's length")?
-                    .checked_add(1)
-                    .ok_or_else(|| Error::adapter("RuntimeError", format!("mojolearn core answered a text of {length} bytes")))?;
-                let mut buf = zeroed::<u8>(size, "a parameter's text")?;
-                let cap = word(size, "a parameter text's buffer")?;
-                let rc = self.locked(&[], || {
-                    // SAFETY: buf is length + 1 writable bytes and text_cap says so; the other out-pointers NULL (the
-                    // NULL RULES: "text_buf (asks the length) and every out may be NULL").
-                    unsafe {
-                        sys::mojolearn_estimator_get_param(state, k.as_ptr(), ptr::null_mut(), ptr::null_mut(), ptr::null_mut(), buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut(), ptr::null_mut())
-                    }
-                });
-                check("estimator_get_param", rc)?;
-                ParamValue::Text(text_until_nul(&buf, "mojolearn_estimator_get_param")?)
-            }
+            sys::MOJOLEARN_VALUE_TEXT => ParamValue::Text(String::from_utf8_lossy(&text.unwrap_or_default()).into_owned()),
             sys::MOJOLEARN_VALUE_NUMBERS
             | sys::MOJOLEARN_VALUE_ARRAY
             | sys::MOJOLEARN_VALUE_DICT
@@ -5407,23 +5488,16 @@ impl Estimator {
     /// read and this crate's own "MOJOLEARN-RS-STATE-1" format.)
     pub fn save_state(&self) -> Result<SavedState> {
         let (family, state) = (self.family, self.state);
-        let mut length = 0i64;
-        let rc = self.locked(&[], || {
-            // SAFETY: buf NULL sizes the blob (the two-call protocol of mojolearn_model_save); length a live local.
-            unsafe { sys::mojolearn_state_save(family, state, ptr::null_mut(), 0, &mut length) }
-        });
-        check("state_save", rc)?;
-        let size = whole(length, "the state's bytes")?;
-        let mut blob = zeroed::<u8>(size.max(1), "a state blob")?;
-        let cap = word(size, "the state's bytes")?;
-        let dst = blob.as_mut_ptr().cast::<c_void>();
-        let rc = self.locked(&[], || {
-            // SAFETY: dst is `cap` writable bytes, the size the first call answered.
-            unsafe { sys::mojolearn_state_save(family, state, dst, cap, &mut length) }
-        });
-        check("state_save", rc)?;
-        blob.truncate(whole(length, "the state's bytes")?);
-        Ok(SavedState { estimator: self.name().to_owned(), blob })
+        let blob = answer_bytes(
+            "state_save",
+            |buf, cap, len| {
+                // SAFETY: buf NULL sizes the blob (the two-call protocol of mojolearn_model_save), else cap writable
+                // bytes (answer_bytes); len a live local.
+                self.locked(&[], || unsafe { sys::mojolearn_state_save(family, state, buf.cast::<c_void>(), cap, len) })
+            },
+            || false,
+        )?;
+        Ok(SavedState { estimator: self.name().to_owned(), blob: blob.unwrap_or_default() })
     }
 
     /// The estimator a [`SavedState`] holds (mojolearn_state_load, the class expected: another class or another
@@ -5645,42 +5719,10 @@ impl<'a> ArrayRef<'a> {
         (d, sys::MOJOLEARN_LAYOUT_STRIDED)
     }
 
-    /// THE ONE ROW-MAJOR DESCRIPTOR of this array (lane thin8-g1: was written out in `word_for` alone): its own bytes,
-    /// extents and BYTE strides (row-major), its dtype word as it is. Layout only.
+    /// This array's row-major descriptor ([`describe`]): its own bytes, extents and BYTE strides, its dtype word as it
+    /// is. Layout only.
     fn described(&self) -> sys::mojolearn_strided {
-        let r = (self.rank as usize).min(8);
-        let (mut ext, mut st) = ([0i64; 8], [0i64; 8]);
-        let mut step = element_size(self.dtype) as i64;
-        for k in (0..r).rev() {
-            // driver-loop: over the axes (at most 8)
-            ext[k] = self.shape[k];
-            st[k] = step;
-            step = step.saturating_mul(self.shape[k].max(1));
-        }
-        sys::mojolearn_strided {
-            data: self.data,
-            dtype: self.dtype,
-            rank: self.rank,
-            unit: -1,
-            flags: 0,
-            count: 0,
-            extent0: ext[0],
-            extent1: ext[1],
-            extent2: ext[2],
-            extent3: ext[3],
-            extent4: ext[4],
-            extent5: ext[5],
-            extent6: ext[6],
-            extent7: ext[7],
-            stride0: st[0],
-            stride1: st[1],
-            stride2: st[2],
-            stride3: st[3],
-            stride4: st[4],
-            stride5: st[5],
-            stride6: st[6],
-            stride7: st[7],
-        }
+        describe(self.data, self.dtype, &self.shape[..(self.rank as usize).min(8)], None, 0)
     }
 
     /// lane adapt2 (an INOUT array of an admit method: an optimizer's params and grads, written IN PLACE by the core):
@@ -6283,25 +6325,12 @@ fn find_function(path: &CStr) -> Result<FunctionMeta> {
     check("function_describe", rc)?;
     let mut outputs = Vec::new();
     for k in 0..n_outputs {
-        let (mut length, mut kind, mut dtype, mut rank) = (0i64, 0i64, 0i64, 0i64);
-        // SAFETY: name_buf NULL with cap 0 asks the name's length alone ("*length ... always written"; NULL RULES:
-        // "name_buf (asks the length) and every out may be NULL"); the other out-pointers live locals.
-        let rc = unsafe { sys::mojolearn_function_output(id, k, ptr::null_mut(), 0, &mut length, &mut kind, &mut dtype, &mut rank) };
-        check("function_output", rc)?;
-        let size = whole(length, "an output name's length")?
-            .checked_add(1)
-            .ok_or_else(|| Error::adapter("RuntimeError", format!("mojolearn core answered a name of {length} bytes")))?;
-        let mut buf = zeroed::<u8>(size, "an output's name")?;
-        let cap = word(size, "an output name's buffer")?;
-        // SAFETY: buf is length + 1 writable bytes and cap says so: the name and its NUL fit (a buffer too short is
-        // refused with nothing written: never a cut name); the other out-pointers NULL.
-        let rc = unsafe {
-            sys::mojolearn_function_output(id, k, buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut(), ptr::null_mut(), ptr::null_mut(), ptr::null_mut())
-        };
-        check("function_output", rc)?;
-        let name = CStr::from_bytes_until_nul(&buf)
-            .map(CStr::to_owned)
-            .map_err(|_| Error::adapter("RuntimeError", "mojolearn core: function_output wrote a name with no NUL"))?;
+        let (mut kind, mut dtype, mut rank) = (0i64, 0i64, 0i64);
+        // SAFETY: name_buf NULL with cap 0 asks the name's length alone, else cap writable bytes (answer_bytes); the
+        // other out-pointers live locals.
+        let name = answer_cstring("function_output", |buf, cap, len| unsafe {
+            sys::mojolearn_function_output(id, k, buf, cap, len, &mut kind, &mut dtype, &mut rank)
+        })?;
         outputs.push((name, kind));
     }
     Ok(FunctionMeta { id, outputs })
@@ -6460,20 +6489,8 @@ fn read_fields_except(result: i64, skip: &[(CString, i64)], notices: bool) -> Re
 fn result_names(result: i64, count: i64) -> Result<Vec<CString>> {
     let mut names = Vec::with_capacity(whole(count, "a result's field count")?);
     for index in 0..count {
-        let mut len = 0i64;
-        // SAFETY: buf NULL asks the length (NULL RULES: "buf may be NULL (asks the length)").
-        let rc = unsafe { sys::mojolearn_result_name(result, index, ptr::null_mut(), 0, &mut len) };
-        check("result_name", rc)?;
-        let size = text_size(len, "a result field's name")?;
-        let mut buf = zeroed::<u8>(size, "a result field's name")?;
-        let cap = word(size, "a result field name's buffer")?;
-        // SAFETY: buf is len + 1 writable bytes and cap says so.
-        let rc = unsafe { sys::mojolearn_result_name(result, index, buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut()) };
-        check("result_name", rc)?;
-        let name = CStr::from_bytes_until_nul(&buf)
-            .map(CStr::to_owned)
-            .map_err(|_| Error::adapter("RuntimeError", "mojolearn core: result_name wrote a name with no NUL"))?;
-        names.push(name);
+        // SAFETY: a live result; buf NULL with cap 0 asks the length, else cap writable bytes (answer_bytes).
+        names.push(answer_cstring("result_name", |buf, cap, len| unsafe { sys::mojolearn_result_name(result, index, buf, cap, len) })?);
     }
     Ok(names)
 }
@@ -6599,25 +6616,30 @@ fn read_nested(result: i64) -> Result<FunctionOutput> {
 /// text buffer protocol (its length, then exactly that buffer). One call for a RESULT without a warning (once per
 /// public call that keeps a RESULT, never per row); a read takes no lock ("A read: any thread").
 fn read_notices(result: i64) -> Result<Vec<Warning>> {
+    read_warnings("result_notice", None, |index, buf, cap, len, category| {
+        // SAFETY: a live result handle; buf NULL with cap 0 asks the length, else cap writable bytes (answer_bytes);
+        // category and len live locals ("PAST THE END ... answers *category -1 and *length 0 and returns 0").
+        unsafe { sys::mojolearn_result_notice(result, index, category, buf, cap, len) }
+    })
+}
+
+/// THE ONE WARNING READER (lane thin9-g1: the RESULT's and the fitted state's loops merged): notice 0, 1, ... by
+/// `notice(i, buf, cap, length, category)` (the text buffer protocol per notice: [`answer_bytes`]), `count` of them
+/// (None: until *category answers -1), in the order Python raises them.
+fn read_warnings(
+    what: &str,
+    count: Option<i64>,
+    mut notice: impl FnMut(i64, *mut c_char, i64, *mut i64, *mut i64) -> i64,
+) -> Result<Vec<Warning>> {
     let mut out = Vec::new();
-    for index in 0i64.. {
-        let (mut category, mut len) = (0i64, 0i64);
-        // SAFETY: a live result handle; buf NULL asks the length ("buf NULL asks the length"); category and len live
-        // locals ("category, length may be NULL").
-        let rc = unsafe { sys::mojolearn_result_notice(result, index, &mut category, ptr::null_mut(), 0, &mut len) };
-        check("result_notice", rc)?;
-        if category < 0 {
-            break; // "PAST THE END ... answers *category -1 and *length 0 and returns 0"
-        }
-        let size = text_size(len, "a warning's text")?;
-        let mut buf = zeroed::<u8>(size, "a warning's text")?;
-        let cap = word(size, "a warning's buffer")?;
-        // SAFETY: buf is len + 1 writable bytes and cap says so (a short buffer is refused, nothing written).
-        let rc = unsafe {
-            sys::mojolearn_result_notice(result, index, ptr::null_mut(), buf.as_mut_ptr().cast::<c_char>(), cap, ptr::null_mut())
-        };
-        check("result_notice", rc)?;
-        out.push(Warning { category: WarningCategory::from_word(category), text: text_until_nul(&buf, "mojolearn_result_notice")? });
+    let mut i = 0i64;
+    while count.map_or(true, |n| i < n) {
+        // driver-loop: over the call's notices (a few), once per call that kept them
+        let category = Cell::new(-1i64);
+        let found = answer_bytes(what, |buf, cap, len| notice(i, buf, cap, len, category.as_ptr()), || category.get() < 0)?;
+        let Some(text) = found else { break };
+        out.push(Warning { category: WarningCategory::from_word(category.get()), text: String::from_utf8_lossy(&text).into_owned() });
+        i += 1;
     }
     Ok(out)
 }
@@ -7282,9 +7304,7 @@ impl Estimator {
             items.push(match *kind {
                 "tensor" | "int" => AdmitOutput::Word(words[k][0]),
                 "state" if words[k][1] != 0 => {
-                    let mut est = Estimator::adopt(Cow::Borrowed(c""), words[k][0], words[k][1], Params::new(), false)?;
-                    est.name = Cow::Owned(est.state_class()?);
-                    AdmitOutput::State(est)
+                    AdmitOutput::State(Estimator::adopt_minted(words[k][0], words[k][1], Params::new(), false)?)
                 }
                 "tensors" | "data" => AdmitOutput::Field,
                 "scalar" => AdmitOutput::Scalar,
@@ -7735,30 +7755,8 @@ mod ndarray_views {
                 .checked_mul(elem)
                 .ok_or_else(|| Error::adapter("ValueError", "an ndarray stride in bytes does not fit int64"))?;
         }
-        Ok(sys::mojolearn_strided {
-            data: data.cast::<c_void>(),
-            dtype: T::DTYPE,
-            rank: extents.len() as i64,
-            unit: -1,
-            flags: 0,
-            count: 0,
-            extent0: ext[0],
-            extent1: ext[1],
-            extent2: ext[2],
-            extent3: ext[3],
-            extent4: ext[4],
-            extent5: ext[5],
-            extent6: ext[6],
-            extent7: ext[7],
-            stride0: st[0],
-            stride1: st[1],
-            stride2: st[2],
-            stride3: st[3],
-            stride4: st[4],
-            stride5: st[5],
-            stride6: st[6],
-            stride7: st[7],
-        })
+        let r = extents.len().min(8);
+        Ok(super::describe(data.cast::<c_void>(), T::DTYPE, &ext[..r], Some(&st[..r]), 0))
     }
 
     impl<'a> StridedView<'a> {
