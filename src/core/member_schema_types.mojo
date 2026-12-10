@@ -1868,6 +1868,9 @@ struct SchemaEstimator(Movable):
     var fit_flags: Int         # C19: OR-ed into every fit's call.flags
     var routed: Bool           # C31: its family has a route row in this library
     var c_pending: String      # C27: the C path refuses the estimator in these words ("" served)
+    # lane core12 (last-g1 (a)): the class's words after close (schema "closed_text"; "" takes the core's one default,
+    # `schema_closed_text`). Read on an adapter's refusal path only (mojolearn_estimator_closed_text).
+    var closed_text: String
     var route_words: List[Int] # C20: words the route row writes (pass 2)
     var fixture: Int           # C29: 0 shared, 1 counts
     var fit_options: Int       # C21: the option words the constructor's fit_option params fill
@@ -1946,6 +1949,7 @@ struct SchemaEstimator(Movable):
         self.fit_flags = 0
         self.routed = True
         self.c_pending = String("")
+        self.closed_text = String("")
         self.route_words = List[Int]()
         self.fixture = 0
         self.fit_options = 0

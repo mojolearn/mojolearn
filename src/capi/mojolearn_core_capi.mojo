@@ -5403,6 +5403,40 @@ def mojolearn_estimator_model_format(estimator: Int, buf: Int, cap: Int, length:
         return _refused(String(error))
 
 
+# lane core12 (last-g1 (a); brief item 3): THE WORDS AFTER CLOSE, ONE DEFAULT. The old package's closeable classes
+# refused a call after close() as "RuntimeError: this <Class> has been closed" (216b2387dc bindings/trees_import_door.
+# mojo:413, TreeExplainer the same); a class whose schema states other words ("closed_text": ParallelCausalLM's
+# "RuntimeError: ParallelCausalLM is closed") keeps them. Every adapter asks this ONCE per refused call (a closed
+# model holds no state the core could name), so no language keeps fallback words of its own.
+comptime CAPI_CLOSED_TEXT = "RuntimeError: this {class} has been closed"
+
+
+def capi_closed_text(e: SchemaEstimator) -> String:
+    """The words a closed model of class `e` is refused in: its schema "closed_text", else CAPI_CLOSED_TEXT."""
+    if e.closed_text.byte_length() > 0:
+        return e.closed_text.copy()
+    return String(CAPI_CLOSED_TEXT).replace("{class}", e.name)
+
+
+@export
+def mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: Int) abi("C") -> Int:
+    """Lane core12 (last-g1 (a)): the refusal words of a call on a CLOSED (freed, reset, moved-from) model of class
+    `estimator` (a name), by the text buffer protocol (`*length` the byte count first, so a refused buffer still answers
+    it). The adapter raises them as the core's refusal (the class word first). A schema read: no state; read on the
+    refusal path only."""
+    if buf == 0 and length == 0:
+        return _arguments("mojolearn_estimator_closed_text: buf and length are both NULL")
+    try:
+        ref e = schema_estimator_ref(_estimator_index(estimator))[]
+        var text = capi_closed_text(e)
+        if length != 0:
+            _put(length, text.byte_length())
+        _copy_name(text, buf, cap, "the closed words")
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
 def _entry_here(state: Int, what: String) raises -> MemberStatePtr:
     """The live entry of `state` of any family made by THIS library (a call that names no family: set_params,
     get_param, grid, folds). Once per such call."""

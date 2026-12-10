@@ -456,7 +456,8 @@ DEVICE_OWN_TEXTS = (("TypeError: CausalLM device requires an ordinary route name
 # ---- RULE ZERO: the allow-lists (spec 0.2 - 0.9)
 
 FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators"}
-ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a closed object's refusal words
+ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's refusal words (lane core12: also in
+                  # the core table, answered by mojolearn_estimator_closed_text, the default for a class without them)
                   # lane old-python-core (manifest only): scikit-learn's tags of the class that differ from the
                   # defaults, {"<section>.<tag>": value} (input_tags.allow_nan, requires_fit, ...); the old package's
                   # per-class __sklearn_tags__ (bindings/mojolearn/_mode.py and the classes overriding it)
@@ -5169,6 +5170,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.routed = False")
     if "c_pending" in e:
         out.append("    e.c_pending = %s" % texts.add("SCHEMA_TEXT_%s_CPENDING" % c_name(e["name"]), e["c_pending"]))
+    if "closed_text" in e:
+        # lane core12 (last-g1 (a)): the class's words after close, answered by mojolearn_estimator_closed_text (a class
+        # without them takes the core's one default, core/member_schema_run.mojo `schema_closed_text`)
+        out.append("    e.closed_text = %s" % texts.add("SCHEMA_TEXT_%s_CLOSED" % c_name(e["name"]), e["closed_text"]))
     if "finish" in e:
         out.append("    e.finish = %d" % (finishes.index(e["finish"]) + 1))
     if "fit_flag" in e:

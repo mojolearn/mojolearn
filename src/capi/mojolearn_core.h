@@ -239,6 +239,7 @@
  *   mojolearn_estimator_class           buf may be NULL (asks the length); length may be NULL with a buf
  *   mojolearn_estimator_model_format    estimator may NOT be NULL; buf may be NULL (asks the length); length may be NULL
  *                                       with a buf
+ *   mojolearn_estimator_closed_text     as mojolearn_estimator_model_format (lane core12)
  *   mojolearn_estimator_grid            key may NOT be NULL; kinds, numbers by n; the rest as new_with_handles
  *   mojolearn_estimator_folds           train, test by n_train, n_test
  *   mojolearn_estimator_notice          buf (asks the length) and every out may be NULL
@@ -1925,6 +1926,13 @@ int64_t mojolearn_estimator_class(int64_t state, char *buf, int64_t cap, int64_t
  * save and the load read (core/archive_member_entry.mojo), so an adapter's one `save` picks the model file or the
  * blocks without trying. A schema read: any time, any thread. */
 int64_t mojolearn_estimator_model_format(const char *estimator, char *buf, int64_t cap, int64_t *length);
+
+/* Lane core12: the words a call on a CLOSED model of class `estimator` is refused in (an adapter's model freed by its
+ * close / reset / move: it holds no state the core could name), by the text buffer protocol: the class's own words
+ * where its schema states them ("RuntimeError: ParallelCausalLM is closed"), else the core's one default "RuntimeError:
+ * this <Class> has been closed" (the old package's). The adapter raises them as any refusal (the class word first), so
+ * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only. */
+int64_t mojolearn_estimator_closed_text(const char *estimator, char *buf, int64_t cap, int64_t *length);
 
 /* scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles
  * takes them) replace or join the state's own and the state is made again from them (its construct-stage checks run
