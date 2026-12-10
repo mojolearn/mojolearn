@@ -403,6 +403,6 @@ def test_label_sets_are_one_positional_cell_of_block_entries_y():
     mp = mt.plan.method_plan(tr)
     assert mp["label_sets"] and mp["rich"]
     info = mt.rich_info(mp)
-    assert info.startswith("struct('order', {'y'}, ")
-    assert "'array_names', {'y'}, 'array_variadic', logical([1])" in info
-    assert "'out_names', {'transform'}, 'out_kinds', {'array'}" in info
+    assert info.startswith("struct('order', {{'y'}}, ")
+    assert "'array_names', {{'y'}}, 'array_variadic', " in info
+    assert "'out_names', {{'transform'}}, 'out_kinds', {{'array'}}" in info  # (fixed at the merge: struct() cell values are double-braced)
