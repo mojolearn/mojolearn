@@ -97,6 +97,19 @@
        {"method": "fit", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}]},
        {"method": "transform", "on": "$imp", "arrays": [{"key": "X", "dtype": "F32", "rows": 10, "cols": 3, "data": [1, 0, 1, "nan", 2, 4, 3, 4, 7, 4, 1, 5, 5, 3, "nan", 6, 0, 6, 7, 2, 9, 8, 4, "nan", 9, 1, 10, 10, 3, 13]}],
         "expect": [{"shape": [10, 3]}]}
+     ]},
+    {"name": "conformal_set_params_keeps_its_held_estimator",
+     "fixture": "audit iterimp-save (core/member_host_params.mojo `_set_plain`, the same carry for a held family): SplitConformalRegressor(estimator = a LinearRegression state, confidence_level (0.5, 0.7, 0.9), prefit False) of capi/tests/smoke_misca2.h ma2_conformal, fitted and conformalized; set_params(confidence_level=(0.5, 0.7, 0.9)) carries the fit (the new state takes the held estimator_ owned; the old lets go of it before its free) or waits: either way predict_interval answers the first words, which it cannot when the old state's free took the estimator the new one predicts with",
+     "calls": [
+       {"make": {"estimator": "LinearRegression"}, "as": "$lr"},
+       {"make": {"estimator": "SplitConformalRegressor", "construct": [{"param": "estimator", "ref": "$lr"}, {"param": "confidence_level", "kind": "numbers", "value": [0.5, 0.7, 0.9]}, {"param": "prefit", "kind": "bool", "value": false}]}, "as": "$scr"},
+       {"method": "fit", "on": "$scr", "arrays": [{"key": "X_train", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}, {"key": "y_train", "dtype": "F32", "rows": 6, "cols": 0, "data": [1, 3, 5, 7, 9, 11]}]},
+       {"method": "conformalize", "on": "$scr", "arrays": [{"key": "X_conformalize", "dtype": "F32", "rows": 4, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0]}, {"key": "y_conformalize", "dtype": "F32", "rows": 4, "cols": 0, "data": [2, 5, 8, 11]}]},
+       {"method": "predict_interval", "on": "$scr", "as": "$p0", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "shape": [6, 2, 3]}]},
+       {"set_params": [{"key": "confidence_level", "kind": "numbers", "tuple": [0.5, 0.7, 0.9]}], "on": "$scr"},
+       {"method": "predict_interval", "on": "$scr", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 0, 1, 0, 2, 0, 3, 0, 4, 0, 5, 0]}],
+        "expect": [{"of": "y_pred_intervals", "same_as": "$p0.y_pred_intervals"}]}
      ]}
   ]
 }
