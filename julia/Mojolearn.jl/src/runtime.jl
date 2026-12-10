@@ -218,6 +218,8 @@ const _fp_estimator_set_attribute = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: as
 const _fp_estimator_new_framework = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: a model from a framework's description
 # ABI 11 (decision (m)): the class of a state the core made (by name, loaded, cloned, minted by a fit)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
+# lane core12 (lane del-g2): the words of a call on a closed model of a class (read on the refusal path only)
+const _fp_estimator_closed_text = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
 const _fp_result_notice = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 12 (lane CORE-VERIFY): the verify inside the core (its report and coverage are RESULT handles)
@@ -279,6 +281,7 @@ const _ENTRIES = (
     :mojolearn_estimator_set_attribute => _fp_estimator_set_attribute,
     :mojolearn_estimator_new_framework => _fp_estimator_new_framework,
     :mojolearn_estimator_class => _fp_estimator_class,
+    :mojolearn_estimator_closed_text => _fp_estimator_closed_text,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
     :mojolearn_verify_coverage => _fp_verify_coverage,
@@ -672,8 +675,12 @@ end
 function _live(m::Estimator)
     h = m.handle
     if h == 0
-        throw(MojolearnError(:ValueError, "ValueError: this $(_estimator_name(m)) was closed (close(model)): make it " *
-                                          "again"))
+        # lane del-g2 (core12): the core's words for a closed model of this class (its schema's, else "RuntimeError:
+        # this <Class> has been closed"), read on this refusal path only; deleted: the adapter's own ValueError words
+        name = _estimator_name(m)
+        throw(MojolearnError(_text_answer("estimator_closed_text") do buf, cap, len
+            ccall(_fp_estimator_closed_text[], Int64, (Cstring, Ptr{UInt8}, Int64, Ptr{Int64}), name, buf, cap, len)
+        end))
     elseif m.session != _SESSION[]
         throw(MojolearnError(:ValueError, "ValueError: this $(_estimator_name(m)) was made in another process: its " *
                                           "native state lives in the process that made it; use save_state / " *

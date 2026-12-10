@@ -688,7 +688,8 @@ const XS = case_x(FIXTURES["shared"])
     catch e
         e
     end
-    @test err isa MojolearnError && err.kind === :ValueError && occursin("was closed", err.text)
+    # (lane del-g2, core12: the core's closed words, mojolearn_estimator_closed_text)
+    @test err isa MojolearnError && err.kind === :RuntimeError && err.text == "RuntimeError: this KMeans has been closed"
     for _ in 1:200
         fit!(KMeans(n_clusters = 2, random_state = 7), X)    # dropped at once: freed by their finalizers
     end
