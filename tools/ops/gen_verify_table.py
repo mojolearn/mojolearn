@@ -1559,27 +1559,56 @@ _ARM_LINES = (("lane.fit_partial = True", "partial_fit"), ("lane.partial_fits = 
 _CALL_RE = re.compile(r'^    lane\.call_method = String\("([^"]*)"\)|^    var (?:call|after)_\d+ = VerifyCall\(String\("([^"]+)"\)\)')
 
 
-def _source_names(src):
-    """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`). One walk
-    with an explicit stack (no recursion limit on a deep spec)."""
+#: audit verify-cover2 (2026-12-10): the keys of a source whose subtree the verify never RUNS: a comparison target the
+#: C smoke checks (a function case's "same_as" method, "same_as_function"), so a name only there is not executed
+_NOT_RUN_KEYS = ("same_as", "same_as_function")
+
+
+def _source_names(src, top_estimator=True):
+    """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`), except under
+    `_NOT_RUN_KEYS`. `top_estimator` False: the source's own top-level "estimator" (a verify form's lane state) is left
+    to the caller (`lane_executes`: counted only when the lane runs something on it). One walk with an explicit stack
+    (no recursion limit on a deep spec)."""
     classes, functions, methods = set(), set(), set()
-    stack = [src]
+    stack = [(src, True)]
     while stack:
-        x = stack.pop()
+        x, top = stack.pop()
         if isinstance(x, dict):
             for key, value in x.items():
+                if key in _NOT_RUN_KEYS:
+                    continue
                 if isinstance(value, str) and value:
                     if key in _EXEC_CLASS_KEYS:
-                        classes.add(value)
+                        if top_estimator or not top or key != "estimator":
+                            classes.add(value)
                     elif key == _EXEC_FUNCTION_KEY:
                         functions.add(value)
                     elif key == _METHOD_KEY:
                         methods.add(value)
                 elif isinstance(value, (dict, list)):
-                    stack.append(value)
+                    stack.append((value, False))
         elif isinstance(x, list):
-            stack.extend(x)
+            stack.extend((item, False) for item in x)
     return classes, functions, methods
+
+
+def _lane_state_used(v):
+    """audit verify-cover2 (2026-12-10): whether a verify form RUNS something on the lane's own state, so that its
+    class reaches the digest: its fit (fit_method), its one call, calls that build it before the fit, a grid, a fit
+    output, a call on it (no "on": core VERIFY_ON_LANE), or a call value naming it ("ref" / "saved": "lane"). A form
+    whose calls all run on its makes (identity.sequence-onnx-import-*: a StandardScaler placeholder state, never fitted
+    or called) does not execute its own class."""
+    if v.get("fit_method", "fit") or v.get("call") or v.get("calls_first") or v.get("grid") or v.get("fit_output"):
+        return True
+    for call in v.get("calls") or []:
+        if not isinstance(call, dict):
+            continue
+        if not call.get("function") and not call.get("make") and call.get("on", -1) == -1:
+            return True
+        for value in call.get("values") or []:
+            if isinstance(value, dict) and "lane" in (value.get("ref"), value.get("saved")):
+                return True
+    return False
 
 
 def _state_kinds(outputs, est_rows):
@@ -1592,8 +1621,13 @@ def lane_executes(lane, est_rows, fn_rows):
     """(estimator rows, function rows) lane `lane` executes: its own row, every class, named constructor and function
     its source names that is a manifest row, the class each named constructor builds ("constructs"), the state classes
     the functions it calls answer, and (to a fixed point) the state classes the methods it calls answer on a class it
-    holds."""
-    classes, functions, methods = _source_names(lane.get("src") or {})
+    holds. A verify form's own top-level estimator (the lane's state) counts only when the lane runs something on it
+    (`_lane_state_used`; audit verify-cover2)."""
+    src = lane.get("src") or {}
+    form = lane["kind"] == 0 and isinstance(src.get("fit_method"), str)  # a verify form (it always names fit_method)
+    classes, functions, methods = _source_names(src, top_estimator=not form)
+    if form and isinstance(src.get("estimator"), str) and src["estimator"] and _lane_state_used(src):
+        classes.add(src["estimator"])
     if lane["kind"] == 1:
         functions.add(lane["function"])
     elif lane.get("own"):
