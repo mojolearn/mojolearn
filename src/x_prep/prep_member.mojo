@@ -7410,7 +7410,9 @@ def _outputs(call: _Call) raises:
             # its codes are int32 and its inverse 64-bit class words, left in the caller's arena (kind 18's note);
             # the C form's binarizers are as wide as the fitted classes
             raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
-        if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and _invertible(kind)):
+        if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM and (
+                _invertible(kind) or (kind == PREP_KIND_SC_POINTWISE and source[1] == Float64(PREP_SC_ASINH)))):
+            # (lane fix-csmoke: ArcsinhTransformer's inverse is sized as its transform, as the fitted state's below)
             member_unsupported(_kind_name(kind), call[].flags)
         if kind == PREP_KIND_POLYNOMIAL:
             if call[].param_count != PREP_POLY_PARAM_COUNT:
@@ -7478,8 +7480,13 @@ def _outputs(call: _Call) raises:
         return
     if slot[].kind() == PREP_KIND_LABEL:
         raise Error("member ABI: a LabelEncoder member's outputs are the words its caller's arena receives")
+    # lane fix-csmoke (round 1: csmoke_a.fam2f_arcsinh's inverse_transform refused "a ArcsinhTransformer member has no
+    # inverse_transform" by this sizing; the member inverts it, its capabilities say MEMBER_CAN_INVERSE_TRANSFORM):
+    # ArcsinhTransformer's inverse is sized as its transform (X's width)
     if call[].flags != MEMBER_OP_TRANSFORM and not (call[].flags == MEMBER_OP_INVERSE_TRANSFORM
-                                                    and _invertible(slot[].kind())):
+                                                    and (_invertible(slot[].kind()) or (
+                                                        slot[].kind() == PREP_KIND_SC_POINTWISE
+                                                        and slot[].words[1] == Float64(PREP_SC_ASINH)))):
         member_unsupported(_name(slot), call[].flags)
     if not slot[].fitted:
         raise Error("NotFittedError: this " + _name(slot) + " member's output width is known after its fit")
