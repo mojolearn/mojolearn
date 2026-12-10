@@ -130,6 +130,141 @@ def cases_from_texts(member_json_text, function_json_text, member_case_docs=None
                       member_records(member_case_docs, manifest or {}))
 
 
+# ---- THE READER (lane cases-one, 2026-12-10; json-compact-PLAN-B step 1): the exact inverse of `cases_text`, so that
+# the tools read the one committed case file instead of the two JSON documents it was written from. A number comes back
+# as the type and value JSON gave it (i -> int of any size, d -> float: repr round-trips, "-0.0", "nan", "inf",
+# "-inf"); a string's escapes are undone; an object keeps its entries' order. Lines split on "\n" only (str.splitlines
+# would also cut at U+0085, U+2028 and U+2029, which `_text` leaves raw), and the file is decoded from its bytes (no
+# newline translation).
+
+#: the one committed case file
+CASES = TESTS_DIR / "conformance.cases"
+_UNESCAPE = {"\\": "\\", "t": "\t", "n": "\n", "r": "\r"}
+
+
+def _untext(s):
+    """The inverse of `_text`."""
+    if "\\" not in s:
+        return s
+    out, i, n = [], 0, len(s)
+    while i < n:
+        ch = s[i]
+        if ch != "\\":
+            out.append(ch)
+            i += 1
+            continue
+        nxt = s[i + 1] if i + 1 < n else ""
+        if nxt and nxt in _UNESCAPE:
+            out.append(_UNESCAPE[nxt])
+            i += 2
+        elif nxt == "x" and i + 4 <= n:
+            out.append(chr(int(s[i + 2:i + 4], 16)))
+            i += 4
+        else:
+            raise ValueError("conformance_cases: a bad escape at %d of %r" % (i, s[:80]))
+    return "".join(out)
+
+
+def _value(toks, i):
+    """The JSON value whose tokens start at toks[i] (FORMAT above), and the index after them."""
+    t = toks[i]
+    head, rest = t[:1], t[1:]
+    if head == "n" and not rest:
+        return None, i + 1
+    if head == "t" and not rest:
+        return True, i + 1
+    if head == "f" and not rest:
+        return False, i + 1
+    if head == "i":
+        return int(rest), i + 1
+    if head == "d":
+        return float(rest), i + 1
+    if head == "s":
+        return _untext(rest), i + 1
+    if head == "a":
+        count = int(rest)
+        out = []
+        i += 1
+        for _ in range(count):
+            v, i = _value(toks, i)
+            out.append(v)
+        return out, i
+    if head == "o":
+        count = int(rest)
+        out = {}
+        i += 1
+        for _ in range(count):
+            key = toks[i]
+            if key[:1] != "k":
+                raise ValueError("conformance_cases: an object entry starts %r, not a k token" % key[:80])
+            v, i = _value(toks, i + 1)
+            out[_untext(key[1:])] = v
+        return out, i
+    raise ValueError("conformance_cases: an unknown token %r" % t[:80])
+
+
+def _hash_word(word):
+    """A header hash as `cases_text` wrote it with %s: an integer, None, or a text."""
+    if word == "None":
+        return None
+    try:
+        return int(word)
+    except ValueError:
+        return word
+
+
+def read_cases(text):
+    """The parsed case file: {"F": the fixtures object, "E" / "S" / "V" / "X" / "M": the lists of records in file
+    order, "schema_hash", "function_schema_hash": the header's}. Raises ValueError on a malformed line, a record that
+    leaves tokens over, or a kind count that differs from the header's `# count` line."""
+    out = {kind: [] for kind in KINDS}
+    out["F"] = None
+    out["schema_hash"] = out["function_schema_hash"] = None
+    counts = {}
+    for number, line in enumerate(text.split("\n"), 1):
+        if not line:
+            continue
+        if line.startswith("#"):
+            words = line[1:].split()
+            if len(words) == 4 and words[0] == "schema_hash" and words[2] == "function_schema_hash":
+                out["schema_hash"], out["function_schema_hash"] = _hash_word(words[1]), _hash_word(words[3])
+            elif len(words) == 3 and words[0] == "count" and words[1] in KINDS:
+                counts[words[1]] = int(words[2])
+            continue
+        toks = line.split("\t")
+        kind = toks[0]
+        if kind not in KINDS or len(toks) < 2:
+            raise ValueError("conformance_cases: line %d is no record (kind %r)" % (number, kind[:8]))
+        value, end = _value(toks, 1)
+        if end != len(toks):
+            raise ValueError("conformance_cases: line %d leaves %d tokens over" % (number, len(toks) - end))
+        if kind == "F":
+            out["F"] = value
+        else:
+            out[kind].append(value)
+    for kind, n in counts.items():
+        got = (0 if out["F"] is None else 1) if kind == "F" else len(out[kind])
+        if got != n:
+            raise ValueError("conformance_cases: the header counts %d %s records, the file has %d" % (n, kind, got))
+    return out
+
+
+def read_cases_file(path=None):
+    """`read_cases` of the file at `path` (the repository's capi/tests/conformance.cases by default)."""
+    return read_cases(Path(path or CASES).read_bytes().decode("utf-8"))
+
+
+def documents(cases):
+    """The two documents the case file was written from, as the tools read them: (member, function) with the member
+    document's "schema_hash", "fixtures", "fixture" (fixtures["shared"]), "estimators", "split_outputs",
+    "verify_lanes" and the function document's "schema_hash", "functions". `cases` is `read_cases`' result."""
+    fixtures = cases["F"] if cases["F"] is not None else {}
+    member = {"schema_hash": cases["schema_hash"], "fixture": fixtures.get("shared"), "fixtures": fixtures,
+              "estimators": cases["E"], "verify_lanes": cases["V"], "split_outputs": cases["S"]}
+    function = {"schema_hash": cases["function_schema_hash"], "functions": cases["X"]}
+    return member, function
+
+
 # ---- MEMBER CASES (lane cases-m, 2026-12-09; the specification: docs/plans/CONFORMANCE_MEMBER_CASES.md) ----------
 #
 # One vocabulary with the forms that already exist: the construct values are conformance.json's / the estimator
