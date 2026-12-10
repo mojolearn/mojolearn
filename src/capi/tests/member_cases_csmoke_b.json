@@ -867,11 +867,11 @@
      "refusal": {"text": "TypeError: memoryview: a bytes-like object is required, not 'NoneType'"}},
 
     {"name": "p3gp_regressor_case_unfitted_predict",
-     "fixture": "capi/tests/smoke_p3gp.h:334-344 gp3_regressor_case (audit-p3-m-gp): an unfitted GaussianProcessRegressor().predict on the shared fixture refused in the door's words (bindings/gpr_member_public_door.mojo:787)",
+     "fixture": "capi/tests/smoke_p3gp.h:334-344 gp3_regressor_case (audit-p3-m-gp): an unfitted GaussianProcessRegressor().predict on the shared fixture refused in the door's words: scikit-learn's NotFittedError of the deleted lifecycle door (old bindings/gp_public_lifecycle_pyapi_door.mojo:288; audit deleted-doors-audit G4, 52a330a221, gaussian_process/gp_member.mojo `_query`; lane fix-csmoke: the case kept the older bindings/gpr_member_public_door.mojo:787 words)",
      "estimator": "GaussianProcessRegressor",
      "calls": [
        {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 12, "cols": 3, "data": [-0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, -0.25, 0.0, 0.25, 0.0, 0.25, -0.25, 0.25, -0.25, 0.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0, 9.75, 10.0, 10.25, 10.0, 10.25, 9.75, 10.25, 9.75, 10.0]}],
-        "refusal": {"text": "mojolearn GaussianProcessRegressor: call fit() first (the unfitted-prior arm of sklearn's predict is not implemented)"}}
+        "refusal": {"text": "NotFittedError: This GaussianProcessRegressor instance is not fitted yet. Call 'fit' with appropriate arguments before using predict."}}
      ]},
 
     {"name": "p3gp_regressor_case_sample_y_and_lml",

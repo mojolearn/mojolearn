@@ -2897,6 +2897,25 @@ def _unsized(estimator: String, method: String) -> String:
         + "core (its shape names a size the inputs do not give): pass its dsts")
 
 
+def _keywords_first(record: MemberSchemaRecord, m: Int, call: MemberCall, keys: List[String],
+                    values: List[SchemaValue]) raises:
+    """THE CALL'S KEYWORDS CHECKED BEFORE A SIZING REFUSAL (lane fix-csmoke, round 1: GaussianProcessRegressor.
+    sample_y(n_samples=1.5) answered "its output is not sized by the core" and kneighbors(n_neighbors=2.5) the member's
+    "n_neighbors must be in [1, reference rows]" where Python's own words are "TypeError: ... must be an int"): method
+    `m`'s keyword checks at the call stage (`schema_check_given`, as `member_host_call` runs them), raised in their
+    words; returns when they pass, and the caller raises its sizing refusal. Refusal path only: a call that is sized
+    never runs it (its checks run once, in `member_host_call`)."""
+    if len(keys) == 0:
+        return
+    ref view = schema_method_view_ref(record.index, m)[]
+    var read = schema_given(view, keys, values)
+    schema_check_missing(view, read)
+    var at = SchemaAt()
+    at.n_samples = call.x.rows if call.x.given() else -1
+    at.n_features = call.x.cols if call.x.given() else -1
+    schema_check_given(view, read, -1, True, at)
+
+
 def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operation: Int, mut call: MemberCall,
                             keys: List[String], values: List[SchemaValue], mut kept: List[ResultArray],
                             list_cut: Bool = True) raises:
@@ -3001,11 +3020,13 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
             # words) or in member-ABI words: the refusal above; any other text is the member's own refusal of the
             # call (an unfitted state, in Python's words) and stands
             var why = String(error)
+            _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             if why.startswith("member ABI:") or (why.startswith("AttributeError: a ")
                                                    and why.find(" member has no ") >= 0):
                 raise Error(_unsized(e.name, method.name))
             raise error^
         if ask.dst.rows <= 0 or ask.out_cols <= 0:
+            _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
             raise Error(_unsized(e.name, method.name))
         # lane fix-trees-meta (smoke 2afcec3334: the trees' predict_with_leaves): a query whose SECOND output is a
         # matrix of another width than the first (prediction rows x outputs, leaves rows x trees) has that width
@@ -3039,6 +3060,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
                 keyworded = False
         if not keyworded:
             if not answered:
+                _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
                 raise Error(said)
             ask = plain^
     _ = len(options)  # read by the member through ask.params
@@ -3058,6 +3080,7 @@ def member_host_call_result(plan: MemberPlan, record: MemberSchemaRecord, operat
     var empty_x = rows <= 0 and ask.out_cols > 0 and call.x.rows == 0 and call.x.cols > 0 and (
         method.size_rule != SCHEMA_SIZE_SQUARE)
     if (rows <= 0 or ask.out_cols <= 0) and not zero_width and not empty_x:
+        _keywords_first(record, m, call, keys, values)  # lane fix-csmoke: a bad keyword's words first
         raise Error("NotImplementedError: mojolearn core C API: " + e.name + "." + method.name + "'s member does not "
             + "size this call's output (its OUTPUTS answers no rows for it): pass its dsts")
     var dtype = ask.out_dtype
