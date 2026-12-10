@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Start .github/workflows/verify-smoke.yml on one measurement build's packed core wheel.
+"""Start .github/workflows/verify-smoke.yml on one measurement build's packed core wheel (and, on the same uploaded C
+library, .github/workflows/adapter-tests.yml: every language adapter's own tests, one per runner; lane cicd-eval).
 
     python3 tools/ops/verify_smoke_dispatch.py --wheel-dir <wheel dir> [--core-lib-dir DIR] [--ref BRANCH] [--dry-run]
     python3 tools/ops/verify_smoke_dispatch.py --workflow fast-trial --wheel-dir ... [--families 0xfffffff]
@@ -249,7 +250,26 @@ def dispatch(wheel_dir, ref="", commit="", dry=False, days=2, python=None, core_
         raise SystemExit(f"verify smoke: gh workflow run failed: {(p.stderr or p.stdout).strip()[-400:]}")
     print(f"VERIFY-SMOKE dispatched {WORKFLOW} on --ref {ref} for {commit[:12]} ({wheel.name}; C library {archive.name}: "
           f"{libs}); run-name 'verify-smoke {commit} {token}'; find it: gh run list --workflow {WORKFLOW} -L 5")
+    # THE ADAPTERS' OWN TESTS on the same uploaded C library (lane cicd-eval, 2026-12-10: no gate ran them): one more
+    # dispatch, .github/workflows/adapter-tests.yml, one adapter per runner. It reports; a failed dispatch (a --ref
+    # older than the workflow) is said and does not fail the verify smoke's dispatch
+    q = subprocess.run(adapter_tests_argv(ref, commit, lib_url, lib_digest, token), cwd=ROOT, capture_output=True,
+                       text=True)
+    if q.returncode != 0:
+        print(f"ADAPTER-TESTS not dispatched ({ADAPTER_WORKFLOW} on --ref {ref}): {(q.stderr or q.stdout).strip()[-300:]}")
+    else:
+        print(f"ADAPTER-TESTS dispatched {ADAPTER_WORKFLOW} on --ref {ref} for {commit[:12]}; run-name "
+              f"'adapter-tests {commit} {token}'; find it: gh run list --workflow {ADAPTER_WORKFLOW} -L 5")
     return token
+
+
+ADAPTER_WORKFLOW = "adapter-tests.yml"
+
+
+def adapter_tests_argv(ref, commit, lib_url, lib_digest, token):
+    """The `gh workflow run adapter-tests.yml` command over the verify smoke's uploaded C library archive."""
+    return ["gh", "workflow", "run", ADAPTER_WORKFLOW, "--ref", ref, "-f", f"ref={commit}",
+            "-f", f"core_lib_url={lib_url}", "-f", f"core_lib_sha256={lib_digest}", "-f", f"token={token}"]
 
 
 def main(argv=None):

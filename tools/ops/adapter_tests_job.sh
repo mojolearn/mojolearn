@@ -90,9 +90,11 @@ pkgs=()
 { wanted cpp || wanted c; } && { command -v cmake > /dev/null || pkgs+=(cmake); command -v g++ > /dev/null || pkgs+=(g++); }
 wanted r && { command -v Rscript > /dev/null || pkgs+=(r-base r-base-dev); Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 || pkgs+=(r-cran-testthat); }
 wanted matlab && { command -v octave > /dev/null && command -v mkoctfile > /dev/null || pkgs+=(octave liboctave-dev); }
+SUDO=""; [ "$(id -u)" = 0 ] || SUDO="sudo"   # the box runs as root; a GitHub runner has passwordless sudo
 if [ "${#pkgs[@]}" -gt 0 ]; then
     say "apt: ${pkgs[*]}"
-    { DEBIAN_FRONTEND=noninteractive apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkgs[@]}"; } >> "$TCLOG" 2>&1 \
+    { $SUDO env DEBIAN_FRONTEND=noninteractive apt-get update -qq \
+        && $SUDO env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${pkgs[@]}"; } >> "$TCLOG" 2>&1 \
         || say "apt-get install ${pkgs[*]} failed (toolchains.log): those adapters will report it"
 fi
 tc_pids=()

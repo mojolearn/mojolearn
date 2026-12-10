@@ -1,0 +1,109 @@
+# Adapter tests: each language adapter's own tests over one measurement build's CPU C library, on the free GitHub
+# runners (lane cicd-eval, 2026-12-10). Until this workflow no gate ran any adapter's tests; the first run by hand
+# (2026-12-10) found seven of nine failing on first contact.
+#
+# The library is not built here (a full library needs ~90 GiB; a runner has 16 GB): the run takes the build's CPU
+# column as the verify smoke does, a presigned GET of a .tar.gz of build/capi with its Mojo runtime libraries
+# (tools/ops/verify_smoke_dispatch.py uploads it: core_lib_url / core_lib_sha256), checked by its sha256. The body is
+# tools/ops/adapter_tests_job.sh, the same script the CPU box runs after a library build: ONE ADAPTER PER RUNNER (the
+# matrix), so the adapters run side by side and one adapter's hang never holds another. The box run covers the three
+# this matrix leaves out: python (the pixi test environment), mojo (it compiles the core) and the C smoke (it reads
+# build/capi of the checkout).
+#
+# It REPORTS: a red adapter is a red job and its logs artifact; nothing waits on it. `blocking: 1` passes AT_BLOCKING=1
+# (the script's header says when that becomes the default).
+
+name: Adapter tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "the library's source commit (40 hex): its adapters and their tests run against the library"
+        required: true
+      core_lib_url:
+        description: "a presigned GET of the CPU column's C library archive (.tar.gz of build/capi with its runtime libraries)"
+        required: true
+      core_lib_sha256:
+        description: "the archive's sha256"
+        required: true
+      adapters:
+        description: "JSON list of adapters (cpp, go, rust, julia, r, lean, matlab)"
+        required: false
+        default: '["cpp","go","rust","julia","r","lean","matlab"]'
+      blocking:
+        description: "1: a red adapter fails its job (AT_BLOCKING=1); 0: the job reports (the script still exits red on a setup failure)"
+        required: false
+        default: "0"
+      token:
+        description: "a label the dispatcher finds its run by"
+        required: false
+        default: ""
+
+run-name: "adapter-tests ${{ inputs.ref }} ${{ inputs.token }}"
+
+permissions:
+  contents: read
+
+jobs:
+  adapter:
+    strategy:
+      fail-fast: false
+      matrix:
+        adapter: ${{ fromJSON(inputs.adapters) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Toolchain cache (Go, Rust, Julia, Lean and their package caches; AGENTS.md "Keep caches")
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: ${{ runner.temp }}/toolchains
+          key: adapter-toolchains-${{ matrix.adapter }}-${{ hashFiles('lean/lean-toolchain', 'rust/Cargo.toml', 'go/mojolearn/go.mod', 'julia/Mojolearn.jl/Project.toml') }}
+          restore-keys: adapter-toolchains-${{ matrix.adapter }}-
+      - name: Fetch the build's C library (sha256 checked)
+        env:
+          CORE_LIB_URL: ${{ inputs.core_lib_url }}
+          CORE_LIB_SHA256: ${{ inputs.core_lib_sha256 }}
+        run: |
+          [[ "$CORE_LIB_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "core_lib_sha256 must be a sha256"; exit 2; }
+          mkdir -p "$RUNNER_TEMP/core-lib"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/core-lib.tar.gz" "$CORE_LIB_URL"
+          echo "$CORE_LIB_SHA256  $RUNNER_TEMP/core-lib.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/core-lib.tar.gz" -C "$RUNNER_TEMP/core-lib"
+          dir=$(dirname "$(find "$RUNNER_TEMP/core-lib" -name 'libmojolearn_core.so' | head -n 1)")
+          [ -f "$dir/libmojolearn_core.so" ] || { echo "no libmojolearn_core.so in the archive"; exit 1; }
+          echo "AT_LIB_DIR=$dir" >> "$GITHUB_ENV"
+          echo "AT_RUNTIME_LIB_DIR=$dir" >> "$GITHUB_ENV"
+      - name: The ${{ matrix.adapter }} adapter's own tests (tools/ops/adapter_tests_job.sh)
+        env:
+          AT_ADAPTERS: ${{ matrix.adapter }}
+          AT_BLOCKING: ${{ inputs.blocking }}
+          AT_TOOLCHAINS: ${{ runner.temp }}/toolchains
+          AT_TIMEOUT: "4800"
+          MOJOLEARN_RESULTS_DIR: ${{ runner.temp }}/adapter-out
+          CPU_CHECKS_HOME: ${{ runner.temp }}/cpu-checks
+        run: |
+          rc=0   # `bash -eo pipefail`: capture the rc, so the summary always prints
+          bash tools/ops/adapter_tests_job.sh > "$RUNNER_TEMP/adapter.log" 2>&1 || rc=$?
+          tail -n 30 "$RUNNER_TEMP/adapter.log"
+          cp "$RUNNER_TEMP/adapter.log" "$RUNNER_TEMP/adapter-out/" 2> /dev/null || true
+          # reporting (blocking 0): the job is still red when its adapter is, so the run page shows which
+          if [ "$rc" -eq 0 ] && ! grep -q '^- ${{ matrix.adapter }}: green' "$RUNNER_TEMP/adapter-out/SUMMARY.md" 2> /dev/null; then
+            rc=1
+          fi
+          exit "$rc"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: adapter-tests-${{ matrix.adapter }}
+          path: ${{ runner.temp }}/adapter-out/
+          retention-days: 14
+          if-no-files-found: warn
