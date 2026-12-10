@@ -6863,8 +6863,12 @@ def manifest_verify():
                                 "unstable": 5},
             "verify_report": [["lane", "text"], ["kind", "int64"], ["outcome", "int64"], ["digest", "text"],
                               ["expected", "text"], ["text", "text"]],
+            # lane verify-cover2 (2026-12-10): "covered" (how many lanes EXECUTE the name, read from the lanes' own
+            # sources; 0 only for a name tools/ops/verify_coverage_exempt.tsv lists) and "covered_by" (those lanes'
+            # names), core/core_verify.mojo `verify_coverage_report`
             "verify_coverage": [["name", "text"], ["kind", "int64"], ["lane", "int64"], ["fixture", "int64"],
-                                ["digest", "int64"], ["reference", "int64"], ["why", "text"]]}
+                                ["digest", "int64"], ["reference", "int64"], ["why", "text"], ["covered", "int64"],
+                                ["covered_by", "text"]]}
 
 
 def functions_manifest(functions):
