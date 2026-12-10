@@ -1281,6 +1281,7 @@ def admit_rs(e, m, cell, names):
     fixed = []
     variadic = None
     order = []  # lane adapt2: the array block in the DECLARED order ((form, expr)), held arrays and several lists
+    named = []  # lane fix-cpp-args: a named block's sources ((form, argument, core name, optional)), declared order
     extra = []  # adapters4 (genfix4 G4-2): (param, arg) of an estimator param whose held arrays the block passes
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
@@ -1305,7 +1306,19 @@ def admit_rs(e, m, cell, names):
         fixed.append(arg)
         record("%s.%s" % (e["name"], name), "argument %s" % a["name"], a["name"], arg)
         if m.get("arrays_named"):
-            args.append("%s: &[(&str, ArrayRef<'_>)]" % arg)
+            # lane fix-cpp-args (2026-12-10): a named block's sources in the declared order: a variadic array is a
+            # caller-named list, a declared one ONE array sent under its core name (the conformal X_train / y_train,
+            # MoEBlock's router), as Python's block holds them (_dict_of_block). Each was a list argument the body never
+            # read: only the LAST array's list was sent (`variadic = ("named", arg)` overwrote it).
+            if a.get("variadic"):
+                args.append("%s: &[(&str, ArrayRef<'_>)]" % arg)
+                named.append(("list", arg, a["name"], False))
+            elif a.get("optional"):
+                args.append("%s: Option<ArrayRef<'_>>" % arg)
+                named.append(("one", arg, a["name"], True))
+            else:
+                args.append("%s: ArrayRef<'_>" % arg)
+                named.append(("one", arg, a["name"], False))
             variadic = ("named", arg)
             continue
         if a.get("variadic"):
@@ -1324,9 +1337,26 @@ def admit_rs(e, m, cell, names):
     lines = ["    /// `%s` of the Python class: a typed core admission (its values checked by the core, in Python's" % public,
              "    /// order and words; every keyword through [`Options::keyword`], a list of tensors as",
              "    /// [`Value::Tensors`])."] + fallback_doc(public, wanted, name)
-    if variadic and variadic[0] == "named":
+    if variadic and variadic[0] == "named" and len(named) == 1 and named[0][0] == "list":
         body = ["        let keys_: Vec<&str> = %s.iter().map(|(k, _)| *k).collect();" % variadic[1],
                 "        let arrays_: Vec<Option<ArrayRef<'_>>> = %s.iter().map(|(_, a)| Some(*a)).collect();" % variadic[1]]
+        keys = "Some(&keys_)"
+    elif variadic and variadic[0] == "named":
+        # (lane fix-cpp-args: the declared arrays under their names, then each list's entries, a key the block
+        # already holds skipped: one array per key, the first given, as Python's _dict_of_block)
+        body = ["        let mut keys_: Vec<&str> = Vec::new();",
+                "        let mut arrays_: Vec<Option<ArrayRef<'_>>> = Vec::new();"]
+        for k, (form, arg, core, optional) in enumerate(named):
+            if form == "one" and optional:
+                body += ["        if let Some(a) = %s {" % arg, "            keys_.push(%s);" % rust_str(core),
+                         "            arrays_.push(Some(a));", "        }"]
+            elif form == "one":
+                body += ["        keys_.push(%s);" % rust_str(core), "        arrays_.push(Some(%s));" % arg]
+            else:
+                body.append("        for (k, a) in %s.iter() {" % arg)
+                if k:
+                    body.append("            if keys_.contains(k) { continue; }")
+                body += ["            keys_.push(*k);", "            arrays_.push(Some(*a));", "        }"]
         keys = "Some(&keys_)"
     elif len([f for f, _ in order if f == "list"]) > 1 or any(x == "self.held" for _, x in order) or extra:
         # (lane adapt2: the held arrays and the caller's lists, in the declared order)
@@ -2771,7 +2801,160 @@ def render(manifest, conformance, function_conformance=None):
     cases from src/capi/tests/conformance.cases; the runner's registry is `estimators::registry`). The manifest is read
     once (plan.build_plans); everything below renders plans."""
     plans = plan.build_plans(manifest, conformance, function_conformance)
-    return {SYS_OUT: sys_text(plans["words"]),
-            EST_OUT: estimators_text(plans),
-            FN_OUT: functions_text(plans),
-            CONST_OUT: constants_text(plans)}
+    out = {SYS_OUT: sys_text(plans["words"]),
+           EST_OUT: estimators_text(plans),
+           FN_OUT: functions_text(plans),
+           CONST_OUT: constants_text(plans)}
+    for path in (EST_OUT, FN_OUT):
+        no_unused_parameters(path, out[path])
+    return out
+
+
+class UnusedParameter(Exception):
+    """A generated Rust function names a parameter its body never reads (audit fix-cpp-args, 2026-12-10: the conformal
+    fit took x_train and y_train and sent only fit_params_arrays). rustc only WARNS of an unused variable and a default
+    cargo build does not fail on a warning, so generation FAILS here, naming the function and the parameter. A
+    parameter named `_x` is Rust's own "unused on purpose" and is not reported. Not a Refused (nothing catches it)."""
+
+
+#: a Rust string literal (b"", c"" prefixes stay outside it, as identifiers' letters) or a char / byte literal of ONE
+#: character (a lifetime `'a` or `'_` has no closing quote right after it, so it is not a literal)
+_RS_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\(?:x[0-9a-fA-F]{2}|u\{[0-9a-fA-F]+\}|.)|[^\'\\\n])\'')
+#: a format macro's inline capture inside a literal (`format!("{n}")`, `{x:?}`): a use of `n` / `x`
+_RS_CAPTURE = re.compile(r"\{([A-Za-z_]\w*)(?::[^{}]*)?\}")
+#: the head of a function: visibility and qualifiers, `fn`, its name, its generics, its opening parenthesis
+_RS_FN_HEAD = re.compile(r"\s*(?:pub(?:\([^)]*\))?\s+)?(?:(?:const|async|unsafe|extern(?:\s+\"[^\"]*\")?)\s+)*fn\s+"
+                         r"([A-Za-z_]\w*)\s*")
+
+
+def _rs_code_only(line):
+    """`line` as code: its literals emptied (a format capture inside one kept as a use), its // and one-line /* */
+    comments removed. One scan from the left."""
+    out, k, n = [], 0, len(line)
+    while k < n:
+        two = line[k:k + 2]
+        if two == "//":
+            break
+        if two == "/*":
+            end = line.find("*/", k + 2)
+            out.append(" ")
+            k = n if end < 0 else end + 2
+            continue
+        if line[k] in "\"'":
+            lit = _RS_LITERAL.match(line, k)
+            if lit:
+                caps = _RS_CAPTURE.findall(lit.group(0)) if line[k] == '"' else []
+                out.append(line[k] * 2 + "".join(" %s " % c for c in caps))
+                k = lit.end()
+                continue
+        out.append(line[k])
+        k += 1
+    return "".join(out)
+
+
+def _rs_closing(text, start, opening, closing):
+    """The index of the bracket closing the one at text[start], or -1 when it does not close in `text`."""
+    depth = 0
+    for k in range(start, len(text)):
+        if text[k] == opening:
+            depth += 1
+        elif text[k] == closing:
+            depth -= 1
+            if depth == 0:
+                return k
+    return -1
+
+
+def _rs_parameter_names(params):
+    """The named parameters of a Rust parameter list's text (code only): `self` in any form, a pattern that is not a
+    plain name and a `_name` give none; `mut x: T` gives x."""
+    flat = params.replace("->", "  ").replace("::", "  ")
+    parts, depth, cur = [], 0, ""
+    for ch in flat:
+        if ch in "([{<":
+            depth += 1
+        elif ch in ")]}>":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    names = []
+    for part in parts:
+        if ":" not in part:
+            continue  # (the receiver: self, &self, &mut self, mut self, &'a self)
+        found = re.fullmatch(r"\s*(?:mut\s+)?([A-Za-z_]\w*)\s*", part.split(":", 1)[0])
+        if found and found.group(1) not in ("self", "_") and not found.group(1).startswith("_"):
+            names.append(found.group(1))
+    return names
+
+
+def unused_parameters(text):
+    """Every (line number, function, parameter) of `text`'s function definitions whose body never names a parameter
+    of its own, read from the emitted text itself: a definition is one line holding `fn`, its name and its whole
+    parameter list (a head whose list does not close on its line FAILS: the scan must see every function); its body
+    runs from the `{` after the list to its matching `}`. Literals and comments are not uses (a format capture is)."""
+    lines = text.split("\n")
+    code = [_rs_code_only(line) for line in lines]
+    found = []
+    i = 0
+    # (one pass over the emitted lines, at generation: a body found is skipped whole, so the scan is serial by nature)
+    while i < len(lines):
+        line = code[i]
+        head = _RS_FN_HEAD.match(line)
+        if head is None:
+            i += 1
+            continue
+        k = head.end()
+        if line[k:k + 1] == "<":
+            # (the generics: <'a>, <T: Into<Value>>; "->" is no closing bracket)
+            k = _rs_closing(line.replace("->", "  "), k, "<", ">") + 1
+            k = line.find("(", k) if k > 0 else -1
+        if k < 0 or line[k:k + 1] != "(":
+            raise UnusedParameter("rust_template: line %d: cannot read the parameter list of fn %s" % (
+                i + 1, head.group(1)))
+        close = _rs_closing(line, k, "(", ")")
+        if close < 0:
+            raise UnusedParameter("rust_template: line %d: fn %s's parameter list does not close on its line; the "
+                                  "unused-parameter scan reads one-line heads only" % (i + 1, head.group(1)))
+        rest = line[close + 1:]
+        brace = rest.find("{")
+        if brace < 0 or ";" in rest[:brace]:
+            i += 1  # (a declaration without a body: a trait's or an extern block's)
+            continue
+        body, depth, j, segment = "", 0, i, rest[brace:]
+        while True:
+            for q, ch in enumerate(segment):
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        body += segment[:q + 1]
+                        break
+            else:
+                body += segment + "\n"
+                j += 1
+                if j >= len(lines):
+                    break
+                segment = code[j]
+                continue
+            break
+        for name in _rs_parameter_names(line[k + 1:close]):
+            if not re.search(r"\b%s\b" % re.escape(name), body):
+                found.append((i + 1, head.group(1), name))
+        i = j + 1
+    return found
+
+
+def no_unused_parameters(path, text):
+    """`text` when no function it defines names a parameter its body does not use; else generation FAILS
+    (UnusedParameter), naming each one."""
+    unused = unused_parameters(text)
+    if unused:
+        raise UnusedParameter("rust_template: %s: %d named parameter(s) the generated body never sends: %s. Send each "
+                              "under its core name, or name it `_x` with the reason Python ignores it" % (
+                                  path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
+    return text

@@ -113,6 +113,8 @@ RUNTIME_NAMES = {
     # lane wire-gen (runtime_admit.go: the admit call form, the wave-1 values)
     "TensorIDs", "ByteStrings", "callRagged", "splitPairs", "listConverted", "AdmitResult", "JSON", "admitOut", "callAdmit", "valueBytes",
     "namedArrays", "jsonText", "utf8Text", "errAdmitShape",
+    # lane fix-cpp-args (runtime_admit.go: a named block's declared arrays and its maps' entries)
+    "appendNamedArray", "appendArrayEntries",
     # lane wire-gen2 (runtime.go: fit keyword arrays, the sparse answer)
     "KeywordArrays", "fitArrays", "sparseCall", "float64sOf", "int64sOf",
     # lane adapt2 (runtime.go / runtime_admit.go: the second wave's forms)
@@ -1270,6 +1272,7 @@ def admit_method_go(names, t, m, var, made, call_options):
     formals, arrays, variadic, keys = [], [], None, "nil"
     fixed = {"opts", "e"}
     order = []  # lane adapt2: the array block in the DECLARED order ((form, arg)), several variadic lists included
+    named = []  # lane fix-cpp-args: a named block's sources ((form, argument, core name, optional)), declared order
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
             # lane adapt2 (nn2b2 W1): the construction's held arrays, no argument
@@ -1283,7 +1286,12 @@ def admit_method_go(names, t, m, var, made, call_options):
         arg = go_arg(a["name"], names, fixed)
         fixed.add(arg)
         if m.get("arrays_named"):
-            formals.append("%s map[string]Array" % arg)
+            # lane fix-cpp-args (2026-12-10): a named block's sources in the declared order: a variadic array is a
+            # caller-named map, a declared one ONE Array sent under its core name (the conformal X_train / y_train,
+            # MoEBlock's router; an optional one nil when not given), as Python's block holds them (_dict_of_block).
+            # Each was a map argument the body never read: only the LAST array's map was sent (`keys = arg`).
+            formals.append("%s %s" % (arg, "map[string]Array" if a.get("variadic") else "Array"))
+            named.append(("list" if a.get("variadic") else "one", arg, a["name"], bool(a.get("optional"))))
             variadic, keys = "named", arg
             continue
         if a.get("variadic"):
@@ -1304,8 +1312,23 @@ def admit_method_go(names, t, m, var, made, call_options):
         formals.append(formal)
         sends.append(send)
         param_args[p["name"]] = formal.split(" ")[0]
-    if variadic == "named":
+    if variadic == "named" and len(named) == 1 and named[0][0] == "list":
         block = "arrs_, keys_ := namedArrays(%s)" % keys
+    elif variadic == "named":
+        # (lane fix-cpp-args: the declared arrays under their names, an optional nil one left out, then each map's
+        # entries in sorted key order, a key the block already holds skipped: Python's _dict_of_block)
+        steps = ["arrs_, keys_ := []Array(nil), []string(nil)"]
+        for form, arg, core, optional in named:
+            if form == "list":
+                steps.append("arrs_, keys_ = appendArrayEntries(arrs_, keys_, %s)" % arg)
+            elif optional:
+                steps.append("arrs_, keys_ = appendNamedArray(arrs_, keys_, %s, %s)" % (go_str(core), arg))
+            else:
+                # (audit fix-cpp-args: a REQUIRED one keeps its slot even when nil: the core reads the conformal
+                # X_train / y_train by POSITION (conformal_member `_array(call, 0, ...)`), so leaving a nil X_train
+                # out put y_train in slot 0, read as X_train; a nil slot is the core's "missing required argument")
+                steps.append("arrs_, keys_ = append(arrs_, %s), append(keys_, %s)" % (arg, go_str(core)))
+        block = "\n\t".join(steps)
     elif len([f for f, _ in order if f != "one"]) > 1 or any(f in ("held", "held_by") for f, _ in order):
         # (lane adapt2: the held arrays and the caller's lists, appended in the declared order; adapters4: another
         # estimator's held arrays through heldOf, an estimator param given only as an option passing none)
@@ -2548,7 +2571,127 @@ def render(manifest, conformance, function_conformance=None):
     files = {PKG + "/estimators_generated.go": estimators,
              PKG + "/functions_generated.go": functions,
              PKG + "/constants_generated.go": constants}
-    return {path: _multi_line_funcs(text) for path, text in files.items()}
+    out = {path: _multi_line_funcs(text) for path, text in files.items()}
+    for path, text in out.items():
+        no_unused_parameters(path, text)
+    return out
+
+
+class UnusedParameter(Exception):
+    """A generated Go function names a parameter its body never reads (lane fix-cpp-args, 2026-12-10: the conformal Fit
+    took xTrain and yTrain and sent only fitParamsArrays; Go's compiler says nothing of an unused parameter). Generation
+    FAILS naming the function and the parameter. Not a Refused (nothing catches it)."""
+
+
+#: a Go string, raw string or rune literal (its contents are not code: a key "X_train" is not a use of xTrain)
+_GO_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|`[^`]*`|\'(?:\\.|[^\'\\])*\'')
+_GO_FUNC_NAME = re.compile(r"\s*([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\(")
+
+
+def _go_code_only(line):
+    """`line` as code: its literals emptied, its // and /* */ comments removed (one scan from the left; audit
+    fix-cpp-args: a `/* xTrain */` was read as a use)."""
+    out, k, n = [], 0, len(line)
+    while k < n:
+        if line.startswith("//", k):
+            break
+        if line.startswith("/*", k):
+            end = line.find("*/", k + 2)
+            out.append(" ")
+            k = n if end < 0 else end + 2
+            continue
+        if line[k] in "\"'`":
+            lit = _GO_LITERAL.match(line, k)
+            if lit:
+                out.append(line[k] * 2)
+                k = lit.end()
+                continue
+        out.append(line[k])
+        k += 1
+    return "".join(out)
+
+
+def _go_closing(text, start):
+    """The index of the parenthesis closing the one at text[start], or -1."""
+    depth = 0
+    for k in range(start, len(text)):
+        if text[k] == "(":
+            depth += 1
+        elif text[k] == ")":
+            depth -= 1
+            if depth == 0:
+                return k
+    return -1
+
+
+def _go_parameter_names(params):
+    """The named parameters of a Go parameter list (`a, b Array, opts ...CallOption`: a, b, opts); an unnamed list
+    (`Array, error`) or `_` gives none."""
+    parts, depth, cur = [], 0, ""
+    for ch in params:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur.strip())
+    parts = [p for p in parts if p]
+    if not any(len(p.split(None, 1)) == 2 for p in parts):
+        return []
+    return [p.split(None, 1)[0] for p in parts if p.split(None, 1)[0] != "_"]
+
+
+def unused_parameters(text):
+    """Every (line number, function, parameter) of `text`'s top-level functions (gofmt's form: `func` at column 0, a
+    body on its header's line or ending at a `}` line of column 0) whose body never names a parameter (the receiver
+    excluded). Literals and comments are not uses."""
+    lines = text.split("\n")
+    found = []
+    i = 0
+    # (one pass over the emitted lines, at generation: a body found is skipped whole, so the scan is serial by nature)
+    while i < len(lines):
+        line = _go_code_only(lines[i])
+        if not line.startswith("func "):
+            i += 1
+            continue
+        k = 4
+        if line[k:].lstrip().startswith("("):
+            k = _go_closing(line, line.index("(", k)) + 1
+        head = _GO_FUNC_NAME.match(line, k) if k > 0 else None
+        close = _go_closing(line, head.end() - 1) if head else -1
+        if close < 0:
+            # (audit fix-cpp-args: a func whose parameter list does not close on its line would be one the scan cannot
+            # see: generation fails rather than pass it unread)
+            raise UnusedParameter("go_template: line %d: a func head whose parameter list does not close on its line; "
+                                  "the unused-parameter scan reads one-line heads only" % (i + 1))
+        j = i
+        if line.rstrip().endswith("{"):
+            body = []
+            while j + 1 < len(lines) and lines[j + 1].rstrip() != "}":
+                j += 1
+                body.append(_go_code_only(lines[j]))
+            body = "\n".join(body)
+            j += 1
+        else:
+            body = line[close + 1:]
+        for name in _go_parameter_names(line[head.end():close]):
+            if not re.search(r"\b%s\b" % re.escape(name), body):
+                found.append((i + 1, head.group(1), name))
+        i = j + 1
+    return found
+
+
+def no_unused_parameters(path, text):
+    """`text` when no function it defines names a parameter its body does not use; else generation FAILS."""
+    unused = unused_parameters(text)
+    if unused:
+        raise UnusedParameter("go_template: %s: %d named parameter(s) the generated body never sends: %s" % (
+            path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
+    return text
 
 
 _ONE_LINE_FUNC = re.compile(r"^(func .*) \{ return (.*) \}$")

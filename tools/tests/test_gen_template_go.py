@@ -439,6 +439,62 @@ def admit(name, arrays):
             "outputs": [{"name": "out", "kind": "tensor"}]}
 
 
+def test_a_named_block_sends_every_declared_array():
+    """lane fix-cpp-args (2026-12-10): SplitConformalRegressor.Fit(xTrain, yTrain, fitParamsArrays) sent only the
+    fitParamsArrays map; the declared arrays are now one Array each under their core names, the map's entries after."""
+    fit_ = admit("conformalize", [])  # (beside the estimator's own fit)
+    fit_["arrays"] = [{"name": "X_train", "dtypes": ["F32"]}, {"name": "y_train", "dtypes": ["F32"]},
+                      {"name": "fit_params_arrays", "dtypes": ["F32"], "variadic": True, "optional": True,
+                       "dict_of": "fit_params"}]
+    fit_["arrays_named"] = True
+    text = render(manifest([estimator("Conf", methods=[method(), fit_])]))[ESTIMATORS]
+    assert "xTrain Array, yTrain Array, fitParamsArrays map[string]Array" in text
+    assert "\tarrs_, keys_ := []Array(nil), []string(nil)\n" in text
+    # (audit fix-cpp-args: a required one keeps its slot even when nil: the core reads X_train / y_train by position)
+    assert '\tarrs_, keys_ = append(arrs_, xTrain), append(keys_, "X_train")\n' in text
+    assert '\tarrs_, keys_ = append(arrs_, yTrain), append(keys_, "y_train")\n' in text
+    assert "appendNamedArray(arrs_, keys_, \"X_train\"" not in text
+
+
+def test_a_named_block_optional_array_is_left_out_when_nil():
+    """MoEBlock.SetWeights(router, gateUpProj, downProj): any of them; a nil one sends nothing (the core reads this
+    block by name)."""
+    sw = admit("set_weights", [])
+    sw["arrays"] = [{"name": n, "dtypes": ["F32"], "optional": True} for n in ("router", "gate_up_proj", "down_proj")]
+    sw["arrays_named"] = True
+    text = render(manifest([estimator("Moe", methods=[method(), sw])]))[ESTIMATORS]
+    assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "router", router)\n' in text
+    assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "down_proj", downProj)\n' in text
+    assert go_template.unused_parameters(text) == []
+    assert "\tarrs_, keys_ = appendArrayEntries(arrs_, keys_, fitParamsArrays)\n" in text
+    assert "namedArrays(fitParamsArrays)" not in text
+    assert go_template.unused_parameters(text) == []
+
+
+def test_a_named_parameter_the_body_never_reads_fails_generation():
+    import pytest
+
+    dropped = "\n".join([
+        "// Fit takes xTrain; the \"X_train\" key alone is not a use",
+        "func (e *Conf) Fit(xTrain map[string]Array, fitParamsArrays map[string]Array, opts ...CallOption) error {",
+        "\tarrs_, keys_ := namedArrays(fitParamsArrays) // xTrain",
+        '\tkeys_ = append(keys_, "xTrain")',
+        "\treturn e.base().callAdmit(m, arrs_, keys_, opts)",
+        "}",
+        "func pair(a, b Array) (Array, error) { return a, nil }",
+        "func keep(Array, error) {}",
+        "func (e *Conf) Name() string { return \"x\" }"])
+    assert go_template.unused_parameters(dropped) == [(2, "Fit", "xTrain"), (7, "pair", "b")]
+    with pytest.raises(go_template.UnusedParameter, match=r"line 2 Fit\(\.\.\. xTrain \.\.\.\)"):
+        go_template.no_unused_parameters("estimators_generated.go", dropped)
+    used = dropped.replace("namedArrays(fitParamsArrays)", "appendArrayEntries(nil, nil, fitParamsArrays, xTrain)")
+    used = used.replace("return a, nil", "return a, b")
+    assert go_template.no_unused_parameters("estimators_generated.go", used) == used
+    # (audit fix-cpp-args: a head the scan cannot read fails, never passes unread)
+    with pytest.raises(go_template.UnusedParameter, match="does not close on its line"):
+        go_template.unused_parameters("func split(a int,\n\tb int) int {\n\treturn a + b\n}")
+
+
 def test_arguments_are_scoped_per_wrapper_not_per_type():
     """The orchestrator's check run (2026-12-09, Conv2d / Session): a method taking `X` and another taking `x` are two
     Go functions; each argument is `x` in its own scope, no collision. One method taking both gives x and xArg."""

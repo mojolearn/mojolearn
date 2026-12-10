@@ -942,8 +942,10 @@ def admit_lines(cls, m, name, shown_name):
     result typed when the method has one output (a tensor id or int: std::int64_t; a new object: mojolearn::Estimator,
     of the class named; a number: double; RESULT fields: Outputs), else AdmitResult."""
     args, build, keys = [], [], "{}"
-    taken = {"keywords", "arrays_", "keys_", "r_", "method_"}
-    named = None
+    taken = {"keywords", "arrays_", "keys_", "r_", "method_", "item"}
+    # lane fix-cpp-args (2026-12-10): the named block's sources in the declared order ((form, argument, core name,
+    # optional)): a caller-named list (a variadic array) or one array sent under its own core name
+    named = []
     held_by = []  # adapters4 (genfix4 G4-2): (param, argument) of the models whose held arrays the block passes
     for a in m.get("arrays") or []:
         if a["held"] and not m.get("arrays_named"):
@@ -961,9 +963,17 @@ def admit_lines(cls, m, name, shown_name):
             continue
         arg = free_argument(cpp_name(a["name"], "array"), taken)
         taken.add(arg)
-        if m.get("arrays_named"):
+        if m.get("arrays_named") and a.get("variadic"):
+            # (a caller-named list: a state_dict's entries, or a dict param's array entries, "dict_of")
             args.append("const std::vector<std::pair<std::string, Input>> &%s" % arg)
-            named = arg
+            named.append(("list", arg, a["name"], False))
+        elif m.get("arrays_named"):
+            # lane fix-cpp-args: a declared array of a named block (the conformal X_train / y_train, MoEBlock's router)
+            # is ONE Input sent under its core name, as Python's block holds it (_dict_of_block: the declared arrays
+            # under their names, then the dict params' entries). It was a list argument the body never read: only
+            # the LAST array's list was sent (`named = arg` overwrote it), the caller's X_train / y_train dropped.
+            args.append("const Input &%s%s" % (arg, " = Input()" if a.get("optional") else ""))
+            named.append(("one", arg, a["name"], bool(a.get("optional"))))
         elif a.get("variadic"):
             args.append("const std::vector<Input> &%s" % arg)
             build.append(("list", arg))
@@ -972,9 +982,25 @@ def admit_lines(cls, m, name, shown_name):
             args.append("const Input &%s%s" % (arg, " = Input()" if a.get("optional") else ""))
             build.append(("one", arg))
     if named:
-        body = ["        std::vector<Input> arrays_;", "        std::vector<std::string> keys_;",
-                "        for (const auto &item : %s) {" % named, "            keys_.push_back(item.first);",
-                "            arrays_.push_back(item.second);", "        }"]
+        body = ["        std::vector<Input> arrays_;", "        std::vector<std::string> keys_;"]
+        for k, (form, arg, core, optional) in enumerate(named):
+            if form == "one":
+                # (an optional one not given sends nothing: Python's block holds only what it was given)
+                ind = "            " if optional else "        "
+                if optional:
+                    body.append("        if (%s.present()) {" % arg)
+                body += [ind + "keys_.push_back(%s);" % cstr(core), ind + "arrays_.push_back(%s);" % arg]
+                if optional:
+                    body.append("        }")
+                continue
+            body.append("        for (const auto &item : %s) {" % arg)
+            if k:
+                # (a key the block already holds is one array, the first given: Python's _dict_of_block; a linear
+                # look over the block's few keys, once per entry of the call)
+                body.append("            if (std::find(keys_.begin(), keys_.end(), item.first) != keys_.end()) "
+                            "continue;")
+            body += ["            keys_.push_back(item.first);", "            arrays_.push_back(item.second);",
+                     "        }"]
         keys = "keys_"
     else:
         # the array block in the DECLARED order (several variadic lists: the held params, then the caller's grads)
@@ -1929,8 +1955,8 @@ def estimators_hpp(plans, top, left_classes=None):
            "// python3 tools/ops/gen_member_schema.py && python3 tools/ops/gen_adapters.py --lang cpp.", "//"]
     out += plan.header_lines(left, "//")
     out += ["#ifndef MOJOLEARN_CPP_ESTIMATORS_HPP", "#define MOJOLEARN_CPP_ESTIMATORS_HPP", "",
-            "#include <cstdint>", "#include <optional>", "#include <string>", "#include <string_view>",
-            "#include <vector>", "",
+            "#include <algorithm>", "#include <cstdint>", "#include <optional>", "#include <string>",
+            "#include <string_view>", "#include <vector>", "",
             '#include "mojolearn.hpp"', "", "namespace mojolearn {", "",
             "namespace generated {",
             "/// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).",
@@ -1964,7 +1990,177 @@ def estimators_hpp(plans, top, left_classes=None):
             out.append("// LEFT: %s: %s" % (e["name"], comment(why)))
         out.append("")
     out += ["} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_ESTIMATORS_HPP"]
-    return "\n".join(out) + "\n"
+    return no_unused_parameters(OUT_ESTIMATORS, "\n".join(out) + "\n")
+
+
+class UnusedParameter(Exception):
+    """A generated function names a parameter its body never reads (lane fix-cpp-args, 2026-12-10: the conformal fit
+    took X_train and y_train and sent only fit_params_arrays, the caller's data dropped without a word). Generation
+    FAILS naming the function and the parameter: every parameter is sent under its core name, or written unnamed with
+    the comment Python's reason gives (`/* y: ignored, as Python ignores it */`). Not a Refused (nothing catches it)."""
+
+
+#: a C++ string or character literal (its contents are not code: a key "X_train" is not a use of X_train)
+_CPP_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+#: a line whose first word opens a statement or a declaration that is not a function definition
+_NOT_A_DEFINITION = {"if", "for", "while", "switch", "catch", "return", "else", "do", "case", "throw", "using",
+                     "typedef", "static_assert", "namespace", "class", "struct", "enum", "union", "friend", "#"}
+#: the head of a function definition: an optional template header, the return type and qualifiers (no `=`, no
+#: parenthesis, no brace), the function's name (operator() and operator[] included), its opening parenthesis
+_DEFINITION_HEAD = re.compile(r"\s*(?:template\s*<[^()]*?>\s*)?[^()=;{}]*?\b(operator\s*(?:\(\s*\)|\[\s*\]|[^\w\s(]+)"
+                              r"|[A-Za-z_~]\w*)\s*\(")
+
+
+def _code_only(line):
+    """`line` as code: its string and character literals emptied, its /* */ and // comments removed. One scan from
+    the left (an apostrophe in a comment, Python's, opens no literal; a // in a string opens no comment)."""
+    out, k, n = [], 0, len(line)
+    while k < n:
+        two = line[k:k + 2]
+        if two == "//":
+            break
+        if two == "/*":
+            end = line.find("*/", k + 2)
+            out.append(" ")
+            k = n if end < 0 else end + 2
+            continue
+        if line[k] in "\"'":
+            lit = _CPP_LITERAL.match(line, k)
+            if lit:
+                out.append(line[k] * 2)
+                k = lit.end()
+                continue
+        out.append(line[k])
+        k += 1
+    return "".join(out)
+
+
+def _closing(text, start, opening, closing):
+    """The index of the bracket closing the one at text[start], or -1 when it does not close in `text`."""
+    depth = 0
+    for k in range(start, len(text)):
+        if text[k] == opening:
+            depth += 1
+        elif text[k] == closing:
+            depth -= 1
+            if depth == 0:
+                return k
+    return -1
+
+
+def _parameter_names(params):
+    """The NAMED parameters of a parameter list's text (code only): split at the top-level commas, each one's
+    default cut; an unnamed one (`const Input &`, `double`, `std::int64_t`) gives no name."""
+    parts, depth, cur = [], 0, ""
+    for ch in params:
+        if ch in "([{<":
+            depth += 1
+        elif ch in ")]}>":
+            depth -= 1
+        if ch == "," and depth == 0:
+            parts.append(cur)
+            cur = ""
+        else:
+            cur += ch
+    parts.append(cur)
+    names = []
+    for part in parts:
+        depth, cut = 0, len(part)
+        for k, ch in enumerate(part):
+            if ch in "([{<":
+                depth += 1
+            elif ch in ")]}>":
+                depth -= 1
+            elif ch == "=" and depth == 0:
+                cut = k
+                break
+        decl = part[:cut].strip()
+        found = re.search(r"([A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*$", decl)
+        if not decl or decl == "void" or not found:
+            continue
+        before = decl[:found.start()].rstrip()
+        if not before or before.endswith("::") or set(before.split()) <= {"const", "volatile"} or found.group(1) in {
+                "int", "long", "short", "char", "double", "float", "bool", "unsigned", "signed"}:
+            continue  # (a type alone: an unnamed parameter)
+        names.append(found.group(1))
+    return names
+
+
+def unused_parameters(text):
+    """Every (line number, function, parameter) of `text`'s function definitions whose body (the initializer list
+    included) never names a parameter of its own, read from the emitted text itself: a definition is one line opening
+    with its head and parameter list and its body's `{`; the body runs to its matching `}`. String literals and
+    comments are not uses."""
+    lines = text.split("\n")
+    code = [_code_only(line) for line in lines]
+    found = []
+    i = 0
+    # (one pass over the emitted lines, at generation: a body found is skipped whole, so the scan is serial by nature)
+    while i < len(lines):
+        line = code[i]
+        first = re.match(r"\s*(#|\w+)", line)
+        head = _DEFINITION_HEAD.match(line) if first else None
+        if head is None or first.group(1) in _NOT_A_DEFINITION:
+            i += 1
+            continue
+        open_ = head.end() - 1
+        close = _closing(line, open_, "(", ")")
+        rest = line[close + 1:] if close >= 0 else ""
+        # (the body's `{`: the first one outside parentheses, past an initializer list's Model("X", {...}))
+        brace, depth = -1, 0
+        for k, ch in enumerate(rest):
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif ch == "{" and depth == 0:
+                brace = k
+                break
+        if close < 0 or (brace < 0 and ";" not in rest):
+            # (audit fix-cpp-args: a head whose parameter list or body does not open on its line would be a function
+            # the scan cannot see: generation fails rather than pass it unread)
+            raise UnusedParameter("cpp_template: line %d: %s's head does not hold its whole parameter list and its "
+                                  "body's `{` (or its `;`) on one line; the unused-parameter scan reads one-line "
+                                  "heads only" % (i + 1, head.group(1)))
+        if brace < 0 or rest[:brace].strip().startswith(("=", ";")) or ";" in rest[:brace]:
+            i += 1
+            continue
+        # the body: from the parameter list's end to the `}` matching the body's `{`, over the lines it takes
+        body, depth, j = rest[:brace], 0, i
+        segment = rest[brace:]
+        while True:
+            for k, ch in enumerate(segment):
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        body += segment[:k + 1]
+                        break
+            else:
+                body += segment + "\n"
+                j += 1
+                if j >= len(lines):
+                    break
+                segment = code[j]
+                continue
+            break
+        for name in _parameter_names(line[open_ + 1:close]):
+            if not re.search(r"\b%s\b" % re.escape(name), body):
+                found.append((i + 1, head.group(1), name))
+        i = j + 1
+    return found
+
+
+def no_unused_parameters(path, text):
+    """`text` when no function it defines names a parameter its body does not use; else generation FAILS
+    (UnusedParameter), naming each one."""
+    unused = unused_parameters(text)
+    if unused:
+        raise UnusedParameter("cpp_template: %s: %d named parameter(s) the generated body never sends: %s. Send each "
+                              "under its core name, or write it unnamed with the reason Python ignores it" % (
+                                  path, len(unused), "; ".join("line %d %s(... %s ...)" % u for u in unused[:20])))
+    return text
 
 
 # ---- functions ----------------------------------------------------------------------------------------------------
@@ -2347,7 +2543,7 @@ def functions_hpp(plans, top, scopes, left_functions=None):
                     "    params_.result_class = Value(result_class);", "    return check(Input(), {}, params_);", "}"]
     out += verify_hpp(plans["verify"], top)
     out += ["", "} // namespace mojolearn", "", "#endif // MOJOLEARN_CPP_FUNCTIONS_HPP"]
-    return "\n".join(out) + "\n"
+    return no_unused_parameters(OUT_FUNCTIONS, "\n".join(out) + "\n")
 
 
 def verify_hpp(verify, top):
