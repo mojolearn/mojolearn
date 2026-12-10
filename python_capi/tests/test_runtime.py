@@ -662,10 +662,17 @@ def test_sparse_x_is_one_descriptor_by_pointer():
     assert found.dtype == rt.LAYOUT_SPARSE and (found.rows, found.cols) == (2, 3) and not found.copied
     d = found.keep[0]
     assert (d.layout, d.rows, d.cols, d.nnz) == (rt.SPARSE_CSR, 2, 3, 3)
-    assert d.data == s.data.__array_interface__["data"][0] and d.data_dtype == rt.DTYPE_F64
-    assert d.indices == s.indices.__array_interface__["data"][0] and d.index_dtype == rt.DTYPE_I32
-    assert d.pointers == s.indptr.__array_interface__["data"][0] and d.pointer_dtype == rt.DTYPE_I32
-    assert d.flags == rt.SPARSE_CANONICAL and ctypes_sizeof(d) == 8 * 12
+    # (lane fix-py: since core12 (last-py N2) each part is its own rank-1 strided descriptor, MOJOLEARN_SPARSE_
+    # STRIDED_PARTS, its dtype word in the part; the sparse descriptor's three addresses are the parts' descriptors and
+    # its dtype words are unread (0). This test still said the counted dense parts)
+    import ctypes
+    for address, keep, part, code in ((d.data, found.keep[1], s.data, rt.DTYPE_F64),
+                                      (d.indices, found.keep[2], s.indices, rt.DTYPE_I32),
+                                      (d.pointers, found.keep[3], s.indptr, rt.DTYPE_I32)):
+        strided = keep[0]
+        assert address == ctypes.addressof(strided) and strided.rank == 1 and strided.dtype == code
+        assert strided.data == part.__array_interface__["data"][0]  # the caller's memory, by pointer
+    assert d.flags == rt.SPARSE_CANONICAL | rt.SPARSE_STRIDED_PARTS and ctypes_sizeof(d) == 8 * 12
     assert "scipy" not in rt.__dict__
 
 
@@ -692,7 +699,12 @@ def test_the_old_module_layout():
     for module, names in gen.MODULES.items():
         sub = getattr(ml, module)
         for name in names:
-            assert getattr(sub, name) is getattr(ml, name)
+            if name in gen.ESTIMATORS:
+                assert getattr(sub, name) is getattr(ml, name)  # every estimator is also top-level
+            else:
+                # (lane fix-py: a module function of a class's method, hdbscan.all_points_membership_vectors, lives in
+                # its module only, as in the old package, whose top level never had it)
+                assert callable(getattr(sub, name))
     if "Ridge" in gen.ESTIMATORS and "linear_model" in gen.MODULES:
         from mojolearn_capi.linear_model import Ridge
         assert Ridge is ml.Ridge
