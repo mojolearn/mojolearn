@@ -4071,29 +4071,12 @@ class _LiveAttribute:
         obj.__dict__[self.name] = value
 
 
-class _StateAttribute(_Attribute):
-    """A HANDLE-VALUED fitted attribute (the manifest's "state": a search's best_estimator_, a GP's kernel_, a
-    meta-estimator's estimators_): read through mojolearn_estimator_result at its first read after a fit, each handle
-    wrapped in ITS class (mojolearn_estimator_class; ABI 11), a list attribute as a list. Each wrapped estimator owns
-    its new state and frees it."""
-
-    def __init__(self, name, doc=""):
-        super().__init__(name, 0, -1, doc)
-
-    def __get__(self, obj, cls=None):
-        if obj is None:
-            return self
-        value = obj._read_result(self.key)  # (lane core-audit: `_read_state`, an alias of it, deleted)
-        d = obj.__dict__
-        d[self.name] = value
-        d["_cached"].append(self.name)
-        return value
-
-
 class _ResultAttribute(_Attribute):
     """A meta-estimator's RESULT attribute (ABI 11, audit-p3-e0b SHARED NEED B: a search's cv_results_, best_params_,
-    best_index_, best_score_; named_estimators_, ...): read through mojolearn_estimator_result at its first read after a
-    fit (`_read_result`), then kept as any fitted attribute."""
+    best_index_, best_score_; named_estimators_, ...) or a HANDLE-VALUED one (the manifest's "state": best_estimator_,
+    kernel_, estimators_: each handle wrapped in ITS class, a list attribute as a list; each wrapped estimator owns its
+    new state and frees it): read through mojolearn_estimator_result at its first read after a fit (`_read_result`),
+    then kept as any fitted attribute. (lane py-thin: `_StateAttribute`, the same read, merged into this.)"""
 
     def __init__(self, name, doc=""):
         super().__init__(name, 0, -1, doc)

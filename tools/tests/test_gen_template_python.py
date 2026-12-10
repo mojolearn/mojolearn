@@ -126,7 +126,8 @@ def test_state_none_and_compose_attributes():
     est, left = offered(m)
     assert {a["name"] for a in est["T"]["offered_attributes"]} == {a["name"] for a in attrs}, left
     text = estimators_text(m)
-    assert "best_estimator_ = _StateAttribute('best_estimator_'" in text
+    # (lane py-thin: a handle-valued attribute is the same RESULT read, `_StateAttribute` merged into `_ResultAttribute`)
+    assert "best_estimator_ = _ResultAttribute('best_estimator_'" in text and "_StateAttribute" not in text
     assert "random_state_ = _NoneAttribute('random_state_'" in text
     assert ("monitor_ = _Compose('monitor_', (('history', 'monitor_history_', 1, -1), ('iter', 'monitor_iter_', 0, "
             "-1)), (('tol', 'tol'),)") in text

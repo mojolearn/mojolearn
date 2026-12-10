@@ -2479,12 +2479,11 @@ def _class_body(e):
                 rank, want = attribute_entry(a)
                 # (lane thin7-core: each list item's shape is the core's, item_shapes_from read by the core)
                 out.append("    %s = _MethodAttribute(%r, %d, %d, %r)" % (a["name"], a["name"], rank, want, doc))
-            elif a.get("state"):
-                # ABI 11: handles wrapped in their class (mojolearn_estimator_result + mojolearn_estimator_class)
-                out.append("    %s = _StateAttribute(%r, %r)" % (a["name"], a["name"], doc))
-            elif a.get("result"):
-                # ABI 11 (audit-p3-e0b SHARED NEED B): a meta-estimator's RESULT attribute (cv_results_, best_params_,
-                # best_score_, named_estimators_, ...) read through mojolearn_estimator_result, every field by name
+            elif a.get("state") or a.get("result"):
+                # ABI 11: a handle-valued attribute (handles wrapped in their class) or a meta-estimator's RESULT
+                # attribute (audit-p3-e0b SHARED NEED B: cv_results_, best_params_, named_estimators_, ...): both read
+                # through mojolearn_estimator_result, every field by name (lane py-thin: `_StateAttribute`, the same
+                # read, merged into `_ResultAttribute`)
                 out.append("    %s = _ResultAttribute(%r, %r)" % (a["name"], a["name"], doc))
             elif a["compose_given"]:
                 fields, cparams = compose_fields(a, by_attribute)
@@ -2641,7 +2640,7 @@ def _estimators_lines(plans):
     out += plan.header_lines(left, "#")
     out += ['"""The estimators of mojolearn (generated from the Mojolearn core\'s schema)."""', "",
             "from ._runtime import (_REQUIRED, _Attribute, _Compose, _Estimator, _Method, _NoneAttribute,  # noqa: F401",
-            "                       _ResultAttribute, _StateAttribute, _Unavailable, _columns, _given,",
+            "                       _ResultAttribute, _Unavailable, _columns, _given,",
             "                       _SelfAttribute, _MethodAttribute, _TextAttribute, _RaggedAttribute, _exception,",
             "                       _x_items, _ragged_items, _record_class,",
             "                       _PropertySetter,",  # (lane thin7-core: `_DictAttribute` is the core's mapping)
