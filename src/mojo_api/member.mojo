@@ -1746,6 +1746,20 @@ struct Member(Movable):
         var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
         return out^
 
+    def fit_output_form(self, operation: Int, x: MemberMatrix, y: MemberMatrix, targets: Int) raises -> List[Int]:
+        """The eight words of a FIT OUTPUT's presented form (mojolearn_member_output_form with MOJOLEARN_SIZE_FIT_OUTPUT:
+        rows, cols, dtype, rank, three extents, the call form: 0 a dst, else a RESULT) for a coming fit of `x` (its
+        steps) and `y` (`targets` columns), from the settings and THIS input (fix-csmoke audit). One sizing call."""
+        var form = Array[Int64, 8](fill=Int64(0))
+        var rows = x.rows if x.data != 0 else y.rows
+        capi_check(mojolearn_member_output_form(self.state_family, self.handle, operation,
+                                                CAPI_SIZE_FIT_OUTPUT | (x.steps << CAPI_STEPS_SHIFT), rows, x.cols,
+                                                targets, y.dtype if y.data != 0 else -1, Int(form.unsafe_ptr())))
+        var out = List[Int](capacity=8)
+        for i in range(8):  # small-loop(the form's eight words)
+            out.append(Int(form[i]))
+        return out^
+
     def fit_output_list[dt: DType](mut self, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix, classes: Int,
                                    operation: Int, targets: Int, dtype_word: Int) raises -> List[Scalar[dt]]:
         """A FIT OUTPUT (fit_transform / fit_predict: `operation` the fit's fit_output) as a list of `dt` words in the
@@ -1756,15 +1770,11 @@ struct Member(Movable):
         output) is the one fit through mojolearn_member_call_named with no dst (`fit_result`), its one field copied once
         into the list as `dtype_word` (MEMBER_F32 ...). `classes` reaches the dst form; the RESULT form's y is routed by
         the core. One sizing call and one fit per call, as before."""
-        var form = Array[Int64, 8](fill=Int64(0))
-        var rows = x.rows if x.data != 0 else y.rows
-        capi_check(mojolearn_member_output_form(self.state_family, self.handle, operation,
-                                                CAPI_SIZE_FIT_OUTPUT | (x.steps << CAPI_STEPS_SHIFT), rows, x.cols,
-                                                targets, y.dtype if y.data != 0 else -1, Int(form.unsafe_ptr())))
-        if form[7] == Int64(0):  # MOJOLEARN_CALL_FORM_DST
-            var out = List[Scalar[dt]](unsafe_uninit_length=Int(form[0]) * Int(form[1]))
+        var form = self.fit_output_form(operation, x, y, targets)
+        if form[7] == 0:  # MOJOLEARN_CALL_FORM_DST
+            var out = List[Scalar[dt]](unsafe_uninit_length=form[0] * form[1])
             self.fit_output(x, y, weights, classes, operation,
-                            MemberMatrix(Int(out.unsafe_ptr()), Int(form[0]), Int(form[1]), dtype_word))
+                            MemberMatrix(Int(out.unsafe_ptr()), form[0], form[1], dtype_word))
             return out^
         var answer = self.fit_result(x, y, weights, operation, List[String](), List[SchemaValue]())
         var name = answer.name_at(0)
