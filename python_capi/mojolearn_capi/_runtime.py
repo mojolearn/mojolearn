@@ -489,24 +489,9 @@ class UnsupportedModel(ValueError):
         # a tuple of tuples, as the old importers.UnsupportedModel held them (its door built `tuple(output)`,
         # e8b04101e1^ bindings/autograd_import_metadata_pyapi_door.mojo `_unsupported`); lane parity-tests restored it
         # from the ported import test, which compares it with a tuple
-        self.problems = tuple(problems if problems is not None else _import_problems(message))
-
-
-_PROBLEM_LINE = re.compile(r"^  (.*?)(?: \(([^()]*)\))?: (.*)$")
-
-
-def _import_problems(message):
-    """The constructs of an import refusal's text (autograd/import_refusal.mojo writes them, one per line after the
-    header "... cannot be imported:" as "  <name> (<op>): <why>" or "  <name>: <why>"). Read once, on a refusal."""
-    lines = str(message).split("\n")
-    if not lines or not lines[0].endswith("cannot be imported:"):
-        return []
-    out = []
-    for line in lines[1:]:  # driver-loop: over the refused constructs (the refusal's lines, once)
-        found = _PROBLEM_LINE.match(line)
-        if found:
-            out.append((found.group(1), found.group(2), found.group(3)))
-    return out
+        # (lane py-thin: the core answers each construct as a "@problem" field line, autograd/import_refusal.mojo
+        # `import_problem_fields`, collected by `_exception`; `_import_problems`, the message-line parser, deleted)
+        self.problems = tuple(problems if problems is not None else ())
 
 
 class GradcheckError(RuntimeError):
@@ -571,7 +556,7 @@ def _exception(text):
     UnsupportedModel's `source`) are taken off the message and set on the exception by their names."""
     full = text
     fields = []
-    while True:  # driver-loop: over the refusal's trailing field lines (one or two, once per refusal)
+    while True:  # driver-loop: over the refusal's trailing field lines (one per field line, once per refusal)
         at = text.rfind("\n@")
         if at < 0:
             break
@@ -601,8 +586,15 @@ def _exception(text):
         e = cls(message) if cls is not None else MojolearnError(text, word or "Error")
     except TypeError:  # a class whose constructor takes other arguments (UnicodeDecodeError, ...)
         e = MojolearnError(text, word)
-    for name, value in fields:  # driver-loop: over the refusal's field lines (above)
-        setattr(e, name, value)
+    problems = []
+    for name, value in reversed(fields):  # driver-loop: over the refusal's field lines (graph order)
+        if name == "problem":
+            n, o, w = value.split("\t", 2)
+            problems.append((n, o or None, w))
+        else:
+            setattr(e, name, value)
+    if problems:
+        e.problems = tuple(problems)
     e.mojolearn_text = full
     return e
 
