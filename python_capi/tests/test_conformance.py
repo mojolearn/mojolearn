@@ -2031,13 +2031,16 @@ class _MemberCase:
             if ctor is None:
                 raise _Skipped("%s: Python offers no class %s with the named constructor %s" % (cls_name, owner,
                                                                                                maker))
-            return ctor(**params, **absent_as_none(ctor, params))
+            return ctor(**params, **absent_as_none(ctor, params, ()))
         cls = getattr(gen, cls_name, None) if cls_name else None
         if isinstance(cls, type) and issubclass(cls, rt._Estimator):
             # lane fix-py-conf: a required constructor argument the case does not give is None (the C's make by name
             # gives no value: GridSearchCV without its param_grid, a block before load_state_dict, WaveletPacket /
-            # BatchFeed before the fit that gives their data, see `remake`)
-            return cls(**params, **absent_as_none(cls, params))
+            # BatchFeed before the fit that gives their data, see `remake`). (audit fix-py-conf: a VALUE the case does not
+            # give is the not-given default, never sent, as mojolearn_estimator_new_named sends none; was None, which the
+            # constructor sends as a NONE value the core may read otherwise; only the construct_input data is None)
+            data = {(_api()["estimators"].get(cls_name) or {}).get("construct_input")} - {None}
+            return cls(**params, **absent_as_none(cls, params, data))
         if callable(cls) and cls_name in getattr(gen, "PUBLIC_DEFS", ()):
             # lane fix-convc-audit (the C runner's rule, src/capi/tests/member_cases_run.h `mc_make`): a module-level
             # maker of another class (LanguageModel makes a Sequential, C56) answers a state of the class the core
