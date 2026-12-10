@@ -2396,8 +2396,8 @@ def _pack_tree(named, key, value, arrays=None):
     laid out pre-order: per node two int64 words (its kind | (its child count << 8); an INT's exact value, an
     ESTIMATOR's handle or an ARRAY's position in the call's array block), one double (a FLOAT's / BOOL's value) and one
     NUL-ended text (a TEXT's). A dict's children are its entries, each a key node then its value node. `arrays` (a list)
-    receives the arrays the value holds, in order, for the call's array block; None: an array inside is refused (the
-    call has no block). The core reads every node: JSON text, grid checks and group lifting are the core's. Layout
+    receives the arrays the value holds, in order, for the call's array block; None: an array inside goes as an ARRAY
+    node of no item (-1), which the core refuses in its words (the call has no block). The core reads every node: JSON text, grid checks and group lifting are the core's. Layout
     only: one walk of the value (`_tree_layout`, the one value-tree packer digest(value) uses too)."""
     return _push_tree(named, key, *_tree_layout(value, key, arrays, False))
 
@@ -2465,11 +2465,15 @@ def _tree_layout(value, key, arrays, digest):
                 node(x)
         elif (isinstance(v, np_items) if digest else (hasattr(v, "__array_interface__") or _has_buffer(v))):
             # (a call's bytes have the buffer protocol: an item here, as before; digest's bytes are no numpy item)
-            if arrays is None:
-                raise TypeError("%s: an array inside a nested value is not taken by this call" % key.decode())
-            # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described)
-            kind, exact = _W["TREE_ARRAY"], len(arrays)
-            arrays.append(v)
+            # every array leaf is an item, passed as it is (a bool array with MOJOLEARN_DTYPE_BOOL; any layout described).
+            # core12 (last-g3 5): a call with no block (a function's values) sends the ARRAY node with no item (-1); the
+            # core's reader of the value refuses an ARRAY node in its words (was this adapter's TypeError)
+            kind = _W["TREE_ARRAY"]
+            if arrays is not None:
+                exact = len(arrays)
+                arrays.append(v)
+            else:
+                exact = -1
         elif isinstance(v, (bytes, bytearray)):
             # (digest: the RAW bytes with their length, word 2 = count + 1; the core writes their hex: lane thin3-core)
             kind, texts[j] = (_TREE_BYTES, bytes(v)) if digest else (_STR_KIND, bytes(v))
