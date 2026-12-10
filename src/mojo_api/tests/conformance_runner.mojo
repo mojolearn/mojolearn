@@ -8,13 +8,13 @@ and estimators_generated.mojo `run_split_conformance`, both deleted with their t
      expected output within its tolerance (0: the same bits) and the same call twice the same bits
   S  every split case: THE LIST FORM (a fit of several outputs answers one array per output, `list_float32` /
      `list_float64`; its one-array form refused by the core; a fit of one output one part)
-  D  every estimator record's DEVICE case on this column (lane mojo-over-c): device='cpu' on a GPU build SERVED (the
-     entries forward it), device='gpu' on the CPU build refused at construction in the core's words
+  E  every estimator record, every case of it (lane last-g3; was its device case alone): the C smoke's
+     conformance_case and column_conformance_case through `Member` by name (`replay_estimator`, its section below),
+     on the record's fixture (kind F) as its fit takes it, after its X-less first stage called by name
   M  every MEMBER CASE (lane mrun-g3; VERSION 2, lane mrun2-g3): the C interpreter capi/tests/member_cases_run.h's
      fixed interpreter through the public `Member` (`replay_member`, its section below), every version-2 word included
      (a case naming a word this runner does not implement fails naming it)
-  E, V, F  otherwise not replayed by Mojo (SKIP_KINDS below: the Mojo smoke checks its estimators by hand; the verify
-     lanes are the core verify's; F is the estimator cases' fixtures)
+  V  not replayed by Mojo (SKIP_V below: the verify lanes are the core verify's); F is the estimator cases' fixtures
   any other kind: an error naming it (a kind added to the case file later is never skipped silently)
 
 FORMAT (tools/ops/conformance_cases.py): one record per line, TAB-separated tokens, the kind then the JSON value in
@@ -57,15 +57,21 @@ from mojo_api.member import (
     named_text, named_none, named_numbers, named_texts, named_integers, named_array, NamedOutputs, text_values,
 )
 from mojo_api.member import named_tensors
+# (lane last-g3: the estimator cases, replayed in full)
+from mojo_api.member import named_dict, named_bytes
+from core.member_abi import MEMBER_OP_PREDICT
+from core.member_labels import MEMBER_CLASSES_LABELS
+from core.member_schema_types import (
+    SCHEMA_INPUT_X, SCHEMA_INPUT_Y, SCHEMA_INPUT_Y_CODES, SCHEMA_INPUT_NO_X, SCHEMA_INPUT_X3,
+)
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id, function_call
 
 #: the default case file, from the repository root the smoke runs in
 comptime CASES_PATH = "src/capi/tests/conformance.cases"
 
-#: THE MOJO RUNNER'S SKIP RULES (the data its template's rule tables held: mojo_template.py function_cases_text /
-#: split_cases_text replayed kinds X and S only; moved here so the case file stays language-free): a record kind Mojo
-#: does not replay, with the reason printed once per kind
-comptime SKIP_E = "an estimator case: the Mojo smoke checks its estimators by hand (mojo_api_smoke.mojo)"
+#: THE MOJO RUNNER'S SKIP RULE (the data its template's rule tables held; moved here so the case file stays
+#: language-free): the record kind Mojo does not replay, with the reason printed once. (Lane last-g3: SKIP_E deleted,
+#: the estimator cases are replayed: `replay_estimator`.)
 comptime SKIP_V = "a verify lane: the core verify runs them"
 
 
@@ -745,55 +751,457 @@ def replay_split(r: CaseRecord) raises -> Int:
     return 1
 
 
-def replay_device(r: CaseRecord, cpu_column: Bool) raises -> Int:
-    """THE DEVICE CASE of one estimator record (kind E; lane mojo-over-c, decided item 8; tools/ops/gen_member_schema.py
-    `column_cases`), on THIS binary's column: on a GPU build device='cpu' is SERVED (the Mojo API reaches the core
-    through the C entries, which forward it to libmojolearn_core beside the program: core/column_forward.mojo), so the
-    construction succeeds; on the CPU build device='gpu' is refused at its stage in the core's words. A construct-stage
-    case only (the fit's fixtures are the estimator cases', which this runner does not replay): 1 replayed, 0 LEFT."""
-    var d = r.get(0, "device")
-    if d < 0:
-        return 0
-    var on = r.get(d, String("on_cpu") if cpu_column else String("on_gpu"))
-    if on < 0:
-        return 0
-    var name = r.text(r.get(0, "name"))
-    var param = r.text(r.get(d, "param"))
-    var asked = r.text(r.get(on, "value"))
-    var served = r.flag(r.get(on, "served"), False)
-    if not served and r.text(r.get(d, "stage")) != "construct":
-        print("device conformance: LEFT: " + name + ": refused at stage " + r.text(r.get(d, "stage")))
-        return 0
+# ---- THE ESTIMATOR CASES (kind E; lane last-g3): every case of the record through Member by name, as the C smoke's
+# conformance_case + column_conformance_case (src/capi/tests/capi_smoke.c) and the Lean runner's replayCase replay it:
+# the refusal by name (c_pending / unrouted), a SPEC construction, the defaults, the one parameter refusal at its stage,
+# the unknown fit keyword, numeric labels predicted back with classes_, a target axis, a GPU-only fit refused on the CPU
+# library, the device and mode cases of this column, the fitted digest; every fit after the case's X-less first stage
+# called BY NAME (`before_fit_method`: AutoARIMA's search) with the case's fit keywords. (Was the device case alone,
+# `replay_device`, deleted: its construction is the device case below, with the fit after it.)
+
+
+def _case_value(r: CaseRecord, param: String, kind: String, v: Int) raises -> SchemaValue:
+    """A construct value / fit keyword / refused value of its case kind (gen_member_schema.py `_construct_kind`): the
+    scalars as `_stated` reads them, numbers / integers / texts tuples, an ARRAY (a vector, or rows of equal length),
+    a DICT of text keys (numbers; NaN with the text beside it for a text or None value, as `_mc_dict` lays it out) or of
+    numeric keys, BYTES. Raises for a kind Mojo cannot pass (the case is LEFT, printed)."""
+    if kind == "numbers":
+        var xs = List[Float64]()
+        for i in range(r.size(v)):  # small-loop(the tuple's items)
+            xs.append(r.number(r.at(v, i)))
+        return named_numbers(xs)
+    if kind == "integers":
+        var items = r.get(v, "integers")
+        var xs = List[Int64]()
+        for i in range(r.size(items)):  # small-loop(the tuple's items)
+            var node = r.at(items, i)
+            xs.append(r.ints[node] if r.tag(node) == ord("i") else Int64(Int(r.number(node))))
+        return named_integers(xs, 0)
+    if kind == "texts":
+        var xs = List[String]()
+        for i in range(r.size(v)):  # small-loop(the tuple's items)
+            xs.append(r.text(r.at(v, i)))
+        return named_texts(xs)
+    if kind == "array":
+        var xs = List[Float64]()
+        var cols = 0
+        for i in range(r.size(v)):  # small-loop(the array's rows or items)
+            var row = r.at(v, i)
+            if r.tag(row) == ord("a"):
+                cols = r.size(row)
+                for j in range(r.size(row)):  # small-loop(one row's values)
+                    xs.append(r.number(r.at(row, j)))
+            else:
+                xs.append(r.number(row))
+        return named_array(xs, cols)
+    if kind == "numeric_dict":
+        var pairs = r.get(v, "numeric_dict")
+        var dict_keys = List[Float64]()
+        var dict_values = List[Float64]()
+        for i in range(r.size(pairs)):  # small-loop(the dict's entries)
+            var kv = r.at(pairs, i)
+            dict_keys.append(r.number(r.at(kv, 0)))
+            dict_values.append(r.number(r.at(kv, 1)))
+        return named_dict(dict_keys, dict_values)
+    if kind == "dict":
+        var names = List[String]()
+        var numbers = List[Float64]()
+        var texts = List[String]()
+        var any_text = False
+        var c = v + 1
+        for _ in range(r.size(v)):  # small-loop(the dict's entries)
+            names.append(r.keys[c].copy())
+            if r.tag(c) == ord("s"):
+                numbers.append(nan[DType.float64]())
+                texts.append(r.text(c))
+                any_text = True
+            elif r.tag(c) == ord("n"):
+                numbers.append(nan[DType.float64]())
+                texts.append(String(""))
+            else:
+                numbers.append(r.number(c))
+                texts.append(String(""))
+            c = r.nexts[c]
+        var value = SchemaValue(SCHEMA_VALUE_DICT, numbers^, 0, names^)
+        if any_text:
+            value.texts = texts^
+        return value^
+    if kind == "bytes":
+        var hexes = r.get(v, "bytes")
+        var items = List[List[UInt8]]()
+        for i in range(r.size(hexes)):  # small-loop(the byte strings)
+            items.append(_mc_hex_bytes(r.text(r.at(hexes, i))))
+        return named_bytes(items)
+    if kind == "int" and r.tag(v) == ord("i"):
+        return named_int(Int(r.ints[v]))  # (exact: an int64 above 2**53 stays whole)
+    return _stated(r, param, kind, v)
+
+
+def _case_values(r: CaseRecord, entries: Int, skip: String, mut keys: List[String],
+                 mut values: List[SchemaValue]) raises:
+    """A list of {param, kind, value} entries (the construct values, the fit keywords) by name, but `skip`."""
+    for i in range(r.size(entries)):  # small-loop(the case's values)
+        var e = r.at(entries, i)
+        var p = r.text(r.get(e, "param"))
+        if p == skip:
+            continue
+        values.append(_case_value(r, p, r.text(r.get(e, "kind")), r.get(e, "value")))
+        keys.append(p^)
+
+
+def _case_made(r: CaseRecord, name: String, param: String, value: SchemaValue, given: Bool) raises -> Member:
+    """The case's estimator by name with its construct values; `given`: `param` set to `value` (replacing the case's)."""
     var keys = List[String]()
     var values = List[SchemaValue]()
-    var construct = r.get(0, "construct")
+    _case_values(r, r.get(0, "construct"), param if given else String(""), keys, values)
+    if given:
+        keys.append(param.copy())
+        values.append(value.copy())
+    return Member(name, keys^, values^)
+
+
+def _make_refusal(r: CaseRecord, name: String, param: String, value: SchemaValue) -> String:
+    """The construction's refusal text with `param` = `value` ("" when it was made)."""
     try:
-        for i in range(r.size(construct)):  # small-loop(the case's construct values)
-            var e = r.at(construct, i)
-            var p = r.text(r.get(e, "param"))
-            if p == param:
-                continue
-            values.append(_stated(r, p, r.text(r.get(e, "kind")), r.get(e, "value")))
-            keys.append(p^)
-    except error:
-        print("device conformance: LEFT: " + name + ": " + String(error))
-        return 0
-    keys.append(param.copy())
-    values.append(named_text(asked))
-    var what = name + ": " + param + "='" + asked + "'"
-    var refused = String("")
-    try:
-        var made = Member(name, keys^, values^)
+        var made = _case_made(r, name, param, value, True)
         _ = made.handle  # (freed here: the construction is the case)
     except error:
-        refused = String(error)
-    if served:
-        if refused.byte_length() > 0:
-            raise Error(what + " is served on this column, refused: " + refused)
+        return String(error)
+    return String("")
+
+
+def _expect_text(what: String, got: String, want: String) raises:
+    """A refusal in the core's exact words (capi_smoke.c EXPECT_TEXT: the whole text); `got` "" when it was served."""
+    if got != want:
+        if got.byte_length() == 0:
+            raise Error(what + ": served, want the refusal \"" + want + "\"")
+        raise Error(what + ": refused with \"" + got + "\", want \"" + want + "\"")
+
+
+struct CaseFit(Movable):
+    """The case's fit as its fit takes it (capi_smoke.c `case_fit_of`): the buffers (X or a column of ones, the
+    fixture's float y and class codes, the (code, y) pairs) and the views into them, the class count, the fit's
+    keywords, and the X-less first stage's method name ("" none). The views read the Lists' heap storage, which a move
+    of this struct does not move."""
+
+    var xs: List[Float32]
+    var fy: List[Float32]
+    var codes: List[Int32]
+    var pairs: List[Float32]
+    var x: MemberMatrix
+    var y: MemberMatrix
+    var classes: Int
+    var rows: Int
+    var before: String
+    var keys: List[String]
+    var values: List[SchemaValue]
+
+    def __init__(out self):
+        self.xs = List[Float32]()
+        self.fy = List[Float32]()
+        self.codes = List[Int32]()
+        self.pairs = List[Float32]()
+        self.x = MemberMatrix()
+        self.y = MemberMatrix()
+        self.classes = 0
+        self.rows = 0
+        self.before = String("")
+        self.keys = List[String]()
+        self.values = List[SchemaValue]()
+
+
+def _method_words(cls: String, method: String) raises -> List[Int]:
+    """[op, query, inputs] of method `method` of `cls` (mojolearn_estimator_method; an unknown one refused in Python's
+    AttributeError words)."""
+    var words = Array[Int64, 3](fill=Int64(-1))
+    var at = Int(words.unsafe_ptr())
+    var cls_c = c_text(cls)
+    var name_c = c_text(method)
+    capi_check(mojolearn_estimator_method(Int(cls_c.unsafe_ptr()), Int(name_c.unsafe_ptr()), -1, 0, 0, 0, at, 0,
+                                          at + 16, 0, 0, 0, at + 8))
+    _ = len(cls_c)
+    _ = len(name_c)
+    var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
+    return out^
+
+
+def _case_fit(r: CaseRecord, fixtures: CaseRecord, name: String) raises -> CaseFit:
+    """capi_smoke.c `case_fit_of`, rule for rule, from the fit's inputs (no estimator name read): y the codes (and the
+    fixture's class count) or the float y; a label-only fit without X; "label_counts" X a column of ones; an X-less fit
+    of a float y one series 1 x rows; a fit of no data none; the "series_times" fixture's y one series; "y_column" no X,
+    y rows x 1; "y_pairs" y rows x 2 (code, y); a rank-3 X n x cols x 1 (`steps` cols), "epochs" n x 1 x cols."""
+    var fx_name = r.text(r.get(0, "fixture"))
+    if fx_name.byte_length() == 0:
+        fx_name = String("shared")
+    var fx = fixtures.get(0, fx_name)
+    if fx < 0:
+        raise Error("no fixture " + fx_name + " in the case file")
+    var f = CaseFit()
+    f.rows = Int(fixtures.number(fixtures.get(fx, "rows")))
+    var cols = Int(fixtures.number(fixtures.get(fx, "cols")))
+    var node = fixtures.get(fx, "x")
+    for i in range(fixtures.size(node)):  # small-loop(the fixture's X)
+        f.xs.append(Float32(fixtures.number(fixtures.at(node, i))))
+    node = fixtures.get(fx, "y")
+    for i in range(fixtures.size(node)):  # small-loop(the fixture's y)
+        f.fy.append(Float32(fixtures.number(fixtures.at(node, i))))
+    node = fixtures.get(fx, "y_codes")
+    for i in range(fixtures.size(node)):  # small-loop(the fixture's codes)
+        f.codes.append(Int32(Int(fixtures.number(fixtures.at(node, i)))))
+    var inputs = _method_words(name, String("fit"))[2]
+    var form = r.text(r.get(0, "fit_form"))
+    var has_x = (inputs & SCHEMA_INPUT_X) != 0
+    var has_y = (inputs & SCHEMA_INPUT_Y) != 0
+    var has_codes = (inputs & SCHEMA_INPUT_Y_CODES) != 0
+    var no_x = (inputs & SCHEMA_INPUT_NO_X) != 0
+    var x_form = 1  # 0 none, 1 the fixture's X, 2 a column of ones
+    var y_form = 0  # 0 none, 1 the codes, 2 the float y, 3 the pairs
+    var y_rows = f.rows
+    var y_cols = 1
+    if has_codes:
+        y_form = 1
+        f.classes = Int(fixtures.number(fixtures.get(fx, "classes")))
+    elif has_y:
+        y_form = 2
+    if no_x and not has_x and has_codes:
+        x_form = 0
+    if form == "label_counts":
+        x_form = 2
+    if no_x and not has_x and has_y and not has_codes:
+        x_form = 0
+        y_rows = 1
+        y_cols = f.rows
+    if no_x and not has_x and not has_y and not has_codes:
+        x_form = 0
+        y_form = 0
+    if has_x and has_y and not has_codes and fx_name == "series_times":
+        y_rows = 1
+        y_cols = f.rows
+    if form == "y_column":
+        x_form = 0
+        y_form = 2
+        y_rows = f.rows
+        y_cols = 1
+        f.classes = 0
+    elif form == "y_pairs":
+        for i in range(f.rows):  # small-loop(the fixture's rows)
+            f.pairs.append(Float32(f.codes[i]))
+            f.pairs.append(f.fy[i])
+        y_form = 3
+        y_rows = f.rows
+        y_cols = 2
+        f.classes = 0
+    if x_form == 2:
+        f.xs = List[Float32](length=f.rows, fill=1.0)
+        cols = 1
+    if x_form > 0:
+        f.x = MemberMatrix(Int(f.xs.unsafe_ptr()), f.rows, cols, MEMBER_F32)
+        if (inputs & SCHEMA_INPUT_X3) != 0:
+            f.x.steps = 1 if form == "epochs" else cols
+    if y_form == 1:
+        f.y = MemberMatrix(Int(f.codes.unsafe_ptr()), y_rows, y_cols, MEMBER_I32)
+    elif y_form == 2:
+        f.y = MemberMatrix(Int(f.fy.unsafe_ptr()), y_rows, y_cols, MEMBER_F32)
+    elif y_form == 3:
+        f.y = MemberMatrix(Int(f.pairs.unsafe_ptr()), y_rows, y_cols, MEMBER_F32)
+    # the X-less first stage by its method name (the C smoke runs its op): a case that states one names it
+    # (`replay_estimator` fails a case that states a first stage and names no method, before this)
+    if r.tag(r.get(0, "before_fit")) == ord("s"):
+        f.before = r.text(r.get(0, "before_fit_method"))
+    _case_values(r, r.get(0, "fit_keywords"), String(""), f.keys, f.values)
+    return f^
+
+
+def _fit_case(mut m: Member, mut f: CaseFit, bogus: Bool) -> String:
+    """`_fit_y` of the case's own y and class count (copied first: `f` is passed mutably beside them)."""
+    var y = f.y
+    var classes = f.classes
+    return _fit_y(m, f, y, classes, bogus)
+
+
+def _fit_y(mut m: Member, mut f: CaseFit, y: MemberMatrix, classes: Int, bogus: Bool) -> String:
+    """capi_smoke.c `case_fit_call`: the case's first stage by name (op and query from the C entry; a PARTIAL_FIT
+    through the fit entry, X-less and keyword-free), then the fit of X and `y` with the case's fit keywords (and the
+    unknown keyword `bogus`=True when `bogus`). "" when served, else the refusal text."""
+    var text = String("")
+    if bogus:
+        f.keys.append(String("bogus"))
+        f.values.append(named_bool(True))
+    try:
+        if f.before.byte_length() > 0:
+            var words = _method_words(m.estimator(), f.before)
+            if words[0] == MEMBER_OP_PARTIAL_FIT:
+                m.partial_fit(MemberMatrix(), MemberMatrix(), MemberMatrix(), 0, List[String](), List[SchemaValue]())
+            else:
+                _ = m.call_result(words[0], words[1], MemberMatrix(), MemberMatrix(), MemberMatrix(), List[String](),
+                                  List[SchemaValue]())
+        m.fit(f.x, y, MemberMatrix(), classes, f.keys, f.values)
+    except error:
+        text = String(error)
+    if bogus:
+        _ = f.keys.pop()
+        _ = f.values.pop()
+    _ = len(f.xs)  # (read through the views during the calls above: named again, AGENTS.md part 6)
+    _ = len(f.fy)
+    _ = len(f.codes)
+    _ = len(f.pairs)
+    return text^
+
+
+def _column_case(r: CaseRecord, name: String, mut f: CaseFit, node: Int, on: Int) raises:
+    """One column case (gen_member_schema.py `column_cases`): `node` the record's "device" / "mode" entry, `on` this
+    column's side of it. Served (a GPU library forwards device='cpu' to the CPU library beside it; a fast library
+    forwards numeric_mode='identical'): made and fitted. Else refused at its stage in the core's words."""
+    var param = r.text(r.get(node, "param"))
+    var asked = r.text(r.get(on, "value"))
+    var what = name + ": " + param + "='" + asked + "'"
+    var value = named_text(asked)
+    if r.flag(r.get(on, "served"), False):
+        var m = _case_made(r, name, param, value, True)
+        var got = _fit_case(m, f, False)
+        if got.byte_length() > 0:
+            raise Error(what + " is served on this column, refused: " + got)
+        return
+    var want = r.text(r.get(on, "text"))
+    if r.text(r.get(node, "stage")) == "construct":
+        _expect_text(what, _make_refusal(r, name, param, value), want)
+        return
+    var m = _case_made(r, name, param, value, True)
+    _expect_text(what, _fit_case(m, f, False), want)
+
+
+def replay_estimator(r: CaseRecord, fixtures: CaseRecord, cpu_column: Bool, fast_column: Bool) raises -> Int:
+    """One estimator record (kind E), every case of it (module note above): 1 replayed, 0 LEFT or skipped (a line
+    printed). Raises at the first difference."""
+    var name = r.text(r.get(0, "name"))
+    var skip = r.text(r.get(0, "skip"))
+    if skip == "c_pending" or skip == "unrouted":
+        # refused by name at its construction, before any parameter check: that refusal is the whole case
+        var made_it = True
+        try:
+            var made = Member(name, List[String](), List[SchemaValue]())
+            _ = made.handle
+        except:
+            made_it = False
+        if made_it:
+            raise Error(name + ": made by name, though the case says it is refused by name (" + skip + ")")
         return 1
-    var text = r.text(r.get(on, "text"))
-    if refused != text:
-        raise Error(what + " refused with \"" + refused + "\", want \"" + text + "\"")
+    if skip == "nested" or skip == "own_smoke":
+        print("estimator conformance: SKIP " + name + ": " + skip + " (a META's or a no-fit estimator's own part tests "
+            + "it, as the C smoke skips it)")
+        return 0
+    var none = named_none()
+    try:
+        var defaults = _case_made(r, name, String(""), none, False)
+        _ = defaults.handle  # the defaults, with the case's construct values (freed here)
+    except error:
+        if String(error).startswith(_MOJO_API_WORDS) or String(error).find("this runner does not read") >= 0:
+            print("estimator conformance: LEFT: " + name + ": " + String(error))
+            return 0
+        raise Error(name + ": made with its defaults, refused: " + String(error))
+    if skip == "spec":
+        return 1  # a SPEC estimator's case is its construction by name with its construct values
+    if r.tag(r.get(0, "before_fit")) == ord("s") and r.text(r.get(0, "before_fit_method")).byte_length() == 0:
+        raise Error(name + ": the case states a first stage and names no method (`before_fit_method`): the case file is "
+            + "older than the runner")
+    var f = CaseFit()
+    try:
+        f = _case_fit(r, fixtures, name)
+    except error:
+        print("estimator conformance: LEFT: " + name + ": " + String(error))
+        return 0
+    if r.flag(r.get(0, "gpu_only"), False) and cpu_column:
+        # kernels on a GPU column only (IVFIndex): made on the CPU library, its fit refused ("needs a GPU"), nothing after
+        var g = _case_made(r, name, String(""), none, False)
+        var got = _fit_case(g, f, False)
+        if got.find("needs a GPU") < 0:
+            raise Error(name + " on a CPU library: its fit gave \"" + got + "\", not the needs-a-GPU refusal")
+        return 1
+    # the one refusal, at its stage, with the exact text (none for a no_refusal estimator)
+    var refusal = r.get(0, "refusal")
+    if refusal >= 0:
+        var param = r.text(r.get(refusal, "param"))
+        var want = r.text(r.get(refusal, "text"))
+        var value = named_none()
+        var readable = True
+        try:
+            value = _case_value(r, param, r.text(r.get(refusal, "kind")), r.get(refusal, "value"))
+        except error:
+            readable = False
+            print("estimator conformance: LEFT: " + name + " refusal: " + String(error))
+        if readable:
+            var what = name + ": refuses " + param + " at its stage"
+            if r.text(r.get(refusal, "stage")) == "construct":
+                _expect_text(what, _make_refusal(r, name, param, value), want)
+            else:
+                var bad = _case_made(r, name, param, value, True)
+                _expect_text(what, _fit_case(bad, f, False), want)
+    # an unknown fit keyword, refused with Python's words before anything is read
+    var m = _case_made(r, name, String(""), none, False)
+    _expect_text(name + ": an unknown fit keyword", _fit_case(m, f, True),
+                 r.text(r.get(0, "unknown_keyword")))
+    # numeric labels (the codes x 10, float64): predicted back as labels, classes_ [0, 10] float64
+    if r.flag(r.get(0, "labels"), False):
+        var labels = List[Float64](capacity=f.rows)
+        for i in range(f.rows):  # small-loop(the fixture's rows)
+            labels.append(10.0 * Float64(f.codes[i]))
+        var labels_y = MemberMatrix(Int(labels.unsafe_ptr()), f.rows, 1, MEMBER_F64)
+        var got = _fit_y(m, f, labels_y, MEMBER_CLASSES_LABELS, False)
+        _ = len(labels)  # (read through the view during the fit: named again)
+        if got.byte_length() > 0:
+            raise Error(name + ": a fit on numeric labels refused: " + got)
+        var predicted = List[Float64](length=f.rows, fill=-1.0)
+        _ = m.apply(MEMBER_OP_PREDICT, f.x, MemberMatrix(Int(predicted.unsafe_ptr()), f.rows, 1, MEMBER_F64))
+        _ = len(f.xs)
+        for i in range(f.rows):  # small-loop(the fixture's rows)
+            if predicted[i] != 0.0 and predicted[i] != 10.0:
+                raise Error(name + ": labelled predict row " + String(i) + ": " + String(predicted[i]))
+        var classes = m.attribute_stored("classes_")
+        var values = m.attribute_as_f64("classes_")
+        if classes.dtype != MEMBER_F64 or len(values) != 2 or values[0] != 0.0 or values[1] != 10.0:
+            raise Error(name + ": classes_ of numeric labels is not [0, 10] float64")
+    # a target axis: two targets (y and 2 y), predicted as two columns
+    var targets = Int(r.number(r.get(0, "targets")))
+    if targets > 0:
+        var y2 = List[Float32](capacity=2 * f.rows)
+        for i in range(f.rows):  # small-loop(the fixture's rows)
+            y2.append(f.fy[i])
+            y2.append(2.0 * f.fy[i])
+        var targets_y = MemberMatrix(Int(y2.unsafe_ptr()), f.rows, targets, MEMBER_F32)
+        var got = _fit_y(m, f, targets_y, 0, False)
+        _ = len(y2)  # (read through the view during the fit: named again)
+        if got.byte_length() > 0:
+            raise Error(name + ": a fit of " + String(targets) + " targets refused: " + got)
+        var sized = m.outputs(MEMBER_OP_PREDICT, -1, 0, f.x.cols, targets)
+        if sized[1] != targets:
+            raise Error(name + ": predict width " + String(sized[1]) + " (expected " + String(targets) + ")")
+    # the device case of THIS column (a GPU library serves device='cpu'; the CPU library refuses device='gpu')
+    var d = r.get(0, "device")
+    if d >= 0:
+        var on = r.get(d, String("on_cpu") if cpu_column else String("on_gpu"))
+        if on >= 0:
+            _column_case(r, name, f, d, on)
+    # the mode case: a fast library's side is the case's `on_fast`; an identical library answers 'fast'
+    var md = r.get(0, "mode")
+    if md >= 0:
+        var on_fast = r.get(md, "on_fast")
+        if fast_column and on_fast >= 0:
+            _column_case(r, name, f, md, on_fast)
+        elif not fast_column:
+            var param = r.text(r.get(md, "param"))
+            var fm = _case_made(r, name, param, named_text(String("fast")), True)
+            var got = _fit_case(fm, f, False)
+            if got.byte_length() > 0:
+                raise Error(name + ": " + param + "='fast' on an identical library refused: " + got)
+    # the fitted digest (an identical column: 64 hex digits)
+    if r.flag(r.get(0, "digest"), False) and not fast_column:
+        var dm = _case_made(r, name, String(""), none, False)
+        var got = _fit_case(dm, f, False)
+        if got.byte_length() > 0:
+            raise Error(name + ": its fit for the digest refused: " + got)
+        var digest = dm.digest()
+        if digest.byte_length() != 64:
+            raise Error(name + ": digest " + digest)
     return 1
 
 
@@ -2723,14 +3131,22 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
     var tally = List[Int]()  # (thin-g3 audit: not `read`, a reserved word: AGENTS.md part 6)
     var replayed_x = 0
     var replayed_s = 0
-    var replayed_d = 0
+    var replayed_e = 0
     var replayed_m = 0
     var failed_m = 0
     var skipped = 0
-    # this binary's column (mojolearn_core_column: MOJOLEARN_DEVICE_CPU 1), for the device cases
+    # this binary's column (mojolearn_core_column: MOJOLEARN_DEVICE_CPU 1), for the device cases; its mode as
+    # `_mc_column` reads it (MEMBER_ROUTE_MODE 0: fast), for the mode and digest cases
     var column = Array[Int64, 1](fill=Int64(-1))
     _ = mojolearn_core_column(Int(column.unsafe_ptr()), 0, 0)
     var cpu_column = Int(column[0]) == 1
+    var fast_column = MEMBER_ROUTE_MODE == 0
+    # the estimator cases' fixtures (kind F, one record: each fixture by name)
+    var fixtures_at = -1
+    for i in range(len(f.records)):  # small-loop(the records, to the F record)
+        if f.records[i].kind == ord("F"):
+            fixtures_at = i
+            break
     for i in range(len(f.records)):  # driver-loop: over the file's records
         ref rec = f.records[i]
         var seen = -1
@@ -2749,8 +3165,11 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
             replayed_s += done
             skipped += 1 - done
         elif rec.kind == ord("E"):
-            replayed_d += replay_device(rec, cpu_column)  # (the device case; the rest of the record is the smoke's)
-            skipped += 1
+            if fixtures_at < 0:
+                raise Error("conformance cases: estimator records and no fixtures record (kind F)")
+            var done = replay_estimator(rec, f.records[fixtures_at], cpu_column, fast_column)
+            replayed_e += done
+            skipped += 1 - done
         elif rec.kind == ord("M"):
             var outcome = replay_member(rec)
             if outcome > 0:
@@ -2767,9 +3186,9 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
                 + "file is newer than the runner)")
     print("cases X " + String(replayed_x))
     print("cases S " + String(replayed_s))
-    print("cases D " + String(replayed_d) + " (the device case of the estimator records, this column)")
+    print("cases E " + String(replayed_e) + " (every case of the estimator records, this column)")
     print("cases M " + String(replayed_m) + " (failed " + String(failed_m) + ")")
-    print("skipped " + String(skipped) + " (E: " + String(SKIP_E) + "; V: " + String(SKIP_V) + ")")
+    print("skipped " + String(skipped) + " (E: LEFT or SKIP lines above; V: " + String(SKIP_V) + ")")
     for c in range(len(f.count_kinds)):  # small-loop(the header's counts)
         var got = 0
         for k in range(len(kinds)):  # small-loop(the record kinds)
@@ -2780,4 +3199,4 @@ def run_conformance_cases(schema_hash: Int) raises -> Int:
                 + ", the header counts " + String(f.count_values[c]))
     if failed_m > 0:
         raise Error("conformance cases: " + String(failed_m) + " member case(s) failed (the FAIL lines above)")
-    return replayed_x + replayed_s + replayed_d + replayed_m
+    return replayed_x + replayed_s + replayed_e + replayed_m

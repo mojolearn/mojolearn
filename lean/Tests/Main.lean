@@ -233,11 +233,6 @@ partial def jValue : J → Value
   | .arr xs => .list (xs.map jValue)
   | .obj kv => .map (kv.map fun (k, v) => (Value.text k, jValue v))
 
-/-- A numeric dict's key ("3", "0.5") as the number it names: a whole one an int, else a float. -/
-def numberKey (k : String) : Value :=
-  match k.toInt? with
-  | some i => .int (Int64.ofInt i)
-  | Option.none => .float (parseFloat k)
 
 /-- Hex text ("0a1f") as bytes (a case's byte strings). -/
 def hexBytes (s : String) : ByteArray := Id.run do
@@ -248,14 +243,25 @@ def hexBytes (s : String) : ByteArray := Id.run do
   return b
 
 /-- A case value of `kind`, or none when the value is no such kind (that case is LEFT, counted skipped). (Lane thin9-g3:
-`bytes` {bytes: [hex]}, `dict` an object of text keys, `numeric_dict` an object of number keys and `tree` any nested
-value are read too: they were LEFT.) -/
+`bytes` {bytes: [hex]}, `dict` an object of text keys, `numeric_dict` {numeric_dict: [[key, value], ...]} (lane
+last-g3: was read as an object of number keys), `integers` {integers: [ints]} and `tree` any nested value are read
+too: they were LEFT.) -/
 def caseValue (kind : String) (v : J) : Option Value :=
   match kind, v with
   | "None", _ | "none", _ => some .none
   | "bytes", .obj _ => some (.bytes ((v.get "bytes").items.map fun h => hexBytes h.text))
   | "dict", .obj kv => some (.map (kv.map fun (k, x) => (Value.text k, jValue x)))
-  | "numeric_dict", .obj kv => some (.map (kv.map fun (k, x) => (numberKey k, jValue x)))
+  -- (lane last-g3: the generator writes a numeric dict as {"numeric_dict": [[key, value], ...]} and an integers tuple
+  -- as {"integers": [ints]} (gen_member_schema.py `_construct_kind`); this runner read them as an object of number keys
+  -- and a bare list, so both were LEFT or wrong)
+  | "numeric_dict", .obj _ =>
+    let pairs := (v.get "numeric_dict").items
+    if pairs.all (fun kv => kv.items.size == 2) then
+      some (.map (pairs.map fun kv => (jValue kv.items[0]!, jValue kv.items[1]!)))
+    else Option.none
+  | "integers", .obj _ => some (.integers ((v.get "integers").items.filterMap fun x => match x with
+      | .int i => some (Int64.ofInt i)
+      | _ => Option.none))
   | "tree", x => some (.tree (jValue x))
   | "int", .int i => some (.int (Int64.ofInt i))
   | "int", .num f => if f == f.floor then some (.int f.toInt64) else Option.none
@@ -303,7 +309,7 @@ def fixtureOf (j : J) : Fixture :=
 /-- THE LEAN RUNNER'S SKIP RULES (the data the template's rule tables held: tools/ops/adapter_templates/lean_template.py
 `WHOLE_SKIPS` and the replay's own rules, moved here so the case file stays language-free): an estimator case whose
 "skip" is one of these words is skipped with that word. -/
-def wholeSkips : Array String := #["c_pending", "unrouted", "spec", "nested", "own_smoke"]
+def wholeSkips : Array String := #["nested", "own_smoke"]
 
 /-- Every verify lane (kind V) is skipped by Lean: the core verify runs them, and `testVerify` runs the whole verify.
 (Lane thin9-g3: the function cases, kind X, are replayed: `replayFunction`.) -/
@@ -544,10 +550,25 @@ def caseFit (e : Estimator) (x y : Option NDArray) (kw : Kwargs) (before : Strin
     let _ ← e.call before
   let _ ← e.call "fit" x y none kw
 
-/-- One estimator record (kind E), as the generated predecessor replayed it. -/
+/-- One estimator record (kind E), every case of it, as the C smoke's conformance_case and column_conformance_case
+replay it (lane last-g3: the refusal by name, the SPEC construction, numeric labels, a target axis and the mode case
+added; they were skipped or absent). -/
 def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture)) (column : Array String) : IO Unit := do
   let name := (c.get "name").text
   let why := (c.get "skip").text
+  if why == "c_pending" || why == "unrouted" then
+    -- refused by name at its construction, before any parameter check: that refusal is the whole case
+    runOne t s!"{name}: refused by name ({why})" do
+      expectError (Estimator.make name) ""
+    return
+  if why == "spec" then
+    -- a SPEC estimator's case is its construction by name with its construct values
+    if let some kw := caseKwargs (c.get "construct") then
+      runOne t s!"{name}: constructs (a SPEC value)" do
+        let _ ← Estimator.make name kw
+    else
+      skip t name "LEFT: a construct value Lean cannot pass"
+    return
   if wholeSkips.contains why then
     skip t name why
     return
@@ -558,11 +579,12 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
     | _ => "xy"
   -- the X-less first stage (the C smoke's before_fit, MOJOLEARN_OP_PARTIAL_FIT): the case names its method
   -- (the case states `before_fit` "PARTIAL_FIT" for the C smoke, which runs that op; a language calls the stage by its
-  -- method name, `before_fit_method`: the schema's conformance_before_fit, AutoARIMA's "search"; FOR the cases lane in
-  -- thin9-g3-RESULT.md until the generator writes it)
+  -- method name, `before_fit_method`: the schema's conformance_before_fit, AutoARIMA's "search", which
+  -- tools/ops/gen_member_schema.py writes since lane core11; lane last-g3: a case without it FAILS, was a skip)
   let before := (c.get "before_fit_method").text
   if !(c.get "before_fit").isNull && !((c.get "before_fit") matches .bool false) && before.isEmpty then
-    skip t name "its first stage names no method in the case (`before_fit_method`)"
+    runOne t s!"{name}: its first stage" (throw (IO.userError
+      "the case states a first stage and names no method (`before_fit_method`): the case file is older than the runner"))
     return
   let fxName := match c.get "fixture" with
     | .str s => s
@@ -605,6 +627,61 @@ def replayCase (t : IO.Ref Tally) (c : J) (fixtures : Array (String × Fixture))
           let (x, y) ← dataOf name fx
           let e ← Estimator.make name kw
           expectError (fitOf e x y keywords) text
+  -- lane last-g3 (the C smoke's ABI 6 cases): numeric labels (the codes x 10, float64, given as held: the core encodes
+  -- them) predicted back as labels, classes_ [0, 10] float64; a target axis (y and 2 y) predicted as two columns
+  if (c.get "labels").isTrue then
+    runOne t s!"{name}: numeric labels predicted back, classes_ [0, 10]" do
+      let (x, _) ← dataOf name fx
+      let e ← Estimator.make name construct
+      fitOf e x (some (NDArray.vector (fx.yCodes.map (· * 10.0)))) keywords
+      let p ← (← e.call "predict" x).toNDArray
+      for i in [0:p.size] do
+        let v := p.getFloat i.toUSize
+        check (v == 0.0 || v == 10.0) s!"labelled predict row {i}: {v}"
+      let cls ← (← e.attr "classes_").toNDArray
+      check (cls.dtype == .f64 && cls.size == 2 && cls.getFloat 0 == 0.0 && cls.getFloat 1 == 10.0)
+        s!"classes_ of numeric labels is {cls.dtype.name} of {cls.size} values"
+  let targets := match c.get "targets" with
+    | .int k => k.toNat
+    | _ => 0
+  if targets > 0 then
+    runOne t s!"{name}: {targets} targets predicted as {targets} columns" do
+      let (x, _) ← dataOf name fx
+      let e ← Estimator.make name construct
+      let ys := (Array.range fx.rows).foldl
+        (fun acc i => (acc.push (fx.y[i]?.getD 0.0)).push (2.0 * fx.y[i]?.getD 0.0)) (#[] : Array Float)
+      fitOf e x (some (NDArray.ofFloatArray ⟨ys⟩ #[fx.rows, targets])) keywords
+      let p ← (← e.call "predict" x).toNDArray
+      check (p.shape == #[fx.rows, targets]) s!"predict shape {p.shape}"
+  -- lane last-g3 (the C smoke's column_conformance_case mode part): on a fast library the case's `on_fast` side
+  -- (served: made and fitted; else refused at its stage); an identical library answers numeric_mode='fast'
+  let md := c.get "mode"
+  if !md.isNull then
+    let param := (md.get "param").text
+    if column[2]! == "identical" then
+      runOne t s!"{name}: {param}='fast' on an identical library is answered" do
+        let (x, y) ← dataOf name fx
+        let e ← Estimator.make name ((construct.filter (·.1 != param)).push (param, .text "fast"))
+        fitOf e x y keywords
+    else
+      let onFast := md.get "on_fast"
+      if !onFast.isNull then
+        let asked := (onFast.get "value").text
+        let kw := (construct.filter (·.1 != param)).push (param, .text asked)
+        if (onFast.get "served").isTrue then
+          runOne t s!"{name}: {param}='{asked}' is served" do
+            let (x, y) ← dataOf name fx
+            let e ← Estimator.make name kw
+            fitOf e x y keywords
+        else
+          runOne t s!"{name}: refuses {param}='{asked}' on this column" do
+            let text := (onFast.get "text").text
+            if (md.get "stage").text == "construct" then
+              expectError (Estimator.make name kw) text
+            else
+              let (x, y) ← dataOf name fx
+              let e ← Estimator.make name kw
+              expectError (fitOf e x y keywords) text
   -- lane thin6-g3 (decided item 8; tools/ops/gen_member_schema.py `column_cases`): the device case of THIS column.
   -- On a GPU library device='cpu' is SERVED ("served": the core forwards it to libmojolearn_core beside it,
   -- core/column_forward.mojo): construct and fit, expect success. On the CPU library device='gpu' is refused at its

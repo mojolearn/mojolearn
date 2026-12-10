@@ -221,12 +221,13 @@ def text_values(bytes: List[UInt8]) raises -> List[String]:
 
 
 def weights_matrix(w: List[Float32], rows: Int) raises -> MemberMatrix:
-    """sample_weight: empty = not given, else one float32 a row."""
+    """sample_weight: empty = not given, else one float32 a row, described by its own length: the core refuses a length
+    other than X's rows in scikit-learn's words (lane last-g3: was this adapter's own check, in its own words; `rows`
+    stays in the signature for the generated callers)."""
+    _ = rows
     if len(w) == 0:
         return MemberMatrix()
-    if len(w) != rows:
-        raise mojo_api_error("sample_weight holds " + String(len(w)) + " values; X has " + String(rows) + " rows")
-    return MemberMatrix(Int(w.unsafe_ptr()), rows, 1, MEMBER_F32)
+    return MemberMatrix(Int(w.unsafe_ptr()), len(w), 1, MEMBER_F32)
 
 
 def out_matrix(dst: List[Float32], rows: Int, cols: Int, dtype: Int) -> MemberMatrix:

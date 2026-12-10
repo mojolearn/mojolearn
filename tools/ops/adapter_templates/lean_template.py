@@ -1321,6 +1321,14 @@ def function_text(f, slot):
     text += " Python's `%s`; returns its output%s.%s" % (
         f["path"], " (several: `Value.fields` by name: %s)" % ", ".join(outs) if len(outs) > 1 else "",
         renamed_note(f["name"], f["lean_name"], shown=f["path"]))   # (lane adapter-names: a renamed function)
+    # lane last-g3 (core11's output keys, answered by the core; the C file's one nested reader reads them): an output
+    # of one item per array given (resample(*arrays)) is that array itself for one array, a `Value.list` for several;
+    # a digest output is the core's digest text of the outputs it lists
+    for o in f.get("outputs") or []:
+        if o.get("one_item_itself"):
+            text += " `%s`: one array given, that array itself; several, a `Value.list` of arrays." % o["name"]
+        if o.get("digest"):
+            text += " `%s`: the digest text (`Value.text`) of %s." % (o["name"], ", ".join(o["digest"]))
     if f.get("lean_filled"):
         # lane adapters-thin (K5): the value as ONE TREE under the structure param, its arrays the items list
         src, structure, items = f["lean_filled"]
