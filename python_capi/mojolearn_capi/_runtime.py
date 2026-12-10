@@ -1620,10 +1620,16 @@ def _text_buffer(values, arg="y"):
     n = len(values)
     if n == 0:
         return b"", 0  # no labels: the core refuses the empty y in its words (not a NUL refusal here)
-    joined = "\0".join(values)  # TypeError in Python's words when a value is not a str
+    try:
+        joined = "\0".join(values)
+    except TypeError:
+        # lane core9 (MOJOLEARN_TEXT_NA): a None label travels as the missing label's one byte 0xFF (the core refuses
+        # it in scikit-learn's words); any other non-str value still raises Python's TypeError here. Only on the path
+        # where the plain join failed: str labels pay nothing
+        joined = "\0".join("\udcff" if v is None else v for v in values)
     if joined.count("\0") != n - 1:
         raise ValueError("%s holds a label with a NUL character, which the core's text labels cannot carry" % arg)
-    return (joined + "\0").encode("utf-8"), n
+    return (joined + "\0").encode("utf-8", "surrogateescape"), n
 
 
 def _labels_in(y):

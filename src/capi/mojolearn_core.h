@@ -817,6 +817,11 @@ typedef struct mojolearn_device_array {
  * labels keep their path (PREDICT writes the labels themselves); class codes with their count (classes > 0) stay
  * valid. */
 #define MOJOLEARN_CLASSES_LABELS -1
+/* lane core9 (ABI 15 addition): A MISSING TEXT LABEL (R's NA_character_, a MATLAB <missing> string, Python's None among
+ * str labels) travels in a TEXT y as the ONE byte 255 (0xFF, never a byte of valid UTF-8) and its NUL, so no adapter
+ * refuses or maps a missing label itself. The core refuses a fit or score given one in np.unique's words ("TypeError:
+ * '<' not supported between instances of 'NoneType' and 'str'"; core/member_labels.mojo MEMBER_LABELS_TEXT_NA). */
+#define MOJOLEARN_TEXT_NA 255
 /* ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
  * by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
  * MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes
