@@ -1101,6 +1101,93 @@ struct StoredAttribute(Movable):
         self.bytes = bytes^
 
 
+struct MemberWords(Copyable, Movable):
+    """A BORROW OF ONE MEMBER'S STATE, ANSWERED BY VALUE (lane mojo-compact, 2026-12-10): its member family and table
+    handle (the two words every state entry names) and the address and length of its NUL-ended class name. The
+    generated structs answer it from their Member (`core_words`, the one required method of the trait
+    MojolearnModel in estimators_generated.mojo), and the trait's default methods (digest, training_digest,
+    runtime_numeric_mode, runtime_vendor, clone, save) call the methods below; `Member`'s methods of the same names
+    call them too, so each is written once. (The trait cannot answer a REFERENCE into the struct: a required method
+    `-> ref [self] Member` is refused by this toolchain, ~/mojolearn-evidence/briefs-20261210/trait-trial-original.log.)
+
+    It owns nothing and frees nothing: no method here releases or replaces the state (digest, training_digest, used and
+    save read it; `clone` makes a NEW state owned by the Member it returns). It is valid while the Member it was read
+    from is alive and unchanged, which holds for the call that borrows that Member (the default's `self`): it is made
+    at the start of such a call and never stored. Reading it is four Ints taken from the Member's fields: nothing per
+    call beyond passing them."""
+
+    var family: Int
+    var handle: Int
+    var class_at: Int   # the address of the Member's class_bytes (0 or any address when class_len is 0)
+    var class_len: Int  # len(class_bytes): the class name and its NUL; 0 for a state of `Member(family, params)`
+
+    def __init__(out self, family: Int, handle: Int, class_at: Int, class_len: Int):
+        self.family = family
+        self.handle = handle
+        self.class_at = class_at
+        self.class_len = class_len
+
+    def digest(self) raises -> String:
+        """The fitted digest: 64 lowercase hex digits over the fitted attributes that decide the answers and the
+        settings (mojolearn_member_digest), or refused in words. The same fit gives the same digest on every column."""
+        var buf = List[UInt8](length=96, fill=0)
+        var length = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_member_digest(self.family, self.handle, Int(buf.unsafe_ptr()), 96,
+                                           Int(length.unsafe_ptr())))
+        return text_of(buf, Int(length[0]))
+
+    def training_digest(self) raises -> String:
+        """The training digest: 64 lowercase hex digits over the fitted state's training records
+        (mojolearn_member_training_digest)."""
+        var buf = List[UInt8](length=96, fill=0)
+        var length = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_member_training_digest(self.family, self.handle, Int(buf.unsafe_ptr()), 96,
+                                                    Int(length.unsafe_ptr())))
+        return text_of(buf, Int(length[0]))
+
+    def used(self) -> List[Int]:
+        """[device, vendor, mode] this state runs on (mojolearn_member_used: a state made with device='cpu' on a GPU
+        build answers the CPU column's): Python's numeric_mode_used() is mode 1 'identical' / 0 'fast', vendor_used()
+        0 cpu / 1 metal / 2 cuda / 3 hip. Never raises (the generated runtime_numeric_mode() does not): the entry reads the
+        state's route words and refuses only a handle that is not live, which a Member never holds; that answers
+        [-1, -1, -1]."""
+        var words = Array[Int64, 3](fill=Int64(-1))
+        var at = Int(words.unsafe_ptr())
+        if mojolearn_member_used(self.family, self.handle, at, at + 8, at + 16) != 0:
+            var none: List[Int] = [-1, -1, -1]
+            return none^
+        var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
+        return out^
+
+    def save(self) raises -> List[UInt8]:
+        """The model file's bytes of this fitted state made by name (mojolearn_model_save's two-call protocol: the file
+        built once on the sizing call and taken by the copy call)."""
+        var length = Array[Int64, 1](fill=Int64(0))
+        capi_check(mojolearn_model_save(self.family, self.handle, 0, 0, Int(length.unsafe_ptr())))
+        var n = Int(length[0])
+        var out = List[UInt8](length=n, fill=0)
+        capi_check(mojolearn_model_save(self.family, self.handle, Int(out.unsafe_ptr()) if n > 0 else 0, n,
+                                        Int(length.unsafe_ptr())))
+        return out^
+
+    def clone(self) raises -> Member:
+        """scikit-learn's clone (mojolearn_estimator_clone): a NEW UNFITTED Member with this state's parameters (a META
+        state, or one holding a grid or folds, through its settings) and its class (the bytes copied once, as
+        `class_bytes.copy()` did); a state not made by name refused in the core's words. The new Member owns the new
+        state (freed once by its `__del__`). It shares NO pins: `Member.clone` adds them, and a generated struct whose
+        construction lends float32 buffers (mojo_template.py `lends_f32`) overrides the trait's default clone with
+        `self.member.clone()` (the LENT rule: a clone borrows the same lent memory)."""
+        var out = Array[Int64, 2](fill=Int64(0))
+        var at = Int(out.unsafe_ptr())
+        capi_check(mojolearn_estimator_clone(self.handle, at, at + 8))
+        var class_bytes = List[UInt8](length=self.class_len, fill=0)
+        if self.class_len > 0:
+            unsafe_memcpy(dest=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=Int(class_bytes.unsafe_ptr())),
+                          src=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=self.class_at),
+                          count=self.class_len)
+        return Member(family=Int(out[0]), minted=Int(out[1]), class_bytes=class_bytes^)
+
+
 struct Member(Movable):
     """One state of the core's state table, owned by this value (module note): `handle` its table handle, `state_family`
     its member family (the two words every entry names), `class_bytes` its class name NUL-ended (the `estimator`
@@ -1264,11 +1351,9 @@ struct Member(Movable):
     def clone(self) raises -> Member:
         """scikit-learn's clone (mojolearn_estimator_clone): a NEW UNFITTED Member with this state's parameters (a META
         state, or one holding a grid or folds, through its settings); a state not made by name refused in the core's
-        words. It shares this state's pins (the LENT rule: a clone borrows the same lent memory)."""
-        var out = Array[Int64, 2](fill=Int64(0))
-        var at = Int(out.unsafe_ptr())
-        capi_check(mojolearn_estimator_clone(self.handle, at, at + 8))
-        var made = Member(family=Int(out[0]), minted=Int(out[1]), class_bytes=self.class_bytes.copy())
+        words. It shares this state's pins (the LENT rule: a clone borrows the same lent memory). (lane mojo-compact:
+        the clone itself is MemberWords.clone, written once; the pins are this value's to share.)"""
+        var made = self.words().clone()
         made.pins = self.pins.copy()
         return made^
 
@@ -1292,6 +1377,12 @@ struct Member(Movable):
 
     def family(self) -> Int:
         return self.state_family
+
+    @always_inline
+    def words(self) -> MemberWords:
+        """This state's words, a borrow for the call that holds this Member (MemberWords: valid while this value is
+        alive and unchanged; never stored)."""
+        return MemberWords(self.state_family, self.handle, Int(self.class_bytes.unsafe_ptr()), len(self.class_bytes))
 
     def estimator(self) -> String:
         """The public class name of this state ("" for a state of `Member(family, params)`)."""
@@ -1843,48 +1934,23 @@ struct Member(Movable):
         var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
         return out^
 
+    # (lane mojo-compact: digest, training_digest, used and save are MemberWords', written once; these forward)
     def digest(self) raises -> String:
-        """The fitted digest: 64 lowercase hex digits over the fitted attributes that decide the answers and the
-        settings (mojolearn_member_digest), or refused in words. The same fit gives the same digest on every column."""
-        var buf = List[UInt8](length=96, fill=0)
-        var length = Array[Int64, 1](fill=Int64(0))
-        capi_check(mojolearn_member_digest(self.state_family, self.handle, Int(buf.unsafe_ptr()), 96,
-                                           Int(length.unsafe_ptr())))
-        return text_of(buf, Int(length[0]))
+        """The fitted digest (MemberWords.digest): 64 lowercase hex digits; the same fit gives the same digest on every
+        column."""
+        return self.words().digest()
 
     def training_digest(self) raises -> String:
-        """The training digest: 64 lowercase hex digits over the fitted state's training records
-        (mojolearn_member_training_digest)."""
-        var buf = List[UInt8](length=96, fill=0)
-        var length = Array[Int64, 1](fill=Int64(0))
-        capi_check(mojolearn_member_training_digest(self.state_family, self.handle, Int(buf.unsafe_ptr()), 96,
-                                                    Int(length.unsafe_ptr())))
-        return text_of(buf, Int(length[0]))
+        """The training digest (MemberWords.training_digest): 64 lowercase hex digits over the training records."""
+        return self.words().training_digest()
 
     def used(self) -> List[Int]:
-        """[device, vendor, mode] this state runs on (mojolearn_member_used: a state made with device='cpu' on a GPU
-        build answers the CPU column's): Python's numeric_mode_used() is mode 1 'identical' / 0 'fast', vendor_used()
-        0 cpu / 1 metal / 2 cuda / 3 hip. Never raises (the generated runtime_numeric_mode() does not): the entry reads the
-        state's route words and refuses only a handle that is not live, which a Member never holds; that answers
-        [-1, -1, -1]."""
-        var words = Array[Int64, 3](fill=Int64(-1))
-        var at = Int(words.unsafe_ptr())
-        if mojolearn_member_used(self.state_family, self.handle, at, at + 8, at + 16) != 0:
-            var none: List[Int] = [-1, -1, -1]
-            return none^
-        var out: List[Int] = [Int(words[0]), Int(words[1]), Int(words[2])]
-        return out^
+        """[device, vendor, mode] this state runs on (MemberWords.used); never raises."""
+        return self.words().used()
 
     def save(self) raises -> List[UInt8]:
-        """The model file's bytes of this fitted state made by name (mojolearn_model_save's two-call protocol: the file
-        built once on the sizing call and taken by the copy call)."""
-        var length = Array[Int64, 1](fill=Int64(0))
-        capi_check(mojolearn_model_save(self.state_family, self.handle, 0, 0, Int(length.unsafe_ptr())))
-        var n = Int(length[0])
-        var out = List[UInt8](length=n, fill=0)
-        capi_check(mojolearn_model_save(self.state_family, self.handle, Int(out.unsafe_ptr()) if n > 0 else 0, n,
-                                        Int(length.unsafe_ptr())))
-        return out^
+        """The model file's bytes of this fitted state made by name (MemberWords.save)."""
+        return self.words().save()
 
     def state_save(self) raises -> List[UInt8]:
         """THE STATE BLOB of this state made by name, fitted or not (mojolearn_state_save's two-call protocol): the one
