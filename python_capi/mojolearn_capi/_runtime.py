@@ -3734,6 +3734,14 @@ def _wrap_state(family, state, cls=None, fitted=True, lent=None):
     return obj
 
 
+def _state_of(pair, cls_name):
+    """A NEW STATE the core answered as its (family, handle) words (a dst cell, a RESULT field): an object of its
+    class (`cls_name`, else the class the state names), owning the state, not fitted. (lane py-thin: one copy of the
+    three outputs' wrap.)"""
+    words = pair.tolist() if hasattr(pair, "tolist") else list(pair)
+    return _wrap_state(int(words[0]), int(words[1]), _class_for(cls_name) if cls_name else None, fitted=False)
+
+
 class _Attribute:
     """A fitted attribute of a generated class, read BY NAME from the core at its first read after a fit (a
     non-data descriptor: the value is then kept in the instance dict, so later reads cost a dict hit; a fit clears
@@ -4981,7 +4989,7 @@ class _Estimator:
                     _raise("fit", rc)
             self._fit_done()
             # (wire6 W6-2: rc MOJOLEARN_NOTICED is success with warnings to read, the partial step's channel)
-            found = self._notices(h) if (d["_mask"] & CAN_NOTICES or rc == NOTICED) else ()
+            found = self._call_notices(h, rc)
         _warn(found, 3)  # (the user's line: _warn <- _fit <- the method <- the user)
         return self if out is None else out
 
@@ -5078,6 +5086,11 @@ class _Estimator:
 
     # (Deleted, lane thin4-core D1 g: `_ragged_out`, MultiLabelBinarizer.inverse_transform's labels cut by the per-row
     # counts; the core answers the list of tuples, core/member_result.mojo `member_result_cut_by`.)
+
+    def _call_notices(self, h, rc):
+        """The warnings a call left when its kind keeps notices or it answered MOJOLEARN_NOTICED, else none (one mask
+        test). Called under the estimator's lock. (lane py-thin: one copy of the three calls' test.)"""
+        return self._notices(h) if (self.__dict__["_mask"] & CAN_NOTICES or rc == NOTICED) else ()
 
     def _notices(self, h):
         """The warnings a fit left (mojolearn_estimator_notice) with their Python warning class, in Python's order."""
@@ -5206,7 +5219,6 @@ class _Estimator:
         n, keys, kinds, numbers, integers, texts, tuples, handles, keep = (named or _EMPTY).c()
         value = c_double(0.0)
         result = c_int64(0)
-        found = None
         with d["_lock"]:
             h = self._live()
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, ya.addr, ya.rows,
@@ -5242,8 +5254,7 @@ class _Estimator:
                     _result_free(result.value)
             if fit:
                 self._fit_done()
-            if d["_mask"] & CAN_NOTICES or rc == NOTICED:
-                found = self._notices(h)
+            found = self._call_notices(h, rc)
         _warn(notes, 3)
         _warn(found, 3)
         del block  # (the label sets' / ragged items' buffers, alive through the call above)
@@ -5258,11 +5269,8 @@ class _Estimator:
             # lane wire-gen (lm1 G2 / G3, wire-core contract A3.5): a state output's (family, handle) wrapped as an
             # object of its class; a "text" output decoded into the Python value it encodes
             for name, cls_name in slot.states.items():
-                pair = fields.get(name)
-                if pair is not None:
-                    pair = pair.tolist() if hasattr(pair, "tolist") else list(pair)
-                    fields[name] = _wrap_state(int(pair[0]), int(pair[1]),
-                                               _class_for(cls_name) if cls_name else None, fitted=False)
+                if fields.get(name) is not None:
+                    fields[name] = _state_of(fields[name], cls_name)
             for name, form in slot.texts.items():
                 if name in fields:
                     fields[name] = _decode_text(fields[name], form)
@@ -5340,7 +5348,6 @@ class _Estimator:
             dkeep = ()
         value = c_double(0.0)
         result = c_int64(0)
-        found = None
         with d["_lock"]:
             h = self._live()
             rc = _member_call_named(d["_family"], h, slot.op, x.addr, x.rows, x.cols, x.dtype, None, 0, 0, 0, None, 0,
@@ -5384,8 +5391,7 @@ class _Estimator:
             finally:
                 if result.value:
                     _result_free(result.value)
-            if d["_mask"] & CAN_NOTICES or rc == NOTICED:
-                found = self._notices(h)
+            found = self._call_notices(h, rc)
         del keep, akeep, dkeep
         _warn(notes, 4)
         _warn(found, 4)
@@ -5406,15 +5412,11 @@ class _Estimator:
                 out.append(value.value)
             elif kind == "state":
                 if k in cells and cells[k][1]:
-                    fam, handle = int(cells[k][0]), int(cells[k][1])
+                    out.append(_state_of(cells[k], cls_name))
                 elif fields.get(name) is not None:
-                    pair = fields[name]
-                    pair = pair.tolist() if hasattr(pair, "tolist") else list(pair)
-                    fam, handle = int(pair[0]), int(pair[1])
+                    out.append(_state_of(fields[name], cls_name))
                 else:
                     out.append(None)
-                    continue
-                out.append(_wrap_state(fam, handle, _class_for(cls_name) if cls_name else None, fitted=False))
             elif kind == "tensors":
                 v = fields.get(name)
                 out.append(None if v is None else [int(i) for i in (v.tolist() if hasattr(v, "tolist") else v)])
@@ -6621,9 +6623,7 @@ def _function_call(f, arrays, values, outs=()):
         for k in range(no):
             name = f.out_names[k]
             if name in f.states and outputs[k] is not None:
-                pair = outputs[k].tolist() if hasattr(outputs[k], "tolist") else list(outputs[k])
-                cls = _class_for(f.states[name]) if f.states[name] else None
-                outputs[k] = _wrap_state(int(pair[0]), int(pair[1]), cls, fitted=False)
+                outputs[k] = _state_of(outputs[k], f.states[name])
             elif name in f.texts:
                 outputs[k] = _decode_text(outputs[k], f.texts[name])
     if f.forms:
