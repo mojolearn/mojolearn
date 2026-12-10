@@ -3499,7 +3499,11 @@ def main_py(plans):
            "        return 0",
            "    if argv[0] != 'coordinator':",
            "        raise ValueError(CV_USAGE)",
-           "    given = {'host': '0.0.0.0', 'port': 7777, 'chained': False}",
+           # (lane last-py, adapters-last item 5: host '0.0.0.0' and chained False were copies of the core's own defaults
+           # (core/schema/cross_vendor.json Coordinator) and the "requires --workers, --shards and --steps" check a
+           # copy of the core's required-parameter refusal: deleted, the core applies both. The port 7777 stays: the
+           # command's own default, where the class requires a port (FOR the next core lane in lane last-py's RESULT))
+           "    given = {'port': 7777}",
            "    at = 1",
            "    while at < len(argv):",
            "        option = argv[at]",
@@ -3518,8 +3522,6 @@ def main_py(plans):
            "            raise ValueError('unknown coordinator option ' + option)",
            "        name = CV_OPTIONS[option]",
            "        given[name] = value if name in ('host', 'log_path') else int(value)",
-           "    if 'workers' not in given or 'logical_shards' not in given or 'steps' not in given:",
-           "        raise ValueError('coordinator requires --workers, --shards and --steps')",
            "    from ._generated_estimators import Coordinator",
            "    rows = Coordinator(**given).run()",
            "    print('AGREED on %d steps across %d workers' % (len(rows.step), given['workers']))",
