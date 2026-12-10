@@ -522,7 +522,7 @@ def test_two_core_names_are_told_apart_and_a_core_name_keeps_its_name():
     ests = {"name": "estimators_", "dtype": "F64", "rank": 0, "shape": "[]", "doc": "A number."}
     for methods in ([method(), fwd, tensor] + own, [method(), tensor, fwd] + own):
         text = render(manifest([estimator(methods=methods, attributes=[ate, ests])]))[ESTIMATORS]
-        assert "meets" not in text and "// LEFT" not in text
+        assert "meets the runtime" not in text and "// LEFT" not in text  # (the header's own doc says "core name meets them")
         assert "func (e *T) Forward(" in text and "func (e *T) ForwardTensor(" in text
         for go in ("Close", "Save", "VendorUsed", "NumericModeUsed"):
             assert "func (e *T) %s(" % go in text, go

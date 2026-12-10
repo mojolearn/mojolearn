@@ -11,7 +11,7 @@ func caseRidge(in *inputs, out string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer m.Release()
 	if err := m.Fit(in.x("X_train"), in.y("y_reg")); err != nil {
 		return err
 	}
@@ -38,7 +38,7 @@ func caseLogistic(in *inputs, out string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer m.Release()
 	if err := m.Fit(in.x("X_train"), in.y("y_cls")); err != nil {
 		return err
 	}
@@ -65,7 +65,7 @@ func caseKmeans(in *inputs, out string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer m.Release()
 	if err := m.Fit(in.x("X_train")); err != nil {
 		return err
 	}
@@ -87,7 +87,7 @@ func casePca(in *inputs, out string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer m.Release()
 	if err := m.Fit(in.x("X_train")); err != nil {
 		return err
 	}
@@ -114,7 +114,7 @@ func caseScaler(in *inputs, out string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer m.Release()
 	if v, err := m.FitTransform(in.x("X_train")); err != nil {
 		return err
 	} else if err := put(out, "scaler", "fit_transform", v, "F32"); err != nil {
@@ -138,7 +138,7 @@ func caseForest(in *inputs, out string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer m.Release()
 	if err := m.Fit(in.x("X_train"), in.y("y_reg")); err != nil {
 		return err
 	}
@@ -155,7 +155,7 @@ func caseKnn(in *inputs, out string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer m.Release()
 	if err := m.Fit(in.x("X_train"), in.y("y_cls")); err != nil {
 		return err
 	}
@@ -172,7 +172,7 @@ func caseGaussianNb(in *inputs, out string) error {
 	if err != nil {
 		return err
 	}
-	defer m.Close()
+	defer m.Release()
 	if err := m.Fit(in.x("X_train"), in.y("y_cls")); err != nil {
 		return err
 	}

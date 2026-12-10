@@ -861,8 +861,8 @@ const runtimeABI = 15
 func checkLibrary() error {
 	libOnce.Do(func() {
 		abi := int64(C.mojolearn_core_abi_version())
-		if headerABI := int64(C.MOJOLEARN_CORE_ABI_VERSION); !(abi == runtimeABI && abi == headerABI &&
-			abi == abiVersion) {
+		if headerABI := int64(C.MOJOLEARN_CORE_ABI_VERSION); abi != runtimeABI || abi != headerABI ||
+			abi != abiVersion {
 			libErr = newError("ImportError", fmt.Sprintf("mojolearn: libmojolearn_core has C API version %d, but "+
 				"this runtime is written for version %d, built against the header of version %d and generated for "+
 				"version %d: rebuild it against the library it loads", abi, runtimeABI,
