@@ -129,7 +129,7 @@ from core.member_abi import (
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
     MEMBER_OP_OUTPUTS, MEMBER_OP_EXPORT, MEMBER_OP_IMPORT,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_EXPORT, MEMBER_CAN_IMPORT, MEMBER_CAN_MULTI_OUTPUT,
-    MEMBER_CAN_FORECAST, MEMBER_GIL_DOOR, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED, MEMBER_HOME_HOST,
+    MEMBER_CAN_FORECAST, MEMBER_GIL_FREE, MEMBER_SERIES_MAJOR, MEMBER_FIT_CHECKED, MEMBER_HOME_HOST,
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_IMPORT_DONE,
     MEMBER_BORROWS_FIT, MEMBER_EXPORT_OWN, MEMBER_FIT_OPTIONS, MEMBER_I32,
     member_publish, member_call_from_spans, member_unsupported,
@@ -891,14 +891,15 @@ def _forecast_seq_member(operation: Int, address: Int) raises -> Int:
             var held = _SlotP(unsafe_from_address=_lookup(call[].state, False))
             if held[].borrowed != 0:
                 borrows = MEMBER_BORROWS_FIT
-        # MEMBER_GIL_DOOR (THE GIL RULE; fx-gil-RESULT.md, round 4): one
-        # operation at a time on the public thread, the caller releasing the
-        # GIL around it as the forecast door does around the same RUN
-        # functions (`forecast_run_theta`, `forecast_run_theta_forecast`,
-        # `forecast_run_ets`); the `forecast_run_*_check_*` helpers read the
-        # call's own words; the store has its own lock. NOT
-        # `MEMBER_GIL_FREE` (the image is not traced).
-        return _capabilities() | MEMBER_GIL_DOOR | borrows
+        # MEMBER_GIL_FREE (THE GIL RULE; lane lock-device, 2026-12-09; was
+        # MEMBER_GIL_DOOR, fx-gil round 4): `forecast_run_theta`,
+        # `forecast_run_theta_forecast`, `forecast_run_ets` are the RUN
+        # functions the old forecast door ran with the GIL released; the
+        # `forecast_run_*_check_*` helpers read the call's own words; the
+        # store has its own lock; the sequence image's registries have theirs
+        # and its contexts are used only under the device-work lock. So its C
+        # calls take no process lock.
+        return _capabilities() | MEMBER_GIL_FREE | borrows
     if operation == MEMBER_OP_NEW:
         _new(call)
         return 0
