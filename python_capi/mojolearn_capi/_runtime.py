@@ -911,6 +911,23 @@ def _descriptor(found):
     return held
 
 
+def _device_of(obj):
+    """The device an array with no host buffer lives on, as words for a refusal ("CUDA (__cuda_array_interface__)",
+    "DLPack device type 2"), else None. Read only for an object that has neither __array_interface__ nor a buffer: the
+    CUDA interface is an attribute (nothing called); a DLPack exporter's `__dlpack_device__` answers its device (its
+    `__dlpack__`, which would hand over the pointer, is never called)."""
+    if hasattr(obj, "__cuda_array_interface__"):
+        return "CUDA, __cuda_array_interface__"
+    probe = getattr(type(obj), "__dlpack_device__", None)
+    if probe is None:
+        return None
+    try:
+        kind = int(probe(obj)[0])
+    except Exception:  # noqa: BLE001 (an exporter whose device cannot be read is no device array here)
+        return None
+    return None if kind == 1 else "DLPack device type %d" % kind  # (kDLCPU 1 is host memory)
+
+
 def _strided_in(obj, arg):
     """Any array as the core's strided descriptor (no copy): an object with __array_interface__ or the buffer
     protocol; a Python sequence laid out once by numpy.asarray (a list has no memory of its own: that is its layout,
@@ -955,6 +972,13 @@ def _strided_in(obj, arg):
         found = _strided_in(view, arg)
         found.keep = (found.keep, view, obj)
         return found
+    device = _device_of(obj)
+    if device is not None:
+        # lane fix-py (round5 test_boundary_device, 2; old test_device_array_refusal.py): an array that lives on a
+        # device and has no host buffer is refused in words naming the argument and the device; no device pointer is
+        # read and no `__dlpack__` is called. Reached only by an object with no __array_interface__ and no buffer
+        raise TypeError("%s lives on a device (%s) and has no host buffer: an estimator reads host arrays; copy it to "
+                        "the host first (cupy: obj.get(); PyTorch: obj.cpu())" % (arg, device))
     if _np is None:
         raise TypeError("%s must be an array: an object with __array_interface__ or the buffer protocol (a numpy "
                         "array, array.array, memoryview); install numpy to pass a list or another sequence" % arg)

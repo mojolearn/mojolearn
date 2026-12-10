@@ -85,16 +85,23 @@ def test_the_refusal_names_the_argument():
         ml.Ridge().fit(X, _Y4, sample_weight=_CupyLike())
 
 
+# (lane fix-py: `_vector_in` was deleted when every array argument became a strided descriptor (lane py-thin, core10
+# M3: `_array_in` -> `_strided_in`); the rule is unchanged: the descriptor's data word is the host buffer's own
+# address, nothing copied)
+def _data_address(found):
+    return rt._descriptor(found).data
+
+
 def test_a_host_buffer_is_read_by_its_address():
     store = array.array("f", [1.0, 2.0])
-    got = rt._vector_in(store, "X", (rt.DTYPE_F32,))
-    assert not got.copied and got.addr == store.buffer_info()[0]
+    got = rt._array_in(store, "X")
+    assert not got.copied and _data_address(got) == store.buffer_info()[0]
 
 
 def test_a_host_exporters_python_dlpack_is_never_called():
     host = _HostWithPythonDlpack()
-    got = rt._vector_in(host, "X", (rt.DTYPE_F32,))
-    assert not got.copied and got.addr == host.buffer_info()[0]
+    got = rt._array_in(host, "X")
+    assert not got.copied and _data_address(got) == host.buffer_info()[0]
     assert rt._device_array(host) is None
 
 
