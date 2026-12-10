@@ -740,17 +740,30 @@ def as_text(got):
 
 
 def same(got, want, tolerance):
+    """function_smoke.c's comparison of a function case's values: the same count; a "nan" word matches any NaN (its
+    sign and payload are not the case's; lane mrun2-py, as lane cases2 made the C); tolerance 0 the same float64 bits;
+    an infinity exactly; else |got - want| <= tolerance (absolute, as the C; was numpy allclose with rtol = tolerance
+    too, looser than the reference)."""
     got = np.asarray(got)
     if np.iscomplexobj(got):
         # a complex output against its expectation's (re, im) parts, interleaved
         got = np.stack([got.real, got.imag], axis=-1)
-    got = np.ravel(np.asarray(got, dtype=np.float64))
-    want = np.asarray([float(x) for x in want], dtype=np.float64)
-    if got.shape != want.shape:
+    got = np.ravel(np.asarray(got, dtype=np.float64)).tolist()
+    want = [float(x) for x in want]
+    if len(got) != len(want):
         return False
-    if tolerance == 0:
-        return bool(np.array_equal(got, want, equal_nan=True))
-    return bool(np.allclose(got, want, rtol=tolerance, atol=tolerance, equal_nan=True))
+    for g, w in zip(got, want):
+        if math.isnan(w):
+            good = math.isnan(g)
+        elif tolerance == 0:
+            good = struct.pack("<d", g) == struct.pack("<d", w)
+        elif math.isinf(w):
+            good = g == w
+        else:
+            good = abs(g - w) <= tolerance
+        if not good:
+            return False
+    return True
 
 
 def slot_of(path):
@@ -811,6 +824,13 @@ def test_function_cases(entry):
                 got = out[expect["name"]]  # one output that is a named list's dict: its item by name
             else:
                 got = out
+            if "contains" in expect:
+                # lane mrun2-py (function_smoke.c, lane cases2): a TEXT output holding this substring, its values' NULs
+                # read as newlines; a JSON output the adapter decoded is searched as its text re-encoded
+                text = json.dumps(got) if expect["name"] in json_outputs and not isinstance(got, str) else as_text(got)
+                assert expect["contains"] in text.replace("\0", "\n"), (path, expect["name"], expect["contains"],
+                                                                         text[:600])
+                continue
             if expect["name"] in json_outputs and "values" not in expect:
                 # a JSON output's expectation given as its text: the decoded value, or the text itself for a plain word
                 try:
