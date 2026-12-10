@@ -138,6 +138,8 @@ RUNTIME_NAMES = {
     # lane g1-size2 (runtime_params.go: the generic shell; runtime_mixins.go's types are MIXIN_NAMES, below; runtime.go
     # estimatorWrapper's index). (Deleted: wrapper, baseOf, setParamTable.)
     "bound", "wrapAs", "restoreAs", "loadAs", "loadFileAs", "infoByClass", "infoByClassOnce",
+    # lane thin8-g1: the "@present" read of a function's RESULT
+    "presentOf",
 }
 # The methods every estimator type has from the embedded *Model (and Clone, which each type declares), and the
 # embedded field itself: a generated method or accessor of the same name would hide or clash with it.

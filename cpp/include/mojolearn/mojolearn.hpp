@@ -5220,18 +5220,11 @@ private:
         // field "@present" (uint8, one byte per visible output in this function's order; present only when one is
         // absent), read by name once per call that kept a RESULT. The sizing ask's dtype -1 told it before the call;
         // this is the core's answer after it (an absent scalar is told from a real NaN). No guess here.
-        std::int64_t p_rows = 0, p_cols = 0, p_dtype = 0;
-        if (n > 0 && mojolearn_result_get(kept.handle, "@present", nullptr, 0, -1, &p_rows, &p_cols, &p_dtype) == 0) {
-            std::vector<std::uint8_t> present(static_cast<std::size_t>(p_rows * (p_cols > 0 ? p_cols : 1)));
-            if (!present.empty()) {
-                check(mojolearn_result_get(kept.handle, "@present", present.data(),
-                                           static_cast<std::int64_t>(present.size()), MOJOLEARN_DTYPE_U8, &p_rows,
-                                           &p_cols, &p_dtype),
-                      "result_get");
-            }
-            for (std::size_t k = 0; k < n && k < present.size(); ++k) {  // small-loop(the visible outputs)
-                if (present[k] == 0) result.entries_[k].present = false;
-            }
+        // (the one by-name word reader, result_words: empty when the field is absent)
+        const std::vector<std::int64_t> present = n > 0 ? result_words(kept.handle, "@present")
+                                                        : std::vector<std::int64_t>();
+        for (std::size_t k = 0; k < n && k < present.size(); ++k) {  // small-loop(the visible outputs)
+            if (present[k] == 0) result.entries_[k].present = false;
         }
         return result;
     }
