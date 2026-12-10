@@ -95,7 +95,13 @@ its table of the generated types (`estimators::registry`, doc-hidden) into the c
   `__len__` / `__iter__` / `__getitem__` are `len` (with `is_empty`) / `items` / `get` (no `Index` impl: `Index`
   lends a reference into the value and cannot fail, and each item is the core's answer to a call; no `IntoIterator`:
   the core answers every item in one RESULT call that can refuse, so `items()` returns it whole). An attribute whose rank a
-  setting decides is an `NdArray` of the state's shape; a handle-valued attribute gives owned `Estimator`s. Values gain
+  setting decides is an `NdArray` of the state's shape; a handle-valued attribute gives owned `Estimator`s; a RESULT
+  attribute (a search's `cv_results_` / `best_estimator_`, a meta-estimator's `estimators_` / `named_estimators_`) is an
+  `AttributeResult` in the form the core gives it (a value, one estimator, a list, or them by name;
+  `Estimator::attribute_result` by name); a list of byte strings (`tokens`) is a `Vec<Vec<u8>>`. A method that is no
+  fit and answers the estimator itself (Sequential's layer verbs and `compile`, `load_state_dict`, `to`) changes it in
+  place and returns `()`, as a fit does; a complex output (`RealSHT`'s `call`) is an `NdArray` of the core's dtype
+  (`NdArray::complex64`); a rank-1 X (`ProphetForecaster`'s dates) is a slice or a `DateTimes`. Values gain
   `Value::Integers` / `Value::Texts`; nested values are `Value::List`, `Value::Tuple` (a tuple of values of any kind;
   `Value::Numbers` is a tuple of numbers) and `Value::Map`, and `Value::ByteString` is Python's bytes (what
   `digest(value)` takes); `get_param` answers a value's elements. `SparseMatrix` (CSR / CSC / COO over the
