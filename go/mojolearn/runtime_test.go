@@ -352,7 +352,7 @@ func TestQueryMethodSizing(t *testing.T) {
 	}
 	xv, _ := x.view()
 	knn.mu.Lock()
-	_, _, _, err = knn.output(md.op, md.queryFlags(), xv, arrayView{absent: true})
+	_, _, _, err = knn.output(md.op, md.queryFlags(), xv, arrayView{absent: true}, false)
 	knn.mu.Unlock()
 	if _, ok := err.(*Error); !ok {
 		t.Errorf("kneighbors' output was sized (%v): its k is not given by the inputs, the core refuses it", err)
