@@ -23,7 +23,7 @@
         {"name": "piv", "kind": "data", "dtype": "I32", "shape": "[...]", "entry": true, "doc": "The 0-based row interchanges, applied in order, int32 (n,)."},
         {"name": "singular", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "0, or the 1-based number of the first exactly zero diagonal (Python's RuntimeWarning 'Diagonal number <i> is exactly zero. Singular matrix.'); a rank-0 int64 field."},
         {"name": "pair", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "What the pair keeps for lu_solve, as Python's _LUPair: 0 nothing (a plain tuple), 1 the float32 A for one refinement step (LU_QFIX), 2 the factor for the device solve; a rank-0 int64 field."},
-        {"name": "a", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The float32 A the factor came from, when pair is 1 or 2 (absent for 0)."}
+        {"name": "a", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "entry_omits": true, "doc": "The float32 A the factor came from, when pair is 1 or 2 (absent for 0)."}
       ],
       "conformance": {"refusal": {"param": "numeric_mode", "kind": "int", "value": "1", "text": "ValueError: numeric_mode must be fast, identical or None"}}
     },
