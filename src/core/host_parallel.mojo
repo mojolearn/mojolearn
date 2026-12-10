@@ -83,7 +83,8 @@ pool task (no deadlock, never more runnable threads than cores). Lane
 leftovers-a (concurrency item 11): it was ONE process-wide count of open
 regions, so a top-level split on another thread (a second C caller) that
 overlapped an open region ran serially on its caller; now each caller's
-top-level split gets the pool (the same bits: a split's task count and
+top-level split may take the pool when no other caller's split holds it
+(THE POOL GATE below) (the same bits: a split's task count and
 fold order never depended on the mark). A task run by a raw
 `sync_parallelize` outside these entries carries no mark, as it carried
 no count before. Decided by core/host_parallel_check.mojo CONCURRENT
@@ -114,14 +115,29 @@ MOJOLEARN_CPU_THREADS caps EVERY split here, including the callers that
 passed a raw item count (the GBDT grid's per-feature split, the per-column
 splits), so MOJOLEARN_CPU_THREADS=1 now means no task ever reaches the pool.
 
-THE BUDGET (fits side by side). Each caller's top-level split gets the pool
-(the per-thread mark above), so N callers could each launch one task per
-core: N x cores runnable threads. A split now claims its threads (caller
-included) from one process-wide word (core/device_work_lock.mojo SPLIT
-BUDGET) with one compare-exchange, at most the worker ceiling in total, and
-gives them back after its join; a split that finds fewer than two threads
-free runs on its caller. No lock and no wait on the per-call path: a full
-budget makes a split serial, never blocked.
+THE POOL GATE (fits side by side; lane fix-locks audit, 2026-12-10, was
+THE BUDGET of lane host-par). ONE outside caller's split is on the runtime's
+pool at a time. MEASURED on the CPU box (split CPU library at 4ae9bdc9ee,
+rust/mojolearn/tests/abi10.rs, four outside threads each fitting KMeans or
+StandardScaler ten times): when the budget was SHARED (each caller's split
+took the threads still free) several outside threads were inside
+`sync_parallelize` at once and the process hung, 3 runs of 3, every thread
+asleep on a futex at 0% CPU; at MOJOLEARN_CPU_THREADS=1 (no split reaches
+the pool) 3 of 3 passed. A split now takes the pool with one
+compare-exchange on one process-wide word (core/device_work_lock.mojo
+`device_work_split_claim`, the word in the named slot every unit image of
+the split library shares): 0 -> its thread count, given back after its
+join. A split that finds the word held never waits: it runs its items one
+after another IN ITS OWN THREAD (the form a one-thread split, a nested
+region and MOJOLEARN_CPU_THREADS=1 already use), so N outside threads keep
+N cores busy, one of them with the pool's workers too. Cost: that one
+compare-exchange per split, nothing per item. Bits: a split's items each run
+once, whole, in the environment its entry pins (the caller's for
+`host_parallelize`; the pool's flush-to-zero scope for
+`host_parallelize_pool_env`, whose serial arm is `sync_parallelize`'s
+one-item arm on the caller), so the pooled and the in-thread form give the
+same bits. The question for Modular (is concurrent entry from several OS
+threads supported): ~/mojolearn-evidence/briefs-20261210/modular-ask-sync_parallelize.md.
 
 A SPLIT INSIDE ANOTHER LIBRARY'S POOL TASK (whowhen symptom 3: fits called
 from tasks of `max.algorithm.sync_parallelize` in another Mojo library of
@@ -177,8 +193,8 @@ def host_in_region() -> Bool:
 
 
 def host_split_busy() -> Int:
-    """The threads the process's open host splits hold from the budget right
-    now (THE BUDGET); 0 once every split joined. For the checks."""
+    """The threads of the one host split that holds the pool right now (THE
+    POOL GATE); 0 once every split joined. For the checks."""
     return device_work_split_busy(device_work_words())
 
 
@@ -235,19 +251,20 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int, wor
     for the grain rule (`host_split_threads`).
 
     THE SPLIT (lane host-par, 2026-12-08). The items are no longer one pool
-    task each: the split claims `t` threads (its caller included) from the
-    process budget (core/device_work_lock.mojo SPLIT BUDGET, at most the
-    worker ceiling across every concurrent caller), launches `t` tasks, and
+    task each: the split takes the pool for `t` threads (its caller
+    included, at most the worker ceiling) when no other outside caller's
+    split holds it (module note, THE POOL GATE; else every item runs on the
+    calling thread), launches `t` tasks, and
     each task takes the next unclaimed item from one counter on the caller's
     stack until none is left. So the pool sees at most `t` tasks (one
     coroutine each, not one per item), a slow item does not hold an idle
     core (the items balance as the pool's own queue balanced them), and an
     item counter that is exhausted lets a task that the pool starts late
-    return at once. When the budget, the grain or the ceiling gives one
+    return at once. When the gate, the grain or the ceiling gives one
     thread, every item runs on the calling thread in order, without the
     pool. Every item still runs once, whole and in the same environment, so
     a split's bits do not depend on `t`, on which thread ran an item, or on
-    the budget (they never depended on the task count: module note)."""
+    the gate (they never depended on the task count: module note)."""
     if n <= 0:
         return
     # lane fx-verify-trace: the activity record of a verification call counts
@@ -280,13 +297,15 @@ def host_parallelize[FuncType: def(Int) -> None](ref func: FuncType, n: Int, wor
         for i in range(n):  # driver-loop: over the tasks of a split whose tasks cannot be marked
             func(i)
         return
-    # THE GRAIN, THE CEILING AND THE BUDGET (lane host-par): the threads this
-    # split may occupy. One claim per split (one load, one compare-exchange).
+    # THE GRAIN, THE CEILING AND THE POOL GATE (lane host-par; gate: lane
+    # fix-locks audit): the threads this split may occupy, or 1 when another
+    # outside caller's split holds the pool (module note, THE POOL GATE). One
+    # compare-exchange per split.
     var ceiling = host_predict_workers()  # one named-slot read per split, shared by the grain and the budget
     var threads = device_work_split_claim(words, host_split_threads(n, work, ceiling), ceiling)
     if threads <= 1:
         # the caller's own environment is the one every task is pinned to
-        for i in range(n):  # driver-loop: over the items of a split the grain or the budget keeps on its caller
+        for i in range(n):  # driver-loop: over the items of a split the grain or the pool gate keeps on its caller
             func(i)
         return
     var env = host_fp_env()
