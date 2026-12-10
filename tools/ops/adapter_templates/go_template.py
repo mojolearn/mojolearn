@@ -1318,11 +1318,16 @@ def admit_method_go(names, t, m, var, made, call_options):
         # (lane fix-cpp-args: the declared arrays under their names, an optional nil one left out, then each map's
         # entries in sorted key order, a key the block already holds skipped: Python's _dict_of_block)
         steps = ["arrs_, keys_ := []Array(nil), []string(nil)"]
-        for form, arg, core, _optional in named:
+        for form, arg, core, optional in named:
             if form == "list":
                 steps.append("arrs_, keys_ = appendArrayEntries(arrs_, keys_, %s)" % arg)
-            else:
+            elif optional:
                 steps.append("arrs_, keys_ = appendNamedArray(arrs_, keys_, %s, %s)" % (go_str(core), arg))
+            else:
+                # (audit fix-cpp-args: a REQUIRED one keeps its slot even when nil: the core reads the conformal
+                # X_train / y_train by POSITION (conformal_member `_array(call, 0, ...)`), so leaving a nil X_train
+                # out put y_train in slot 0, read as X_train; a nil slot is the core's "missing required argument")
+                steps.append("arrs_, keys_ = append(arrs_, %s), append(keys_, %s)" % (arg, go_str(core)))
         block = "\n\t".join(steps)
     elif len([f for f, _ in order if f != "one"]) > 1 or any(f in ("held", "held_by") for f, _ in order):
         # (lane adapt2: the held arrays and the caller's lists, appended in the declared order; adapters4: another

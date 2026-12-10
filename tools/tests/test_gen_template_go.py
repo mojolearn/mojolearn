@@ -450,8 +450,22 @@ def test_a_named_block_sends_every_declared_array():
     text = render(manifest([estimator("Conf", methods=[method(), fit_])]))[ESTIMATORS]
     assert "xTrain Array, yTrain Array, fitParamsArrays map[string]Array" in text
     assert "\tarrs_, keys_ := []Array(nil), []string(nil)\n" in text
-    assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "X_train", xTrain)\n' in text
-    assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "y_train", yTrain)\n' in text
+    # (audit fix-cpp-args: a required one keeps its slot even when nil: the core reads X_train / y_train by position)
+    assert '\tarrs_, keys_ = append(arrs_, xTrain), append(keys_, "X_train")\n' in text
+    assert '\tarrs_, keys_ = append(arrs_, yTrain), append(keys_, "y_train")\n' in text
+    assert "appendNamedArray(arrs_, keys_, \"X_train\"" not in text
+
+
+def test_a_named_block_optional_array_is_left_out_when_nil():
+    """MoEBlock.SetWeights(router, gateUpProj, downProj): any of them; a nil one sends nothing (the core reads this
+    block by name)."""
+    sw = admit("set_weights", [])
+    sw["arrays"] = [{"name": n, "dtypes": ["F32"], "optional": True} for n in ("router", "gate_up_proj", "down_proj")]
+    sw["arrays_named"] = True
+    text = render(manifest([estimator("Moe", methods=[method(), sw])]))[ESTIMATORS]
+    assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "router", router)\n' in text
+    assert '\tarrs_, keys_ = appendNamedArray(arrs_, keys_, "down_proj", downProj)\n' in text
+    assert go_template.unused_parameters(text) == []
     assert "\tarrs_, keys_ = appendArrayEntries(arrs_, keys_, fitParamsArrays)\n" in text
     assert "namedArrays(fitParamsArrays)" not in text
     assert go_template.unused_parameters(text) == []
