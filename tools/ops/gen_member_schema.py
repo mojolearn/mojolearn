@@ -4748,9 +4748,12 @@ def mojo_param(lines, p, v, e, j, texts, target, hooks):
     """One param's table lines (every field of spec 2.2 its JSON sets; the reader's defaults hold for the rest)."""
     t = p["type"]
     reads = READS.get(t, "SCHEMA_IGNORED")  # a GBDT pending type: the C path refuses the estimator first
-    # lane schema-compact: the stages come with the constructor (SchemaParam(name, reads, stage, value_stage))
+    # lane schema-compact: the stages come with the constructor (SchemaParam(name, reads, stage, value_stage)).
+    # `value_stage` stays a local: the range_when, gate and when conds below compile at it (audit schema-compact:
+    # the lane dropped the local with its old line and the generator raised NameError on the first gated param)
+    value_stage = p.get("value_stage", p["stage"])
     lines.append("    var %s = SchemaParam(%s, %s, %s, %s)" % (v, mojo_str(p["name"]), reads, STAGES[p["stage"]],
-                                                          STAGES[p.get("value_stage", p["stage"])]))
+                                                          STAGES[value_stage]))
     default = p.get("default")
     if "default_number" in p:
         lines.append("    %s.default_value = SchemaValue(SCHEMA_VALUE_FLOAT, %s, String(\"\"))" % (
