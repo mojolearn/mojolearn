@@ -2269,8 +2269,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                     noticed = True
                 _feature_names_after_fit(entry, feature_names, names_mode)
             elif n_dst == 0 and not entry[].record.returns_result(MEMBER_OP_FIT, query) and _fit_text_labels(
-                    entry, call, query, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), steps, named,
-                    kept):
+                    entry, call, query, _x_rows(call, x_dtype, rows), _x_cols(call, x_dtype, cols), call.x.steps,
+                    named, kept):
+                # (lane core10, mechanism 3: X's steps as admitted, `call.x.steps`: the flags' word for a dense X, the
+                # descriptor's extents[1] for a strided rank-3 X (`_strided_in`), so a caller sends X described only)
                 # interface version 14 (lane core-labels-out W5, row 5): a class-coded fit output of a fit on TEXT
                 # labels (fit_predict) answered as a RESULT field of the labels themselves; the fit ran inside
                 _feature_names_after_fit(entry, feature_names, names_mode)
