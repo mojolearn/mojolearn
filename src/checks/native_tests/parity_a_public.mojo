@@ -497,12 +497,30 @@ def nd_absent() -> NdArg:
 
 def admit_nd(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
              args: List[NdArg], word_outputs: Int, mut words: List[Int64]) raises -> NamedOutputs:
+    """`admit_flags` whose first `word_outputs` outputs are each one int64 word (a tensor id)."""
+    var flags = List[Bool](length=word_outputs, fill=True)
+    return admit_flags(m, operation, query, keys, values, args, flags, words)
+
+
+def admit_flags(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+                args: List[NdArg], word_flags: List[Bool], mut words: List[Int64]) raises -> NamedOutputs:
     """An ADMIT call (mojo_api/member.mojo `Member._admit`, the C entry's array block, capi `_block_into`) whose arrays
     may be of any rank (`_admit` lays out ranks 1 and 2 only: a Conv2d's (n, c, h, w), a Mamba block's (b, l, d)):
     pointers, int64 ranks, int64 dtype words and the addresses of int64 row-major shapes, each list built once and
-    named again after the call; `word_outputs` outputs of one int64 word each (a tensor id) written into `words`; the
-    RESULT's fields and the call's value returned, through the core's one body (core/member_host_door.mojo
-    `member_host_call`)."""
+    named again after the call; output k is one int64 word (a tensor id, an int) written into `words[k]` when
+    `word_flags[k]` (every other output's dst is NULL, as `_admit`); the RESULT's fields and the call's value returned,
+    through the core's one body (core/member_host_door.mojo `member_host_call`). A call that makes NEW states:
+    `admit_core` (its `made`)."""
+    var made = List[Int]()
+    return admit_core(m, operation, query, keys, values, args, word_flags, words, made)
+
+
+def admit_core(mut m: Member, operation: Int, query: Int, keys: List[String], values: List[SchemaValue],
+               args: List[NdArg], word_flags: List[Bool], mut words: List[Int64],
+               mut made: List[Int]) raises -> NamedOutputs:
+    """`admit_flags` that also answers the NEW states the call made, as `Member._admit` does: `made[2 k]` the k-th
+    state's member handle (0: none), `made[2 k + 1]` its kind (adopt with `Member.adopt_made`)."""
+    var word_outputs = len(word_flags)
     var call = MemberCall(m.entry[].plan.route, m.entry[].state)
     call.flags = 0
     if query >= 0:
@@ -532,9 +550,10 @@ def admit_nd(mut m: Member, operation: Int, query: Int, keys: List[String], valu
     var dst_ranks = List[Int64](length=word_outputs + 1, fill=1)
     var dst_dtypes = List[Int64](length=word_outputs + 1, fill=Int64(MEMBER_I64))
     var dst_shapes = List[Int](length=word_outputs + 1, fill=0)
-    for k in range(word_outputs):  # small-loop(the method's word outputs)
-        dsts[k] = Int(words.unsafe_ptr()) + 8 * k
-        dst_shapes[k] = Int(extents.unsafe_ptr()) + 8 * one_at
+    for k in range(word_outputs):  # small-loop(the method's outputs)
+        if word_flags[k]:
+            dsts[k] = Int(words.unsafe_ptr()) + 8 * k
+            dst_shapes[k] = Int(extents.unsafe_ptr()) + 8 * one_at
     if n > 0:
         call.arrays = Int(ptrs.unsafe_ptr())
         call.array_count = n
@@ -552,6 +571,12 @@ def admit_nd(mut m: Member, operation: Int, query: Int, keys: List[String], valu
     # (read through their addresses during the call: named again, AGENTS.md part 6)
     _ = len(ptrs) + len(ranks) + len(dtypes) + len(extents) + len(starts) + len(shapes)
     _ = len(dsts) + len(dst_ranks) + len(dst_dtypes) + len(dst_shapes) + len(words) + len(args)
+    made = [call.out_state, call.out_state_kind]
+    if call.out_states != 0:
+        var pairs = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=call.out_states)
+        for k in range(call.out_state_count):  # small-loop(the call's later new states: a few)
+            made.append(Int(pairs[2 * k + 1]))
+            made.append(Int(pairs[2 * k]))
     return NamedOutputs(call.value, kept^)
 
 

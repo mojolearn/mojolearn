@@ -15,6 +15,7 @@ from std.memory import unsafe_memcpy
 from core.archive_member_common import archive_members_of, archive_zip_bytes
 from core.native_archive_write import NativeArchiveMember, archive_owned, archive_string
 from core.native_archive_writer import archive_add_named
+from core.native_archive_npy_header import npy_header_v1
 
 
 def scratch_dir(word: String) raises -> String:
@@ -124,6 +125,26 @@ def tag_file(format_tag: String, estimator: String) raises -> List[UInt8]:
     archive_add_named(out, archive_string("format", format_tag))
     archive_add_named(out, archive_string("estimator", estimator))
     return archive_zip_bytes(out)
+
+
+def npy_f32(shape: List[Int], values: List[Float32]) raises -> List[UInt8]:
+    """A float32 .npy file's bytes (version 1 header from the core's writer, C order)."""
+    var out = npy_header_v1(String("<f4"), False, shape)
+    var at = len(out)
+    out.resize(at + 4 * len(values), UInt8(0))
+    if len(values) > 0:
+        unsafe_memcpy(dest=out.unsafe_ptr() + at, src=values.unsafe_ptr().bitcast[UInt8](), count=4 * len(values))
+    return out^
+
+
+def npy_i64(shape: List[Int], values: List[Int64]) raises -> List[UInt8]:
+    """An int64 .npy file's bytes."""
+    var out = npy_header_v1(String("<i8"), False, shape)
+    var at = len(out)
+    out.resize(at + 8 * len(values), UInt8(0))
+    if len(values) > 0:
+        unsafe_memcpy(dest=out.unsafe_ptr() + at, src=values.unsafe_ptr().bitcast[UInt8](), count=8 * len(values))
+    return out^
 
 
 def i32_words(payload: List[UInt8]) -> List[Int32]:
