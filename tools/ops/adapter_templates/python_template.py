@@ -3234,7 +3234,7 @@ def function_lines(f, def_name=None):
     if unknown:
         # (lane owed-py: the caller's unknown keywords after the function's own values, for the core to refuse)
         values_text = values_text + (", " if values_text else "") + "*_unknown_values(_unknown)"
-        values_comma = ""
+        values_comma = ","  # (audit owed-py: `(*x)` alone is a SyntaxError; `(*x,)` and `(a, *x,)` are tuples)
     body = "\n".join(pre + [call_form]) % (
         slot, ", ".join("(%r, %s)" % a for a in arrays), "," if len(arrays) == 1 else "",
         values_text, values_comma,
