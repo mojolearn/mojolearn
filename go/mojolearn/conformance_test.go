@@ -118,6 +118,10 @@ type functionExpect struct {
 	hasText   bool
 	dtype     DType
 	shape     []int
+	// lane mrun2-g1 (cases2: function_smoke.c's econtains): a substring the TEXT field must hold (its values' NULs read
+	// as newlines); the expectation is then that alone
+	contains    string
+	hasContains bool
 }
 
 func fixtureOf(t *testing.T, name string) conformanceFixture {
@@ -870,6 +874,25 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 				t.Errorf("%s %s: shape %v, expected %v (%s)", fc.path, x.name, o.Array.Shape(), x.shape, ic.source)
 			}
 		}
+		if x.hasContains {
+			// lane mrun2-g1 (function_smoke.c, lane cases2): a TEXT field holding the substring, its values' NULs read
+			// as newlines (every value, each followed by one)
+			joined, text := "", found && !o.Absent
+			switch a := o.Array.(type) {
+			case Labels:
+				for _, s := range a {
+					joined += s + "\n"
+				}
+			case TextValue:
+				joined = string(a) + "\n"
+			default:
+				text = false
+			}
+			if !text || !strings.Contains(joined, x.contains) {
+				t.Errorf("%s %s: no TEXT field holding %q (%s): %.600s", fc.path, x.name, x.contains, ic.source, joined)
+			}
+			continue
+		}
 		if x.hasText {
 			// an exact TEXT, compared with the field's first value (function_smoke.c: up to the first NUL)
 			labels, ok := o.Array.(Labels)
@@ -896,6 +919,9 @@ func replayFunctionCase(t *testing.T, fc functionCase, ic functionInlineCase) {
 				if math.IsInf(want, 0) {
 					good = got[i] == want
 				}
+			}
+			if math.IsNaN(want) {
+				good = math.IsNaN(got[i]) // (lane cases2: a "nan" expectation matches any NaN, as function_smoke.c)
 			}
 			if !good {
 				t.Errorf("%s %s[%d] = %.17g, expected %.17g (tolerance %g; %s)", fc.path, x.name, i, got[i], want,
