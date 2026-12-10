@@ -302,11 +302,12 @@ centers <- function(model, ...) UseMethod("centers")
       numbers[i] <- 0
       next
     }
-    if (is.numeric(v) && !is.integer(v) && is.null(dim(v)) && "bools_mask" %in% parts &&
-        all(is.finite(v) & v == round(v))) {
-      # (lane wiring-rows) R's whole doubles c(1, 3) are column positions: INTEGERS, as an integer vector
-      kinds[i] <- .ml_value_kinds[["integers"]]
-      tuples[[i]] <- as.integer(v)
+    if (is.double(v) && !inherits(v, "integer64") && is.null(dim(v)) && "bools_mask" %in% parts) {
+      # (lane wiring-rows) R's doubles c(1, 3) are column positions: INTEGERS, DESCRIBED as R holds them (the glue's
+      # rank-1 mojolearn_strided, MOJOLEARN_VALUE_STRIDED 64); the core reads each as its whole number and refuses a
+      # fraction in its words (lane core12; lane del-g2 deleted the whole-double test and the as.integer copy here)
+      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
+      tuples[[i]] <- v
       numbers[i] <- 0
       next
     }
@@ -317,9 +318,9 @@ centers <- function(model, ...) UseMethod("centers")
       if (!is.null(dim(v)) && length(dim(v)) != 2L) {
         stop(sprintf("%s: an integer parameter is a vector or a matrix", key), call. = FALSE)
       }
-      # (lane thin8-g2: a matrix as R holds it, DESCRIBED by the glue: MOJOLEARN_VALUE_STRIDED; no t() copy)
-      kinds[i] <- if (is.null(dim(v))) .ml_value_kinds[["integers"]] else
-        bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
+      # (lane thin8-g2: a matrix as R holds it, DESCRIBED by the glue: MOJOLEARN_VALUE_STRIDED; no t() copy. Lane
+      # del-g2, core12: a vector too, rank 1, the core converting it once: the glue no longer widens it)
+      kinds[i] <- bitwOr(as.integer(.ml_value_kinds[["integers"]]), 64L)
       tuples[[i]] <- if (is.null(dim(v))) as.vector(v) else v
       numbers[i] <- if (is.null(dim(v))) 0 else ncol(v)
       next
@@ -348,16 +349,17 @@ centers <- function(model, ...) UseMethod("centers")
       next
     }
     if ("dict" %in% parts && (is.list(v) || (is.numeric(v) && !is.null(names(v))))) {
-      # ABI 8: a DICT from a named list or a named numeric vector: its keys joined by the unit separator, its values
-      nm <- names(v)
-      vals <- unlist(v, use.names = FALSE)
-      if (length(v) > 0L && (is.null(nm) || any(nm == "") || !is.numeric(vals) || length(vals) != length(v))) {
-        stop(sprintf("%s: a dict parameter is a named list (or named vector) of single numbers", key), call. = FALSE)
-      }
-      kinds[i] <- .ml_value_kinds[["dict"]]
-      texts[i] <- paste(nm, collapse = "\x1f")
-      tuples[[i]] <- as.double(vals)
-      integers[i] <- length(vals)
+      # a named list or a named numeric vector given to a dict parameter is ONE TREE whose root is a dict node
+      # (`.ml_tree`: each name a key node, then its value node); the core reads it as the DICT value and refuses an
+      # unnamed entry's or a non-number value in its words (lane core12; lane del-g2 deleted the "named list of single
+      # numbers" refusal and the joined-keys packing here). (An empty one keeps its dict root: names character(0).)
+      x <- if (is.list(v)) v else as.list(v)
+      if (length(x) == 0L) names(x) <- character(0)
+      t <- .ml_tree(key, x)
+      kinds[i] <- .ml_kind("tree", 16L)
+      tuples[[i]] <- list(t$words, t$numbers, t$texts)
+      integers[i] <- length(t$numbers)
+      if (length(t$states) > 0L) handles[[i]] <- t$states
       next
     }
     if (("tuple" %in% parts || "list" %in% parts) && is.numeric(v) && is.null(dim(v)) && length(v) != 1L) {
@@ -2044,11 +2046,12 @@ print.mojolearn_model <- function(x, ...) {
 # integers), its shape and whether it is column-major. R is column-major: a vector is rank 1, a matrix rank 2 passed
 # as R holds it (MOJOLEARN_LAYOUT_COLUMN_MAJOR: the core reads it once, no copy here); an array of rank above 2 as R
 # holds it too (the glue's one strided descriptor; lane thin8-g2).
-# An ARRAY LIST's NULL item (`.ml_array_lists`): the glue's form "none", an entry with no data (rank 1, 0 elements)
+# An ARRAY LIST's NULL item (`.ml_array_lists`): the glue's form "none", an entry with no data and RANK 0 (lane core12:
+# the ONE None form; an empty array, rank 1 of 0 elements, is an array; lane del-g2: was rank 1)
 .ml_none_item <- structure(list(), class = "mojolearn_none_item")
 
 .ml_function_array <- function(a) {
-  if (inherits(a, "mojolearn_none_item")) return(list(NULL, 0L, FALSE, "none"))
+  if (inherits(a, "mojolearn_none_item")) return(list(NULL, integer(0), FALSE, "none"))
   # lane forms-c (ABI 15): a data frame given as an array (a fit's eval_set X) is THE TABLE X (`.ml_table`; the glue's
   # form "table": rank 2, rows x cols, MOJOLEARN_X_TABLE); the core refuses a table given as any other array in words
   if (is.data.frame(a)) return(list(.ml_table(a, "an array argument"), as.integer(dim(a)), FALSE, "table"))

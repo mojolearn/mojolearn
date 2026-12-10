@@ -774,15 +774,19 @@ static void ml_named_of(SEXP keys, SEXP kinds, SEXP numbers, SEXP integers, SEXP
              * LENT (R/model.R `.ml_lend` flags a plain ARRAY only), so the descriptor lives for this .Call. */
             SEXP tv = VECTOR_ELT(tuples, i);
             SEXP dim = Rf_getAttrib(tv, R_DimSymbol);
-            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP) || TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2) {
-                Rf_error("mojolearn: %s: a described value is a double or integer matrix", out->keys[i]);
+            /* lane del-g2 (core12: an INTEGERS value given float64 is read element by element as whole numbers): a
+             * VECTOR (no dim) is described too, rank 1 (R/model.R's bools_mask positions, R's doubles as they are) */
+            int vector = Rf_isNull(dim);
+            if ((TYPEOF(tv) != REALSXP && TYPEOF(tv) != INTSXP) ||
+                (!vector && (TYPEOF(dim) != INTSXP || XLENGTH(dim) != 2))) {
+                Rf_error("mojolearn: %s: a described value is a double or integer vector or matrix", out->keys[i]);
             }
             int ints = TYPEOF(tv) == INTSXP;
-            int64_t ext[2] = {INTEGER(dim)[0], INTEGER(dim)[1]};
+            int64_t ext[2] = {vector ? (int64_t)XLENGTH(tv) : INTEGER(dim)[0], vector ? 1 : INTEGER(dim)[1]};
             mojolearn_strided *d = ml_strided(ints ? (const void *)INTEGER(tv) : (const void *)REAL(tv),
                                               ints ? MOJOLEARN_DTYPE_I32
                                                    : (LOGICAL(bits)[i] == TRUE ? MOJOLEARN_DTYPE_I64 : MOJOLEARN_DTYPE_F64),
-                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, 2, ext,
+                                              ints ? MOJOLEARN_STRIDED_INT_NA : 0, vector ? 1 : 2, ext,
                                               ints ? (int64_t)sizeof(int) : (int64_t)sizeof(double), 1);
             out->tuples[i] = (const double *)(const void *)d;
             out->integers[i] = (int64_t)XLENGTH(tv);
@@ -1297,8 +1301,9 @@ static void ml_arrays_of(SEXP array_keys, SEXP arrays, ml_arrays *ab) {
         ashapes[i] = extents;
         int64_t layout = (Rf_asLogical(VECTOR_ELT(a, 2)) == TRUE && aranks[i] == 2) ? MOJOLEARN_LAYOUT_COLUMN_MAJOR : 0;
         if (!strcmp(form, "none")) {
-            /* lane last-g2 (core11 R7): an ARRAY LIST's NULL item, an entry with no data (rank 1, 0 elements: nothing
-             * is read); the core refuses it in the list's words ("none_item_text") or reads it as its spec says */
+            /* lane last-g2 (core11 R7): an ARRAY LIST's NULL item, an entry with no data and RANK 0 (core12: the one
+             * None form; R/model.R sends shape integer(0)); the core refuses it in the list's words
+             * ("none_item_text") or reads it as its spec says */
             adata[i] = NULL;
             adtypes[i] = MOJOLEARN_DTYPE_F64;
         } else if (!strcmp(form, "table")) {

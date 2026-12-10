@@ -168,7 +168,9 @@ test_that("ABI 11: a core refusal is an R error of its Python class; a lent valu
   v <- mojolearn:::.ml_lend(mojolearn:::.ml_values("KMeans", list(a = big, s = c(1.5, 2.5), b = 1:3),
                                                    types = c(a = "array", s = "array", b = "list"), readings = NULL))
   kinds <- mojolearn:::.ml_value_kinds
-  expect_identical(v$kinds, c(bitwOr(kinds[["array"]], flag), bitwOr(kinds[["array"]], flag), kinds[["integers"]]))
+  # (lane del-g2, core12: an integer list DESCRIBED, MOJOLEARN_VALUE_STRIDED 64)
+  expect_identical(v$kinds, c(bitwOr(kinds[["array"]], flag), bitwOr(kinds[["array"]], flag),
+                              bitwOr(kinds[["integers"]], 64L)))
   expect_identical(v$tuples[[1L]], as.double(t(big)))  # contiguous row-major float64
 })
 
@@ -210,8 +212,10 @@ test_that("partial_fit updates the state in place; classes as INTEGERS or TEXTS 
 test_that("R values sort into the INTEGERS and TEXTS kinds (ABI 10, decision (c))", {
   v <- mojolearn:::.ml_values("KMeans", list(a = 1:3, b = c("x", "y"), c = matrix(1:4, 2L)),
                               types = c(a = "list", b = "list", c = "array"), readings = NULL)
-  expect_identical(v$kinds, unname(mojolearn:::.ml_value_kinds[c("integers", "texts", "integers")]))
-  expect_identical(v$tuples[[3L]], c(1L, 3L, 2L, 4L))  # row-major
+  # (lane del-g2, core12: R's integers DESCRIBED as R holds them, MOJOLEARN_VALUE_STRIDED 64; a matrix column-major)
+  k <- unname(mojolearn:::.ml_value_kinds[c("integers", "texts", "integers")])
+  expect_identical(v$kinds, c(bitwOr(k[[1L]], 64L), k[[2L]], bitwOr(k[[3L]], 64L)))
+  expect_identical(v$tuples[[3L]], matrix(1:4, 2L))   # as R holds it
   expect_identical(v$numbers[[3L]], 2)                 # its columns
   skip_if_not_installed("bit64")
   big <- bit64::as.integer64(c("9007199254740993", "1"))
