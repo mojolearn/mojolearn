@@ -55,6 +55,11 @@ from core.member_route_rule import MEMBER_ROUTE_DEVICE_DEFAULT
 from core.model_sha256 import model_sha256_hex
 from core.process_lock import ProcessLockHold, ProcessLockScope, process_lock_at, process_lock_owned
 from core.host_parallel import host_parallelize, host_split_busy
+from core.member_work_address import member_work_address  # lane owed-core: the CPU route's work address
+from core.device_work_lock import device_work_at_host
+from core.member_families import (
+    MEMBER_FAMILY_NN_LAYER, MEMBER_FAMILY_SEQUENCE, MEMBER_FAMILY_LM_CAUSAL, MEMBER_FAMILY_KMEANS,
+)
 
 comptime _THREADS = 12
 comptime _KINDS = 6
@@ -669,8 +674,22 @@ def test_measured_shape() raises:
     _ = refs.km_digest  # read by the threads until the joins
 
 
+def test_cpu_route_work_address() raises:
+    """A CPU route of a family whose CPU-column code runs on the shared process-lifetime CPU context (lane owed-core,
+    2026-12-10; fix-locks-AUDIT open doubt) takes the CPU context's lock (core/member_work_address.mojo): the vendor
+    word 0 on any library gives those families `device_work_at_host()` (nonzero), and a host-kernel family (KMeans)
+    takes nothing. The address is what `DeviceWorkHold(member.work)` holds around each member call."""
+    var host = device_work_at_host()
+    require(host != 0, "the CPU context's work address is the device-work table (nonzero)")
+    require(member_work_address(MEMBER_FAMILY_NN_LAYER, 0) == host, "an NN layer's CPU route holds the CPU context lock")
+    require(member_work_address(MEMBER_FAMILY_SEQUENCE, 0) == host, "a sequence model's CPU route holds the CPU context lock")
+    require(member_work_address(MEMBER_FAMILY_LM_CAUSAL, 0) == host, "a causal LM's CPU route holds the CPU context lock")
+    require(member_work_address(MEMBER_FAMILY_KMEANS, 0) == 0, "KMeans's CPU route (host kernels, no context) takes nothing")
+
+
 def main() raises:
     var suite = TestSuite()
+    suite.test[test_cpu_route_work_address]()
     suite.test[test_measured_shape]()
     suite.test[test_foreign_threads]()
     suite^.run()

@@ -245,6 +245,42 @@ def schema_attribute_assign(plan: MemberPlan, record: MemberSchemaRecord, state:
     _ = len(held)  # read through `address` by the IMPORT above: alive past it
 
 
+def _code_fit_output_counts(plan: MemberPlan, state: Int, e: SchemaEstimator) raises -> List[Int]:
+    """Each output's class count of a MULTI-OUTPUT fit on class codes (lane owed-core, 2026-12-10; fix-round2-AUDIT
+    doubt), empty for a one-output fit: the estimator's `n_classes_per_output_` block (the y_outputs classifiers:
+    ensemble/forest_member_run.mojo FM_BLOCK_CLASSES_PER_OUTPUT, cluster/neighbors_member.mojo
+    NEIGHBORS_BLOCK_CLASSES_PER_OUTPUT; int64 1 x outputs, Python's None (MEMBER_NONE) for one output), exported
+    directly (no call back into `schema_attribute_read`: no recursion on this path). An estimator without that
+    attribute fits one output. One name scan and one export, once per classes_ read of a code fit."""
+    var counts = List[Int]()
+    var which = schema_attribute_find(e, String("n_classes_per_output_"))
+    if which < 0:
+        return counts^
+    var call = MemberCall(plan.route, state)
+    call.block = e.attributes[which].block
+    _ = member_call(plan.member, MEMBER_OP_EXPORT, call)
+    var view = call.dst
+    if view.dtype == MEMBER_NONE or view.rows * view.cols < 2:
+        return counts^
+    if view.dtype != MEMBER_I64 or (view.rows != 1 and view.cols != 1):
+        raise Error("RuntimeError: mojolearn core: " + e.name + ".n_classes_per_output_ is stored with dtype "
+            + String(view.dtype) + " as " + String(view.rows) + " x " + String(view.cols) + ", the schema says int64 1 x "
+            + "outputs")
+    var words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=view.data + view.offset * view.stride * 8)
+    var step = 1 if view.rows == 1 else view.stride
+    for j in range(view.rows * view.cols):  # small-loop(the outputs)
+        counts.append(Int(words[j * step]))
+    return counts^
+
+
+def _code_fit_classes(count: Int) -> List[UInt64]:
+    """The classes of one output of a fit on class codes: the codes 0 .. count-1 as int64 words."""
+    var codes = List[UInt64](capacity=max(count, 0))
+    for c in range(count):  # small-loop(one output's fitted classes)
+        codes.append(UInt64(c))
+    return codes^
+
+
 def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: Int, e: SchemaEstimator,
                           which: Int) raises -> SchemaAttributeRead:
     """Attribute `which` (an index of `e.attributes`) of the fitted `state`, whose owner holds `record`
@@ -411,14 +447,22 @@ def schema_attribute_read(plan: MemberPlan, record: MemberSchemaRecord, state: I
             # shape read above, entry 2: the fit's class count or the member's own), as SCHEMA_ATTR_CODES_AS_LABELS
             # already answers a code fit's codes (below). It was refused ("its labels are the adapter's own"), so
             # logistic_inference refused every LogisticRegression fitted on codes. One small list per read.
+            # Lane owed-core (fix-round2-AUDIT doubt): a MULTI-OUTPUT fit on codes answered ONE list 0..k-1; it answers
+            # the form a multi-output fit on labels answers (below): every output's classes in turn, 0 .. k_j-1 for
+            # output j (k_j its `n_classes_per_output_`), and one list per output by item (`schema_attribute_items`,
+            # `schema_attribute_item`). One export more per read of a code fit; nothing for a labelled fit
+            var per = _code_fit_output_counts(plan, state, e)
+            if len(per) > 1:
+                var joined = List[UInt64]()
+                for j in range(len(per)):  # small-loop(the outputs)
+                    for c in range(per[j]):  # small-loop(one output's fitted classes)
+                        joined.append(UInt64(c))
+                return SchemaAttributeRead(joined^, MEMBER_I64)
             var k = fitted[2] if len(fitted) > 2 else 0
             if k <= 0:
                 raise Error("RuntimeError: mojolearn core: " + e.name + "." + a.name + ": the fit on class codes "
                     + "does not say its class count")
-            var codes = List[UInt64](capacity=k)
-            for c in range(k):  # small-loop(the fitted classes)
-                codes.append(UInt64(c))
-            return SchemaAttributeRead(codes^, MEMBER_I64)
+            return SchemaAttributeRead(_code_fit_classes(k), MEMBER_I64)
         if record.labels[0].is_text():
             # TEXT classes (lane P3-W1B): the classes' UTF-8 values, each followed by a NUL, in class order (rows 1,
             # cols their byte count, as every TEXT attribute); item c by `schema_attribute_item`
@@ -877,6 +921,16 @@ def schema_attribute_items(plan: MemberPlan, record: MemberSchemaRecord, state: 
         if a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 1:
             # lane labels-2d: a multi-output fit's classes_ is scikit-learn's list, one item per output (its classes)
             return len(record.labels)
+        if a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) == 0:
+            # lane owed-core: a multi-output fit on CLASS CODES is the same list, one item per output (its codes);
+            # one output: not a list (-1). One export per items read of a code fit. An UNFITTED state (no labels
+            # either) answers -1 here, so its read refuses in the member's words by its shape read, as before
+            var outputs = 0
+            try:
+                outputs = len(_code_fit_output_counts(plan, state, e))
+            except:
+                outputs = 0
+            return outputs if outputs > 1 else -1
         if (a.source == SCHEMA_ATTR_LABELS and record.name == e.name and len(record.labels) > 0
                 and record.labels[0].is_text()):
             return record.labels[0].count()  # TEXT classes_ read item by item (lane P3-W1B)
@@ -920,6 +974,11 @@ def schema_attribute_item(plan: MemberPlan, record: MemberSchemaRecord, state: I
             + String(count) + " items, item " + String(item) + " was asked)")
     ref a = e.attributes[which]
     if a.source == SCHEMA_ATTR_LABELS:
+        if len(record.labels) == 0:
+            # lane owed-core: output `item`'s codes 0 .. k_item-1 of a multi-output fit on class codes (`count` > 0
+            # above: only such a fit is a list here)
+            var per = _code_fit_output_counts(plan, state, e)
+            return SchemaAttributeRead(_code_fit_classes(per[item]), MEMBER_I64)
         if len(record.labels) > 1:
             # lane labels-2d: output `item`'s classes of a multi-output fit (numeric: TEXT labels are one column)
             return SchemaAttributeRead(record.labels[item].words.copy(), record.labels[item].dtype)

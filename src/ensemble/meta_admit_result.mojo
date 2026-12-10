@@ -161,7 +161,13 @@ def meta_fitted_clone(index: Int, keys: List[String], values: List[SchemaValue],
     var handle = 0
     try:
         meta_fitted_copy(src, src_state, made.plan, made.state)
-        if len(labels) > 0:
+        if len(labels) > 1:
+            # lane owed-core: a MULTI-OUTPUT fit's classes, one table per output (a prefit copy of a k-NN / tree /
+            # forest classifier fitted on a 2-D y, core/member_host_params.mojo, hands its record's whole list): all
+            # kept, so classes_ answers one list per output as the source does. It kept output 0's table only, and
+            # classes_ answered that one list
+            made.record.keep_labels_outputs(labels.copy())
+        elif len(labels) > 0:
             made.record.keep_labels(labels[0].copy())
         var kept = MemberSchemaRecord()
         swap(kept, made.record)

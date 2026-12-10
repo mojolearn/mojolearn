@@ -1,0 +1,16 @@
+{
+  "source": "lane owed-core (2026-12-10): the member cases of the core items owed by the audits of fix-round2, fix-conv-ab and fix-csmoke (briefs-20261210/owed-core.md). Item 1 (accuracy_score's continuous words) is in capi/tests/function_conformance_metrics.json; item 3 (the CPU route's work address) is a native check (checks/native_tests/lock_foreign_threads_check.mojo test_cpu_route_work_address): neither is a member call's answer.",
+  "cases": [
+    {"name": "classes_per_output_knn",
+     "fixture": "scikit-learn KNeighborsClassifier on a 2-D y (sklearn/neighbors/_classification.py: classes_ is a list, np.unique of each column): six rows in two groups, output 0 the labels 10 / 20 by group, output 1 the labels 1, 2, 3 within each group. classes_ answers one list per output (core/member_schema_run.mojo SCHEMA_ATTR_LABELS, the multi-output form a fit on class codes now answers too, lane owed-core item 2), n_classes_per_output_ the two counts",
+     "estimator": "KNeighborsClassifier", "construct": [{"param": "n_neighbors", "kind": "int", "value": 1}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]},
+                                    {"key": "y", "dtype": "F64", "rows": 6, "cols": 2, "data": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]},
+       {"attribute": "classes_", "expect": [{"of": "0", "values": [10, 20]}, {"of": "1", "values": [1, 2, 3]}]},
+       {"attribute": "n_classes_per_output_", "expect": [{"of": "n_classes_per_output_", "values": [2, 3]}]},
+       {"method": "predict", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 1, "data": [0, 1, 2, 10, 11, 12]}],
+        "expect": [{"values": [10, 1, 10, 2, 10, 3, 20, 1, 20, 2, 20, 3]}]}
+     ]}
+  ]
+}
