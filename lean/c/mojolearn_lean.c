@@ -2644,7 +2644,9 @@ LEAN_EXPORT lean_obj_res ml_lean_call(b_lean_obj_arg est, uint32_t slot, b_lean_
             why = ml_core_text("mojolearn_member_output_form", rc);
             goto done;
         }
-        to_result = form[7] != MOJOLEARN_CALL_FORM_DST;  /* RESULT, or (K2) THE LIST FORM */
+        /* RESULT, or (K2) THE LIST FORM; audit of lane fix-round2b: MOJOLEARN_CALL_FORM_KEYWORDS (an answer its keywords
+           size, the spherical transforms' pairs) is the dst for a call without keywords, the RESULT for one with them */
+        to_result = form[7] != MOJOLEARN_CALL_FORM_DST && !(form[7] == MOJOLEARN_CALL_FORM_KEYWORDS && pk.n == 0);
     }
     void *dst = NULL;
     int64_t dbytes = 0, drank = 0, dshape[3] = {0}, ddtype = 0;
