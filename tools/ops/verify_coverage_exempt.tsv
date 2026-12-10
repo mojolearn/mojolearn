@@ -1,0 +1,78 @@
+# THE PUBLIC NAMES NO VERIFY LANE EXECUTES, EACH WITH ITS REASON (lane verify-cover2, 2026-12-10).
+# Read by tools/ops/check_verify_coverage.py against src/core/verify_coverage.tsv (tools/ops/gen_verify_table.py).
+# name <TAB> class <TAB> one sentence why. Classes:
+#   helper              computes nothing a device could change (a configuration, a specification, a record)
+#   host-io             a host file reader or writer: bytes parsed or written on the host, no device arithmetic
+#   describes-library   its answer describes this library (column, mode, vendor, profile): differs by column by design
+#   process-state       reads or writes process state (two equal calls may differ by design)
+#   verification-tool   part of the verify itself, run by `python -m mojolearn verify` (and its own refusals)
+#   fast-only           a fast-mode kernel with no identity claim; the verify runs identical libraries only
+#   covered-by:<lane>   executed under another name by the lane named (the same body)
+# An exemption for a name a lane now executes fails the check (stale): remove the line when a lane covers it.
+SmallByteLanguageModelTrainer.from_checkpoint_bytes	covered-by:identity.cover2.byte-lm.from-checkpoint	The JSON checkpoint's bytes through the same parse and restore (training/byte_lm_member.mojo byte_json_checkpoint_read, _trainer_from_data) as from_checkpoint without the file read; a lane cannot state a checkpoint's bytes as a value, since the library writes them at run time.
+TensorInfo	helper	A record of one tensor's dtype, shape and byte range read from a weight file's header (Checkpoint.info / SafetensorsFile.info): no arithmetic; the Checkpoint.read and SafetensorsFile.read lanes read the same header to find the bytes they digest.
+check	verification-tool	Runs one method on this library and the CPU column's library and compares the answers: the verify's own cross-column comparison.
+check_verdict	verification-tool	The verdict of check(): a byte comparison of two libraries' outputs, no arithmetic a device could change.
+recipe	verification-tool	Describes how a model is made, as a recipe verify_recipe fits on every device: a description, no computation.
+verify_recipe	verification-tool	Fits a recipe on this library and compares it bit for bit: the verify itself.
+verify_model	verification-tool	The verify of a saved model file: the verify itself.
+verify_check_model	verification-tool	The verify of a saved model file against its recorded digest: the verify itself.
+models.verify_catalog_entry	verification-tool	Verifies an exported catalog model on explicit inputs against its recorded digest (megabyte ONNX artifacts); identity.models-catalog.mnist-12-run runs the same import and run on the shipped mnist-12 model.
+verify_lanes	verification-tool	The verify's lane list.
+verify_tamper_test	verification-tool	The verify's tamper run (every lane with one input word moved must differ).
+verify_cross_check	verification-tool	The verify's cross-column comparison.
+verify_compare	verification-tool	The verify's comparison of two reports.
+verify_commitment	verification-tool	The verify's commitment of a report (a digest of its digests).
+verify_challenge	verification-tool	The verify's challenge protocol over a commitment.
+verify_report	verification-tool	The verify's report document.
+verify_env	verification-tool	The verify's record of its environment.
+verify_check_fixture	verification-tool	Checks a verify fixture's bytes against its recorded digest.
+verify_install_reference	verification-tool	Installs a recorded reference for the verify.
+verify_identity	verification-tool	The verify's identity run.
+verify_generation	verification-tool	The verify's generation command (its lanes are identity.hf-causal-lm-*).
+verify_causal_lm	verification-tool	The verify's causal-LM command (its lanes are identity.hf-causal-lm-*).
+verify_graph	verification-tool	The verify's graph command (its lanes are the graph. lanes of core/schema/verify_lanes.json).
+verify_distributed_program	verification-tool	The verify's distributed-program command (its lanes are the distributed. lanes).
+verify_partitioned_program	verification-tool	The verify's partitioned-program command (its lanes are the partitioned. lanes).
+verify_show_paths	verification-tool	Prints the verify's paths.
+conformance_export	verification-tool	Exports the conformance cases (test data, no computation).
+conformance_validate	verification-tool	Validates a conformance export.
+conformance_diff	verification-tool	Compares two conformance exports.
+cite	describes-library	The citation text of this library and version.
+numeric_mode	describes-library	This library's numeric mode.
+vendor	describes-library	This library's vendor.
+gpu_arch	describes-library	This library's GPU architecture.
+gpu_arch_how	describes-library	How this library's GPU architecture was found.
+runtime_report	describes-library	This library's runtime report (column, vendor, devices).
+numeric_profile	describes-library	This library's active numeric profile.
+numeric_profiles	describes-library	The numeric profiles this library offers.
+numeric_profile_measured	describes-library	The measured numeric profile of this library's column.
+mode_policy_mask	describes-library	This library's mode policy words.
+linalg.profile	describes-library	Answers the loaded library's column and kernel: differs by column by design.
+linalg_fast.has_fused	describes-library	0 on the CPU column, 1 where the fused GEMM is built: differs by column by design.
+linalg_fast.has_bf16	describes-library	Whether this column carries the fast BF16 GEMM: differs by column by design.
+training.numeric_mode_used	describes-library	Names this library's own numeric mode: differs between an identical and a fast library by design.
+training.vendor_used	describes-library	Names this library's own vendor: differs by column by design.
+linalg.require_identical	helper	A mode guard: refuses unless this library is the identical build; no output and no arithmetic (every identical library accepts it, which every verify run is).
+set_numeric_mode	process-state	Sets this process's numeric mode.
+set_numeric_profile	process-state	Sets this process's numeric profile (identity.numeric-profile.unknown-refused checks its refusal).
+activity_begin	process-state	Starts this process's activity record.
+activity_end	process-state	Ends this process's activity record and answers it.
+resident_open	process-state	Opens a resident scope on this thread (the resident lanes run inside one: identity.*.resident, VerifyLane.resident).
+resident_close	process-state	Closes this thread's resident scope.
+resident_stats	process-state	Answers this thread's resident scope's counters.
+parallel_classical.device_plan_log	process-state	The placement record of the multi-GPU functions since the last call, then cleared.
+linalg_fast.matmul_fused	fast-only	The Apple fast simdgroup GEMM with the fused epilogue, no identity claim; every identical library refuses it.
+linalg_fast.matmul_bf16	fast-only	A fast-only BF16 GEMM, no identity claim (modes fast).
+linalg_fast.to_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
+linalg_fast.from_bf16	fast-only	A fast-only BF16 conversion kernel, no identity claim (modes fast).
+host_model	covered-by:host_predict	Loads a saved model file into a state handle (a number that differs by run): host_predict's lane loads its saved file through the same body (core/host_fn_entry.mojo host_model_handle) and digests the loaded model's predictions.
+LanguageModelTrainer.parameter_registry	covered-by:SmallByteLanguageModelTrainer.parameter_registry	The alias of SmallByteLanguageModelTrainer.parameter_registry (the same class, entry and operation), whose lane covers it.
+model_selection.get_scorer	helper	Answers a make_scorer specification handle (a number that differs by run) for a scoring argument; the scorer's computation runs in the make_scorer and cross_val_score lanes.
+ops.BatchSource.seal	host-io	Writes the content digests of a shard directory's index on the host (SHA-256 of files): no device arithmetic; the batch-source lanes read sealed shards.
+adapters.h5ad.read_h5ad	host-io	Reads an AnnData .h5ad file (HDF5) into arrays on the host: a file parse, no device arithmetic.
+adapters.medimage.read_mask	host-io	Reads a label map volume or DICOM series into integer slices on the host: a file parse, no device arithmetic.
+adapters.medimage.read_pairs	covered-by:identity.cover2.medimage.read-image	Reads image and mask files into training arrays through read_image's scaled read (formats/formats_nifti.mojo, digested by that lane), read_mask's integer read and one_hot (its own lane); its paths are a list, which a lane's scratch-path value cannot name.
+adapters.medimage.write_nifti	host-io	Writes a label map as a NIfTI / Analyze / MGH file on the host: no device arithmetic.
+adapters.medimage.write_dicom	host-io	Writes a label map as a DICOM series on the host: no device arithmetic.
+adapters.medimage.write_mask	host-io	Writes a label map in its image's format on the host (write_nifti or write_dicom): no device arithmetic.

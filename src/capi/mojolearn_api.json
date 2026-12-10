@@ -1,7 +1,7 @@
 {
 "generated":"tools/ops/gen_member_schema.py from core/schema/*.json; do not edit",
 "abi_version":15,
-"schema_hash":656474653233672418,
+"schema_hash":405747329413628854,
 "package_version":"0.9.1",
 "value_kinds":{
 "int":0,
@@ -1173,7 +1173,9 @@
 ["fixture","int64"],
 ["digest","int64"],
 ["reference","int64"],
-["why","text"]
+["why","text"],
+["covered","int64"],
+["covered_by","text"]
 ],
 "core_words":{
 "CLASSES_GIVEN":-2,

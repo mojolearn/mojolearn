@@ -974,7 +974,10 @@ def test_repository_function_schemas_load():
     estimators, functions, constants, digest = gen.load_all()
     assert isinstance(functions, list) and len(constants) == 49 and isinstance(digest, int)
     assert fn.cli_problems(functions) == []
-    fn.outputs_of(gen, functions, gen.abi_numbers(), digest)
+    outputs = fn.outputs_of(gen, functions, gen.abi_numbers(), digest, estimators)
+    # lane cases-one (2026-12-10): the case file is written from the two conformance documents built in memory; no
+    # JSON copy of either is an output
+    assert fn.LINE_CASES_OUT in outputs and all(p.suffix != ".json" for p in outputs)
 
 
 # ---- lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2 / G3)

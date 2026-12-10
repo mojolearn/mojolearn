@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE NAME CHECK OF THE GENERATED ADAPTERS (lane adapter-names, 2026-12-09).
 
-From the manifest alone (capi/mojolearn_api.json and the two conformance files gen_adapters.py reads), every
+From the manifest alone (capi/mojolearn_api.json and the conformance documents of capi/tests/conformance.cases
+that gen_adapters.py reads), every
 identifier every language template emits is checked against that language's words (adapter_templates/names.py):
 legal (characters, reserved words, the escapes the language has) and collision-free (two core names of one scope that
 give one emitted name; case-folded in a "file:" scope, where each name is a file on a case-insensitive file system).
@@ -34,11 +35,13 @@ if str(HERE) not in sys.path:
 
 from adapter_templates import names  # noqa: E402
 from adapter_templates import plan  # noqa: E402
+import conformance_cases  # noqa: E402
 
 SRC = REPO / "src"  # the Mojo import root (2026-12-09, the move under src/)
 MANIFEST = SRC / "capi" / "mojolearn_api.json"
-CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
-FUNCTION_CONFORMANCE = SRC / "capi" / "tests" / "function_conformance.json"
+# lane cases-one (2026-12-10): the one case file carries both conformance documents (was conformance.json and
+# function_conformance.json)
+CASES = conformance_cases.CASES
 
 
 def template_of(lang):
@@ -87,7 +90,10 @@ def check_plans(lang, plans):
 
 
 def _load(paths):
-    return [json.loads(Path(p).read_text()) for p in paths]
+    """(manifest, member conformance, function conformance) from (the manifest path, the case file path)."""
+    manifest_path, cases_path = paths
+    member, function = conformance_cases.documents(conformance_cases.read_cases_file(cases_path))
+    return json.loads(Path(manifest_path).read_text()), member, function
 
 
 def _check_language(args):
@@ -97,7 +103,7 @@ def _check_language(args):
     return lang, check_plans(lang, plan.build_plans(manifest, conformance, function_conformance))
 
 
-def check_files(langs=None, paths=(MANIFEST, CONFORMANCE, FUNCTION_CONFORMANCE), workers=None):
+def check_files(langs=None, paths=(MANIFEST, CASES), workers=None):
     """{lang: [failures]} for `langs` (every language when None), the languages side by side across the cores."""
     langs = [l for l in (langs or names.LANGS) if l in names.LANGS]
     if not langs:

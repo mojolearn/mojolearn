@@ -54,9 +54,10 @@ refuses shared code that imports family code and a family that imports another f
 Run from the checkout, in this order:
 
 ```
-python3 tools/ops/gen_function_schema.py   # the function table, src/capi/mojolearn_functions.h, the function conformance
+python3 tools/ops/gen_function_schema.py   # the function table, src/capi/mojolearn_functions.h, the case file
+                                           # src/capi/tests/conformance.cases (member and function conformance)
 python3 tools/ops/gen_member_schema.py     # the estimator table, src/capi/mojolearn_estimators.h, the manifest
-                                           # src/capi/mojolearn_api.json, src/capi/tests/conformance.json
+                                           # src/capi/mojolearn_api.json
 python3 tools/ops/gen_adapters.py          # every language's wrappers from the manifest
 python3 tools/ops/gen_verify_table.py      # the core verify's tables (src/core/verify_table*.mojo)
 ```

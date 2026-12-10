@@ -264,6 +264,13 @@ struct VerifyCall(Copyable, Movable):
     # call): an arrays_named method's block is given in the declared order with no keys, as before. Written by the
     # generator from a call's "named_arrays": true.
     var named_arrays: Bool
+    # lane verify-cover2 (2026-12-10): THE SAVED STATES. Value `values[saved_values[i]]` (a "{verify_dir}" text) names a
+    # scratch file the run writes first: the state `saved_of[i]` (VERIFY_ON_LANE the lane's own, k make k) saved by the
+    # C library's save body (core/archive_member_entry.mojo `archive_model_save`, as a function lane's `saved_makes`),
+    # so a named constructor that loads a model file the library saved (HostForest.from_file) reads it. Written by the
+    # generator from a call value {"key", "saved": "lane" | "make:<k>"}. Empty for every other call (one len() per call).
+    var saved_values: List[Int]
+    var saved_of: List[Int]
 
     def __init__(out self, var method: String):
         self.method = method^
@@ -292,6 +299,8 @@ struct VerifyCall(Copyable, Movable):
         self.json_remap_names = List[String]()
         self.json_remap_calls = List[Int]()
         self.named_arrays = False
+        self.saved_values = List[Int]()  # lane verify-cover2: none (every call before)
+        self.saved_of = List[Int]()
 
 
 struct VerifyLane(Movable):
@@ -466,6 +475,13 @@ struct VerifyLane(Movable):
     # lane verify-in-core round 2 (the old optim-io-capability lane): the lane's expect_refusal is the CPU column's; a
     # GPU column (which serves what the CPU library refuses) reports NOT_ON_COLUMN. Written from "refusal_column": "cpu".
     var refusal_cpu_only: Bool
+    # audit verify-cover2 (2026-12-10): THE CPU COLUMN'S LANE. The lane runs a class the manifest serves on the CPU only
+    # (LanguageModelInference, HostGBDT and their named constructors): a GPU library's own route refuses it by design
+    # (its C entries forward such a call to the CPU column's library beside it; the core verify inside the GPU library
+    # does not pass through them), so on a GPU column the lane is NOT_ON_COLUMN (never REFUSED, never a pass) and the
+    # CPU column's verify compares it. Written by tools/ops/gen_verify_table.py `coverage_lanes` from the manifest's
+    # "devices" (no flag in a lane's JSON). False for every other lane (one Bool test per lane run).
+    var cpu_column: Bool
     # lane fault-arms (2026-12-09; the old get_params lanes' read part, bindings/params_metadata_native_door.mojo
     # `_read_inner` and the family doors' get_params): after the lane's digest, get_params()[name] of the lane's state
     # for each name (the C library's mojolearn_estimator_get_param body, core/member_host_params.mojo
@@ -543,6 +559,7 @@ struct VerifyLane(Movable):
         self.set_values = List[SchemaValue]()
         self.set_after_fit = False
         self.refusal_cpu_only = False
+        self.cpu_column = False  # audit verify-cover2: every lane runs on every column unless the generator marks it
         self.param_reads = List[String]()  # lane fault-arms: empty, no allocation, for every other lane
         self.resident = False
 

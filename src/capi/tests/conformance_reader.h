@@ -362,7 +362,7 @@ static inline void cr_values_free_empty(cr_values *v) {
     memset(v, 0, sizeof *v);
 }
 
-/* A list of CONSTRUCT values ({param, kind, value, cols}: conformance.json's construct / fit_keywords, an estimator
+/* A list of CONSTRUCT values ({param, kind, value, cols}: the E records' construct / fit_keywords, an estimator
    case's make.construct) as gen_member_schema.py `construct_c_lines` wrote them: int its integer and number; float its
    number; bool 1 / 0 in both; str its text; numbers its elements (count in integers); array its elements row-major
    (count in integers, columns in numbers, 0 a vector); None nothing. Returns 0, or -1 on a kind it does not know. */

@@ -17,13 +17,17 @@ nothing) and writes:
                                            file (the route rows do).
     capi/mojolearn_functions.h             documentation of each function's values, arrays and outputs (no symbol per
                                            function: the C caller finds a function once by its public path)
-    capi/tests/function_conformance.json   one generic case per function (spec 4.5): its lanes' cases INLINE (values,
+    capi/tests/conformance.cases           THE ONE CASE FILE every runner and tool reads, C included (function_smoke.c
+                                           through capi/tests/function_cases_load.h; the tools through
+                                           tools/ops/conformance_cases.py `read_cases`): gen_member_schema.py's
+                                           member conformance records, built in memory, and one generic case per
+                                           function (spec 4.5, the X records): its lanes' cases INLINE (values,
                                            arrays as data, expectations; at most CASE_ELEMENTS_MAX elements a case;
                                            lane P3-W1B) or "owes_case", its oracle fixture as `source` (provenance,
                                            never a file a runner opens), the refusal the schema states, the unknown
-                                           keyword, the data outputs
-    capi/tests/conformance.cases           THE ONE CASE FILE every runner reads, C included (function_smoke.c through
-                                           capi/tests/function_cases_load.h): conformance.json's records and these
+                                           keyword, the data outputs. (lane cases-one, 2026-12-10: the two JSON
+                                           documents it was written from, capi/tests/conformance.json and
+                                           function_conformance.json, are in-memory only: no file)
     (the manifest's "functions" array is written by tools/ops/gen_member_schema.py, which calls `load_functions`:
     one writer per file, and the schema hash covers the functions)
 
@@ -64,11 +68,10 @@ SRC = REPO / "src"  # the Mojo import root (2026-12-09): the schema, the outputs
 FUNCTION_DIR = SRC / "core" / "schema" / "functions"
 MOJO_OUT = SRC / "core" / "function_schema_table.mojo"
 C_OUT = SRC / "capi" / "mojolearn_functions.h"
-CONFORMANCE_OUT = SRC / "capi" / "tests" / "function_conformance.json"
 CASES_DIR = SRC / "capi" / "tests"
-# lane adapters-thin (Layer 3): the one line-format case file, and the member cases it is written from
+# lane adapters-thin (Layer 3): the one line-format case file (lane cases-one, 2026-12-10: written from the member and
+# function conformance documents built in memory; function_conformance.json and conformance.json are no files)
 LINE_CASES_OUT = SRC / "capi" / "tests" / "conformance.cases"
-MEMBER_CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
 
 # ---- RULE ZERO: the allow-lists (spec 4.3 with F0's call layout)
 
@@ -367,7 +370,7 @@ ESTIMATOR_ONLY = ("pack_also", "fresh_word")
 SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expected_shape", "got_shape", "dtype_name",
                         "lengths"}
 # lane VERIFY-COVER: "verify_none", the one sentence why the core verify has no lane for the function (read by
-# tools/ops/gen_verify_table.py through capi/tests/function_conformance.json)
+# tools/ops/gen_verify_table.py through capi/tests/conformance.cases' X records)
 #: (lane wire-gen, nn1 W9 / misc-a W-VERIFY-1: "verify", the function's own core-verify lane that makes states and
 #: calls methods first: {"makes": [{"estimator", "construct": {param: value}}], "calls": [{"on": make index, "method",
 #: "values": [case values or {"key", "ref"}], "arrays": [case arrays], "as": name}], "values": [case values or {"key",
@@ -434,7 +437,7 @@ CASE_EXPECT_KEYS = {"name", "values", "tolerance", "text", "dtype", "shape",
                     # (read_nmtran's long texts: smoke_recipe.h / smoke_p3nlme.h move here); a runner checks a substring
                     "contains"}
 #: lane P3-W1B: a case's array elements plus expected values, at most (the cases travel inline in
-#: capi/tests/function_conformance.json, which every language's runner reads: small cases only)
+#: capi/tests/conformance.cases, which every language's runner reads: small cases only)
 CASE_ELEMENTS_MAX = 4096
 #: MOJOLEARN_VALUE_* of a case value's kind (capi/mojolearn_core.h)
 CASE_KINDS = {"int": 0, "float": 1, "bool": 2, "str": 3, "None": 4, "numbers": 5, "integers": 11, "texts": 12}
@@ -1820,7 +1823,7 @@ def _split_refs(gen, values, w, names):
 def check_verify_form(gen, f, v, w):
     """A function's `conformance.verify` (nn1 W9, misc-a W-VERIFY-1; lane wire-gen): states made by name, calls on
     them (a call's output named by "as": a tensor id, a state, a RESULT), then the function's call whose values may
-    reference them; its digest the RESULT's or a made state's. Stored as given in function_conformance.json, read by
+    reference them; its digest the RESULT's or a made state's. Stored as given in conformance.cases' X records, read by
     tools/ops/gen_verify_table.py."""
     if not isinstance(v, dict) or not gen._keys(v, VERIFY_FN_KEYS, w):
         if not isinstance(v, dict):
@@ -2755,7 +2758,7 @@ def c_text(gen, functions, digest):
     return "\n".join(out) + "\n"
 
 
-# ---- THE GENERIC CASES (capi/tests/function_conformance.json; spec 4.5)
+# ---- THE GENERIC CASES (capi/tests/conformance.cases' X records; spec 4.5)
 
 
 def conformance_entry(gen, f, cases=(), estimator_cases=()):
@@ -2819,7 +2822,8 @@ def inline_case(c):
 
 
 def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
-    """capi/tests/function_conformance.json: one entry per function, each with its lanes' cases inline (`cases`: the
+    """The function conformance document (its text, read in memory into capi/tests/conformance.cases' X records;
+    lane cases-one: no file): one entry per function, each with its lanes' cases inline (`cases`: the
     [(file, case)] of `load_cases`, bounded by CASE_ELEMENTS_MAX; `estimator_cases`: `load_estimator_cases`')."""
     by_function = {}
     for _name, c in cases:
@@ -2836,7 +2840,7 @@ def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
     return gen.record_lines_json(out)
 
 
-# ---- THE LANES' CASES (capi/tests/function_conformance_<lane>.json -> function_conformance.json -> conformance.cases)
+# ---- THE LANES' CASES (function_conformance_<lane>.json -> function conformance in memory -> conformance.cases)
 
 
 def load_cases(gen, functions):
@@ -2918,7 +2922,7 @@ def load_estimator_cases(gen, functions, estimators=None):
     """p1a W3 (lane wire-gen): every case of capi/tests/function_estimator_cases_<lane>.json, rule zero applied,
     resolved: each array given as {"key", "fixture": <a name of the file's "fixtures">} becomes the case array form
     {key, dtype, rows, cols, data}. [(file, case)] in file order. A case MAKES a state (make: estimator, construct
-    values as conformance.json's), fits it first when it gives "prefit", calls the function with the state as the value
+    values as the E records'), fits it first when it gives "prefit", calls the function with the state as the value
     of its estimator param, and compares with a SECOND state made the same way running the plain method `same_as`."""
     by_path = {f["_path"]: f for f in functions}
     # genfix (rounds 5-6): the estimators of the load these cases belong to: the ones the caller passes; else this
@@ -3186,7 +3190,7 @@ def check_case_tail(gen, c, w):
     elements = sum(len(a.get("data") or []) for a in c.get("arrays", []) if isinstance(a, dict))
     elements += sum(len(x.get("values") or []) for x in c.get("expect", []) if isinstance(x, dict))
     if elements > CASE_ELEMENTS_MAX:
-        # lane P3-W1B: the cases travel inline in capi/tests/function_conformance.json for every language's runner
+        # lane P3-W1B: the cases travel inline in capi/tests/conformance.cases for every language's runner
         gen.problem(w, "a conformance case carries its arrays and expectations inline: at most %d elements, this one "
                     "%d (a larger fixture belongs in the function's Mojo test)" % (CASE_ELEMENTS_MAX, elements))
         ok = False
@@ -3288,7 +3292,16 @@ def _cli_words():
 
 
 def outputs_of(gen, functions, abi, digest, estimators=None):
-    """Every generated file's text; the lanes' cases are loaded (rule zero) here (raises SchemaError on a problem)."""
+    """Every generated file's text; the lanes' cases are loaded (rule zero) here (raises SchemaError on a problem).
+    `estimators` (gen_member_schema `load_all`'s) gives the member conformance records of capi/tests/conformance.cases;
+    without them the case file is not among the outputs."""
+    # lane cases-one (2026-12-10; json-compact-PLAN-B step 2): the member conformance document, built in memory before
+    # anything below reads the estimators (gen_member_schema.py's own `main` built it from the freshly loaded schema
+    # too; it was read back here from capi/tests/conformance.json, which is no file any more). It passes through its
+    # JSON TEXT (record_lines_json, then json.loads in `cases_from_texts`), so every value reaches the case file as
+    # the type the file held (a tuple a list, a key a string): the same bytes as before. `load_all` set what
+    # `conformance_text` reads (LOADED["verify_lanes"]), so gen_member_schema.py need not run first.
+    member_doc = None if estimators is None else gen.conformance_text(estimators, digest)
     del gen._PROBLEMS[:]
     cases = load_cases(gen, functions)
     estimator_cases = load_estimator_cases(gen, functions, estimators)  # lane wire-gen (p1a W3); genfix round 6: that load
@@ -3296,12 +3309,12 @@ def outputs_of(gen, functions, abi, digest, estimators=None):
         raise gen.SchemaError("%d rule-zero problems:\n" % len(gen._PROBLEMS) + "\n".join(
             "RULE ZERO " + x for x in gen._PROBLEMS))
     function_doc = conformance_text(gen, functions, digest, cases, estimator_cases)
-    out = {MOJO_OUT: mojo_text(gen, functions, abi, digest), C_OUT: c_text(gen, functions, digest),
-           CONFORMANCE_OUT: function_doc}
-    if MEMBER_CONFORMANCE.exists():
+    out = {MOJO_OUT: mojo_text(gen, functions, abi, digest), C_OUT: c_text(gen, functions, digest)}
+    if member_doc is not None:
         # lane adapters-thin (Layer 3): THE ONE CASE FILE every language's runner reads (tools/ops/conformance_cases.py),
-        # from gen_member_schema.py's conformance.json (run it first) and this generator's function cases
-        out[LINE_CASES_OUT] = cases_from_texts(MEMBER_CONFORMANCE.read_text(encoding="utf-8"), function_doc)
+        # from gen_member_schema.py's member conformance document and this generator's function document (lane
+        # cases-one: both in memory; function_conformance.json is no file either)
+        out[LINE_CASES_OUT] = cases_from_texts(member_doc, function_doc)
     return out
 
 
