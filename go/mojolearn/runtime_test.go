@@ -535,7 +535,8 @@ func TestARefusalsFieldLinesBecomeItsFields(t *testing.T) {
 // lane thin9-g1 (core10 M2): an import refusal's repeated "problem" lines become Problems in graph order (name, op
 // "" for a value, why).
 func TestAnImportRefusalsProblemsInOrder(t *testing.T) {
-	_, fields, problems := splitFields("ValueError: 2 nodes of m cannot be imported:\n  a (Foo): no kernel\n  w: no shape" +
+	// (lane del-g1, core12: the class word is UnsupportedModel)
+	_, fields, problems := splitFields("UnsupportedModel: 2 nodes of m cannot be imported:\n  a (Foo): no kernel\n  w: no shape" +
 		"\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape\n@source: m.onnx")
 	want := []Problem{{Name: "a", Op: "Foo", Why: "no kernel"}, {Name: "w", Op: "", Why: "no shape"}}
 	if len(problems) != 2 || problems[0] != want[0] || problems[1] != want[1] || fields["source"] != "m.onnx" {
