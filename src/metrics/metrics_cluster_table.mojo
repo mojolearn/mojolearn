@@ -80,14 +80,14 @@ from core.entry_table import EntryRef, entry_table_publish, entry_table_resolve,
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.labels_score_encode import score_encode_signed
 
+# lane seams (2026-12-10): the seven label-pair operations CLUSTER_OP_RAND (0) .. CLUSTER_OP_FOWLKES_MALLOWS (6) moved
+# unchanged to core/metric_codes.mojo (the search scorers' table names them there); imported back
+from core.metric_codes import (
+    CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
+    CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+)
+
 comptime CLUSTER_OPS_ABI = "mojolearn.metrics.cluster.v1"
-comptime CLUSTER_OP_RAND = 0
-comptime CLUSTER_OP_ADJUSTED_RAND = 1
-comptime CLUSTER_OP_MUTUAL_INFO = 2
-comptime CLUSTER_OP_HOMOGENEITY = 3
-comptime CLUSTER_OP_COMPLETENESS = 4
-comptime CLUSTER_OP_V_MEASURE = 5
-comptime CLUSTER_OP_FOWLKES_MALLOWS = 6
 comptime CLUSTER_OP_HCV = 7
 comptime CLUSTER_OP_SILHOUETTE = 8
 # lane typed-core-L8 wave 4f: entropy, kl_divergence and trustworthiness's host-input route (the bodies of the

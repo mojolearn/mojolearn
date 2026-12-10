@@ -10,6 +10,11 @@ from metrics.mcls_common_run import MC_NONE
 from core.arena_prog_run import MetricArenaOwner, MetricRoute, metric_inputs_run, metric_slots_run
 from checks.numerics import pinned_mul_f64
 from core.host_finite_scan import host_all_finite_f32
+# lane seams (2026-12-10): roc_auc's problem codes, moved unchanged to core (the search scorers' table names them
+# there); imported back
+from core.metric_codes import (
+    ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED, ROC_OVR_MICRO, ROC_OVR_NONE,
+)
 
 comptime _CF_OUT = 10
 comptime _CF_CHUNK = 1024
@@ -345,12 +350,8 @@ def roc_ovo_run_slot(route: MetricRoute, s: Int, codes: Int, codes_slot: Int, n:
 
 
 # ---------------------------------------------------------------- roc_auc over typed scores
-#: `roc_auc_run`'s problems (the search scorers' ranking family).
-comptime ROC_BINARY = 0
-comptime ROC_OVR = 1
-comptime ROC_OVR_WEIGHTED = 2
-comptime ROC_OVO = 3
-comptime ROC_OVO_WEIGHTED = 4
+# (lane seams, 2026-12-10: `roc_auc_run`'s problems ROC_BINARY .. ROC_OVO_WEIGHTED, ROC_OVR_MICRO and ROC_OVR_NONE
+# moved unchanged to core/metric_codes.mojo, imported back at the top of this file.)
 comptime _ROC_ONE_CLASS_WORDS = "Only one class is present in y_true. ROC AUC score is not defined in that case."
 comptime _ROC_ROWS_WORDS = "ValueError: Target scores need to be probabilities for multiclass roc_auc, i.e. they should sum up to 1.0 over classes"
 
@@ -439,9 +440,6 @@ def roc_auc_run(route: MetricRoute, problem: Int, truth: Int, scores: Int, n: In
     return got.value
 
 
-#: Lane mf-score8: the one-vs-rest averages the table does not name.
-comptime ROC_OVR_MICRO = 5
-comptime ROC_OVR_NONE = 6
 #: `roc_auc_options_run`'s `undefined` answer: a fold of one class (the door
 #: warns `_ROC_ONE_CLASS` and answers NaN).
 comptime ROC_ONE_CLASS_WORDS = _ROC_ONE_CLASS_WORDS

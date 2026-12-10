@@ -68,15 +68,16 @@ from std.memory import bitcast
 from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, require
 from core.arena_prog_run import MetricRoute
-from metrics.metrics_reg_run import (
-    reg_metric_run, REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE,
+from metrics.metrics_reg_run import reg_metric_run
+from metrics.mcls_classify_run import label_metric_run, log_loss_run
+from metrics.mcls_ranking_run import roc_auc_run
+# lane seams (2026-12-10): the metric codes moved unchanged to core
+from core.metric_codes import (
+    REG_R2, REG_MSE, REG_MAE, REG_RMSE, REG_MSLE, REG_RMSLE, REG_MAPE, REG_MEDAE,
     REG_EXPLAINED_VARIANCE, REG_MAX_ERROR, REG_POISSON, REG_GAMMA, REG_D2_ABSOLUTE,
+    LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL, LBL_F1, LBL_MCC, LBL_MICRO, LBL_MACRO, LBL_WEIGHTED,
+    ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED,
 )
-from metrics.mcls_classify_run import (
-    label_metric_run, log_loss_run, LBL_JACCARD, LBL_BALANCED, LBL_PRECISION, LBL_RECALL, LBL_F1, LBL_MCC,
-    LBL_MICRO, LBL_MACRO, LBL_WEIGHTED,
-)
-from metrics.mcls_ranking_run import roc_auc_run, ROC_BINARY, ROC_OVR, ROC_OVR_WEIGHTED, ROC_OVO, ROC_OVO_WEIGHTED
 from metrics.metrics_exp_curve_run import average_precision_run, top_k_run
 from metrics.metrics_exp_rank_run import brier_run
 from metrics.mcls_common_run import BRIER_MARK_ZERO, BRIER_MARK_ONE  # audit layer-ens: moved from metrics_exp_rank_run

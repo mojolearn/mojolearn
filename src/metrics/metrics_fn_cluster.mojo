@@ -19,9 +19,13 @@ from core.family_cast_impl import family_min_f32
 from core.labels_score_encode import score_encode_signed
 from metrics.mcls_impl import mcls_min_i32, mcls_max_i32
 from checks.numerics import portable_exp64, portable_log64
-from metrics.metrics_cluster_table import (
+# lane seams (2026-12-10): the seven label-pair operation codes moved unchanged to core
+from core.metric_codes import (
     CLUSTER_OP_RAND, CLUSTER_OP_ADJUSTED_RAND, CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_HOMOGENEITY,
-    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_ENTROPY,
+    CLUSTER_OP_COMPLETENESS, CLUSTER_OP_V_MEASURE, CLUSTER_OP_FOWLKES_MALLOWS,
+)
+from metrics.metrics_cluster_table import (
+    CLUSTER_OP_ENTROPY,
     CLUSTER_OP_KL_DIVERGENCE, CLUSTER_OP_SILHOUETTE, CLUSTER_OP_TRUSTWORTHINESS,
     cluster_pair_run, cluster_hcv_run, cluster_scalar_run, cluster_silhouette_run, cluster_trustworthiness_run,
 )

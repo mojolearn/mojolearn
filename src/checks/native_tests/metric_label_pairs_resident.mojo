@@ -47,9 +47,10 @@ from metrics.slot_ops import (
 )
 from core.cast_in import CAST_KIND_SIGNED
 from core.labels_score_encode import score_encode_signed
-from metrics.metrics_cluster_table import (
+from metrics.metrics_cluster_table import CLUSTER_OP_HCV, ClusterFloatPtr, cluster_union_codes
+from core.metric_codes import (  # lane seams: moved there from metrics/metrics_cluster_table.mojo
     CLUSTER_OP_MUTUAL_INFO, CLUSTER_OP_FOWLKES_MALLOWS, CLUSTER_OP_HOMOGENEITY, CLUSTER_OP_COMPLETENESS,
-    CLUSTER_OP_V_MEASURE, CLUSTER_OP_HCV, ClusterFloatPtr, cluster_union_codes,
+    CLUSTER_OP_V_MEASURE,
 )
 from metrics.cluster_entry_device import metrics_cluster_device_run
 from metrics.host.cluster_entry_host import metrics_cluster_host_run
