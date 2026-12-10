@@ -15478,7 +15478,7 @@ def verify_show_paths(lanes=_FD_F_verify_show_paths[0], *, out=_FD_F_verify_show
 from ._runtime import _verify_columns  # noqa: E402
 
 _VERIFY_REPORT = (('lane', 'text'), ('kind', 'int64'), ('outcome', 'int64'), ('digest', 'text'), ('expected', 'text'), ('text', 'text'))
-_VERIFY_COVERAGE = (('name', 'text'), ('kind', 'int64'), ('lane', 'int64'), ('fixture', 'int64'), ('digest', 'int64'), ('reference', 'int64'), ('why', 'text'))
+_VERIFY_COVERAGE = (('name', 'text'), ('kind', 'int64'), ('lane', 'int64'), ('fixture', 'int64'), ('digest', 'int64'), ('reference', 'int64'), ('why', 'text'), ('covered', 'int64'), ('covered_by', 'text'))
 _VERIFY_OUTCOMES = {0: 'matched', 1: 'differs', 2: 'owed', 3: 'refused', 4: 'not_on_column', 5: 'unstable'}
 _VERIFY_KINDS = {0: 'estimator', 1: 'function'}
 _VERIFY_TAMPER = 1

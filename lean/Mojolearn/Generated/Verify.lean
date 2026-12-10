@@ -33,6 +33,8 @@ structure CoverageRow where
   digest : Bool
   reference : Bool
   why : String
+  covered : Bool
+  coveredBy : String
   deriving Repr
 
 /-- Verify this library's bits: every estimator and function lane of the core's verify runs on its small fixture and the core compares its digest with the one reference recorded for the lane (the same on every device in identical mode). `tamper` changes each lane's first input word by one unit in its last place first. Only "matched" is a pass: an "owed" lane has no recorded reference yet. -/
@@ -56,6 +58,8 @@ def verifyCoverage : IO (Array CoverageRow) := do
   let digest := Runtime.columnInts v "digest"
   let reference := Runtime.columnInts v "reference"
   let why := Runtime.columnTexts v "why"
-  return (Array.range name.size).map fun i => ({ name := name.getD i "", kind := verifyWord verifyKindWords (kind.getD i 0), lane := lane.getD i 0 != 0, fixture := fixture.getD i 0 != 0, digest := digest.getD i 0 != 0, reference := reference.getD i 0 != 0, why := why.getD i "" } : CoverageRow)
+  let covered := Runtime.columnInts v "covered"
+  let coveredBy := Runtime.columnTexts v "covered_by"
+  return (Array.range name.size).map fun i => ({ name := name.getD i "", kind := verifyWord verifyKindWords (kind.getD i 0), lane := lane.getD i 0 != 0, fixture := fixture.getD i 0 != 0, digest := digest.getD i 0 != 0, reference := reference.getD i 0 != 0, why := why.getD i "", covered := covered.getD i 0 != 0, coveredBy := coveredBy.getD i "" } : CoverageRow)
 
 end Mojolearn

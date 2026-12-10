@@ -31,7 +31,7 @@
 
 #include "mojolearn.hpp"
 
-static_assert(656474653233672418LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(405747329413628854LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -13551,12 +13551,14 @@ struct VerifyCoverageRow {
     bool digest;
     bool reference;
     std::string why;
+    bool covered;
+    std::string covered_by;
 };
 
 /// Which estimators and functions the verify covers: one row per estimator and function, whether it has
 /// a verify lane, a fixture, a digest and a recorded reference, and why it has no lane.
 inline std::vector<VerifyCoverageRow> verify_coverage() {
-    const std::vector<detail::VerifyColumn> c = detail::verify_columns(true, 0, {"name", "kind", "lane", "fixture", "digest", "reference", "why"});
+    const std::vector<detail::VerifyColumn> c = detail::verify_columns(true, 0, {"name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"});
     std::vector<VerifyCoverageRow> rows(c[0].texts.size());
     for (std::size_t i = 0; i < rows.size(); i++) {
         rows[i].name = i < c[0].texts.size() ? c[0].texts[i] : std::string();
@@ -13566,6 +13568,8 @@ inline std::vector<VerifyCoverageRow> verify_coverage() {
         rows[i].digest = (c[4].ints.size() > i ? c[4].ints[i] : -1) > 0;
         rows[i].reference = (c[5].ints.size() > i ? c[5].ints[i] : -1) > 0;
         rows[i].why = i < c[6].texts.size() ? c[6].texts[i] : std::string();
+        rows[i].covered = (c[7].ints.size() > i ? c[7].ints[i] : -1) > 0;
+        rows[i].covered_by = i < c[8].texts.size() ? c[8].texts[i] : std::string();
     }
     return rows;
 }

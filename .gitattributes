@@ -23,13 +23,11 @@
 # Hand-written files beside them are named after their directory's pattern with linguist-generated=false.
 # -- gen_member_schema.py
 /src/capi/mojolearn_api.json linguist-generated=true
-/src/capi/tests/conformance.json linguist-generated=true
 /src/capi/mojolearn_estimators.h linguist-generated=true
 /src/core/member_schema_table.mojo linguist-generated=true
 /src/core/member_schema_hooks.mojo linguist-generated=true
 /src/core/member_schema_hash.mojo linguist-generated=true
 # -- gen_function_schema.py (conformance.cases through tools/ops/conformance_cases.py)
-/src/capi/tests/function_conformance.json linguist-generated=true
 /src/capi/tests/conformance.cases linguist-generated=true
 /src/capi/mojolearn_functions.h linguist-generated=true
 /src/core/function_schema_table.mojo linguist-generated=true

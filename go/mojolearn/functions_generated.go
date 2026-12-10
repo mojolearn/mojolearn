@@ -16250,6 +16250,8 @@ type VerifyCoverageRow struct {
 	Digest bool
 	Reference bool
 	Why string
+	Covered bool
+	CoveredBy string
 }
 
 // VerifyCoverage lists which estimators and functions the verify covers: one row per estimator and
@@ -16257,7 +16259,7 @@ type VerifyCoverageRow struct {
 // no lane.
 func VerifyCoverage() ([]VerifyCoverageRow, error) {
 	flags := int64(0)
-	cols, err := verifyColumns(true, flags, []string{"name", "kind", "lane", "fixture", "digest", "reference", "why"})
+	cols, err := verifyColumns(true, flags, []string{"name", "kind", "lane", "fixture", "digest", "reference", "why", "covered", "covered_by"})
 	if err != nil {
 		return nil, err
 	}
@@ -16289,6 +16291,14 @@ func VerifyCoverage() ([]VerifyCoverageRow, error) {
 	if !ok6 {
 		return nil, newError("TypeError", "mojolearn: the verify field why is not a text field")
 	}
+	c7, ok7 := cols["covered"].(*Matrix[int64])
+	if !ok7 {
+		return nil, newError("TypeError", "mojolearn: the verify field covered is not a int64 field")
+	}
+	c8, ok8 := cols["covered_by"].(Labels)
+	if !ok8 {
+		return nil, newError("TypeError", "mojolearn: the verify field covered_by is not a text field")
+	}
 	rows := make([]VerifyCoverageRow, len(c0))
 	for i := range rows {
 		rows[i].Name = c0[i]
@@ -16298,6 +16308,8 @@ func VerifyCoverage() ([]VerifyCoverageRow, error) {
 		rows[i].Digest = c4.Data[i] != 0
 		rows[i].Reference = c5.Data[i] != 0
 		rows[i].Why = c6[i]
+		rows[i].Covered = c7.Data[i] != 0
+		rows[i].CoveredBy = c8[i]
 	}
 	return rows, nil
 }
