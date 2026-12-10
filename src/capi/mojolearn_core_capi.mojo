@@ -1310,7 +1310,7 @@ def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_
         if fit_output != 0:
             call.dst = _view(dst, dst_rows, dst_cols, dst_dtype)  # written in the dtype and layout named (ABI 6)
         var fit = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, 0, False, List[String](),
-                           "mojolearn_member_fit")
+                           "mojolearn_member_fit", base_state=state)  # lane core12: folds in the state's base
         if fit.refusal.byte_length() > 0:
             return _named_refusal(fit)
         if not entry[].record.named() and n_keywords > 0:
@@ -2200,7 +2200,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         if keywords == 0 and n_keywords > 0:
             order = _method_order(entry[].record, op, query - 1 if query > 0 else -1)
         var named = _c_named(n_keywords, keywords, kinds, numbers, integers, texts, tuples, handles, True, order,
-                             "mojolearn_member_call_named")
+                             "mojolearn_member_call_named", base_state=state)  # lane core12: folds in the state's base
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
         swap(folds_made, named.made)  # lane wiring-core: the caller gives them to the kept RESULT or frees them
@@ -3625,21 +3625,47 @@ def _strided_value(desc: Int, kind: Int, name: String) raises -> SchemaValue:
 
 def _c_named(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
              takes_handles: Bool, order: List[String], what: String, lends: Bool = False,
-             f32_lends: Bool = False, folds_raw: Bool = False, function: Int = -1, foreign_ok: Bool = False) -> _Named:
+             f32_lends: Bool = False, folds_raw: Bool = False, function: Int = -1, foreign_ok: Bool = False,
+             base_state: Int = 0) -> _Named:
     """`_c_named_into`, with the `_IterableCV` states its FOLD_PAIRS values made: on a refusal (any value after the
     folds, not only the folds' own) they are freed here, once; otherwise they ride in `made` to the call's owner, which
     gives them to what keeps them (lane wiring-core, parity-wiring's W6 defect: a refusal after the folds leaked them).
     `function` (thin-core audit): the function id of a function call's values (-1 any other call): a TREE given to its
-    "tree_structure" param is kept a TREE (never read as explicit folds)."""
+    "tree_structure" param is kept a TREE (never read as explicit folds). `base_state` (lane core12): the state whose
+    index base explicit folds are given in (a method call, set_params, a grid); 0: the values' own "__index_base__"."""
     var made_states = List[Int]()
     var decoded = _c_named_into(n, keys, kinds, numbers, integers, texts, tuples, handles, takes_handles, order, what,
-                                lends, f32_lends, folds_raw, function, made_states, foreign_ok)
+                                lends, f32_lends, folds_raw, function, made_states, foreign_ok, base_state)
     if decoded.refusal.byte_length() > 0:
         for k in range(len(made_states)):  # small-loop(the states this decoding made: none or one)
             _free_made(made_states[k])
         return decoded^
     decoded.made = made_states^
     return decoded^
+
+
+def _fold_base(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, base_state: Int) -> Int:
+    """Lane core12 (last-g2 FOR core 2): the index base explicit folds are given in: the state's (`base_state` != 0: a
+    method call, set_params, a grid on that state), else the reserved "__index_base__" among the call's own n values (a
+    construction or a function: an INT from R / Julia, MATLAB's untyped double); 0 when none. Read only when a TREE
+    value IS explicit folds (once per such value)."""
+    if base_state != 0:
+        try:
+            return member_state_find(base_state)[].index_base
+        except:
+            return 0  # a stale handle is refused by the call itself, in its words
+    if keys == 0:
+        return 0
+    var key_words = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=keys)
+    var kind_words = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=kinds)
+    for i in range(n):  # small-loop(the call's named values, folds given only)
+        if _c_text(key_words[i]) == "__index_base__":
+            if (Int(kind_words[i]) & 63) == SCHEMA_VALUE_INT and integers != 0:
+                return Int(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=integers)[i])
+            if numbers != 0:
+                return Int(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=numbers)[i])
+            return 0
+    return 0
 
 
 def _made_owned_by_state(state: Int, made: List[Int]) raises:
@@ -3704,7 +3730,8 @@ def _base1_word(x: Float64) -> Bool:
 
 def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int, tuples: Int, handles: Int,
                   takes_handles: Bool, order: List[String], what: String, lends: Bool, f32_lends: Bool,
-                  folds_raw: Bool, function: Int, mut made_states: List[Int], foreign_ok: Bool = False) -> _Named:
+                  folds_raw: Bool, function: Int, mut made_states: List[Int], foreign_ok: Bool = False,
+                  base_state: Int = 0) -> _Named:
     """The caller's n named values from the C arrays (mojolearn_estimator_new_named's parameters, a fit's keywords:
     ABI 6; a call's keywords and a function's values: ABI 9), each copied once: (kinds[i], numbers[i], integers[i],
     texts[i], tuples[i], handles[i]). Arguments the library refuses come back as `refusal` (the caller returns them as
@@ -3898,7 +3925,15 @@ def _c_named_into(n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, te
                     continue
             var tree_folds = List[Float64]()
             try:
+                # lane core12 (last-g2 FOR core 2): explicit folds are shifted by the CALL's index base, so no 1-based
+                # adapter marks a fold TREE MOJOLEARN_VALUE_BASE1 (the mark is still read while adapters send it):
+                # the state's base for a method call / set_params / grid, else the values' own "__index_base__" (a
+                # construction, a function). The base is read only when the TREE IS folds; a 1-based call's folds are
+                # read once more with the shift (rows only: once per folds value of a 1-based language)
                 tree_folds = tree_fold_words(tree, base1)
+                if len(tree_folds) > 0 and not base1 and _fold_base(n, keys, kinds, numbers, integers,
+                                                                     base_state) == 1:
+                    tree_folds = tree_fold_words(tree, True)
             except error:
                 return _Named.refused_whole(String(error))  # scikit-learn's words (a fold of other than two sides)
             if len(tree_folds) > 0:
@@ -5532,7 +5567,7 @@ def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numb
         pass  # a stale handle: refused below in the entry's words (nothing taken)
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
                          "mojolearn_estimator_set_params", lends=True,  # a construction: LENT arrays are views
-                         foreign_ok=foreign_ok)
+                         foreign_ok=foreign_ok, base_state=state)  # lane core12: folds in the state's base
     if given.refusal.byte_length() > 0:
         if not MEMBER_ROUTE_COLUMN_HOST and _nested_column(n, kinds, integers, handles) != 0:
             # lane dev-cpu: nested estimators made with device='cpu' (refusal path only): a CPU state takes them in
@@ -5700,7 +5735,7 @@ def _set_params_home(state: Int, family: Int, library: Int, n: Int, keys: Int, k
         # set_params on the restored state: the entry's own steps, inline (never a call back into
         # mojolearn_estimator_set_params: no recursion between C entries, AGENTS.md part 6)
         var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
-                             "mojolearn_estimator_set_params", lends=True)
+                             "mojolearn_estimator_set_params", lends=True, base_state=made)  # lane core12
         var made_entry = member_state_find(made)
         if given.refusal.byte_length() > 0:
             _free(made_entry[].family, made)
@@ -5856,7 +5891,7 @@ def _estimator_method_for_locked(state: Int, method: Int, n: Int, keys: Int, kin
     if state == 0 or chosen == 0:
         return _arguments("mojolearn_estimator_method_for: state and chosen must not be 0 / NULL")
     var given = _c_named(n, keys, kinds, numbers, integers, texts, tuples, handles, True, List[String](),
-                         "mojolearn_estimator_method_for")
+                         "mojolearn_estimator_method_for", base_state=state)  # lane core12: folds in the state's base
     if given.refusal.byte_length() > 0:
         var owner = _state_library(state) if _nested_column(n, kinds, integers, handles) != _NESTED_NONE else -1
         if owner >= 0:
@@ -6164,7 +6199,7 @@ def _estimator_grid_locked(state: Int, grid: Int, key: Int, n: Int, kinds: Int, 
         except:
             pass  # a stale handle: refused below in the entry's words (nothing taken)
         var given = _c_named(n, 0, kinds, numbers, integers, texts, tuples, handles, True, order,
-                             "mojolearn_estimator_grid")
+                             "mojolearn_estimator_grid", base_state=state)  # lane core12: folds in the state's base
         if given.refusal.byte_length() > 0:
             var owner = _state_library(state) if _nested_column(n, kinds, integers, handles) != _NESTED_NONE else -1
             if owner >= 0:
