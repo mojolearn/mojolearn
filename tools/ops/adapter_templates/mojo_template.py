@@ -2247,6 +2247,11 @@ def _mojo_code_lines(lines):
     out, open_quote = [], None
     for line in lines:
         cur, k, n = [], 0, len(line)
+        if open_quote is not None:
+            # audit mojo-compact: a line that starts inside a triple-quoted string keeps its indent too (the closing
+            # line of a docstring lost it, so the def's body ended there and every later use was missed: a false
+            # unused parameter)
+            cur.append(line[:n - len(line.lstrip(" "))])
         while k < n:
             if open_quote is not None:  # inside a triple-quoted string: up to its closing quotes
                 end = line.find(open_quote, k)
