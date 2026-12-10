@@ -83,16 +83,19 @@ def _two_inputs(cap, shape, rule):
 
 @pytest.mark.parametrize("rule, bad", [("drop_path", 0), ("upstream_one", 1)])
 def test_gradcheck_error_names_the_input_and_raise_exception_false(rule, bad):
+    # fix-py audit: gradcheck takes its inputs as ONE positional list (the old package's signature, e8b04101e1^
+    # bindings/mojolearn/_gradcheck.py:30 `gradcheck(forward, backward, inputs, *, ...)`, kept by f691618fc0); this
+    # test spread them as *inputs (round5: 2 failures)
     inputs = [_x((5, 4), 1), _x((5, 4), 2)]
     with ops.Session() as cap:
         forward, backward = _two_inputs(cap, (5, 4), rule)
         with pytest.raises(ops.GradcheckError, match=f"for input {bad}\\n") as caught:
-            ops.gradcheck(forward, backward, *inputs, saved=[1, 2, 3], outputs=1)
+            ops.gradcheck(forward, backward, inputs, saved=[1, 2, 3], outputs=1)
         assert isinstance(caught.value, RuntimeError)
         assert [m["input"] for m in caught.value.mismatches] == [bad]
         m = caught.value.mismatches[0]
         assert m["difference"] > m["tolerance"]
-        assert ops.gradcheck(forward, backward, *inputs, saved=[1, 2, 3], outputs=1, raise_exception=False) is False
+        assert ops.gradcheck(forward, backward, inputs, saved=[1, 2, 3], outputs=1, raise_exception=False) is False
 
 
 # ---- the Session's Python types (checks-c 229, 230, 231)
