@@ -4,8 +4,9 @@
 Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases:
 
     go/mojolearn/estimators_generated.go        per offered estimator: its type (embedding the runtime's *Model),
-                                                New<Estimator>, one functional option per parameter, one Go method
-                                                per offered Python method, one typed accessor per fitted attribute,
+                                                New<Estimator> and its typed parameter struct <Estimator>Params,
+                                                one Go method per offered Python method (its keywords' struct
+                                                <Estimator><Method>Args), one typed accessor per fitted attribute,
                                                 and the method data the runtime reads; the ABI version and schema
                                                 hash the runtime compares at load
     go/mojolearn/functions_generated.go         per offered function: its wrapper and one option per parameter
@@ -41,10 +42,10 @@ NAMES (one rule; a collision is refused by the generator, never resolved silentl
     tools/ops/check_adapter_names.py)
     an estimator type: its Python class name as it is (KMeans), Pascal of a core name that is not a Go type name
     (make_scorer -> MakeScorer, its doc saying the core name); its constructor New + it; its restore Restore + it;
-    a parameter option: <Estimator> + Pascal(param) (KMeansNClusters); its None form + "None";
+    its parameters the struct <Estimator>Params, one field Pascal(param) each (KMeansParams.NClusters; lane go-api);
     a method: Pascal(method) (fit_predict -> FitPredict), its positional arguments the manifest's `positional`
-    order of X and y (go_positional), its keyword options <Estimator> + Pascal(method) + Pascal(param)
-    (RandomForestClassifierFitFeatureImportances);
+    order of X and y (go_positional), its keywords the struct <Estimator> + Pascal(method) + "Args", one field
+    Pascal(param) each (RandomForestClassifierFitArgs.FeatureImportances);
     a fitted attribute's accessor: Pascal(attribute) (cluster_centers_ -> ClusterCenters);
     a function: Pascal(module) + Pascal(name) (MetricsR2Score), its options + Pascal(param); its array arguments
     (and a constructor's required parameters) lowerCamel(name), + "Arg" while that is a Go keyword, a predeclared
@@ -54,10 +55,13 @@ NAMES (one rule; a collision is refused by the generator, never resolved silentl
 Every exported name is checked against the runtime's (RUNTIME_NAMES) and every other generated one; a method or
 an accessor whose name meets another of its type is left out and listed (rule zero: in words, never dropped).
 
-A parameter whose manifest value type is ONE type besides None takes that Go type (int int64, float float64, bool,
-str string, tuple / list ...float64, array *Matrix[float64], estimator Estimator, estimator_list ...ListItem), plus
-an <Option>None() when None is allowed; any other (a union, a dict) takes a Value. A required parameter (C7) is a
-positional argument of New<Estimator>. Only the options given are sent: the core's defaults hold for the others.
+THE TYPED PARAMETER STRUCT (lane go-api, brief go-typed): a parameter whose manifest value type is ONE type besides
+None is a field Opt[T] of that Go type (int int, float float64, bool, str string, tuple / list []float64, array
+*Matrix[float64], estimator Estimator, estimator_list []ListItem; Some(v) gives it, NoneOf[T]() gives None); any other
+(a union, a dict) an Opt[Value]. The field's tag is the core's name, its trailing comment the doc and default; the
+runtime reads the struct type once (runtime_params.go). A required parameter (C7) is a positional argument of
+New<Estimator>. Only the fields given are sent: the core's defaults hold for the others. Set(name, v) / Arg(name, v)
+give a parameter by name. (A function keeps one option function per parameter, option_funcs.)
 
 Reads three small JSON files and writes four text files: serial by nature (well under a second).
 
@@ -129,14 +133,21 @@ RUNTIME_NAMES = {
     # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
     "attributeNested", "callList", "digestTree", "treeLeaf", "resultNesting", "readNesting", "nestOutputs",
     "listedOutput", "xStrided", "inResult", "Windows", "newWindows", "countOf",
-    # lane thin6-g1 (runtime_params.go: THE PARAMETER TABLE; was thin4-g1's typed parameter struct: Opt, Some,
-    # NoneOf, optional, paramSpec, paramStruct, the paramX kinds)
-    "Set", "Arg", "Grid", "ParamKind", "ParamRow", "ParamTable", "paramKindNames", "goKind", "paramOptions",
-    "ParamInt", "ParamFloat", "ParamBool", "ParamStr", "ParamNumbers", "ParamVector", "ParamTexts",
-    "ParamMatrix", "ParamEstimator", "ParamEstimatorList", "ParamValue", "ParamTensor", "ParamTensors", "ParamBytes",
-    "ParamTupleTexts", "ParamDecimal", "ParamGridKind", "presentedForm", "callNamedDsts", "listShapes",
-    # thin5-g1 (runtime_params.go: the generated estimator's common bodies)
-    "wrapped", "newFrom", "answerAs",
+    # lane go-api (runtime_params.go: THE TYPED PARAMETER STRUCT again, brief go-typed; lane thin6-g1's exported
+    # ParamTable / ParamRow / ParamKind and its ParamX kinds are unexported: the generated struct is the table)
+    "Set", "Arg", "Args", "Grid", "Opt", "Some", "NoneOf", "optional", "optionalType", "optState", "paramKind",
+    "paramKindNames", "kindOfType", "paramField", "paramSet", "paramKey", "paramSets", "paramsOf", "argsOf",
+    "paramSetOf", "structOptions", "argsValues", "convertParam", "givenOptions", "goKind", "paramOptions",
+    "paramInt", "paramFloat", "paramBool", "paramStr", "paramNumbers", "paramVector", "paramTexts",
+    "paramMatrix", "paramEstimator", "paramEstimatorList", "paramValue", "paramTensor", "paramTensors", "paramBytes",
+    "paramTupleTexts", "paramDecimal", "paramGridKind", "presentedForm", "callNamedDsts", "listShapes",
+    # thin5-g1 (runtime_params.go: the generated estimator's common bodies); lane go-api: newPlain for a class of no
+    # parameter struct, selfOr / scalarAs for the methods of form self and the scalar non-SCORE ones
+    "wrapped", "newFrom", "newPlain", "newOf", "newPlainOf", "restoreOf", "loadOf", "loadFileOf", "answerAs",
+    "selfOr", "scalarAs",
+    # lane go-api (runtime_forms.go / runtime.go: the typed reads of text, BOOL and ESTIMATOR attributes)
+    "attributeText", "attributeJSON", "attributeBools", "attributeBool", "attributeOptionalBool",
+    "attributeBoolVector", "attributeEstimator",
     # lane g1-size2 (runtime_params.go: the generic shell; runtime_mixins.go's types are MIXIN_NAMES, below; runtime.go
     # estimatorWrapper's index). (Deleted: wrapper, baseOf, setParamTable.)
     "bound", "wrapAs", "restoreAs", "loadAs", "loadFileAs", "infoByClass", "infoByClassOnce",
@@ -157,10 +168,9 @@ RUNTIME_NAMES = {
 #    encoding.BinaryMarshaler, which the *Model implements) take the suffix as in 3. (A generated String or Error
 #    returns (value, error), so it implements neither fmt.Stringer nor error: no word of Go's is met.)
 # (Renamed in runtime.go by this rule: Close -> Release, Save -> ToSavedState, VendorUsed -> RuntimeVendor,
-# NumericModeUsed -> RuntimeNumericMode, Estimators -> AttributeModels. Digest stays: CausalLM's digest_, the one core
-# name that would meet it, is a text attribute with no accessor yet; the lane that gives text accessors gets the
-# NameClash and decides.)
-MODEL_HELPERS = {"Release", "Digest", "TrainingDigest", "RuntimeNumericMode", "RuntimeVendor", "Warnings",
+# NumericModeUsed -> RuntimeNumericMode, Estimators -> AttributeModels; lane go-api, which gives text attributes their
+# accessors: Digest -> IdentityDigest, CausalLM's and ParallelCausalLM's digest_ taking Digest.)
+MODEL_HELPERS = {"Release", "IdentityDigest", "TrainingDigest", "RuntimeNumericMode", "RuntimeVendor", "Warnings",
                  "Attribute", "AttributeShape", "AttributeDType", "AttributeModels", "WithEstimatorName", "Param",
                  "SetParams", "ToSavedState", "WriteFile", "Clone", "EstimatorName", "base", "bind",
                  "TypedEstimators", "CloneEstimator",
@@ -168,12 +178,15 @@ MODEL_HELPERS = {"Release", "Digest", "TrainingDigest", "RuntimeNumericMode", "R
                  "SetAttribute",
                  # audit left-rust: the *Model's other exported methods (runtime.go): its generic call and its reader
                  # of optional items
-                 "CallMethod", "OptionalItems"}
+                 "CallMethod", "OptionalItems",
+                 # lane go-api: the reader of any RESULT attribute, and the *Model's unexported members the generated
+                 # methods call (callSelf, callDynamic) or the accessors read through (attributeIsNone, statesOf)
+                 "AttributeResult", "callSelf", "callDynamic", "attributeIsNone", "statesOf"}
 GO_WORDS = {"Model", "MarshalBinary"}
 # the names rule in the user's words, in the generated estimators file's header
 HEADER_NAMING = [
     "// NAMES: a generated method or accessor keeps the core's name (Pascal of Python's). The model's own methods",
-    "// (Release, ToSavedState, Digest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so",
+    "// (Release, ToSavedState, IdentityDigest, RuntimeVendor, RuntimeNumericMode, AttributeModels, ...) are named so",
     "// that no core name meets them. Two core names of one type that give one Go name are told apart by the core",
     "// name (Conv2d's forward_tensor, Python's second forward, is ForwardTensor), else the later one takes the suffix",
     "// Method or Attr, as does an attribute named model or model_ (the embedded field Model): ModelAttr."]
@@ -540,12 +553,25 @@ def go_method_reason(m):
             return "Go runtime: a training output of dtype %s has no Go array type" % o.get("dtype")
         return None
     if form == "scalar":
-        return None if op == "SCORE" else "Go runtime: a number output of %s (the C call answers one for SCORE)" % op
+        # lane go-api: a SCORE is Model.score; any other number (a tree's get_depth, Cholesky's profile_jitter) is THE
+        # DYNAMIC CALL with the method's data (callDynamic: mojolearn_member_call_named, its number or its RESULT's one
+        # field: scalarAs), the call the member cases replay (was: "the C call answers one for SCORE")
+        return None
     if form == "rows":
         if y is not None and op != "TRANSFORM":
             return "Go runtime: takes y on a %s call (the C call reads y for a score or a transform only)" % op
         if not labels_output(o) and o.get("dtype") not in GO_DTYPES:
             return "Go runtime: an output of dtype %s has no Go array type" % o.get("dtype")
+        return None
+    if form == "self":
+        # lane go-api: a non-fit method answering the estimator itself (Sequential's layer builders, compile and add, a
+        # block's to / load_state_dict, a session's close) is THE DYNAMIC CALL with the method's data (Model.callSelf:
+        # one mojolearn_member_call_named, its declared arrays in the ARRAY BLOCK by name), the call the member cases
+        # replay; the method returns the model (self_method_go)
+        odd = [a["name"] for a in m.get("arrays") or [] if a.get("variadic") or a.get("held") or a.get("held_by")]
+        if odd or m.get("arrays_named"):
+            return ("Go runtime: a method of form self whose array block is %s has no Go form" % (
+                "named" if m.get("arrays_named") else "variadic or held (%s)" % ", ".join(odd)))
         return None
     return "Go runtime: an output of form %s has no call form in this runtime" % form
 
@@ -557,8 +583,9 @@ def attribute_reason(a):
         # the C library refuses it in these words (mojo_template.py leaves it out the same way)
         return "C path: %s" % a["c_pending"]
     if a.get("result"):
-        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name)
-        return "a RESULT attribute (mojolearn_estimator_result): no Go reader of its fields here yet"
+        # lane GENFIX3: a meta-estimator's RESULT attribute (mojolearn_estimator_result, its fields by name); lane go-api:
+        # read by Model.AttributeResult (accessor_parts)
+        return None
     if a.get("self"):
         return None  # misc-b W5: the model itself (accessor_parts)
     if a.get("ragged_lengths"):
@@ -572,9 +599,41 @@ def attribute_reason(a):
         # ABI 11: Python's None (nil, no read), Python's composed object (a struct of reads), the read's own dtype
         return None
     dt = a.get("as") or a.get("dtype")
-    if dt != "labels" and dt not in GO_ELEMS:
+    if dt != "labels" and dt not in GO_ELEMS and dt not in TYPED_READS:
         return "no typed accessor for dtype %s: read it with Attribute" % dt
     return None
+
+
+#: lane go-api: the dtypes besides the numbers whose accessors are one typed read (runtime_forms.go): a text, a BOOL
+#: and an ESTIMATOR attribute (typed_read)
+TYPED_READS = ("text", "BOOL", "ESTIMATOR")
+
+
+def typed_read(a, key):
+    """(Go type, expression, doc tail) of a text, BOOL or ESTIMATOR attribute (lane go-api; they were not offered: "no
+    typed accessor for dtype ..."), one presented read each, by rank: a text of rank 0 a string (a JSON document's
+    "text": "json" a JSON), of rank 1 []string; a BOOL of rank 0 a bool (one that may be None, "none_negative", a
+    *bool), of rank 1 []bool, else the *BoolMatrix; an ESTIMATOR the model it holds, a new one the caller owns."""
+    dt = a.get("as") or a.get("dtype")
+    rank = a.get("rank") or 0
+    if not isinstance(rank, int):
+        rank = 2  # (a rank the manifest states as a word: the general form, a list of texts or the *BoolMatrix)
+    if dt == "ESTIMATOR":
+        return ("Estimator", "attributeEstimator(e.base(), %s)" % key,
+                " A new model of its own type that the caller owns and releases; nil for None.")
+    if dt == "text":
+        if rank >= 1:
+            return "[]string", "attributeTexts(e.base(), %s)" % key, ""
+        if a.get("text") == "json":
+            return "JSON", "attributeJSON(e.base(), %s)" % key, " A JSON document."
+        return "string", "attributeText(e.base(), %s)" % key, ""
+    if rank == 0 and a.get("none_negative"):
+        return "*bool", "attributeOptionalBool(e.base(), %s)" % key, " nil for None."
+    if rank == 0:
+        return "bool", "attributeBool(e.base(), %s)" % key, ""
+    if rank == 1:
+        return "[]bool", "attributeBoolVector(e.base(), %s)" % key, ""
+    return "*BoolMatrix", "attributeBools(e.base(), %s)" % key, ""
 
 
 def go_offered(plans):
@@ -837,8 +896,8 @@ def keyword_input_funcs(names, prefix, owner, m):
     return out, made
 
 
-#: a single-typed parameter's Go type and table kind (runtime_params.go ParamKind). An int is Go's int; every other
-#: kind the type its row states.
+#: a single-typed parameter's Go type and kind label (the runtime's paramKind of that Go type, runtime_params.go
+#: kindOfType: the struct field's Opt element type decides it there). An int is Go's int.
 GO_FIELD = {
     "int": ("int", "ParamInt"),
     "float": ("float64", "ParamFloat"),
@@ -853,10 +912,11 @@ GO_FIELD = {
 
 
 def param_fields(p, keyword=False, text_lists=False):
-    """The Go type and table kind of parameter p, as [(suffix "", Go type, ParamKind)], or [] for a parameter New takes
+    """The Go type and kind label of parameter p, as [(suffix "", Go type, label)], or [] for a parameter New takes
     otherwise (named_arrays, held_arrays: the construction's array block; dst_of: a function's). keyword: a METHOD
     keyword (an array of numbers is a VectorValue, ParamVector; text_lists: a NAMES method's list is texts, ParamTexts).
-    (lane thin6-g1: one entry; an integer beyond int64 is Set as Decimal(digits), a Value.)"""
+    (lane thin6-g1: one entry; lane go-api: an integer beyond int64 is the struct's <Field>Decimal field beside it,
+    struct_fields.)"""
     if p.get("reading") in ("named_arrays", "held_arrays") or p.get("dst_of"):
         return []
     if p.get("reading") == "param_grid":
@@ -879,8 +939,8 @@ def param_fields(p, keyword=False, text_lists=False):
     return [("",) + GO_FIELD[one]]
 
 
-def row_default(p):
-    """A table row's default as Python writes it ("" for a required parameter)."""
+def field_default(p):
+    """A parameter's default as Python writes it ("" for a required parameter)."""
     if p.get("required"):
         return ""
     if p["has_default_number"]:
@@ -888,9 +948,10 @@ def row_default(p):
     return py_literal(p.get("default"))
 
 
-def row_doc(p):
-    """A table row's doc: the parameter's sentence, its choices, what a required, positions, grid or big-integer
-    parameter takes (its default is the row's own column)."""
+def field_doc(p):
+    """A struct field's trailing comment (lane go-api; was lane thin6-g1's table row's doc and default columns): the
+    parameter's sentence, its choices, what a required, positions, grid or big-integer parameter takes, its default as
+    Python writes it. One line (a trailing comment)."""
     text = sentence(p.get("doc"))
     if p.get("choices"):
         text += " One of %s." % ", ".join(py_literal(c) for c in p["choices"])
@@ -901,29 +962,68 @@ def row_doc(p):
     if p.get("reading") == "param_grid":
         text += " Entry by entry: one Grid per (dict, key), in order."
     if p.get("lent_text"):
-        text += " An integer beyond int64: Decimal(digits)."
-    return text.strip()
+        text += " An integer beyond int64: the Decimal field beside it."
+    if not p.get("required"):
+        text += " Default: %s." % field_default(p)
+    return doc_line(text)
 
 
-def param_table(names, table, owner, params, keyword=False, text_lists=False):
-    """THE PARAMETER TABLE (lane thin6-g1, decided item 7: "Go uses the table"): the Go of `table` (a ParamTable: one
-    row per parameter of `params`, {name, kind, default, doc}, written once), read by the runtime's one generic setter
-    (Set for a constructor, Arg for a method keyword: runtime_params.go). Returns the lines. (Replaces thin4-g1's typed
-    parameter struct, three lines a parameter with its paramSpec table and paramTable method, and option_funcs'
-    per-keyword option functions of a method, five to ten lines each.)
-    Lane mrun-g1 (size): the table is ONE line, its rows `{name, kind, default, doc}` side by side (gofmt keeps a
-    composite literal's elements on the line they are written on), and it carries no doc comment of its own: what a
-    row is and how it is given is said once, in ParamTable's doc (runtime_params.go) and the type's doc (Set) / the
-    method's doc (Arg). (Was: a doc line, one line per row and the closing brace: 5,751 rows, 1,355 docs.)"""
-    names.take(table, "%s (its parameter table)" % owner)
-    rows = []
+def struct_fields(params, keyword=False, text_lists=False):
+    """THE FIELDS OF A TYPED PARAMETER STRUCT (lane go-api, brief go-typed): [(Go field, Go type, core name, tag
+    option, doc)] of `params` in order, one per parameter param_fields types (keyword: a method's Args): the field
+    Pascal of the core name (two names that differ only in letter case: the one with capitals takes "Upper", the
+    constructor options' rule), a big-integer parameter ("lent_text") a second field <Field>Decimal of its decimal
+    digits (tag option "decimal"). A field name met twice, or no Go field name, fails (ValueError: the estimator LEFT in
+    words, never a field dropped)."""
+    out, taken = [], {}
+    lower = {q["name"] for q in params}
     for p in params:
         fields = param_fields(p, keyword, text_lists)
         if not fields:
             continue
-        rows.append("{%s, %s, %s, %s}" % (go_str(p["name"]), fields[0][2], go_str(row_default(p)),
-                                          go_str(row_doc(p))))
-    return ["var %s = ParamTable{%s}" % (table, ", ".join(rows)), ""]
+        if "`" in p["name"] or '"' in p["name"] or "\\" in p["name"]:
+            raise ValueError("go_template: parameter %r cannot be a struct tag: add a rule" % p["name"])
+        stem = go_name(pascal(p["name"]), "field")
+        if stem[:1].islower():
+            stem = stem[:1].upper() + stem[1:]  # (a name the plain rule starts with a digit's "n": exported)
+        if p["name"] != p["name"].lower() and p["name"].lower() in lower:
+            stem += "Upper"
+        parts = [(stem, fields[0][1], "", field_doc(p))]
+        if p.get("lent_text"):
+            parts.append((stem + "Decimal", "string", "decimal",
+                          "%s as an integer beyond int64: its decimal digits." % p["name"]))
+        for field, gotype, option, doc in parts:
+            if not IDENT.match(field):
+                raise ValueError("go_template: parameter %s gives the field %r, which is not a Go name: add a rule"
+                                 % (p["name"], field))
+            if field in taken:
+                raise ValueError("go_template: parameters %s and %s both give the struct field %s: add a naming rule"
+                                 % (taken[field], p["name"], field))
+            taken[field] = p["name"]
+            out.append((field, gotype, p["name"], option, doc))
+    return out
+
+
+def params_struct(names, struct, owner, params, keyword=False, text_lists=False):
+    """THE TYPED PARAMETER STRUCT (lane go-api, brief go-typed; Andrew's size goal kept: the struct IS the table, its
+    data emitted once): the Go of `struct`, one line per parameter (`Field Opt[T] `ml:"core_name"` // doc. Default:
+    d.`, the columns aligned as gofmt aligns a struct's fields), read once per type by the runtime (runtime_params.go
+    paramSetOf). Returns the lines (no blank line: the caller places it among the type's declarations), or [] when no
+    parameter has a field (no struct: New takes `more ...Option` alone). (Replaces lane thin6-g1's param_table: one
+    `var <Name>Params = ParamTable{...}` line of {name, kind, default, doc} rows, read through Set by name.)"""
+    fields = struct_fields(params, keyword, text_lists)
+    if not fields:
+        return []
+    names.take(struct, "%s (its parameter struct)" % owner)
+    # identifiers(): each field its own core name (a Decimal field its tag's), so two fields of one Go name collide
+    names.fields += [("struct:%s" % struct, core + ("," + opt if opt else ""), f) for f, _ty, core, opt, _d in fields]
+    rows = [(f, "Opt[%s]" % ty, '`ml:"%s"`' % (core + ("," + opt if opt else "")), "// " + doc)
+            for f, ty, core, opt, doc in fields]
+    widths = [max(len(r[k]) for r in rows) for k in range(3)]
+    return (["type %s struct {" % struct]
+            + ["\t%s %s %s %s" % (r[0].ljust(widths[0]), r[1].ljust(widths[1]), r[2].ljust(widths[2]), r[3])
+               for r in rows]
+            + ["}"])
 
 
 #: a required constructor parameter's value expression by ParamKind (runtime_params.go valueOf's forms)
@@ -961,7 +1061,8 @@ def positional(p, names, fixed, text_lists=False):
 
 
 def method_info(var, m, keywords=None):
-    """The methodInfo variable of a method; keywords: its keyword table (lane thin6-g1: splitCall reads it for Arg)."""
+    """The methodInfo variable of a method; keywords: its keyword struct <T><Method>Args (lane go-api; splitCall reads
+    its packed form, argsOf, for Args and Arg; was lane thin6-g1's keyword table)."""
     y = y_input(m)
     fit_output = "op" + pascal(m["fit_output"].lower()) if m.get("fit_output") else "0"
     query = m.get("query")
@@ -975,7 +1076,7 @@ def method_info(var, m, keywords=None):
     if (m.get("sparse") or {}).get("output") in ("same", "csr"):
         outputs += ", sparseSame: true"
     if keywords:
-        outputs += ", keywords: %s" % keywords
+        outputs += ", args: argsOf[%s]" % keywords
     # no width, dtype or rank here (ABI 14, lane adapters2): every output is presented by the core
     # (mojolearn_member_output_form; a fit output with MOJOLEARN_SIZE_FIT_OUTPUT), the runtime allocates what it answers;
     # y goes as given (MOJOLEARN_CLASSES_GIVEN), so no labels flag either
@@ -1171,6 +1272,15 @@ def method_go(t, m, var, call_options, record=None):
         # thin5-g1 (D3): the typed answer through the runtime's answerAs (was out, err / if / assertion, five lines)
         lines.append("\treturn answerAs[%s](e.base().fit(%s, %s, %s, opts))" % (rt, var, x_arg, y_arg))
         lines.append("}")
+    elif o["form"] == "scalar" and m["op"] != "SCORE":
+        # lane go-api: a number of another operation (a tree's get_depth, Cholesky's profile_jitter): THE DYNAMIC CALL
+        # with this method's data, its number or its RESULT's one field (scalarAs), an integer dtype as Go's int64
+        ty = "int64" if o.get("dtype") in ("I64", "I32", "I8", "U8", "U32") else "float64"
+        lines.append("// %s returns the Python method %s%s: its number.%s%s%s" % (go, m["name"], on, y_doc, weights,
+                                                                             opts))
+        lines.append("func (e *%s) %s(%sopts ...CallOption) (%s, error) {" % (t, go, formals, ty))
+        lines.append("\treturn scalarAs[%s](e.base().callDynamic(%s, %s, %s, opts))" % (ty, var, x_arg, y_arg))
+        lines.append("}")
     elif o["form"] == "scalar":
         lines.append("// %s returns the Python method %s%s.%s%s%s" % (go, m["name"], on, y_doc, weights, opts))
         lines.append("func (e *%s) %s(%sopts ...CallOption) (float64, error) {" % (t, go, formals))
@@ -1304,9 +1414,7 @@ def admit_method_go(names, t, m, var, made, call_options):
         order.append(("one", arg))
     sends = []
     param_args = {}
-    for p in m.get("params") or []:
-        if not (p.get("required") or p["name"] in (m.get("python_required") or [])) or p["name"] not in made:
-            continue
+    for p in positional_params(m, made):
         formal, send = positional(p, names, fixed, m["op"] == "NAMES")
         fixed.add(formal.split(" ")[0])
         formals.append(formal)
@@ -1389,6 +1497,73 @@ def admit_method_go(names, t, m, var, made, call_options):
                   "func (e *%s) %s(%s) (*AdmitResult, error) {" % (t, go, sig), "\t" + block,
                   "\treturn " + call, "}", ""]
     return lines
+
+
+def positional_params(m, made):
+    """The method keywords that are positional arguments of its Go method (an admit method's; lane go-api: a method of
+    form self's too): the required ones and Python's required ones ("python_required") that have a Go type (`made`),
+    in the method's order. They are not fields of the method's Args struct (one way to give each)."""
+    required = set(m.get("python_required") or [])
+    return [p for p in m.get("params") or [] if (p.get("required") or p["name"] in required) and p["name"] in made]
+
+
+def self_answer(m):
+    """True for a method that answers the estimator itself and is not a fit or a partial fit (lane go-api): Sequential's
+    layer builders, compile and add, a block's to / load_state_dict, a session's close (self_method_go)."""
+    return (m["call_form"] == "self" and m["output"]["form"] == "self" and m["op"] not in ("FIT", "PARTIAL_FIT")
+            and not m.get("label_sets"))
+
+
+def self_method_go(names, t, m, var, made, call_options, answer=None):
+    """THE METHOD THAT ANSWERS THE MODEL (lane go-api; was not offered: "an output of form self has no call form in this
+    runtime"): X / y as Python's positional order gives them (go_positional), each declared array a positional Array
+    sent in the call's ARRAY BLOCK under its core name (KeywordArrays, as the member cases send it), the required
+    keywords positional (sent with Keyword), the rest by Args / Arg; ONE call (Model.callSelf: THE DYNAMIC CALL with this
+    method's data). It returns the model (selfOr), or, where Python answers one of the model's attributes ("python_answer"
+    {"form": "attribute"}: a decode session's close answers its state), that attribute read after the call (`answer`:
+    (attribute, Go type, the accessor's expression))."""
+    go = go_method_name(m)
+    args = go_positional(m)
+    formals = ["%s Array" % a for a in args]
+    fixed = {"opts", "e"} | set(args)
+    x_arg = "x" if "x" in args else "nil"
+    y_arg = "y" if "y" in args else "nil"
+    sends = []
+    for a in m.get("arrays") or []:
+        arg = go_arg(a["name"], names, fixed)
+        fixed.add(arg)
+        formals.append("%s Array" % arg)
+        sends.append("KeywordArrays(%s, %s)" % (go_str(a["name"]), arg))
+    for p in positional_params(m, made):
+        formal, send = positional(p, names, fixed)
+        fixed.add(formal.split(" ")[0])
+        formals.append(formal)
+        sends.append(send)
+    opts = "append([]CallOption{%s}, opts...)" % ", ".join(sends) if sends else "opts"
+    call = "e.base().callSelf(%s, %s, %s, %s)" % (var, x_arg, y_arg, opts)
+    sig = ", ".join(formals + ["opts ...CallOption"])
+    doc = "// %s runs the Python method %s" % (go, m["public"])
+    if m.get("go_taken"):
+        doc += " (its Go name: %s is another member's of this type, the package's names rule)" % m["go_taken"]
+    if m.get("arrays"):
+        doc += ", its arrays sent by their names (%s)" % ", ".join(a["name"] for a in m["arrays"])
+    if m.get("dict_keywords"):
+        doc += ("; Python's one dict %s holds its keywords: give each entry as Keyword(name, v), an array as "
+                "KeywordArrays(name, a)" % (m.get("python_dict_keyword") or "state_dict"))
+    if call_options:
+        doc += ". Its keyword options: %s" % ", ".join(call_options)
+    if answer is None:
+        return [doc + "; it returns the model itself (Python's `return self`).",
+                "func (e *%s) %s(%s) (*%s, error) { return selfOr(e, %s) }" % (t, go, sig, t, call), ""]
+    attr, ret, expr = answer
+    return [doc + "; it returns the model's %s read after the call, as Python's answer is." % attr,
+            "func (e *%s) %s(%s) (%s, error) {" % (t, go, sig, ret),
+            "\tif err := %s; err != nil {" % call,
+            "\t\tvar zero %s" % ret,
+            "\t\treturn zero, err",
+            "\t}",
+            "\treturn %s" % expr,
+            "}", ""]
 
 
 #: lane forms-a (plan.container_of): the Go element type of a container's one item type
@@ -1494,6 +1669,12 @@ def accessor_parts(a, known):
         # ABI 14 (lane adapters2; core-labels-out row 9): the core presents it as OPTIONAL items (Model.OptionalItems)
         return ("[]*int64", "e.base().OptionalItems(%s)" % key,
                 " An entry Python holds as None is nil; an attribute that is None is nil.")
+    if a.get("result") and not a.get("state"):
+        # lane go-api: a RESULT attribute (a meta-estimator's cv_results_, best_params_, estimators_), its fields by
+        # name read once by Model.AttributeResult (was not offered: "no Go reader of its fields here yet")
+        return ("Outputs", "e.base().AttributeResult(%s)" % key,
+                " Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the "
+                "caller owns and releases.")
     contained = container_parts(a)
     if contained is not None:
         return contained
@@ -1503,10 +1684,11 @@ def accessor_parts(a, known):
     if a.get("self"):
         # misc-b W5 ("self": Python's attribute is the estimator itself: UnobservedComponents' model)
         return "Estimator", "e, nil", " The model itself."
-    if a.get("text") == "json":
+    dt = a.get("as") or a["dtype"]
+    if a.get("text") == "json" and dt != "text":
         # lm1 G2: a U8 attribute holding a JSON document, as Go's raw JSON value
         return "JSON", "jsonText(attributeVector[uint8](e.base(), %s))" % key, " A JSON document."
-    if a.get("text") == "utf8":
+    if a.get("text") == "utf8" and dt != "text":
         return "string", "utf8Text(attributeVector[uint8](e.base(), %s))" % key, ""
     if a.get("state"):
         # ABI 10 decision (d) / ABI 11: new models the caller owns and closes, each the generated type of its class
@@ -1514,7 +1696,9 @@ def accessor_parts(a, known):
                 " Each is a new model of its own class (type-switch: *KMeans, ...) the caller owns and closes.")
     if a.get("dtype_from_block"):
         return "Array", "e.base().Attribute(%s)" % key, " Its dtype is the fit's own (float64, int64 or text)."
-    dt = a.get("as") or a["dtype"]
+    if dt in TYPED_READS:
+        # lane go-api: a text, BOOL or ESTIMATOR attribute, one typed read (typed_read)
+        return typed_read(a, key)
     pos = " Positions are 0-based; a negative one is none." if a.get("positions") else ""
     if dt == "labels":
         return "Array", "e.base().Attribute(%s)" % key, " Its dtype is the labels' the fit took (Labels for a fit on text)."
@@ -1639,6 +1823,8 @@ def method_mixin(m):
     go = go_method_name(m)
     args = tuple(go_positional(m))
     o = m["output"]
+    if self_answer(m) or (o["form"] == "scalar" and m["op"] != "SCORE"):
+        return None  # lane go-api: a form of its own (self_method_go; method_go's dynamic scalar)
     if m["op"] == "NAMES":
         return "namer" if go == "GetFeatureNamesOut" else None
     if m["call_form"] in ("result", "admit"):
@@ -1702,32 +1888,40 @@ def estimator_go(names, e):
     # *Model, cloner (Clone) and one mixin per shared method or accessor (runtime_mixins.go)
     # (lane mrun-g1: the "Make it with" paragraph is finished at the end, with the constructor's, Restore's and the
     # loads' doc, `ctor_doc`, and the keyword tables of the mixin methods: each said once, for the type)
-    make_doc = ("// Make it with %s; its parameters are the rows of %sParams (a ParamTable), each given with Set(name, "
-                "v), and one not given takes the core's default (SetParams takes them the same way). Its family has "
-                "kernels for the devices %s and the numeric modes %s; a program runs on the column of the core library "
-                "it is linked with (see Column)." % (new, t, ", ".join(e.get("devices", [])),
-                                                     ", ".join(e.get("modes", []))))
     head = ["// %s is %s" % (t, sentence(e["doc"]))] + renamed + ["//"]
     mixin_tables = []
     mixins = [("cloner[%s]" % t, "cloner[%s]{m}" % t)]
     mixin_vars = []
     out = []
-    # a required param_grid (ParameterGrid, ParameterSampler) is Set as a []Grid, entry by entry, never as one
-    # positional value; the core refuses it when none is given
+    # a required param_grid (ParameterGrid, ParameterSampler) is a []Grid field, entry by entry, never one positional
+    # value; the core refuses it when none is given
     required = [p for p in e["params"] if p.get("required")
                 and p.get("reading") not in ("param_grid", "named_arrays", "held_arrays")]
-    # lane thin6-g1 (THE PARAMETER TABLE, decided item 7): every other parameter is a row of <T>Params (its name, type,
-    # default and doc, once), given with Set and read by the runtime's one paramOptions; a required one stays New's
-    # typed positional argument (the compiler checks it is given). (Deleted: thin4-g1's <T>Params struct of Opt[T]
-    # fields, its paramSpec table and paramTable method.)
+    # lane go-api (THE TYPED PARAMETER STRUCT, brief go-typed): every other parameter is a field of <T>Params (its Go
+    # type, its core name in the tag, its doc and default in the trailing comment, once), the struct read once per type
+    # by the runtime (paramsOf); a required one stays New's typed positional argument (the compiler checks it is
+    # given). The struct is declared beside the type (`type_decls`, no blank line between type declarations). (Deleted:
+    # lane thin6-g1's `var <T>Params = ParamTable{...}` rows.)
     struct = t + "Params"
-    options = param_table(names, struct, "estimator %s" % t, [p for p in e["params"] if p not in required])
+    type_decls = params_struct(names, struct, "estimator %s" % t, [p for p in e["params"] if p not in required])
+    has_struct = bool(type_decls)
+    if has_struct:
+        params_doc = ("%s; its parameters are the fields of %s (Some(v) gives one, NoneOf[T]() gives None; a field left "
+                      "out is not sent and takes the core's default; a misspelled field or a value of the wrong type "
+                      "does not compile), and Set(name, v) gives one by name (SetParams takes Set too)" % (new, struct))
+    else:
+        params_doc = "%s; it has no parameter struct (With or Set gives a keyword by name)" % new
+    make_doc = ("// Make it with %s. Its family has kernels for the devices %s and the numeric modes %s; a program runs "
+                "on the column of the core library it is linked with (see Column)." % (
+                    params_doc, ", ".join(e.get("devices", [])), ", ".join(e.get("modes", []))))
+    # every Go argument a constructor of the type may take beside its own: never one of these (go_arg's `fixed`)
+    ctor_fixed = {"opts", "data", "params", "p", "more"}
     formals, sends, args = [], [], []
     # lane adapt2 (nn2b2 W1, plan "held"): the arrays the model keeps (the caller's slices, stepped in place), New's
     # first argument, bound once through the hidden delivering method
     held = []
     for h in e["held"]:
-        arg = go_arg(h["param"], names, {"opts", "data", "params"})
+        arg = go_arg(h["param"], names, ctor_fixed)
         formals.append("%s []Array" % arg)
         args.append(arg)
         held.append((arg, lc + pascal(h["method"]) + "Method"))
@@ -1747,29 +1941,31 @@ def estimator_go(names, e):
         na = next((p for p in e["params"] if p.get("reading") == "named_arrays"), None)
         if cw is None or na is None:
             raise ValueError("construct_with %s names no method / no named_arrays parameter" % e["construct_with"])
-        arg = go_arg(na["name"], names, {"opts", "data", "params"})
+        arg = go_arg(na["name"], names, ctor_fixed)
         formals.append("%s map[string]Array" % arg)
         args.append(arg)
         construct_with = (cw, arg, names.take(lc + "ConstructWithMethod", "estimator %s (construct_with)" % t))
     for p in required:
-        # the argument rule (go_arg): never opts, params, the constructing fit's data or an argument named before it
-        formal, send = positional_param(p, names, {"opts", "data", "params"} | {a.rstrip(".") for a in args})
+        # the argument rule (go_arg): never opts, p, more, the constructing fit's data or an argument named before it
+        formal, send = positional_param(p, names, ctor_fixed | {a.rstrip(".") for a in args})
         formals.append(formal)
         sends.append(send)
         name = formal.split(" ")[0]
         args.append(name + "..." if formal.split(" ", 1)[1].startswith("[]") else name)
-    if len({a.rstrip(".") for a in args} | {"opts", "params"}) != len(args) + 2:
+    if len({a.rstrip(".") for a in args} | {"p", "more"}) != len(args) + 2:
         raise ValueError("go_template: estimator %s: two constructor arguments of one Go name (%s): add a naming rule"
                          % (t, ", ".join(args)))
     kwargs = (" Any other keyword Python's **kwargs takes (an alias name) is given with Set or With too."
               if e.get("kwargs") else "")
     # lane mrun-g1 (size): a constructor without required arguments, Restore and the loads are ONE generic
-    # instantiation each (`var NewT = newOf[T](tInfo)`, runtime_params.go), consecutive, documented once in the type's
-    # doc (`ctor_doc`); a constructor with required or array arguments stays a func with its own doc
+    # instantiation each (`var NewT = newOf[T, TParams](tInfo)`, runtime_params.go; a class of no parameter struct
+    # newPlainOf[T]), consecutive, documented once in the type's doc (`ctor_doc`); a constructor with required or array
+    # arguments stays a func with its own doc
     simple = construct_fit is None and construct_with is None and not held
     ctor_vars, ctor_doc = [], ""
     if simple and not sends:
-        ctor_vars.append("var %s = newOf[%s](%s)" % (new, t, info))
+        ctor_vars.append("var %s = newOf[%s, %s](%s)" % (new, t, struct, info) if has_struct
+                         else "var %s = newPlainOf[%s](%s)" % (new, t, info))
         ctor_doc = (" %s checks the parameters given now, where the Python constructor does, and at Fit the others, "
                     "with the Python class's words (an *Error).%s" % (new, kwargs))
     elif construct_fit is not None:
@@ -1779,13 +1975,20 @@ def estimator_go(names, e):
         out.append("// %s makes a %s from the parameters given. The core checks them now, where the Python "
                    "constructor does, and at Fit the others, with the Python class's words (an *Error).%s" % (
                        new, t, kwargs))
-    # lane thin6-g1: the parameters given with Set (a **kwargs class's alias names too: they pass by their Go type)
-    tail = ["params ...Option"]
+    # lane go-api: the parameter struct p (a class of none: no p), then the options given by name (Set, With, a
+    # **kwargs class's alias names: by the struct's field of that name, else by their Go type)
+    tail = (["p %s" % struct] if has_struct else []) + ["more ...Option"]
+    tail_args = (["p"] if has_struct else []) + ["more..."]
+    # the struct's fields given, then the options by name, read once (givenOptions; a class of no struct: by Go type)
+    given = "givenOptions(p, more)" if has_struct else "paramOptions(nil, more)"
     signature = "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + tail), t)
     if simple and not ctor_vars:
-        # thin5-g1 (D3): the plain construction is the runtime's newFrom (paramOptions, then newModel), one call:
-        # the required arguments' options first, then the parameters given (by the class's table, info.params)
-        out.append("%s return newFrom[%s](%s, %s, params) }" % (signature, t, info, "[]Option{%s}" % ", ".join(sends)))
+        # thin5-g1 (D3): the plain construction is the runtime's newFrom (the struct, then the options by name, then
+        # newModel), one call: the required arguments' options first
+        if has_struct:
+            out.append("%s return newFrom[%s](%s, []Option{%s}, p, more) }" % (signature, t, info, ", ".join(sends)))
+        else:
+            out.append("%s return newPlain[%s](%s, []Option{%s}, more) }" % (signature, t, info, ", ".join(sends)))
         out.append("")
     elif not simple:
         out.append(signature)
@@ -1793,9 +1996,9 @@ def estimator_go(names, e):
     # ABI 14 (lane adapters2; core-state row 28): ONE C call makes the state, hands its array block to the methods the
     # schema delivers it to and runs the constructing fit (newModelBlock: mojolearn_estimator_new_with_block). (Deleted:
     # the constructing fit, construct_with's array call and bindHeld's bind call, each a second C call.)
-    # the parameters given, read once by paramOptions (the class's table), after the required arguments
+    # the parameters given, read once (givenOptions), after the required arguments
     if not simple:
-        out += ["\to_, err_ := paramOptions(%s, params)" % struct, "\tif err_ != nil {", "\t\treturn nil, err_", "\t}"]
+        out += ["\to_, err_ := %s" % given, "\tif err_ != nil {", "\t\treturn nil, err_", "\t}"]
     opts_expr = "append([]Option{%s}, o_...)" % ", ".join(sends) if sends else "o_"
     if not simple:
         # (a construction with an array block, a constructing fit or held arrays: newModelBlock, written out)
@@ -1832,13 +2035,13 @@ def estimator_go(names, e):
         others = [x for x in required if x["name"] != p["name"]]
         nformals, nsends = ["named map[string]Array"], []
         for x in others:
-            formal, send = positional_param(x, names, {"opts", "named", "params"})
+            formal, send = positional_param(x, names, ctor_fixed | {"named"})
             nformals.append(formal)
             nsends.append(send)
         out.append("// %s makes a %s with %s given as named arrays (Python's dict form), delivered to %s in the "
                    "same construction call; the core checks both, in Python's words." % (nn, t, p["name"], dm["name"]))
-        out += ["func %s(%s) (*%s, error) {" % (nn, ", ".join(nformals + ["params ...Option"]), t),
-                "\to_, err_ := paramOptions(%s, params)" % struct, "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
+        out += ["func %s(%s) (*%s, error) {" % (nn, ", ".join(nformals + tail), t),
+                "\to_, err_ := %s" % given, "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
                 "\tarrs_, keys_ := namedArrays(named)",
                 "\tm_, err_ := newModelBlock(%s, %s, keys_, arrs_, nil)" % (
                     go_str(e["name"]), ("append([]Option{%s}, o_...)" % ", ".join(nsends)) if nsends else "o_"),
@@ -1858,11 +2061,11 @@ def estimator_go(names, e):
         alias = names.take(pascal(e["python_def"]), "estimator %s (its Python function %s)" % (t, e["python_def"]))
         out.append("// %s is Python's %s(...): %s." % (alias, e["python_def"], new))
         out.append("func %s(%s) (*%s, error) { return %s(%s) }" % (
-            alias, ", ".join(formals + tail), t, new, ", ".join(args + ["params..."])))
+            alias, ", ".join(formals + tail), t, new, ", ".join(args + tail_args)))
         out.append("")
     restore = names.take("Restore" + t, "estimator %s (its restore)" % t)
     ctor_vars.append("var %s = restoreOf[%s](%s)" % (restore, t, info))
-    ctor_doc += (" %s makes it again from what Save kept (a SavedState): made from the same options, every fitted "
+    ctor_doc += (" %s makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted "
                  "block imported, its class labels given back; it then predicts, scores and digests as the saved one "
                  "did." % restore)
     # ABI 10: the model file (mojolearn_model_load: the Python package's save format) and scikit-learn's clone; ABI 11:
@@ -1881,9 +2084,8 @@ def estimator_go(names, e):
                      "core's words." % (t, t))
     # (one line each, consecutive: gofmt needs no blank line between single-line var declarations without docs)
     out += ctor_vars + [""]
-    # (lane g1-size2: Clone is the runtime's cloner mixin, SetParams the embedded Model's, by the model's class table
-    # info.params: deleted here, five lines each per estimator)
-    out += options
+    # (lane g1-size2: Clone is the runtime's cloner mixin, SetParams the embedded Model's, by the class's parameter
+    # struct, info.params: deleted here, five lines each per estimator)
     attrs = {a["name"]: a for a in e["attributes"]}
     attrs.update({a["name"]: a for a in e["go_attributes"]})  # (lane left-rust: an accessor's step-2 name, go_offered)
     offered_attrs = {a["name"] for a in e["go_attributes"] if not a["compose_given"]}
@@ -1894,16 +2096,22 @@ def estimator_go(names, e):
         # (lane left-rust: a method the naming rule's step 2 named keys its tables by that name: Conv2dForwardTensor)
         prefix = t + (go_method_name(m) if m.get("go_name") else pascal(m["public"]))
         owner = "estimator %s method %s" % (t, m["name"])
-        # lane thin6-g1 (THE PARAMETER TABLE, decided item 7): the method's keywords are ONE table <T><Method>Keywords,
-        # given with Arg and read by the runtime's splitCall through methodInfo.keywords. (Deleted: option_funcs'
-        # per-keyword option functions of a method, ~2,980 in all.)
+        # lane go-api (THE TYPED PARAMETER STRUCT, brief go-typed): the method's keywords are ONE struct
+        # <T><Method>Args (declared beside the type, `type_decls`), given with Args(s) (Arg(name, v) by name) and read
+        # by the runtime's splitCall through methodInfo.args; a keyword the Go method takes as a positional argument
+        # (an admit method's or a self method's required ones, positional_params) is no field of it. (Deleted: lane
+        # thin6-g1's keyword table <T><Method>Keywords.)
         keyed = [p for p in m.get("params", []) if param_fields(p, True)]
-        call_lines, call_made, keywords = [], {p["name"] for p in keyed}, None
-        if keyed:
-            keywords = prefix + "Keywords"
-            if keywords in names.seen:
-                keywords = prefix + "MethodKeywords"
-            call_lines = param_table(names, keywords, owner, keyed, keyword=True, text_lists=m["op"] == "NAMES")
+        call_made = {p["name"] for p in keyed}
+        own_form = m["call_form"] == "admit" or self_answer(m)
+        positional_names = {p["name"] for p in positional_params(m, call_made)} if own_form else set()
+        args_name = prefix + "Args"
+        if args_name in names.seen:
+            args_name = prefix + "MethodArgs"
+        args_struct = params_struct(names, args_name, owner, [p for p in keyed if p["name"] not in positional_names],
+                                    keyword=True, text_lists=m["op"] == "NAMES")
+        keywords = args_name if args_struct else None
+        type_decls += args_struct
         input_lines, input_made = keyword_input_funcs(names, prefix, owner, m)
         it = m.get("iterated")
         lazy = (it if isinstance(it, dict) and it.get("window") and it.get("total")
@@ -1911,16 +2119,29 @@ def estimator_go(names, e):
         mixin = method_mixin(m) if lazy is None else None
         if mixin is not None:
             # lane g1-size2: the method is its mixin's (runtime_mixins.go), bound to this method's data: its data
-            # variable (with the other mixins' data, consecutive) and its keyword tables stay; no method is written
+            # variable (with the other mixins' data, consecutive) and its keyword struct stay; no method is written
             mixins.append((mixin, "%s{m, %s}" % (mixin, var)))
             mixin_vars.append(method_info(var, m, keywords))
             if keywords:
-                mixin_tables.append("%s's by the rows of %s" % (go_method_name(m), keywords))
-            out += call_lines + input_lines
+                mixin_tables.append("%s's %s" % (go_method_name(m), keywords))
+            out += input_lines
+            continue
+        call_options = (["Args(%s{...}), or Arg(name, v) by name" % keywords] if keywords else []) + input_made
+        if self_answer(m):
+            # lane go-api: a method of form self (self_method_go); its data with the mixins' (consecutive vars)
+            mixin_vars.append(method_info(var, m, keywords))
+            names.current = "type:%s.%s" % (t, go_method_name(m))  # one wrapper, one argument scope
+            pa = m.get("python_answer") if isinstance(m.get("python_answer"), dict) else {}
+            answer = None
+            if pa.get("form") == "attribute" and pa.get("values") in offered_attrs:
+                ret, expr, _tail = accessor_parts(attrs[pa["values"]], attrs)
+                if expr != DICT_BODY:
+                    answer = (pa["values"], ret, expr)
+            out += self_method_go(names, t, m, var, call_made, call_options[:1] if keywords else [], answer)
+            out += input_lines
             continue
         out.append(method_info(var, m, keywords))
         out.append("")
-        call_options = (["Arg(name, v) by the rows of %s" % keywords] if keywords else []) + input_made
         record = None
         if m.get("result_object"):
             # ABI 11 (STL fit's DecomposeResult): Python returns this object of the fitted state's attributes
@@ -1956,7 +2177,7 @@ def estimator_go(names, e):
                     "}", ""]
         else:
             out += method_go(t, m, var, call_options, record)
-        out += call_lines + input_lines
+        out += input_lines
     for a in e["go_attributes"]:
         compose = None
         if a["compose_given"]:
@@ -1975,19 +2196,23 @@ def estimator_go(names, e):
         out += mixin_vars + [""]
     fit = next((var for m, var in method_vars if m["name"] == "fit"), fit_var)
     # lane del-g1 (core12): no "closed" words here: Model.live asks mojolearn_estimator_closed_text
-    out.append("var %s = &estimatorInfo{name: %s, params: %s, wrap: wrapAs[%s], fit: %s, methods: []*methodInfo{%s}, "
+    # (lane go-api: params is the parameter struct's packed form, read once per type; none for a class of no struct)
+    out.append("var %s = &estimatorInfo{name: %s, %swrap: wrapAs[%s], fit: %s, methods: []*methodInfo{%s}, "
                "attributes: []string{%s}}" % (
-                   info, go_str(e["name"]), struct, t, fit or "nil", ", ".join(var for _, var in method_vars),
+                   info, go_str(e["name"]), ("params: paramsOf[%s], " % struct) if has_struct else "", t,
+                   fit or "nil", ", ".join(var for _, var in method_vars),
                    ", ".join(go_str(a["name"]) for a in e["attributes"])))
     out.append("")
     # lane g1-size2: the struct (the embedded *Model, then each mixin, one per line: gofmt's form of embedded fields)
     # and its bind (runtime_params.go `bound`: fills the struct from a model, one positional literal in the struct's
     # order; wrapped / wrapAs call it once per model made). (Deleted: base, five lines per estimator; the runtime's
-    # promoted Model.base answers Estimator.)
-    keyword_doc = (" Its methods' keywords are given with Arg(name, v): %s." % "; ".join(mixin_tables)
-                   if mixin_tables else "")
+    # promoted Model.base answers Estimator.) Lane go-api: the type's parameter struct and its methods' Args structs
+    # follow it, each a type declaration with no doc of its own (gofmt puts no blank line between them; the type's
+    # doc says what they are), then a blank line and bind.
+    keyword_doc = (" Its methods' keywords are given with Args(s) (or Arg(name, v) by name): %s." % "; ".join(
+        mixin_tables) if mixin_tables else "")
     head += [make_doc + ctor_doc + keyword_doc] + table_doc
-    head += ["type %s struct {" % t, "\t*Model"] + ["\t%s" % f for f, _ in mixins] + ["}", ""]
+    head += ["type %s struct {" % t, "\t*Model"] + ["\t%s" % f for f, _ in mixins] + ["}"] + type_decls + [""]
     head += ["func (e *%s) bind(m *Model) {" % t,
              "\t*e = %s{%s}" % (t, ", ".join(["m"] + [lit for _, lit in mixins])), "}", ""]
     return head + out, info
@@ -2069,15 +2294,15 @@ def estimators_go(plans, names):
         try:
             tcls = type_name(cls)
             new = names.take("New" + tcls + pascal(method), "constructor %s" % e["name"])
-            # lane thin6-g1 (THE PARAMETER TABLE): the entry's own parameters as the table <Class><Method>Params (Set),
-            # a required one New's typed positional argument
+            # lane go-api (THE TYPED PARAMETER STRUCT): the entry's own parameters as the struct <Class><Method>Params
+            # (its fields given, then Set by name), a required one New's typed positional argument
             required = [p for p in e["params"] if p.get("required") and param_fields(p)
                         and p.get("reading") != "param_grid"]
             struct = tcls + pascal(method) + "Params"
-            options = param_table(names, struct, "constructor %s" % e["name"],
-                                  [p for p in e["params"] if p not in required])
+            decl = params_struct(names, struct, "constructor %s" % e["name"],
+                                 [p for p in e["params"] if p not in required])
             formals, sends = [], []
-            fixed = {"opts", "params"}
+            fixed = {"opts", "params", "p", "more"}
             for p in required:
                 formal, send = positional_param(p, names, fixed)
                 fixed.add(formal.split(" ")[0])
@@ -2087,14 +2312,17 @@ def estimators_go(plans, names):
             out += ["// LEFT: %s: %s" % (e["name"], " ".join(str(why).split())), ""]
             continue
         start = "append([]Option{%s}, o_...)" % ", ".join(sends) if sends else "o_"
-        out += ["// %s is Python's %s.%s(...): %s" % (new, cls, method, sentence(e.get("doc"))),
-                "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + ["params ...Option"]), tcls),
-                "\to_, err_ := paramOptions(%s, params)" % struct, "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
+        out += ["// %s is Python's %s.%s(...): %s%s" % (new, cls, method, sentence(e.get("doc")),
+                                                       (" Its parameters are the fields of %s." % struct) if decl else ""),
+                "func %s(%s) (*%s, error) {" % (new, ", ".join(formals + (["p %s" % struct] if decl else [])
+                                                               + ["more ...Option"]), tcls),
+                "\to_, err_ := %s" % ("givenOptions(p, more)" if decl else "paramOptions(nil, more)"),
+                "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
                 "\tm_, err_ := newModel(%s, %s)" % (go_str(e["name"]), start),
                 "\tif err_ != nil {", "\t\treturn nil, err_", "\t}",
                 # (lane g1-size2: a model of the class, wrapped with its info and bound by its bind)
                 "\treturn wrapped[%s](%sInfo, m_, nil)" % (tcls, lower_first(tcls)), "}", ""]
-        out += options
+        out += decl + ([""] if decl else [])
     # (every estimator's info, wrap included: runtime.go estimatorWrapper indexes them by class once, ABI 11 decision
     # (m): Load, CloneEstimator and TypedEstimators wrap a state the core names by mojolearn_estimator_class. Deleted,
     # lane g1-size2: the generated estimatorWrapper switch, two lines per class.)
