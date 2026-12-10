@@ -3512,6 +3512,11 @@ def _record_type(name, make, constants, repr_field, doc=""):
     `make` (the core's checks and fields), each output an attribute of the instance; `constants` are class
     attributes (BF16Weight.format), `repr_field` the output that is its repr. Layout only: nothing computed."""
 
+    # (audit fix-py-conf: the maker is named as the class, so Python's own argument errors name the class as the
+    # constructor's would: "Int8Weight() got an unexpected keyword argument 'bogus'", the core's words; was
+    # "_Int8Weight_make() ...". Once, at import)
+    make.__qualname__ = name
+
     def __init__(self, *args, **kwargs):
         made = make(*args, **kwargs)
         fields = made._asdict() if hasattr(made, "_asdict") else dict(made)

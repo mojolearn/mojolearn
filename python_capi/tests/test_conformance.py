@@ -1165,7 +1165,9 @@ def test_function_cases(entry):
                 path, "a second call answered differently", case.get("source"),
                 [(k, repr(out[k])[:120], repr(again.get(k))[:120]) for k in out if not same_twice(again.get(k), out[k])]
                 if isinstance(out, dict) and isinstance(again, dict) else (repr(out)[:160], repr(again)[:160]))
-    passable = [c for c in entry["cases"] if not case_left(c)]
+    # (audit fix-py-conf: the unknown keyword rides on a SERVED case: a refusal case's own keywords are refused first,
+    # logistic_inference's first case gives `penalty`, refused "unexpected keyword argument 'penalty'" before `bogus`)
+    passable = [c for c in entry["cases"] if not case_left(c) and not c.get("refusal")]
     passable = [k for k in (function_kwargs(fn, entry["function"], c) for c in passable) if not isinstance(k, str)]
     if passable:
         kwargs = dict(passable[0], bogus=True)
