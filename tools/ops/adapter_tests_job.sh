@@ -32,7 +32,9 @@
 #   cpp     cmake -S cpp; cmake --build -j cores; ctest -j cores (the README's -Werror build: a parameter taken and not
 #           sent fails it)
 #   go      . go/mojolearn/mojolearn_env.sh; go vet ./...; go test ./...
-#   rust    cargo test --features conformance (default threads: the multi-threaded abi10 test is the point)
+#   rust    rust/README.md's gate: cargo build; cargo test --features conformance (default threads: the multi-threaded
+#           abi10 test is the point); cargo clippy --all-targets --features conformance -- -D warnings; cargo test
+#           --features ndarray (toolchain AT_RUST_VERSION, default 1.83.0, with clippy)
 #   julia   julia --project=julia/Mojolearn.jl -e 'using Pkg; Pkg.test()'
 #   r       R CMD INSTALL r/mojolearn into a library of this job; testthat::test_dir(r/mojolearn/tests/testthat)
 #   lean    cd lean; lake test (the toolchain of lean/lean-toolchain, through elan)
@@ -60,6 +62,14 @@ TIMEOUT=${AT_TIMEOUT:-3600}
 BLOCKING=${AT_BLOCKING:-0}
 GO_VERSION=${AT_GO_VERSION:-1.23.4}
 JULIA_VERSION=${AT_JULIA_VERSION:-1.11.2}
+# audit cicd-eval (2026-12-10): CACHED BY VERSION. Go and Julia were installed into $TC/go and $TC/julia and kept when
+# present, so a changed AT_GO_VERSION / AT_JULIA_VERSION (or a GitHub cache restored by prefix) silently ran the OLD
+# toolchain; Rust installed whatever `stable` was on the day of the first install. Each now lives in a directory named
+# by its version, and Rust is pinned (rust/Cargo.toml rust-version is 1.77, the floor; this is the version tested).
+RUST_VERSION=${AT_RUST_VERSION:-1.83.0}
+# the Mojo adapter's runner compiles the core (the C root's closure: the single library's 5,503 s on cpc1), so its unit
+# gets its own deadline (the others: AT_TIMEOUT); was AT_TIMEOUT's 3,600 s, which it could not meet
+MOJO_TIMEOUT=${AT_MOJO_TIMEOUT:-10800}
 say() { echo "[$(date -u +%H:%M:%S) adapter-tests] $*"; }
 [ -f "$TREE/src/capi/mojolearn_core.h" ] || { say "run from the checkout under test (no src/capi/mojolearn_core.h in $TREE)"; exit 2; }
 [ -f "$LIB_DIR/lib$LIB_NAME.so" ] || [ -f "$LIB_DIR/lib$LIB_NAME.dylib" ] \
@@ -85,7 +95,8 @@ say "tree $TREE ($(git -C "$TREE" rev-parse --short=12 HEAD 2> /dev/null)); libr
 TCLOG="$RES/toolchains.log"
 export RUSTUP_HOME="$TC/rustup" CARGO_HOME="$TC/cargo" ELAN_HOME="$TC/elan" JULIA_DEPOT_PATH="$TC/julia-depot"
 export GOPATH="$TC/gopath" GOMODCACHE="$TC/gopath/pkg/mod" GOCACHE="$TC/gocache"
-export PATH="$TC/go/bin:$CARGO_HOME/bin:$ELAN_HOME/bin:$TC/julia/bin:$PATH"
+export RUSTUP_TOOLCHAIN="$RUST_VERSION"   # cargo / rustc through rustup run the pinned toolchain
+export PATH="$TC/go-$GO_VERSION/bin:$CARGO_HOME/bin:$ELAN_HOME/bin:$TC/julia-$JULIA_VERSION/bin:$PATH"
 pkgs=()
 { wanted cpp || wanted c; } && { command -v cmake > /dev/null || pkgs+=(cmake); command -v g++ > /dev/null || pkgs+=(g++); }
 wanted r && { command -v Rscript > /dev/null || pkgs+=(r-base r-base-dev); Rscript -e 'quit(status = !requireNamespace("testthat", quietly = TRUE))' > /dev/null 2>&1 || pkgs+=(r-cran-testthat); }
@@ -98,17 +109,23 @@ if [ "${#pkgs[@]}" -gt 0 ]; then
         || say "apt-get install ${pkgs[*]} failed (toolchains.log): those adapters will report it"
 fi
 tc_pids=()
-if wanted go && ! "$TC/go/bin/go" version > /dev/null 2>&1; then
-    ( curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz" -o "$TC/go.tgz" && rm -rf "$TC/go" \
-        && tar -C "$TC" -xzf "$TC/go.tgz" && rm -f "$TC/go.tgz" ) >> "$TCLOG.go" 2>&1 & tc_pids+=($!)
+if wanted go && ! "$TC/go-$GO_VERSION/bin/go" version > /dev/null 2>&1; then
+    ( curl -fsSL "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz" -o "$TC/go-$GO_VERSION.tgz" \
+        && rm -rf "$TC/go-$GO_VERSION" "$TC/go-$GO_VERSION.x" && mkdir -p "$TC/go-$GO_VERSION.x" \
+        && tar -C "$TC/go-$GO_VERSION.x" -xzf "$TC/go-$GO_VERSION.tgz" && mv "$TC/go-$GO_VERSION.x/go" "$TC/go-$GO_VERSION" \
+        && rm -rf "$TC/go-$GO_VERSION.x" "$TC/go-$GO_VERSION.tgz" ) >> "$TCLOG.go" 2>&1 & tc_pids+=($!)
 fi
-if wanted rust && ! "$CARGO_HOME/bin/cargo" --version > /dev/null 2>&1; then
-    ( curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal ) >> "$TCLOG.rust" 2>&1 & tc_pids+=($!)
+if wanted rust && ! "$CARGO_HOME/bin/rustup" run "$RUST_VERSION" cargo clippy --version > /dev/null 2>&1; then
+    # rustup once (no default toolchain), then the pinned toolchain with clippy (the README's gate runs clippy)
+    ( { "$CARGO_HOME/bin/rustup" --version > /dev/null 2>&1 \
+          || curl -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --profile minimal --default-toolchain none; } \
+      && "$CARGO_HOME/bin/rustup" toolchain install "$RUST_VERSION" --profile minimal -c clippy ) >> "$TCLOG.rust" 2>&1 & tc_pids+=($!)
 fi
-if wanted julia && ! "$TC/julia/bin/julia" --version > /dev/null 2>&1; then
+if wanted julia && ! "$TC/julia-$JULIA_VERSION/bin/julia" --version > /dev/null 2>&1; then
     ( curl -fsSL "https://julialang-s3.julialang.org/bin/linux/x64/${JULIA_VERSION%.*}/julia-$JULIA_VERSION-linux-x86_64.tar.gz" \
-        -o "$TC/julia.tgz" && rm -rf "$TC/julia" && mkdir -p "$TC/julia" \
-        && tar -C "$TC/julia" --strip-components=1 -xzf "$TC/julia.tgz" && rm -f "$TC/julia.tgz" ) >> "$TCLOG.julia" 2>&1 & tc_pids+=($!)
+        -o "$TC/julia-$JULIA_VERSION.tgz" && rm -rf "$TC/julia-$JULIA_VERSION" && mkdir -p "$TC/julia-$JULIA_VERSION" \
+        && tar -C "$TC/julia-$JULIA_VERSION" --strip-components=1 -xzf "$TC/julia-$JULIA_VERSION.tgz" \
+        && rm -f "$TC/julia-$JULIA_VERSION.tgz" ) >> "$TCLOG.julia" 2>&1 & tc_pids+=($!)
 fi
 if wanted lean && ! "$ELAN_HOME/bin/elan" --version > /dev/null 2>&1; then
     ( curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
@@ -130,14 +147,17 @@ unit_cmd() {  # <adapter>: the unit's shell command, run with cwd = the tree
         python) echo "pixi run -e test test-python" ;;
         cpp) echo "cmake -S cpp -B '$W/cpp' && cmake --build '$W/cpp' -j $CORES && ctest --test-dir '$W/cpp' -j $CORES --output-on-failure" ;;
         go) echo ". go/mojolearn/mojolearn_env.sh && cd go/mojolearn && go vet ./... && go test ./..." ;;
-        rust) echo "cd rust && CARGO_TARGET_DIR='$W/rust' cargo test --features conformance" ;;
+        # (audit cicd-eval: rust/README.md's whole gate; was the conformance tests alone, without its build, its
+        # clippy -D warnings and its ndarray tests)
+        rust) echo "cd rust && export CARGO_TARGET_DIR='$W/rust' && cargo build && cargo test --features conformance" \
+                   "&& cargo clippy --all-targets --features conformance -- -D warnings && cargo test --features ndarray" ;;
         julia) echo "julia --project=julia/Mojolearn.jl -e 'using Pkg; Pkg.instantiate(); Pkg.test()'" ;;
         r) echo "mkdir -p '$W/rlib' && R_LIBS='$W/rlib' R CMD INSTALL --library='$W/rlib' r/mojolearn && R_LIBS='$W/rlib' Rscript -e 'testthat::test_dir(\"r/mojolearn/tests/testthat\", package = \"mojolearn\", load_package = \"installed\", stop_on_failure = TRUE)'" ;;
         lean) echo "cd lean && lake test" ;;
         matlab) echo "octave --no-gui --quiet --eval \"addpath('matlab/mojolearn/tests'); exit(run_tests())\"" ;;
         mojo)
             echo "flags=\$(bash tools/ops/capi_build.sh --target host --mode identical --print-flags) || exit 2;" \
-                 "flock '$LOCK' env MOJOLEARN_COMPILE_JOBS=1 pixi run mojo build -j 1 \$flags -I src -I . -o '$W/mojo_conformance_runner'" \
+                 "flock -w ${BUILD_LOCK_WAIT:-21600} -E 75 '$LOCK' env MOJOLEARN_COMPILE_JOBS=1 pixi run mojo build -j 1 \$flags -I src -I . -o '$W/mojo_conformance_runner'" \
                  "src/mojo_api/tests/conformance_runner.mojo && '$W/mojo_conformance_runner'" ;;
         *) echo "echo 'unknown adapter $1'; exit 2" ;;
     esac
@@ -152,7 +172,8 @@ for a in "${AS[@]}"; do
     (
         s=$(date +%s)
         # GNU timeout makes itself the leader of a new process group and stops the whole group at the deadline
-        timeout -k 30 "$TIMEOUT" bash -c "$cmd" < /dev/null
+        t=$TIMEOUT; [ "$a" = mojo ] && t=$MOJO_TIMEOUT
+        timeout -k 30 "$t" bash -c "$cmd" < /dev/null
         echo $? > "$RES/rc/$a"
         echo $(( $(date +%s) - s )) > "$RES/seconds/$a"
     ) > "$RES/logs/$a.log" 2>&1 &
@@ -168,7 +189,7 @@ for a in "${AS[@]}"; do
     case "$rc" in
         0) GREEN=$(( GREEN + 1 )); LINES+=("- $a: green (${secs}s)") ;;
         77) SKIPPED=$(( SKIPPED + 1 )); LINES+=("- $a: skipped: $(grep -m 1 SKIPPED "$RES/logs/$a.log" | cut -c1-200)") ;;
-        124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the ${TIMEOUT}s deadline (a hang or a deadlock; logs/$a.log)") ;;
+        124|137) RED=$(( RED + 1 )); LINES+=("- $a: red: stopped at the $([ "$a" = mojo ] && echo "$MOJO_TIMEOUT" || echo "$TIMEOUT")s deadline (a hang or a deadlock; logs/$a.log)") ;;
         *) RED=$(( RED + 1 )); LINES+=("- $a: red (rc $rc, ${secs}s): $(grep -m 1 -a -i -E 'error|fail|panic' "$RES/logs/$a.log" | cut -c1-200)") ;;
     esac
 done

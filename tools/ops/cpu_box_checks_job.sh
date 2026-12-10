@@ -145,7 +145,9 @@ run_unit() {
             # ONE BUILD JOB AT A TIME ON THE BOX (lane cicd-eval; tools/ops/capi_release_build_job.sh): the group
             # compiles wait for $BASE/build.lock, held by any other job's compile stage (cpc1-0001 timed out on its
             # build while three other builds ran, and `mojo build` segfaulted beside other builds, 2026-12-10)
-            cmd=(flock "$BASE/build.lock" env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu
+            # (audit cicd-eval: a bounded wait, BUILD_LOCK_WAIT seconds, then rc 75 on this row, never an endless
+            # wait behind a hung holder; tools/ops/build_lock_lib.sh says why the lock itself cannot go stale)
+            cmd=(flock -w "${BUILD_LOCK_WAIT:-21600}" -E 75 "$BASE/build.lock" env NC_OUT="$RES/native" NC_BIN="$WT/bin" IN_COLUMN=cpu
                  NC_TS_CACHE="${NC_TS_CACHE-$BASE/ts-cache}"
                  NC_TS_GROUPS="$ts_groups" NC_TS_UPLOADS="$RES/ts-uploads" bash "$STEPS" build) ;;
         shard-*)
