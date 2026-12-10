@@ -1148,12 +1148,23 @@ def test_function_cases(entry):
                                                                                   np.asarray(got).dtype)
             if expect.get("shape") is not None:
                 assert tuple(np.shape(got)) == tuple(expect["shape"]), (path, expect["name"], np.shape(got))
-            assert same(got, expect["values"], expect.get("tolerance", 0)), (path, expect["name"])
+            # (audit fix-py-conf: the message carries the case's source, what Python answered (its type and first
+            # values) and what the case wants, so a mismatch is read from the log line: nine metrics cases failed here
+            # with the path and the name only)
+            assert same(got, expect["values"], expect.get("tolerance", 0)), (
+                path, expect["name"], case.get("source"), type(got).__name__,
+                repr(got)[:200], list(expect["values"])[:8])
         if entry.get("twice"):
             # the same answer twice, value for value (lane fix-py-conf: `same_twice`, every form the function answers:
             # a TEXT, a nested list, a result object, a state; was a float64 view of each output, which a text output
             # ("could not convert string to float: 'red'"), a ragged one or an object refused)
-            assert same_twice(again, out), (path, "a second call answered differently")
+            # (audit fix-py-conf: the message names the case and the outputs that differ, with both answers' heads;
+            # the old check's 13 "assert False" were mostly complex outputs it compared as their real part against the
+            # second answer's (re, im) pairs: fft.*, signal.stft / csd)
+            assert same_twice(again, out), (
+                path, "a second call answered differently", case.get("source"),
+                [(k, repr(out[k])[:120], repr(again.get(k))[:120]) for k in out if not same_twice(again.get(k), out[k])]
+                if isinstance(out, dict) and isinstance(again, dict) else (repr(out)[:160], repr(again)[:160]))
     passable = [c for c in entry["cases"] if not case_left(c)]
     passable = [k for k in (function_kwargs(fn, entry["function"], c) for c in passable) if not isinstance(k, str)]
     if passable:
