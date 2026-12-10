@@ -82,7 +82,6 @@ acquire load per operand. SERIAL BY NATURE: the store's
 bookkeeping and the per-block driver loops; the numerical work is the
 image's own kernels.
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from x_decomp.decomp_kit_run import DKit
@@ -107,7 +106,8 @@ from core.seq_member_rows import SeqRows, member_rows_open, seq_rows_close, seq_
 from core.member_notices import member_notice_add, MEMBER_NOTICE_PLS_RESIDUAL, MEMBER_NOTICE_WORDS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 
 comptime _CHUNK = 256
 comptime _INDEX_SPAN = 16777216
@@ -133,8 +133,7 @@ comptime PLS_IMPORT_QUERY = 1125899906842624
 
 
 struct PlsMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var fitted: Bool
     var kind: Int
     var words: List[Float64]
@@ -154,8 +153,6 @@ struct PlsMemberSlot(Copyable, Movable, Defaultable):
     var dev_entry: EntryRef
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.fitted = False
         self.kind = 0
         self.words = List[Float64]()
@@ -170,29 +167,14 @@ struct PlsMemberSlot(Copyable, Movable, Defaultable):
         self.dev_entry = entry_ref_unresolved()
 
 
-struct PlsMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[PlsMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[PlsMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[PlsMemberStore, "MojolearnPlsMemberStoreV2", 2]
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as PlsMemberStore
+# / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same refusals; FREE's state
+# comes back from `release` and its resident copies are freed after the unlock, `_release_slot`). V3: the store
+# became MemberStoreTable[PlsMemberSlot] (generation / live moved from the slot to the store's cell); name and version
+# moved together.
+comptime _STORE = MemberStore[PlsMemberSlot, "MojolearnPlsMemberStoreV3", 3, "PLS", _CHUNK, _INDEX_SPAN]
 comptime _SlotP = MutPointer[PlsMemberSlot, MutUntrackedOrigin]
 comptime _CallP = MutPointer[MemberCall, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never moves.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[PlsMemberSlot]()
 
 
 def _empty_blocks(mut slot: PlsMemberSlot):
@@ -204,66 +186,20 @@ def _empty_blocks(mut slot: PlsMemberSlot):
 
 
 def _mint(var words: List[Float64]) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live PLS member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[PlsMemberSlot](length=_CHUNK, fill=PlsMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotP(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].fitted = False
-        slot[].kind = Int(words[0])
-        slot[].words = words^
-        _empty_blocks(slot[])
-        slot[].dev = List[Int](length=_BLOCKS, fill=-1)
-        slot[].dev_ready = 0
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
+    """A new state holding the NEW words, empty blocks and no resident copy (built here, outside the store's lock)."""
+    var state = PlsMemberSlot()
+    state.kind = Int(words[0])
+    state.words = words^
+    _empty_blocks(state)
+    state.dev = List[Int](length=_BLOCKS, fill=-1)
+    return _STORE.mint(state^)
 
 
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up
-    handle is refused: never a stale read."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    var held = List[Int]()
-    var held_entry = entry_ref_unresolved()
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotP(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].words = List[Float64]()
-            _empty_blocks(slot[])
-            # The resident copies leave under the lock and are freed after it.
-            held = slot[].dev.copy()
-            held_entry = slot[].dev_entry
-            slot[].dev = List[Int]()
-            slot[].dev_ready = 0
-            slot[].dev_entry = entry_ref_unresolved()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
-        _free_device(held, held_entry)
+def _release_slot(handle: Int) raises:
+    """FREE: the state comes back from the store (`release`) and its resident copies are freed after the store's
+    unlock (as the old `_lookup(handle, True)` freed them after its unlock), with its blocks. Once per free."""
+    var gone = _STORE.release(handle)
+    _free_device(gone.dev, gone.dev_entry)
 
 
 def _free_device(handles: List[Int], entry: EntryRef):
@@ -658,7 +594,7 @@ def _outputs(call: _CallP) raises:
     var features = call[].x.cols
     var components = 0
     if call[].state != 0:
-        var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+        var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
         components = Int(slot[].words[1])
         if slot[].fitted:
             targets = Int(slot[].scalars[2])
@@ -718,13 +654,13 @@ def _pls_member(operation: Int, address: Int) raises -> Int:
         _new(call)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _release_slot(call[].state)  # the resident copies and the state's blocks are freed after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
         _outputs(call)
         return 0
-    var slot = _SlotP(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotP(unsafe_from_address=_STORE.lookup(call[].state))
     if operation == MEMBER_OP_FIT:
         _fit(slot, call)
     elif operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_TRANSFORM or operation == MEMBER_OP_INVERSE_TRANSFORM:
