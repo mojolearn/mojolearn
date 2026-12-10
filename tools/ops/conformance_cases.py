@@ -32,7 +32,14 @@ product code; the work is a few hundred small records).
 import json
 import math
 import re
+import sys
 from pathlib import Path
+
+try:
+    from adapter_templates.plan import LABEL_SETS_RAGGED
+except ImportError:  # loaded by path (gen_function_schema.py's spec loader): its sibling package by path too
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from adapter_templates.plan import LABEL_SETS_RAGGED
 
 KINDS = ("F", "E", "S", "V", "X", "M")
 
@@ -607,6 +614,11 @@ def _arrays(case, items, method, call, lenient=False, function=None):
         case.fail("arrays is a list", call)
     declared = _names((method or {}).get("arrays"))
     inputs = _names((method or {}).get("inputs"))
+    if method is not None and method.get("python_ragged") == LABEL_SETS_RAGGED:
+        # a label-set method (MultiLabelBinarizer's fit / transform / fit_transform): no inputs, one variadic block
+        # array "y", each sample's labels one entry keyed "y" (adapter_templates/plan.py `method_plan`: the plan every
+        # adapter is generated from; the manifest's raw inputs still list X / y). Lane cases-fix (mlb-fix FOR cases2).
+        declared, inputs = {"y"}, set()
     out = []
     for a in items:
         _check_keys(case, a, ARRAY_KEYS, "an array", call)

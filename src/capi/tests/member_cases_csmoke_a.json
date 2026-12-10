@@ -2399,10 +2399,10 @@
        {"method": "predict_std", "arrays": [{"key": "X", "dtype": "F32", "rows": 6, "cols": 2, "data": [0, 1, 1, 0, 2, 1, 1, 2, 3, 1, 2, 3]}],
         "expect": [{"of": "y_std", "range": [0, "inf"]}]}
      ]},
-    {"name": "lack_b2_lackb2_mlb", "fixture": "capi/tests/smoke_lack_b2.h:142-172 lackb2_mlb: MultiLabelBinarizer fitted on the ragged labels {1, 2}, {3}, {} (X the counts 2, 1, 0; y 1, 2, 3 as labels): inverse_transform of [[1,0,1],[0,1,0]] answers the labels 1, 3 | 2 (the core decodes the class-coded field) with counts 2, 1",
+    {"name": "lack_b2_lackb2_mlb", "fixture": "capi/tests/smoke_lack_b2.h:142-172 lackb2_mlb: MultiLabelBinarizer fitted on the ragged labels {1, 2}, {3}, {} (label-set form, lane cases-fix: each sample's labels one float32 block entry keyed y, the empty set an entry of extent 0; no X): inverse_transform of [[1,0,1],[0,1,0]] answers the labels 1, 3 | 2 (the core decodes the class-coded field) with counts 2, 1",
      "estimator": "MultiLabelBinarizer",
      "calls": [
-       {"method": "fit", "classes": -1, "arrays": [{"key": "X", "dtype": "F32", "rows": 3, "cols": 1, "data": [2, 1, 0]}, {"key": "y", "dtype": "F32", "rows": 3, "cols": 1, "data": [1, 2, 3]}]},
+       {"method": "fit", "arrays": [{"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}, {"key": "y", "dtype": "F32", "rows": 1, "cols": 0, "data": [3]}, {"key": "y", "dtype": "F32", "rows": 0, "cols": 0, "data": []}]},
        {"method": "inverse_transform", "arrays": [{"key": "X", "dtype": "F32", "rows": 2, "cols": 3, "data": [1, 0, 1, 0, 1, 0]}],
         "expect": [{"of": "labels", "values": [1, 3, 2]}, {"of": "counts", "values": [2, 1]}]}
      ]},

@@ -124,6 +124,28 @@ def test_save_load_refusal_column_and_files():
                                           {"match": "prefix", "text": "b", "column": "gpu"}]
 
 
+def test_a_label_set_method_takes_its_samples_as_block_entries_y():
+    # MultiLabelBinarizer's form (adapter_templates/plan.py method_plan: no inputs, one variadic block array y), though
+    # the raw manifest still lists X / y as inputs (lane cases-fix, mlb-fix FOR cases2)
+    manifest = copy.deepcopy(MANIFEST)
+    manifest["estimators"].append(
+        {"name": "MLB", "params": [], "attributes": [],
+         "methods": [{"name": "fit_transform", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y"}],
+                      "python_ragged": cc.LABEL_SETS_RAGGED}]})
+    case = {"name": "c", "fixture": "f", "estimator": "MLB",
+            "calls": [{"method": "fit_transform",
+                       "arrays": [{"key": "y", "dtype": "I64", "rows": 2, "cols": 0, "data": [1, 2]},
+                                  {"key": "y", "dtype": "TEXT", "shape": [1], "data": ["c"]},
+                                  {"key": "y", "dtype": "F32", "rows": 0, "cols": 0, "data": []}]}]}
+    call = _records(case, manifest=manifest)[0]["calls"][0]
+    assert [a["to"] for a in call["arrays"]] == ["block"] * 3 and call["arrays"][2]["shape"] == [0]
+    assert call["classes"] == 0
+    with pytest.raises(cc.MemberCaseError, match="array X"):
+        bad = copy.deepcopy(case)
+        bad["calls"][0]["arrays"].append(X)
+        _records(bad, manifest=manifest)
+
+
 def test_a_dict_construct_value_takes_its_items_under_dict():
     # section 8.1: {"param", "kind": "dict", "dict": {...}, "numeric_keys"?}, as a call value's (lane cases-fix)
     case = _case(construct=[{"param": "alpha", "kind": "dict", "dict": {"0": 1.0, "1": 2.0}, "numeric_keys": True}])
