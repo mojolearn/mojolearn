@@ -924,8 +924,10 @@ def _strided_in(obj, arg):
             if getattr(getattr(obj, "dtype", None), "name", None) != "bfloat16":
                 raise TypeError("%s holds elements of type %s, which the core does not read (numbers, bools or "
                                 "datetimes)" % (arg, typestr))
-        elif type(obj) is Array and typestr == _TYPESTR[DTYPE_BF16]:
-            typestr = "|V2"  # this package's own Array of bfloat16 words ("<u2": no Array holds uint16)
+        elif type(obj) is Array and obj._bf16:
+            # this package's own Array of bfloat16 words; an Array made as uint16 ("<u2" too: a uint16 answer, or
+            # Array.from_buffer of an "H" buffer) is described as uint16 (lane final-adapt: was every "<u2" Array BF16)
+            typestr = "|V2"
         return _describe(obj, data[0] + ai.get("offset", 0), typestr, tuple(ai["shape"]), ai.get("strides"), arg)
     if _has_buffer(obj):
         mv = memoryview(obj)
@@ -1467,9 +1469,13 @@ class Array:
     ((2, 2), 10.0)
     """
 
-    __slots__ = ("_buf", "_c", "_view", "shape", "typestr", "__weakref__")
+    __slots__ = ("_buf", "_c", "_view", "shape", "typestr", "_bf16", "__weakref__")
 
-    def __init__(self, buf, typestr="<f4", shape=None):
+    def __init__(self, buf, typestr="<f4", shape=None, _bf16=False):
+        # lane final-adapt (del-py doubt): `_bf16` True only for an Array of the core's bfloat16 words (`_empty` of a
+        # BF16 answer, and the copies / views / pickles of one); its typestr "<u2" is uint16's too, so the flag, not
+        # the typestr, decides how `_strided_in` describes it: BF16 when set, uint16 (U16) otherwise
+        self._bf16 = bool(_bf16)
         # buf: a bytearray of at least the array's bytes (one byte for an empty array), or (from_buffer / reshape) any
         # writable C-contiguous buffer it views; _c: a ctypes view of the same memory, whose address the core writes to
         if shape is None:
@@ -1565,7 +1571,7 @@ class Array:
     def copy(self):
         """A new Array with the same dtype, shape and values."""
         data = self._view.tobytes()
-        return type(self)(bytearray(data) if data else bytearray(1), self.typestr, self.shape)
+        return type(self)(bytearray(data) if data else bytearray(1), self.typestr, self.shape, self._bf16)
 
     def astype(self, dtype):
         """A converted copy (always a copy, even for the same dtype).
@@ -1622,7 +1628,7 @@ class Array:
             shape = shape[:free[0]] + (size // known,) + shape[free[0] + 1:]
         elif known != size:
             raise ValueError("reshape: cannot reshape an array of size %d into shape %r" % (size, shape))
-        return type(self)(self._buf, self.typestr, shape)
+        return type(self)(self._buf, self.typestr, shape, self._bf16)
 
     def ravel(self):
         """A 1-D view, same as ``reshape(-1)``."""
@@ -1737,13 +1743,14 @@ class Array:
 
     def __eq__(self, other):
         if isinstance(other, Array):
-            return self.typestr == other.typestr and self.shape == other.shape and self.tobytes() == other.tobytes()
+            return (self.typestr == other.typestr and self._bf16 == other._bf16 and self.shape == other.shape
+                    and self.tobytes() == other.tobytes())
         return NotImplemented
 
     __hash__ = None
 
     def __reduce__(self):
-        return (_array_from_bytes, (self.tobytes(), self.typestr, self.shape))
+        return (_array_from_bytes, (self.tobytes(), self.typestr, self.shape, self._bf16))
 
     def __repr__(self):
         return "Array(%r, dtype=%r, shape=%r)" % (self.tolist(), self.typestr, self.shape)
@@ -1857,8 +1864,8 @@ def _pack_values(flat, typestr):
     return bytearray(data) if data else bytearray(1)
 
 
-def _array_from_bytes(data, typestr, shape):
-    return Array(bytearray(data) if data else bytearray(1), typestr, shape)
+def _array_from_bytes(data, typestr, shape, bf16=False):
+    return Array(bytearray(data) if data else bytearray(1), typestr, shape, bf16)
 
 
 def _rows_part(a, at, count):
@@ -1867,7 +1874,7 @@ def _rows_part(a, at, count):
         return a[at:at + count]
     row = a._view.nbytes // a.shape[0] if a.shape and a.shape[0] else 0
     part = memoryview(a._buf).cast("B")[at * row:(at + count) * row]
-    return Array(part if part.nbytes else bytearray(1), a.typestr, (count,) + a.shape[1:])
+    return Array(part if part.nbytes else bytearray(1), a.typestr, (count,) + a.shape[1:], a._bf16)
 
 
 def _steps_answer(chunk, start, count, depth, index_at, values_at):
@@ -1909,6 +1916,7 @@ def _empty(code, shape):
     bytearray (zero-filled by Python)."""
     if code == DTYPE_DATETIME_NS:
         code = DTYPE_I64  # nanoseconds as int64 words (numpy: viewed as datetime64[ns] by the caller of _empty)
+    bf16 = code == DTYPE_BF16  # (the Array's own dtype word: bfloat16 words, never a uint16 answer)
     if code == _W["DTYPE_U16"]:
         code = DTYPE_BF16  # uint16 labels (lane doors-data D1): the same "<u2" words
     if code == DTYPE_TEXT or code not in _TYPESTR:
@@ -1921,7 +1929,7 @@ def _empty(code, shape):
         # no complex memoryview format: the (re, im) parts as a last axis of 2 (the same bytes)
         out = Array(bytearray(max(n, 1)), _TYPESTR[DTYPE_F32 if code == DTYPE_C64 else DTYPE_F64], tuple(shape) + (2,))
         return out, out.address
-    out = Array(bytearray(max(n, 1)), _TYPESTR[code], shape)
+    out = Array(bytearray(max(n, 1)), _TYPESTR[code], shape, bf16)
     return out, out.address
 
 

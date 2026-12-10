@@ -558,6 +558,19 @@ def test_arrays_the_core_converts_are_described_never_copied():
     assert d.dtype == rt._W["DTYPE_DATETIME"] and d.unit == 7 and d.rank == 1
 
 
+def test_an_array_is_described_in_the_dtype_it_was_made():
+    # lane final-adapt (del-py doubt): "<u2" is uint16's and the core's bfloat16 words' typestr alike; an Array made as
+    # uint16 is described U16, only an Array of the core's bfloat16 words BF16, through its copies, views and pickles
+    u16 = rt.Array.from_buffer(array.array("H", [1, 2, 3, 4]))
+    assert rt._descriptor(rt._strided_in(u16, "a")).dtype == rt._W["DTYPE_U16"]
+    bf16 = rt.Array(bytearray(8), "<u2", (2, 2), True)
+    for a in (bf16, bf16.copy(), bf16.reshape(4), pickle.loads(pickle.dumps(bf16)), rt._rows_part(bf16, 1, 1)):
+        assert rt._descriptor(rt._strided_in(a, "a")).dtype == rt.DTYPE_BF16
+    assert u16.reshape(2, 2) != bf16
+    labels = rt.Array(bytearray(6), "<u2", (3,))  # (`_empty`'s Array of a uint16 answer: no flag)
+    assert rt._descriptor(rt._strided_in(labels, "a")).dtype == rt._W["DTYPE_U16"]
+
+
 def test_an_attribute_shaped_by_a_setting():
     cls = need("GaussianMixture")
     k, d = 2, X.shape[1]
