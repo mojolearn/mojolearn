@@ -1973,7 +1973,6 @@ static void restore_case(void) {
 #include "smoke_misca2.h"    /* lane misc-a2: the conformal classes and the explainers (55, 56) */
 /* the move lanes (lane wire5-core, interface version 14) */
 #include "smoke_core_params.h" /* lane core-params: nested set_params / get_params keys, parsnip (after smoke_p3vote.h) */
-#include "smoke_recipe.h"    /* lane recipe-core: verify_recipe */
 #include "smoke_wire6.h"     /* lane wire6: the per-call notice channel, the conformal hold of the caller's estimator */
 /* the late lanes (wired by genfix4): after smoke_p3nn2a.h (nn2a_mlp / nn2a_digest) and smoke_p3nn2b2.h (n2b2_call) */
 #include "smoke_dist_optim.h" /* lane dist-optim: step_all_reduce / join / leave of the optimizers */
@@ -2128,7 +2127,7 @@ int main(int argc, char **argv) {
         /* the second wave (lane integ2) */
         "misc_b2", "p3nn1b", "p3nn2b2", "p3lm3c", "p1c2", "p3nngraph2", "sparse2", "misca2",
         /* the move lanes (lane wire5-core) */
-        "core_params", "recipe", "wire6",
+        "core_params", "wire6",
         /* the late lanes (genfix4; "wire6" was run below but missing here, so `capi_smoke wire6` was refused) */
         "dist_optim", "dist_train",
         /* genfix5 */
@@ -2282,7 +2281,6 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "misca2")) smoke_misca2();
     /* the move lanes (lane wire5-core, interface version 14) */
     if (!part || !strcmp(part, "core_params")) smoke_core_params();
-    if (!part || !strcmp(part, "recipe")) smoke_recipe();
     if (!part || !strcmp(part, "wire6")) smoke_wire6();
     /* the late lanes (genfix4) */
     if (!part || !strcmp(part, "dist_optim")) smoke_dist_optim();

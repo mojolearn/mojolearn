@@ -40,8 +40,9 @@ wave2="$wave2 lack_b3 p3nn2a p3nncnn p3nnscvi"
 # the list must equal capi_smoke.c's PARTS) and the second wave's parts
 wave2="$wave2 p3nn1 p3nn3 p3nn2b p3lm1 p3lm2 p3lm3 p1b p1c misc_b sparse lacka lack_b causal"
 wave2="$wave2 misc_b2 p3nn1b p3nn2b2 p3lm3c p1c2 p3nngraph2 sparse2 misca2"
-# the move lanes (lane wire5-core, interface version 14): core-params' and recipe-core's parts
-wave2="$wave2 core_params recipe"
+# the move lanes (lane wire5-core, interface version 14): core-params' part (recipe-core's smoke_recipe.h is gone: its
+# verify_recipe checks are member cases with function calls, lane cases2)
+wave2="$wave2 core_params"
 # lane wire6: the per-call notice channel, the conformal hold
 wave2="$wave2 wire6"
 # lane verify-forms (2026-12-08): the late parts capi_smoke.c's PARTS already held (genfix4, genfix5) but this list did
