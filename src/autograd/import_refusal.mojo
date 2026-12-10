@@ -5,8 +5,9 @@ that imports a model: `import_model` (autograd/session_member.mojo `session_memb
 file refusals (`session_member_graph_new`) and `models.verify_catalog_entry` (autograd/hf_catalog_verify.mojo, whose
 `_import_refusal` held this body until lane nn2b2 moved it here unchanged).
 
-Python raises importers.UnsupportedModel, a ValueError, for the problems: the text here begins "ValueError:" (ABI 11:
-the class word) and an adapter raises its own UnsupportedModel class for a "cannot be imported" text. Once per import.
+Python raises importers.UnsupportedModel, a ValueError, for the problems: the text here begins "UnsupportedModel:" (ABI 11:
+the class word; lane core12, was "ValueError:" with each adapter testing the text) and an adapter raises its own
+UnsupportedModel class by that word. Once per import.
 
 THE SOURCE FIELD (lane gaps-core, 2026-12-09): the old importers.UnsupportedModel carried `.source`, the path (or
 source name) the import was given, beside `.problems` (e8b04101e1^ bindings/autograd_import_metadata_pyapi_door.mojo
@@ -22,7 +23,7 @@ from core.refusal_fields import refusal_field
 def import_problems_text(names: List[String], ops: List[String], has_op: List[Bool], whys: List[String],
                          source: String) -> String:
     """The words of a refusal that lists problems, ONE body for the import (`import_refusal`) and the reader
-    (`onnx_reader_refusal`): the old importers.UnsupportedModel's ("ValueError: <n> node(s)|item(s) of <basename>
+    (`onnx_reader_refusal`): the old importers.UnsupportedModel's ("UnsupportedModel: <n> node(s)|item(s) of <basename>
     cannot be imported:", then per problem "  <name> (<op>): <why>", or "  <name>: <why>" for a value). The noun is
     "node" when every problem names an operation, else "item". Once per refusal."""
     var all_nodes = True
@@ -38,7 +39,10 @@ def import_problems_text(names: List[String], ops: List[String], has_op: List[Bo
             base = String(source[byte = i + 1 :])
     if base.byte_length() == 0:
         base = source
-    var message = "ValueError: " + String(len(names)) + " " + noun + " of " + base + " cannot be imported:"
+    # lane core12 (core11 R1; py-thin R1): the class word is UnsupportedModel (capi/capi_error.mojo CAPI_CLASS_WORDS),
+    # so every adapter raises its UnsupportedModel (a ValueError subclass in Python) by the word, never by testing the
+    # message for "cannot be imported"; the message after the word is the old importers.UnsupportedModel's unchanged
+    var message = "UnsupportedModel: " + String(len(names)) + " " + noun + " of " + base + " cannot be imported:"
     for i in range(len(names)):  # small-loop(the refusal records)
         message += "\n  " + names[i]
         if has_op[i]:
@@ -95,7 +99,7 @@ def onnx_reader_refusal(h: Int, path: String) raises:
     """Nothing when the reader read the model of handle `h` (from `path`); else its refusal in the old door's words
     (`importers.onnx.read`, `session_member_graph_new`): statuses 1-4 as the import's read failures
     (`import_refusal`), status 5 the reader's problems as importers.UnsupportedModel (`import_problems_text`: the
-    adapter raises its UnsupportedModel, a ValueError, with `.problems`, for a "cannot be imported" text). Lane
+    adapter raises its UnsupportedModel, a ValueError, with `.problems`, by the class word UnsupportedModel). Lane
     parity-tests (2026-12-09): status 5 said "<n> problems in <path>:", which no adapter recognised, so the read
     refusal lost the old UnsupportedModel and its `.problems` (test_import_onnx.py at e8b04101e1^); the reader's own
     native check (checks/native_tests/onnx_reader.mojo) compares this text with the old reader's. Once per read."""

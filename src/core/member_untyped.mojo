@@ -2,7 +2,7 @@
 """AN UNTYPED DOUBLE, READ BY THE PARAMETER'S VALUE TYPE (lane adapters-thin, 2026-12-09; adapters-dedup-INVENTORY rows
 25-26; capi/mojolearn_core.h MOJOLEARN_VALUE_UNTYPED 1024). R and MATLAB have no int literal (8 is a double), so each
 adapter decided by hand whether a whole double given to a parameter is an int or a float (r/mojolearn/R/model.R
-`.ml_values`, matlab/mojolearn/+mojolearn/private/mojolearn_mex.c `ml_value_of_given`), from the manifest's value type:
+`.ml_values`, matlab/mojolearn/+mojolearn/private/mojolearn_mex.c `ml_value_of`), from the manifest's value type:
 
     a WHOLE finite double given to a parameter whose value type takes an int is an INT when the type takes no float or
     |v| > 1, else it stays a FLOAT (max_features = 1 is the fraction 1.0, max_features = 3 the count 3)

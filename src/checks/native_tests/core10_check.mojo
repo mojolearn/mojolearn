@@ -31,7 +31,7 @@ def test_import_problems_are_field_lines() raises:
     var message = import_problems_text(names, ops, has_op, whys, String("/m/net.onnx"))
     var full = message + import_problem_fields(names, ops, has_op, whys)
     require(refusal_message(full) == message, "the message before the field lines is unchanged")
-    require(message == "ValueError: 2 items of net.onnx cannot be imported:\n  n1 (Foo): no rule\n  w: no shape",
+    require(message == "UnsupportedModel: 2 items of net.onnx cannot be imported:\n  n1 (Foo): no rule\n  w: no shape",
             "the old words: " + message)
     require(refusal_field_value(full, "problem") == "n1\tFoo\tno rule", "the first problem field, graph order")
     var second = full.find("\n@problem: ", full.find("\n@problem: ") + 1)

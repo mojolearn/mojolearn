@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+"""THE CORE12 NATIVE CHECK (lane core12, 2026-12-10): the core sides of the last adapter pass's "FOR the next core
+lane" items (last-py, last-g1, last-g2, last-g3, core11 R1), one test per mechanism the core can drive without a
+state or a device, expected values from the definitions:
+
+  none item     a None item of an ARRAY LIST (FunctionView.no_array: NULL data, rank 0) refused in the list's own
+                words (signal.waverec) and, for a list with none, in the core's default words (resample); an EMPTY
+                array (data 0, rank 1, no rows) is given and never refused.
+  R1            the ONNX problems refusal carries the class word UnsupportedModel.
+  closed        a class with no closed_text: "RuntimeError: this <Class> has been closed".
+  dict TREE     one TREE dict node read as the DICT value (text keys); mixed keys / a non-number value refused.
+  per-output    "output<k>" fields answered as the LIST "<name>" of "<name>.<k>" with "@nesting".
+  sparse parts  a CSR whose parts are strided descriptors: the plain COUNTED descriptor, dense parts by pointer, a
+                strided part converted in order.
+  ids X         a uint32 ids X admitted exactly as int64 (no float32 rounding of 2^24 + 1).
+  BOOL32        R's 4-byte logical: 4 bytes an element, taken by pointer by a y that takes it.
+
+Cost: no fit, no device: a few words in memory. Independent units, run by TestSuite.
+"""
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import require
+from core.admission_array import (
+    admission_array, admission_item_bytes, ADMIT_RANK_1, ADMIT_RANK_1_OR_2, ADMIT_ACCEPT_CORE_REALS,
+    ADMIT_ACCEPT_GIVEN, ADMIT_STRIDED_WORDS,
+)
+from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_BOOL32, MEMBER_U32
+from core.function_call import FunctionView, function_admit_lists, function_list_none_items
+from core.function_route import function_find, function_plan_at
+from autograd.import_refusal import import_problems_text
+from core.member_schema import schema_find, _tree_dict
+from core.member_schema_cache import schema_estimator_ref
+from core.member_schema_types import (
+    schema_closed_text, SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT,
+    SCHEMA_VALUE_NONE,
+)
+from core.member_result import member_result_per_output_list
+from core.result_store import ResultArray
+from core.sparse_strided_parts import sparse_strided_parts, sparse_parts_described, SPARSE_STRIDED_PARTS
+from core.sparse_counts import SPARSE_COUNTED, SPARSE_COUNT_WORD
+
+#: core/member_param_tree.mojo SCHEMA_VALUE_TREE / TREE_DICT (restated: a check reads the words)
+comptime _TREE = 16
+comptime _TREE_DICT = 22
+
+
+def _descriptor(data: Int, dtype: Int, extents: List[Int], strides: List[Int]) -> List[Int64]:
+    """A `mojolearn_strided` descriptor: data, dtype, rank, unit 0, flags 0, count 0, the extents, the BYTE strides."""
+    var d = List[Int64](length=ADMIT_STRIDED_WORDS, fill=Int64(0))
+    d[0] = Int64(data)
+    d[1] = Int64(dtype)
+    d[2] = Int64(len(extents))
+    for a in range(len(extents)):  # small-loop(one array's axes)
+        d[6 + a] = Int64(extents[a])
+        d[14 + a] = Int64(strides[a])
+    return d^
+
+
+def test_none_item_in_the_lists_words() raises:
+    var plan = function_plan_at(function_find(String("signal.waverec")))
+    var keys: List[String] = ["coeffs", "coeffs"]
+    var items = function_admit_lists(plan[], keys)
+    var c = List[Float64](length=4, fill=1.0)
+    var arrays = List[FunctionView]()
+    arrays.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
+    arrays.append(FunctionView.no_array())
+    var refused = String("")
+    try:
+        function_list_none_items(plan[], items, arrays)
+    except error:
+        refused = String(error)
+    require(refused == "ValueError: mojolearn.signal.waverec: a detail coefficient of None is not available",
+            "a None coefficient in the schema's words: " + refused)
+    # an EMPTY item (the Mojo API's address 0 for no elements: rank 1, 0 rows) is an array, never a None
+    var empty = List[FunctionView]()
+    empty.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
+    empty.append(FunctionView(0, 0, 0, MEMBER_F64))
+    function_list_none_items(plan[], items, empty)
+    _ = len(c)
+
+
+def test_none_item_in_the_default_words() raises:
+    # resample's `arrays` list states no none_item_text: the core's default words name the list and the item
+    var plan = function_plan_at(function_find(String("resample.resample")))
+    var keys: List[String] = ["arrays", "arrays"]
+    var items = function_admit_lists(plan[], keys)
+    var c = List[Float64](length=3, fill=2.0)
+    var arrays = List[FunctionView]()
+    arrays.append(FunctionView(Int(c.unsafe_ptr()), 3, 0, MEMBER_F64))
+    arrays.append(FunctionView.no_array())
+    var refused = String("")
+    try:
+        function_list_none_items(plan[], items, arrays)
+    except error:
+        refused = String(error)
+    require(refused.startswith("TypeError: ") and refused.find("'arrays' item 1 is None, not an array") >= 0,
+            "a None item of a list with no words of its own, in the core's default words: " + refused)
+    _ = len(c)
+
+
+def test_import_problems_carry_the_class_word() raises:
+    var names: List[String] = ["n1"]
+    var ops: List[String] = ["Foo"]
+    var has_op: List[Bool] = [True]
+    var whys: List[String] = ["no rule"]
+    var text = import_problems_text(names, ops, has_op, whys, String("/m/net.onnx"))
+    require(text == "UnsupportedModel: 1 node of net.onnx cannot be imported:\n  n1 (Foo): no rule",
+            "the problems refusal's class word: " + text)
+
+
+def test_closed_words_default() raises:
+    ref e = schema_estimator_ref(schema_find("KMeans"))[]
+    require(schema_closed_text(e) == "RuntimeError: this KMeans has been closed", "the default closed words")
+
+
+def _dict_tree(second_key_int: Bool, second_value_text: Bool) -> SchemaValue:
+    """{"a": 5, <"b" or 7>: <2.5 or "x">} as one TREE dict node (core/member_param_tree.mojo's words)."""
+    var tree = SchemaValue(_TREE, 5.0, Int64(5), String("{...}"))
+    var words: List[Int64] = [Int64(_TREE_DICT | (2 << 8)), 0, Int64(SCHEMA_VALUE_TEXT), 0, Int64(SCHEMA_VALUE_INT), 5]
+    words.append(Int64(SCHEMA_VALUE_INT if second_key_int else SCHEMA_VALUE_TEXT))
+    words.append(Int64(7))
+    words.append(Int64(SCHEMA_VALUE_TEXT if second_value_text else SCHEMA_VALUE_FLOAT))
+    words.append(Int64(0))
+    tree.exact = words^
+    var doubles: List[Float64] = [0.0, 0.0, 5.0, 7.0, 2.5]
+    tree.numbers = doubles^
+    var texts: List[String] = ["", "a", "", "b", "x"]
+    tree.texts = texts^
+    return tree^
+
+
+def test_dict_tree_read_as_a_dict() raises:
+    var as_dict = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    var refusal = _tree_dict(_dict_tree(False, False), String("weights"), as_dict)
+    require(refusal == "", "a dict of text keys and numbers is read: " + refusal)
+    require(as_dict.kind == SCHEMA_VALUE_DICT and len(as_dict.keys) == 2 and as_dict.keys[0] == "a"
+            and as_dict.keys[1] == "b", "its keys in order")
+    require(len(as_dict.numbers) == 2 and as_dict.numbers[0] == 5.0 and as_dict.numbers[1] == 2.5, "its values")
+    var mixed = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    require(_tree_dict(_dict_tree(True, False), String("weights"), mixed)
+            == "ValueError: weights: a dict parameter's keys are all strings or all numbers", "mixed keys refused")
+    var text_value = SchemaValue(SCHEMA_VALUE_NONE, 0.0, String(""))
+    require(_tree_dict(_dict_tree(False, True), String("weights"), text_value) == "",
+            "a text value under text keys is the C DICT's text form")
+    require(len(text_value.texts) == 2 and text_value.texts[1] == "x", "the text value kept in `texts`")
+
+
+def _field(name: String) -> ResultArray:
+    var data = List[UInt8](length=4, fill=UInt8(0))
+    return ResultArray(name.copy(), MEMBER_F32, 1, 1, 0, data^)
+
+
+def test_per_output_fields_are_a_list() raises:
+    var result = List[ResultArray]()
+    result.append(_field(String("output0")))
+    result.append(_field(String("other")))
+    result.append(_field(String("output1")))
+    member_result_per_output_list(result, String("outputs"))
+    require(result[0].name == "outputs.0" and result[2].name == "outputs.1", "the fields renamed in k's order")
+    require(result[1].name == "other", "another field kept")
+    var nesting = False
+    for f in range(len(result)):  # small-loop(the fields)
+        nesting = nesting or result[f].name == "@nesting"
+    require(nesting, "\"outputs\" declared a LIST")
+
+
+def test_sparse_parts_described() raises:
+    # a 2 x 3 CSR [[1, 0, 2], [0, 3, 0]]: data float64 given every OTHER element (stride 16: converted in order),
+    # indices int32 dense (by pointer), indptr int64 dense (by pointer)
+    var data_words: List[Float64] = [1.0, -1.0, 2.0, -1.0, 3.0, -1.0]
+    var indices: List[Int32] = [0, 2, 1]
+    var indptr: List[Int64] = [0, 2, 3]
+    var e3: List[Int] = [3]
+    var s16: List[Int] = [16]
+    var s4: List[Int] = [4]
+    var e3b: List[Int] = [3]
+    var s8: List[Int] = [8]
+    var d_data = _descriptor(Int(data_words.unsafe_ptr()), MEMBER_F64, e3, s16)
+    var d_idx = _descriptor(Int(indices.unsafe_ptr()), MEMBER_I32, e3b, s4)
+    var d_ptr = _descriptor(Int(indptr.unsafe_ptr()), MEMBER_I64, e3.copy(), s8)
+    var sparse = List[Int64](length=12, fill=Int64(0))
+    sparse[0] = 1
+    sparse[1] = 2
+    sparse[2] = 3
+    sparse[3] = 3
+    sparse[4] = Int64(Int(d_data.unsafe_ptr()))
+    sparse[6] = Int64(Int(d_idx.unsafe_ptr()))
+    sparse[8] = Int64(Int(d_ptr.unsafe_ptr()))
+    sparse[10] = Int64(SPARSE_STRIDED_PARTS)
+    require(sparse_parts_described(Int(sparse.unsafe_ptr())), "the flag is read")
+    var held = List[List[UInt64]]()
+    var at = sparse_strided_parts(Int(sparse.unsafe_ptr()), String("X"), held)
+    var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=at)
+    require(Int(w[0]) == 1 and Int(w[1]) == 2 and Int(w[2]) == 3 and Int(w[3]) == 3, "the shape and nnz kept")
+    require((Int(w[10]) & SPARSE_STRIDED_PARTS) == 0 and (Int(w[10]) & SPARSE_COUNTED) != 0, "a plain COUNTED one")
+    require(Int(w[6]) == Int(indices.unsafe_ptr()) and Int(w[7]) == MEMBER_I32, "dense indices by pointer")
+    require(Int(w[8]) == Int(indptr.unsafe_ptr()) and Int(w[9]) == MEMBER_I64, "dense indptr by pointer")
+    require(Int(w[SPARSE_COUNT_WORD]) == 3 and Int(w[SPARSE_COUNT_WORD + 1]) == 3
+            and Int(w[SPARSE_COUNT_WORD + 2]) == 3, "the parts' counts")
+    var values = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(w[4]))
+    require(Int(w[5]) == MEMBER_F64 and values[0] == 1.0 and values[1] == 2.0 and values[2] == 3.0,
+            "the strided data laid out once in order")
+    _ = len(held)
+    _ = len(data_words)
+    _ = len(indices)
+    _ = len(indptr)
+    _ = len(d_data)
+    _ = len(d_idx)
+    _ = len(d_ptr)
+    _ = len(sparse)
+
+
+def test_ids_x_admitted_exactly() raises:
+    # uint32 ids (no dtype the core takes as given): the ids admission (integer_to, no float32 step: capi `_strided_in`
+    # given `ids`) answers int64 2^24 + 1 exactly; the plain X admission would have rounded it through float32
+    var words: List[UInt32] = [16777217, 3]
+    var e2: List[Int] = [2]
+    var s4: List[Int] = [4]
+    var desc = _descriptor(Int(words.unsafe_ptr()), MEMBER_U32, e2, s4)
+    var held = List[UInt64]()
+    var a = admission_array(Int(desc.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, String("X"), True, False,
+                            held)
+    require(a.copied and (a.dtype & 255) == MEMBER_I64, "an ids X of uint32 goes to int64")
+    require(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a.address)[0] == 16777217, "exactly")
+    var rounded = List[UInt64]()
+    var b = admission_array(Int(desc.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS, ADMIT_RANK_1, String("X"), False, True,
+                            rounded)
+    require((b.dtype & 255) == MEMBER_F32, "the plain X admission's float32 (what an ids X no longer meets)")
+    _ = len(held)
+    _ = len(rounded)
+    _ = len(words)
+    _ = len(desc)
+
+
+def test_bool32_y_taken_as_given() raises:
+    require(admission_item_bytes(MEMBER_BOOL32) == 4, "R's logical is 4 bytes an element")
+    var labels: List[Int32] = [0, 1, 1, 0]
+    var e4: List[Int] = [4]
+    var s4: List[Int] = [4]
+    var desc = _descriptor(Int(labels.unsafe_ptr()), MEMBER_BOOL32, e4, s4)
+    var held = List[UInt64]()
+    var a = admission_array(Int(desc.unsafe_ptr()), ADMIT_ACCEPT_GIVEN | (1 << MEMBER_BOOL32), ADMIT_RANK_1_OR_2,
+                            String("y"), True, False, held)
+    require(not a.copied and (a.dtype & 255) == MEMBER_BOOL32 and a.address == Int(labels.unsafe_ptr()),
+            "a dense BOOL32 y by pointer in its own dtype")
+    _ = len(held)
+    _ = len(labels)
+    _ = len(desc)
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

@@ -291,8 +291,8 @@ def prog_run(p: Int, mut block: Block) raises -> List[ResultArray]:
 
 
 def prog_out(fields: List[ResultArray], k: Int) raises -> List[UInt8]:
-    """Output k's bytes ("output<k>")."""
-    var at = field_at(fields, "output" + String(k))
+    """Output k's bytes ("outputs.<k>": lane core12, the per-output LIST the core answers; was "output<k>")."""
+    var at = field_at(fields, "outputs." + String(k))
     require(at >= 0, "the program answered no output" + String(k))
     return fields[at].data.copy()
 

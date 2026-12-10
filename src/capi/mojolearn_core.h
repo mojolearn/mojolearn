@@ -239,6 +239,7 @@
  *   mojolearn_estimator_class           buf may be NULL (asks the length); length may be NULL with a buf
  *   mojolearn_estimator_model_format    estimator may NOT be NULL; buf may be NULL (asks the length); length may be NULL
  *                                       with a buf
+ *   mojolearn_estimator_closed_text     as mojolearn_estimator_model_format (lane core12)
  *   mojolearn_estimator_grid            key may NOT be NULL; kinds, numbers by n; the rest as new_with_handles
  *   mojolearn_estimator_folds           train, test by n_train, n_test
  *   mojolearn_estimator_notice          buf (asks the length) and every out may be NULL
@@ -478,6 +479,12 @@ extern "C" {
  * (MOJOLEARN_INPUT_Y_VECTOR) raises a DataConversionWarning (MOJOLEARN_NOTICE_CATEGORY_DATA_CONVERSION), answered by
  * mojolearn_estimator_notice before the family's own fit warnings, which follow it. */
 #define MOJOLEARN_CALL_NOTICES 2305843009213693952
+/* Lane core12: or-ed into mojolearn_member_call's flags by a caller that hands a dst it did NOT size with
+ * mojolearn_member_output_form: the core sizes the answer inside the call (the form entry's own sizing; one C call
+ * fewer) and refuses a dst whose rows x cols are not the answer's ("ValueError: mojolearn core C API:
+ * mojolearn_member_call: dst is r x c, the call answers R x C"), before anything is written (rows compared only when X
+ * is given: a forecast without X writes dst's rows). Without the bit the call sizes nothing more. */
+#define MOJOLEARN_CALL_CHECK_DST 1152921504606846976
 #define MOJOLEARN_NOTICED 3
 /* 7 (2026-12-06, lane CAPI-DEVICES, ONE BUMP for all of it): one library per column and mode ("DEVICE AND NUMERIC
  * MODE" above: GPU columns and `fast`); MOJOLEARN_DEVICE_DEFAULT; MOJOLEARN_MODE_*; MOJOLEARN_VENDOR_*;
@@ -625,6 +632,12 @@ typedef struct mojolearn_sparse {
  * contract, as before. */
 #define MOJOLEARN_SPARSE_COUNTED 8
 #define MOJOLEARN_SPARSE_WORDS 12
+/* Lane core12: or-ed into a mojolearn_sparse's flags (a member call's X, a function's sparse array): `data`, `indices`
+ * and `pointers` are each the address of a RANK-1 mojolearn_strided descriptor (their dtype words unread; data NULL
+ * stays a pattern matrix). The core admits each once (by pointer when a dense vector of a dtype it reads, else
+ * converted: data into the core's reals, indices and pointers into int64) and counts them from their extents (as
+ * MOJOLEARN_SPARSE_COUNTED), so no adapter refuses or copies a part of another dtype or layout. Twelve words. */
+#define MOJOLEARN_SPARSE_STRIDED_PARTS 16
 /* ABI 14 (lane core-admission, core/admission_array.mojo): A STRIDED ARRAY. Any array an adapter holds (any rank
  * 0 .. 8, any byte strides, either byte order, any element type below) is ONE borrowed descriptor passed where the
  * dense pointer goes, with MOJOLEARN_LAYOUT_STRIDED or-ed into its dtype word (x_dtype, y_dtype, weights_dtype, an
@@ -1494,6 +1507,12 @@ int64_t mojolearn_member_outputs(int64_t family, int64_t state, int64_t op, int6
  * output answers MOJOLEARN_CALL_FORM_DST (or _RESULT) as before, and a RESULT call of it the one field "<output>"
  * (MOJOLEARN_RESULT_FORM_VALUE). Counts that do not cover the answer are refused in words. No adapter reads the
  * counts attribute or cuts an answer.
+ * A DESCRIBED DST (lane core12): mojolearn_member_call's dst, and mojolearn_member_call_named's outputs 0 and 1, may be
+ * a writable mojolearn_strided descriptor with MOJOLEARN_LAYOUT_STRIDED in its dtype word (dst_rows / dst_cols, or the
+ * output's rank and shape words, unread): rank 0, 1 or 2, native byte order, C-contiguous or (a matrix) Fortran-
+ * contiguous, written in place in its own dtype and layout after the call's usual dtype and shape checks; any other
+ * strides refused in words before anything is written. (A list-form or admit method's dst block, and a function's dsts,
+ * take dense dsts only.)
  * THE LIST FORM IN PLACE (lane thin2-core, the two-call protocol of a plain call): mojolearn_member_list_counts asks
  * the fit's output count *t (0: one output, or no list-form method: the plain call) and each output's columns
  * counts[j] (j < min(*t, cap); counts NULL with cap 0 asks *t only); then mojolearn_member_call_named with n_dst == t
@@ -1867,7 +1886,13 @@ int64_t mojolearn_estimator_attribute_shape_n(const char *estimator, int64_t sta
  * language: Julia, R). The library adds it where it writes an attribute, a method output, a RESULT field or a
  * get_param value the schema marks "positions" (the core's "none" word -1 becomes 0). Values a caller GIVES 1-based
  * carry MOJOLEARN_VALUE_BASE1 (the library takes 1 off once). A function call takes its base as the reserved named
- * INT "__index_base__". No adapter adds or subtracts 1. */
+ * INT "__index_base__". No adapter adds or subtracts 1.
+ * Lane core12: explicit folds (a TREE of (train, test) sides) are taken in the CALL's base: the state's for a method
+ * call, set_params or a grid, the values' own "__index_base__" for a construction or a function, so no adapter marks a
+ * folds TREE MOJOLEARN_VALUE_BASE1 (a marked one is still taken once). A method keyword the schema marks "positions"
+ * (ParameterGrid.__getitem__'s ind) is taken in the state's base likewise.
+ * Lane core12: mojolearn_member_call_named takes the reserved INT keyword "__classes__" on a fit: its class count (y
+ * int32 codes 0 .. count-1, as mojolearn_member_fit's `classes`), so a fit with handles or a RESULT form passes it. */
 int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
 
 /* ABI 10 (decision (d)): A HANDLE-VALUED ATTRIBUTE (an attribute whose value is an estimator: a GP's fitted kernel_,
@@ -1925,6 +1950,13 @@ int64_t mojolearn_estimator_class(int64_t state, char *buf, int64_t cap, int64_t
  * save and the load read (core/archive_member_entry.mojo), so an adapter's one `save` picks the model file or the
  * blocks without trying. A schema read: any time, any thread. */
 int64_t mojolearn_estimator_model_format(const char *estimator, char *buf, int64_t cap, int64_t *length);
+
+/* Lane core12: the words a call on a CLOSED model of class `estimator` is refused in (an adapter's model freed by its
+ * close / reset / move: it holds no state the core could name), by the text buffer protocol: the class's own words
+ * where its schema states them ("RuntimeError: ParallelCausalLM is closed"), else the core's one default "RuntimeError:
+ * this <Class> has been closed" (the old package's). The adapter raises them as any refusal (the class word first), so
+ * no language keeps words of its own. A schema read: any time, any thread; read on the refusal path only. */
+int64_t mojolearn_estimator_closed_text(const char *estimator, char *buf, int64_t cap, int64_t *length);
 
 /* scikit-learn's set_params on a state made by name: the n named values (as mojolearn_estimator_new_with_handles
  * takes them) replace or join the state's own and the state is made again from them (its construct-stage checks run
@@ -2031,6 +2063,10 @@ int64_t mojolearn_estimator_notice(int64_t family, int64_t state, int64_t index,
  *   - THE ARRAY LIST: an array the function takes as a list of arrays (train_test_split's *arrays, bootstrap's, the
  *     low-bit tensors) is given by repeating its key once per item, in order; each item is admitted as any array (its
  *     own rank, shape and dtype). Its per-item outputs are RESULT fields "<list>_<output>_<i>".
+ *     A NONE ITEM (lane core12; a language's None / nothing / NULL in the list) is sent as an entry with NULL data and
+ *     RANK 0: the one None form (a rank-0 array always holds one element, so it cannot be an array). The core refuses
+ *     it in the list's "none_item_text" words, else "TypeError: <fn>() argument '<list>' item <i> is None, not an
+ *     array". An EMPTY item (rank >= 1, an extent 0) is an array, given, whatever its data pointer.
  *   - A DICT OF ARRAYS (lane thin5-core; bayes.rhat / ess / mcse / summary's data): an array the function's schema
  *     marks "python_dict_data" may be given as named items "<array>.<key>" (one per key, in the dict's order): ONE CALL
  *     PER KEY made by the core, the keys selected by the names param (var_names: a name or a list of names, in its order;

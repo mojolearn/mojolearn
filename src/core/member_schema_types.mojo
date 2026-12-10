@@ -1375,6 +1375,14 @@ struct SchemaMethod(Copyable, Movable):
     # decode_bytes ids): X is int64 ids, so float64 / float32 / int32 whole values are cast once by the core
     # (core/member_call_forms.mojo `member_call_ids_x`), a non-whole one refused in words. False: one compare
     var x_ids: Bool
+    # lane core12 (last-g2 FOR core 3; was Julia `_x_arg`, R `.check_x(table =)`, MATLAB Model.m `isfield(mi,
+    # 'x_table')`): the method takes a TABLE X (MOJOLEARN_X_TABLE). False for a method whose X has a stated element type
+    # ("x_dtype") or an admit method (the adapter plan's `x_table` rule, tools/ops/adapter_templates/plan.py): the core
+    # refuses a table X there in words (capi `_x_table_refuse`). Read only for a call given a table X
+    var x_table: Bool
+    # lane core12 (last-py N1): the name of the method's PER-OUTPUT output (schema "per_output": one RESULT field per
+    # program output, written by the member as "output<k>"), "" none: answered as the LIST "<name>" of "<name>.<k>"
+    var per_output: String
     # lane thin4-core (D1 f; was python_capi `_ordered_answer`, the schedules' config()): the RESULT outputs the core
     # answers from what it was GIVEN, not from an export block (an output's "given": {"text": <the class's constant>}
     # or {"param": <a construction parameter's value as given, None when not given>}), at their place among the
@@ -1507,6 +1515,8 @@ struct SchemaMethod(Copyable, Movable):
         self.x_vector = 0
         self.ragged_x = 0
         self.x_ids = False
+        self.x_table = True
+        self.per_output = String("")
         self.out_given_at = List[Int]()
         self.out_given_param = List[String]()
         self.out_given_text = List[String]()
@@ -1868,6 +1878,9 @@ struct SchemaEstimator(Movable):
     var fit_flags: Int         # C19: OR-ed into every fit's call.flags
     var routed: Bool           # C31: its family has a route row in this library
     var c_pending: String      # C27: the C path refuses the estimator in these words ("" served)
+    # lane core12 (last-g1 (a)): the class's words after close (schema "closed_text"; "" takes the core's one default,
+    # `schema_closed_text`). Read on an adapter's refusal path only (mojolearn_estimator_closed_text).
+    var closed_text: String
     var route_words: List[Int] # C20: words the route row writes (pass 2)
     var fixture: Int           # C29: 0 shared, 1 counts
     var fit_options: Int       # C21: the option words the constructor's fit_option params fill
@@ -1946,6 +1959,7 @@ struct SchemaEstimator(Movable):
         self.fit_flags = 0
         self.routed = True
         self.c_pending = String("")
+        self.closed_text = String("")
         self.route_words = List[Int]()
         self.fixture = 0
         self.fit_options = 0
@@ -1966,3 +1980,18 @@ struct SchemaEstimator(Movable):
         self.check_fit_method = -1
         self.check_fit_arguments = List[String]()
         self.check_fit_fields = List[Int]()
+
+
+# lane core12 (last-g1 (a); lane brief item 3): THE WORDS AFTER CLOSE, ONE DEFAULT. The old package's closeable classes
+# refused a call after close() as "RuntimeError: this <Class> has been closed" (216b2387dc bindings/trees_import_door.
+# mojo:413; TreeExplainer the same); a class whose schema states other words ("closed_text": ParallelCausalLM's
+# "RuntimeError: ParallelCausalLM is closed") keeps them. Answered by capi mojolearn_estimator_closed_text.
+comptime SCHEMA_CLOSED_TEXT = "RuntimeError: this {class} has been closed"
+
+
+def schema_closed_text(e: SchemaEstimator) -> String:
+    """The words a call on a closed model of class `e` is refused in: its schema "closed_text", else
+    SCHEMA_CLOSED_TEXT with its name. Read on a refusal path only."""
+    if e.closed_text.byte_length() > 0:
+        return e.closed_text.copy()
+    return String(SCHEMA_CLOSED_TEXT).replace("{class}", e.name)

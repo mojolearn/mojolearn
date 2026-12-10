@@ -266,6 +266,12 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
     # other state: one length test per call
     var ids_ops: List[Int]
     var ids_queries: List[Int]
+    # lane core12 (last-py N1): the methods (op, query) with a PER-OUTPUT output (one RESULT field per program output,
+    # the member's "output<k>"), listed once at construction with that output's name, so the core answers them as the
+    # LIST "<name>" of "<name>.<k>" (`member_result_per_output_list`) with no method scan for any other state
+    var per_output_ops: List[Int]
+    var per_output_queries: List[Int]
+    var per_output_names: List[String]
     # lane audit-move-a (audit-move-c item 5; CARE: the Python runtime asks the presented form on EVERY predict): the
     # methods (op, query; a FIT by its fit_output) whose output is presented other than plainly (role class codes, or a
     # shape form), resolved once at construction (core/member_host_door.mojo `_made_record`) as one word each,
@@ -375,6 +381,9 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
         self.ragged_dtypes = List[Int]()
         self.ids_ops = List[Int]()
         self.ids_queries = List[Int]()
+        self.per_output_ops = List[Int]()
+        self.per_output_queries = List[Int]()
+        self.per_output_names = List[String]()
         self.present_ops = List[Int]()
         self.present_queries = List[Int]()
         self.present_words = List[Int]()
@@ -407,6 +416,14 @@ struct MemberSchemaRecord(Copyable, Movable, Defaultable):
             if self.ragged_ops[k] == operation and self.ragged_queries[k] == query:
                 return self.ragged_dtypes[k]
         return 0
+
+    def per_output_name(self, operation: Int, query: Int) -> String:
+        """The PER-OUTPUT output's name of the method of `operation` and `query` ("" none; lane core12, last-py N1).
+        The caller tests `per_output_ops`' length first."""
+        for k in range(len(self.per_output_ops)):  # small-loop(the per-output methods of one estimator: a handful)
+            if self.per_output_ops[k] == operation and self.per_output_queries[k] == query:
+                return self.per_output_names[k].copy()
+        return String("")
 
     def takes_ids(self, operation: Int, query: Int) -> Bool:
         """The method of `operation` and `query` takes int64 ids as X (lane core10, item 4). The caller tests

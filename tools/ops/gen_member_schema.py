@@ -456,7 +456,8 @@ DEVICE_OWN_TEXTS = (("TypeError: CausalLM device requires an ordinary route name
 # ---- RULE ZERO: the allow-lists (spec 0.2 - 0.9)
 
 FILE_KEYS = {"family", "devices", "modes", "source", "stages", "estimators"}
-ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a closed object's refusal words
+ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's refusal words (lane core12: also in
+                  # the core table, answered by mojolearn_estimator_closed_text, the default for a class without them)
                   # lane old-python-core (manifest only): scikit-learn's tags of the class that differ from the
                   # defaults, {"<section>.<tag>": value} (input_tags.allow_nan, requires_fit, ...); the old package's
                   # per-class __sklearn_tags__ (bindings/mojolearn/_mode.py and the classes overriding it)
@@ -619,6 +620,8 @@ PARAM_KEYS = {
     # W2-GEN (V1 validation, seqmc's 31): a text_read param whose unparsable-str text is the door's own words ("<Class>:
     # <p> must be a number"), per param (TEXT_READ_DOOR_PARAMS is the by-name list of before)
     "text_read_door",
+    # lane core12 (last-py N4; manifest only): the default a command gives a required param (`manifest_param`)
+    "command_default",
     # spec C39 (afam1-e2 A4)
     "pack_also",
     # pack modifiers, beside "pack" (spec 0.8)
@@ -5169,6 +5172,10 @@ def estimator_lines(i, e, texts, hooks, finishes):
         out.append("    e.routed = False")
     if "c_pending" in e:
         out.append("    e.c_pending = %s" % texts.add("SCHEMA_TEXT_%s_CPENDING" % c_name(e["name"]), e["c_pending"]))
+    if "closed_text" in e:
+        # lane core12 (last-g1 (a)): the class's words after close, answered by mojolearn_estimator_closed_text (a class
+        # without them takes the core's one default, core/member_schema_run.mojo `schema_closed_text`)
+        out.append("    e.closed_text = %s" % texts.add("SCHEMA_TEXT_%s_CLOSED" % c_name(e["name"]), e["closed_text"]))
     if "finish" in e:
         out.append("    e.finish = %d" % (finishes.index(e["finish"]) + 1))
     if "fit_flag" in e:
@@ -5560,6 +5567,11 @@ def method_pass3_lines(e, m, k, texts):
         # lane thin7-core (item 1 X4; was python_capi `_x_in`'s reshape): the images (n, c, h, w) as n rows of c * h * w,
         # laid out by the core (METHOD_X_IMAGES)
         out.append("    m%d.x_vector = 5" % k)
+    elif m.get("x_dtype") in ("U8", "I64") and not m.get("ragged"):
+        # lane core12 (last-g3 FOR core 3; was lean.c's rich-call xform 1 / 2 and lean_template X_FORMS U8 / I64): a
+        # bytes / ids X ("X:given[1,n]") given as a rank-1 array is its ONE ROW (1 x n), laid out by the core
+        # (METHOD_X_VECTOR_ROW), so no adapter lays it out or chooses a form by the method's dtype
+        out.append("    m%d.x_vector = 1" % k)
     # lane thin3-core (row 31, THE RAGGED X): a "ragged" {"X": "y"} method of "x_dtype" U8 / I64 takes X as an ARRAY
     # LIST (the array block's entries named "X", one per item, each its own length); the core joins them once into X
     # (1 x total) and makes y their lengths (SchemaMethod.ragged_x: the item dtype's MEMBER_* code, 0 none)
@@ -5569,6 +5581,16 @@ def method_pass3_lines(e, m, k, texts):
         # lane core10 (item 4): int64 ids as a whole X (a tokenizer's decode), cast once by the core from float64 /
         # float32 / int32 whole values (core/member_call_forms.mojo `member_call_ids_x`)
         out.append("    m%d.x_ids = True" % k)
+    if m.get("x_dtype") or m.get("admit"):  # (the schema's admit method: its manifest entry's "call": "admit")
+        # lane core12 (last-g2 FOR core 3): no TABLE X here (the adapter plan's `x_table` rule, plan.py), refused by the
+        # core in words (capi `_x_table_refuse`); was each adapter's own test
+        out.append("    m%d.x_table = False" % k)
+    for o in m.get("outputs") or []:
+        if isinstance(o, dict) and o.get("per_output"):
+            # lane core12 (last-py N1): the PER-OUTPUT output's fields ("output<k>", one per program output) answered
+            # by the core as the LIST "<name>" of "<name>.<k>" (core/member_result.mojo `member_result_per_output_list`)
+            out.append("    m%d.per_output = String(%s)" % (k, mojo_str(o["name"])))
+            break
     elif m.get("python_ragged") == {"y": {"counts": "X", "values": "y"}}:
         # lane core8 (capi-root2 NOT DONE, MultiLabelBinarizer): the samples' label sets as an ARRAY LIST of y entries,
         # joined by the core into y with X their counts (core/member_call_forms.mojo RAGGED_LABEL_SETS = 1 << 20)
@@ -5671,7 +5693,7 @@ def method_pass3_lines(e, m, k, texts):
 
 def untyped_rule_of(p):
     """lane adapters-thin (MOJOLEARN_VALUE_UNTYPED): the int / float words of a param's stated value type, as R and
-    MATLAB read them (model.R `.ml_values`, mojolearn_mex.c `ml_value_of_given`): 1 an int and no float, 2 both, 0 no
+    MATLAB read them (model.R `.ml_values`, mojolearn_mex.c `ml_value_of`): 1 an int and no float, 2 both, 0 no
     int."""
     parts = set(str(p.get("value", "")).split("|"))
     if "int" not in parts:
@@ -6208,6 +6230,10 @@ def manifest_param(p, keyword_only):
         entry["form_of"] = p["form_of"]  # genfix: the Python argument (an array of the method) this keyword is a form of
     if "default_number" in p:
         entry["default_number"] = p["default_number"]
+    if "command_default" in p:
+        # lane core12 (last-py N4): the default a COMMAND gives this required param (the cross-vendor coordinator
+        # command's port 7777), from the schema, so no command template writes the number; the class still requires it
+        entry["command_default"] = p["command_default"]
     if "default_python" in p:
         # parity-nn W-NN6 (lane parity): the default as Python writes it where it is another spelling of the C
         # default (Adafactor eps (None, 1e-3), Tokenizer bos_ids ()): a Python literal the Python template shows

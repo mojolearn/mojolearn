@@ -202,7 +202,7 @@ def test_array_list_none_item_refused() raises:
     var c = List[Float64](length=4, fill=1.0)
     var arrays = List[FunctionView]()
     arrays.append(FunctionView(Int(c.unsafe_ptr()), 4, 0, MEMBER_F64))
-    arrays.append(FunctionView(0, 0, 0, MEMBER_F64))
+    arrays.append(FunctionView.no_array())  # lane core12: the None mark (capi `_c_views`), not `data == 0`
     var refused = String("")
     try:
         function_list_none_items(plan[], items, arrays)
