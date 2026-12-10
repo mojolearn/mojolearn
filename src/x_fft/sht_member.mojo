@@ -41,7 +41,7 @@ KINDS (NEW word 0): 0 RealSHT, 1 InverseRealSHT, 2 RealVectorSHT, 3 InverseRealV
              OUTPUTS answers the rows written and reads the call's option words (pairs=True: float32 pairs)
   FREE       the lease released (FFT_OP_SHT_LEASE_CLOSE); the table goes with the slot
 
-ONE STORE, its own process slot `MojolearnFftMemberStoreV1` (fixed chunks; a slot never moves once minted, so a
+ONE STORE, its own process slot `MojolearnFftMemberStoreV2` (fixed chunks; a slot never moves once minted, so a
 transform runs on its slot without the store's lock). SECOND BINARY: compiled into the C library only; a lease is an
 entry of the image's resident store, which the GPU binding's objects lease too (one store per image and tier: leases
 of two owners never collide, core/fitted_resident_store.mojo).
@@ -194,7 +194,7 @@ struct ShtMemberStore(Defaultable, Movable):
         self.count = 0
 
 
-comptime _STORE = SharedSlot[ShtMemberStore, "MojolearnFftMemberStoreV1", 1]
+comptime _STORE = SharedSlot[ShtMemberStore, "MojolearnFftMemberStoreV2", 2]
 comptime _Slot = MutPointer[ShtMemberSlot, MutUntrackedOrigin]
 
 
