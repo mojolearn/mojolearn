@@ -1311,13 +1311,17 @@ def _enum(e: SchemaEstimator, p: SchemaParam, value: SchemaValue, finals: List[S
                 if p.fast_spellings[k] == s:
                     _put(e, p, sink, p.fast_codes[k], _int64_of(p.fast_codes[k]))
                     return False
+    # lane fix-hand: the REFUSED spellings first (a fast library's fast_spellings above still open one): a spelling the
+    # schema lists in both (resample.permutation_test's 'pairings': its code in `spellings` names it in the enum, its
+    # `refused` text refuses it by name, and the entry assumes the reader refused it) was taken by the spellings loop
+    # and never refused. One compare for a parameter with no refused spelling
+    for k in range(len(p.refused)):  # small-loop(the refused spellings of one parameter)
+        if p.refused[k] == s:
+            return _refuse(validate, schema_format_at(p.refused_texts[k], value, e, finals, at))
     for k in range(len(p.spellings)):  # small-loop(the spellings of one parameter)
         if p.spellings[k] == s:
             _put(e, p, sink, p.codes[k], _int64_of(p.codes[k]))
             return False
-    for k in range(len(p.refused)):  # small-loop(the refused spellings of one parameter)
-        if p.refused[k] == s:
-            return _refuse(validate, schema_format_at(p.refused_texts[k], value, e, finals, at))
     if p.truthy_otherwise:
         var on = _truthy(value)
         _put(e, p, sink, 1.0 if on else 0.0, Int64(1) if on else Int64(0))
