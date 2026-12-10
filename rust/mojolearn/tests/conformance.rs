@@ -90,15 +90,22 @@ impl Node {
         }
     }
 
+    /// The value as an i64. An int beyond i64 has no exact i64: it is refused in words (a panic, the runner's failure
+    /// form), never None, which most readers turn into a default 0 / -1 (a count, index, seed or integer element).
     fn int(&self) -> Option<i64> {
         match self {
             Node::Int(i) => Some(*i),
+            Node::Wide(digits, _) => panic!("the stated integer {digits} is beyond i64; this reader has no exact i64 form of it"),
             Node::Float(f) if f.is_finite() && f.fract() == 0.0 => Some(*f as i64),
             _ => None,
         }
     }
 
     fn usize(&self) -> usize {
+        if let Node::Wide(digits, _) = self {
+            // a row / column / output count beyond i64 has no exact form: refused in words, never 0
+            panic!("the stated count {digits} is beyond i64; this reader has no exact form of it");
+        }
         self.int().map_or(0, |i| usize::try_from(i).unwrap_or(0))
     }
 
@@ -231,6 +238,7 @@ fn stated_float(v: &Node) -> Option<f64> {
 fn stated_int(v: &Node) -> Option<i64> {
     match v {
         Node::Str(s) => s.trim().parse().ok(),
+        Node::Wide(..) => None, // (beyond i64: the caller's "no Rust form" words, the case LEFT)
         other => other.int(),
     }
 }
@@ -537,6 +545,11 @@ fn load() -> Result<Cases, String> {
         let x = numbers_of(fx.get("x"), false);
         let y = numbers_of(fx.get("y"), false);
         let codes: Option<Vec<i32>> = fx.get("y_codes").items().iter().map(|c| c.int().and_then(|c| i32::try_from(c).ok())).collect();
+        if let Node::Wide(digits, _) = fx.get("classes") {
+            // (a class count beyond i64 has no exact form: LEFT in words, never the count of y_codes in its place)
+            fixtures_left.insert(name.clone(), format!("its classes {digits} is beyond i64"));
+            continue;
+        }
         match (fx.get("rows").int(), fx.get("cols").int(), x, y, codes) {
             (Some(rows), Some(cols), Some(x), Some(y), Some(y_codes)) => {
                 let classes = fx.get("classes").int().map_or_else(
@@ -582,6 +595,7 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
         Node::Int(5) => "nested".to_owned(),
         Node::Int(6) => "own_smoke".to_owned(),
         Node::Int(k) => k.to_string(),
+        Node::Wide(digits, _) => digits.clone(), // (an int beyond i64: its digits, an unknown word, never "")
         other => other.str_or("").to_owned(),
     };
     if !skip.is_empty() && !SKIP_WORDS.contains(&skip.as_str()) {
@@ -612,6 +626,7 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
     }
     let form = match e.get("fit_form") {
         Node::Int(k) => ["xy", "y_only", "label_counts", "y_column", "y_pairs"].get(usize::try_from(*k).unwrap_or(9)).map_or_else(|| k.to_string(), |s| (*s).to_owned()),
+        Node::Wide(digits, _) => digits.clone(), // (an int beyond i64: its digits, an unknown word, never "xy")
         other => other.str_or("xy").to_owned(),
     };
     if !FIT_FORM_WORDS.contains(&form.as_str()) {
@@ -663,6 +678,10 @@ fn member_record(e: &Node, fixtures_left: &std::collections::HashMap<String, Str
             }
         }
     };
+    if let Node::Wide(digits, _) = e.get("targets") {
+        // (a target count beyond i64 has no exact form: refused in words, never 0 targets)
+        return Err(format!("{name}: its targets {digits} is beyond i64"));
+    }
     let dev = e.get("device");
     let md = e.get("mode");
     out.cases.push(Case {
