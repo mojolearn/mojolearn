@@ -4,10 +4,12 @@ tools/ops/capi_units.json front.overlay): the same names, each one call through 
 (core/split_unit.mojo SPLIT_OP_SEAM, ids core/seam_ids_verify.mojo; capi/split/unit_meta.mojo answers with the
 single form's direct call). Once per digest of a fitted IterativeImputer state, once per loopback peer knock: never in
 a loop over steps, members or elements. Imports no family module: the type is core/meta_iterimp_words.mojo's."""
+from core.member_abi import MemberPlan
 from core.meta_iterimp_words import MetaIterImpSteps
 from core.split_unit import split_unit_seam
 from core.split_unit_map import SPLIT_UNIT_META
 from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_CROSS_SOCKET_OPEN
+from core.seam_ids_verify import SEAM_META_ITERIMP_NESTED_PLAN  # lane iterimp-save
 
 
 def seam_meta_iterimp_steps(state: Int) raises -> MetaIterImpSteps:
@@ -16,6 +18,15 @@ def seam_meta_iterimp_steps(state: Int) raises -> MetaIterImpSteps:
     var ints: List[Int] = [state]
     _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ITERIMP_STEPS, addresses, ints^)
     return steps^
+
+
+def seam_meta_iterimp_nested_plan(state: Int) raises -> MemberPlan:
+    """(lane iterimp-save) Once per step state of a loaded IterativeImputer (core/member_meta_archive.mojo)."""
+    var plan = MemberPlan()
+    var addresses: List[Int] = [Int(UnsafePointer(to=plan))]
+    var ints: List[Int] = [state]
+    _ = split_unit_seam(SPLIT_UNIT_META, SEAM_META_ITERIMP_NESTED_PLAN, addresses, ints^)
+    return plan^
 
 
 def seam_cross_socket_open(host: String, port: Int, timeout: Float64, listening: Bool) raises -> Int:

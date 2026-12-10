@@ -65,8 +65,9 @@ from parallel.parallel_member import parallel_member_attach
 from parallel.parallel_drive import par_twin_release_handle
 # audit verify-parts: core/seam_verify.mojo's two calls (ids core/seam_ids_verify.mojo)
 from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_CROSS_SOCKET_OPEN
+from core.seam_ids_verify import SEAM_META_ITERIMP_NESTED_PLAN  # lane iterimp-save
 from core.meta_iterimp_words import MetaIterImpSteps
-from x_prep.meta_iterimp_owner import meta_iterimp_steps
+from x_prep.meta_iterimp_owner import meta_iterimp_steps, meta_iterimp_nested_plan
 # lane untangle3 (O6, ids 606-607): the IterativeImputer owner's uses of the META member (ensemble/seam_meta_iterimp.mojo),
 # answered by the META member's own module (already this unit's import: no new edge)
 from ensemble.seam_meta_iterimp_answer import meta_iterimp_seam_answer
@@ -140,6 +141,9 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
         # audit verify-parts (core/seam_verify.mojo): once per digest of a fitted IterativeImputer state
         MutPointer[MetaIterImpSteps, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
             meta_iterimp_steps(split_int(pp, np, 1)))
+    elif seam == SEAM_META_ITERIMP_NESTED_PLAN:
+        # lane iterimp-save (core/seam_verify.mojo): once per step state of a loaded IterativeImputer
+        _PlanAt(unsafe_from_address=split_int(aa, na, 0))[] = meta_iterimp_nested_plan(split_int(pp, np, 1))
     elif seam == SEAM_CROSS_SOCKET_OPEN:
         # audit verify-parts (core/seam_verify.mojo): once per loopback peer knock of a cross-vendor verify lane
         var host = MutPointer[String, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))
