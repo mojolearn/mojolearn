@@ -42,6 +42,7 @@ from core.member_abi import (
     MEMBER_F32, MEMBER_F64, MEMBER_F16, MEMBER_BOOL, MEMBER_I8, MEMBER_I16, MEMBER_I32, MEMBER_I64, MEMBER_U8,
     MEMBER_U16, MEMBER_U32, MEMBER_U64,
 )
+from core.member_abi import member_keeps_label_dtype  # lane caps2-core: `table_label_word`
 
 comptime _AT_U8P = MutPointer[UInt8, MutUntrackedOrigin]
 comptime _AT_I64P = MutPointer[Int64, MutUntrackedOrigin]
@@ -358,6 +359,76 @@ def table_numeric_array(name: String, descriptor: Int, accept: Int, mut held: Li
     float32-only array is written float32 here, with no second cast). Refused in words: a piece that is not an Arrow column, a
     dictionary, text, temporal or nested column (by its format), a released export, pieces that do not cover each
     column's rows. Once per call that gives such a table; nothing here runs for any other array."""
+    var plan = _table_plan(name, descriptor)
+    var rows = plan.rows
+    var cols = plan.cols
+    var source = _arrow_member_code(plan.letter, plan.itemsize) if plan.itemsize > 0 else MEMBER_F64
+    var letter = String("f")
+    var width = 8
+    var dtype = _table_written(plan, accept, letter, width)
+    var count = rows * cols
+    held = List[UInt64](unsafe_uninit_length=max((count * width + 7) // 8, 1))
+    var address = Int(held.unsafe_ptr())
+    if count > 0:
+        arrow_table_write(plan, address, letter, width, name)
+    return TableArray(address, rows, cols, plan.rank, dtype, source)
+
+
+#: core/member_present.mojo MEMBER_Y_MATRIX (capi MOJOLEARN_LAYOUT_Y_MATRIX): a y of several columns, restated so this
+#: module imports no presentation module
+comptime _AT_Y_MATRIX = 4096
+
+
+def table_label_word(descriptor: Int, accept: Int) raises -> Int:
+    """Lane caps2-core (caps2-adapt's finding: a sizing call given an Arrow y read its MOJOLEARN_X_TABLE word's low byte,
+    0, as float32 labels): the y dtype word a fit given this table as y keeps, read from the pieces' words and Arrow
+    formats only (no element read, nothing written): the columns' own promoted dtype where a classifier keeps it
+    (`member_keeps_label_dtype`: bool, int8 / int16, uint8 .. uint64, float16; capi `_strided_in`'s `held.y_source`
+    rule), else the dtype `table_numeric_array` writes under `accept`; with the y-matrix bit for several columns. Once
+    per sizing call that names such a table."""
+    var plan = _table_plan("y", descriptor)
+    var source = _arrow_member_code(plan.letter, plan.itemsize) if plan.itemsize > 0 else MEMBER_F64
+    var letter = String("f")
+    var width = 8
+    var dtype = _table_written(plan, accept, letter, width)
+    var word = source if (source != dtype and member_keeps_label_dtype(source)) else dtype
+    return word | (_AT_Y_MATRIX if plan.cols > 1 else 0)
+
+
+def _table_written(plan: ArrowTablePlan, accept: Int, mut letter: String, mut width: Int) -> Int:
+    """The MEMBER dtype a table of `plan`'s promoted columns is written in (and its kind letter and width): float64
+    unless the columns are floats of at most 4 bytes (float32) or integers / booleans that int64 holds (int64); a uint64
+    column goes to float64, as numpy promotes uint64 with a signed integer. `accept` (bits 1 << MEMBER_*; 0: any): when
+    the reader does not take it, the first of float64, float32, int64 it takes. Once per table."""
+    letter = "f"
+    width = 8
+    var dtype = MEMBER_F64
+    if plan.letter == "f" and plan.itemsize > 0 and plan.itemsize < 8:
+        width = 4
+        dtype = MEMBER_F32
+    elif plan.itemsize > 0 and plan.letter != "f" and not (plan.letter == "u" and plan.itemsize == 8):
+        letter = "i"
+        dtype = MEMBER_I64
+    if accept != 0 and (accept & (1 << dtype)) == 0:
+        if (accept & (1 << MEMBER_F64)) != 0:
+            letter = "f"
+            width = 8
+            dtype = MEMBER_F64
+        elif (accept & (1 << MEMBER_F32)) != 0:
+            letter = "f"
+            width = 4
+            dtype = MEMBER_F32
+        elif (accept & (1 << MEMBER_I64)) != 0:
+            letter = "i"
+            width = 8
+            dtype = MEMBER_I64
+    return dtype
+
+
+def _table_plan(name: String, descriptor: Int) raises -> ArrowTablePlan:
+    """The `mojolearn_table` at `descriptor` read as an ArrowTablePlan: every piece checked (an ARROW piece of a
+    boolean, integer or floating column, not released, its length and buffers) and the columns' dtype promoted; the
+    pieces must cover each column's rows. Words and formats only: no element is read. Once per table."""
     if descriptor == 0:
         raise Error("ValueError: mojolearn core: " + name + ": a table (MOJOLEARN_X_TABLE) needs its mojolearn_table "
                     + "descriptor")
@@ -421,36 +492,5 @@ def table_numeric_array(name: String, descriptor: Int, accept: Int, mut held: Li
         if start[j] != rows:
             raise Error("ValueError: mojolearn core: " + name + " column " + String(j) + ": its pieces hold "
                         + String(start[j]) + " rows of a table of " + String(rows))
-    # the written dtype: float64 unless the columns are floats of at most 4 bytes (float32) or integers / booleans
-    # that int64 holds (int64); a uint64 column goes to float64, as numpy promotes uint64 with a signed integer
-    var source = _arrow_member_code(plan.letter, plan.itemsize) if plan.itemsize > 0 else MEMBER_F64
-    var letter = String("f")
-    var width = 8
-    var dtype = MEMBER_F64
-    if plan.letter == "f" and plan.itemsize > 0 and plan.itemsize < 8:
-        width = 4
-        dtype = MEMBER_F32
-    elif plan.itemsize > 0 and plan.letter != "f" and not (plan.letter == "u" and plan.itemsize == 8):
-        letter = "i"
-        dtype = MEMBER_I64
-    if accept != 0 and (accept & (1 << dtype)) == 0:
-        # the reader does not take it: the first of float64, float32, int64 it takes (one choice per table)
-        if (accept & (1 << MEMBER_F64)) != 0:
-            letter = "f"
-            width = 8
-            dtype = MEMBER_F64
-        elif (accept & (1 << MEMBER_F32)) != 0:
-            letter = "f"
-            width = 4
-            dtype = MEMBER_F32
-        elif (accept & (1 << MEMBER_I64)) != 0:
-            letter = "i"
-            width = 8
-            dtype = MEMBER_I64
-    var count = rows * cols
-    held = List[UInt64](unsafe_uninit_length=max((count * width + 7) // 8, 1))
-    var address = Int(held.unsafe_ptr())
-    if count > 0:
-        arrow_table_write(plan, address, letter, width, name)
     _ = len(start)
-    return TableArray(address, rows, cols, plan.rank, dtype, source)
+    return plan^

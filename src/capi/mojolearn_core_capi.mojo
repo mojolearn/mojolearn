@@ -287,7 +287,7 @@ from core.member_state_table import member_state_locks_add  # lane core-audit2: 
 # lane old-python-core r2 F8: THE TABLE X (MOJOLEARN_X_TABLE), admitted once at this boundary; read by the Gbdt member
 from core.admission_table import table_reorder, TABLE_X, TABLE_INFO_WORDS, table_call_in
 # lane caps2-core (caps-behind-c item 1): a y / sample_weight given as a table of Arrow number columns
-from core.arrow_table_plan import table_numeric_array
+from core.arrow_table_plan import table_numeric_array, table_label_word
 from core.member_families import MEMBER_FAMILY_GBDT
 # lane capi-root2 (item 6): a method's array block, built by the core (was `_ArrayBlock` / `_array_block` / `_block_into`)
 from core.member_array_block import MemberArrayBlock, member_array_block, member_array_block_into
@@ -2818,6 +2818,11 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
     if fields < 0 or steps > CAPI_X_STEPS_MAX:
         return _arguments("mojolearn_member_output_form: flags is a method's query + 1 plus MOJOLEARN_X_STEPS(t), plus "
             + "MOJOLEARN_SIZE_FIT_OUTPUT for a fit output, got " + String(flags))
+    if fit_ask and y_dtype >= 0 and (y_dtype & TABLE_X) != 0:
+        # lane caps2-core: a table y's word holds no dtype (its low byte 0 read as float32 labels): the caller asks
+        # mojolearn_member_y_word first. One compare for every other sizing call (form_x comes through here too)
+        return _arguments("mojolearn_member_output_form: y_dtype is a table's (MOJOLEARN_X_TABLE); pass the word "
+            + "mojolearn_member_y_word answers for that y")
     try:
         var entry = _entry(family, state)
         if column_forward_owned(entry[].library):  # lane dev-cpu: a CPU state's form (one compare)
@@ -2847,6 +2852,25 @@ def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, row
         return CAPI_OK
     except error:
         return _refused(String(error))
+
+
+@export
+def mojolearn_member_y_word(y: Int, y_dtype: Int, word: Int) abi("C") -> Int:
+    """THE y DTYPE WORD OF A TABLE y (lane caps2-core; caps2-adapt's finding: a fit-output form read the
+    MOJOLEARN_X_TABLE word's low byte, 0, as float32 labels): `*word` the y dtype word the coming fit keeps for the table
+    at `y` (core/arrow_table_plan.mojo `table_label_word`: the pieces' words and Arrow formats only, the same rule as
+    `_strided_in`'s table y), any other `y_dtype` as given. Once per sizing of a fit given such a y; no lock (reads the
+    caller's words only)."""
+    if word == 0:
+        return _arguments("mojolearn_member_y_word: word is NULL")
+    var answer = y_dtype
+    if y != 0 and y_dtype >= 0 and (y_dtype & TABLE_X) != 0:
+        try:
+            answer = table_label_word(y, ADMIT_ACCEPT_CORE_REALS)
+        except error:
+            return _refused(String(error))
+    MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=word)[] = Int64(answer)
+    return CAPI_OK
 
 
 #: lane thin3-core: capi/mojolearn_core.h MOJOLEARN_FEATURES_VECTOR, the `features` word of a sizing call for a RANK-1 X

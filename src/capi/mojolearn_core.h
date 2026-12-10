@@ -1549,6 +1549,14 @@ int64_t mojolearn_member_output_form(int64_t family, int64_t state, int64_t op, 
 #define MOJOLEARN_X_FORM_WORDS 17
 int64_t mojolearn_member_output_form_x(int64_t family, int64_t state, int64_t op, int64_t flags, const void *x,
                                        int64_t x_dtype, int64_t targets, int64_t y_dtype, int64_t *form);
+/* ABI 15 (lane caps2-core, same bump): THE y DTYPE WORD OF A TABLE y. A fit-output form (MOJOLEARN_SIZE_FIT_OUTPUT)
+ * reads the coming y's dtype word for the labels' dtype; a y given as a table of Arrow number columns
+ * (MOJOLEARN_X_TABLE in y_dtype) holds no dtype in its word. Ask this first with the same y and y_dtype: *word is the
+ * y dtype word the fit will keep (the columns' own label dtype where a classifier keeps it, bool / int8 / int16 /
+ * uint8 .. uint64 / float16, else float64, float32 or int64 as the core writes the table; MOJOLEARN_LAYOUT_Y_MATRIX
+ * for several columns), read from the table's piece words and Arrow formats only. Any other y_dtype is answered as
+ * given. The two form entries refuse a fit-output ask whose y_dtype still carries MOJOLEARN_X_TABLE. */
+int64_t mojolearn_member_y_word(const void *y, int64_t y_dtype, int64_t *word);
 int64_t mojolearn_member_list_counts(int64_t family, int64_t state, int64_t op, int64_t flags, int64_t *counts,
                                      int64_t cap, int64_t *t);
 

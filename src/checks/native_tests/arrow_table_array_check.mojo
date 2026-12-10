@@ -19,7 +19,7 @@ words in memory. Independent units, run by TestSuite.
 from std.testing import TestSuite
 from std.math import isnan
 from checks.native_tests.testsuite_cases import require
-from core.arrow_table_plan import table_numeric_array, TableArray, ARROW_TABLE_COLUMN_ARROW
+from core.arrow_table_plan import table_numeric_array, TableArray, ARROW_TABLE_COLUMN_ARROW, table_label_word
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, MEMBER_BOOL
 from core.admission_array import ADMIT_ACCEPT_CORE_REALS, ADMIT_ACCEPT_FLOATS
 
@@ -279,6 +279,70 @@ def test_an_empty_y_table_keeps_an_address() raises:
     require(t.rows == 0 and t.address != 0, "an empty table keeps a non-zero address")
     _ = len(held)
     _ = column.array_at()
+
+
+def _table_of(column: _Column, rows: Int, mut pieces: List[Int64], mut table: List[Int64]) -> Int:
+    """One ARROW piece's mojolearn_table (its words in the caller's two lists, kept alive by the caller)."""
+    pieces = List[Int64](length=12, fill=Int64(0))
+    pieces[0] = Int64(ARROW_TABLE_COLUMN_ARROW)
+    pieces[2] = Int64(rows)
+    pieces[4] = Int64(column.array_at())
+    pieces[5] = Int64(column.schema_at())
+    table = List[Int64](length=6, fill=Int64(0))
+    table[0] = Int64(rows)
+    table[1] = Int64(1)
+    table[2] = Int64(1)
+    table[3] = Int64(Int(pieces.unsafe_ptr()))
+    return Int(table.unsafe_ptr())
+
+
+def test_the_sizing_word_of_a_table_y() raises:
+    # lane caps2-core (caps2-adapt's finding; capi mojolearn_member_y_word): a fit-output form reads the coming y's dtype
+    # word; a table y's word is its columns' kept label dtype (uint8 kept, int32 written int64), never the TABLE word's
+    # low byte 0 (float32); several columns carry the y-matrix bit
+    var u8 = _words(2, 1)
+    var u8_column = _Column(67, 2, 0, u8^, List[UInt8](), False)  # 'C': uint8
+    var pieces = List[Int64]()
+    var table = List[Int64]()
+    var t = _table_of(u8_column, 2, pieces, table)
+    require(table_label_word(t, ADMIT_ACCEPT_CORE_REALS) == MEMBER_U8, "uint8 labels keep uint8")
+    var i32_values: List[Int] = [1, 2]
+    var i32_column = _Column(105, 2, 0, _i32(i32_values), List[UInt8](), False)  # 'i': int32
+    t = _table_of(i32_column, 2, pieces, table)
+    require(table_label_word(t, ADMIT_ACCEPT_CORE_REALS) == MEMBER_I64, "int32 labels are written int64")
+    var f_values: List[Float64] = [1.5, 2.5]
+    var f_column = _Column(102, 2, 0, _f32(f_values), List[UInt8](), False)  # 'f': float32
+    t = _table_of(f_column, 2, pieces, table)
+    require(table_label_word(t, ADMIT_ACCEPT_CORE_REALS) == MEMBER_F32, "float32 values stay float32")
+    var a_values: List[Int] = [1, 2]
+    var b_values: List[Int] = [3, 4]
+    var a = _Column(108, 2, 0, _i64(a_values), List[UInt8](), False)
+    var b = _Column(108, 2, 0, _i64(b_values), List[UInt8](), False)
+    var two = List[Int64](length=24, fill=Int64(0))
+    for p in range(2):  # small-loop(the two pieces)
+        two[p * 12] = Int64(ARROW_TABLE_COLUMN_ARROW)
+        two[p * 12 + 1] = Int64(p)
+        two[p * 12 + 2] = Int64(2)
+    two[4] = Int64(a.array_at())
+    two[5] = Int64(a.schema_at())
+    two[16] = Int64(b.array_at())
+    two[17] = Int64(b.schema_at())
+    var wide = List[Int64](length=6, fill=Int64(0))
+    wide[0] = Int64(2)
+    wide[1] = Int64(2)
+    wide[2] = Int64(2)
+    wide[3] = Int64(Int(two.unsafe_ptr()))
+    require(table_label_word(Int(wide.unsafe_ptr()), ADMIT_ACCEPT_CORE_REALS) == (MEMBER_I64 | 4096),
+            "two int64 columns: an int64 y matrix (MOJOLEARN_LAYOUT_Y_MATRIX)")
+    _ = len(pieces)
+    _ = len(table)
+    _ = len(two)
+    _ = len(wide)
+    _ = u8_column.array_at()
+    _ = i32_column.array_at()
+    _ = f_column.array_at()
+    _ = a.array_at()
+    _ = b.array_at()
 
 
 def main() raises:
