@@ -749,7 +749,7 @@
 # LEFT: KNNImputer.get_feature_names_out: Python's positional keywords (input_features) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "405747329413628854"
+.ml_schema_hash <- "643875555217278287"
 .ml_abi_version <- 15L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L)
@@ -7614,9 +7614,9 @@ coef.mojolearn_model <- function(object, ...) .ml_coef_lm(object, "coef_", "inte
   "matmul" = list(arrays = c("a", "b"), values = c(transpose_a = "bool", transpose_b = "bool", identical = "bool", device = "str|None"), outputs = c(product = "array")),
   "SmallByteLanguageModelTrainer.parameter_registry" = list(arrays = c(), values = c(shape = "estimator|None"), outputs = c(registry = "data"), texts = list("registry" = "json")),
   "LanguageModelTrainer.parameter_registry" = list(arrays = c(), values = c(shape = "estimator|None"), outputs = c(registry = "data"), texts = list("registry" = "json")),
-  "lm_corpus.prepare" = list(arrays = c(), values = c(corpus = "str", vocab = "str|tuple|estimator|None", cache_dir = "str|None", vocab_size = "int", min_frequency = "int", vocab_sample_bytes = "int", document_bytes = "int", batch_documents = "int", progress = "None", device = "str|None"), outputs = c(corpus = "scalar")),
-  "lm_corpus.require_vocabulary" = list(arrays = c(), values = c(model = "dict|estimator", tokenizer = "estimator"), outputs = c(tokenizer = "scalar")),
-  "lm_corpus.tokenizer_for" = list(arrays = c(), values = c(model = "dict|estimator", vocabulary = "str|tuple|estimator"), outputs = c(tokenizer = "scalar")),
+  "lm_corpus.prepare" = list(arrays = c(), values = c(corpus = "str", vocab = "str|tuple|estimator|None", cache_dir = "str|None", vocab_size = "int", min_frequency = "int", vocab_sample_bytes = "int", document_bytes = "int", batch_documents = "int", progress = "None", device = "str|None"), outputs = c(corpus = "scalar"), handles = list("corpus" = list(family = 70))),
+  "lm_corpus.require_vocabulary" = list(arrays = c(), values = c(model = "dict|estimator", tokenizer = "estimator"), outputs = c(tokenizer = "scalar"), handles = list("tokenizer" = list(family = 70, given = "tokenizer"))),
+  "lm_corpus.tokenizer_for" = list(arrays = c(), values = c(model = "dict|estimator", vocabulary = "str|tuple|estimator"), outputs = c(tokenizer = "scalar"), handles = list("tokenizer" = list(family = 70, given = "vocabulary"))),
   "models.plan_for" = list(arrays = c(), values = c(config = "str"), outputs = c(value = "data"), texts = list("value" = "json")),
   "models.catalog" = list(arrays = c(), values = c(), outputs = c(value = "data"), texts = list("value" = "json")),
   "models.verify_catalog_entry" = list(arrays = c("inputs"), values = c(name = "str", source = "estimator|str|None", numeric_mode = "str|None", cache = "str|None", device = "str|None"), outputs = c(value = "data"), lists = c("inputs"), texts = list("value" = "json")),

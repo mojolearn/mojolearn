@@ -86,7 +86,7 @@ static void p1c2_causal_part(void) {
         int64_t wrong_n[2] = {0, 2};
         REFUSED(mojolearn_estimator_new_with_handles("ParallelCausalLM.load", 2, keys, kinds, numbers, wrong_n, texts,
                                                      wrong, NULL, &fam, &model), "a layer map of the wrong length");
-        EXPECT_TEXT("layer_devices requires one nonnegative device index per layer");
+        EXPECT_TEXT("ValueError: layer_devices requires one nonnegative device index per layer");
     }
 }
 

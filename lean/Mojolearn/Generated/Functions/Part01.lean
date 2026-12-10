@@ -278,31 +278,31 @@ end Mojolearn
 
 namespace Mojolearn.Image
 
-/-- Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means). Arrays: `image` (labels). Python's `image.resize`; returns its output. -/
+/-- Resize an image or a volume to output_shape (skimage.transform.resize; convention 'pil' Pillow's Image.resize, 'area' window means). Arrays: `image` (labels/U8/U32). Python's `image.resize`; returns its output. -/
 def resize (image : NDArray) (outputShape : Arg) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (clip : Arg := .unset) (preserveRange : Arg := .unset) (antiAliasing : Arg := .unset) (antiAliasingSigma : Arg := .unset) (convention : Arg := .unset) (resample : Arg := .unset) (box : Arg := .unset) (reducingGap : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 139 "image.resize" (#[("image", (Option.some image))]) (Runtime.given #[("output_shape", outputShape), ("order", order), ("mode", mode), ("cval", cval), ("clip", clip), ("preserve_range", preserveRange), ("anti_aliasing", antiAliasing), ("anti_aliasing_sigma", antiAliasingSigma), ("convention", convention), ("resample", resample), ("box", box), ("reducing_gap", reducingGap), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Scale an image or a volume by scale (skimage.transform.rescale). Arrays: `image` (labels). Python's `image.rescale`; returns its output. -/
+/-- Scale an image or a volume by scale (skimage.transform.rescale). Arrays: `image` (labels/U8/U32). Python's `image.rescale`; returns its output. -/
 def rescale (image : NDArray) (scale : Arg) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (clip : Arg := .unset) (preserveRange : Arg := .unset) (antiAliasing : Arg := .unset) (antiAliasingSigma : Arg := .unset) (channelAxis : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 140 "image.rescale" (#[("image", (Option.some image))]) (Runtime.given #[("scale", scale), ("order", order), ("mode", mode), ("cval", cval), ("clip", clip), ("preserve_range", preserveRange), ("anti_aliasing", antiAliasing), ("anti_aliasing_sigma", antiAliasingSigma), ("channel_axis", channelAxis), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Zoom an array with spline interpolation (scipy.ndimage.zoom). Arrays: `input` (labels). Python's `image.zoom`; returns its output. -/
+/-- Zoom an array with spline interpolation (scipy.ndimage.zoom). Arrays: `input` (labels/U8/U32). Python's `image.zoom`; returns its output. -/
 def zoom (input : NDArray) (zoom : Arg) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (gridMode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 141 "image.zoom" (#[("input", (Option.some input))]) (Runtime.given #[("zoom", zoom), ("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("grid_mode", gridMode), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). Arrays: `input` (labels), `coordinates` (labels). Python's `image.map_coordinates`; returns its output. -/
+/-- Interpolate an array at given coordinates (scipy.ndimage.map_coordinates). Arrays: `input` (labels/U8/U32), `coordinates` (labels). Python's `image.map_coordinates`; returns its output. -/
 def mapCoordinates (input : NDArray) (coordinates : NDArray) (output : Arg := .unset) (order : Arg := .unset) (mode : Arg := .unset) (cval : Arg := .unset) (prefilter : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 142 "image.map_coordinates" (#[("input", (Option.some input)), ("coordinates", (Option.some coordinates))]) (Runtime.given #[("output", output), ("order", order), ("mode", mode), ("cval", cval), ("prefilter", prefilter), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). Arrays: `input` (labels). Python's `image.spline_filter`; returns its output. -/
+/-- The multidimensional B-spline prefilter (scipy.ndimage.spline_filter). Arrays: `input` (labels/U8/U32). Python's `image.spline_filter`; returns its output. -/
 def splineFilter (input : NDArray) (order : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 143 "image.spline_filter" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). Arrays: `input` (labels). Python's `image.spline_filter1d`; returns its output. -/
+/-- The B-spline prefilter along one axis (scipy.ndimage.spline_filter1d). Arrays: `input` (labels/U8/U32). Python's `image.spline_filter1d`; returns its output. -/
 def splineFilter1d (input : NDArray) (order : Arg := .unset) (axis : Arg := .unset) (output : Arg := .unset) (mode : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 144 "image.spline_filter1d" (#[("input", (Option.some input))]) (Runtime.given #[("order", order), ("axis", axis), ("output", output), ("mode", mode), ("numeric_mode", numericMode), ("device", device)] kwargs)
 
-/-- Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode). Arrays: `data` (labels). Python's `image.resample_to_spacing`; returns its output. -/
+/-- Resample a volume from current_spacing to new_spacing as nnU-Net does (separate out-of-plane axis, label mode). Arrays: `data` (labels/U8/U32). Python's `image.resample_to_spacing`; returns its output. -/
 def resampleToSpacing (data : NDArray) (currentSpacing : Arg) (newSpacing : Arg) (isSeg : Arg := .unset) (order : Arg := .unset) (orderZ : Arg := .unset) (forceSeparateZ : Arg := .unset) (separateZAnisotropyThreshold : Arg := .unset) (channelAxis : Arg := .unset) (numericMode : Arg := .unset) (device : Arg := .unset) (kwargs : Kwargs := #[]) : IO Value :=
   Runtime.function 145 "image.resample_to_spacing" (#[("data", (Option.some data))]) (Runtime.given #[("current_spacing", currentSpacing), ("new_spacing", newSpacing), ("is_seg", isSeg), ("order", order), ("order_z", orderZ), ("force_separate_z", forceSeparateZ), ("separate_z_anisotropy_threshold", separateZAnisotropyThreshold), ("channel_axis", channelAxis), ("numeric_mode", numericMode), ("device", device)] kwargs)
 

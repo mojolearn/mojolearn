@@ -53,7 +53,7 @@ from core.function_call import (
 
 comptime FUNCTION_SCHEMA_COUNT = 562
 # The schema hash (tools/ops/gen_member_schema.py `schema_hash`: the manifest covers the functions).
-comptime FUNCTION_SCHEMA_HASH = 405747329413628854
+comptime FUNCTION_SCHEMA_HASH = 643875555217278287
 # The table index of each function (by its public path).
 comptime FUNCTION_INDEX_REFINE = 0
 comptime FUNCTION_INDEX_KNN_GRAPH = 1
@@ -35919,7 +35919,7 @@ def _params_139() -> SchemaEstimator:
 def _layout_139() -> FunctionLayout:
     """image.resize: its call layout (core/schema/functions/image.json)."""
     var lay = FunctionLayout(String("resize"), String("image.resize"), String("mojolearn.image.functions.v1"), 0, 0, 8, 45, 7)
-    var a0 = FunctionArraySpec(String("image"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("image"), FUNCTION_DTYPE_LABELS | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32, -1, FUNCTION_RANK_ANY, 0)
     a0.role = String("image")
     a0.dtype_slot = 9
     a0.rank_slot = 0
@@ -36172,7 +36172,7 @@ def _params_140() -> SchemaEstimator:
 def _layout_140() -> FunctionLayout:
     """image.rescale: its call layout (core/schema/functions/image.json)."""
     var lay = FunctionLayout(String("rescale"), String("image.rescale"), String("mojolearn.image.functions.v1"), 1, 0, 8, 45, 7)
-    var a0 = FunctionArraySpec(String("image"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("image"), FUNCTION_DTYPE_LABELS | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32, -1, FUNCTION_RANK_ANY, 0)
     a0.role = String("image")
     a0.dtype_slot = 9
     a0.rank_slot = 0
@@ -36366,7 +36366,7 @@ def _params_141() -> SchemaEstimator:
 def _layout_141() -> FunctionLayout:
     """image.zoom: its call layout (core/schema/functions/image.json)."""
     var lay = FunctionLayout(String("zoom"), String("image.zoom"), String("mojolearn.image.functions.v1"), 2, 0, 8, 45, 7)
-    var a0 = FunctionArraySpec(String("input"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("input"), FUNCTION_DTYPE_LABELS | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32, -1, FUNCTION_RANK_ANY, 0)
     a0.role = String("image")
     a0.dtype_slot = 9
     a0.rank_slot = 0
@@ -36516,7 +36516,7 @@ def _params_142() -> SchemaEstimator:
 def _layout_142() -> FunctionLayout:
     """image.map_coordinates: its call layout (core/schema/functions/image.json)."""
     var lay = FunctionLayout(String("map_coordinates"), String("image.map_coordinates"), String("mojolearn.image.functions.v1"), 3, 0, 8, 45, 7)
-    var a0 = FunctionArraySpec(String("input"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("input"), FUNCTION_DTYPE_LABELS | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32, -1, FUNCTION_RANK_ANY, 0)
     a0.role = String("image")
     a0.dtype_slot = 9
     a0.rank_slot = 0
@@ -36640,7 +36640,7 @@ def _params_143() -> SchemaEstimator:
 def _layout_143() -> FunctionLayout:
     """image.spline_filter: its call layout (core/schema/functions/image.json)."""
     var lay = FunctionLayout(String("spline_filter"), String("image.spline_filter"), String("mojolearn.image.functions.v1"), 4, 0, 8, 45, 7)
-    var a0 = FunctionArraySpec(String("input"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("input"), FUNCTION_DTYPE_LABELS | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32, -1, FUNCTION_RANK_ANY, 0)
     a0.role = String("image")
     a0.dtype_slot = 9
     a0.rank_slot = 0
@@ -36774,7 +36774,7 @@ def _params_144() -> SchemaEstimator:
 def _layout_144() -> FunctionLayout:
     """image.spline_filter1d: its call layout (core/schema/functions/image.json)."""
     var lay = FunctionLayout(String("spline_filter1d"), String("image.spline_filter1d"), String("mojolearn.image.functions.v1"), 5, 0, 8, 45, 7)
-    var a0 = FunctionArraySpec(String("input"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("input"), FUNCTION_DTYPE_LABELS | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32, -1, FUNCTION_RANK_ANY, 0)
     a0.role = String("image")
     a0.dtype_slot = 9
     a0.rank_slot = 0
@@ -36982,7 +36982,7 @@ def _params_145() -> SchemaEstimator:
 def _layout_145() -> FunctionLayout:
     """image.resample_to_spacing: its call layout (core/schema/functions/image.json)."""
     var lay = FunctionLayout(String("resample_to_spacing"), String("image.resample_to_spacing"), String("mojolearn.image.functions.v1"), 6, 0, 8, 45, 7)
-    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_LABELS, -1, FUNCTION_RANK_ANY, 0)
+    var a0 = FunctionArraySpec(String("data"), FUNCTION_DTYPE_LABELS | FUNCTION_DTYPE_U8 | FUNCTION_DTYPE_U32, -1, FUNCTION_RANK_ANY, 0)
     a0.role = String("image")
     a0.dtype_slot = 9
     a0.rank_slot = 0

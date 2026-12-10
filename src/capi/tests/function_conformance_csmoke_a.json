@@ -16,6 +16,6 @@
      "refusal": null},
     {"function": "set_numeric_mode", "column": "gpu_fast", "fixture": "capi/tests/smoke_misc_b.h:128-140 (lane misc-b): a fast library's own mode is accepted and its previous default, 'fast', answered as JSON text (an identical library's twin is function_conformance_misc_b.json case 2)",
      "values": [{"key": "mode", "kind": "str", "text": "fast"}], "arrays": [],
-     "expect": [{"name": "value", "values": [34, 102, 97, 115, 116, 34], "tolerance": 0}], "refusal": null}
+     "expect": [{"name": "value", "text": "\"fast\""}], "refusal": null}
   ]
 }

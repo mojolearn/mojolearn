@@ -1135,7 +1135,9 @@ static int64_t mc_function(mc_case *c, const char *path, int64_t call, mc_slot *
 
 /* version 2 `states`: each {of, at, as} of the call's answer taken as a state of the case. A RESULT with a "family"
    field (mojolearn_estimator_result's form): handle = of[at], family = family[at]; else of's int64 pairs: family =
-   of[2 at], handle = of[2 at + 1]. The class by mojolearn_estimator_class; freed at the case's end. */
+   of[2 at], handle = of[2 at + 1]; an ESTIMATOR field, or one scalar handle (a function's handle_of output, read
+   exact from its RESULT field): the handle alone, its family that of its class (mojolearn_estimator_describe). The
+   class by mojolearn_estimator_class; freed at the case's end. */
 static void mc_take_states(mc_case *c, const mc_slot *answer, int64_t list) {
     const cr_record *r = c->r;
     for (int64_t e = cr_first(r, list); e >= 0; e = cr_after(r, list, e)) {
@@ -1146,6 +1148,7 @@ static void mc_take_states(mc_case *c, const mc_slot *answer, int64_t list) {
         if (mc_read(c, answer, of, &f) != 0) continue;
         int has_family = mc_read_quiet(c, answer, "family", &fam, 1) == 0;
         int64_t family = -1, state = 0;
+        int scalar_handle = 0;
         if (has_family && at < f.count && at < fam.count) {
             state = mc_word(&f, at);
             family = mc_word(&fam, at);
@@ -1154,12 +1157,38 @@ static void mc_take_states(mc_case *c, const mc_slot *answer, int64_t list) {
         } else if (!has_family && 2 * at + 1 < f.count) {
             family = mc_word(&f, 2 * at);
             state = mc_word(&f, 2 * at + 1);
+        } else if (!has_family && at == 0 && f.count == 1) {
+            /* lane fix-conv-ab: a function's SCALAR state output (lm_corpus.prepare's corpus, check_cv's cv: a scalar
+               I64 handle, the schema's handle_of; its family not answered). mc_function's field of it is the values
+               buffer's double; the handle's exact int64 word is the RESULT's field of that name. audit fix-conv-ab: only
+               that exact int64 word is a handle (every handle_of output is a RESULT I64 scalar); a scalar of any other
+               dtype, or one not in the RESULT, is no state (a number read through a double is never taken as one) */
+            mc_field g;
+            memset(&g, 0, sizeof g);
+            if (answer->result != 0 && of != NULL && mc_result_field(answer->result, of, &g) == 0 &&
+                g.dtype == MOJOLEARN_DTYPE_I64)
+                state = mc_word(&g, 0);
+            mc_field_free(&g);
+            scalar_handle = 1;
         }
         mc_field_free(&fam);
         mc_field_free(&f);
         if (state == 0) {
             mc_fail(c, "states: %s holds no state at %lld", of ? of : "?", (long long)at);
             continue;
+        }
+        const char *cls = mc_class(c, state, "");
+        if (scalar_handle && cls[0] == 0) {
+            /* audit fix-conv-ab: a scalar taken as a handle must be a live state (it answers its class); anything else
+               is a wrong handle and fails here, never a state of family -1 every later call misreads */
+            mc_fail(c, "states: %s = %lld is not a live state handle (no class)", of ? of : "?", (long long)state);
+            continue;
+        }
+        if (family < 0 && cls[0] != 0) {
+            /* lane fix-conv-ab: a handle answered without its family (an ESTIMATOR output, a scalar handle): the family
+               of its class (mojolearn_estimator_describe), which every later call of the state names */
+            int64_t described = -1, kind = 0, n_params = 0;
+            if (mojolearn_estimator_describe(cls, &described, &kind, &n_params) == 0) family = described;
         }
         mc_slot *s = mc_slot_new(c, as, MC_STATE);
         if (s == NULL) {
@@ -1168,7 +1197,7 @@ static void mc_take_states(mc_case *c, const mc_slot *answer, int64_t list) {
         }
         s->family = family;
         s->state = state;
-        s->cls = mc_class(c, state, "");
+        s->cls = cls;
     }
 }
 

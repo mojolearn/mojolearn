@@ -393,10 +393,19 @@ comptime FN_SMALLBYTELANGUAGEMODELTRAINER_PARAMETER_REGISTRY = "SmallByteLanguag
 comptime FN_LANGUAGEMODELTRAINER_PARAMETER_REGISTRY = "LanguageModelTrainer.parameter_registry"
 #: Tokenize a corpus file once and return a TokenizedCorpus: train a vocabulary on its training range, or use yours; the token ids are cached.
 comptime FN_LM_CORPUS_PREPARE = "lm_corpus.prepare"
+#: lm_corpus.prepare's corpus is a state handle: FunctionOutputs.take_handle("corpus", FN_LM_CORPUS_PREPARE_CORPUS_HANDLE_FAMILY), unless FunctionOutputs.handle("corpus") is the estimator you gave as FN_LM_CORPUS_PREPARE_CORPUS_GIVEN_PARAM.
+comptime FN_LM_CORPUS_PREPARE_CORPUS_HANDLE_FAMILY = 70
+comptime FN_LM_CORPUS_PREPARE_CORPUS_GIVEN_PARAM = ""
 #: Check that tokenizer is the vocabulary model was trained on, and return it.
 comptime FN_LM_CORPUS_REQUIRE_VOCABULARY = "lm_corpus.require_vocabulary"
+#: lm_corpus.require_vocabulary's tokenizer is a state handle: FunctionOutputs.take_handle("tokenizer", FN_LM_CORPUS_REQUIRE_VOCABULARY_TOKENIZER_HANDLE_FAMILY), unless FunctionOutputs.handle("tokenizer") is the estimator you gave as FN_LM_CORPUS_REQUIRE_VOCABULARY_TOKENIZER_GIVEN_PARAM.
+comptime FN_LM_CORPUS_REQUIRE_VOCABULARY_TOKENIZER_HANDLE_FAMILY = 70
+comptime FN_LM_CORPUS_REQUIRE_VOCABULARY_TOKENIZER_GIVEN_PARAM = "tokenizer"
 #: A tokenizer for vocabulary, checked against the vocabulary model was trained on.
 comptime FN_LM_CORPUS_TOKENIZER_FOR = "lm_corpus.tokenizer_for"
+#: lm_corpus.tokenizer_for's tokenizer is a state handle: FunctionOutputs.take_handle("tokenizer", FN_LM_CORPUS_TOKENIZER_FOR_TOKENIZER_HANDLE_FAMILY), unless FunctionOutputs.handle("tokenizer") is the estimator you gave as FN_LM_CORPUS_TOKENIZER_FOR_TOKENIZER_GIVEN_PARAM.
+comptime FN_LM_CORPUS_TOKENIZER_FOR_TOKENIZER_HANDLE_FAMILY = 70
+comptime FN_LM_CORPUS_TOKENIZER_FOR_TOKENIZER_GIVEN_PARAM = "vocabulary"
 #: The ModelPlan of a Hugging Face config, as JSON text: the model kind, its sizes, the block options, the checkpoint tensor names of every layer; or UnsupportedModel naming the unsupported model type or field.
 comptime FN_MODELS_PLAN_FOR = "models.plan_for"
 #: The records of the shipped model catalog, as JSON text (a list of objects: each model's name, kind, import, inputs, outputs, check input and recorded output digests, status).

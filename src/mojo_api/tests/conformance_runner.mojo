@@ -58,6 +58,8 @@ from mojo_api.member import (
     named_text, named_none, named_numbers, named_texts, named_integers, named_array, NamedOutputs, text_values,
 )
 from mojo_api.member import named_tensors
+from mojo_api.member import _family_of  # (lane fix-conv-ab: a family-less state output's family, by its class)
+from mojo_api.member import _class_of  # (audit fix-conv-ab: a scalar handle is a live state before a Member owns it)
 # (lane last-g3: the estimator cases, replayed in full)
 from mojo_api.member import named_dict, named_bytes
 from core.member_abi import MEMBER_OP_PREDICT
@@ -2378,6 +2380,7 @@ def _mc_take_states(mut c: MCase, r: CaseRecord, o: MOut, node: Int):
         var as_name = r.text(r.get(e, "as"))
         var family = -1
         var state = 0
+        var scalar_handle = False
         var why = String("")
         try:
             var f = _mc_out_read(o, of_name)
@@ -2396,14 +2399,36 @@ def _mc_take_states(mut c: MCase, r: CaseRecord, o: MOut, node: Int):
             elif not has_family and 2 * item + 1 < len(f.values):
                 family = Int(_mc_word(f, 2 * item))
                 state = Int(_mc_word(f, 2 * item + 1))
+            elif not has_family and item == 0 and len(f.values) == 1:
+                # lane fix-conv-ab (mc_take_states): a function's SCALAR state output (lm_corpus.prepare's corpus,
+                # check_cv's cv: the schema's handle_of); its scalar field is the values buffer's double, the exact
+                # int64 word the RESULT's field of that name. audit fix-conv-ab: only that exact int64 word is a handle
+                # (every handle_of output is a RESULT I64 scalar); a scalar of any other dtype, or one not in the
+                # RESULT, is no state (a number read through a double is never taken as one)
+                scalar_handle = True
+                for k in range(o.n_scalar, len(o.fields)):  # small-loop(the answer's RESULT fields)
+                    if o.fields[k].name == of_name and o.fields[k].dtype == MEMBER_I64:
+                        state = Int(_mc_word(o.fields[k], 0))
+                        break
         except err:
             why = String(err)
         if why.byte_length() > 0:
             _mc_fail(c, "states: " + why)
         elif state == 0:
             _mc_fail(c, "states: " + of_name + " holds no state at " + String(item))
+        elif scalar_handle and len(_class_of(state)) <= 1:
+            # audit fix-conv-ab: a scalar taken as a handle must be a live state (it answers its class); anything else
+            # is a wrong handle and fails here, never owned (and freed) by a Member of family -1
+            _mc_fail(c, "states: " + of_name + " = " + String(state) + " is not a live state handle (no class)")
         else:
             var made = Member(family=family, minted=state)
+            if family < 0 and len(made.class_bytes) > 1:
+                # lane fix-conv-ab (mc_take_states): a handle answered without its family (an ESTIMATOR output, a
+                # scalar handle): the family of its class (mojolearn_estimator_describe), which every later call names
+                try:
+                    made.state_family = _family_of(text_of(made.class_bytes, len(made.class_bytes) - 1))
+                except:
+                    pass
             c.states.append(made^)
             _mc_name(c, as_name, 1, len(c.states) - 1)
 

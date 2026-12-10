@@ -31,7 +31,15 @@ static void smoke_misca2(void) {
         CHECK(family == MOJOLEARN_FAMILY_CONFORMAL, "SplitConformalRegressor's family is %lld", (long long)family);
         if (state) OK(mojolearn_member_free(family, state));
     }
-    /* KernelExplainer(model=lr, data=8 x 2): EXPLAIN */
+    /* KernelExplainer(model=lr, data=8 x 2): EXPLAIN. lane fix-hand: over a FITTED lr: the explainer's construction
+       computes expected_value, the mean model output over `data` (the old class's docstring, 216b2387dc
+       bindings/mojolearn/_trees_explainers.py KernelExplainer: "model : estimator  A fitted mojolearn estimator"), so
+       an unfitted lr is refused there ("call fit before predict"), as Python refused it */
+    {
+        static const double y8[8] = {0, 1, 1, 2, 10, 11, 11, 12};
+        OK(mojolearn_member_fit(lr_family, lr, MA2_XE64, 8, 2, MOJOLEARN_DTYPE_F64, y8, 8, 1, MOJOLEARN_DTYPE_F64, NULL,
+                                0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    }
     {
         const char *keys[2] = {"model", "data"};
         int64_t kinds[2] = {MOJOLEARN_VALUE_ESTIMATOR, MOJOLEARN_VALUE_ARRAY};

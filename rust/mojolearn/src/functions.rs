@@ -15692,7 +15692,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_PREPARE: FunctionCell = FunctionCell::new(c"lm_corpus.prepare");
+    static F_PREPARE: FunctionCell = FunctionCell::formed(c"lm_corpus.prepare", &[], false, &[OutputForm { name: "corpus", handle: true, handle_family: 70, given: "", ..OutputForm::BASE }]);
 
     /// Check that tokenizer is the vocabulary model was trained on, and return it.
     ///
@@ -15723,7 +15723,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_REQUIRE_VOCABULARY: FunctionCell = FunctionCell::new(c"lm_corpus.require_vocabulary");
+    static F_REQUIRE_VOCABULARY: FunctionCell = FunctionCell::formed(c"lm_corpus.require_vocabulary", &[], false, &[OutputForm { name: "tokenizer", handle: true, handle_family: 70, given: "tokenizer", ..OutputForm::BASE }]);
 
     /// A tokenizer for vocabulary, checked against the vocabulary model was trained on.
     ///
@@ -15754,7 +15754,7 @@ pub mod lm_corpus {
         }
     }
 
-    static F_TOKENIZER_FOR: FunctionCell = FunctionCell::new(c"lm_corpus.tokenizer_for");
+    static F_TOKENIZER_FOR: FunctionCell = FunctionCell::formed(c"lm_corpus.tokenizer_for", &[], false, &[OutputForm { name: "tokenizer", handle: true, handle_family: 70, given: "vocabulary", ..OutputForm::BASE }]);
 
 }
 

@@ -235,12 +235,12 @@ static void fx_garch_case(void) {
         OK(mojolearn_member_free(family2, again));
     }
     REFUSED(fx_fit(family, state, y, FX_S, 5, 0, NULL, NULL, NULL, NULL, NULL), "GARCH.fit of 5 observations");
-    EXPECT_TEXT("GARCH: each series needs at least 10 observations");
+    EXPECT_TEXT("ValueError: GARCH: each series needs at least 10 observations");
     float bad[FX_S * FX_G];
     memcpy(bad, y, sizeof bad);
     bad[7] = NAN;
     REFUSED(fx_fit(family, state, bad, FX_S, FX_G, 0, NULL, NULL, NULL, NULL, NULL), "GARCH.fit of a NaN");
-    EXPECT_TEXT("GARCH: y holds a non-finite value");
+    EXPECT_TEXT("ValueError: GARCH: y holds a non-finite value");
     OK(mojolearn_member_free(family, state));
     /* lane csmoke2-b: the construction rules (p = o = q = 0, o without p, mean='AR', power=3.0) are the member cases
        csmoke_b.p3fcstx_garch_case_no_term, _o_without_p, _mean_ar, _power_three */

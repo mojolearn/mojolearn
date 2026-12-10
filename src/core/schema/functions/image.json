@@ -14,7 +14,7 @@
       "aux_counts": [{"address": 4, "count": {"int": 34}}, {"address": 5, "count": {"int": 35}}, {"address": 6, "count": {"int": 36}}],
       "texts": [{"param": "mode", "address": 7, "length": {"int": 44}}],
       "arrays": [
-        {"name": "image", "role": "image", "dtypes": ["labels"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions, as given (its integer kind decides skimage's scaling)."}
+        {"name": "image", "role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions, as given (its integer kind decides skimage's scaling)."}
       ],
       "params": [
         {"name": "output_shape", "type": "int_list", "default": null, "required": true, "pack": {"address": 4}, "element_text": "TypeError: mojolearn.image.resize: output_shape must be an int, got {element_type}", "kind_texts": ["TypeError: mojolearn.image.resize: output_shape must be a sequence of ints, got {type}", "TypeError: mojolearn.image.resize: output_shape must be a sequence of ints, got {type}", "TypeError: mojolearn.image.resize: output_shape must be a sequence of ints, got {type}", "TypeError: mojolearn.image.resize: output_shape must be a sequence of ints, got {type}", "TypeError: mojolearn.image.resize: output_shape must be a sequence of ints, got {type}", "", ""], "stage": "fit_x", "value": "list|tuple|array", "doc": "The output's lengths; one fewer than the image's axes keeps the last (channel) axis."},
@@ -48,7 +48,7 @@
       "aux_counts": [{"address": 4, "count": {"int": 34}}, {"address": 5, "count": {"int": 35}}],
       "texts": [{"param": "mode", "address": 7, "length": {"int": 44}}],
       "arrays": [
-        {"name": "image", "role": "image", "dtypes": ["labels"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions, as given."}
+        {"name": "image", "role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions, as given."}
       ],
       "params": [
         {"name": "scale", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"41": 1, "50": "value"}}, {"accept": "array", "words": {"41": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.image.rescale: scale must be a real number, got {type}", "TypeError: mojolearn.image.rescale: scale must be a real number, got {type}", "TypeError: mojolearn.image.rescale: scale must be a real number, got {type}", "", "", "TypeError: mojolearn.image.rescale: scale must be a real number, got {type}"], "stage": "fit_x", "value": "int|float|list|tuple", "doc": "One factor for every spatial axis, or one per spatial axis (a one-item sequence is one factor, as Python reads it)."},
@@ -78,7 +78,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 34}}],
       "arrays": [
-        {"name": "input", "role": "image", "dtypes": ["labels"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."}
+        {"name": "input", "role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."}
       ],
       "params": [
         {"name": "zoom", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"41": 1, "50": "value"}}, {"accept": "array", "words": {"41": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.image.zoom: zoom must be a real number, got {type}", "TypeError: mojolearn.image.zoom: zoom must be a real number, got {type}", "TypeError: mojolearn.image.zoom: zoom must be a real number, got {type}", "", "", "TypeError: mojolearn.image.zoom: zoom must be a real number, got {type}"], "stage": "fit_x", "value": "int|float|list|tuple", "doc": "The factor along each axis: a number for all, or a sequence of one per axis (a one-item sequence for a rank above 1 is refused, as scipy refuses it)."},
@@ -105,7 +105,7 @@
       "dims": {},
       "entry_result": true,
       "arrays": [
-        {"name": "input", "role": "image", "dtypes": ["labels"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."},
+        {"name": "input", "role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."},
         {"name": "coordinates", "role": "coordinates", "dtypes": ["labels"], "dtype_pack": {"int": 19}, "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "pack": {"address": 1}, "doc": "Shape (input.ndim, ...): the position of each output element in input index units."}
       ],
       "params": [
@@ -131,7 +131,7 @@
       "dims": {},
       "entry_result": true,
       "arrays": [
-        {"name": "input", "role": "image", "dtypes": ["labels"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."}
+        {"name": "input", "role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."}
       ],
       "params": [
         {"name": "order", "type": "number", "default": 3, "pack": {"int": 20}, "kind_texts": ["", "TypeError: mojolearn.image.spline_filter: order must be an int, got {type}", "TypeError: mojolearn.image.spline_filter: order must be an int, got {type}", "TypeError: mojolearn.image.spline_filter: order must be an int, got {type}", "TypeError: mojolearn.image.spline_filter: order must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Spline order 0 to 5; orders 0 and 1 return the input's values."},
@@ -154,7 +154,7 @@
       "dims": {},
       "entry_result": true,
       "arrays": [
-        {"name": "input", "role": "image", "dtypes": ["labels"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."}
+        {"name": "input", "role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The input, 1 to 5 dimensions."}
       ],
       "params": [
         {"name": "order", "type": "number", "default": 3, "pack": {"int": 20}, "kind_texts": ["", "TypeError: mojolearn.image.spline_filter1d: order must be an int, got {type}", "TypeError: mojolearn.image.spline_filter1d: order must be an int, got {type}", "TypeError: mojolearn.image.spline_filter1d: order must be an int, got {type}", "TypeError: mojolearn.image.spline_filter1d: order must be an int, got {type}"], "stage": "construct", "value": "int", "doc": "Spline order 0 to 5."},
@@ -179,7 +179,7 @@
       "entry_result": true,
       "aux_counts": [{"address": 4, "count": {"int": 34}}, {"address": 5, "count": {"int": 35}}],
       "arrays": [
-        {"name": "data", "role": "image", "dtypes": ["labels"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "A 2-D or 3-D volume with an optional channel axis."}
+        {"name": "data", "role": "image", "dtypes": ["labels", "U8", "U32"], "dtype_pack": {"int": 9}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "A 2-D or 3-D volume with an optional channel axis."}
       ],
       "params": [
         {"name": "current_spacing", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"41": 1, "50": "value"}}, {"accept": "array", "words": {"41": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.image.resample_to_spacing: current_spacing must be a real number, got {type}", "TypeError: mojolearn.image.resample_to_spacing: current_spacing must be a real number, got {type}", "TypeError: mojolearn.image.resample_to_spacing: current_spacing must be a real number, got {type}", "", "", "TypeError: mojolearn.image.resample_to_spacing: current_spacing must be a real number, got {type}"], "stage": "fit_x", "value": "int|float|list|tuple", "doc": "The voxel size along each spatial axis: a number for all, or a sequence of one per spatial axis."},

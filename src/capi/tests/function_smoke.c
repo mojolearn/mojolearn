@@ -293,6 +293,21 @@ static double *read_output(int64_t function, const char *name, const double *val
     /* ABI 11: a complex field is read into float64 as its (re, im) parts (the header's DTYPES: 2 x count) */
     if (dtype == MOJOLEARN_DTYPE_C64 || dtype == MOJOLEARN_DTYPE_C128) n *= 2;
     double *buf = malloc(sizeof(double) * (size_t)(n > 0 ? n : 1));
+    if (dtype == MOJOLEARN_DTYPE_DATETIME_NS) {
+        /* lane fix-hand: a DATETIME_NS field (int64 nanoseconds; lane caps2-core's resample of a datetime column) is
+           read as stored (dst_dtype -1: the core converts no time words to float64) and each word widened here, as a
+           case's expected values are numbers */
+        int64_t *words = malloc(sizeof(int64_t) * (size_t)(n > 0 ? n : 1));
+        int64_t rc = mojolearn_result_get(result, name, words, (int64_t)sizeof(int64_t) * n, -1, &rows, &cols, &dtype);
+        for (int64_t i = 0; rc == 0 && i < n; i++) buf[i] = (double)words[i];
+        free(words);
+        if (rc != 0) {
+            free(buf);
+            return NULL;
+        }
+        *count = n;
+        return buf;
+    }
     if (mojolearn_result_get(result, name, buf, (int64_t)sizeof(double) * n, MOJOLEARN_DTYPE_F64, &rows, &cols,
                              &dtype) != 0) {
         free(buf);

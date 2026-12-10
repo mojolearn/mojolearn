@@ -50,7 +50,10 @@ the doors do.
 
 Fitted-state blocks (MEMBER_OP_EXPORT / MEMBER_OP_IMPORT), in index order:
   StandardScaler: 0 `MEMBER_BLOCK_SCALARS` float64 [n_features_in_, seen kind
-  (core/scaler_core.mojo SCALER_SEEN_*), seen scalar]; 1 `SCALER_BLOCK_STATS`
+  (core/scaler_core.mojo SCALER_SEEN_*), seen scalar, the fit's with_mean,
+  the fit's with_std] (five words exported; an import takes five, or the
+  first three of a state saved before the flags, which then takes the
+  state's own); 1 `SCALER_BLOCK_STATS`
   (MEMBER_BLOCK_FAMILY) float32 3 x features (mean_, var_, scale_); 2
   `SCALER_BLOCK_SEEN` float32 1 x features (the per-feature seen counts or
   weights; 1 x 0 for a scalar seen kind); 3 `SCALER_BLOCK_COUNTS` int64 1 x
@@ -795,12 +798,20 @@ def _import(slot: _Slot, call: _Call) raises:
     slot[].rows = List[Float32]()
     slot[].rows_ready = 0
     if block == MEMBER_BLOCK_SCALARS:
+        # lane fix-hand: a fitted StandardScaler EXPORTS five words (lane doors-data P9 (b): the fit's with_mean /
+        # with_std as words 3 and 4, set at every fit above), so its import takes the five it exports, or the three
+        # of a state saved before them (the IMPORT_DONE check below appends the state's own flags). Taking three only
+        # refused every save / load round trip and parallel_preprocessing's fit_scaler / transform_scaler.
+        var given = call[].x.rows * call[].x.cols
         var size = 3 if standard else 2
-        if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != size:
-            raise Error("member ABI: the " + estimator + " scalars block is " + String(size) + " host float64 words")
+        if standard and given == 5:
+            size = 5
+        if not call[].x.dense_host(MEMBER_F64) or given != size:
+            raise Error("member ABI: the " + estimator + " scalars block is "
+                        + (String("3 or 5") if standard else String(size)) + " host float64 words")
         var source = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)
         slot[].scalars = List[Float64](length=size, fill=0.0)
-        for index in range(size):  # driver-loop: two or three fitted scalars
+        for index in range(size):  # driver-loop: two, three or five fitted scalars
             slot[].scalars[index] = source[index]
     elif block == SCALER_BLOCK_STATS or (block == SCALER_BLOCK_SEEN and standard):
         var count = call[].x.rows * call[].x.cols

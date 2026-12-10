@@ -258,7 +258,15 @@ static int conformance_entry_case(const cr_record *r, mojolearn_conformance_case
         cr_values_free_empty(&keywords);
     }
     k->gpu_only = cr_kind(r, cr_get(r, e, "gpu_only")) == 't';
-    k->before_fit = cr_kind(r, cr_get(r, e, "before_fit")) == 't' ? MOJOLEARN_OP_PARTIAL_FIT : 0;
+    /* lane fix-hand: the generator writes the stage as the op's NAME ("before_fit": "PARTIAL_FIT", tools/ops/
+       gen_member_schema.py, conformance_before_fit), never true: reading only true left AutoARIMA's search unrun and
+       its fixture fit refused ("call search() before fit()") in the digest, p3digest and restore parts */
+    {
+        int64_t bf = cr_get(r, e, "before_fit");
+        const char *bf_text = cr_str(r, bf);
+        k->before_fit = (cr_kind(r, bf) == 't' || (bf_text != NULL && strcmp(bf_text, "PARTIAL_FIT") == 0))
+                            ? MOJOLEARN_OP_PARTIAL_FIT : 0;
+    }
     /* a WHOLE skip (c_pending, unrouted, spec, nested, own_smoke) carries nothing else */
     if (k->skip_kind && k->skip_kind != MOJOLEARN_CONFORMANCE_SKIP_NO_REFUSAL) return 0;
     int64_t refusal = cr_get(r, e, "refusal");

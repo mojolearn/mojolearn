@@ -374,7 +374,10 @@ static void ms_head(ms_buf *w) {
     ms_grow(w, 16);
     memcpy(w->b, "mojolearn-meta-1", 16);
     w->n = 16;
-    ms_word(w, 1);
+    /* lane fix-hand: the format's version, 2 (core/member_meta_archive.mojo META_ARCHIVE_VERSION since lane meta-rest
+       added the FOREIGN mark 2; the NAMED / CHILD layout these hostile files use is unchanged): at 1 every hostile
+       file was refused for its version before the defect it carries was reached */
+    ms_word(w, 2);
     ms_word(w, 0); /* the length, patched last */
 }
 /* a VALUE of kind ESTIMATOR_LIST with `h` handles (the markers and children follow) */

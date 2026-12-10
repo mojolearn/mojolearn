@@ -383,7 +383,15 @@ def _cholesky_member(operation: Int, address: Int) raises -> Int:
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
-        # solve's dst: one float32 column per right-hand side, which only the caller's B knows
+        # solve's dst: one float32 column per right-hand side, which only the caller's B knows. lane fix-conv-ab (C
+        # smoke round 1, fam2e_cholesky_solve_residual: "a Cholesky member has no operation 8"): the sizing caller
+        # (core/member_host_door.mojo `member_host_call_result`, a solve asked with its outputs in a RESULT) hands B's
+        # extents in call.x, so a plain solve asked WITH B is sized n x nrhs (rows: B's, the core's default); without
+        # B, or for a query, it stays unsized. Once per call, no state read
+        if call[].flags == MEMBER_OP_PREDICT and call[].x.cols >= 1:
+            call[].out_cols = call[].x.cols
+            call[].classes = 0
+            return 0
         member_unsupported(_EST, operation)
     var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
     if operation == MEMBER_OP_FIT:

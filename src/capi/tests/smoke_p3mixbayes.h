@@ -310,7 +310,7 @@ static void p3mb_gee_audit_cases(const p3mb_case *c, int64_t family, int64_t sta
     /* ONE str: not a sequence of labels (bindings/classical_labels_door.mojo:470-471) */
     OK(p3mb_gee_with(c, MOJOLEARN_VALUE_TEXT, 0.0, 0, "abc", NULL, 0, &f2, &s2));
     REFUSED(p3mb_fit(f2, s2, 0, NULL, NULL, NULL, NULL, NULL), "GEE groups='abc'");
-    EXPECT_TEXT("mojolearn: y must be a sequence of labels");
+    EXPECT_TEXT("ValueError: mojolearn: y must be a sequence of labels");
     OK(mojolearn_member_free(f2, s2));
     /* a scalar: `_label_list`'s words with its type (:458) */
     OK(p3mb_gee_with(c, MOJOLEARN_VALUE_INT, 3.0, 3, NULL, NULL, 0, &f2, &s2));
