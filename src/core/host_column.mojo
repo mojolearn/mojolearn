@@ -29,6 +29,7 @@ afn_defines.mojo` and `ssd_minimal.mojo` already gate their device arms on.
 from std.sys.compile import is_defined
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_grain_cap, host_predict_task_count
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 
 comptime HOST_COLUMN = is_defined["MOJOLEARN_COLUMN_CPU"]()
 
@@ -76,3 +77,28 @@ def host_launch[F: def(Int) -> None](ref f: F, n: Int, work_per_index: Int = 0):
             f(gid)
 
     host_parallelize(_range, tasks)
+
+
+def host_items[F: def(Int) -> None](ref f: F, count: Int, work: Int = 0):
+    """Run f(0) .. f(count - 1) across the host cores, items independent, so the split moves no bit. `work` is the
+    call's scalar element operations (0 when unknown); a call below the grain floor (core/host_predict_threads.mojo
+    HOST_MIN_TASK_WORK) runs its items on the calling thread. Contiguous item ranges, one per task. The one body
+    of the `_items` copies geostat/run.mojo and x_neighbors/host_ops.mojo carried byte-identical until lane
+    dedup-core (2026-12-10); both import it as `_items`. Generic over `F`, so each caller's items are the same
+    direct calls as before."""
+    if count <= 0:
+        return
+    var tasks = host_predict_task_count_work(count, work)
+    if tasks <= 1:
+        for t in range(count):
+            f(t)
+        return
+    var part = host_predict_chunk(count, tasks)
+
+    def _task(k: Int) {imm f, imm part, imm count}:
+        var lo = k * part
+        var hi = min(lo + part, count)
+        for t in range(lo, hi):
+            f(t)
+
+    host_parallelize(_task, tasks)

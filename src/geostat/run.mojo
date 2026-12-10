@@ -19,6 +19,7 @@ object, no module state.
 from std.memory import bitcast
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_column import host_items as _items  # lane dedup-core: the one body
 from cholesky.host.chol_oracle import chol_host_factor_lower, chol_host_trsm_lower
 from checks.numerics import identical_cos, identical_sin
 from geostat.items import (
@@ -639,24 +640,8 @@ def standard_bin_count(n: Int) -> Int:
 # ================================================================ the host column
 
 
-def _items[F: def(Int) -> None](ref f: F, count: Int, work: Int = 0):
-    """Run f(0) .. f(count - 1) across the host cores (items are independent: the split moves no bit)."""
-    if count <= 0:
-        return
-    var tasks = host_predict_task_count_work(count, work)
-    if tasks <= 1:
-        for t in range(count):
-            f(t)
-        return
-    var part = host_predict_chunk(count, tasks)
-
-    def _task(k: Int) {imm f, imm part, imm count}:
-        var lo = k * part
-        var hi = min(lo + part, count)
-        for t in range(lo, hi):
-            f(t)
-
-    host_parallelize(_task, tasks)
+# _items: deleted by lane dedup-core (2026-12-10); the one body is core/host_column.mojo `host_items`, imported as
+# `_items`.
 
 
 def range_host(q: RangeRequest) raises:

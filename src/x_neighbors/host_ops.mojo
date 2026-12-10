@@ -8,6 +8,7 @@ from core.host_parallel import host_parallelize
 from std.memory import unsafe_memcpy
 from core.host_finite_scan import host_finite_status
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.host_column import host_items as _items  # lane dedup-core: the one body
 from x_neighbors.items import FP, IP, xn_fold_blocks, sqdist_item, nan_sqdist_item, l1dist_item, kernel_item, matmul_item, rowsum_item, colsum_item, unary_item, knn_select_item, knn_sq_item, take_rows_item, take_cols_item, variance_part_item, variance_mean_item, variance_ss_part_item, variance_fin_item, lof_lrd_item, lof_score_item, kpca_center_item, scale_div_item, svd_flip_item, kpca_alpha_scale_item, nc_std_item, nc_shrink_d_item, nc_shrink_item, nc_decision_item, softmax_item, log_softmax_item, pcs_item, achi2_item, skew_weights_item, skew_transform_item, absdiff_part_item, absdiff_fin_item, row_normalize_item, lp_clamp_item, ls_clamp_item, knn_impute_item, col_degree_item, ls_laplacian_deg_item, row_all_zero_item, pcs_sketch_item, pcs_conv_item, pcs_copy0_item, knn_impute_cell_item, graph_symmetry_row_item, graph_symmetry_fin_item, svgp_var_item, row_argmax_item
 from x_neighbors.proba64_nc import softmax64_item
 from x_neighbors.sort_items import nc_median_init_item, nc_median_step_item, nc_median_pick_item, nc_med_std_init_item, nc_med_std_step_item, nc_med_std_pick_item, pos_count_item, pos_scan_item, pos_emit_item
@@ -35,21 +36,9 @@ comptime X_NEIGHBORS_HOST_SABOTAGE = is_defined["MOJOLEARN_HOST_SABOTAGE"]()
 #: HOST_MIN_TASK_WORK`) runs its items on the calling thread instead of
 #: waking pool workers; 0 means unknown (no floor). Items are
 #: row-independent, so this moves no bit.
-def _items[F: def(Int) -> None](ref f: F, count: Int, work: Int = 0):
-    if count <= 0:
-        return
-    var tasks = host_predict_task_count_work(count, work)
-    if tasks <= 1:
-        for t in range(count):
-            f(t)
-        return
-    var part = host_predict_chunk(count, tasks)
-    def _task(k: Int) {imm f, imm part, imm count}:
-        var lo = k * part
-        var hi = min(lo + part, count)
-        for t in range(lo, hi):
-            f(t)
-    host_parallelize(_task, tasks)
+#
+# _items: deleted by lane dedup-core (2026-12-10); the one body is core/host_column.mojo `host_items`, imported as
+# `_items` (the note above describes it).
 
 
 @always_inline
