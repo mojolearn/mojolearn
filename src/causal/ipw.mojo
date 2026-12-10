@@ -38,12 +38,8 @@ from causal.bodies import (
     w64, wu8, sqrt_canon, ipw_terms_row, ipw_stats, ipw_influence_row, ipw_report_row, IS_M, IS_M1, IS_MU1, IS_MU0,
     IS_TAU, IS_SHARE, IS_SE, IS_COUNT,
 )
-
-comptime EST_ATE = 0
-comptime EST_ATT = 1
-comptime W_HORVITZ_THOMPSON = 0
-comptime W_HAJEK = 1
-comptime W_STABILIZED = 2
+# the estimand and weighting words moved unchanged to causal/causal_words.mojo (lane layer-rest, 2026-12-10)
+from causal.causal_words import EST_ATT, W_HORVITZ_THOMPSON, W_STABILIZED
 
 
 struct IpwResult(Movable):

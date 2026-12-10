@@ -66,9 +66,13 @@ from core.member_route_resolve import member_route, member_route_words
 from core.member_route_rule import MEMBER_ROUTE_MODE_DEFAULT
 from core.member_state_table import member_state_find
 from core.meta_words import MetaNested  # lane untangle2-meta: its definition (ensemble/meta_admit.mojo re-exported it)
-from causal.nuisance import LogitSpec, LinearSpec, REG_OLS, REG_RIDGE
-from causal.propensity import TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP
-from causal.ipw import EST_ATE, EST_ATT, W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED
+# lane layer-rest (2026-12-10): this module moved unchanged from causal/ to ensemble/, beside the meta admission that
+# calls it (ensemble/meta_admit_named.mojo) and the meta unit that answers its seam; it reads the causal family only
+# through two leaves, the words (causal/causal_words.mojo) and the hand-off store (causal/causal_plans.mojo)
+from causal.causal_words import (
+    LogitSpec, LinearSpec, REG_OLS, REG_RIDGE, TRIM_NONE, TRIM_BOUNDS, TRIM_CRUMP, EST_ATE, EST_ATT,
+    W_HORVITZ_THOMPSON, W_HAJEK, W_STABILIZED,
+)
 from causal.causal_plans import (
     CausalNested, causal_plans_mint, causal_plans_release, CAUSAL_REG_MODEL0, CAUSAL_REG_MODEL1, CAUSAL_REG_CATE0,
     CAUSAL_REG_CATE1, CAUSAL_REG_FINAL, CAUSAL_R_SPEC, CAUSAL_R_ADMIT, CAUSAL_R_CLIP, CAUSAL_R_ESTIMAND,
