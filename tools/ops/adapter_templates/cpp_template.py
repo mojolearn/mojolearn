@@ -147,8 +147,8 @@ MODEL_MEMBERS = {
     "read_param_times",
     # thin4-g1: the ragged X's call and the list form's in-place call
     "call_ragged", "list_into",
-    # lane thin8-g1: the label sets' call (MultiLabelBinarizer's y as an array list), the class's words after close
-    "call_label_sets", "closed_text",
+    # lane thin8-g1: the label sets' call (MultiLabelBinarizer's y as an array list)
+    "call_label_sets",
     # lane A3-CPP (ABI 10): the runtime's new members, and each class's python_class
     "save_bytes", "set_params", "get_param", "shaped_attribute", "estimators_attribute", "call_result", "call_pair",
     "adopt", "python_class",
@@ -1619,9 +1619,7 @@ def class_lines(e, top, left_classes=None):
             out.append("    void save(const std::string &path) = delete;")
             out.append("    SavedModel save() { return Model::save(); }")
     out.append("    explicit %s(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }" % cls)
-    if e.get("closed_text"):
-        # lane thin8-g1 (core9): the class's refusal after reset() in Python's words (manifest "closed_text")
-        out.append("    const char *closed_text() const noexcept override { return %s; }" % cstr(e["closed_text"]))
+    # lane del-g1 (core12): no "closed_text" override: Model::require() asks mojolearn_estimator_closed_text
     for ce, method in e.get("cpp_constructors") or []:
         # lane wire-gen (C56): Python's classmethod constructor, made by the ENTRY's name (its own params and checks)
         try:

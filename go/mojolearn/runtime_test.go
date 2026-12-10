@@ -78,13 +78,14 @@ func TestCloseTwiceAndAClosedModel(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatalf("a second Close: %v", err)
 	}
-	expectOwnRefusal(t, s.Fit(x), "ValueError", "this StandardScaler was closed")
+	// the core's words (mojolearn_estimator_closed_text, lane core12)
+	expectOwnRefusal(t, s.Fit(x), "RuntimeError", "this StandardScaler has been closed")
 	_, err = s.Transform(x)
-	expectOwnRefusal(t, err, "ValueError", "was closed")
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
 	_, err = s.Digest()
-	expectOwnRefusal(t, err, "ValueError", "was closed")
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
 	_, err = s.Attribute("mean_")
-	expectOwnRefusal(t, err, "ValueError", "was closed")
+	expectOwnRefusal(t, err, "RuntimeError", "has been closed")
 }
 
 func TestNilModel(t *testing.T) {
@@ -534,7 +535,8 @@ func TestARefusalsFieldLinesBecomeItsFields(t *testing.T) {
 // lane thin9-g1 (core10 M2): an import refusal's repeated "problem" lines become Problems in graph order (name, op
 // "" for a value, why).
 func TestAnImportRefusalsProblemsInOrder(t *testing.T) {
-	_, fields, problems := splitFields("ValueError: 2 nodes of m cannot be imported:\n  a (Foo): no kernel\n  w: no shape" +
+	// (lane del-g1, core12: the class word is UnsupportedModel)
+	_, fields, problems := splitFields("UnsupportedModel: 2 nodes of m cannot be imported:\n  a (Foo): no kernel\n  w: no shape" +
 		"\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape\n@source: m.onnx")
 	want := []Problem{{Name: "a", Op: "Foo", Why: "no kernel"}, {Name: "w", Op: "", Why: "no shape"}}
 	if len(problems) != 2 || problems[0] != want[0] || problems[1] != want[1] || fields["source"] != "m.onnx" {
@@ -1182,8 +1184,8 @@ func TestAListsNoneItemIsSentAndAnUnnamedItemTakesTheListKey(t *testing.T) {
 	}
 	for _, k := range []int{1, 2} {
 		v, err := viewOf(got[k].array)
-		if err != nil || v.absent || v.ptr != nil || len(v.extents) != 1 || v.extents[0] != 0 {
-			t.Errorf("item %d: a None item must be sent as no array of 0 elements, got %+v (%v)", k, v, err)
+		if err != nil || v.absent || v.ptr != nil || len(v.extents) != 0 || !v.tensor {
+			t.Errorf("item %d: a None item must be sent as no array of rank 0, got %+v (%v)", k, v, err)
 		}
 	}
 }

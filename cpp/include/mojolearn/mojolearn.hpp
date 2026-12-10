@@ -1229,12 +1229,13 @@ public:
         return in;
     }
 
-    /// A None ITEM of a function's array list (lane last-g1, core11 R7): no array (NULL data, rank 1 of 0 elements),
-    /// SENT, so the core answers it in the list's words (signal.waverec's "a detail coefficient of None"); an absent
-    /// Input elsewhere is "not given" and is not sent. The generated list loops send an absent item as this.
+    /// A None ITEM of a function's array list: no array (NULL data, RANK 0: the core's one None form; an empty array
+    /// of rank 1 is an array), SENT, so the core answers it in the list's words (signal.waverec's "a detail
+    /// coefficient of None"); an absent Input elsewhere is "not given" and is not sent. The generated list loops send
+    /// an absent item as this.
     static Input none_item() noexcept {
         Input in;
-        in.rank_ = 1;
+        in.rank_ = 0;
         return in;
     }
 
@@ -3946,13 +3947,20 @@ protected:
     void call_into(const detail::Method &m, const Input &X, const Output &dst, const Keywords &keywords,
                    const Input &y = Input(), std::initializer_list<detail::Named> extra = {}) {
         require();
-        const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
-        if (dst.rows() != size.rows || dst.cols() != size.cols) {
-            throw Error("ValueError: mojolearn: the output view is " + std::to_string(dst.rows()) + " x " +
-                        std::to_string(dst.cols()) + "; this output is " + std::to_string(size.rows) + " x " +
-                        std::to_string(size.cols));
+        // lane del-g1 (core12): a plain call (no keywords, X given, a dst with columns: invoke's mojolearn_member_call)
+        // asks the core to size the answer and refuse another dst IN the call (MOJOLEARN_CALL_CHECK_DST: one C call,
+        // was two); the named call's path (keywords, a zero-width dst) keeps the ask, which that entry does not take
+        const bool plain = keywords.empty() && detail::none_given(extra) && X.present() && dst.cols() != 0;
+        if (!plain) {
+            const detail::Extent size = output_extent(m.op, detail::query_flags(m), X, y, 0);
+            if (dst.rows() != size.rows || dst.cols() != size.cols) {
+                throw Error("ValueError: mojolearn: the output view is " + std::to_string(dst.rows()) + " x " +
+                            std::to_string(dst.cols()) + "; this output is " + std::to_string(size.rows) + " x " +
+                            std::to_string(size.cols));
+            }
         }
-        invoke(m, X, y, Input(), dst.data(), dst.rows(), dst.cols(), dst.dtype(), keywords, nullptr, extra);
+        invoke(m, X, y, Input(), dst.data(), dst.rows(), dst.cols(), dst.dtype(), keywords, nullptr, extra,
+               plain ? MOJOLEARN_CALL_CHECK_DST : 0);
     }
 
     /// A method whose outputs are kept in a RESULT (capi/mojolearn_core.h MOJOLEARN_OUTPUT_RESULT: data-sized outputs
@@ -4210,16 +4218,15 @@ private:
 
     void require() const {
         if (state_ == 0) {
-            // lane thin8-g1 (core9): a class that states its words after close (manifest "closed_text") refuses in them
-            if (const char *closed = closed_text()) throw Error(closed);
-            throw Error("ValueError: mojolearn: this " + std::string(estimator_) +
-                        " model is empty (moved from or reset): it has no core state");
+            // lane del-g1 (core12): the core's words for a closed model of this class (its schema's own, else "this
+            // <Class> has been closed"), asked on the refusal path only; no words of the adapter's own
+            throw Error(detail::answer(
+                [&](auto buf, std::int64_t cap, std::int64_t *n) {
+                    return mojolearn_estimator_closed_text(estimator_, buf, cap, n);
+                },
+                "estimator_closed_text"));
         }
     }
-
-    /// The class's refusal after reset() in Python's words (manifest "closed_text"), or nullptr: a generated class that
-    /// states them overrides it. Read on the refusal path only.
-    virtual const char *closed_text() const noexcept { return nullptr; }
 
     /// y AS THE CALLER HOLDS IT (ABI 14, lane adapters2; core-labels-out row 4): MOJOLEARN_CLASSES_GIVEN, so the core
     /// routes it by the method's schema (labels encoded, targets cast, a y taken as given kept) and refuses in its words.
@@ -4586,7 +4593,8 @@ private:
     /// called without X: the header's form of an X-less call).
     void invoke(const detail::Method &m, const Input &X, const Input &y, const Input &w, void *dst, std::int64_t rows,
                 std::int64_t cols, std::int64_t dst_dtype, const Keywords &keywords, double *value,
-                std::initializer_list<detail::Named> extra = {}) {
+                std::initializer_list<detail::Named> extra = {}, std::int64_t check_dst = 0) {
+        // check_dst: MOJOLEARN_CALL_CHECK_DST from call_into, or-ed into the plain mojolearn_member_call's flags only
         const std::int64_t flags = detail::query_flags(m);
         const detail::XView x(X);
         // parity-api (2026-12-09): a ZERO-WIDTH output (rows x 0, scikit-learn's (n, 0); `output_extent` answers cols 0
@@ -4597,7 +4605,7 @@ private:
         if (keywords.empty() && detail::none_given(extra) && X.present() && !zero_width) {
             detail::check(mojolearn_member_call(family_, state_, m.op, x.data, X.rows(), X.cols(), x.dtype,
                                                 y_given(y), y.rows(), y.cols(), y.dtype(), w.data(), w.size(), w.dtype(),
-                                                dst, rows, cols, dst_dtype, flags, value),
+                                                dst, rows, cols, dst_dtype, flags | check_dst, value),
                           "call");
             return;
         }

@@ -2572,6 +2572,16 @@ impl<'v> Packed<'v> {
         }
     }
 
+    /// lane del-g1 (core12): a NAMED fit's class count ([`Target::codes`]: y int32 codes 0 .. count-1), the reserved INT
+    /// keyword "__classes__" mojolearn_member_call_named takes as mojolearn_member_fit takes its `classes`; nothing for
+    /// any other y (its word MOJOLEARN_CLASSES_GIVEN, not a count). Once per call.
+    fn classes(&mut self, classes: i64) {
+        if classes > 0 {
+            self.keys.push(c"__classes__".as_ptr());
+            self.row(sys::MOJOLEARN_VALUE_INT, classes as f64, classes, ptr::null(), ptr::null(), ptr::null());
+        }
+    }
+
     fn params(params: &'v Params) -> Result<Self> {
         params.ready()?;
         let mut p = Packed::empty();
@@ -3272,13 +3282,12 @@ impl Estimator {
     }
 
     fn make(name: Key, params: Params) -> Result<Estimator> {
-        // a named constructor's entry ("SCVI.load": the header's "<Class>.<method>") names no class: the state is of
-        // the class the core answers for it (one read, at that construction only)
-        // (the name's bytes do not move when the Key moves: a CString's heap buffer, or a static)
+        // lane del-g1 (core12): the state is of the class the core answers for it (mojolearn_estimator_class, one read
+        // per construction, off every loop), a class name and a named constructor's entry ("SCVI.load") alike: no
+        // test of the name's form here
         let entry = name.as_ptr();
-        let (class, _entry) = if name.to_bytes().contains(&b'.') { (None, Some(name)) } else { (Some(name), None) };
-        Estimator::made(class, params, |p, family, state| {
-            // SAFETY: entry is NUL-terminated and alive (held by `class` or `_entry` past the call); p holds n keys,
+        let made = Estimator::made(params, |p, family, state| {
+            // SAFETY: entry is NUL-terminated and alive (`name` is held to the end of this function); p holds n keys,
             // kinds, numbers, integers, texts, tuples and handles, each array n long (NULL only when n is 0), every
             // pointer into storage `p` or `params` owns, alive for the call; "every array is borrowed for the call";
             // family and state are live locals.
@@ -3288,7 +3297,9 @@ impl Estimator {
                     family, state,
                 )
             }
-        })
+        });
+        drop(name);
+        made
     }
 
     /// A model made from ANOTHER FRAMEWORK's model description (mojolearn_estimator_new_framework, ABI 14): framework
@@ -3299,7 +3310,7 @@ impl Estimator {
         let f = c_string(framework, "a framework name")?;
         let m = c_string(model, "a model name")?;
         let d = c_string(mode, "a mode")?;
-        Estimator::made(None, params.clone(), |p, family, state| {
+        Estimator::made(params.clone(), |p, family, state| {
             // SAFETY: as `make`; framework, model and mode NUL-terminated.
             unsafe {
                 sys::mojolearn_estimator_new_framework(
@@ -3314,8 +3325,8 @@ impl Estimator {
     /// `call` makes the state from the packed values, under the nested states' use locks ("A nested handle given to a
     /// construction is read ... during the call"; no family lock: "CONSTRUCTION and FREE ... may run on any thread at
     /// once"). ABI 11: ARRAY / INTEGERS values LENT (no copy): `params` moves into the estimator and keeps them until the
-    /// state is freed. `class` the class it is (None: the class the core answers for the state).
-    fn made(class: Option<Key>, params: Params, call: impl FnOnce(&Packed<'_>, &mut i64, &mut i64) -> i64) -> Result<Estimator> {
+    /// state is freed. The class is the one the core answers for the state (mojolearn_estimator_class).
+    fn made(params: Params, call: impl FnOnce(&Packed<'_>, &mut i64, &mut i64) -> i64) -> Result<Estimator> {
         ensure_loaded()?;
         let packed = Packed::lent_params(&params)?;
         let (mut family, mut state) = (0i64, 0i64);
@@ -3324,10 +3335,7 @@ impl Estimator {
         drop(nested);
         check("estimator_new", rc)?;
         drop(packed); // its pointers into `params` end here; the values move into the estimator
-        match class {
-            Some(name) => Estimator::adopt(name, family, state, params, true),
-            None => Estimator::adopt_minted(family, state, params, true),
-        }
+        Estimator::adopt_minted(family, state, params, true)
     }
 
     /// A state the core minted for this caller, owned now (Drop frees it, also when the class read refuses), of the
@@ -3816,7 +3824,8 @@ impl Estimator {
     /// mojolearn_member_call_named with op FIT: the arrays in the array block under their keyword (a tuple's items in
     /// order), the keywords as named values, no RESULT (the plain fit). lane thin8-g1: also a fit or a partial step
     /// whose keywords hold handle values (fit_raw); a partial step's flags carry no query (the op says it).
-    fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, yarg: YArg, options: &Options<'_>, packed: Packed<'_>) -> Result<()> {
+    fn fit_arrays(&mut self, info: MethodInfo, x: View<'_>, yarg: YArg, options: &Options<'_>, mut packed: Packed<'_>) -> Result<()> {
+        packed.classes(yarg.classes); // lane del-g1 (core12): Target::codes' count, as member_fit's `classes`
         let (w, w_len, w_dtype) = options.weights();
         let keys: Vec<CString> = options
             .arrays
@@ -4588,10 +4597,13 @@ impl Estimator {
     fn named_handle(&self, op: i64, flags: i64, x: &View<'_>, y: &YArg, options: Option<&Options<'_>>, value: *mut f64) -> Result<ResultHandle> {
         let (w, w_len, w_dtype) = weights_of(options);
         let xp = x.pass();
-        let packed = match options {
+        let mut packed = match options {
             Some(o) => Packed::params(&o.keywords)?,
             None => Packed::empty(),
         };
+        if op == sys::MOJOLEARN_OP_FIT {
+            packed.classes(y.classes); // lane del-g1 (core12): a fit output's Target::codes count, as member_fit's
+        }
         let (family, state) = (self.family, self.state);
         // (lane adapters-thin, row 21: a fit's y carries the one y word, MOJOLEARN_LAYOUT_Y_MATRIX for a matrix)
         let y_dtype = if flags & sys::MOJOLEARN_CALL_NOTICES != 0 { y.fit_dtype() } else { y.dtype };
@@ -7608,7 +7620,9 @@ mod forms_tests {
     fn an_import_refusals_problems_in_graph_order() {
         // lane thin9-g1 (core10 M2): one "problem" field line per refused construct, "<name>\t<op>\t<why>", op empty for
         // a value
-        let e = Error::from_text("ValueError: 2 nodes cannot be imported:\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape".to_owned());
+        // (lane del-g1, core12: the class word is UnsupportedModel)
+        let e = Error::from_text("UnsupportedModel: 2 nodes cannot be imported:\n@problem: a\tFoo\tno kernel\n@problem: w\t\tno shape".to_owned());
+        assert_eq!(e.kind(), &ErrorKind::from_word("UnsupportedModel"));
         assert_eq!(e.problems(), vec![("a", Some("Foo"), "no kernel"), ("w", None, "no shape")]);
     }
 

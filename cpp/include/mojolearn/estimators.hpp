@@ -2986,7 +2986,6 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit ImportedTreeModel(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    const char *closed_text() const noexcept override { return "RuntimeError: this ImportedTreeModel has been closed"; }
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view. Keywords (by name): output_margin (bool, default False): Return the raw margins.; pred_leaf (bool, default False): Return each row's leaf index in every tree.; iteration_range (tuple of numbers or list of numbers or None, default None): XGBoost's (begin, end) iteration range; (0, 0) is every iteration. Not with start_iteration / num_iteration.; raw_score (bool, default False): LightGBM's word for output_margin.; start_iteration (int, default 0): LightGBM's first iteration to use.; num_iteration (int or None, default None): Iterations to use; None, or 0 or less, uses every remaining one.; missing (float, default nan): An XGBoost model's extra missing value (NaN is always missing).; pred_contribs (bool, default False): Return the exact TreeSHAP contributions (the bias last).; pred_interactions (bool, default False): Return the SHAP interaction values.; approx_contribs (bool, default False): Must be False.; pred_contrib (bool, default False): LightGBM's contributions layout.; validate_features (bool, default True): Require exactly n_features_in_ columns.; strict_shape (bool, default False): Always one column per output.; training (bool, default False): Must be False..
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features the model reads.
@@ -5842,7 +5841,6 @@ public:
     void save(const std::string &path) = delete;
     SavedModel save() { return Model::save(); }
     explicit ParallelCausalLM(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }
-    const char *closed_text() const noexcept override { return "RuntimeError: ParallelCausalLM is closed"; }
     // LEFT: ParallelCausalLM.load: cpp_template: constructor ParallelCausalLM.load 'load' meets the runtime Model's member load of the same C++ name in class ParallelCausalLM
 
     ParallelCausalLM(const Params &params, const std::vector<std::pair<std::string, Input>> &weights) : Model("ParallelCausalLM", params.pack(), weights, Input()) {}  ///< Makes it with weights (Python's dict of arrays by name, delivered to load_state_dict in the same call); the core checks both, in Python's words.

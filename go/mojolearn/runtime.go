@@ -1823,8 +1823,6 @@ type estimatorInfo struct {
 	fit        *methodInfo
 	methods    []*methodInfo
 	attributes []string
-	// closed: the class's refusal after Close in Python's words (manifest "closed_text"; lane thin8-g1, core9), "" none
-	closed string
 }
 
 var (
@@ -1982,11 +1980,18 @@ func nilModel() error {
 // live is the refusal of a closed model (the caller holds m.mu).
 func (m *Model) live() error {
 	if m.state.Load() == 0 {
-		if m.info != nil && m.info.closed != "" {
-			// lane thin8-g1 (core9): the class's own words after close (manifest "closed_text", as Python raises them)
-			return &Error{Kind: kindOf(m.info.closed), Text: m.info.closed}
+		// lane del-g1 (core12): the core's words for a closed model of this class (its schema's own, else "this
+		// <Class> has been closed"), asked on the refusal path only; no words of the adapter's own. m.cname is freed
+		// by release, so the class name is made here (once per refusal, off every loop).
+		cname := C.CString(m.name)
+		defer C.free(unsafe.Pointer(cname))
+		text, err := textOut("estimator_closed_text", 64, func(buf *C.char, capacity C.int64_t, length *C.int64_t) C.int64_t {
+			return C.mojolearn_estimator_closed_text(cname, buf, capacity, length)
+		})
+		if err != nil {
+			return err
 		}
-		return newError("ValueError", fmt.Sprintf("mojolearn: this %s was closed: make a new one", m.name))
+		return &Error{Kind: kindOf(text), Text: text}
 	}
 	return nil
 }
@@ -4868,17 +4873,18 @@ func listItem(a Array) Array {
 	return a
 }
 
-// noneItem is a None item of a function's array list: NULL data, rank 1 of 0 elements (never read).
+// noneItem is a None item of a function's array list: NULL data, RANK 0 (the core's one None form; an empty array of
+// rank 1 is an array).
 type noneItem struct{}
 
 // DType returns Float32 (the word sent with no data).
 func (noneItem) DType() DType { return Float32 }
 
-// Shape returns {0}.
-func (noneItem) Shape() []int { return []int{0} }
+// Shape returns no extents (rank 0).
+func (noneItem) Shape() []int { return []int{} }
 
 func (noneItem) view() (arrayView, error) {
-	return arrayView{dtype: int64(Float32), extents: []C.int64_t{0}, tensor: true}, nil
+	return arrayView{dtype: int64(Float32), extents: []C.int64_t{}, tensor: true}, nil
 }
 
 // function is one public function of the core: found ONCE by its path (its id, its outputs' names and kinds),
