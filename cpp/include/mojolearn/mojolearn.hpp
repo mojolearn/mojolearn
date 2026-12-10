@@ -30,12 +30,12 @@
 //   - Output sizes are the core's (the two-call protocol of mojolearn_member_outputs: the call's flags and X's rows
 //     asked, then exactly that allocated); a fit's training-rows output is asked of the state before the fit. No width
 //     is guessed here.
-//   - save() / restore(): the core's MODEL FILE where it has a format for the estimator (the one form every language
+//   - save_model(path) / save_blob() / restore(): the core's MODEL FILE where it has a format for the estimator (the one form every language
 //     shares); else (the core answers the file with Python's AttributeError / NotImplementedError words) every fitted
 //     block exported by the core with the classes_ the fit took (TEXT bytes or numbers), imported into a new model made
 //     with the same parameters (audit-a3-cpp: one mechanism per estimator, chosen by the core's answer).
 //   - Each core state is owned by a move-only RAII handle (Model): the destructor calls mojolearn_member_free; a
-//     moved-from or reset() model is empty and frees nothing; there are no copies.
+//     moved-from or release()d model is empty and frees nothing; there are no copies.
 //   - A refusal becomes mojolearn::Error (a std::runtime_error): what() is the core's full text, kind() its Python class
 //     word ("ValueError", "TypeError", ...), code() the C return (1 the core refused, 2 the library refused the arguments).
 //   - The warnings a fit leaves (mojolearn_estimator_notice) are kept on the model (warnings()) and passed to the warning
@@ -43,8 +43,8 @@
 //     them). A warning is never thrown, and a notice read never fails a fit that succeeded.
 //   - The identity digest (fitted_digest()) and the library's column (column()).
 //
-//   - ABI 10: the training digest (training_digest()), the column a state runs on (numeric_mode_used(), vendor_used()),
-//     the core's MODEL FILES (save(path) / save_bytes(), mojolearn::load / load_bytes, model_format: one format for every
+//   - ABI 10: the training digest (training_digest()), the column a state runs on (runtime_numeric_mode(), runtime_vendor()),
+//     the core's MODEL FILES (save_model(path) / save_bytes(), mojolearn::load / load_bytes, model_format: one format for every
 //     language, the Python package's), clone() (scikit-learn's clone), set_params() (a fitted model keeps its fit) and
 //     get_param() (with a list's, array's or dict's elements), a run-time attribute shape (shaped_attribute), handle-valued
 //     attributes as new models the caller owns (estimators_attribute), the INTEGERS / TEXTS value kinds, a sparse X
@@ -72,7 +72,7 @@
 //     for every call that names the state of a kind without MOJOLEARN_GIL_FREE, every function call, every load and the
 //     verify. This runtime takes none and decides nothing about it. (Deleted, lane g1-size2: detail::process_lock,
 //     serial_lock, Model::serial / traced / gil_free_, FunctionTable::gil_free_ and every lock site.)
-//   - Construction, free (the destructor, reset()) and the schema reads take no lock (the core's state table locks).
+//   - Construction, free (the destructor, release()) and the schema reads take no lock (the core's state table locks).
 //   - LEFT TO THE PROGRAM, as the header leaves it to the caller (its "a mutex per state handle in the adapter" is the
 //     program's own guard, as std::vector leaves its own): ONE MODEL IS USED FROM ONE THREAD AT A TIME (every method that
 //     touches a model's state is non-const, so a const Model& promises nothing it cannot keep; guard a model shared
@@ -3180,7 +3180,7 @@ inline WarningHandler set_warning_handler(WarningHandler handler) noexcept {
 
 // ---- save and restore -----------------------------------------------------------------------------------------------
 
-/// A model's state as plain C++ data (Model::save): the core's ONE state blob (ABI 14, core-state row 15:
+/// A model's state as plain C++ data (Model::save_blob): the core's ONE state blob (ABI 14, core-state row 15:
 /// mojolearn_state_save; fitted or not, the saved-state form of every language). The core refuses a blob of another
 /// class or another library build in its words at the restore. (Deleted: the model-file / block-form choice, the
 /// export walk and the labels copy.)
@@ -3204,7 +3204,7 @@ struct AdmitResult {
 // ---- the model: one core state, owned ---------------------------------------------------------------------------------
 
 /// One estimator's core state, owned (move-only RAII): the destructor frees it (mojolearn_member_free); a moved-from or
-/// reset() model is empty, frees nothing and refuses every call. The generated estimator classes (estimators.hpp)
+/// release()d model is empty, frees nothing and refuses every call. The generated estimator classes (estimators.hpp)
 /// derive from it; Estimator makes any estimator by its name.
 ///
 /// Every generated class (docs once, lane thin6-g1) has: `Params`, the constructor's parameters in Python's names and
@@ -3215,10 +3215,10 @@ struct AdmitResult {
 /// tag, or nullptr); and `explicit C(detail::Adopted)`, a model of a state the core made for the caller (clone<C>(),
 /// mojolearn::load<C>), checked to be of this class.
 ///
-/// A class whose Python class has its own member of the name of one of this class's user-facing members (Sobol.reset,
-/// Program.save, CausalLM.vendor_used, ModelPlan.family, HostForest.estimator, ...) offers Python's, which hides this
-/// one in that class, as Python's own method wins over the base's: call this one as `model.Model::reset()` (the
-/// generated member's docs say which it hides).
+/// This class's own C++ helpers have names no core method, attribute or constructor takes (release, member_family,
+/// estimator_name, runtime_vendor, runtime_numeric_mode, save_model, save_blob, ...), so a generated class never hides
+/// one: Sobol.reset, Program.save, CausalLM.vendor_used, ModelPlan.family, HostForest.estimator are Python's own,
+/// beside these. The generator refuses to write a class whose core name meets one of them.
 class Model {
     // a nested-estimator value shares the buffers this model lent (ABI 11, decision (q))
     friend class Value;
@@ -3228,7 +3228,7 @@ public:
     Model(const Model &) = delete;
     Model &operator=(const Model &) = delete;
 
-    virtual ~Model() { reset(); }
+    virtual ~Model() { release(); }
 
     /// True while the model owns a core state.
     bool valid() const noexcept { return state_ != 0; }
@@ -3236,11 +3236,11 @@ public:
 
     /// The core's state handle (0: empty) and member family; the estimator's Python class name.
     std::int64_t handle() const noexcept { return state_; }
-    std::int64_t family() const noexcept { return family_; }
-    const char *estimator() const noexcept { return estimator_; }
+    std::int64_t member_family() const noexcept { return family_; }
+    const char *estimator_name() const noexcept { return estimator_; }
 
     /// Frees the core state now (safe to call again: an empty model frees nothing).
-    void reset() noexcept {
+    void release() noexcept {
         if (state_ != 0) (void)mojolearn_member_free(family_, state_);  // a refused free is ignored: never thrown
         state_ = 0;
         lent_.clear();  // the buffers lent to the freed state (ABI 11), released after the free, never before
@@ -3256,14 +3256,14 @@ public:
     std::string training_digest() { return read_digest(true); }
 
     /// Python's numeric_mode_used(): "identical" or "fast", the mode this model runs in (mojolearn_member_used; ABI 10).
-    std::string numeric_mode_used() {
+    std::string runtime_numeric_mode() {
         std::int64_t mode = -1;
         used(nullptr, nullptr, &mode);
         return mode == MOJOLEARN_MODE_IDENTICAL ? "identical" : "fast";
     }
 
     /// Python's vendor_used(): "cpu", "metal", "cuda" or "hip", what this model runs on (mojolearn_member_used).
-    std::string vendor_used() {
+    std::string runtime_vendor() {
         std::int64_t vendor = -1;
         used(nullptr, &vendor, nullptr);
         static const char *const vendors[] = {"cpu", "metal", "cuda", "hip"};
@@ -3407,7 +3407,7 @@ public:
 
     /// The model file written to `path` (save_bytes(); Python's save(path): a file it loads, and one this adapter loads
     /// with mojolearn::load).
-    void save(const std::string &path) {
+    void save_model(const std::string &path) {
         const std::vector<unsigned char> bytes = save_bytes();
         std::ofstream file(path, std::ios::binary | std::ios::trunc);
         if (file) file.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
@@ -3637,7 +3637,7 @@ public:
 
     /// SAVE: the state as the core's ONE blob (ABI 14, core-state row 15: mojolearn_state_save, its two calls under
     /// one lock; fitted or not). The core refuses what it cannot save, in its words.
-    SavedModel save() {
+    SavedModel save_blob() {
         require();
         SavedModel saved;
         saved.estimator = estimator_;
@@ -3656,7 +3656,7 @@ public:
         detail::Adopted loaded = detail::load_blob(saved.blob.empty() ? nullptr : saved.blob.data(),
                                                    static_cast<std::int64_t>(saved.blob.size()),
                                                    std::string(estimator_));
-        reset();
+        release();
         warnings_.clear();
         adopt(std::move(loaded), estimator_);
     }
@@ -3667,12 +3667,12 @@ protected:
     // The moves are the derived classes' (KMeans, Estimator: public and noexcept there). Protected here so a model is
     // never sliced into a bare Model, whose estimator name could then point into the string of the object it was
     // moved from (Estimator keeps its name in its own std::string). The source is left empty; the destination's old
-    // state is freed exactly once (reset) before it takes the source's.
+    // state is freed exactly once (release) before it takes the source's.
     Model(Model &&other) noexcept { steal(other); }
 
     Model &operator=(Model &&other) noexcept {
         if (this != &other) {
-            reset();
+            release();
             steal(other);
         }
         return *this;
@@ -3717,7 +3717,7 @@ protected:
         try {
             construction_notices();
         } catch (...) {
-            reset();
+            release();
             throw;
         }
         report_warnings();  // a construction's warnings (construction_notices read them; none: nothing)
@@ -3738,7 +3738,7 @@ protected:
         try {
             construction_notices();
         } catch (...) {
-            reset();
+            release();
             throw;
         }
         report_warnings();  // a construction's warnings (construction_notices read them; none: nothing)
@@ -3771,7 +3771,7 @@ protected:
             // after the load (one call when there are none), unless construction_notices read them already
             if (adopted.loaded && warnings_.empty()) read_notices();
         } catch (...) {
-            reset();
+            release();
             throw;
         }
         report_warnings();  // the load's or the construction's warnings, no lock held
@@ -4958,7 +4958,7 @@ namespace detail {
 template <class M>
 std::string load_class(std::string given) {
     static_assert(loadable<M>(), "mojolearn::load: the core serves no model file for this estimator class (the "
-                                 "manifest's model_file is false); save() keeps the block form (SavedModel)");
+                                 "manifest's model_file is false); save_blob() keeps the block form (SavedModel)");
     if constexpr (has_python_class<M>::value) {
         if (given.empty()) given = M::python_class;
     }

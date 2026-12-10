@@ -110,7 +110,7 @@ def test_model_file_words_and_lending_params():
                   model_file=False, model_format=None)
     text = header(e)
     assert "static constexpr bool has_model_file = false;" in text
-    assert "void save(const std::string &path) = delete;" in text
+    assert "void save_model(const std::string &path) = delete;" in text
     # lane thin6-g1 (decided item 7): one line per typed field, its doc on the line; pack() one call over the fields
     assert "        std::optional<Value> dictionary;  ///< array, default None: D." in text
     assert ('detail::Pack pack() const { return detail::pack_fields<Params>(*this, true, '
@@ -534,20 +534,40 @@ def test_complex_rows_are_read_in_the_cores_dtype():
     assert "LEFT" not in text
 
 
-def test_runtime_model_member_names_are_hidden_with_a_doc():
-    # Sobol.reset, Program.save, ModelPlan.family, Session.std: Python's own member wins over the runtime's
+def test_core_names_the_runtime_once_held_are_offered_and_nothing_is_hidden():
+    # audit left-cpp (orchestrator's decision): Sobol.reset, Program.save, ModelPlan.family, Session.std keep the
+    # core's names; the runtime's own helpers are release / save_model / save_blob / member_family ..., so nothing is
+    # hidden and no Model:: qualification is offered
     outs = [{"name": "n", "kind": "data", "dtype": "I64"}]
     reset = method("reset", inputs=[], form="result", outputs=outs)
     save = method("save", inputs=[], form="result", outputs=outs)
     std = method("std", inputs=[], form="result", outputs=outs)
     attrs = [{"name": "family", "doc": "F.", "dtype": "F64", "rank": 1, "shape": "[k]"}]
     text = header(estimator([fit(), reset, save, std], attrs, model_file=False, model_format=None))
-    assert "Outputs reset(" in text and "Model::reset()" in text
-    assert "Outputs save(" in text and "void save(const std::string &path) = delete;" not in text
-    assert "SavedModel save() { return Model::save(); }" not in text
-    assert "Outputs std(" in text
-    assert "Matrix<T> family() { return attribute<T>(\"family\"); }" in text and "Model::family()" in text
+    assert "Outputs reset(" in text and "Outputs save(" in text and "Outputs std(" in text
+    assert "Matrix<T> family() { return attribute<T>(\"family\"); }" in text
+    assert "void save_model(const std::string &path) = delete;" in text
+    assert not any(q in text for q in ("Model::reset", "Model::save", "Model::family", "hides"))
     assert "LEFT" not in text
+    for runtime in ("release", "member_family", "estimator_name", "runtime_vendor", "runtime_numeric_mode",
+                    "save_model", "save_blob"):
+        assert runtime in cpp.MODEL_MEMBERS
+    for core in ("reset", "save", "load", "family", "estimator", "vendor_used", "numeric_mode_used"):
+        assert core not in cpp.MODEL_MEMBERS
+
+
+def test_a_core_name_meeting_a_runtime_model_member_fails_generation():
+    # never hidden, never LEFT: generation stops, naming both sides (rename the runtime member)
+    import pytest
+    outs = [{"name": "n", "kind": "data", "dtype": "I64"}]
+    for clash in (method("release", inputs=[], form="result", outputs=outs),
+                  method("save_blob", inputs=[], form="result", outputs=outs)):
+        with pytest.raises(cpp.NameClash, match="runtime Model's member %s" % clash["name"]):
+            header(estimator([fit(), clash]))
+    attrs = [{"name": "member_family", "doc": "F.", "dtype": "F64", "rank": 1, "shape": "[k]"}]
+    with pytest.raises(cpp.NameClash, match="attribute 'member_family' in class Toy meets the runtime Model's member member_family"):
+        header(estimator([fit()], attrs))
+    assert not issubclass(cpp.NameClash, cpp.Refused)
 
 
 def test_a_python_name_two_core_methods_share_takes_the_core_name():

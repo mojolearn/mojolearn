@@ -30,10 +30,12 @@ order (a keyword Python takes by position, a keyword input or a tuple argument's
 Python takes and never reads an unnamed Input), then the data inputs the order leaves out (Python's keyword-only X /
 sample_weight) as optional Inputs.
 
-NAMES THE RUNTIME MODEL HOLDS (lane left-cpp, HIDDEN_MODEL_MEMBERS): a generated member function of the name of a
-user-facing Model member (reset, save, family, estimator, vendor_used, numeric_mode_used; a constructor `load`) is
-Python's own and hides the runtime's in its class (Model::<name> reaches it), its docs saying so; a method of the name
-`std` or `mojolearn` is offered (a name before `::` is looked up among namespaces and types only). A method whose Python
+NAMES THE RUNTIME MODEL HOLDS (audit left-cpp, MODEL_MEMBERS): the runtime Model's own C++ helpers take names no core
+method, attribute or constructor takes (release, member_family, estimator_name, runtime_vendor, runtime_numeric_mode,
+save_model, save_blob, ...), so the core's reset, save, load, family, estimator, vendor_used and numeric_mode_used are
+generated under their own names and nothing is hidden. A generated member of a MODEL_MEMBERS name is never hidden and
+never left out: generation FAILS (NameClash) naming both sides, and the runtime member is renamed. A method of the
+name `std` or `mojolearn` is offered (a name before `::` is looked up among namespaces and types only). A method whose Python
 name another method of the class holds as its core name (plan `public_taken`: Conv2d.forward_tensor, Python's forward on
 a tensor id) is offered by its core name. Python's `key in obj` (protocol "contains") is `bool contains(key)`; a rows
 output of a dtype no Matrix element holds (C64) is AnyArray in the core's dtype.
@@ -84,9 +86,10 @@ the method returns, Python's DecomposeResult), "compose" attributes (a struct of
 (mojolearn::none_t), "dtype_from_block" attributes (read as stored), "state" attributes (models of ITS class, read by
 mojolearn_estimator_class); "construct_input": "data" (a constructor taking the data, which fits); "kwargs" (a
 Params field `kwargs` passed through by name); "model_file" / "model_format" (has_model_file, file_format: a class
-without a model file has no mojolearn::load and no save(path)); the protocol "call" as operator(); a function
+without a model file has no mojolearn::load and no save_model(path)); the protocol "call" as operator(); a function
 parameter's "dst_of" (out=: a `const Output *`), array lists ("list" / "named"); the top-level "package_version".
-What C++ cannot express is LEFT with its reason (never a raise).
+What C++ cannot express is LEFT with its reason (never a raise), except a core name that meets a runtime Model
+member's name (NameClash, below): that FAILS generation, naming both sides.
 
 A RENDERER (lane plans, 2026-12-07): `render` turns the manifest into call plans once (plan.build_plans) and this
 module reads only plans: the shared reason and method rule, call forms, positional order as stated, held / delivered
@@ -145,13 +148,18 @@ RUNTIME_NAMES = {
     "Split",
     # lane forms-c: THE TABLE X (mojolearn.hpp)
     "Table", "TableColumn"}
-# The runtime Model's public and protected members: a generated method or accessor of the same name would hide them
+# The runtime Model's public and protected members: a generated method or accessor of the same name would hide them,
+# so generation FAILS on one (NameClash). Audit left-cpp (2026-12-10, orchestrator's decision): the members whose names
+# the core's own methods take were renamed in the runtime (reset -> release, family -> member_family, estimator ->
+# estimator_name, numeric_mode_used -> runtime_numeric_mode, vendor_used -> runtime_vendor, save(path) -> save_model,
+# save() -> save_blob); "load" left the list: the Model has no member load (mojolearn::load<C> is the namespace's)
 MODEL_MEMBERS = {
-    "valid", "handle", "family", "estimator", "reset", "fitted_digest", "warnings", "classes_text", "attribute",
+    "valid", "handle", "member_family", "estimator_name", "release", "fitted_digest", "warnings", "classes_text",
+    "attribute",
     # pass 3 wave 1 (W1C-GEN): the runtime methods the new C entries give (lane A3-CPP: now the runtime's)
-    "training_digest", "numeric_mode_used", "vendor_used", "save", "load", "clone", "attribute_shape", "result",
+    "training_digest", "runtime_numeric_mode", "runtime_vendor", "save_model", "clone", "attribute_shape", "result",
     "scalar_attribute", "integer_attribute", "texts_attribute", "text_attribute", "list_attribute", "flag_attribute",
-    "bytes_attribute", "save", "restore", "create", "rebind", "grid_value", "fit_with", "fit_output", "call_rows",
+    "bytes_attribute", "save_blob", "restore", "create", "rebind", "grid_value", "fit_with", "fit_output", "call_rows",
     "call_into", "call_scalar", "call_labels", "Params", "Model",
     # lane adapters-thin (THE CORE FORMS): the container attribute's nested read, a keyed state attribute, the list form
     "nested_attribute", "keyed_states", "call_list",
@@ -232,48 +240,38 @@ def free_argument(arg, taken):
     return arg
 
 
+class NameClash(Exception):
+    """A generated name meets the runtime Model's member of the same C++ name (MODEL_MEMBERS). Never a LEFT line and
+    never C++ name hiding (audit left-cpp, 2026-12-10, the orchestrator's decision after Andrew's review): generation
+    FAILS, naming both sides, and the fix is to rename the RUNTIME member (its helpers are C++-only, the core's names
+    are the shared API). Not a Refused (nothing catches it: gen_adapters.py stops)."""
+
+
 def claim(scope, names, name, what):
-    """Records `name` in a scope's names; two things of one name in one scope are refused."""
+    """Records `name` in a scope's names; two things of one name in one scope are refused. A name the runtime Model's
+    member holds (model_member_word) is a NameClash: generation fails."""
     if name in names:
+        if names[name] == model_member_word(name):
+            raise NameClash("cpp_template: %s %r in %s meets the runtime Model's member %s() of the same C++ name "
+                            "(cpp/include/mojolearn/mojolearn.hpp): rename the runtime member (and MODEL_MEMBERS), "
+                            "never hide it or leave the core's name out" % (what, name, scope, name))
         raise Refused("cpp_template: %s %r meets %s of the same C++ name in %s" % (what, name, names[name], scope))
     names[name] = what
 
 
-#: lane left-cpp (2026-12-10): the runtime Model's USER-FACING members a generated member FUNCTION (a method, a
-#: constructor, an attribute accessor) may take the name of, as Python's own method or attribute of that name wins over
-#: the base class's: the generated one hides them in its class (C++'s name hiding), and the runtime's stays reachable
-#: qualified, Model::<name>. The generated code calls none of them unqualified (its bodies use the runtime's call_* /
-#: *_attribute members, which stay reserved), and no runtime template calls them through a generated class. Each value is
-#: the doc line said on the member. Before, such a member was left out (Sobol.reset, Session.reset, Program.save,
-#: SCVI.save / load, CausalLM.vendor_used / numeric_mode_used / load, ModelPlan.family, HostForest.estimator, ...).
-HIDDEN_MODEL_MEMBERS = {
-    "family": "It hides the runtime's family() (the core's member family word): Model::family().",
-    "estimator": "It hides the runtime's estimator() (the Python class name): Model::estimator().",
-    "reset": "It hides the runtime's reset() (frees the core state now): Model::reset().",
-    "numeric_mode_used": "It hides the runtime's numeric_mode_used(): Model::numeric_mode_used().",
-    "vendor_used": "It hides the runtime's vendor_used(): Model::vendor_used().",
-    "save": "It hides the runtime's save() (the state blob, SavedModel) and save(path): Model::save().",
-    # (no Model member: the namespace's mojolearn::load<C>(path), the model file's load, which it does not hide)
-    "load": "mojolearn::load<C>(path) stays the model file's load.",
-}
 #: names held in a class scope only so that the declarations after them still name the namespace: a member FUNCTION of
 #: such a name is harmless (a name before `::` is looked up among namespaces and types only), so Session.std is offered
+#: (lane left-cpp)
 NAMESPACE_ONLY = {"std", "mojolearn"}
 
 
 def member_claim(scope, names, name, what):
-    """`claim` for a generated member FUNCTION (lane left-cpp): a name of HIDDEN_MODEL_MEMBERS still held by the runtime
-    Model, or of NAMESPACE_ONLY, is taken (the doc line it needs is returned, or ""); any other meeting is refused as
-    `claim` refuses it."""
-    held = names.get(name)
-    if name in HIDDEN_MODEL_MEMBERS and held == model_member_word(name):
+    """`claim` for a generated member FUNCTION: a name of NAMESPACE_ONLY is taken (lane left-cpp); a runtime Model
+    member's name fails generation (claim's NameClash); any other meeting is refused as `claim` refuses it."""
+    if name in NAMESPACE_ONLY and names.get(name) == reserved_word(name):
         names[name] = what
-        return HIDDEN_MODEL_MEMBERS[name]
-    if name in NAMESPACE_ONLY and held == reserved_word(name):
-        names[name] = what
-        return ""
+        return
     claim(scope, names, name, what)
-    return ""
 
 
 def model_member_word(name):
@@ -1110,12 +1108,9 @@ def label_sets_lines(cls, m, name, shown_name, form, lit):
 
 def _method_lines(e, cls, m, form, names):
     name = method_name(m)
-    # (lane left-cpp: a method of a runtime Model member's name hides it, its doc saying so: member_claim)
-    note = member_claim("class %s" % cls, names, name, "method %s" % m["name"])
-    lines = _method_body(e, cls, m, form, names, name)
-    if note and lines and lines[0] != "private:":
-        lines = ["    /// %s" % note] + lines
-    return lines
+    # (Session.std: member_claim; a runtime Model member's name fails generation, NameClash)
+    member_claim("class %s" % cls, names, name, "method %s" % m["name"])
+    return _method_body(e, cls, m, form, names, name)
 
 
 def _method_body(e, cls, m, form, names, name):
@@ -1506,10 +1501,10 @@ def attribute_form(a):
 
 def attribute_lines(cls, a, form, element, names):
     name = cpp_name(a["name"], "attribute")
-    # (lane left-cpp: ModelPlan.family, HostForest.estimator: member_claim)
-    note = member_claim("class %s" % cls, names, name, "attribute %s" % a["name"])
-    out = ["    /// %s: %s%s%s" % (a["name"], comment(a.get("doc", "")), renamed_note(a["name"], name),
-                                 (" " + note) if note else "")]
+    # (ModelPlan.family, HostForest.estimator: their own names, the runtime's are member_family / estimator_name; a
+    # runtime Model member's name fails generation, NameClash)
+    member_claim("class %s" % cls, names, name, "attribute %s" % a["name"])
+    out = ["    /// %s: %s%s" % (a["name"], comment(a.get("doc", "")), renamed_note(a["name"], name))]
     key = cstr(a["name"])
     if form == "class_value":
         out.append("    /// The class's constant (no core read).")
@@ -1680,18 +1675,6 @@ def lazy_lines(cls, m, lazy, names):
             "    }"]
 
 
-def own_save(e):
-    """True when the class offers a method whose C++ name is save (Python's own save: Program.save(path)); lane
-    left-cpp: it then hides the runtime's save forms, and the class writes no deleted save(path) beside it."""
-    for m, _form in e.get("cpp_methods") or []:
-        try:
-            if method_name(m) == "save":
-                return True
-        except Refused:
-            continue
-    return False
-
-
 def class_lines(e, top, left_classes=None):
     cls = cpp_name(e["name"], "estimator")
     claim("namespace mojolearn", top, cls, "estimator %s" % e["name"])
@@ -1783,31 +1766,27 @@ def class_lines(e, top, left_classes=None):
     out.append(consts)
     if e["model_file"] is not None:
         if not e.get("model_file"):
-            # Python has no save for it: no model-file save here either (the block form, SavedModel, stays)
-            if own_save(e):
-                out.append("    std::vector<unsigned char> save_bytes() = delete;")
-            else:
-                out.append("    /// No model file for this class (Python has no save): save() gives the block form only.")
-                out.append("    std::vector<unsigned char> save_bytes() = delete;")
-                out.append("    void save(const std::string &path) = delete;")
-                out.append("    SavedModel save() { return Model::save(); }")
-            # (lane left-cpp: a class with Python's own save (Program.save(path), SCVI.save(dir_path)) offers that one,
-            # which hides both runtime forms; the block form stays Model::save())
+            # Python has no model file for it: no model-file save here either (the block form, save_blob(), stays,
+            # inherited). Audit left-cpp: the runtime's forms are save_model / save_blob now, so a class with Python's
+            # own save (Program.save(path), SCVI.save) offers it beside them, nothing hidden and no forwarding member
+            out.append("    /// No model file for this class: save_blob() gives the block form only.")
+            out.append("    std::vector<unsigned char> save_bytes() = delete;")
+            out.append("    void save_model(const std::string &path) = delete;")
     out.append("    explicit %s(detail::Adopted adopted) { adopt(std::move(adopted), python_class); }" % cls)
     # lane del-g1 (core12): no "closed_text" override: Model::require() asks mojolearn_estimator_closed_text
     for ce, method in e.get("cpp_constructors") or []:
         # lane wire-gen (C56): Python's classmethod constructor, made by the ENTRY's name (its own params and checks)
         try:
             ident = cpp_name(method, "constructor")
-            # (lane left-cpp: CausalLM.load, SCVI.load, Sequential.load: member_claim)
-            note = member_claim("class %s" % cls, names, ident, "constructor %s" % ce["name"])
+            # (CausalLM.load, SCVI.load, Sequential.load: "load" is no Model member, so offered; a runtime Model
+            # member's name fails generation, NameClash)
+            member_claim("class %s" % cls, names, ident, "constructor %s" % ce["name"])
         except Refused as why:
             out.append("    // LEFT: %s: %s" % (ce["name"], comment(why)))
             continue
         out.append("")
-        out.append("    /// Python's %s.%s(...): %s Its keywords (Python's names; the core checks them): %s.%s" % (
-            cls, method, comment(ce.get("doc", "")), ", ".join(p["name"] for p in ce["params"]) or "none",
-            (" " + note) if note else ""))
+        out.append("    /// Python's %s.%s(...): %s Its keywords (Python's names; the core checks them): %s." % (
+            cls, method, comment(ce.get("doc", "")), ", ".join(p["name"] for p in ce["params"]) or "none"))
         out.append("    static %s %s(const Keywords &keywords = Keywords()) {" % (cls, ident))
         out.append("        return %s(detail::made_by_name(%s, keywords));" % (cls, cstr(ce["name"])))
         out.append("    }")
