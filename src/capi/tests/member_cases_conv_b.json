@@ -66,6 +66,33 @@
           6, 9, 5, 8, 11, 7, 10, 6, 9, 5, 3, 6, 2, 5, 1, 4, 0, 3, 6, 2, 5, 1, 4, 0, 3, 6, 2, 5, 1, 4, 0, 3, 6, 2, 5, 1, 4, 0, 3, 6,
           4, 0, 3, 6, 2, 5, 1, 4, 0, 3, 6, 2, 5, 1, 4, 0, 3, 6, 2, 5, 1, 4, 0, 3, 6, 2, 5, 1, 4, 0, 3, 6, 2, 5, 1, 4, 0, 3, 6, 2]}}],
         "refusal": {"contains": "random_state must be a non-negative int"}}
+     ]},
+    {"name": "p3nn1b_control_case_load_control",
+     "fixture": "capi/tests/smoke_p3nn1b.h:147-208 (5962180d95) nn1b_control_case: a Session(record False); x = tensor([[0.5, -1.5, 2.0, -0.25]]); three Programs captured from x: body relu(x), condition sum(x), otherwise sigmoid(x); body.save_control(path, condition, otherwise) then load_control(path) answers THREE Program states and kind 'if', and the loaded body's run equals the saved body's run bit for bit (lane conv-b, version 2 from tensors, states)",
+     "estimator": "Session",
+     "construct": [{"param": "record", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "tensor", "as": "$x", "values": [{"key": "requires_grad", "kind": "bool", "integer": 0}],
+        "arrays": [{"key": "x", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.5, -1.5, 2.0, -0.25]}]},
+       {"method": "relu", "as": "$relu", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+       {"method": "capture", "values": [{"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "outputs", "from": "$relu.result", "kind": "tensors"}],
+        "states": [{"of": "program", "at": 0, "as": "$body"}]},
+       {"method": "sum", "as": "$sum", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+       {"method": "capture", "values": [{"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "outputs", "from": "$sum.result", "kind": "tensors"}],
+        "states": [{"of": "program", "at": 0, "as": "$cond"}]},
+       {"method": "sigmoid", "as": "$sig", "values": [{"key": "x", "from": "$x.result", "kind": "int"}]},
+       {"method": "capture", "values": [{"key": "inputs", "from": "$x.result", "kind": "tensors"}, {"key": "outputs", "from": "$sig.result", "kind": "tensors"}],
+        "states": [{"of": "program", "at": 0, "as": "$other"}]},
+       {"method": "run", "on": "$body", "as": "$saved_run",
+        "arrays": [{"key": "arrays", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.5, -1.5, 2.0, -0.25]}]},
+       {"method": "save_control", "on": "$body",
+        "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_b_nn1b_control.mlckpt"}, {"key": "condition", "ref": "$cond"}, {"key": "otherwise", "ref": "$other"}]},
+       {"method": "load_control", "values": [{"key": "path", "kind": "str", "text": "{case_dir}/conv_b_nn1b_control.mlckpt"}],
+        "expect": [{"of": "kind", "text": "if"}],
+        "states": [{"of": "body", "at": 0, "as": "$lbody"}, {"of": "condition", "at": 0, "as": "$lcond"}, {"of": "otherwise", "at": 0, "as": "$lother"}]},
+       {"method": "run", "on": "$lbody",
+        "arrays": [{"key": "arrays", "dtype": "F32", "rows": 1, "cols": 4, "data": [0.5, -1.5, 2.0, -0.25]}],
+        "expect": [{"same_as": "$saved_run"}]}
      ]}
   ]
 }
