@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 
 use mojolearn::estimators::registry;
 use mojolearn::{
-    call_function, column, ArrayData, ArrayRef, Attribute, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
+    call_function, column, ArrayData, ArrayRef, Attribute, DateTimes, Device, Error, Estimator, FunctionOutput, Labels, MatrixView,
     Mode, Options, Output, Outputs, PackedText, Params, SavedState, Target, Value,
 };
 
@@ -458,7 +458,8 @@ struct Cases {
 
 /// The kinds of the C array dtypes the crate hands as given (BF16 has no element type here); an expectation may name
 /// BF16 too.
-const ARRAY_DTYPES: [&str; 10] = ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "TEXT"];
+/// (lane arrow-y: DATETIME_NS, resample's datetime array, as [`DateTimes`]: int64 nanoseconds, 8 bytes each)
+const ARRAY_DTYPES: [&str; 11] = ["F32", "F64", "I32", "I64", "U8", "U32", "I8", "C64", "C128", "TEXT", "DATETIME_NS"];
 
 fn case_path() -> String {
     std::env::var("MOJOLEARN_CASES")
@@ -1310,6 +1311,8 @@ enum CaseArray {
     C64(Vec<[f32; 2]>),
     C128(Vec<[f64; 2]>),
     Text(PackedText),
+    // lane arrow-y: int64 nanoseconds, passed as datetimes (ArrayRef::datetimes, rank 1)
+    DateTime(DateTimes),
 }
 
 impl CaseArray {
@@ -1325,6 +1328,7 @@ impl CaseArray {
             "C64" => CaseArray::C64(a.data.chunks_exact(2).map(|p| [p[0] as f32, p[1] as f32]).collect()),
             "C128" => CaseArray::C128(a.data.chunks_exact(2).map(|p| [p[0], p[1]]).collect()),
             "TEXT" => CaseArray::Text(PackedText::new(&a.texts)?),
+            "DATETIME_NS" => CaseArray::DateTime(DateTimes::from_nanoseconds(a.data.iter().map(|&v| v as i64).collect())),
             _ => CaseArray::F64(a.data.clone()),
         })
     }
@@ -1352,6 +1356,7 @@ impl CaseArray {
             CaseArray::C128(v) => ArrayRef::of(v, shape),
             // a TEXT array: rank 1, its values (header: "rank 1 [values]")
             CaseArray::Text(t) => Ok(ArrayRef::from(t)),
+            CaseArray::DateTime(d) => Ok(ArrayRef::datetimes(d)),
         }
     }
 }
@@ -1441,6 +1446,7 @@ fn dtype_word(name: &str) -> Option<i64> {
         "I8" => sys::MOJOLEARN_DTYPE_I8,
         "C64" => sys::MOJOLEARN_DTYPE_C64,
         "C128" => sys::MOJOLEARN_DTYPE_C128,
+        "DATETIME_NS" => sys::MOJOLEARN_DTYPE_DATETIME_NS,
         _ => return None,
     })
 }
