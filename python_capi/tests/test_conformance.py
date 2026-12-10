@@ -909,7 +909,8 @@ def test_function_cases(entry):
 #               as mc_fill_bytes), an earlier output reshaped (mc_bits_bytes, mc_fill_bytes, mc_arrays)
 #   function    the public function by its path, called with every array and value as keywords (mc_function); its
 #               answer read by the function's output names
-#   result      the handle-valued attribute read (getattr), its estimators and their "family" (mojolearn_estimator_result)
+#   result      the handle-valued attribute read (getattr), its estimators and their "family"
+#               (mojolearn_estimator_result)
 #   states      a state output (a Python estimator, or a list of them) taken as a state of the case (mc_take_states)
 #   training_digest  fitted_training_digest() (mojolearn_member_training_digest)
 #   get_param   the core's answer for the key through the adapter's binding of mojolearn_estimator_get_param: kind,
@@ -1093,7 +1094,8 @@ class _MemberCase:
 
     def refs(self, refs, names):
         """mc_ref_handles (version 2 `refs`): an estimator list as Python's list of estimators, (name, estimator)
-        pairs when the record names them, "drop" / "passthrough" as those words (MOJOLEARN_HANDLE_DROP / _PASSTHROUGH)."""
+        pairs when the record names them, "drop" / "passthrough" as those words (MOJOLEARN_HANDLE_DROP /
+        _PASSTHROUGH)."""
         items = [r if r in ("drop", "passthrough") else self.state(r) for r in refs]
         return list(zip(names, items)) if names else items
 
