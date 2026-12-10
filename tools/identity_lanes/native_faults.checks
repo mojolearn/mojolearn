@@ -2,7 +2,7 @@
 # this release). One row per arm: `<native check driver>\t<sabotage patch>` (the .checks format of
 # tools/algos_lane_check.py `prove_arm`: the driver BUILDS and PASSES on the clean tree, builds, runs and FAILS under
 # the patch, and PASSES after `git apply -R`). The comment lines above each row name the arm, the line it changes,
-# the public names whose run it reaches, and the C smoke part (capi/tests/smoke_*.h, function_conformance*.json)
+# the public names whose run it reaches, and the C smoke part (capi/tests/smoke_*.h, conformance.cases, function_conformance_<lane>.json)
 # that runs the same names, and whether that part would also catch it (most check properties only).
 # The drivers are native checks (checks/native_tests/*.mojo and family checks), not identity lanes: these names have
 # no Python verify lane. No fragment owns this file, so no identity lane runs it: `python3 tools/algos_lane_check.py
@@ -61,7 +61,7 @@ checks/native_tests/biomed_check.mojo	survival/sabotage/tv_km_order.patch
 # C smoke: none
 checks/native_tests/biomed_device.mojo	survival/sabotage/tv_path_last_gpu.patch
 # faults-survival-tv-timeline-stop: survival/cox_tv_long.mojo:399 timeline_subject_fill closes an interval at t + 1 (both columns); add_covariate_to_timeline
-# C smoke: none (function_conformance.json:4695 is a refusal)
+# C smoke: none (its conformance.cases X case is a refusal)
 checks/native_tests/oracle_biomed.mojo	survival/sabotage/tv_timeline_stop.patch
 # faults-survival-tv-long-stop: survival/cox_tv_long.mojo:65 to_long_format_columns stop = 2 x duration (both columns); to_long_format
 # C smoke: function_conformance_biomed.json survival.to_long_format (stop [5, 2.5, 9], tolerance 0) catches it
@@ -171,7 +171,7 @@ checks/native_tests/signal_cross_device_check.mojo	signal/sabotage/cross_tfr_dev
 # faults-signal-jackknife-device: signal/device/cross_entry_device.mojo:151 jackknife_kernel writes v+v; multitaper_jackknife (GPU column)
 checks/native_tests/signal_cross_device_check.mojo	signal/sabotage/cross_jackknife_device.patch
 # faults-signal-mt-power: signal/multitaper.mojo:82 mt_fixed_power drops taper 0; psd_array_multitaper (both columns)
-# C smoke: function_conformance.json (not caught)
+# C smoke: conformance.cases (not caught)
 checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/mt_fixed_power_taper.patch
 # faults-signal-ftest: signal/multitaper.mojo:265 mt_ftest_point K' for K'-1; multitaper_ftest (both columns)
 checks/native_tests/oracle_signal_spectral.mojo	signal/sabotage/mt_ftest_dof.patch
@@ -196,12 +196,12 @@ checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/ls_device_
 # faults-signal-ls-fap-device: signal/device/ls_device.mojo:79 ls_fap_kernel passes n+1; lombscargle_false_alarm_probability (GPU column)
 checks/native_tests/signal_spectral_device_check.mojo	signal/sabotage/ls_device_fap_n.patch
 # faults-fft-twiddle-inverse: x_fft/fft_body.mojo:113 c_twiddle inverse branch returns w; irfft, hfft (+ ifft*, irfftn, irfft2) (both columns)
-# C smoke: function_conformance.json / function_conformance_f3b.json (not caught)
+# C smoke: conformance.cases / function_conformance_f3b.json (not caught)
 checks/native_tests/oracle_fft.mojo	x_fft/sabotage/twiddle_inverse.patch
 # faults-fft-herm-scatter-device: x_fft/device/fft_device.mojo:315 fft_herm_scatter_kernel scaled == 0; irfft, hfft where scaled (GPU column)
 checks/native_tests/x_fft_check.mojo	x_fft/sabotage/herm_scatter_device_scale.patch	# column: gpu
 # faults-fft-freq: x_fft/fft_body.mojo:425 fft_freq_point k+1; fftfreq, rfftfreq (both columns)
-# C smoke: function_conformance.json (not caught)
+# C smoke: conformance.cases (not caught)
 checks/native_tests/oracle_fft.mojo	x_fft/sabotage/freq_k_shift.patch
 # faults-fft-freq-device: x_fft/device/fft_device.mojo:222 fft_freq_kernel positive-1; fftfreq, rfftfreq (GPU column; x_fft_check on the GPU build)
 checks/native_tests/x_fft_check.mojo	x_fft/sabotage/freq_device_positive.patch	# column: gpu
