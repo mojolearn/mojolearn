@@ -603,8 +603,10 @@ def estimator_file(e):
             lines.append("%   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical "
                          "variables as categories (cat_features).")
         else:
-            lines.append("%   X may be a table of numeric and logical variables (a text or categorical variable is "
-                         "refused).")
+            # lane caps2-adapt (item 2): a variable of numbers in another form (a cell of numbers) is read as numbers
+            # by every family (core/admission_table.mojo `table_call_in`); a text one is refused
+            lines.append("%   X may be a table of numeric and logical variables (a cell of numbers is read as its "
+                         "numbers; a text or categorical variable is refused).")
     lines.append("%")
     params = e["params"]
     if params:

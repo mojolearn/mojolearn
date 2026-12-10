@@ -824,7 +824,11 @@ def table_doc(e):
         return ["`X` may also be a table: a NamedTuple of column vectors (a Tables.jl column table, as "
                 "`Tables.columntable(df)` gives it). Number columns are read as they are; text columns (strings, "
                 "with `missing`) and CategoricalArrays are categories, read where `cat_features` names them.", ""]
-    return ["`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table).", ""]
+    # lane caps2-adapt (item 2): a CategoricalArray or Arrow.jl dictionary column of number levels, or a Vector{Any} of
+    # numbers, is read as its numbers by every family (core/admission_table.mojo `table_call_in`)
+    return ["`X` may also be a table of number columns: a NamedTuple of column vectors (a Tables.jl column table). A "
+            "categorical column whose levels are numbers, or a column of numbers held as `Any`, is read as its "
+            "numbers.", ""]
 
 
 def estimator_doc(e):
