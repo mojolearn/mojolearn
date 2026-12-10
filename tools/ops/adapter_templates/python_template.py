@@ -3034,7 +3034,8 @@ def function_lines(f, def_name=None):
         # lane owed-py (the manifest's "core_unknown": clip_grad_norm_, cross_entropy): the core refuses an unknown
         # keyword in its own words, so Python's def takes **_unknown and sends each as a named value (runtime
         # `_unknown_values`); Python's own TypeError never answers first. Only a caller who passes one pays
-        args = list(args) + ["**_unknown"]
+        args = [s for s in args] if not args or args[-1] != "*" else list(args[:-1])  # (a bare * needs a name after)
+        args.append("**_unknown")
     slot = function_slot(f)
     # the defaults in the signature's order of values (function_signature numbers them as it meets them)
     order = [s["name"] for s in f["signature"] if not s["array"]]
