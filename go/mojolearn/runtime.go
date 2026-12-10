@@ -4868,17 +4868,18 @@ func listItem(a Array) Array {
 	return a
 }
 
-// noneItem is a None item of a function's array list: NULL data, rank 1 of 0 elements (never read).
+// noneItem is a None item of a function's array list: NULL data, RANK 0 (the core's one None form; an empty array of
+// rank 1 is an array).
 type noneItem struct{}
 
 // DType returns Float32 (the word sent with no data).
 func (noneItem) DType() DType { return Float32 }
 
-// Shape returns {0}.
-func (noneItem) Shape() []int { return []int{0} }
+// Shape returns no extents (rank 0).
+func (noneItem) Shape() []int { return []int{} }
 
 func (noneItem) view() (arrayView, error) {
-	return arrayView{dtype: int64(Float32), extents: []C.int64_t{0}, tensor: true}, nil
+	return arrayView{dtype: int64(Float32), extents: []C.int64_t{}, tensor: true}, nil
 }
 
 // function is one public function of the core: found ONCE by its path (its id, its outputs' names and kinds),

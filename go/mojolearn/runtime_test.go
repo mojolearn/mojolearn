@@ -1182,8 +1182,8 @@ func TestAListsNoneItemIsSentAndAnUnnamedItemTakesTheListKey(t *testing.T) {
 	}
 	for _, k := range []int{1, 2} {
 		v, err := viewOf(got[k].array)
-		if err != nil || v.absent || v.ptr != nil || len(v.extents) != 1 || v.extents[0] != 0 {
-			t.Errorf("item %d: a None item must be sent as no array of 0 elements, got %+v (%v)", k, v, err)
+		if err != nil || v.absent || v.ptr != nil || len(v.extents) != 0 || !v.tensor {
+			t.Errorf("item %d: a None item must be sent as no array of rank 0, got %+v (%v)", k, v, err)
 		}
 	}
 }

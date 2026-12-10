@@ -1229,12 +1229,13 @@ public:
         return in;
     }
 
-    /// A None ITEM of a function's array list (lane last-g1, core11 R7): no array (NULL data, rank 1 of 0 elements),
-    /// SENT, so the core answers it in the list's words (signal.waverec's "a detail coefficient of None"); an absent
-    /// Input elsewhere is "not given" and is not sent. The generated list loops send an absent item as this.
+    /// A None ITEM of a function's array list: no array (NULL data, RANK 0: the core's one None form; an empty array
+    /// of rank 1 is an array), SENT, so the core answers it in the list's words (signal.waverec's "a detail
+    /// coefficient of None"); an absent Input elsewhere is "not given" and is not sent. The generated list loops send
+    /// an absent item as this.
     static Input none_item() noexcept {
         Input in;
-        in.rank_ = 1;
+        in.rank_ = 0;
         return in;
     }
 
