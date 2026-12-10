@@ -362,8 +362,12 @@ def test_the_tuple_defaults_are_tuples():
         assert ps["shrink_factors"].default == (4, 2, 1) and ps["smoothing_sigmas"].default == (2.0, 1.0, 0.0)
     assert inspect.signature(ml.model_selection.learning_curve).parameters["train_sizes"].default == (
         0.1, 0.325, 0.55, 0.775, 1.0)
-    for method in ("rvs", "logpdf", "pdf", "cdf"):
-        assert inspect.signature(getattr(ml.mcrisk.GaussianCopula, method)).parameters["args"].default == ()
+    # (fix-py audit: cdf is the ARCHIMEDEAN copulas' only, as in the old package, e8b04101e1^ bindings/mojolearn/
+    # mcrisk.py:929 `_ArchimedeanCopula.cdf`; GaussianCopula never had one: it was asked of GaussianCopula here)
+    for cls, methods in ((ml.mcrisk.GaussianCopula, ("rvs", "logpdf", "pdf")),
+                         (ml.mcrisk.ClaytonCopula, ("rvs", "logpdf", "pdf", "cdf"))):
+        for method in methods:
+            assert inspect.signature(getattr(cls, method)).parameters["args"].default == ()
 
 
 @pytest.mark.parametrize("name", ["delta", "gamma", "vega", "theta", "rho", "implied_volatility"])
