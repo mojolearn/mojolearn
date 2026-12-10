@@ -472,6 +472,29 @@ def test_several_state_outputs_pass_their_names():
     assert "states_[2j + 1] (their member families)" in text
 
 
+def test_label_sets_replace_the_counts_and_values_forms():
+    # lane mojo-fix (core8 FOR THE LANGUAGE LANES): a method whose Python y is its samples' label sets (manifest
+    # "python_ragged") takes one list of labels per sample, numbers or texts, through Member.call_label_sets; the
+    # counts-as-X and flattened-y forms are gone (the caller's flatten-and-count)
+    counts = x_input(shape="[n,1]")
+    y = {"name": "y", "dtype": "I32", "shape": "[m]", "optional": False, "class_codes": True, "labels": True}
+    ragged = {"y": {"counts": "X", "values": "y"}}
+    fit = method(inputs=[counts, y], positional=["X", "y"], python_ragged=ragged)
+    tr = method("transform", "TRANSFORM", "rows", inputs=[counts, y], positional=["X", "y"], python_ragged=ragged,
+                output={"form": "rows", "dtype": "I32", "shape": "[n,k]", "role": "values"})
+    ft = method("fit_transform", "FIT", "rows", inputs=[counts, y], positional=["X", "y"], python_ragged=ragged,
+                fit_output="TRANSFORM", output={"form": "rows", "dtype": "I32", "shape": "[n,k]", "role": "values"})
+    text = render(manifest([estimator("MLB", methods=[fit, tr, ft])]))[OUT]
+    mlb = text[text.index("struct MLB("):]
+    assert "    def fit(mut self, y: List[List[Float64]]) raises:" in mlb
+    assert "    def fit(mut self, y: List[List[String]]) raises:" in mlb
+    assert "        _ = self.member.call_label_sets(MEMBER_OP_FIT, -1, y)" in mlb
+    assert "    def transform(mut self, y: List[List[Float64]]) raises -> NamedOutputs:" in mlb
+    assert "        return self.member.call_label_sets(MEMBER_OP_TRANSFORM, -1, y)" in mlb
+    assert "        return self.member.call_label_sets(MEMBER_OP_FIT, MEMBER_OP_TRANSFORM - 1, y)" in mlb
+    assert "def fit(mut self, x: List[Float32]" not in mlb and "def transform(mut self, x: List[Float32]" not in mlb
+
+
 def test_verify_goes_through_the_c_entries():
     # lane mojo-over-c: the generated verify calls mojolearn_verify_run / _coverage and reads the report's RESULT
     # through mojo_api/capi_pack.mojo; it imports no core module

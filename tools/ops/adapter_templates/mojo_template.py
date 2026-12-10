@@ -640,11 +640,40 @@ def method_text(m, fit_params, tables=False):
     plan `text_x`: its family reads a table's text and categorical columns) with the method plan's `x_table` gives each
     form a TABLE overload (`table_variant`: X a `Table`); every other estimator's table X goes through `Member` with
     `Table.matrix()` (its columns can only be numbers, which the list form already takes)."""
-    return _with_tables(_method_blocks(m, fit_params), bool(tables and m.get("x_table")))
+    # (a label-sets method takes no X: no table form)
+    return _with_tables(_method_blocks(m, fit_params), bool(tables and m.get("x_table")
+                                                           and "y" not in (m.get("python_ragged") or {})))
+
+
+def label_sets_blocks(m):
+    """Lane mojo-fix (core8 FOR THE LANGUAGE LANES): a method whose Python y is its samples' LABEL SETS (the manifest's
+    "python_ragged" {"y": {"counts", "values"}}: MultiLabelBinarizer fit / transform / fit_transform) takes them as
+    Python does, one list of labels per sample (numbers, or texts), sent as the array list of entries named "y"
+    (Member.call_label_sets); the core counts and joins them (core/member_call_forms.mojo `member_call_label_sets`).
+    These forms replace the counts-and-values forms (X the per-sample counts, y the flattened labels: the caller's
+    flatten-and-count). A fit answers nothing; any other form its RESULT (its output by name)."""
+    if m["op"] == "FIT" and m["fit_output"] is None:
+        op, query, ret = "MEMBER_OP_FIT", "-1", None
+    elif m["op"] == "FIT":
+        # a fit output: the flags carry its op (Member.call_admit_arrays: query + 1)
+        op, query, ret = "MEMBER_OP_FIT", "MEMBER_OP_%s - 1" % m["fit_output"], "NamedOutputs"
+    else:
+        op, query, ret = "MEMBER_OP_" + m["op"], str(m["query"]) if m.get("query") is not None else "-1", "NamedOutputs"
+    blocks = []
+    for elem, what in (("Float64", "numbers"), ("String", "texts")):
+        call = "self.member.call_label_sets(%s, %s, y)" % (op, query)
+        blocks.append(["    def %s(mut self, y: List[List[%s]]) raises%s:" % (
+                           m["name"], elem, "" if ret is None else " -> " + ret),
+                       '        """`%s`: y as its samples\' label sets (one list of %s per sample)%s."""' % (
+                           m["name"], what, "" if ret is None else "; the output by name"),
+                       ("        _ = " if ret is None else "        return ") + call])
+    return blocks
 
 
 def _method_blocks(m, fit_params):
     """The method's forms as separate blocks (`method_text`)."""
+    if "y" in (m.get("python_ragged") or {}):
+        return label_sets_blocks(m)
     takes_weights = any(i["name"] == "sample_weight" for i in m["inputs"])
     takes_labels = any(i["name"] == "y" and i.get("labels") for i in m["inputs"])
     # TEXT labels (lane A2-R, ABI 9 amended): a fit (no fit output) and a score take them; a partial fit takes class

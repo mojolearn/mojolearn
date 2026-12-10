@@ -84,6 +84,7 @@ from capi.mojolearn_core_capi import (
     mojolearn_estimator_result, mojolearn_estimator_clone, mojolearn_estimator_class, mojolearn_estimator_model_format,
     mojolearn_estimator_set_params, mojolearn_estimator_get_param, mojolearn_estimator_get_param_items,
     mojolearn_estimator_get_param_times, mojolearn_estimator_notice, mojolearn_result_get, mojolearn_member_held,
+    mojolearn_estimator_get_param_tree,
 )
 from mojo_api.capi_pack import (
     CNamed, CArrays, c_named, c_text, text_of, split_units, capi_check, result_has, result_size, result_rank,
@@ -1264,11 +1265,13 @@ struct Member(Movable):
         warnings). `operation` MEMBER_OP_FIT or MEMBER_OP_PARTIAL_FIT, `fit_output` with `dst` a fit output. The fit's
         keywords by name. mojolearn_member_fit takes no `handles`: a plain FIT whose keywords hold an estimator, a TREE
         or BYTES goes through mojolearn_member_call_named with op FIT, which takes them (capi `_call_named_body`, lane
-        capi-root2 T4; the same `member_state_fit` behind it; y handed as given). A partial step or a fit output with
-        such a keyword is refused by mojolearn_member_fit in words."""
-        if operation == MEMBER_OP_FIT and fit_output == 0 and _needs_handles(values):
+        capi-root2 T4; the same `member_state_fit` behind it; y handed as given); a PARTIAL_FIT with such a keyword
+        goes there too (lane core8 serves it; lane mojo-fix routes it). A fit output with such a keyword is refused by
+        mojolearn_member_fit in words."""
+        if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PARTIAL_FIT) and fit_output == 0 and _needs_handles(
+                values):
             # (lane mojo-audit: the old in-process fit took these keywords; one kind compare per keyword otherwise)
-            var answer = self._call_named(MEMBER_OP_FIT, 0, x, y, weights, keys, values, List[MemberMatrix](),
+            var answer = self._call_named(operation, 0, x, y, weights, keys, values, List[MemberMatrix](),
                                           List[String](), List[MemberMatrix](), False)
             _ = answer.value
             return
@@ -1811,6 +1814,10 @@ struct Member(Movable):
             var one: List[Int64] = [words[3]]
             _ = len(k)
             return SchemaValue(SCHEMA_VALUE_ESTIMATOR, one^, List[String]())
+        if kind == SCHEMA_VALUE_TREE:
+            # (lane mojo-fix, core8 g2 #6: a nested value, a param_grid, answers MOJOLEARN_VALUE_TREE: read whole)
+            _ = len(k)
+            return self._get_param_tree(key)
         # a list's elements (NUMBERS, ARRAY, DICT, ESTIMATOR_LIST, INTEGERS, DATETIMES): their parts
         var count = Int(integer)
         var parts = Array[Int64, 2](fill=Int64(0))  # count, texts_length
@@ -1858,6 +1865,28 @@ struct Member(Movable):
         if kind == SCHEMA_VALUE_ARRAY:
             return SchemaValue(SCHEMA_VALUE_ARRAY, views^, cols, List[String]())
         return SchemaValue(views^)  # NUMBERS
+
+    def _get_param_tree(self, key: String) raises -> SchemaValue:
+        """get_params()[key] of a NESTED value (mojolearn_estimator_get_param_tree, lane core8): the TREE whole, in the
+        form `TreeValue.value()` sends one (2n node words in `exact`, n doubles in `numbers`, n texts in `texts`), so a
+        value read back is sent again unchanged. Two entry calls (the sizes, then the buffers); once per read."""
+        var k = c_text(key)
+        var sizes = Array[Int64, 2](fill=Int64(0))  # n_nodes, texts_length
+        var at = Int(sizes.unsafe_ptr())
+        capi_check(mojolearn_estimator_get_param_tree(self.handle, Int(k.unsafe_ptr()), at, 0, 0, 0, 0, at + 8))
+        var n = Int(sizes[0])
+        var text_bytes = Int(sizes[1])
+        var v = SchemaValue(SCHEMA_VALUE_TREE, 0.0, String(""))
+        v.exact = List[Int64](length=2 * n, fill=Int64(0))
+        v.numbers = List[Float64](length=n, fill=0.0)
+        var texts = List[UInt8](length=text_bytes, fill=0)  # exactly the n NUL-ended texts: no trailing byte
+        if n > 0:
+            capi_check(mojolearn_estimator_get_param_tree(
+                self.handle, Int(k.unsafe_ptr()), at, Int(v.exact.unsafe_ptr()), Int(v.numbers.unsafe_ptr()),
+                Int(texts.unsafe_ptr()) if text_bytes > 0 else 0, text_bytes, at + 8))
+        _ = len(k)
+        v.texts = text_values(texts)
+        return v^
 
     def get_param_times(self, key: String, unit: Int, unit_count: Int, flags: Int) raises -> List[Int64]:
         """A DATETIMES get_params()[key] as int64 ticks of `unit` x `unit_count` (the mojolearn_strided unit words: D 4,
@@ -2083,6 +2112,50 @@ struct Member(Movable):
         return self.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(), keys, values,
                                       datas, shapes, dtypes, List[String](),
                                       List[Bool](length=word_outputs, fill=True), List[String](), words, made)
+
+    def call_label_sets(mut self, operation: Int, query: Int, sets: List[List[Float64]]) raises -> NamedOutputs:
+        """THE LABEL SETS (MultiLabelBinarizer's y, as Python takes it: one list of labels per sample; lane core8
+        core/member_call_forms.mojo `member_call_label_sets`): sent as the array list of entries named "y", one float64
+        vector per sample, no X and no y (lane mojo-fix; was a flattened y beside its per-sample counts as X, which the
+        caller built). The core counts and joins them. `operation` with `query` as `call_admit_arrays` (a FIT: -1, or
+        its fit output's op - 1); the outputs kept in the RESULT. One call; the sets are borrowed for it."""
+        var n = len(sets)
+        var datas = List[Int](capacity=n)
+        var shapes = List[List[Int]](capacity=n)
+        var dtypes = List[Int](length=n, fill=MEMBER_F64)
+        var names = List[String](length=n, fill=String("y"))
+        for i in range(n):  # small-loop(the samples: one address and one length each, no label touched)
+            datas.append(Int(sets[i].unsafe_ptr()) if len(sets[i]) > 0 else 0)
+            shapes.append(List[Int](length=1, fill=len(sets[i])))
+        var words = List[Int64]()
+        var made = List[Int]()
+        var answer = self.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(),
+                                            List[String](), List[SchemaValue](), datas, shapes, dtypes, names,
+                                            List[Bool](), List[String](), words, made)
+        _ = len(sets)  # (read through their addresses during the call: AGENTS.md part 6)
+        return answer^
+
+    def call_label_sets(mut self, operation: Int, query: Int, sets: List[List[String]]) raises -> NamedOutputs:
+        """`call_label_sets` of TEXT labels: each sample's labels packed once as NUL-ended UTF-8 (`text_labels`), one
+        MOJOLEARN_DTYPE_TEXT vector per sample."""
+        var n = len(sets)
+        var packed = List[List[UInt8]](capacity=n)
+        var datas = List[Int](capacity=n)
+        var shapes = List[List[Int]](capacity=n)
+        var dtypes = List[Int](length=n, fill=CAPI_DTYPE_TEXT)
+        var names = List[String](length=n, fill=String("y"))
+        for i in range(n):  # small-loop(the samples: one packing of each sample's labels)
+            packed.append(text_labels(sets[i]))
+            shapes.append(List[Int](length=1, fill=len(sets[i])))
+        for i in range(n):  # small-loop(the addresses, after `packed` is full: no growth afterwards)
+            datas.append(Int(packed[i].unsafe_ptr()) if len(packed[i]) > 0 else 0)
+        var words = List[Int64]()
+        var made = List[Int]()
+        var answer = self.call_admit_arrays(operation, query, MemberMatrix(), MemberMatrix(), MemberMatrix(),
+                                            List[String](), List[SchemaValue](), datas, shapes, dtypes, names,
+                                            List[Bool](), List[String](), words, made)
+        _ = len(packed)  # (read through their addresses during the call: AGENTS.md part 6)
+        return answer^
 
     def _admit(mut self, operation: Int, query: Int, x: MemberMatrix, y: MemberMatrix, weights: MemberMatrix,
                keys: List[String], values: List[SchemaValue], block: CArrays, word_outputs: List[Bool],
