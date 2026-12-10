@@ -46,7 +46,7 @@ KIND 1, WaveletPacket (pywt's WaveletPacket). NEW words (5): [0] 1, [1] the wave
   EXPORT       FAMILY (data), SCALARS [maxlevel], FAMILY + 8 (`coeffs`, 1 x total float32, a view, by name only: the
                digest's `_coeffs`, rt4r2-rest), and the query blocks above. No IMPORT (a tree is made by its fit).
 
-ONE STORE, its own process slot `MojolearnSignalMemberStoreV2` (fixed chunks; a slot never moves once minted, so an
+ONE STORE, its own process slot `MojolearnSignalMemberStoreV4` (core/member_store.mojo; fixed chunks; a slot never moves once minted, so an
 operation runs on its slot without the store's lock, which covers mint, free and the handle lookup). SECOND BINARY:
 compiled into the C library only (no Python image imports this file); a second C library in one process names the
 same slot and shares the store: a handle is minted with its own generation and index there, and every operation
@@ -58,7 +58,6 @@ a reconstruction's are built once per call (a driver loop over the tree's nodes,
 call (one RUN, as the door's one job); get_level in natural order copies nothing (the RESULT copy is the C library's
 one); nothing per sample in a serial loop. The device-work lock is `member_call`'s, once per operation.
 """
-from std.sys.info import size_of
 from std.memory import bitcast, unsafe_memcpy
 from core.member_abi import MEMBER_GIL_FREE
 from core.member_abi import (
@@ -73,7 +72,7 @@ from core.cluster_member_words import member_words_take_f32
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.native_descriptor_fixed_call import native_descriptor_call_fixed
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.member_store import MemberStore
 from signal.native_abi import SIGNAL_OP_RUN_WORDS
 from signal.sig_plan import SIG_WORDS, SIG_OP_DWT, SIG_OP_IDWT, SIG_OP_PELT
 from signal.wavelets import WaveletFilters, dwt_max_level
@@ -136,8 +135,7 @@ comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
 
 struct SignalMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var kind: Int
     # Pelt's settings
     var min_size: Int
@@ -186,8 +184,6 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
     var node_path: List[UInt8]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.kind = SIGNAL_KIND_PELT
         self.min_size = 2
         self.jump = 5
@@ -248,27 +244,13 @@ struct SignalMemberSlot(Copyable, Movable, Defaultable):
         self.scalars = List[Float64]()
 
 
-struct SignalMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[SignalMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[SignalMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
-comptime _STORE = SharedSlot[SignalMemberStore, "MojolearnSignalMemberStoreV3", 3]  # V3: recon_is_data (leftovers-a)
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# SignalMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE's lists are freed after the unlock). V4: the store became MemberStoreTable[SignalMemberSlot]
+# (generation / live moved from the slot to the store's cell); name and version moved together. V3: recon_is_data
+# (leftovers-a).
+comptime _STORE = MemberStore[SignalMemberSlot, "MojolearnSignalMemberStoreV4", 4, "signal", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[SignalMemberSlot, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk never grows, so the address stays valid after the lock is released.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[SignalMemberSlot]()
 
 
 def _mint(words: _Words, count: Int) raises -> Int:
@@ -280,58 +262,18 @@ def _mint(words: _Words, count: Int) raises -> Int:
             + " maxlevel (-1 None), axis)")
     if kind != SIGNAL_KIND_PELT and kind != SIGNAL_KIND_WAVELET_PACKET:
         raise Error("member ABI: signal member kind " + String(kind) + " is not published (0 Pelt, 1 WaveletPacket)")
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live signal member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[SignalMemberSlot](length=_CHUNK, fill=SignalMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _Slot(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].kind = kind
-        if kind == SIGNAL_KIND_PELT:
-            slot[].min_size = Int(words[2])
-            slot[].jump = Int(words[3])
-        else:
-            slot[].order = Int(words[1])
-            slot[].mode = Int(words[2])
-            slot[].maxlevel_given = Int(words[3])
-            slot[].axis = Int(words[4])
-        slot[].clear()
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _Slot(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].clear()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    # the state is built here, outside the store's lock (a default state is clear), then minted
+    var state = SignalMemberSlot()
+    state.kind = kind
+    if kind == SIGNAL_KIND_PELT:
+        state.min_size = Int(words[2])
+        state.jump = Int(words[3])
+    else:
+        state.order = Int(words[1])
+        state.mode = Int(words[2])
+        state.maxlevel_given = Int(words[3])
+        state.axis = Int(words[4])
+    return _STORE.mint(state^)
 
 
 # ---------------------------------------------------------------- RUN: the route's entry over program words
@@ -911,7 +853,7 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_CAPABILITIES:
         var kind = -1
         if call[].state != 0:
-            kind = _Slot(unsafe_from_address=_lookup(call[].state, False))[].kind
+            kind = _Slot(unsafe_from_address=_STORE.lookup(call[].state))[].kind
         if kind == SIGNAL_KIND_WAVELET_PACKET:
             # its data is float32, as the door admits it (`_signal`: "<f4"): the core's cast stays
             return MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_IGNORES_Y
@@ -929,7 +871,7 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
         call[].state = _mint(_Words(unsafe_from_address=call[].params), call[].param_count)
         return 0
     if operation == MEMBER_OP_FREE:
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS:
@@ -940,7 +882,7 @@ def _signal_member(operation: Int, address: Int) raises -> Int:
         if call[].flags == MEMBER_OP_PREDICT:
             call[].out_dtype = MEMBER_I64
         return 0
-    var slot = _Slot(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
     var query = call[].block if (call[].flags & MEMBER_FAMILY_QUERY) != 0 else -1
     if operation == MEMBER_OP_FIT:
         if slot[].kind == SIGNAL_KIND_PELT:
