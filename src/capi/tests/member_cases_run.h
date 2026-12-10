@@ -1533,8 +1533,18 @@ static void mc_expect(mc_case *c, const mc_slot *s, int64_t x) {
                 mc_fail(c, "%s[%lld] = %.17g is not NaN", what, (long long)i, v[i]);
                 break;
             }
-    if ((e = cr_get(r, x, "count")) >= 0 && n != cr_integer(r, e))
-        mc_fail(c, "%s: %lld elements, expected %lld", what, (long long)n, (long long)cr_integer(r, e));
+    if ((e = cr_get(r, x, "count")) >= 0) {
+        /* lane fix-convc: a TEXT output's count is its values (each NUL-ended; a tail without its NUL is one more),
+           never its numeric view, which a TEXT field does not have (woe_binning's dtype read 0 of its 3 values) */
+        int64_t got_n = n;
+        if (f.text != NULL) {
+            got_n = 0;
+            for (int64_t i = 0; i < f.text_bytes; i++) got_n += f.text[i] == 0;
+            if (f.text_bytes > 0 && f.text[f.text_bytes - 1] != 0) got_n++;
+        }
+        if (got_n != cr_integer(r, e))
+            mc_fail(c, "%s: %lld elements, expected %lld", what, (long long)got_n, (long long)cr_integer(r, e));
+    }
     if (cr_get(r, x, "distinct") >= 0)
         for (int64_t i = 0; i < n; i++)
             for (int64_t j = i + 1; j < n; j++)

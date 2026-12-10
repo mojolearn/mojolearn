@@ -23540,23 +23540,16 @@
        "contains": "numerical"
       },
       {
-       "of": "n_categories",
-       "at": [
-        0
-       ],
+       "of": "categories.0",
+       "apply": "count",
        "range": [
         1,
         "inf"
        ]
       },
       {
-       "of": "n_splits",
-       "at": [
-        0
-       ],
-       "values": [
-        0
-       ]
+       "of": "splits.0",
+       "count": 0
       }
      ]
     },
@@ -23669,9 +23662,9 @@
      ],
      "expect": [
       {
-       "of": "categories",
+       "of": "categories.0",
        "apply": "count",
-       "same_as": "$b.category_bins",
+       "same_as": "$b.category_bins.0",
        "ref_apply": "count"
       }
      ]
