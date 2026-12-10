@@ -4226,7 +4226,7 @@ func LinalgMatmulTransposeA(v bool) Option { return With("transpose_a", Bool(v))
 // LinalgMatmulTransposeB sets transpose_b: The stored b is the transpose of the right operand (OP_NT); both flags together are refused. Default: False.
 func LinalgMatmulTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
-// LinalgMatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+// LinalgMatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgMatmulOut(a Array) Option { return Dst("product", a) }
 
 // LinalgMatmulIdentical sets identical: Require the identical build (refused in another); False uses this library's build with no identity claim. Default: True.
@@ -4342,7 +4342,7 @@ func LinalgMatmulBf16TransposeA(v bool) Option { return With("transpose_a", Bool
 // LinalgMatmulBf16TransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
 func LinalgMatmulBf16TransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
-// LinalgMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+// LinalgMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgMatmulBf16Out(a Array) Option { return Dst("product", a) }
 
 // LinalgMatmulBf16Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -4374,7 +4374,7 @@ func LinalgMatmulInt8(a any, b any, opts ...Option) (Outputs, error) {
 	return fnLinalgMatmulInt8.call(arrays_, opts)
 }
 
-// LinalgMatmulInt8Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+// LinalgMatmulInt8Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgMatmulInt8Out(a Array) Option { return Dst("product", a) }
 
 // LinalgMatmulInt8Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -4440,7 +4440,7 @@ func LinalgMatmulInt15(a any, b any, opts ...Option) (Outputs, error) {
 	return fnLinalgMatmulInt15.call(arrays_, opts)
 }
 
-// LinalgMatmulInt15Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+// LinalgMatmulInt15Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgMatmulInt15Out(a Array) Option { return Dst("product", a) }
 
 // LinalgMatmulInt15Device sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -4627,7 +4627,7 @@ func LinalgFastMatmulFusedTransposeA(v bool) Option { return With("transpose_a",
 // LinalgFastMatmulFusedTransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
 func LinalgFastMatmulFusedTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
-// LinalgFastMatmulFusedOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+// LinalgFastMatmulFusedOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgFastMatmulFusedOut(a Array) Option { return Dst("product", a) }
 
 // LinalgFastMatmulFusedDevice sets device: Where the computation runs: None uses this library's column. One of 'gpu', 'cpu'. Default: None.
@@ -4686,7 +4686,7 @@ func LinalgFastMatmulBf16TransposeA(v bool) Option { return With("transpose_a", 
 // LinalgFastMatmulBf16TransposeB sets transpose_b: The stored b is the transpose of the right operand; both flags together are refused. Default: False.
 func LinalgFastMatmulBf16TransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
-// LinalgFastMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+// LinalgFastMatmulBf16Out is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func LinalgFastMatmulBf16Out(a Array) Option { return Dst("product", a) }
 
 var fnMatmul = &function{path: "matmul"}
@@ -4705,7 +4705,7 @@ func MatmulTransposeA(v bool) Option { return With("transpose_a", Bool(v)) }
 // MatmulTransposeB sets transpose_b: The stored b is the transpose of the right operand (OP_NT); both flags together are refused. Default: False.
 func MatmulTransposeB(v bool) Option { return With("transpose_b", Bool(v)) }
 
-// MatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's dtype and element count are the output's). The destination buffer the product is written into. Default: None.
+// MatmulOut is out (Python's out=): the function writes its output product into a, which it returns as that output (a's element count is the output's; it is written in a's dtype). The destination buffer the product is written into. Default: None.
 func MatmulOut(a Array) Option { return Dst("product", a) }
 
 // MatmulIdentical sets identical: Require the identical build (refused in another); False uses this library's build with no identity claim. Default: True.
