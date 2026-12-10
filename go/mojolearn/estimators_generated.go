@@ -26817,7 +26817,7 @@ var labelBinarizerInfo = &estimatorInfo{name: "LabelBinarizer", params: LabelBin
 //
 // Make it with NewMultiLabelBinarizer; its parameters are the rows of MultiLabelBinarizerParams (a ParamTable), each given with Set(name, v), and one not given takes the core's default (SetParams takes them the same way). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewMultiLabelBinarizer checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreMultiLabelBinarizer makes it again from what Save kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. The model file does not serve MultiLabelBinarizer (no LoadMultiLabelBinarizer): its MarshalBinary and WriteFile are refused in the core's words.
 //
-// The X of Fit, Transform, FitTransform, InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of InverseTransform may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type MultiLabelBinarizer struct {
 	*Model
 	cloner[MultiLabelBinarizer]
@@ -26833,9 +26833,9 @@ var RestoreMultiLabelBinarizer = restoreOf[MultiLabelBinarizer](multiLabelBinari
 
 var MultiLabelBinarizerParams = ParamTable{{"classes", ParamValue, "None", "Class labels in the order of the output columns; None uses the sorted union of all labels in fit."}, {"sparse_output", ParamBool, "False", "Must be False; True raises ``NotImplementedError``."}, {"device", ParamStr, "None", "Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of 'gpu', 'cpu'."}}
 
-var multiLabelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+var multiLabelBinarizerFitMethod = &methodInfo{name: "fit", op: opFit, fitOutput: 0, query: -1, takesY: false, noX: true, result: false}
 
-// Fit runs the Python method fit on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and fits the model in place. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Fit runs the Python method fit on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and fits the model in place.
 func (e *MultiLabelBinarizer) Fit(y []Array, opts ...CallOption) (*MultiLabelBinarizer, error) {
 	if _, err := e.base().callLabelSets(multiLabelBinarizerFitMethod, y, opts); err != nil {
 		return nil, err
@@ -26843,16 +26843,16 @@ func (e *MultiLabelBinarizer) Fit(y []Array, opts ...CallOption) (*MultiLabelBin
 	return e, nil
 }
 
-var multiLabelBinarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
+var multiLabelBinarizerTransformMethod = &methodInfo{name: "transform", op: opTransform, fitOutput: 0, query: -1, takesY: false, noX: true, result: false}
 
-// Transform runs the Python method transform on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and returns its outputs by name, each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// Transform runs the Python method transform on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and returns its outputs by name, each read once from the core's RESULT.
 func (e *MultiLabelBinarizer) Transform(y []Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callLabelSets(multiLabelBinarizerTransformMethod, y, opts)
 }
 
-var multiLabelBinarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
+var multiLabelBinarizerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: false, noX: true, result: false}
 
-// FitTransform runs the Python method fit_transform on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and returns its outputs by name, each read once from the core's RESULT. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// FitTransform runs the Python method fit_transform on y, the samples' label sets (one Array per sample: a Vector of numbers or Labels; the core joins them) and returns its outputs by name, each read once from the core's RESULT.
 func (e *MultiLabelBinarizer) FitTransform(y []Array, opts ...CallOption) (Outputs, error) {
 	return e.base().callLabelSets(multiLabelBinarizerFitTransformMethod, y, opts)
 }

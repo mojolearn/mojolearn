@@ -323,6 +323,11 @@ pub const MOJOLEARN_LAYOUT_COLUMN_MAJOR: i64 = 256;
 /// labels keep their path (PREDICT writes the labels themselves); class codes with their count (classes > 0) stay
 /// valid.
 pub const MOJOLEARN_CLASSES_LABELS: i64 = -1;
+/// lane core9 (ABI 15 addition): A MISSING TEXT LABEL (R's NA_character_, a MATLAB <missing> string, Python's None among
+/// str labels) travels in a TEXT y as the ONE byte 255 (0xFF, never a byte of valid UTF-8) and its NUL, so no adapter
+/// refuses or maps a missing label itself. The core refuses a fit or score given one in np.unique's words ("TypeError:
+/// '<' not supported between instances of 'NoneType' and 'str'"; core/member_labels.mojo MEMBER_LABELS_TEXT_NA).
+pub const MOJOLEARN_TEXT_NA: i64 = 255;
 /// ABI 14 (lane core-labels-out, row 4): `classes` of mojolearn_member_fit: y AS THE CALLER HOLDS IT. The core routes it
 /// by the fit method's schema inputs (core/member_present.mojo `member_present_y_role`): labels encoded (as
 /// MOJOLEARN_CLASSES_LABELS), targets cast (an integer y too), a y taken as given kept, and a method of class codes
@@ -7245,6 +7250,9 @@ extern "C" {
     /// mojolearn_estimator_get_param kind is MOJOLEARN_VALUE_TREE), whole, in the TREE form a caller sends: *n_nodes n,
     /// words[0 .. 2n) the node words, doubles[0 .. n) the node numbers, the n NUL-ended texts back to back into texts_buf
     /// (*texts_length their bytes, NULs counted). words, doubles and texts_buf may be NULL to size first; a texts_buf
-    /// shorter than the texts is refused and nothing is written into it. Any other value is refused in words.
+    /// shorter than the texts is refused and nothing is written into it. A DICT value (lane core9) is answered in the same
+    /// form: a MOJOLEARN_TREE_DICT node of its entries, each a key node (TEXT; a whole numeric key an INT, else FLOAT) then
+    /// its value node (TEXT for a value given as text, else FLOAT), so no adapter tells a text value from a number by NaN.
+    /// Any other value is refused in words.
     pub fn mojolearn_estimator_get_param_tree(state: i64, key: *const c_char, n_nodes: *mut i64, words: *mut i64, doubles: *mut f64, texts_buf: *mut c_char, texts_cap: i64, texts_length: *mut i64) -> i64;
 }

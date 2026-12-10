@@ -3743,52 +3743,94 @@ mojolearn_common LabelBinarizer "LabelBinarizer"
 
 end LabelBinarizer
 
-/-- Convert sets of labels to a binary indicator matrix.
+/-- Detect doublets (two cells captured as one) in a single-cell count matrix.
 
-Make it with `MultiLabelBinarizer.new`. Methods: `fit`, `transform`, `fitTransform`, `inverseTransform`. Fitted attributes: `numericMode_`, `classes_`. -/
-mojolearn_model MultiLabelBinarizer
+Make it with `Scrublet.new`. Methods: `fit`, `fitPredict`. Fitted attributes: `numericMode_`, `nFeaturesIn_`, `threshold_`, `detectedDoubletRate_`, `detectableDoubletFraction_`, `overallDoubletRate_`, `nNeighbors_`, `doubletScores_`, `doubletErrors_`, `doubletScoresSim_`, `doubletErrorsSim_`, `zScores_`, `doubletParents_`, `predictedDoublets_`. -/
+mojolearn_model Scrublet
 
-namespace MultiLabelBinarizer
+namespace Scrublet
 
-/-- The parameters of `MultiLabelBinarizer` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
+/-- The parameters of `Scrublet` (Python's names in lowerCamelCase); a field left `.unset` takes the default shown. -/
 structure Params where
-  /-- Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Texts (`#["a", "b"]`), exact integers (`.integers`) or numbers (an `NDArray`). Default: `none`. -/
-  classes : Arg := .unset
-  /-- Must be False; True raises ``NotImplementedError``. Default: `false`. -/
-  sparseOutput : Arg := .unset
-  /-- Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. One of: "gpu", "cpu". Default: `none`. -/
+  /-- Simulated doublets per observed cell. Default: `2.0`. -/
+  simDoubletRatio : Arg := .unset
+  /-- Neighbors per cell before the adjustment for the simulated cells; None takes ``round(0.5 * sqrt(n))``. Default: `none`. -/
+  nNeighbors : Arg := .unset
+  /-- The fraction of observed cells expected to be doublets. Default: `0.1`. -/
+  expectedDoubletRate : Arg := .unset
+  /-- The uncertainty of ``expected_doublet_rate``, used for the scores' standard errors. Default: `0.02`. -/
+  stdevDoubletRate : Arg := .unset
+  /-- PCA components of the embedding; checked against ``min(n_samples, n_genes)`` at the fit. Default: `30`. -/
+  nPrinComps : Arg := .unset
+  /-- The genes used for the embedding (one 0 / 1 value per gene, for example the highly variable genes); None uses every gene. Default: `none`. -/
+  geneMask : Arg := .unset
+  /-- Take ``log10(1 + x)`` of the normalized counts before standardizing. Default: `false`. -/
+  logTransform : Arg := .unset
+  /-- The score above which a cell is called a doublet; None finds it automatically as the minimum between the two modes of the simulated doublets' score histogram. Default: `none`. -/
+  threshold : Arg := .unset
+  /-- Seed of the doublet simulation. Default: `0`. -/
+  randomState : Arg := .unset
+  /-- Where the detector runs: ``'cpu'``, a GPU, or None for the default device. One of: "gpu", "cpu". Default: `none`. -/
   device : Arg := .unset
 
 /-- The parameters as named values, by their Python names (an `.unset` one is not sent). -/
 def Params.toArgs (p : Params) : Array (String × Arg) :=
-  #[("classes", p.classes), ("sparse_output", p.sparseOutput), ("device", p.device)]
+  #[("sim_doublet_ratio", p.simDoubletRatio), ("n_neighbors", p.nNeighbors), ("expected_doublet_rate", p.expectedDoubletRate), ("stdev_doublet_rate", p.stdevDoubletRate), ("n_prin_comps", p.nPrinComps), ("gene_mask", p.geneMask), ("log_transform", p.logTransform), ("threshold", p.threshold), ("random_state", p.randomState), ("device", p.device)]
 
-mojolearn_new MultiLabelBinarizer "MultiLabelBinarizer"
+mojolearn_new Scrublet "Scrublet"
 
-/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. `y` is one NDArray of labels (numbers or texts) per sample. -/
-def fit (m : MultiLabelBinarizer) (y : Array NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
-  let _ ← Runtime.callRich m.model 1501 "fit" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "y" y) #[]
+/-- Fit the model on `X` (rows = samples, columns = features) and, where the estimator takes them, the targets or class labels `y`. Keywords are the Python fit method's, checked by the core. -/
+def fit (m : Scrublet) (X : NDArray) (kwargs : Kwargs := #[]) : IO Unit := do
+  let _ ← Runtime.call m.model 1501 "fit" (Option.some X) Option.none Option.none kwargs
 
-/-- The rows of `X` transformed by the fitted model. `y` is one NDArray of labels (numbers or texts) per sample. -/
-def transform (m : MultiLabelBinarizer) (y : Array NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.callRich m.model 1502 "transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "y" y) #[]
-
-/-- Fit the model as `fit` does and return the transformed training rows from the same call. `y` is one NDArray of labels (numbers or texts) per sample. -/
-def fitTransform (m : MultiLabelBinarizer) (y : Array NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.callRich m.model 1503 "fit_transform" Option.none Option.none Option.none 0 #[] kwargs (Runtime.blockMany "y" y) #[]
-
-/-- Map transformed rows back to the original space. -/
-def inverseTransform (m : MultiLabelBinarizer) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
-  Runtime.call m.model 1504 "inverse_transform" (Option.some X) Option.none Option.none kwargs
+/-- Fit the model as `fit` does and return the training rows' predictions from the same call. -/
+def fitPredict (m : Scrublet) (X : NDArray) (kwargs : Kwargs := #[]) : IO Value :=
+  Runtime.call m.model 1502 "fit_predict" (Option.some X) Option.none Option.none kwargs
 
 /-- The numeric mode used by the fit. (Python's `numeric_mode_`, shape scalar.) -/
-def numericMode_ (m : MultiLabelBinarizer) : IO Value := Runtime.attr m.model "numeric_mode_" 0
+def numericMode_ (m : Scrublet) : IO Value := Runtime.attr m.model "numeric_mode_" 0
 
-/-- Class labels: the sorted union of the labels seen in fit. (Python's `classes_`, shape [k].) -/
-def classes_ (m : MultiLabelBinarizer) : IO Value := Runtime.attr m.model "classes_" 0
+/-- Number of genes seen in fit. (Python's `n_features_in_`, shape scalar.) -/
+def nFeaturesIn_ (m : Scrublet) : IO Value := Runtime.attr m.model "n_features_in_" 0
 
-mojolearn_common MultiLabelBinarizer "MultiLabelBinarizer"
+/-- The threshold used. (Python's `threshold_`, shape scalar.) -/
+def threshold_ (m : Scrublet) : IO Value := Runtime.attr m.model "threshold_" 0
 
-end MultiLabelBinarizer
+/-- The fraction of observed cells called doublets. (Python's `detected_doublet_rate_`, shape scalar.) -/
+def detectedDoubletRate_ (m : Scrublet) : IO Value := Runtime.attr m.model "detected_doublet_rate_" 0
+
+/-- The fraction of simulated doublets above the threshold. (Python's `detectable_doublet_fraction_`, shape scalar.) -/
+def detectableDoubletFraction_ (m : Scrublet) : IO Value := Runtime.attr m.model "detectable_doublet_fraction_" 0
+
+/-- ``detected_doublet_rate_ / detectable_doublet_fraction_``; NaN when no simulated doublet is above the threshold. (Python's `overall_doublet_rate_`, shape scalar.) -/
+def overallDoubletRate_ (m : Scrublet) : IO Value := Runtime.attr m.model "overall_doublet_rate_" 0
+
+/-- The neighbor count before the adjustment. (Python's `n_neighbors_`, shape scalar.) -/
+def nNeighbors_ (m : Scrublet) : IO Value := Runtime.attr m.model "n_neighbors_" 0
+
+/-- Each observed cell's doublet score. (Python's `doublet_scores_`, shape [n].) -/
+def doubletScores_ (m : Scrublet) : IO Value := Runtime.attr m.model "doublet_scores_" 0
+
+/-- The scores' standard errors. (Python's `doublet_errors_`, shape [n].) -/
+def doubletErrors_ (m : Scrublet) : IO Value := Runtime.attr m.model "doublet_errors_" 0
+
+/-- The simulated doublets' scores. (Python's `doublet_scores_sim_`, shape [m].) -/
+def doubletScoresSim_ (m : Scrublet) : IO Value := Runtime.attr m.model "doublet_scores_sim_" 0
+
+/-- The simulated doublets' standard errors. (Python's `doublet_errors_sim_`, shape [m].) -/
+def doubletErrorsSim_ (m : Scrublet) : IO Value := Runtime.attr m.model "doublet_errors_sim_" 0
+
+/-- ``(doublet_scores_ - threshold_) / doublet_errors_``. (Python's `z_scores_`, shape [n].) -/
+def zScores_ (m : Scrublet) : IO Value := Runtime.attr m.model "z_scores_" 0
+
+/-- The two observed cells each simulated doublet was made from. (Python's `doublet_parents_`, shape [m,2].) -/
+def doubletParents_ (m : Scrublet) : IO Value := Runtime.attr m.model "doublet_parents_" 0
+
+/-- 1 for a cell called a doublet, 0 otherwise. (Python's `predicted_doublets_`, shape [n].) -/
+def predictedDoublets_ (m : Scrublet) : IO Value := Runtime.attr m.model "predicted_doublets_" 0
+
+mojolearn_common Scrublet "Scrublet"
+
+end Scrublet
 
 end Mojolearn

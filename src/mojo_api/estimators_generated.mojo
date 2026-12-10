@@ -463,6 +463,9 @@ One public call is one member operation (serial by nature; the member's RUN is p
    LabelBinarizer.transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelBinarizer.fit_transform: call form "result" (outputs sized by the data or the keywords): takes y: the Mojo call_named wrapper passes X only
    LabelBinarizer.inverse_transform: its keywords threshold are not offered (the core's defaults hold)
+   MultiLabelBinarizer.fit: a method without X: Mojo's method forms take X (List[Float32])
+   MultiLabelBinarizer.transform: a method without X: Mojo's method forms take X (List[Float32])
+   MultiLabelBinarizer.fit_transform: a method without X: Mojo's method forms take X (List[Float32])
    RandomStream.integers: its keywords dtype have no Mojo form here (the core's defaults hold)
    StandardScaler.transform: its keywords copy are not offered (the core's defaults hold)
    StandardScaler.inverse_transform: its keywords copy are not offered (the core's defaults hold)
@@ -43233,30 +43236,6 @@ struct MultiLabelBinarizer(Movable):
         """This estimator over a state the core made and named MultiLabelBinarizer (`load`, `clone`)."""
         self.member = wrapped^
 
-    def fit(mut self, y: List[List[Float64]]) raises:
-        """`fit`: y as its samples' label sets (one list of numbers per sample)."""
-        _ = self.member.call_label_sets(MEMBER_OP_FIT, -1, y)
-
-    def fit(mut self, y: List[List[String]]) raises:
-        """`fit`: y as its samples' label sets (one list of texts per sample)."""
-        _ = self.member.call_label_sets(MEMBER_OP_FIT, -1, y)
-
-    def transform(mut self, y: List[List[Float64]]) raises -> NamedOutputs:
-        """`transform`: y as its samples' label sets (one list of numbers per sample); the output by name."""
-        return self.member.call_label_sets(MEMBER_OP_TRANSFORM, -1, y)
-
-    def transform(mut self, y: List[List[String]]) raises -> NamedOutputs:
-        """`transform`: y as its samples' label sets (one list of texts per sample); the output by name."""
-        return self.member.call_label_sets(MEMBER_OP_TRANSFORM, -1, y)
-
-    def fit_transform(mut self, y: List[List[Float64]]) raises -> NamedOutputs:
-        """`fit_transform`: y as its samples' label sets (one list of numbers per sample); the output by name."""
-        return self.member.call_label_sets(MEMBER_OP_FIT, MEMBER_OP_TRANSFORM - 1, y)
-
-    def fit_transform(mut self, y: List[List[String]]) raises -> NamedOutputs:
-        """`fit_transform`: y as its samples' label sets (one list of texts per sample); the output by name."""
-        return self.member.call_label_sets(MEMBER_OP_FIT, MEMBER_OP_TRANSFORM - 1, y)
-
     def inverse_transform(mut self, x: List[Float32], rows: Int, cols: Int) raises -> NamedOutputs:
         """`inverse_transform` (the Python method inverse_transform) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -43274,10 +43253,6 @@ struct MultiLabelBinarizer(Movable):
     def clone(self) raises -> Self:
         """scikit-learn's clone: a new unfitted MultiLabelBinarizer of the same parameters."""
         return Self(wrapped=self.member.clone())
-
-    def classes_text(self) raises -> List[String]:
-        """classes_ of a fit on TEXT labels: the labels sorted by code point, as Python sorts str."""
-        return text_values(self.member.attribute("classes_"))
 
     def digest(self) raises -> String:
         """The fitted digest (64 lowercase hex digits; core/fitted_digest.mojo): the same fit gives the same digest on every column."""

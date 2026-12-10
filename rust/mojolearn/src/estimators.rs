@@ -20650,7 +20650,7 @@ impl LabelBinarizer {
 crate::runtime::estimator_type! {
     /// Convert sets of labels to a binary indicator matrix.
     ///
-    /// The X of `fit`, `transform`, `fit_transform`, `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `inverse_transform` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     MultiLabelBinarizer,
     /// The builder of [`MultiLabelBinarizer`]: one setter per parameter of the Python class `MultiLabelBinarizer`.
     MultiLabelBinarizerBuilder, c"MultiLabelBinarizer", plain

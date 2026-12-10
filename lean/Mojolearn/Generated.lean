@@ -186,6 +186,10 @@
 --   ImportedProgram.io: the adapter's own call (a hidden method of the construction): no public method
 --   ImportedProgram.describe: the adapter's own call (a hidden method of the construction): no public method
 --   LabelEncoder.inverse_transform: its y is class codes the core does not take as labels here: encoding labels is the core's
+--   MultiLabelBinarizer.fit: Lean: its argument y meets another argument or a name the wrapper uses
+--   MultiLabelBinarizer.transform: Lean: its argument y meets another argument or a name the wrapper uses
+--   MultiLabelBinarizer.fit_transform: Lean: its argument y meets another argument or a name the wrapper uses
+--   MultiLabelBinarizer: Lean: its fit method is not offered
 --   Sobol.random_base2: Lean: its argument m meets another argument or a name the wrapper uses
 --   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 --   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
