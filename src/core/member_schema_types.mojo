@@ -1980,3 +1980,18 @@ struct SchemaEstimator(Movable):
         self.check_fit_method = -1
         self.check_fit_arguments = List[String]()
         self.check_fit_fields = List[Int]()
+
+
+# lane core12 (last-g1 (a); lane brief item 3): THE WORDS AFTER CLOSE, ONE DEFAULT. The old package's closeable classes
+# refused a call after close() as "RuntimeError: this <Class> has been closed" (216b2387dc bindings/trees_import_door.
+# mojo:413; TreeExplainer the same); a class whose schema states other words ("closed_text": ParallelCausalLM's
+# "RuntimeError: ParallelCausalLM is closed") keeps them. Answered by capi mojolearn_estimator_closed_text.
+comptime SCHEMA_CLOSED_TEXT = "RuntimeError: this {class} has been closed"
+
+
+def schema_closed_text(e: SchemaEstimator) -> String:
+    """The words a call on a closed model of class `e` is refused in: its schema "closed_text", else
+    SCHEMA_CLOSED_TEXT with its name. Read on a refusal path only."""
+    if e.closed_text.byte_length() > 0:
+        return e.closed_text.copy()
+    return String(SCHEMA_CLOSED_TEXT).replace("{class}", e.name)

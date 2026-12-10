@@ -310,6 +310,7 @@ from core.verify_commands_entry import verify_commands_fn_entry_v1
 from core.seam_verify_evidence import seam_multi_gpu_evidence, seam_multi_gpu_evidence_role
 from capi.capi_abi import CAPI_CALL_NOTICES, CAPI_NOTICED
 from capi.capi_abi import CAPI_CALL_CHECK_DST  # lane core12 (last-g1 (c))
+from core.member_schema_types import schema_closed_text  # lane core12 (last-g1 (a)): a closed model's words
 from core.sparse_strided_parts import sparse_parts_described, sparse_strided_parts  # lane core12 (last-py N2)
 from core.member_schema_run import schema_feature_names_read, SCHEMA_FEATURE_NAMES_ATTRIBUTE
 from core.model_sha256 import model_sha256_read, MODEL_SHA256_ATTRIBUTE  # audit deleted-api-audit P2
@@ -5601,15 +5602,8 @@ def mojolearn_estimator_model_format(estimator: Int, buf: Int, cap: Int, length:
 # refused a call after close() as "RuntimeError: this <Class> has been closed" (216b2387dc bindings/trees_import_door.
 # mojo:413, TreeExplainer the same); a class whose schema states other words ("closed_text": ParallelCausalLM's
 # "RuntimeError: ParallelCausalLM is closed") keeps them. Every adapter asks this ONCE per refused call (a closed
-# model holds no state the core could name), so no language keeps fallback words of its own.
-comptime CAPI_CLOSED_TEXT = "RuntimeError: this {class} has been closed"
-
-
-def capi_closed_text(e: SchemaEstimator) -> String:
-    """The words a closed model of class `e` is refused in: its schema "closed_text", else CAPI_CLOSED_TEXT."""
-    if e.closed_text.byte_length() > 0:
-        return e.closed_text.copy()
-    return String(CAPI_CLOSED_TEXT).replace("{class}", e.name)
+# model holds no state the core could name), so no language keeps fallback words of its own. The words:
+# core/member_schema_types.mojo `schema_closed_text` (SCHEMA_CLOSED_TEXT).
 
 
 @export
@@ -5622,7 +5616,7 @@ def mojolearn_estimator_closed_text(estimator: Int, buf: Int, cap: Int, length: 
         return _arguments("mojolearn_estimator_closed_text: buf and length are both NULL")
     try:
         ref e = schema_estimator_ref(_estimator_index(estimator))[]
-        var text = capi_closed_text(e)
+        var text = schema_closed_text(e)
         if length != 0:
             _put(length, text.byte_length())
         _copy_name(text, buf, cap, "the closed words")
