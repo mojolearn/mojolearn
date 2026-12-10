@@ -25,7 +25,7 @@ CPython 3.10, 3.11, 3.12, 3.13 and 3.14 on both wheels.
 
 ## Language packages
 
-The core library, `libmojolearn_core`, serves 433 estimators and 540 functions through a C interface
+The core library, `libmojolearn_core`, serves 435 estimators and 562 functions through a C interface
 (`src/capi/mojolearn_core.h`). One library file serves one device and one numeric mode:
 
 | Library | Device | Mode |
