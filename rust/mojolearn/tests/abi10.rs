@@ -246,7 +246,7 @@ fn a_splitter_gives_its_folds_as_pairs() -> TestResult {
             ArrayData::F64(v) => v.first().copied(),
             _ => None,
         },
-        FunctionOutput::Texts(_) | FunctionOutput::Text(_) | FunctionOutput::Fields(_) => None,
+        _ => None, // (texts, fields and the nested forms the core answers: not a count)
     });
     assert_eq!(count, Some(3.0));
     Ok(())

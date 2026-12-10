@@ -392,9 +392,9 @@ def test_label_sets_take_y_as_one_array_per_sample():
                                             "labels": True}]
     text = text_of(estimator([fit(inputs=xy, **ragged), method("transform", op="TRANSFORM", inputs=xy, **ragged)]))
     # (fixed at the merge: one-call methods are `members!` macro rows, not written-out functions)
-    assert "fit(y: &[ArrayRef<'_>]) -> () = call_label_sets(" in text
+    assert "fit(y: &[ArrayRef<'_>]) -> () = fit_label_sets(" in text
     assert "transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(" in text
-    assert text.count("call_label_sets(") == 2
+    assert text.count("call_label_sets(") == 1 and text.count("fit_label_sets(") == 1  # (a fit answers unit by its own method)
 
 
 def test_label_sets_read_from_the_plan():
@@ -409,4 +409,4 @@ def test_label_sets_read_from_the_plan():
     assert rs.method_kind(ft)[0] == "label_sets" and rs.method_kind(tr)[0] == "label_sets"
     text = text_of(estimator([fit(inputs=xy, **ragged), ft]))
     assert "fit_transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(" in text
-    assert text.count("call_label_sets(") == 2
+    assert text.count("call_label_sets(") == 1 and text.count("fit_label_sets(") == 1

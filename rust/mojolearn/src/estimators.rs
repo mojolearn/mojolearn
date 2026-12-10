@@ -20699,7 +20699,7 @@ static M_MULTILABELBINARIZER__INVERSE_TRANSFORM: MethodCell = MethodCell::new(c"
 
 impl MultiLabelBinarizer {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a [`PackedText`]'s texts; the core joins them) -> the estimator, fitted in place."] rw fit(y: &[ArrayRef<'_>]) -> () = call_label_sets(M_MULTILABELBINARIZER__FIT.get()?, y, None).map(|_| ());
+        #[doc = " `fit` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a [`PackedText`]'s texts; the core joins them) -> the estimator, fitted in place."] rw fit(y: &[ArrayRef<'_>]) -> () = fit_label_sets(M_MULTILABELBINARIZER__FIT.get()?, y, None);
         #[doc = " `transform` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a [`PackedText`]'s texts; the core joins them) -> its named outputs ([`Outputs`])."] rw transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(M_MULTILABELBINARIZER__TRANSFORM.get()?, y, None);
         #[doc = " `fit_transform` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a [`PackedText`]'s texts; the core joins them) -> its named outputs ([`Outputs`])."] rw fit_transform(y: &[ArrayRef<'_>]) -> Outputs = call_label_sets(M_MULTILABELBINARIZER__FIT_TRANSFORM.get()?, y, None);
         #[doc = " `inverse_transform` of the Python class: `X` -> its named outputs ([`Outputs`]: `labels`, `counts`)."] ro inverse_transform['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_MULTILABELBINARIZER__INVERSE_TRANSFORM.get()?, x.into(), None, None);

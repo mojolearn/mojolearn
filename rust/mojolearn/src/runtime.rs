@@ -4426,6 +4426,11 @@ impl Estimator {
         Ok(outputs)
     }
 
+    /// A fit on label sets ([`Self::call_label_sets`] with the answer dropped: the estimator is fitted in place).
+    pub(crate) fn fit_label_sets(&mut self, info: MethodInfo, y: &[ArrayRef<'_>], options: Option<&Options<'_>>) -> Result<()> {
+        self.call_label_sets(info, y, options).map(|_| ())
+    }
+
     /// The ragged call: `parts` (each item's data, element count and dtype, borrowed from the caller's items for this
     /// call) as the array block, every key `key`, rank 1; the RESULT read once.
     fn call_ragged(&self, op: i64, flags: i64, key: &CStr, parts: &[(*const c_void, i64, i64)], options: Option<&Options<'_>>) -> Result<Outputs> {

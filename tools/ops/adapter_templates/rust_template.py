@@ -1384,17 +1384,19 @@ def method_rs_lines(e, m, kind, detail, cell, names):
         # lane thin8-g1 (core8, THE LABEL SETS; lane mlb-fix: the plan's `label_sets`): y the samples' label sets, one ArrayRef each, sent as the call's array
         # list named "y" (Estimator::call_label_sets; deleted: the caller's flatten into one y and their counts X)
         fit = m["op"] == "FIT" and not m.get("fit_output")
-        ret, tail = ("()", ".map(|_| ())") if fit else ("Outputs", "")
+        # (a fit answers unit through its own runtime method: a `members!` row is one call, with no `.map(...)` tail;
+        # compile round 2026-12-10)
+        ret, call = ("()", "fit_label_sets") if fit else ("Outputs", "call_label_sets")
         head = ("    /// `%s` of the Python class: y the samples' label sets, one [`ArrayRef`] each (numbers, or a "
                 "[`PackedText`]'s texts; the core joins them) -> %s." % (
                     public, "the estimator, fitted in place" if fit else "its named outputs ([`Outputs`])"))
         out = [head, "    pub fn %s(&mut self, y: &[ArrayRef<'_>]) -> Result<%s> {" % (name, ret),
-               "        self.inner.call_label_sets(%s.get()?, y, None)%s" % (cell, tail), "    }", ""]
+               "        self.inner.%s(%s.get()?, y, None)" % (call, cell), "    }", ""]
         if keywords:
             with_ = names.take(name + "_with", "method %s" % m["name"])
             out += [head, "    ///", "    /// With [`Options`]: the method's keywords."] + keywords_doc(m, "    ") + [
                 "    pub fn %s<'a>(&mut self, y: &[ArrayRef<'_>], options: &Options<'a>) -> Result<%s> {" % (with_, ret),
-                "        self.inner.call_label_sets(%s.get()?, y, Some(options))%s" % (cell, tail), "    }", ""]
+                "        self.inner.%s(%s.get()?, y, Some(options))" % (call, cell), "    }", ""]
         return out
     if kind == "result" and m.get("ragged"):
         # thin4-g1 (after thin3-core row 31, plan "ragged"): a RAGGED X taken as the caller's items (byte strings for a
