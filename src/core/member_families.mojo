@@ -155,6 +155,22 @@ def member_family_root0_context(family: Int) -> Bool:
             or family == MEMBER_FAMILY_NN_GENERATOR or family == MEMBER_FAMILY_NN_SCVI)
 
 
+def member_family_host_context(family: Int) -> Bool:
+    """The family's CPU-column member code runs device sources on a process-lifetime CPU context (lane fix-locks,
+    2026-12-10; core/device_work_lock.mojo `device_work_at_host`): the Mamba passes' host column holds a
+    `DeviceContext(api="cpu")` from core/neural_context.mojo `process_ctx` (core/host_column.mojo), and the neural
+    session surface keeps its one sequence / cnn context (sequence/seq_context.mojo `sequence_ctx`, x_cnn) on the CPU
+    column too. These are the families whose GPU column holds the device-work lock for its contexts (the root-0 neural
+    list above, NN_BLOCK on the plan root) plus the two language-model families over the same passes (LM_BYTE,
+    LM_CAUSAL). NN_SCVI runs on `HostExec` on the CPU column (scvi/scvi_member.mojo THE COLUMN) and the classical
+    families run host kernels that open no context: neither is listed. Once per state, at its route (CPU column)."""
+    return (family == MEMBER_FAMILY_SEQUENCE or family == MEMBER_FAMILY_CNN
+            or family == MEMBER_FAMILY_NN_SESSION or family == MEMBER_FAMILY_NN_SEQUENTIAL
+            or family == MEMBER_FAMILY_NN_LAYER or family == MEMBER_FAMILY_NN_BLOCK
+            or family == MEMBER_FAMILY_NN_OPTIM or family == MEMBER_FAMILY_NN_GENERATOR
+            or family == MEMBER_FAMILY_LM_BYTE or family == MEMBER_FAMILY_LM_CAUSAL)
+
+
 def member_family_name(family: Int) -> String:
     """The family's name in a refusal."""
     if family == MEMBER_FAMILY_LINEAR:
