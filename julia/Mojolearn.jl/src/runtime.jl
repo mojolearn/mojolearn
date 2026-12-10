@@ -2121,6 +2121,14 @@ function _fit!(m::Estimator, s::_Method, X, y, w, kwargs)
     kw = _keywords(kwargs, s.types, s.position_params)
     # (adapters3, wire6 W6-2: a partial step asks for its warnings; ABI 15, lane old-python-core r2: a WHOLE fit too,
     # so an (n, 1) matrix y for a vector-y method raises its DataConversionWarning; `noticed` set when it left some)
+    if s.fit_output == 0 && any(e -> e !== nothing, kw.handles)
+        # lane thin8-g2 (capi-root2 thin7 FOR 8, core8 item 1): a fit / partial_fit given models (or tensors, byte
+        # lists) as keywords goes through mojolearn_member_call_named, the entry that carries their handles
+        # (mojolearn_member_fit takes none); the core routes y as given and fits. One scan of the call's few keywords.
+        _call!(m, h, s.op, Int64(0), xa, ya, wa, kw, nothing, 0, 0, nothing, false)
+        _after_fit!(m)
+        return m
+    end
     flags = (s.op == _OP_PARTIAL_FIT ? _OP_PARTIAL_FIT : Int64(0)) | _CALL_NOTICES
     noticed = Ref(false)
     xd, yd, wd = xa.data, ya.data, wa.data
