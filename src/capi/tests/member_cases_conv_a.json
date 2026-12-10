@@ -634,7 +634,7 @@
        {"make": {"estimator": "Sum", "construct": [{"param": "k1", "ref": "$rbf12"}, {"param": "k2", "ref": "$c3"}]}, "as": "$sum"},
        {"attribute": "n_dims", "on": "$sum", "expect": [{"values": [3]}]},
        {"attribute": "theta", "on": "$sum", "expect": [{"count": 3}, {"at": [0], "values": [0]}, {"at": [1, 2], "values": [0.6931471805599453, 1.0986122886681098], "tolerance": 1e-15}]},
-       {"attribute": "bounds", "on": "$sum", "expect": [{"count": 6}, {"at": [0], "values": [-11.512925464970229], "tolerance": 1e-12}, {"at": [3], "values": [11.512925464970229], "tolerance": 1e-12}, {"at": [4, 5], "values": [-0.6931471805599453, 1.9459101090932196], "tolerance": 1e-15}]},
+       {"attribute": "bounds", "on": "$sum", "expect": [{"count": 6}, {"at": [0], "values": [-11.512925464970229], "tolerance": 1e-12}, {"at": [3], "values": [11.512925464970229], "tolerance": 1e-12}, {"at": [4, 5], "values": [-0.6931471805599453, 1.9459101490553132], "tolerance": 1e-15}]},
        {"make": {"estimator": "ConstantKernel", "construct": [{"param": "constant_value", "kind": "float", "value": 3.0}, {"param": "constant_value_bounds", "kind": "str", "value": "fixed"}]}, "as": "$cfix"},
        {"make": {"estimator": "Product", "construct": [{"param": "k1", "ref": "$cfix"}, {"param": "k2", "ref": "$rbf12"}]}, "as": "$prod"},
        {"attribute": "theta", "on": "$prod", "expect": [{"count": 2}, {"at": [0], "values": [0]}, {"at": [1], "values": [0.6931471805599453], "tolerance": 1e-15}]}
