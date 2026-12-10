@@ -7,6 +7,7 @@ from core.member_abi import MemberPlan
 from core.member_abi import MEMBER_I32  # audit layer-ens: `IterImpHeldStep`'s default code type
 from core.member_abi import (  # lane seams: II_OWNER_CAPABILITIES' bits
     MEMBER_CAN_FIT, MEMBER_CAN_TRANSFORM, MEMBER_CAN_EXPORT, MEMBER_CAN_NOTICES, MEMBER_FIT_OUTPUT_HELD,
+    MEMBER_CAN_IMPORT,
 )
 
 
@@ -103,5 +104,6 @@ comptime II_OWNER_HEAD = 24         # then: m, the supplied estimator's m NEW wo
 #: transform, the attributes' export, the supplied estimator's steps' fit notices; fix-csmoke audit: fit_transform's
 #: own imputation (its last round, never a transform of the training rows) held by the one fit when asked with no dst
 #: (MEMBER_FIT_OUTPUT_HELD, `_fit`).
+#: lane iterimp-save: and the save walk's import (EXPORT by index, IMPORT; section "THE SAVE")
 comptime II_OWNER_CAPABILITIES = (MEMBER_CAN_FIT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_NOTICES
-                                  | MEMBER_FIT_OUTPUT_HELD)
+                                  | MEMBER_FIT_OUTPUT_HELD | MEMBER_CAN_IMPORT)

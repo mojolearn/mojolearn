@@ -13,188 +13,8 @@
 //! is Rust's own `clone`; its doc says so.
 //!
 //! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//!   SplitConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   SplitConformalClassifier.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   CrossConformalRegressor.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   CrossConformalRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   ConformalizedQuantileRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   BaggingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   BaggingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   AdaBoostClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   AdaBoostRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   GridSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   GridSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   GridSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   GridSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   GridSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   GridSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   GridSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   GridSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RandomizedSearchCV.cv_results_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RandomizedSearchCV.best_params_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RandomizedSearchCV.best_index_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RandomizedSearchCV.best_score_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RandomizedSearchCV.n_splits_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RandomizedSearchCV.multimetric_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RandomizedSearchCV.best_estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RandomizedSearchCV.scorer_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RFE.estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   IterativeImputer.imputation_sequence_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   VotingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   VotingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   VotingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   VotingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   StackingClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   StackingClassifier.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   StackingClassifier.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   StackingRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   StackingRegressor.named_estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   StackingRegressor.final_estimator_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   OneVsRestClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   CalibratedClassifierCV.calibrated_classifiers_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   MultiOutputRegressor.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   MultiOutputClassifier.classes_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   MultiOutputClassifier.estimators_: a RESULT attribute (mojolearn_estimator_result): no Rust reader of its fields here yet
-//!   RealSHT.__call__: Rust: an output of dtype C64 has no Rust form here
-//!   RealVectorSHT.__call__: Rust: an output of dtype C64 has no Rust form here
-//!   ProphetForecaster: fit takes X of shape [o]: the header passes a matrix or a rank-3 batch
-//!   SmallByteLanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   LanguageModelTrainer.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   TrainedBpeVocabulary.tokens: a list of byte strings split by a lengths block the manifest names no reader of: read its bytes through as_estimator()
-//!   Mamba1Block.load_state_dict: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba1Block.to: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba2Block.load_state_dict: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba2Block.to: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba3Block.load_state_dict: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba3Block.to: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   TransformerBlock.load_state_dict: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   TransformerBlock.to: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba1DecodeSession.sync_state: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba1DecodeSession.load_state: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba1DecodeSession.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba2DecodeSession.sync_state: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba2DecodeSession.load_state: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba2DecodeSession.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba3DecodeSession.sync_state: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba3DecodeSession.load_state: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba3DecodeSession.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   TransformerDecodeSession.sync_state: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   TransformerDecodeSession.load_state: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   TransformerDecodeSession.close: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   TransformerDecodeSession.discard: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Mamba3State.set_input_states: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.linear: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.relu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.sigmoid: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.tanh: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.softmax: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.log_softmax: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.layer_norm: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.dropout: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.residual: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.reshape: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.permute: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.flatten: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.conv2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.max_pool2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.avg_pool2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.conv1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.max_pool1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.avg_pool1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.adaptive_avg_pool1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.conv3d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.max_pool3d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.avg_pool3d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.adaptive_avg_pool3d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.conv_transpose3d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.upsample3d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.batch_norm3d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.instance_norm3d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.branch: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.concat: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.silu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.gelu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.softplus: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.identity: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.leaky_relu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.elu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.prelu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.mish: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.hardswish: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.hardsigmoid: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.relu6: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.hardtanh: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.selu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.celu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.softsign: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.tanhshrink: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.logsigmoid: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.hardshrink: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.softshrink: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.threshold: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.softmin: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.glu: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.rms_norm: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.rotary: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.multiply: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.narrow: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.embedding: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.attention: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.lstm: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.gru: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.rnn: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.batch_norm1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.batch_norm2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.group_norm: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.instance_norm1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.instance_norm2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.flip: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.afno2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.selective_scan: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.ssd_scan: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.trapezoid_scan: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.lm_head: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.mamba1_block: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.mamba2_block: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.mamba3_block: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.transformer_block: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.moe: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.gcn_conv: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.sage_conv: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.gat_conv: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.gin_conv: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.spectral_conv1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.multihead_attention: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.positional_encoding: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.transformer_encoder_layer: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.transformer_decoder_layer: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.conv_transpose1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.conv_transpose2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.adaptive_avg_pool2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.adaptive_max_pool2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.adaptive_max_pool1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.global_max_pool: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.zero_pad1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.zero_pad2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.constant_pad1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.constant_pad2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.reflection_pad1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.reflection_pad2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.replication_pad1d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.replication_pad2d: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.upsample: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.pixel_shuffle: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.pixel_unshuffle: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.compile: Rust: returns the estimator from operation TRANSFORM: the header has no such call
-//!   Sequential.add: Rust: returns the estimator from operation TRANSFORM: the header has no such call
 //!   HostStandardScaler: an alias of StandardScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
 //!   HostMinMaxScaler: an alias of MinMaxScaler (a private Python twin, spec C9 / Q3): reached by name through the C library only
-//!   LSTMRegressor.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
-//!   LSTMClassifier.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
-//!   GRURegressor.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
-//!   GRUClassifier.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
-//!   RNNRegressor.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
-//!   RNNClassifier.load_state_dict: Rust: returns the estimator from operation PREDICT: the header has no such call
 #![forbid(unsafe_code)]
 // the naming rule keeps a Python class name as it is (PCA, TSNE)
 #![allow(clippy::upper_case_acronyms)]
@@ -205,14 +25,14 @@
 use crate::runtime::{
     Device, Element, Error, Estimator, FunctionOutput, Labels, Matrix, MatrixViewMut, MethodCell, Mode,
     NdArray, Options, Outputs, ParamValue, Params, Result, SavedState, Target, Value, Vendor, View, Warning,
-    AdmitResult, ArrayRef, SparseMatrix, SparseOutput, HeldArrays,
+    AdmitResult, ArrayRef, AttributeResult, SparseMatrix, SparseOutput, HeldArrays,
 };
 #[allow(unused_imports)]
 use crate::runtime::{count_of, dict_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 50314080706619741;
+pub const SCHEMA_HASH: i64 = 1012841149609573240;
 
 /// The Mojolearn package version these wrappers were generated with (the manifest's `package_version`).
 pub const PACKAGE_VERSION: &str = "0.9.1";
@@ -236,7 +56,7 @@ impl IVFPQIndexBuilder {
         #[doc = " k-means iterations of the coarse quantizer. Python default: `20`."] kmeans_n_iters(i64) c"kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " k-means iterations of each sub-vector codebook. Python default: `20`."] pq_kmeans_n_iters(i64) c"pq_kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " Seed of the k-means initializations. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
-        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -286,7 +106,7 @@ impl IVFSQIndexBuilder {
         #[doc = " k-means iterations of the coarse quantizer. Python default: `20`."] kmeans_n_iters(i64) c"kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " Seed of the k-means initialization. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
         #[doc = " Training rows per list for the quantizer; None uses the library's default. Must be positive. Python default: `None`."] max_train_points_per_cluster(Option<i64>) c"max_train_points_per_cluster" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -333,7 +153,7 @@ impl IVFRaBitQIndexBuilder {
         #[doc = " Neighbors `search` returns per query. Python default: `8`."] n_neighbors(i64) c"n_neighbors" => |value| Value::Int(value);
         #[doc = " k-means iterations of the coarse quantizer. Python default: `20`."] kmeans_n_iters(i64) c"kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " Seed of the k-means initialization and the random rotation. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
-        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -384,7 +204,7 @@ impl CagraIndexBuilder {
         #[doc = " Search iterations; 0 uses itopk_size. Python default: `0`."] max_iterations(i64) c"max_iterations" => |value| Value::Int(value);
         #[doc = " Random entry points per query; 0 uses itopk_size + search_width * graph_degree. Python default: `0`."] n_seeds(i64) c"n_seeds" => |value| Value::Int(value);
         #[doc = " Seed of the search's random entry points; None uses a fixed seed. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -428,7 +248,7 @@ impl MCMCBuilder {
         #[doc = " Accepted for NumPyro compatibility; every value runs all chains at once and gives the same draws. Python default: `'parallel'`."] chain_method(&str) c"chain_method" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for NumPyro compatibility; no progress bar is shown. Python default: `True`."] progress_bar(bool) c"progress_bar" => |value| Value::Bool(value);
         #[doc = " Accepted for NumPyro compatibility; it changes nothing. Python default: `False`."] jit_model_args(bool) c"jit_model_args" => |value| Value::Bool(value);
-        #[doc = " Where the chains run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same draws. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the chains run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same draws. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -677,8 +497,8 @@ impl CoxTimeVaryingFitterBuilder {
         #[doc = " Share of the penalty that is the L1 term; 0 is ridge. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Position of the column of the table whose values are the strata (each stratum has its own baseline hazard); lifelines names the column, the C form gives its position. Give it here or to fit, not both. Python default: `None`."] strata(Option<i64>) c"strata" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Handling of tied event times (lifelines uses Efron's; R's coxph offers both). Python default: `'efron'`."] ties(&str) c"ties" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the fit runs: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Every device returns the same float64 result. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -751,8 +571,8 @@ impl ComBatBuilder {
         #[doc = " Parametric priors (normal and inverse-gamma); False uses the non-parametric estimate over the other features. Python default: `True`."] parametric(bool) c"parametric" => |value| Value::Bool(value);
         #[doc = " Adjust the site means only, not the variances (set when a site has one subject). Python default: `False`."] mean_only(bool) c"mean_only" => |value| Value::Bool(value);
         #[doc = " The reference site: its subjects are left unchanged and the others are brought to it. Python default: `None`."] ref_batch(impl Into<Value>) c"ref_batch" => |value| value.into();
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the fit and the transform run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the fit and the transform run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -813,7 +633,7 @@ impl LogisticRegressionPropensityModelBuilder {
         #[doc = " Maximum number of solver iterations. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Whether to fit an (unpenalized) intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Predicted probabilities are clipped to [lower, upper], 0 < lower <= upper < 1. Python default: `(0.001, 0.999)`."] clip_bounds(impl Into<Value>) c"clip_bounds" => |value| value.into();
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -855,7 +675,7 @@ impl IPWEstimatorBuilder {
         #[doc = " Bounds the propensity scores are clipped to. Python default: `(0.001, 0.999)`."] clip_bounds(impl Into<Value>) c"clip_bounds" => |value| value.into();
         #[doc = " Trimming rule applied after clipping: None, 'crump' or a (lower, upper) band. Python default: `None`."] trim(impl Into<Value>) c"trim" => |value| value.into();
         #[doc = " The confidence interval has level 1 - alpha. Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -912,7 +732,7 @@ impl DRLearnerBuilder {
         #[doc = " The treatment is 0 or 1. Python default: `'auto'`."] categories(&str) c"categories" => |value| Value::Text(value.to_owned());
         #[doc = " Number of cross-fitting folds. Python default: `2`."] cv(i64) c"cv" => |value| Value::Int(value);
         #[doc = " Seed of the fold assignment; None uses 0, so a fit is reproducible. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -973,7 +793,7 @@ impl NearestNeighborMatchBuilder {
         #[doc = " Order the treated rows by a shuffle (it decides ties between rows without replacement). Python default: `True`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Seed of the shuffled order; None uses 0, so a match is reproducible. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The host's cores are always used; must be -1. Python default: `-1`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1018,7 +838,7 @@ impl SLearnerBuilder {
         #[doc = " A LinearRegression or Ridge whose parameters fit the outcome model; None is LinearRegression(). Python default: `None`."] overall_model(impl Into<Value>) c"overall_model" => |value| value.into();
         #[doc = " The treatment is 0 or 1. Python default: `'auto'`."] categories(&str) c"categories" => |value| Value::Text(value.to_owned());
         #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1060,7 +880,7 @@ impl TLearnerBuilder {
         #[doc = " A LinearRegression or Ridge for both arms, or two of them (control, treated); None is LinearRegression(). Python default: `None`."] models(impl Into<Value>) c"models" => |value| value.into();
         #[doc = " The treatment is 0 or 1. Python default: `'auto'`."] categories(&str) c"categories" => |value| Value::Text(value.to_owned());
         #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1104,7 +924,7 @@ impl XLearnerBuilder {
         #[doc = " A LogisticRegression or LogisticRegressionPropensityModel; None is LogisticRegression(). Python default: `None`."] propensity_model(impl Into<Value>) c"propensity_model" => |value| value.into();
         #[doc = " The treatment is 0 or 1. Python default: `'auto'`."] categories(&str) c"categories" => |value| Value::Text(value.to_owned());
         #[doc = " Must be False. Python default: `False`."] allow_missing(bool) c"allow_missing" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same bits. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1155,7 +975,7 @@ impl ElasticNetBuilder {
         #[doc = " Only False is supported (every fit starts from zero); True raises `NotImplementedError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only False is supported; True raises `NotImplementedError`. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " Accepted for compatibility and unused, as in scikit-learn with selection='cyclic'. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1207,7 +1027,7 @@ impl LassoBuilder {
         #[doc = " As on `ElasticNet`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " As on `ElasticNet`. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " As on `ElasticNet`. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model ('identical' or 'fast'); None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1249,8 +1069,8 @@ crate::runtime::estimator_type! {
 impl CholeskyBuilder {
     crate::runtime::setters! {
         #[doc = " Ridge added to the diagonal before factoring; None uses the profile's fixed ridge, 0.0 adds none. Python default: `None`."] jitter(Option<f64>) c"jitter" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the factor is computed and solved: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1301,13 +1121,13 @@ impl CNNClassifierBuilder {
         #[doc = " Epochs. Python default: `10`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Shuffle the rows every epoch. Python default: `True`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Seed of the initial weights and of the training stream; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The optimizer: 'sgd', 'adam' or 'adamw'. Python default: `'sgd'`."] optimizer(&str) c"optimizer" => |value| Value::Text(value.to_owned());
         #[doc = " ``torch.optim.SGD``'s dampening, for ``optimizer='sgd'``. Python default: `0.0`."] dampening(f64) c"dampening" => |value| Value::Float(value);
         #[doc = " ``torch.optim.SGD``'s Nesterov momentum, for ``optimizer='sgd'``. Python default: `False`."] nesterov(bool) c"nesterov" => |value| Value::Bool(value);
         #[doc = " ``torch.optim.Adam``'s betas, for ``optimizer='adam'`` or ``'adamw'``. Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
         #[doc = " ``torch.optim.Adam``'s eps, for ``optimizer='adam'`` or ``'adamw'``. Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
-        #[doc = " None runs on this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " None runs on this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1352,7 +1172,7 @@ impl SplitConformalRegressorBuilder {
         #[doc = " Accepted for MAPIE compatibility; the estimator's own settings decide its parallelism. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for MAPIE compatibility. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Accepted for MAPIE compatibility (the split method draws nothing). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1419,6 +1239,7 @@ impl SplitConformalRegressor {
 
     crate::runtime::members! {
         #[doc = " The absolute residuals of the conformalization rows (`[n]`, F64)."] ro conformity_scores_() -> Matrix<f64> = attribute_matrix(c"conformity_scores_");
+        #[doc = " The fitted estimator: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
     }
 
     crate::runtime::estimator_members!("SplitConformalRegressor", ["cpu", "gpu"], ["identical", "fast"]);
@@ -1445,7 +1266,7 @@ impl SplitConformalClassifierBuilder {
         #[doc = " Seed of the uniform draws of include_last_label='randomized' (APS, RAPS); None draws a new seed at each call, so pass an int for a reproducible result. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " RAPS: the rank after which the penalty applies; None estimates it per level. Python default: `None`."] k_reg(Option<i64>) c"k_reg" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " RAPS: the penalty per rank past k_reg. Python default: `0.01`."] lambda_reg(f64) c"lambda_reg" => |value| Value::Float(value);
-        #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1512,6 +1333,7 @@ impl SplitConformalClassifier {
 
     crate::runtime::members! {
         #[doc = " The conformity scores: (n_conformalize,), or (n_confidence_levels, n_conformalize) for RAPS with k_reg estimated per level (`[k]`, F64)."] ro conformity_scores_() -> NdArray = attr_array(c"conformity_scores_");
+        #[doc = " The fitted classifier: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
         #[doc = " The conformalized score quantile of each confidence level (`[q]`, F64)."] ro quantiles_() -> Matrix<f64> = attribute_matrix(c"quantiles_");
         #[doc = " The randomized-score quantile of each confidence level (empty when not randomized) (`[q]`, F64)."] ro randomized_quantiles_() -> Matrix<f64> = attribute_matrix(c"randomized_quantiles_");
         #[doc = " The regularization rank of each confidence level (RAPS; empty otherwise) (`[q]`, F64)."] ro k_reg_() -> Matrix<f64> = attribute_matrix(c"k_reg_");
@@ -1540,7 +1362,7 @@ impl CrossConformalRegressorBuilder {
         #[doc = " Accepted for MAPIE compatibility; the fold models are fitted one after another, each across every core. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for MAPIE compatibility. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Seed of the fold shuffle; None draws a new seed at each call, so pass an int for a reproducible result. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimator runs where its own device says. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1588,6 +1410,8 @@ impl CrossConformalRegressor {
     crate::runtime::members! {
         #[doc = " The out-of-fold absolute residuals (`[n]`, F64)."] ro conformity_scores_() -> Matrix<f64> = attribute_matrix(c"conformity_scores_");
         #[doc = " Each row's fold (`[n]`, I32)."] ro folds_() -> Matrix<i32> = attribute_matrix(c"folds_");
+        #[doc = " The model fitted on every row: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
+        #[doc = " The fold models: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
     }
 
     crate::runtime::estimator_members!("CrossConformalRegressor", ["cpu", "gpu"], ["identical", "fast"]);
@@ -1608,7 +1432,7 @@ impl ConformalizedQuantileRegressorBuilder {
         #[doc = " A QuantileRegressor (its quantile is set for each model), a list of three estimators [lower, upper, median], or None (QuantileRegressor(alpha=0.0)). Python default: `None`."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " One level, strictly between 0 and 1. Python default: `0.9`."] confidence_level(f64) c"confidence_level" => |value| Value::Float(value);
         #[doc = " True: estimator is a list of three fitted estimators and fit is not called. Python default: `False`."] prefit(bool) c"prefit" => |value| Value::Bool(value);
-        #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimators run where their own device says. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the conformal step runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU; the same bits on every device. The estimators run where their own device says. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1675,6 +1499,7 @@ impl ConformalizedQuantileRegressor {
 
     crate::runtime::members! {
         #[doc = " lo - y and y - hi of each conformalization row (`[n,2]`, F64)."] ro conformity_scores_() -> Matrix<f64> = attribute_matrix(c"conformity_scores_");
+        #[doc = " The [lower, upper, median] models: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
     }
 
     crate::runtime::estimator_members!("ConformalizedQuantileRegressor", ["cpu", "gpu"], ["identical", "fast"]);
@@ -1696,8 +1521,8 @@ impl GaussianCopulaBuilder {
     crate::runtime::setters! {
         #[doc = " The correlation (a scalar for two dimensions). None is the identity. Python default: `None`."] corr(impl Into<Value>) c"corr" => |value| value.into();
         #[doc = " The dimension, at least 2. Python default: `2`."] k_dim(i64) c"k_dim" => |value| Value::Int(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1753,8 +1578,8 @@ impl StudentTCopulaBuilder {
         #[doc = " The correlation (a scalar for two dimensions). None is the identity. Python default: `None`."] corr(impl Into<Value>) c"corr" => |value| value.into();
         #[doc = " The degrees of freedom (positive). Python default: `None`."] df(Option<f64>) c"df" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " The dimension, at least 2. Python default: `2`."] k_dim(i64) c"k_dim" => |value| Value::Int(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1802,8 +1627,8 @@ impl ClaytonCopulaBuilder {
     crate::runtime::setters! {
         #[doc = " The dependence parameter (positive). Python default: `None`."] theta(Option<f64>) c"theta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " The dimension, at least 2. Python default: `2`."] k_dim(i64) c"k_dim" => |value| Value::Int(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1862,8 +1687,8 @@ impl GumbelCopulaBuilder {
     crate::runtime::setters! {
         #[doc = " The dependence parameter (at least 1). Python default: `None`."] theta(Option<f64>) c"theta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " The dimension, at least 2 (sampling only above 2). Python default: `2`."] k_dim(i64) c"k_dim" => |value| Value::Int(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1922,8 +1747,8 @@ impl FrankCopulaBuilder {
     crate::runtime::setters! {
         #[doc = " The dependence parameter (nonzero; positive for sampling). Python default: `None`."] theta(Option<f64>) c"theta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " The dimension, at least 2 (sampling only above 2). Python default: `2`."] k_dim(i64) c"k_dim" => |value| Value::Int(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -1982,8 +1807,8 @@ impl EmpiricalCovarianceBuilder {
     crate::runtime::setters! {
         #[doc = " Whether `precision_` is published (the precision is always computed: `mahalanobis`, `score` and `get_precision` read it). Python default: `True`."] store_precision(bool) c"store_precision" => |value| Value::Bool(value);
         #[doc = " True: the data are taken as centred (`location_` is zero and the covariance is X'X / n). Python default: `False`."] assume_centered(bool) c"assume_centered" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2030,8 +1855,8 @@ impl ShrunkCovarianceBuilder {
         #[doc = " Whether `precision_` is published. Python default: `True`."] store_precision(bool) c"store_precision" => |value| Value::Bool(value);
         #[doc = " True: the data are taken as centred. Python default: `False`."] assume_centered(bool) c"assume_centered" => |value| Value::Bool(value);
         #[doc = " The shrinkage coefficient lambda in [0, 1]: (1 - lambda) S + lambda trace(S) / d I. Python default: `0.1`."] shrinkage(f64) c"shrinkage" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2078,8 +1903,8 @@ impl LedoitWolfBuilder {
         #[doc = " Whether `precision_` is published. Python default: `True`."] store_precision(bool) c"store_precision" => |value| Value::Bool(value);
         #[doc = " True: the data are taken as centred. Python default: `False`."] assume_centered(bool) c"assume_centered" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility: scikit-learn splits its feature-by-feature sums into blocks of this size only to bound memory; Mojolearn forms no such block, so the value changes nothing. Python default: `1000`."] block_size(i64) c"block_size" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2126,8 +1951,8 @@ impl OASBuilder {
     crate::runtime::setters! {
         #[doc = " Whether `precision_` is published. Python default: `True`."] store_precision(bool) c"store_precision" => |value| Value::Bool(value);
         #[doc = " True: the data are taken as centred. Python default: `False`."] assume_centered(bool) c"assume_centered" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and queried: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2465,7 +2290,7 @@ impl WorkerBuilder {
         #[doc = " The same logical batches on every worker. Python default: `None`; required."] batches(impl Into<Value>) c"batches" => |value| value.into();
         #[doc = " The coordinator's (host, port) pair: its JSON text [\"host\", port] (an adapter json-encodes a pair once, \"json_text\") or the text 'host:port'. Python default: `None`; required."] address(impl Into<Value>) c"address" => |value| value.into();
         #[doc = " The worker's name; None or '': the host name. Python default: `None`."] name(Option<&str>) c"name" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " The device of the trainer built from state. Python default: `0`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(i64) c"device" => |value| Value::Int(value);
+        #[doc = " The device of the trainer built from state. Python default: `0`."] device(i64) c"device" => |value| Value::Int(value);
         #[doc = " A ParallelByteLanguageModelTrainer(state, devices=(d,), pool_optimizer=False). Python default: `None`."] trainer(impl Into<Value>) c"trainer" => |value| value.into();
         #[doc = " Seconds to keep retrying the connection. Python default: `600.0`."] connect_timeout(impl Into<Value>) c"connect_timeout" => |value| value.into();
         #[doc = " Seconds each coordinator frame may take. Python default: `3600.0`."] timeout(impl Into<Value>) c"timeout" => |value| value.into();
@@ -2538,8 +2363,8 @@ impl CSPBuilder {
         #[doc = " MNE's estimator arguments; only None is served. Python default: `None`."] cov_method_params(impl Into<Value>) c"cov_method_params" => |value| value.into();
         #[doc = " The data rank: None estimates it from the data, 'full' and 'info' take the channel count (no projectors), an int is taken as given (a Mojolearn addition; MNE's dict {channel type: rank} is the same number). With a rank r below the channel count the decomposition runs in the top-r eigenspace of the classes' mean covariance and gives r filters. Python default: `None`."] rank(impl Into<Value>) c"rank" => |value| value.into();
         #[doc = " 'mutual_info': filters ordered by the mutual information with the classes (two classes: by |eigenvalue - 0.5|); 'alternate' (two classes): the largest eigenvalue, the smallest, the second largest, . Python default: `'mutual_info'`."] component_order(&str) c"component_order" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2588,8 +2413,8 @@ impl SPoCBuilder {
         #[doc = " 'average_power' or 'csp_space', as CSP. Python default: `'average_power'`."] transform_into(&str) c"transform_into" => |value| Value::Text(value.to_owned());
         #[doc = " MNE's estimator arguments; only None is served. Python default: `None`."] cov_method_params(impl Into<Value>) c"cov_method_params" => |value| value.into();
         #[doc = " The data rank of the per-epoch regularization (SPoC itself decomposes in the full channel space). Python default: `None`."] rank(impl Into<Value>) c"rank" => |value| value.into();
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2634,8 +2459,8 @@ impl XdawnBuilder {
         #[doc = " The classes to filter; only None (every class) through C. Python default: `None`."] classes(impl Into<Value>) c"classes" => |value| value.into();
         #[doc = " The covariance estimator: 'scm' (X X' / times, not centred) through C. Python default: `'scm'`."] estimator(&str) c"estimator" => |value| Value::Text(value.to_owned());
         #[doc = " The baseline covariance; only None (the covariance of all the epochs) through C. Python default: `None`."] baseline_cov(impl Into<Value>) c"baseline_cov" => |value| value.into();
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and applied: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2693,8 +2518,8 @@ impl DARTRegressorBuilder {
         #[doc = " Re-draw the row bag every this many iterations; 0 disables bagging. Python default: `0`."] subsample_freq(i64) c"subsample_freq" => |value| Value::Int(value);
         #[doc = " Seed for the per-tree feature sampling. Python default: `2`."] feature_fraction_seed(Option<i64>) c"feature_fraction_seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Seed for the row bagging. Python default: `3`."] bagging_seed(Option<i64>) c"bagging_seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2760,8 +2585,8 @@ impl DARTClassifierBuilder {
         #[doc = " Re-draw the row bag every this many iterations; 0 disables bagging. Python default: `0`."] subsample_freq(i64) c"subsample_freq" => |value| Value::Int(value);
         #[doc = " Seed for the per-tree feature sampling. Python default: `2`."] feature_fraction_seed(Option<i64>) c"feature_fraction_seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Seed for the row bagging. Python default: `3`."] bagging_seed(Option<i64>) c"bagging_seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2822,8 +2647,8 @@ impl PCABuilder {
         #[doc = " Extra random vectors for 'randomized'. Python default: `10`."] n_oversamples(i64) c"n_oversamples" => |value| Value::Int(value);
         #[doc = " Normalizer between power iterations for 'randomized'. Python default: `'auto'`."] power_iteration_normalizer(&str) c"power_iteration_normalizer" => |value| Value::Text(value.to_owned());
         #[doc = " Seed for 'randomized'; None means seed 0. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2878,8 +2703,8 @@ impl TruncatedSVDBuilder {
         #[doc = " Normalizer between power iterations for 'randomized'. Python default: `'auto'`."] power_iteration_normalizer(&str) c"power_iteration_normalizer" => |value| Value::Text(value.to_owned());
         #[doc = " Seed for 'randomized'. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only 0.0 is accepted (it is ARPACK's tolerance). Python default: `0.0`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2933,8 +2758,8 @@ impl KernelDensityBuilder {
         #[doc = " Accepted for scikit-learn compatibility; False is refused (no tree). Python default: `True`."] breadth_first(bool) c"breadth_first" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; any value but the default is refused (no tree). Python default: `40`."] leaf_size(i64) c"leaf_size" => |value| Value::Int(value);
         #[doc = " One metric argument (Minkowski's p); only p = 2 is served. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and scored: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and scored: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -2983,8 +2808,8 @@ impl DBSCANBuilder {
         #[doc = " Memory budget of one neighborhood batch in megabytes; None lets the library choose. Python default: `None`."] max_mbytes_per_batch(Option<i64>) c"max_mbytes_per_batch" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Cap on the label propagation's iterations; None runs to the fixed point. Python default: `None`."] max_iterations(Option<i64>) c"max_iterations" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Keep the core samples so `predict` can label new rows. Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3034,7 +2859,7 @@ impl LinearDiscriminantAnalysisBuilder {
         #[doc = " Number of components kept by transform, at most min(n_classes - 1, n_features); None keeps that maximum. Python default: `None`."] n_components(Option<i64>) c"n_components" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Store the pooled within-class covariance in covariance_ (always stored by 'lsqr' and 'eigen'). Python default: `False`."] store_covariance(bool) c"store_covariance" => |value| Value::Bool(value);
         #[doc = " Threshold below which singular values are treated as zero by 'svd'. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3106,7 +2931,7 @@ impl QuadraticDiscriminantAnalysisBuilder {
         #[doc = " Regularization of the class covariances under 'svd'. Python default: `0.0`."] reg_param(f64) c"reg_param" => |value| Value::Float(value);
         #[doc = " Store each class covariance in covariance_. Python default: `False`."] store_covariance(bool) c"store_covariance" => |value| Value::Bool(value);
         #[doc = " A class whose scalings are not all above tol is rejected (its covariance is not full rank). Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3171,8 +2996,8 @@ impl BaggingClassifierBuilder {
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only 0 is accepted. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3209,6 +3034,7 @@ impl BaggingClassifier {
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Out-of-bag accuracy; present when oob_score=True (`scalar`, F64)."] ro oob_score_() -> f64 = attribute_f64(c"oob_score_");
         #[doc = " Out-of-bag class scores, normalized per row; present when oob_score=True. A row that no member left out gets the uniform 1 / n_classes (`[n,c]`, F64)."] ro oob_decision_function_() -> Matrix<f64> = attribute_matrix(c"oob_decision_function_");
+        #[doc = " The fitted members: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
         #[doc = " The feature indices each member was fitted on (`[f]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_features_() -> FunctionOutput = attribute_nested(c"estimators_features_");
         #[doc = " The number of members the last fit built and the time in milliseconds its member loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
     }
@@ -3241,8 +3067,8 @@ impl BaggingRegressorBuilder {
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Seed for the row and feature draws and the members' seeds. None means seed 0, so repeated fits are the same. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only 0 is accepted. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3275,6 +3101,7 @@ impl BaggingRegressor {
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Out-of-bag R^2; present when oob_score=True (`scalar`, F64)."] ro oob_score_() -> f64 = attribute_f64(c"oob_score_");
         #[doc = " Out-of-bag prediction of each row; present when oob_score=True (`[n]`, F64)."] ro oob_prediction_() -> Matrix<f64> = attribute_matrix(c"oob_prediction_");
+        #[doc = " The fitted members: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
         #[doc = " The feature indices each member was fitted on (`[f]`, I32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimators_features_() -> FunctionOutput = attribute_nested(c"estimators_features_");
         #[doc = " The number of members the last fit built and the time in milliseconds its member loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
     }
@@ -3301,8 +3128,8 @@ impl AdaBoostClassifierBuilder {
         #[doc = " Shrinks each member's weight; must be > 0. Python default: `1.0`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
         #[doc = " Only SAMME is supported; 'SAMME.R' raises NotImplementedError. Python default: `'SAMME'`."] algorithm(&str) c"algorithm" => |value| Value::Text(value.to_owned());
         #[doc = " Seed for the members' seeds. None means seed 0, so repeated fits are the same. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3329,6 +3156,7 @@ impl AdaBoostClassifier {
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Weight of each member (`[k]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimator_weights_() -> FunctionOutput = attribute_nested(c"estimator_weights_");
         #[doc = " Weighted training error of each member (`[k]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimator_errors_() -> FunctionOutput = attribute_nested(c"estimator_errors_");
+        #[doc = " The fitted members: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
         #[doc = " The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
     }
 
@@ -3354,8 +3182,8 @@ impl AdaBoostRegressorBuilder {
         #[doc = " Shrinks each member's weight; must be > 0. Python default: `1.0`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
         #[doc = " Loss used to update the row weights after each round: 'linear', 'square' or 'exponential'. Python default: `'linear'`."] loss(&str) c"loss" => |value| Value::Text(value.to_owned());
         #[doc = " Seed for the members' seeds and the bootstrap draws. None means seed 0, so repeated fits are the same. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its members are fitted and predict. A member estimator's own device must be None or the same value. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3375,6 +3203,7 @@ impl AdaBoostRegressor {
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Weight of each member (`[k]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimator_weights_() -> FunctionOutput = attribute_nested(c"estimator_weights_");
         #[doc = " Weighted average loss of each member (`[k]`, F64).\n\n Python's list as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro estimator_errors_() -> FunctionOutput = attribute_nested(c"estimator_errors_");
+        #[doc = " The fitted members: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
         #[doc = " The number of boosting rounds the last fit ran and the time in milliseconds its boosting loop took (`[2]`, F64).\n\n Python's tuple as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro fit_loop_() -> FunctionOutput = attribute_nested(c"fit_loop_");
     }
 
@@ -3405,7 +3234,7 @@ impl GridSearchCVBuilder {
         #[doc = " Accepted for compatibility; not used. Python default: `'2*n_jobs'`."] pre_dispatch(impl Into<Value>) c"pre_dispatch" => |value| value.into();
         #[doc = " 'raise' propagates a fit or scoring error; a number is recorded as the fold's score instead. Python default: `nan`."] error_score(impl Into<Value>) c"error_score" => |value| value.into();
         #[doc = " Also record training scores (`mean_train_score`). Python default: `False`."] return_train_score(bool) c"return_train_score" => |value| Value::Bool(value);
-        #[doc = " Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the search keeps its fold rows: None this installation's device, 'cpu' the host. Each estimator keeps its own device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3431,6 +3260,14 @@ impl GridSearchCV {
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRIDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_GRIDSEARCHCV__SCORE.get()?, x.into(), y, None);
         #[doc = " The class labels of best_estimator_ (a fit on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The per-candidate scores, ranks and parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
+        #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
+        #[doc = " Index of the best candidate in cv_results_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_index_() -> AttributeResult = attr_result(c"best_index_");
+        #[doc = " Mean cross-validated score of the best candidate: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_score_() -> AttributeResult = attr_result(c"best_score_");
+        #[doc = " Number of cross-validation splits: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_splits_() -> AttributeResult = attr_result(c"n_splits_");
+        #[doc = " Whether several metrics were scored: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro multimetric_() -> AttributeResult = attr_result(c"multimetric_");
+        #[doc = " The best candidate refit on the whole data: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_estimator_() -> AttributeResult = attr_result(c"best_estimator_");
+        #[doc = " The scorer(s) used: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro scorer_() -> AttributeResult = attr_result(c"scorer_");
     }
 
     crate::runtime::estimator_members!("GridSearchCV", ["cpu", "gpu"], ["identical", "fast"]);
@@ -3462,7 +3299,7 @@ impl RandomizedSearchCVBuilder {
         #[doc = " Seed for the sampling (Mojolearn's counter-based generator); None uses a fixed seed (0), so an unseeded search samples the same candidates every run (the cv splitter keeps its own seed rule). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " As in GridSearchCV. Python default: `nan`."] error_score(impl Into<Value>) c"error_score" => |value| value.into();
         #[doc = " As in GridSearchCV. Python default: `False`."] return_train_score(bool) c"return_train_score" => |value| Value::Bool(value);
-        #[doc = " As in GridSearchCV. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " As in GridSearchCV. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3488,6 +3325,14 @@ impl RandomizedSearchCV {
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RANDOMIZEDSEARCHCV__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `score` of the Python class: `X`, `y` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: Option<Target<'a>>) -> f64 = call_scalar(M_RANDOMIZEDSEARCHCV__SCORE.get()?, x.into(), y, None);
         #[doc = " The class labels of best_estimator_ (a fit on labels) (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
+        #[doc = " The per-candidate scores, ranks and parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro cv_results_() -> AttributeResult = attr_result(c"cv_results_");
+        #[doc = " The best candidate's parameters: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_params_() -> AttributeResult = attr_result(c"best_params_");
+        #[doc = " Index of the best candidate in cv_results_: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_index_() -> AttributeResult = attr_result(c"best_index_");
+        #[doc = " Mean cross-validated score of the best candidate: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_score_() -> AttributeResult = attr_result(c"best_score_");
+        #[doc = " Number of cross-validation splits: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro n_splits_() -> AttributeResult = attr_result(c"n_splits_");
+        #[doc = " Whether several metrics were scored: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro multimetric_() -> AttributeResult = attr_result(c"multimetric_");
+        #[doc = " The best candidate refit on the whole data: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro best_estimator_() -> AttributeResult = attr_result(c"best_estimator_");
+        #[doc = " The scorer(s) used: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro scorer_() -> AttributeResult = attr_result(c"scorer_");
     }
 
     crate::runtime::estimator_members!("RandomizedSearchCV", ["cpu", "gpu"], ["identical", "fast"]);
@@ -3512,7 +3357,7 @@ impl RFEBuilder {
         #[doc = " Number of features removed per iteration, or a fraction of the features when a float in ``(0, 1)``. Must be greater than 0. Python default: `1`."] step(impl Into<Value>) c"step" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " ``'auto'`` uses ``coef_`` or ``feature_importances_``; a dotted attribute path of the fitted estimator picks the importances instead (they are squared). Python default: `'auto'`."] importance_getter(&str) c"importance_getter" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3549,6 +3394,7 @@ impl RFE {
         #[doc = " Number of selected features (`scalar`, I64)."] ro n_features_() -> i64 = attribute_i64(c"n_features_");
         #[doc = " Mask of selected features (`[d]`, BOOL)."] ro support_() -> Matrix<i64> = attribute_matrix(c"support_");
         #[doc = " Rank of each feature; selected features have rank 1 (`[d]`, I64)."] ro ranking_() -> Matrix<i64> = attribute_matrix(c"ranking_");
+        #[doc = " Estimator fitted on the selected features: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimator_() -> AttributeResult = attr_result(c"estimator_");
         #[doc = " Numeric mode at fit time; transform runs in the same mode (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
     }
 
@@ -3585,7 +3431,7 @@ impl IterativeImputerBuilder {
         #[doc = " Seed for the random order, the feature draws and the posterior samples. None uses seed 0. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Append missing-indicator columns (1.0 where missing). Python default: `False`."] add_indicator(bool) c"add_indicator" => |value| Value::Bool(value);
         #[doc = " Keep columns that had no observed values in fit. Python default: `False`."] keep_empty_features(bool) c"keep_empty_features" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3607,12 +3453,14 @@ impl IterativeImputer {
         #[doc = " Imputer used for the initial fill (`scalar`, I64)."] ro initial_imputer_() -> Vec<Estimator> = attr_estimators(c"initial_imputer_");
         #[doc = " The fitted imputation steps of the built-in estimator: per step its feature, coefficients and intercept, and with sample_posterior its neighbours and posterior words (`[k]`, F32)."] ro _steps() -> Matrix<f32> = attribute_matrix(c"_steps");
         #[doc = " The fitted column lists, bounds and the supplied estimator's step records, each list led by its count (`[k]`, F64)."] ro _fit_words() -> Matrix<f64> = attribute_matrix(c"_fit_words");
+        #[doc = " The fitted steps in the order they are applied: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro imputation_sequence_() -> AttributeResult = attr_result(c"imputation_sequence_");
         #[doc = " Numeric mode the estimator was fitted in (`scalar`, text)."] ro numeric_mode_() -> Vec<String> = attribute_text(c"numeric_mode_");
     }
 
     crate::runtime::estimator_members!("IterativeImputer", ["cpu", "gpu"], ["identical", "fast"]);
-    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
-    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("mojolearn-meta-1");
+    crate::runtime::model_file_members!("IterativeImputer", c"IterativeImputer");
 }
 
 crate::runtime::estimator_type! {
@@ -3632,8 +3480,8 @@ impl VotingClassifierBuilder {
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Kept for scikit-learn compatibility; transform always returns a 2-D array. Python default: `True`."] flatten_transform(bool) c"flatten_transform" => |value| Value::Bool(value);
         #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3662,6 +3510,8 @@ impl VotingClassifier {
         #[doc = " The class labels seen in fit, sorted (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of classes (`scalar`, I64)."] ro n_classes_() -> i64 = attribute_i64(c"n_classes_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The fitted clones, in order (fitted on integer class codes): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
+        #[doc = " The fitted clones by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
         #[doc = " The voting rule and the members' weights: 1 for soft voting (else 0), the weight count, then the weights (`[w]`, F64)."] ro _vote_form() -> Matrix<f64> = attribute_matrix(c"_vote_form");
     }
 
@@ -3686,8 +3536,8 @@ impl VotingRegressorBuilder {
         #[doc = " One weight per active estimator; None weighs them equally. A count that does not match the active estimators raises ValueError after the members are fitted. Python default: `None`."] weights(impl Into<Value>) c"weights" => |value| value.into();
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3712,6 +3562,8 @@ impl VotingRegressor {
         #[doc = " [`Self::fit_transform`] with [`Options`]: the sample weights."] rw fit_transform_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Matrix<f64> = fit_rows(M_VOTINGREGRESSOR__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The fitted clones, in order: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
+        #[doc = " The fitted clones by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
         #[doc = " The members' weights: 0, the weight count, then the weights (`[w]`, F64)."] ro _vote_form() -> Matrix<f64> = attribute_matrix(c"_vote_form");
     }
 
@@ -3739,8 +3591,8 @@ impl StackingClassifierBuilder {
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Also give the final estimator the original features. Python default: `False`."] passthrough(bool) c"passthrough" => |value| Value::Bool(value);
         #[doc = " Only 0 is accepted. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3768,6 +3620,9 @@ impl StackingClassifier {
         #[doc = " [`Self::fit_transform`] with [`Options`]: the sample weights."] rw fit_transform_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Matrix<f64> = fit_rows(M_STACKINGCLASSIFIER__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The class labels seen in fit, sorted (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The members refitted on all rows (fitted on integer class codes): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
+        #[doc = " The fitted members by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
+        #[doc = " The fitted final classifier: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro final_estimator_() -> AttributeResult = attr_result(c"final_estimator_");
         #[doc = " The method stacked for each member (`[m]`, text)."] ro stack_method_() -> Vec<String> = attribute_text(c"stack_method_");
         #[doc = " 1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (`[w]`, F64)."] ro _vote_form() -> Matrix<f64> = attribute_matrix(c"_vote_form");
     }
@@ -3795,8 +3650,8 @@ impl StackingRegressorBuilder {
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Also give the final estimator the original features. Python default: `False`."] passthrough(bool) c"passthrough" => |value| Value::Bool(value);
         #[doc = " Only 0 is accepted. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble, its estimators and the final estimator are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3821,6 +3676,9 @@ impl StackingRegressor {
         #[doc = " `fit_transform` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F64[n,m]`."] rw fit_transform['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Matrix<f64> = fit_rows(M_STACKINGREGRESSOR__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::fit_transform`] with [`Options`]: the sample weights."] rw fit_transform_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Matrix<f64> = fit_rows(M_STACKINGREGRESSOR__FIT_TRANSFORM.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The members refitted on all rows: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
+        #[doc = " The fitted members by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_estimators_() -> AttributeResult = attr_result(c"named_estimators_");
+        #[doc = " The fitted final regressor: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro final_estimator_() -> AttributeResult = attr_result(c"final_estimator_");
         #[doc = " The method stacked for each member (`[m]`, text)."] ro stack_method_() -> Vec<String> = attribute_text(c"stack_method_");
         #[doc = " 1 when passthrough is on (else 0), then the weight count and weights (none for a stack) (`[w]`, F64)."] ro _vote_form() -> Matrix<f64> = attribute_matrix(c"_vote_form");
     }
@@ -3845,8 +3703,8 @@ impl OneVsRestClassifierBuilder {
         #[doc = " A binary classifier, cloned at construction (the handle may be freed at once). Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only 0 is accepted. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3866,6 +3724,7 @@ impl OneVsRestClassifier {
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_ONEVSRESTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The class labels seen in fit, sorted (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The fitted clones, one per class (one in total for two classes): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
     }
 
     crate::runtime::estimator_members!("OneVsRestClassifier", ["cpu", "gpu"], ["identical", "fast"]);
@@ -3890,8 +3749,8 @@ impl CalibratedClassifierCVBuilder {
         #[doc = " An int is the number of unshuffled stratified folds (>= 2); None means 5. Python default: `None`."] cv(impl Into<Value>) c"cv" => |value| value.into();
         #[doc = " The most folds fitted at once. None uses every core; -1 every core, -k every core but k - 1. The result does not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " True: one (classifier, calibrators) pair per fold, predict_proba averaging the pairs. False: one set of calibrators fitted on the out-of-fold scores, the classifier refitted on all rows. Python default: `True`."] ensemble(bool) c"ensemble" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3911,6 +3770,7 @@ impl CalibratedClassifierCV {
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_CALIBRATEDCLASSIFIERCV__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " The class labels seen in fit, sorted (`[k]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " One (fitted classifier, calibrators) pair per fold, or a single pair when ensemble=False: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro calibrated_classifiers_() -> AttributeResult = attr_result(c"calibrated_classifiers_");
         #[doc = " Every kept pair's calibrator words, flat (`[w]`, F64)."] ro calibrators_() -> Matrix<f64> = attribute_matrix(c"calibrators_");
     }
 
@@ -3933,8 +3793,8 @@ impl MultiOutputRegressorBuilder {
     crate::runtime::setters! {
         #[doc = " A regressor, cloned at construction (the handle may be freed at once). Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3952,6 +3812,7 @@ impl MultiOutputRegressor {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_MULTIOUTPUTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MULTIOUTPUTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " One fitted clone per column of y: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
     }
 
     crate::runtime::estimator_members!("MultiOutputRegressor", ["cpu", "gpu"], ["identical", "fast"]);
@@ -3973,8 +3834,8 @@ impl MultiOutputClassifierBuilder {
     crate::runtime::setters! {
         #[doc = " A classifier, cloned at construction (the handle may be freed at once). Python default: `None`; required."] estimator(impl Into<Value>) c"estimator" => |value| value.into();
         #[doc = " The most members fitted at the same time. None and -1 use every core; the results do not depend on it. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the ensemble and its estimators are fitted and predict: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -3996,6 +3857,8 @@ impl MultiOutputClassifier {
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_MULTIOUTPUTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_MULTIOUTPUTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
+        #[doc = " The sorted class labels of each output column: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro classes_() -> AttributeResult = attr_result(c"classes_");
+        #[doc = " One fitted clone per column of y: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro estimators_() -> AttributeResult = attr_result(c"estimators_");
         #[doc = " The number of classes of each output column (`[t]`, I64)."] ro n_classes_per_output_() -> Matrix<i64> = attribute_matrix(c"n_classes_per_output_");
     }
 
@@ -4022,8 +3885,8 @@ impl TreeExplainerBuilder {
         #[doc = " Must be False (Saabas' approximation is not available). Python default: `False`."] approximate(Option<bool>) c"approximate" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " None or 'identity' (the raw output is explained). Python default: `None`."] link(Option<&str>) c"link" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Accepted; it only matters for a non-identity link. Python default: `None`."] linearize_link(Option<bool>) c"linearize_link" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
-        #[doc = " Numeric mode; None uses the model's. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode; None uses the model's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4083,8 +3946,8 @@ impl KernelExplainerBuilder {
         #[doc = " Background rows of shape (n_background, n_features) that stand in for missing features. Python default: `None`; required."] data(impl Into<Value>) c"data" => |value| value.into();
         #[doc = " 'identity' or 'logit', applied to the model output before it is explained. Python default: `'identity'`."] link(&str) c"link" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the coalition sampling: None (seed 0) or a nonnegative int. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode; None uses the model's. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode; None uses the model's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4124,8 +3987,8 @@ impl PermutationExplainerBuilder {
         #[doc = " A fitted Mojolearn estimator: a classifier's predict_proba is explained, else its predict. Python default: `None`; required."] model(impl Into<Value>) c"model" => |value| value.into();
         #[doc = " Background rows of shape (n_background, n_features) that stand in for missing features. Python default: `None`; required."] data(impl Into<Value>) c"data" => |value| value.into();
         #[doc = " Seed of the permutations: None (seed 0) or a nonnegative int. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode; None uses the model's. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode; None uses the model's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the explanation runs: None on this installation's device, 'cpu' or 'gpu'. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4167,8 +4030,8 @@ impl ImportedTreeModelBuilder {
         #[doc = " Path of the saved model (read by the core). Python default: `None`."] model_file(Option<&str>) c"model_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The model's text (XGBoost JSON or LightGBM text). Python default: `None`."] model_str(Option<&str>) c"model_str" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " 'auto', 'xgboost' or 'lightgbm'. Python default: `'auto'`."] format(&str) c"format" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator; None uses the library's. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where predictions run. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where predictions run. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4226,9 +4089,9 @@ impl ExtraTreesClassifierBuilder {
         #[doc = " Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Only 0.0 is accepted; cost-complexity pruning is not implemented. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4304,9 +4167,9 @@ impl ExtraTreesRegressorBuilder {
         #[doc = " Only False is accepted; there is no incremental fit. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only 0.0 is accepted; cost-complexity pruning is not implemented. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Rows drawn per tree when bootstrap=True: None means all rows, an int is a count, a float f means max(int(f * n_samples), 1). Python default: `None`."] max_samples(impl Into<Value>) c"max_samples" => |value| value.into();
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4349,6 +4212,8 @@ impl ExtraTreesRegressor {
 
 crate::runtime::estimator_type! {
     /// Forward scalar spherical harmonic transform of real fields, as torch-harmonics' RealSHT.
+    ///
+    /// The X of `__call__` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RealSHT,
     /// The builder of [`RealSHT`]: one setter per parameter of the Python class `RealSHT`.
     RealSHTBuilder, c"RealSHT", plain
@@ -4363,13 +4228,17 @@ impl RealSHTBuilder {
         #[doc = " Latitudes: 'equiangular' (with the poles), 'legendre-gauss' or 'lobatto'. Python default: `'equiangular'`."] grid(&str) c"grid" => |value| Value::Text(value.to_owned());
         #[doc = " Normalization of the spherical harmonics. Python default: `'ortho'`."] norm(&str) c"norm" => |value| Value::Text(value.to_owned());
         #[doc = " Include the Condon-Shortley phase (-1)**m. Python default: `True`."] csphase(bool) c"csphase" => |value| Value::Bool(value);
-        #[doc = " Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
 
+static M_REALSHT____CALL__: MethodCell = MethodCell::new(c"RealSHT", c"__call__");
+
 impl RealSHT {
     crate::runtime::members! {
+        #[doc = " `__call__` of the Python class: `X` -> `C64[n,c]`."] ro call['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_REALSHT____CALL__.get()?, x.into(), None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `pairs` (bool, default `False`): Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> NdArray = call_rows_any(M_REALSHT____CALL__.get()?, x.into(), Some(options));
         #[doc = " Number of latitudes (`scalar`, I64)."] ro nlat() -> i64 = attribute_i64(c"nlat");
         #[doc = " Number of longitudes (`scalar`, I64)."] ro nlon() -> i64 = attribute_i64(c"nlon");
         #[doc = " Number of degrees (resolved) (`scalar`, I64)."] ro lmax() -> i64 = attribute_i64(c"lmax");
@@ -4402,7 +4271,7 @@ impl InverseRealSHTBuilder {
         #[doc = " Latitudes: 'equiangular' (with the poles), 'legendre-gauss' or 'lobatto'. Python default: `'equiangular'`."] grid(&str) c"grid" => |value| Value::Text(value.to_owned());
         #[doc = " Normalization of the spherical harmonics. Python default: `'ortho'`."] norm(&str) c"norm" => |value| Value::Text(value.to_owned());
         #[doc = " Include the Condon-Shortley phase (-1)**m. Python default: `True`."] csphase(bool) c"csphase" => |value| Value::Bool(value);
-        #[doc = " Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4430,6 +4299,8 @@ impl InverseRealSHT {
 
 crate::runtime::estimator_type! {
     /// Forward vector spherical harmonic transform of real tangent fields, as torch-harmonics' RealVectorSHT.
+    ///
+    /// The X of `__call__` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     RealVectorSHT,
     /// The builder of [`RealVectorSHT`]: one setter per parameter of the Python class `RealVectorSHT`.
     RealVectorSHTBuilder, c"RealVectorSHT", plain
@@ -4444,13 +4315,17 @@ impl RealVectorSHTBuilder {
         #[doc = " Latitudes, as in RealSHT. Python default: `'equiangular'`."] grid(&str) c"grid" => |value| Value::Text(value.to_owned());
         #[doc = " Normalization of the spherical harmonics. Python default: `'ortho'`."] norm(&str) c"norm" => |value| Value::Text(value.to_owned());
         #[doc = " Include the Condon-Shortley phase (-1)**m. Python default: `True`."] csphase(bool) c"csphase" => |value| Value::Bool(value);
-        #[doc = " Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
 
+static M_REALVECTORSHT____CALL__: MethodCell = MethodCell::new(c"RealVectorSHT", c"__call__");
+
 impl RealVectorSHT {
     crate::runtime::members! {
+        #[doc = " `__call__` of the Python class: `X` -> `C64[n,c]`."] ro call['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_REALVECTORSHT____CALL__.get()?, x.into(), None);
+        #[doc = " [`Self::call`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `pairs` (bool, default `False`): Return the coefficients as float32 (re, im) pairs (a last axis of 2) instead of complex64."] ro call_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> NdArray = call_rows_any(M_REALVECTORSHT____CALL__.get()?, x.into(), Some(options));
         #[doc = " Number of latitudes (`scalar`, I64)."] ro nlat() -> i64 = attribute_i64(c"nlat");
         #[doc = " Number of longitudes (`scalar`, I64)."] ro nlon() -> i64 = attribute_i64(c"nlon");
         #[doc = " Number of degrees (resolved) (`scalar`, I64)."] ro lmax() -> i64 = attribute_i64(c"lmax");
@@ -4483,7 +4358,7 @@ impl InverseRealVectorSHTBuilder {
         #[doc = " Latitudes, as in RealSHT. Python default: `'equiangular'`."] grid(&str) c"grid" => |value| Value::Text(value.to_owned());
         #[doc = " Normalization of the spherical harmonics. Python default: `'ortho'`."] norm(&str) c"norm" => |value| Value::Text(value.to_owned());
         #[doc = " Include the Condon-Shortley phase (-1)**m. Python default: `True`."] csphase(bool) c"csphase" => |value| Value::Bool(value);
-        #[doc = " Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transforms of this object run: None uses this installation's device, 'cpu' the CPU, 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4526,8 +4401,8 @@ impl ARIMABuilder {
         #[doc = " Likelihood: only 'ml' is available; 'css' and 'css-ml' are recognized but raise an error at fit. Python default: `'ml'`."] method(&str) c"method" => |value| Value::Text(value.to_owned());
         #[doc = " L-BFGS iteration cap, at least 1. Python default: `1000`."] maxiter(i64) c"maxiter" => |value| Value::Int(value);
         #[doc = " Must be False; True raises NotImplementedError. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4591,8 +4466,8 @@ impl AutoThetaBuilder {
         #[doc = " Fixes the initial smoothed level; None estimates it. Python default: `None`."] initial_smoothed(Option<f64>) c"initial_smoothed" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the theta coefficient; None estimates it. Python default: `None`."] theta(Option<f64>) c"theta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4634,8 +4509,8 @@ impl ThetaBuilder {
         #[doc = " Fixes the initial smoothed level; None estimates it. Python default: `None`."] initial_smoothed(Option<f64>) c"initial_smoothed" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the theta coefficient; None estimates it. Python default: `None`."] theta(Option<f64>) c"theta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4677,8 +4552,8 @@ impl OptimizedThetaBuilder {
         #[doc = " Fixes the initial smoothed level; None estimates it. Python default: `None`."] initial_smoothed(Option<f64>) c"initial_smoothed" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the theta coefficient; None estimates it. Python default: `None`."] theta(Option<f64>) c"theta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4720,8 +4595,8 @@ impl DynamicThetaBuilder {
         #[doc = " Fixes the initial smoothed level; None estimates it. Python default: `None`."] initial_smoothed(Option<f64>) c"initial_smoothed" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the theta coefficient; None estimates it. Python default: `None`."] theta(Option<f64>) c"theta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4763,8 +4638,8 @@ impl DynamicOptimizedThetaBuilder {
         #[doc = " Fixes the initial smoothed level; None estimates it. Python default: `None`."] initial_smoothed(Option<f64>) c"initial_smoothed" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fixes the theta coefficient; None estimates it. Python default: `None`."] theta(Option<f64>) c"theta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4807,8 +4682,8 @@ impl ETSBuilder {
         #[doc = " Fix the trend smoothing parameter; None estimates it. Python default: `None`."] beta(Option<f64>) c"beta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fix the damping parameter; None estimates it. Python default: `None`."] phi(Option<f64>) c"phi" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fix the seasonal smoothing parameter; None estimates it. Python default: `None`."] gamma(Option<f64>) c"gamma" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4849,8 +4724,8 @@ impl DampedETSBuilder {
         #[doc = " Fix the level smoothing parameter; None estimates it. Python default: `None`."] alpha(Option<f64>) c"alpha" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fix the trend smoothing parameter; None estimates it. Python default: `None`."] beta(Option<f64>) c"beta" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Fix the damping parameter; None estimates it. Python default: `None`."] phi(Option<f64>) c"phi" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4887,7 +4762,7 @@ crate::runtime::estimator_type! {
 impl CrostonClassicBuilder {
     crate::runtime::setters! {
         #[doc = " A display name for the model, stored as ``alias``. Python default: `None`."] alias(Option<&str>) c"alias" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4922,7 +4797,7 @@ crate::runtime::estimator_type! {
 impl CrostonOptimizedBuilder {
     crate::runtime::setters! {
         #[doc = " A display name for the model, stored as ``alias``. Python default: `None`."] alias(Option<&str>) c"alias" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4957,7 +4832,7 @@ crate::runtime::estimator_type! {
 impl CrostonSBABuilder {
     crate::runtime::setters! {
         #[doc = " A display name for the model, stored as ``alias``. Python default: `None`."] alias(Option<&str>) c"alias" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -4997,8 +4872,8 @@ impl GARCHBuilder {
         #[doc = " Mean model: ``\"Constant\"`` or ``\"Zero\"``. Other arch mean models raise NotImplementedError. Python default: `'Constant'`."] mean(&str) c"mean" => |value| Value::Text(value.to_owned());
         #[doc = " Error distribution: ``\"normal\"`` (or ``\"gaussian\"``) or Student's t, ``\"t\"`` (or ``\"studentst\"``), whose degrees of freedom are estimated with the other parameters. Case is ignored. arch's skewed t and GED raise NotImplementedError. Python default: `'normal'`."] dist(&str) c"dist" => |value| Value::Text(value.to_owned());
         #[doc = " Only 2.0 is supported (TARCH / APARCH powers raise NotImplementedError). Python default: `2.0`."] power(f64) c"power" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. None uses this installation's device, ``\"cpu\"`` runs on the CPU and ``\"gpu\"`` requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. None uses this installation's device, ``\"cpu\"`` runs on the CPU and ``\"gpu\"`` requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5042,8 +4917,8 @@ crate::runtime::estimator_type! {
 impl VARBuilder {
     crate::runtime::setters! {
         #[doc = " The multivariate series, (n_obs, n_variables), converted to float32 once. Python default: `None`; required."] endog(impl Into<Value>) c"endog" => |value| value.into();
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5097,8 +4972,8 @@ impl STLBuilder {
         #[doc = " Evaluate the seasonal smoother every ``seasonal_jump`` points and interpolate between. Python default: `1`."] seasonal_jump(i64) c"seasonal_jump" => |value| Value::Int(value);
         #[doc = " Evaluate the trend smoother every ``trend_jump`` points and interpolate between. Python default: `1`."] trend_jump(i64) c"trend_jump" => |value| Value::Int(value);
         #[doc = " Evaluate the low-pass filter every ``low_pass_jump`` points and interpolate between. Python default: `1`."] low_pass_jump(i64) c"low_pass_jump" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the decomposition runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the decomposition runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5167,7 +5042,7 @@ impl ExponentialSmoothingBuilder {
         #[doc = " Number of series; must match ``endog``. Python default: `1`."] ts_num(i64) c"ts_num" => |value| Value::Int(value);
         #[doc = " Optimizer tolerance, greater than 0 (cuML's default). Python default: `0.00224`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " How initial states are found: ``\"estimated\"`` (jointly with the smoothing parameters) or ``\"heuristic\"`` / ``\"cuml\"`` (cuML's moving-average start). Python default: `'estimated'`."] initialization_method(&str) c"initialization_method" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the model is fitted and forecasts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5222,7 +5097,7 @@ crate::runtime::estimator_type! {
 impl AutoARIMABuilder {
     crate::runtime::setters! {
         #[doc = " The series, (batch_size, n_obs) or (n_obs,), converted to float32 once. Python default: `None`; required."] endog(impl Into<Value>) c"endog" => |value| value.into();
-        #[doc = " Where the search, fits and forecasts run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the search, fits and forecasts run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5250,6 +5125,65 @@ impl AutoARIMA {
     }
 
     crate::runtime::estimator_members!("AutoARIMA", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
+crate::runtime::estimator_type! {
+    /// Prophet-style additive or multiplicative forecaster with linear growth.
+    ///
+    /// The X of `fit`, `predict` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    ProphetForecaster,
+    /// The builder of [`ProphetForecaster`]: one setter per parameter of the Python class `ProphetForecaster`.
+    ProphetForecasterBuilder, c"ProphetForecaster", plain
+}
+
+impl ProphetForecasterBuilder {
+    crate::runtime::setters! {
+        #[doc = " Trend type; only ``\"linear\"`` (``\"logistic\"`` and ``\"flat\"`` raise NotImplementedError). Python default: `'linear'`."] growth(&str) c"growth" => |value| Value::Text(value.to_owned());
+        #[doc = " Explicit changepoint times (same units as ``t``); they must fall within the training data. None places ``n_changepoints`` automatically. Python default: `None`."] changepoints(impl Into<Value>) c"changepoints" => |value| value.into();
+        #[doc = " Number of automatic changepoints. Python default: `25`."] n_changepoints(i64) c"n_changepoints" => |value| Value::Int(value);
+        #[doc = " Fraction of the history in which automatic changepoints are placed. Python default: `0.8`."] changepoint_range(f64) c"changepoint_range" => |value| Value::Float(value);
+        #[doc = " ``\"auto\"`` applies Prophet's rule (on when the history spans two years), True forces it on with order 10, False turns it off, and an int turns it on with that Fourier order. Python default: `'auto'`."] yearly_seasonality(impl Into<Value>) c"yearly_seasonality" => |value| value.into();
+        #[doc = " ``\"auto\"`` applies Prophet's rule (on when the history spans two weeks at sub-weekly spacing), True forces it on with order 3, False turns it off, and an int turns it on with that Fourier order. Python default: `'auto'`."] weekly_seasonality(impl Into<Value>) c"weekly_seasonality" => |value| value.into();
+        #[doc = " ``\"auto\"`` applies Prophet's rule (on when the history spans two days at sub-daily spacing), True forces it on with order 4, False turns it off, and an int turns it on with that Fourier order. Python default: `'auto'`."] daily_seasonality(impl Into<Value>) c"daily_seasonality" => |value| value.into();
+        #[doc = " How seasonalities and holidays combine with the trend: ``\"additive\"`` or ``\"multiplicative\"``. Python default: `'additive'`."] seasonality_mode(&str) c"seasonality_mode" => |value| Value::Text(value.to_owned());
+        #[doc = " Prior scale of the seasonal coefficients. Python default: `10.0`."] seasonality_prior_scale(f64) c"seasonality_prior_scale" => |value| Value::Float(value);
+        #[doc = " Prior scale of the holiday coefficients. Python default: `10.0`."] holidays_prior_scale(f64) c"holidays_prior_scale" => |value| Value::Float(value);
+        #[doc = " Prior scale of the trend changes (smaller is smoother). Python default: `0.05`."] changepoint_prior_scale(f64) c"changepoint_prior_scale" => |value| Value::Float(value);
+        #[doc = " Maximum L-BFGS iterations. Python default: `2000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
+        #[doc = " Numeric mode for this model (``'identical'`` or ``'fast'``); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and forecasts. None uses this installation's device, ``\"cpu\"`` runs on the CPU and ``\"gpu\"`` requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_PROPHETFORECASTER__FIT: MethodCell = MethodCell::new(c"ProphetForecaster", c"fit");
+static M_PROPHETFORECASTER__PREDICT: MethodCell = MethodCell::new(c"ProphetForecaster", c"predict");
+static M_PROPHETFORECASTER__ADD_SEASONALITY: MethodCell = MethodCell::new(c"ProphetForecaster", c"add_seasonality");
+
+impl ProphetForecaster {
+    crate::runtime::members! {
+        #[doc = " `fit` of the Python class: `X`, `y` -> the estimator, fitted in place. `holidays` by name in [`Options`]."] rw fit['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> () = fit_spec(M_PROPHETFORECASTER__FIT.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, `holidays` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `holidays` (array|list|None, default `None`): Holiday indicator columns, shape (n_obs, n_holidays)."] rw fit_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_PROPHETFORECASTER__FIT.get()?, x.into(), Some(y.into()), Some(options));
+        #[doc = " `predict` of the Python class: `X` -> `F32[s,m]`. `holidays` by name in [`Options`]."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_PROPHETFORECASTER__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `holidays` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `holidays` (array|list|None, default `None`): Holiday indicator columns for ``t``; required when the model was fitted with holidays."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_PROPHETFORECASTER__PREDICT.get()?, x.into(), Some(options));
+        #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_PROPHETFORECASTER__PREDICT.get()?, x.into(), dst, None);
+        #[doc = " `add_seasonality` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `name`, `period`, `fourier_order`, `prior_scale` by name in [`Options`]."] rw add_seasonality() -> () = call_self(M_PROPHETFORECASTER__ADD_SEASONALITY.get()?, View::none(), None, None);
+        #[doc = " [`Self::add_seasonality`] with [`Options`]: the method's keywords, `name` by name, `period` by name, `fourier_order` by name, `prior_scale` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `name` (str, default `None`): Seasonality name. Using ``\"yearly\"``, ``\"weekly\"`` or ``\"daily\"`` replaces the automatic one.\n - `period` (float, default `None`): Period in days, greater than 0.\n - `fourier_order` (int, default `None`): Number of Fourier terms, at least 1.\n - `prior_scale` (float|None, default `None`): Prior scale; None uses ``seasonality_prior_scale``."] rw add_seasonality_with['a](options: &Options<'a>) -> () = call_self(M_PROPHETFORECASTER__ADD_SEASONALITY.get()?, View::none(), None, Some(options));
+        #[doc = " Seasonalities in use, by name, in the model's order: the items alternate a name and its period, Fourier order and prior scale (`[3]`, F64).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro seasonalities() -> FunctionOutput = attribute_nested(c"seasonalities");
+        #[doc = " Changepoint times on the scaled [0, 1] time axis (`[c]`, F32)."] ro changepoints_t_() -> Matrix<f32> = attribute_matrix(c"changepoints_t_");
+        #[doc = " Fitted parameters per series: growth, offset, noise, one per changepoint, one per seasonal and holiday column (`[s,p]`, F32)."] ro params_() -> Matrix<f32> = attribute_matrix(c"params_");
+        #[doc = " Final objective value per series (`[s]`, F32)."] ro objective_() -> Matrix<f32> = attribute_matrix(c"objective_");
+        #[doc = " L-BFGS iterations per series (`[s]`, I64)."] ro n_iter_() -> Matrix<i64> = attribute_matrix(c"n_iter_");
+        #[doc = " Trend component at the times of the last predict call (`[s,m]`, F32)."] ro trend_() -> Matrix<f32> = attribute_matrix(c"trend_");
+        #[doc = " Fit diagnostics per series: y scale, objective, iterations and 0 (`[s,4]`, F32)."] ro info_() -> Matrix<f32> = attribute_matrix(c"info_");
+        #[doc = " The scale each series' y was divided by at fit (`[s]`, F32)."] ro y_scale_() -> Matrix<f32> = attribute_matrix(c"y_scale_");
+        #[doc = " First time of the history, in days (`scalar`, F64)."] ro start_() -> f64 = attribute_f64(c"start_");
+        #[doc = " Span of the history in days (1 for a single instant) (`scalar`, F64)."] ro t_scale_() -> f64 = attribute_f64(c"t_scale_");
+    }
+
+    crate::runtime::estimator_members!("ProphetForecaster", ["cpu", "gpu"], ["identical", "fast"]);
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
@@ -5287,9 +5221,9 @@ impl RandomForestClassifierBuilder {
         #[doc = " Number of per-feature quantile bins searched for splits. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
         #[doc = " cuML's stream count parameter. Python default: `4`."] n_streams(i64) c"n_streams" => |value| Value::Int(value);
         #[doc = " cuML's node batch size for the tree builder. Python default: `4096`."] max_batch_size(i64) c"max_batch_size" => |value| Value::Int(value);
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5371,9 +5305,9 @@ impl RandomForestRegressorBuilder {
         #[doc = " Number of per-feature quantile bins searched for splits. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
         #[doc = " cuML's stream count parameter. Python default: `4`."] n_streams(i64) c"n_streams" => |value| Value::Int(value);
         #[doc = " cuML's node batch size for the tree builder. Python default: `4096`."] max_batch_size(i64) c"max_batch_size" => |value| Value::Int(value);
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " How `predict` reduces over trees. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5481,8 +5415,8 @@ impl GradientBoostingBuilder {
         #[doc = " Weight of the positive class in a binary 'Logloss' fit. Python default: `None`."] scale_pos_weight(Option<f64>) c"scale_pos_weight" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " How monotone constraints are enforced, by LightGBM's names. Python default: `'basic'`."] monotone_constraints_method(Option<&str>) c"monotone_constraints_method" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " LightGBM's monotone_penalty. Python default: `0.0`."] monotone_penalty(f64) c"monotone_penalty" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5578,8 +5512,8 @@ impl GradientBoostingClassifierBuilder {
         #[doc = " As in GradientBoosting (the classifier only). Python default: `None`."] scale_pos_weight(Option<f64>) c"scale_pos_weight" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " As in GradientBoosting. Python default: `'basic'`."] monotone_constraints_method(Option<&str>) c"monotone_constraints_method" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " As in GradientBoosting. Python default: `0.0`."] monotone_penalty(f64) c"monotone_penalty" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5674,8 +5608,8 @@ impl GradientBoostingRegressorBuilder {
         #[doc = " As in GradientBoosting (the classifier only). Python default: `None`."] scale_pos_weight(Option<f64>) c"scale_pos_weight" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " As in GradientBoosting. Python default: `'basic'`."] monotone_constraints_method(Option<&str>) c"monotone_constraints_method" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " As in GradientBoosting. Python default: `0.0`."] monotone_penalty(f64) c"monotone_penalty" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator ('fast' on Apple GPUs); None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5726,8 +5660,8 @@ impl OrderedRMSEBuilder {
         #[doc = " The learning rate. Python default: `0.03`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
         #[doc = " The L2 leaf regularization. Python default: `3.0`."] l2_leaf_reg(f64) c"l2_leaf_reg" => |value| Value::Float(value);
         #[doc = " 1 to 255. Python default: `128`."] border_count(i64) c"border_count" => |value| Value::Int(value);
-        #[doc = " 'identical' or 'fast'; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " 'identical' or 'fast'; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5824,8 +5758,8 @@ impl ExperimentalTwoLevelFeatureFreqBuilder {
         #[doc = " The learning rate. Python default: `0.03`."] learning_rate(f64) c"learning_rate" => |value| Value::Float(value);
         #[doc = " The L2 leaf regularization. Python default: `3.0`."] l2_leaf_reg(f64) c"l2_leaf_reg" => |value| Value::Float(value);
         #[doc = " Random seed. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
-        #[doc = " 'identical' or 'fast'; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " 'identical' or 'fast'; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -5917,7 +5851,7 @@ impl HostGBDTBuilder {
         #[doc = " Number of input features; must agree with the model text. Python default: `None`; required."] n_features_in(i64) c"n_features_in" => |value| Value::Int(value);
         #[doc = " Number of raw outputs per row; must agree with the model text. Python default: `None`; required."] approx_dim(i64) c"approx_dim" => |value| Value::Int(value);
         #[doc = " Number of classes of a classification model, or None. Python default: `None`."] n_classes(Option<i64>) c"n_classes" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode recorded with the model. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode recorded with the model. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The starting constant; must agree with the model text when given. Python default: `None`."] bias(Option<f64>) c"bias" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " The class that saved the model. Python default: `'GradientBoosting'`."] estimator(&str) c"estimator" => |value| Value::Text(value.to_owned());
         #[doc = " The model's category_map_ (a model fitted with cat_features). Python default: `None`."] category_map(impl Into<Value>) c"category_map" => |value| value.into();
@@ -5968,7 +5902,7 @@ impl VariogramModelBuilder {
         #[doc = " Smoothness of the Matern model: 0.5, 1.5 or 2.5. Python default: `1.5`."] nu(f64) c"nu" => |value| Value::Float(value);
         #[doc = " Fit with PyKrige's logistic weights, which favour the short lags. Python default: `False`."] weight(bool) c"weight" => |value| Value::Bool(value);
         #[doc = " The fit's loss: 'soft_l1' (robust) or 'linear' (least squares). Python default: `'soft_l1'`."] loss(&str) c"loss" => |value| Value::Text(value.to_owned());
-        #[doc = " Where `fit`, `variogram` and `covariance` run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where `fit`, `variogram` and `covariance` run: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6029,7 +5963,7 @@ impl SimpleKrigingBuilder {
         #[doc = " Whether the estimate honours the data at the data points. Python default: `True`."] exact_values(bool) c"exact_values" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] pseudo_inv(bool) c"pseudo_inv" => |value| Value::Bool(value);
         #[doc = " Accepted for PyKrige compatibility; unused. Python default: `'pinv'`."] pseudo_inv_type(&str) c"pseudo_inv_type" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6088,7 +6022,7 @@ impl OrdinaryKrigingBuilder {
         #[doc = " Whether the estimate honours the data at the data points. Python default: `True`."] exact_values(bool) c"exact_values" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] pseudo_inv(bool) c"pseudo_inv" => |value| Value::Bool(value);
         #[doc = " Accepted for PyKrige compatibility; unused. Python default: `'pinv'`."] pseudo_inv_type(&str) c"pseudo_inv_type" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6152,7 +6086,7 @@ impl UniversalKrigingBuilder {
         #[doc = " Whether the estimate honours the data at the data points. Python default: `True`."] exact_values(bool) c"exact_values" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] pseudo_inv(bool) c"pseudo_inv" => |value| Value::Bool(value);
         #[doc = " Accepted for PyKrige compatibility; unused. Python default: `'pinv'`."] pseudo_inv_type(&str) c"pseudo_inv_type" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6213,7 +6147,7 @@ impl OrdinaryKriging3DBuilder {
         #[doc = " Whether the estimate honours the data at the data points. Python default: `True`."] exact_values(bool) c"exact_values" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] pseudo_inv(bool) c"pseudo_inv" => |value| Value::Bool(value);
         #[doc = " Accepted for PyKrige compatibility; unused. Python default: `'pinv'`."] pseudo_inv_type(&str) c"pseudo_inv_type" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6264,8 +6198,8 @@ impl GaussianProcessRegressorBuilder {
         #[doc = " Center and scale y by its mean and standard deviation before the fit, and scale the predictions back. Python default: `False`."] normalize_y(bool) c"normalize_y" => |value| Value::Bool(value);
         #[doc = " Only True is accepted: X is always copied to float32 memory. Python default: `True`."] copy_x_train(bool) c"copy_X_train" => |value| Value::Bool(value);
         #[doc = " Seed for the optimizer's restart points, an int in [0, 2**64); required when optimizer is set and n_restarts_optimizer > 0. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6336,8 +6270,8 @@ impl GaussianProcessClassifierBuilder {
         #[doc = " Accepted for compatibility; nothing in the fit is random. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only 'one_vs_rest' runs; 'one_vs_one' is refused. Python default: `'one_vs_rest'`."] multi_class(&str) c"multi_class" => |value| Value::Text(value.to_owned());
         #[doc = " Only None is accepted; the binary fits run on one device. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6616,8 +6550,8 @@ impl PageRankBuilder {
         #[doc = " Starting vector, normalized to sum to one; None is uniform. Python default: `None`."] nstart(impl Into<Value>) c"nstart" => |value| value.into();
         #[doc = " Use the edge weights. False or None treats every edge as weight 1. Python default: `True`."] weight(Option<bool>) c"weight" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Where the mass of nodes without out-edges goes, normalized to sum to one; None uses the personalization. Python default: `None`."] dangling(impl Into<Value>) c"dangling" => |value| value.into();
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6652,8 +6586,8 @@ impl LouvainBuilder {
         #[doc = " Maximum number of levels (a positive integer); None means no limit. Python default: `None`."] max_level(Option<i64>) c"max_level" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for networkx compatibility; unused. Python default: `None`."] seed(Option<i64>) c"seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " How communities are numbered: 'first' in order of each community's lowest node, 'size' from the largest community (label 0) down. Python default: `'first'`."] label_order(&str) c"label_order" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6694,8 +6628,8 @@ impl LeidenBuilder {
         #[doc = " How communities are numbered: 'first' or 'size' (Scanpy's order). Python default: `'first'`."] label_order(&str) c"label_order" => |value| Value::Text(value.to_owned());
         #[doc = " Scanpy's directed: on the symmetric graph every value gives the same partition. Python default: `None`."] directed(Option<bool>) c"directed" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Cluster the weighted graph; False gives every stored edge weight 1. Python default: `True`."] use_weights(bool) c"use_weights" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6730,8 +6664,8 @@ crate::runtime::estimator_type! {
 impl PAGABuilder {
     crate::runtime::setters! {
         #[doc = " The PAGA connectivity model. Python default: `'v1.2'`."] model(&str) c"model" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6779,8 +6713,8 @@ impl PhenoGraphBuilder {
         #[doc = " Leiden: iterations of the whole algorithm; a negative value runs until the quality stops improving. Python default: `-1`."] n_iterations(i64) c"n_iterations" => |value| Value::Int(value);
         #[doc = " Leiden: cluster the weighted graph; False gives every edge weight 1. Python default: `True`."] use_weights(bool) c"use_weights" => |value| Value::Bool(value);
         #[doc = " Leiden: seed of the node coloring that fixes the order of the moves (None is 0). Python default: `None`."] seed(Option<i64>) c"seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6824,8 +6758,8 @@ impl HDBSCANBuilder {
         #[doc = " 'eom' selects by excess of mass; 'leaf' selects the leaves of the condensed tree. Python default: `'eom'`."] cluster_selection_method(impl Into<Value>) c"cluster_selection_method" => |value| value.into();
         #[doc = " Allow the result to be a single cluster. Python default: `False`."] allow_single_cluster(bool) c"allow_single_cluster" => |value| Value::Bool(value);
         #[doc = " Keep the condensed tree and build prediction data during `fit`. Python default: `False`."] prediction_data(bool) c"prediction_data" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -6902,8 +6836,10 @@ static M_AGGLOMERATIVECLUSTERING__PREDICT: MethodCell = MethodCell::new(c"Agglom
 
 impl AgglomerativeClustering {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_AGGLOMERATIVECLUSTERING__FIT.get()?, x.into(), None, None);
-        #[doc = " `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0)."] rw fit_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = fit_rows(M_AGGLOMERATIVECLUSTERING__FIT_PREDICT.get()?, x.into(), None, None);
+        #[doc = " `fit` of the Python class: `X` -> the estimator, fitted in place. Its arrays `connectivity` by name through [`Options::array`]."] rw fit['a](x: impl Into<View<'a>>) -> () = fit_spec(M_AGGLOMERATIVECLUSTERING__FIT.get()?, x.into(), None, None);
+        #[doc = " [`Self::fit`] with [`Options`]: its arrays by name."] rw fit_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> () = fit_spec(M_AGGLOMERATIVECLUSTERING__FIT.get()?, x.into(), None, Some(options));
+        #[doc = " `fit_predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0). Its arrays `connectivity` by name through [`Options::array`]."] rw fit_predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = fit_rows(M_AGGLOMERATIVECLUSTERING__FIT_PREDICT.get()?, x.into(), None, None);
+        #[doc = " [`Self::fit_predict`] with [`Options`]: its arrays by name."] rw fit_predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<i32> = fit_rows(M_AGGLOMERATIVECLUSTERING__FIT_PREDICT.get()?, x.into(), None, Some(options));
         #[doc = " `predict` of the Python class: `X` -> `I32[n]` (cluster numbers from 0)."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<i32> = call_rows(M_AGGLOMERATIVECLUSTERING__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_AGGLOMERATIVECLUSTERING__PREDICT.get()?, x.into(), dst, None);
         #[doc = " Cluster of each training row (`[n]`, I32)."] ro labels_() -> Matrix<i32> = attribute_matrix(c"labels_");
@@ -6945,8 +6881,8 @@ impl IsolationForestBuilder {
         #[doc = " Seed in [0, 2**32 - 1]; None means 0. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only False is accepted. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and scores. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and scores. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7002,8 +6938,8 @@ impl NystroemBuilder {
         #[doc = " Number of basis rows; a value above n_samples warns and uses n_samples. Python default: `100`."] n_components(i64) c"n_components" => |value| Value::Int(value);
         #[doc = " Seed of the basis selection. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7048,8 +6984,8 @@ impl RBFSamplerBuilder {
         #[doc = " RBF kernel coefficient, positive; 'scale' is 1 / (n_features * X.var()) (1.0 when the variance is zero). Python default: `1.0`."] gamma(impl Into<Value>) c"gamma" => |value| value.into();
         #[doc = " Number of random features; must be positive. Python default: `100`."] n_components(i64) c"n_components" => |value| Value::Int(value);
         #[doc = " Seed of the random draws. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7094,8 +7030,8 @@ impl KernelRidgeBuilder {
         #[doc = " Kernel coefficient for 'poly', 'rbf', 'sigmoid', 'laplacian' and the chi2 kernels; None means 1 / n_features (1.0 for 'chi2'). Python default: `None`."] gamma(Option<f64>) c"gamma" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Degree of the 'poly' kernel. Python default: `3`."] degree(i64) c"degree" => |value| Value::Int(value);
         #[doc = " Independent term of the 'poly' and 'sigmoid' kernels. Python default: `1.0`."] coef0(f64) c"coef0" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7153,7 +7089,7 @@ impl SVCBuilder {
         #[doc = " 'ovr' (one column per class) or 'ovo' (one column per class pair) for decision_function. Python default: `'ovr'`."] decision_function_shape(&str) c"decision_function_shape" => |value| Value::Text(value.to_owned());
         #[doc = " Fit Platt's sigmoid per class pair so that predict_proba is available. Python default: `False`."] probability(bool) c"probability" => |value| Value::Bool(value);
         #[doc = " With 'ovr', predict by the argmax of the decision function instead of the vote. Python default: `False`."] break_ties(bool) c"break_ties" => |value| Value::Bool(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7221,7 +7157,7 @@ impl SVRBuilder {
         #[doc = " Only False is accepted. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " A positive cap on the solver's iterations, or -1 for no limit. Python default: `-1`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Stop when the objective has not changed for this many steps. Python default: `1000`."] nochange_steps(i64) c"nochange_steps" => |value| Value::Int(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7276,8 +7212,8 @@ impl KMeansBuilder {
         #[doc = " Selects the k-means++ seeding algorithm: `0.0` runs classic sequential k-means++, any positive value runs scalable k-means|| with this oversampling. Python default: `2.0`."] oversampling_factor(f64) c"oversampling_factor" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `True`."] copy_x(bool) c"copy_x" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7332,8 +7268,8 @@ crate::runtime::estimator_type! {
 impl LinearRegressionBuilder {
     crate::runtime::setters! {
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7376,8 +7312,8 @@ impl RidgeBuilder {
         #[doc = " `'auto'` means `'eig'`, the one solver implemented. Python default: `'auto'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Only False is supported; True raises `NotImplementedError`. Python default: `False`."] normalize(bool) c"normalize" => |value| Value::Bool(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7429,7 +7365,7 @@ impl LinearSVCBuilder {
         #[doc = " Number of past updates kept by L-BFGS. Python default: `5`."] lbfgs_memory(i64) c"lbfgs_memory" => |value| Value::Int(value);
         #[doc = " One-vs-rest, the only supported value. Python default: `'ovr'`."] multi_class(&str) c"multi_class" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7485,7 +7421,7 @@ impl LinearSVRBuilder {
         #[doc = " Number of past updates kept by L-BFGS. Python default: `5`."] lbfgs_memory(i64) c"lbfgs_memory" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(impl Into<Value>) c"verbose" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; the solver draws no random numbers, so it has no effect. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -7625,7 +7561,7 @@ impl SmallByteLanguageModelTrainerBuilder {
         #[doc = " Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
         #[doc = " Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). Python default: `None`."] step_result(Option<&str>) c"step_result" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form), delivered to `load_parameters` in
@@ -7645,6 +7581,7 @@ static M_SMALLBYTELANGUAGEMODELTRAINER__NEXT_BYTES: MethodCell = MethodCell::new
 static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_gradients");
 static M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_STATE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"export_state");
 static M_SMALLBYTELANGUAGEMODELTRAINER__STATE_DICT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"state_dict");
+static M_SMALLBYTELANGUAGEMODELTRAINER__CLOSE: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"close");
 static M_SMALLBYTELANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"attention_stage_report");
 static M_SMALLBYTELANGUAGEMODELTRAINER__RUN_METADATA: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"run_metadata");
 static M_SMALLBYTELANGUAGEMODELTRAINER__LOAD_PARAMETERS: MethodCell = MethodCell::new(c"SmallByteLanguageModelTrainer", c"load_parameters");
@@ -7666,6 +7603,7 @@ impl SmallByteLanguageModelTrainer {
         #[doc = " [`Self::export_gradients`] with [`Options`]: the method's keywords, `named` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `named` (bool, default `True`): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets)."] ro export_gradients_with['a](options: &Options<'a>) -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, Some(options));
         #[doc = " `export_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`)."] ro export_state() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__EXPORT_STATE.get()?, View::none(), None, None);
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`)."] ro state_dict() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `close` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw close() -> () = call_self(M_SMALLBYTELANGUAGEMODELTRAINER__CLOSE.get()?, View::none(), None, None);
         #[doc = " `attention_stage_report` of the Python class: no input -> its named outputs ([`Outputs`]: `report`)."] ro attention_stage_report() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT.get()?, View::none(), None, None);
         #[doc = " `run_metadata` of the Python class: no input -> its named outputs ([`Outputs`]: `metadata`)."] ro run_metadata() -> Outputs = call_result(M_SMALLBYTELANGUAGEMODELTRAINER__RUN_METADATA.get()?, View::none(), None, None);
     }
@@ -7752,7 +7690,7 @@ impl LanguageModelTrainerBuilder {
         #[doc = " Model dimensions (a ByteLanguageModelConfig); None uses the defaults. Python default: `None`."] shape(impl Into<Value>) c"shape" => |value| value.into();
         #[doc = " Keep the training state on the device between steps; None chooses the resident session (every C library column carries it). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " What train_step returns: 'lean' the loss, counters and flags; 'full' also the pre-update gradient. None: 'lean', or 'full' with resident=False ('lean' with resident=False is refused). Python default: `None`."] step_result(Option<&str>) c"step_result" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the trainer runs: None this library's column; another column is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Makes the estimator with `parameters` given as NAMED ARRAYS (Python's dict form), delivered to `load_parameters` in
@@ -7772,6 +7710,7 @@ static M_LANGUAGEMODELTRAINER__NEXT_BYTES: MethodCell = MethodCell::new(c"Langua
 static M_LANGUAGEMODELTRAINER__EXPORT_GRADIENTS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"export_gradients");
 static M_LANGUAGEMODELTRAINER__EXPORT_STATE: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"export_state");
 static M_LANGUAGEMODELTRAINER__STATE_DICT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"state_dict");
+static M_LANGUAGEMODELTRAINER__CLOSE: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"close");
 static M_LANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"attention_stage_report");
 static M_LANGUAGEMODELTRAINER__RUN_METADATA: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"run_metadata");
 static M_LANGUAGEMODELTRAINER__LOAD_PARAMETERS: MethodCell = MethodCell::new(c"LanguageModelTrainer", c"load_parameters");
@@ -7793,6 +7732,7 @@ impl LanguageModelTrainer {
         #[doc = " [`Self::export_gradients`] with [`Options`]: the method's keywords, `named` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `named` (bool, default `True`): Also return the gradient split into named tensors (the C form: the flat vector and the registry's offsets)."] ro export_gradients_with['a](options: &Options<'a>) -> Outputs = call_result(M_LANGUAGEMODELTRAINER__EXPORT_GRADIENTS.get()?, View::none(), None, Some(options));
         #[doc = " `export_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`)."] ro export_state() -> Outputs = call_result(M_LANGUAGEMODELTRAINER__EXPORT_STATE.get()?, View::none(), None, None);
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `state`, `parameters`, `m`, `v`, `flags`)."] ro state_dict() -> Outputs = call_result(M_LANGUAGEMODELTRAINER__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `close` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw close() -> () = call_self(M_LANGUAGEMODELTRAINER__CLOSE.get()?, View::none(), None, None);
         #[doc = " `attention_stage_report` of the Python class: no input -> its named outputs ([`Outputs`]: `report`)."] ro attention_stage_report() -> Outputs = call_result(M_LANGUAGEMODELTRAINER__ATTENTION_STAGE_REPORT.get()?, View::none(), None, None);
         #[doc = " `run_metadata` of the Python class: no input -> its named outputs ([`Outputs`]: `metadata`)."] ro run_metadata() -> Outputs = call_result(M_LANGUAGEMODELTRAINER__RUN_METADATA.get()?, View::none(), None, None);
     }
@@ -7939,7 +7879,7 @@ impl CausalLMBuilder {
         #[doc = " What the model assembles from (models.plan_for's answer as a ModelPlan, or one built from its fields). Python default: `None`; required."] plan(impl Into<Value>) c"plan" => |value| value.into();
         #[doc = " 'float32', 'bfloat16' or 'int8': the projection weights packed in that format (bf16 bits, or int8 codes with row exponents) and computed with as their unpacked float32 values; any other word is refused. Python default: `'float32'`."] weight_format(&str) c"weight_format" => |value| Value::Text(value.to_owned());
         #[doc = " The position limit; None: the config's max_position_embeddings capped at 8192 for a transformer, no limit for a Mamba model. Python default: `None`."] max_positions(Option<i64>) c"max_positions" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " None (or 'auto'): this library's column; another column's device is refused naming the library that serves it. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The number format of the matrix products: None, the inference default ('fixed15_v1' for a transformer model, 'fp32_v1' for a Mamba model); 'fixed15_v1' (int15 products; a transformer model only); 'fp32_v1' (every product in float32); a dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'lm_head': 'fp32_v1'} (parts q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj, lm_head, attn_scores, attn_context). The model's numeric_profile attribute reports the canonical form. Python default: `None`."] numeric_profile(impl Into<Value>) c"numeric_profile" => |value| value.into();
     }
 
@@ -8664,7 +8604,7 @@ impl TokenizerBuilder {
         #[doc = " Template ids after the text. Python default: `None`."] eos_ids(&[f64]) c"eos_ids" => |value| Value::Numbers(value.to_vec());
         #[doc = " Whole-word lookup before merges. Python default: `False`."] ignore_merges(bool) c"ignore_merges" => |value| Value::Bool(value);
         #[doc = " Where the tables came from. Python default: `'<tokens>'`."] source(&str) c"source" => |value| Value::Text(value.to_owned());
-        #[doc = " Where encoding and decoding run: None on this library's column; every device returns the same ids. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where encoding and decoding run: None on this library's column; every device returns the same ids. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -8983,7 +8923,7 @@ crate::runtime::estimator_type! {
 impl BpeTokenizerBuilder {
     crate::runtime::setters! {
         #[doc = " A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`."] ranks_file(Option<&str>) c"ranks_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9042,7 +8982,7 @@ crate::runtime::estimator_type! {
 impl GPT2TokenizerBuilder {
     crate::runtime::setters! {
         #[doc = " A rank file (see from_ranks_file). Required: there is no built-in vocabulary, so omitting it raises ValueError. Python default: `None`."] ranks_file(Option<&str>) c"ranks_file" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where encoding and decoding run: None on this library's device; every device returns the same ids. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9103,7 +9043,7 @@ impl BpeVocabularyTrainerBuilder {
         #[doc = " Number of ranks to train, including the 256 single bytes; at least 256. Python default: `32000`."] vocab_size(i64) c"vocab_size" => |value| Value::Int(value);
         #[doc = " Minimum pair count for a merge; at least 1. Python default: `2`."] min_frequency(i64) c"min_frequency" => |value| Value::Int(value);
         #[doc = " Both 'auto' and 'mojo' name the compiled trainer. Python default: `'auto'`."] backend(&str) c"backend" => |value| Value::Text(value.to_owned());
-        #[doc = " Where training runs: None on this library's device; every device trains the same vocabulary. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where training runs: None on this library's device; every device trains the same vocabulary. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9168,6 +9108,7 @@ impl TrainedBpeVocabulary {
     }
 
     crate::runtime::members! {
+        #[doc = " Token byte strings in rank order (rank = id), the 256 single bytes first (`[n]`, U8)."] ro tokens() -> Vec<Vec<u8>> = attribute_byte_items(c"tokens");
         #[doc = " (left_id, right_id, new_id) in the order the merges were made (`[m,3]`, I64)."] ro merges() -> Matrix<i64> = attribute_matrix(c"merges");
     }
 
@@ -9325,8 +9266,8 @@ impl LogisticRegressionBuilder {
         #[doc = " Maximum number of line-search steps per iteration. Python default: `50`."] linesearch_max_iter(i64) c"linesearch_max_iter" => |value| Value::Int(value);
         #[doc = " The l1 share of the elastic-net penalty, in [0, 1]; required with penalty='elasticnet' and ignored otherwise. Python default: `None`."] l1_ratio(Option<f64>) c"l1_ratio" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Only 'qn' is supported; any other value raises `ValueError`. Python default: `'qn'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9388,8 +9329,8 @@ impl QNRegressorBuilder {
         #[doc = " Number of past updates kept by L-BFGS, a positive integer. Python default: `5`."] lbfgs_memory(i64) c"lbfgs_memory" => |value| Value::Int(value);
         #[doc = " Only False is supported (the solver always starts from zero); True raises `NotImplementedError`. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Whether to divide both penalty strengths by the number of samples. Python default: `True`."] penalty_normalized(bool) c"penalty_normalized" => |value| Value::Bool(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9452,8 +9393,8 @@ impl UMAPBuilder {
         #[doc = " densMAP is not implemented; only False is accepted. Python default: `False`."] densmap(bool) c"densmap" => |value| Value::Bool(value);
         #[doc = " Metric of the embedding space; only 'euclidean' (or 'l2'). Python default: `'euclidean'`."] output_metric(&str) c"output_metric" => |value| Value::Text(value.to_owned());
         #[doc = " 'exact' neighbor search, or 'ivf' (approximate, euclidean only). Python default: `'exact'`."] neighbors(&str) c"neighbors" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9464,8 +9405,10 @@ static M_UMAP__TRANSFORM: MethodCell = MethodCell::new(c"UMAP", c"transform");
 
 impl UMAP {
     crate::runtime::members! {
-        #[doc = " `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_UMAP__FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " `fit_transform` of the Python class: `X` (optional), `y` (optional) -> `F32[n,c]`."] rw fit_transform['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_UMAP__FIT_TRANSFORM.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place. Its arrays `graph` by name through [`Options::array`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_UMAP__FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: its arrays by name."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_UMAP__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " `fit_transform` of the Python class: `X` (optional), `y` (optional) -> `F32[n,c]`. Its arrays `graph` by name through [`Options::array`]."] rw fit_transform['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> Matrix<f32> = fit_rows(M_UMAP__FIT_TRANSFORM.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::fit_transform`] with [`Options`]: its arrays by name."] rw fit_transform_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> Matrix<f32> = fit_rows(M_UMAP__FIT_TRANSFORM.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " `transform` of the Python class: `X` -> `F32[n,c]`."] ro transform['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_UMAP__TRANSFORM.get()?, x.into(), None);
         #[doc = " [`Self::transform`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro transform_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_UMAP__TRANSFORM.get()?, x.into(), dst, None);
         #[doc = " `get_feature_names_out(input_features)` of the Python class: the output feature names (the core answers them)."] ro get_feature_names_out(input_features: Option<&[&str]>) -> Vec<String> = get_feature_names_out(input_features);
@@ -9507,7 +9450,7 @@ impl GEEBuilder {
         #[doc = " Must be None. Python default: `None`."] constraint(impl Into<Value>) c"constraint" => |value| value.into();
         #[doc = " Whether the working correlation's parameter is estimated; False keeps it at 0. Python default: `True`."] update_dep(bool) c"update_dep" => |value| Value::Bool(value);
         #[doc = " Must be None. Python default: `None`."] weights(impl Into<Value>) c"weights" => |value| value.into();
-        #[doc = " Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9569,7 +9512,7 @@ impl MixedLMBuilder {
         #[doc = " Must be None. Python default: `None`."] exog_vc(impl Into<Value>) c"exog_vc" => |value| value.into();
         #[doc = " Fixed: the covariance is always optimized through its Cholesky factor; both values give the same fit. Python default: `True`."] use_sqrt(bool) c"use_sqrt" => |value| Value::Bool(value);
         #[doc = " Must be 'none': rows with missing values are refused. Python default: `'none'`."] missing(&str) c"missing" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9638,7 +9581,7 @@ impl MixedGLMBuilder {
         #[doc = " The random-effects design; None is a random intercept. Python default: `None`."] exog_re(impl Into<Value>) c"exog_re" => |value| value.into();
         #[doc = " Binomial or Poisson (a specification) or 'binomial' / 'poisson'. Python default: `None`."] family(impl Into<Value>) c"family" => |value| value.into();
         #[doc = " Must be 'none'. Python default: `'none'`."] missing(&str) c"missing" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None or 'gpu') or the CPU ('cpu'). Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9832,8 +9775,8 @@ impl GaussianMixtureBuilder {
         #[doc = " Initial means. Python default: `None`."] means_init(impl Into<Value>) c"means_init" => |value| value.into();
         #[doc = " Initial weights. Python default: `None`."] weights_init(impl Into<Value>) c"weights_init" => |value| value.into();
         #[doc = " Initial precisions, shaped by `covariance_type`. Python default: `None`."] precisions_init(impl Into<Value>) c"precisions_init" => |value| value.into();
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9915,8 +9858,8 @@ impl MLPRegressorBuilder {
         #[doc = " Adam's denominator term. Python default: `1e-08`."] epsilon(f64) c"epsilon" => |value| Value::Float(value);
         #[doc = " Epochs without `tol` improvement before stopping. Python default: `10`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " Accepted for compatibility (lbfgs only); unused. Python default: `15000`."] max_fun(i64) c"max_fun" => |value| Value::Int(value);
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -9987,8 +9930,8 @@ impl MLPClassifierBuilder {
         #[doc = " Adam's denominator term. Python default: `1e-08`."] epsilon(f64) c"epsilon" => |value| Value::Float(value);
         #[doc = " Epochs without `tol` improvement before stopping. Python default: `10`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " Accepted for compatibility (lbfgs only); unused. Python default: `15000`."] max_fun(i64) c"max_fun" => |value| Value::Int(value);
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10042,8 +9985,8 @@ impl GaussianNBBuilder {
     crate::runtime::setters! {
         #[doc = " Class prior probabilities; nonnegative and summing to one. None uses the class frequencies in the training data. Python default: `None`."] priors(impl Into<Value>) c"priors" => |value| value.into();
         #[doc = " Fraction of the largest feature variance added to every variance. Python default: `1e-09`."] var_smoothing(f64) c"var_smoothing" => |value| Value::Float(value);
-        #[doc = " Numeric mode; None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode; None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10101,7 +10044,7 @@ impl MultinomialNBBuilder {
         #[doc = " When False, an alpha below 1e-10 is replaced by 1e-10; when True, alpha is used as given. Python default: `True`."] force_alpha(bool) c"force_alpha" => |value| Value::Bool(value);
         #[doc = " Learn class priors from the data; when False, use a uniform prior. Python default: `True`."] fit_prior(bool) c"fit_prior" => |value| Value::Bool(value);
         #[doc = " Given class priors (nonnegative); overrides fit_prior. Python default: `None`."] class_prior(impl Into<Value>) c"class_prior" => |value| value.into();
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10158,7 +10101,7 @@ impl BernoulliNBBuilder {
         #[doc = " Threshold for binarizing X; None means X is already binary. Python default: `0.0`."] binarize(Option<f64>) c"binarize" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Learn class priors from the data; when False, use a uniform prior. Python default: `True`."] fit_prior(bool) c"fit_prior" => |value| Value::Bool(value);
         #[doc = " Given class priors (nonnegative); overrides fit_prior. Python default: `None`."] class_prior(impl Into<Value>) c"class_prior" => |value| value.into();
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10217,7 +10160,7 @@ impl ComplementNBBuilder {
         #[doc = " Learn class priors from the data; when False, use a uniform prior. Python default: `True`."] fit_prior(bool) c"fit_prior" => |value| Value::Bool(value);
         #[doc = " Given class priors (nonnegative); overrides fit_prior. Python default: `None`."] class_prior(impl Into<Value>) c"class_prior" => |value| value.into();
         #[doc = " Normalize the weights of each class. Python default: `False`."] norm(bool) c"norm" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10274,7 +10217,7 @@ impl CategoricalNBBuilder {
         #[doc = " Learn class priors from the data; when False, use a uniform prior. Python default: `True`."] fit_prior(bool) c"fit_prior" => |value| Value::Bool(value);
         #[doc = " Given class priors (nonnegative); overrides fit_prior. Python default: `None`."] class_prior(impl Into<Value>) c"class_prior" => |value| value.into();
         #[doc = " Minimum number of categories per feature; the count of categories is the larger of this and the largest index seen plus one. Python default: `None`."] min_categories(impl Into<Value>) c"min_categories" => |value| value.into();
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10335,7 +10278,7 @@ impl NearestNeighborsBuilder {
         #[doc = " Minkowski exponent, read only by metric='minkowski' (or 'lp'). Python default: `2`."] p(f64) c"p" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `30`."] leaf_size(i64) c"leaf_size" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10386,7 +10329,7 @@ impl KNeighborsClassifierBuilder {
         #[doc = " Minkowski exponent, read only by metric='minkowski' (or 'lp'). Python default: `2`."] p(f64) c"p" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `30`."] leaf_size(i64) c"leaf_size" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10450,7 +10393,7 @@ impl KNeighborsRegressorBuilder {
         #[doc = " Minkowski exponent, read only by metric='minkowski' (or 'lp'). Python default: `2`."] p(f64) c"p" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `30`."] leaf_size(i64) c"leaf_size" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10505,7 +10448,7 @@ impl RadiusNeighborsBuilder {
         #[doc = " Any distance that satisfies the triangle inequality, by name. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
         #[doc = " 'auto' and 'rbc' both search the exact random ball cover; with a fingerprint metric ('tanimoto', 'jaccard', 'minmax') the search is brute force and 'auto' or 'brute' is taken. Python default: `'auto'`."] algorithm(&str) c"algorithm" => |value| Value::Text(value.to_owned());
         #[doc = " Minkowski exponent, read only by metric='minkowski' (or 'lp'); it must be at least 1. Python default: `2`."] p(f64) c"p" => |value| Value::Float(value);
-        #[doc = " Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and searched: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10549,7 +10492,7 @@ impl RadiusNeighborsClassifierBuilder {
         #[doc = " The label of a query with no training point within `radius`. Python default: `None`."] outlier_label(impl Into<Value>) c"outlier_label" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; no metric here takes extra keywords. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; not read. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the estimator runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the estimator runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10609,7 +10552,7 @@ impl RadiusNeighborsRegressorBuilder {
         #[doc = " A true metric, by name. Python default: `'minkowski'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for scikit-learn compatibility; no metric here takes extra keywords. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; not read. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the estimator runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the estimator runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10661,7 +10604,7 @@ impl IVFIndexBuilder {
         #[doc = " Iterations of the coarse quantizer's k-means. Python default: `20`."] kmeans_n_iters(i64) c"kmeans_n_iters" => |value| Value::Int(value);
         #[doc = " 'sqeuclidean' (code 0) or 'euclidean' (code 1). Python default: `'sqeuclidean'`."] metric(impl Into<Value>) c"metric" => |value| value.into();
         #[doc = " Seed of the coarse quantizer. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
-        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`. Kernels exist for: gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the index is built and searched: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -10720,7 +10663,7 @@ impl NonlinearMixedEffectsBuilder {
         #[doc = " Maximum Newton steps of each subject's random-effect search. Python default: `50`."] max_inner_iter(i64) c"max_inner_iter" => |value| Value::Int(value);
         #[doc = " Run the covariance step. Python default: `True`."] covariance(bool) c"covariance" => |value| Value::Bool(value);
         #[doc = " 'sandwich' (or 'r,s'), 'R' or 'S'. Python default: `'sandwich'`."] covariance_matrix(&str) c"covariance_matrix" => |value| Value::Text(value.to_owned());
-        #[doc = " Where fit, predict and simulate run: None this library's column; 'gpu' or 'cpu' must name this library's column (the other column's library serves the other). Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where fit, predict and simulate run: None this library's column; 'gpu' or 'cpu' must name this library's column (the other column's library serves the other). Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " SAEM: burn-in iterations. Python default: `5`."] n_burn(i64) c"n_burn" => |value| Value::Int(value);
         #[doc = " SAEM: exploratory iterations. Python default: `300`."] n_exploratory(i64) c"n_exploratory" => |value| Value::Int(value);
         #[doc = " SAEM: smoothing iterations. Python default: `100`."] n_smoothing(i64) c"n_smoothing" => |value| Value::Int(value);
@@ -10850,8 +10793,8 @@ crate::runtime::estimator_type! {
 
 impl Mamba1BlockBuilder {
     crate::runtime::setters! {
-        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the block runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the block runs: None on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
@@ -10868,8 +10811,10 @@ static M_MAMBA1BLOCK__BACKWARD: MethodCell = MethodCell::new(c"Mamba1Block", c"b
 static M_MAMBA1BLOCK__STATE_DICT: MethodCell = MethodCell::new(c"Mamba1Block", c"state_dict");
 static M_MAMBA1BLOCK__PARAMETERS: MethodCell = MethodCell::new(c"Mamba1Block", c"parameters");
 static M_MAMBA1BLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Mamba1Block", c"named_parameters");
+static M_MAMBA1BLOCK__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Mamba1Block", c"load_state_dict");
 static M_MAMBA1BLOCK__ALLOCATE_STATE: MethodCell = MethodCell::new(c"Mamba1Block", c"allocate_state");
 static M_MAMBA1BLOCK__DECODE_SESSION: MethodCell = MethodCell::new(c"Mamba1Block", c"decode_session");
+static M_MAMBA1BLOCK__TO: MethodCell = MethodCell::new(c"Mamba1Block", c"to");
 
 impl Mamba1Block {
     crate::runtime::members! {
@@ -10883,10 +10828,14 @@ impl Mamba1Block {
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `norm.weight`, `in_proj.weight`, `conv1d.weight`, `conv1d.bias`, `x_proj.weight`, `dt_proj.weight`, `dt_proj.bias`, `A_log`, `D`, `out_proj.weight`)."] ro state_dict() -> Outputs = call_result(M_MAMBA1BLOCK__STATE_DICT.get()?, View::none(), None, None);
         #[doc = " `parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `norm.weight`)."] ro parameters() -> Outputs = call_result(M_MAMBA1BLOCK__PARAMETERS.get()?, View::none(), None, None);
         #[doc = " `named_parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `norm.weight`)."] ro named_parameters() -> Outputs = call_result(M_MAMBA1BLOCK__NAMED_PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `strict` by name in [`Options`]. Its arrays `norm.weight`, `in_proj.weight`, `conv1d.weight`, `conv1d.bias`, `x_proj.weight`, `dt_proj.weight`, `dt_proj.bias`, `A_log`, `D`, `out_proj.weight` by name through [`Options::array`]."] rw load_state_dict() -> () = call_self(M_MAMBA1BLOCK__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: the method's keywords, `strict` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `strict` (bool, default `True`): Must be True: the block is rebuilt from one complete set of weights."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_MAMBA1BLOCK__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " `allocate_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`). `batch_size` by name in [`Options`]."] ro allocate_state() -> Outputs = call_result(M_MAMBA1BLOCK__ALLOCATE_STATE.get()?, View::none(), None, None);
         #[doc = " [`Self::allocate_state`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `None`): Number of sequences B."] ro allocate_state_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA1BLOCK__ALLOCATE_STATE.get()?, View::none(), None, Some(options));
         #[doc = " `decode_session` of the Python class: no input -> its named outputs ([`Outputs`]: `session`). `state` by name in [`Options`]."] ro decode_session() -> Outputs = call_result(M_MAMBA1BLOCK__DECODE_SESSION.get()?, View::none(), None, None);
         #[doc = " [`Self::decode_session`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state to decode from; held by the session until it closes."] ro decode_session_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA1BLOCK__DECODE_SESSION.get()?, View::none(), None, Some(options));
+        #[doc = " `to` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `device`, `dtype` by name in [`Options`]."] rw to() -> () = call_self(M_MAMBA1BLOCK__TO.get()?, View::none(), None, None);
+        #[doc = " [`Self::to`] with [`Options`]: the method's keywords, `device` by name, `dtype` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `device` (str|None, default `None`): This library's device keeps the block; another device is served by the library of that column.\n - `dtype` (str|None, default `None`): float32 only.\n - `non_blocking` (bool, default `False`): Accepted as torch takes it; the move is synchronous.\n - `copy` (bool, default `False`): Accepted as torch takes it; the block itself is returned."] rw to_with['a](options: &Options<'a>) -> () = call_self(M_MAMBA1BLOCK__TO.get()?, View::none(), None, Some(options));
         #[doc = " Model dimension, read from norm.weight (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
         #[doc = " 2 * d_model (`scalar`, I64)."] ro d_inner() -> i64 = attribute_i64(c"d_inner");
         #[doc = " The block's weights in state_dict order, one array per item (`[r,c]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro weights_() -> FunctionOutput = attribute_nested(c"weights_");
@@ -10913,8 +10862,8 @@ crate::runtime::estimator_type! {
 impl Mamba2BlockBuilder {
     crate::runtime::setters! {
         #[doc = " Clamp (lo, hi) applied to dt; None is (0.0, inf). Python default: `None`."] dt_limit(impl Into<Value>) c"dt_limit" => |value| value.into();
-        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the block runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the block runs: None on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
@@ -10931,8 +10880,10 @@ static M_MAMBA2BLOCK__BACKWARD: MethodCell = MethodCell::new(c"Mamba2Block", c"b
 static M_MAMBA2BLOCK__STATE_DICT: MethodCell = MethodCell::new(c"Mamba2Block", c"state_dict");
 static M_MAMBA2BLOCK__PARAMETERS: MethodCell = MethodCell::new(c"Mamba2Block", c"parameters");
 static M_MAMBA2BLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Mamba2Block", c"named_parameters");
+static M_MAMBA2BLOCK__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Mamba2Block", c"load_state_dict");
 static M_MAMBA2BLOCK__ALLOCATE_STATE: MethodCell = MethodCell::new(c"Mamba2Block", c"allocate_state");
 static M_MAMBA2BLOCK__DECODE_SESSION: MethodCell = MethodCell::new(c"Mamba2Block", c"decode_session");
+static M_MAMBA2BLOCK__TO: MethodCell = MethodCell::new(c"Mamba2Block", c"to");
 
 impl Mamba2Block {
     crate::runtime::members! {
@@ -10946,10 +10897,14 @@ impl Mamba2Block {
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`, `in_proj.weight`, `conv1d.weight`, `conv1d.bias`, `dt_bias`, `A_log`, `D`, `norm.weight`, `out_proj.weight`)."] ro state_dict() -> Outputs = call_result(M_MAMBA2BLOCK__STATE_DICT.get()?, View::none(), None, None);
         #[doc = " `parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`)."] ro parameters() -> Outputs = call_result(M_MAMBA2BLOCK__PARAMETERS.get()?, View::none(), None, None);
         #[doc = " `named_parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`)."] ro named_parameters() -> Outputs = call_result(M_MAMBA2BLOCK__NAMED_PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `strict` by name in [`Options`]. Its arrays `block_norm.weight`, `in_proj.weight`, `conv1d.weight`, `conv1d.bias`, `dt_bias`, `A_log`, `D`, `norm.weight`, `out_proj.weight` by name through [`Options::array`]."] rw load_state_dict() -> () = call_self(M_MAMBA2BLOCK__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: the method's keywords, `strict` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `strict` (bool, default `True`): Must be True."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_MAMBA2BLOCK__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " `allocate_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`). `batch_size` by name in [`Options`]."] ro allocate_state() -> Outputs = call_result(M_MAMBA2BLOCK__ALLOCATE_STATE.get()?, View::none(), None, None);
         #[doc = " [`Self::allocate_state`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `None`): Number of sequences B."] ro allocate_state_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA2BLOCK__ALLOCATE_STATE.get()?, View::none(), None, Some(options));
         #[doc = " `decode_session` of the Python class: no input -> its named outputs ([`Outputs`]: `session`). `state` by name in [`Options`]."] ro decode_session() -> Outputs = call_result(M_MAMBA2BLOCK__DECODE_SESSION.get()?, View::none(), None, None);
         #[doc = " [`Self::decode_session`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state to decode from."] ro decode_session_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA2BLOCK__DECODE_SESSION.get()?, View::none(), None, Some(options));
+        #[doc = " `to` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `device`, `dtype` by name in [`Options`]."] rw to() -> () = call_self(M_MAMBA2BLOCK__TO.get()?, View::none(), None, None);
+        #[doc = " [`Self::to`] with [`Options`]: the method's keywords, `device` by name, `dtype` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `device` (str|None, default `None`): This library's device keeps the block.\n - `dtype` (str|None, default `None`): float32 only.\n - `non_blocking` (bool, default `False`): Accepted as torch takes it; the move is synchronous.\n - `copy` (bool, default `False`): Accepted as torch takes it; the block itself is returned."] rw to_with['a](options: &Options<'a>) -> () = call_self(M_MAMBA2BLOCK__TO.get()?, View::none(), None, Some(options));
         #[doc = " Model dimension, read from block_norm.weight (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
         #[doc = " The block's weights in state_dict order, one array per item (`[r,c]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro weights_() -> FunctionOutput = attribute_nested(c"weights_");
         #[doc = " The SSM state after the final padded chunk of the last call, (B, H, 64, 128): a report, not the resumption state (`[n]`, F32)."] ro h_last_() -> Matrix<f32> = attribute_matrix(c"h_last_");
@@ -10974,8 +10929,8 @@ crate::runtime::estimator_type! {
 
 impl Mamba3BlockBuilder {
     crate::runtime::setters! {
-        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the block runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the block runs: None on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
@@ -10992,8 +10947,10 @@ static M_MAMBA3BLOCK__BACKWARD: MethodCell = MethodCell::new(c"Mamba3Block", c"b
 static M_MAMBA3BLOCK__STATE_DICT: MethodCell = MethodCell::new(c"Mamba3Block", c"state_dict");
 static M_MAMBA3BLOCK__PARAMETERS: MethodCell = MethodCell::new(c"Mamba3Block", c"parameters");
 static M_MAMBA3BLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"Mamba3Block", c"named_parameters");
+static M_MAMBA3BLOCK__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"Mamba3Block", c"load_state_dict");
 static M_MAMBA3BLOCK__ALLOCATE_STATE: MethodCell = MethodCell::new(c"Mamba3Block", c"allocate_state");
 static M_MAMBA3BLOCK__DECODE_SESSION: MethodCell = MethodCell::new(c"Mamba3Block", c"decode_session");
+static M_MAMBA3BLOCK__TO: MethodCell = MethodCell::new(c"Mamba3Block", c"to");
 static M_MAMBA3BLOCK__SESSION_INFO: MethodCell = MethodCell::new(c"Mamba3Block", c"session_info");
 
 impl Mamba3Block {
@@ -11008,10 +10965,14 @@ impl Mamba3Block {
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`, `in_proj.weight`, `dt_bias`, `B_norm.weight`, `C_norm.weight`, `B_bias`, `C_bias`, `D`, `out_proj.weight`)."] ro state_dict() -> Outputs = call_result(M_MAMBA3BLOCK__STATE_DICT.get()?, View::none(), None, None);
         #[doc = " `parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`)."] ro parameters() -> Outputs = call_result(M_MAMBA3BLOCK__PARAMETERS.get()?, View::none(), None, None);
         #[doc = " `named_parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `block_norm.weight`)."] ro named_parameters() -> Outputs = call_result(M_MAMBA3BLOCK__NAMED_PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `strict` by name in [`Options`]. Its arrays `block_norm.weight`, `in_proj.weight`, `dt_bias`, `B_norm.weight`, `C_norm.weight`, `B_bias`, `C_bias`, `D`, `out_proj.weight` by name through [`Options::array`]."] rw load_state_dict() -> () = call_self(M_MAMBA3BLOCK__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: the method's keywords, `strict` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `strict` (bool, default `True`): Must be True."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_MAMBA3BLOCK__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " `allocate_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`). `batch_size` by name in [`Options`]."] ro allocate_state() -> Outputs = call_result(M_MAMBA3BLOCK__ALLOCATE_STATE.get()?, View::none(), None, None);
         #[doc = " [`Self::allocate_state`] with [`Options`]: the method's keywords, `batch_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `None`): Number of sequences B."] ro allocate_state_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA3BLOCK__ALLOCATE_STATE.get()?, View::none(), None, Some(options));
         #[doc = " `decode_session` of the Python class: no input -> its named outputs ([`Outputs`]: `session`). `state` by name in [`Options`]."] ro decode_session() -> Outputs = call_result(M_MAMBA3BLOCK__DECODE_SESSION.get()?, View::none(), None, None);
         #[doc = " [`Self::decode_session`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state to decode from."] ro decode_session_with['a](options: &Options<'a>) -> Outputs = call_result(M_MAMBA3BLOCK__DECODE_SESSION.get()?, View::none(), None, Some(options));
+        #[doc = " `to` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `device`, `dtype` by name in [`Options`]."] rw to() -> () = call_self(M_MAMBA3BLOCK__TO.get()?, View::none(), None, None);
+        #[doc = " [`Self::to`] with [`Options`]: the method's keywords, `device` by name, `dtype` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `device` (str|None, default `None`): This library's device keeps the block.\n - `dtype` (str|None, default `None`): float32 only.\n - `non_blocking` (bool, default `False`): Accepted as torch takes it; the move is synchronous.\n - `copy` (bool, default `False`): Accepted as torch takes it; the block itself is returned."] rw to_with['a](options: &Options<'a>) -> () = call_self(M_MAMBA3BLOCK__TO.get()?, View::none(), None, Some(options));
         #[doc = " `session_info` of the Python class: no input -> its named outputs ([`Outputs`]: `weight_uploads`, `weight_recopies`, `weight_reuses`, `backward_reuses`, `backward_recomputes`, `stages_held`)."] ro session_info() -> Outputs = call_result(M_MAMBA3BLOCK__SESSION_INFO.get()?, View::none(), None, None);
         #[doc = " Model dimension, read from block_norm.weight (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
         #[doc = " The block's weights in state_dict order, one array per item (`[r,c]`, F32).\n\n Python's container as the core nests it (a list / tuple of items in their types, one per row, or a sparse matrix)."] ro weights_() -> FunctionOutput = attribute_nested(c"weights_");
@@ -11058,8 +11019,8 @@ impl TransformerBlockBuilder {
         #[doc = " RMS-normalize queries and keys over head_dim before RoPE (Qwen3). Python default: `False`."] qk_norm(bool) c"qk_norm" => |value| Value::Bool(value);
         #[doc = " Tanh softcap of the attention scores (Gemma2). Python default: `None`."] attn_softcap(Option<f64>) c"attn_softcap" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Arithmetic profile. None and 'fp32_v1' are float32. 'fixed15_v1' quantizes the projection weights once to 15-bit fixed point and is inference only. A dict sets single parts over a preset, for example {'preset': 'fixed15_v1', 'attn_scores': 'fp32_v1'}. Python default: `None`."] numeric_profile(impl Into<Value>) c"numeric_profile" => |value| value.into();
-        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the block runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " 'identical' or 'fast'; None uses the library's mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the block runs: None on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Makes the estimator, then hands it `weights` (Python's dict of arrays by name) through
@@ -11076,8 +11037,10 @@ static M_TRANSFORMERBLOCK__BACKWARD: MethodCell = MethodCell::new(c"TransformerB
 static M_TRANSFORMERBLOCK__STATE_DICT: MethodCell = MethodCell::new(c"TransformerBlock", c"state_dict");
 static M_TRANSFORMERBLOCK__PARAMETERS: MethodCell = MethodCell::new(c"TransformerBlock", c"parameters");
 static M_TRANSFORMERBLOCK__NAMED_PARAMETERS: MethodCell = MethodCell::new(c"TransformerBlock", c"named_parameters");
+static M_TRANSFORMERBLOCK__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"TransformerBlock", c"load_state_dict");
 static M_TRANSFORMERBLOCK__ALLOCATE_STATE: MethodCell = MethodCell::new(c"TransformerBlock", c"allocate_state");
 static M_TRANSFORMERBLOCK__DECODE_SESSION: MethodCell = MethodCell::new(c"TransformerBlock", c"decode_session");
+static M_TRANSFORMERBLOCK__TO: MethodCell = MethodCell::new(c"TransformerBlock", c"to");
 
 impl TransformerBlock {
     crate::runtime::members! {
@@ -11091,10 +11054,14 @@ impl TransformerBlock {
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `input_layernorm.weight`, `post_attention_layernorm.weight`, `q_proj.weight`, `k_proj.weight`, `v_proj.weight`, `o_proj.weight`, `gate_proj.weight`, `up_proj.weight`, `down_proj.weight`, `q_proj.bias`, `k_proj.bias`, `v_proj.bias`, `o_proj.bias`, `input_layernorm.bias`, `post_attention_layernorm.bias`, `up_proj.bias`, `down_proj.bias`, `gate_proj.bias`, `q_norm.weight`, `k_norm.weight`)."] ro state_dict() -> Outputs = call_result(M_TRANSFORMERBLOCK__STATE_DICT.get()?, View::none(), None, None);
         #[doc = " `parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `input_layernorm.weight`)."] ro parameters() -> Outputs = call_result(M_TRANSFORMERBLOCK__PARAMETERS.get()?, View::none(), None, None);
         #[doc = " `named_parameters` of the Python class: no input -> its named outputs ([`Outputs`]: `input_layernorm.weight`)."] ro named_parameters() -> Outputs = call_result(M_TRANSFORMERBLOCK__NAMED_PARAMETERS.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `strict` by name in [`Options`]. Its arrays `input_layernorm.weight`, `post_attention_layernorm.weight`, `q_proj.weight`, `k_proj.weight`, `v_proj.weight`, `o_proj.weight`, `gate_proj.weight`, `up_proj.weight`, `down_proj.weight`, `q_proj.bias`, `k_proj.bias`, `v_proj.bias`, `o_proj.bias`, `input_layernorm.bias`, `post_attention_layernorm.bias`, `up_proj.bias`, `down_proj.bias`, `gate_proj.bias`, `q_norm.weight`, `k_norm.weight` by name through [`Options::array`]."] rw load_state_dict() -> () = call_self(M_TRANSFORMERBLOCK__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: the method's keywords, `strict` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `strict` (bool, default `True`): Must be True."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_TRANSFORMERBLOCK__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " `allocate_state` of the Python class: no input -> its named outputs ([`Outputs`]: `state`). `batch_size`, `max_tokens` by name in [`Options`]."] ro allocate_state() -> Outputs = call_result(M_TRANSFORMERBLOCK__ALLOCATE_STATE.get()?, View::none(), None, None);
         #[doc = " [`Self::allocate_state`] with [`Options`]: the method's keywords, `batch_size` by name, `max_tokens` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `batch_size` (int, default `None`): Number of sequences.\n - `max_tokens` (int, default `None`): Maximum total positions per sequence."] ro allocate_state_with['a](options: &Options<'a>) -> Outputs = call_result(M_TRANSFORMERBLOCK__ALLOCATE_STATE.get()?, View::none(), None, Some(options));
         #[doc = " `decode_session` of the Python class: no input -> its named outputs ([`Outputs`]: `session`). `state` by name in [`Options`]."] ro decode_session() -> Outputs = call_result(M_TRANSFORMERBLOCK__DECODE_SESSION.get()?, View::none(), None, None);
         #[doc = " [`Self::decode_session`] with [`Options`]: the method's keywords, `state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `state` (estimator, default `None`): The state to decode."] ro decode_session_with['a](options: &Options<'a>) -> Outputs = call_result(M_TRANSFORMERBLOCK__DECODE_SESSION.get()?, View::none(), None, Some(options));
+        #[doc = " `to` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `device`, `dtype` by name in [`Options`]."] rw to() -> () = call_self(M_TRANSFORMERBLOCK__TO.get()?, View::none(), None, None);
+        #[doc = " [`Self::to`] with [`Options`]: the method's keywords, `device` by name, `dtype` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `device` (str|None, default `None`): This library's device keeps the block.\n - `dtype` (str|None, default `None`): float32 only.\n - `non_blocking` (bool, default `False`): Accepted as torch takes it; the move is synchronous.\n - `copy` (bool, default `False`): Accepted as torch takes it; the block itself is returned."] rw to_with['a](options: &Options<'a>) -> () = call_self(M_TRANSFORMERBLOCK__TO.get()?, View::none(), None, Some(options));
         #[doc = " Model dimension (`scalar`, I64)."] ro d_model() -> i64 = attribute_i64(c"d_model");
         #[doc = " Key/value heads in use (`scalar`, I64)."] ro n_kv_heads_() -> i64 = attribute_i64(c"n_kv_heads_");
         #[doc = " Head dimension in use (`scalar`, I64)."] ro head_dim_() -> i64 = attribute_i64(c"head_dim_");
@@ -11126,6 +11093,9 @@ impl Mamba1DecodeSessionBuilder {
 
 static M_MAMBA1DECODESESSION__STEP: MethodCell = MethodCell::new(c"Mamba1DecodeSession", c"step");
 static M_MAMBA1DECODESESSION__DECODE: MethodCell = MethodCell::new(c"Mamba1DecodeSession", c"decode");
+static M_MAMBA1DECODESESSION__SYNC_STATE: MethodCell = MethodCell::new(c"Mamba1DecodeSession", c"sync_state");
+static M_MAMBA1DECODESESSION__LOAD_STATE: MethodCell = MethodCell::new(c"Mamba1DecodeSession", c"load_state");
+static M_MAMBA1DECODESESSION__CLOSE: MethodCell = MethodCell::new(c"Mamba1DecodeSession", c"close");
 
 impl Mamba1DecodeSession {
     crate::runtime::members! {
@@ -11133,6 +11103,9 @@ impl Mamba1DecodeSession {
         #[doc = " [`Self::step`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro step_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA1DECODESESSION__STEP.get()?, x.into(), dst, None);
         #[doc = " `decode` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro decode['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA1DECODESESSION__DECODE.get()?, x.into(), None);
         #[doc = " [`Self::decode`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decode_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA1DECODESESSION__DECODE.get()?, x.into(), dst, None);
+        #[doc = " `sync_state` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sync_state() -> () = call_self(M_MAMBA1DECODESESSION__SYNC_STATE.get()?, View::none(), None, None);
+        #[doc = " `load_state` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw load_state() -> () = call_self(M_MAMBA1DECODESESSION__LOAD_STATE.get()?, View::none(), None, None);
+        #[doc = " `close` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw close() -> () = call_self(M_MAMBA1DECODESESSION__CLOSE.get()?, View::none(), None, None);
         #[doc = " The Mamba1State this session decodes from (its C handle) (`scalar`, ESTIMATOR)."] ro state() -> f64 = attribute_f64(c"state");
         #[doc = " Whether the session is open (`scalar`, BOOL)."] ro is_open() -> bool = attribute_bool(c"is_open");
     }
@@ -11161,6 +11134,9 @@ impl Mamba2DecodeSessionBuilder {
 
 static M_MAMBA2DECODESESSION__STEP: MethodCell = MethodCell::new(c"Mamba2DecodeSession", c"step");
 static M_MAMBA2DECODESESSION__DECODE: MethodCell = MethodCell::new(c"Mamba2DecodeSession", c"decode");
+static M_MAMBA2DECODESESSION__SYNC_STATE: MethodCell = MethodCell::new(c"Mamba2DecodeSession", c"sync_state");
+static M_MAMBA2DECODESESSION__LOAD_STATE: MethodCell = MethodCell::new(c"Mamba2DecodeSession", c"load_state");
+static M_MAMBA2DECODESESSION__CLOSE: MethodCell = MethodCell::new(c"Mamba2DecodeSession", c"close");
 
 impl Mamba2DecodeSession {
     crate::runtime::members! {
@@ -11168,6 +11144,9 @@ impl Mamba2DecodeSession {
         #[doc = " [`Self::step`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro step_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA2DECODESESSION__STEP.get()?, x.into(), dst, None);
         #[doc = " `decode` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro decode['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA2DECODESESSION__DECODE.get()?, x.into(), None);
         #[doc = " [`Self::decode`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decode_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA2DECODESESSION__DECODE.get()?, x.into(), dst, None);
+        #[doc = " `sync_state` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sync_state() -> () = call_self(M_MAMBA2DECODESESSION__SYNC_STATE.get()?, View::none(), None, None);
+        #[doc = " `load_state` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw load_state() -> () = call_self(M_MAMBA2DECODESESSION__LOAD_STATE.get()?, View::none(), None, None);
+        #[doc = " `close` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw close() -> () = call_self(M_MAMBA2DECODESESSION__CLOSE.get()?, View::none(), None, None);
         #[doc = " The Mamba2State this session decodes from (`scalar`, ESTIMATOR)."] ro state() -> f64 = attribute_f64(c"state");
         #[doc = " Whether the session is open (`scalar`, BOOL)."] ro is_open() -> bool = attribute_bool(c"is_open");
     }
@@ -11196,6 +11175,9 @@ impl Mamba3DecodeSessionBuilder {
 
 static M_MAMBA3DECODESESSION__STEP: MethodCell = MethodCell::new(c"Mamba3DecodeSession", c"step");
 static M_MAMBA3DECODESESSION__DECODE: MethodCell = MethodCell::new(c"Mamba3DecodeSession", c"decode");
+static M_MAMBA3DECODESESSION__SYNC_STATE: MethodCell = MethodCell::new(c"Mamba3DecodeSession", c"sync_state");
+static M_MAMBA3DECODESESSION__LOAD_STATE: MethodCell = MethodCell::new(c"Mamba3DecodeSession", c"load_state");
+static M_MAMBA3DECODESESSION__CLOSE: MethodCell = MethodCell::new(c"Mamba3DecodeSession", c"close");
 
 impl Mamba3DecodeSession {
     crate::runtime::members! {
@@ -11203,6 +11185,9 @@ impl Mamba3DecodeSession {
         #[doc = " [`Self::step`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro step_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA3DECODESESSION__STEP.get()?, x.into(), dst, None);
         #[doc = " `decode` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro decode['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_MAMBA3DECODESESSION__DECODE.get()?, x.into(), None);
         #[doc = " [`Self::decode`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decode_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_MAMBA3DECODESESSION__DECODE.get()?, x.into(), dst, None);
+        #[doc = " `sync_state` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sync_state() -> () = call_self(M_MAMBA3DECODESESSION__SYNC_STATE.get()?, View::none(), None, None);
+        #[doc = " `load_state` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw load_state() -> () = call_self(M_MAMBA3DECODESESSION__LOAD_STATE.get()?, View::none(), None, None);
+        #[doc = " `close` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw close() -> () = call_self(M_MAMBA3DECODESESSION__CLOSE.get()?, View::none(), None, None);
         #[doc = " The Mamba3State this session decodes from (`scalar`, ESTIMATOR)."] ro state() -> f64 = attribute_f64(c"state");
         #[doc = " Whether the session is open (`scalar`, BOOL)."] ro is_open() -> bool = attribute_bool(c"is_open");
     }
@@ -11232,6 +11217,10 @@ impl TransformerDecodeSessionBuilder {
 static M_TRANSFORMERDECODESESSION__STEP: MethodCell = MethodCell::new(c"TransformerDecodeSession", c"step");
 static M_TRANSFORMERDECODESESSION__DECODE: MethodCell = MethodCell::new(c"TransformerDecodeSession", c"decode");
 static M_TRANSFORMERDECODESESSION__FORWARD: MethodCell = MethodCell::new(c"TransformerDecodeSession", c"forward");
+static M_TRANSFORMERDECODESESSION__SYNC_STATE: MethodCell = MethodCell::new(c"TransformerDecodeSession", c"sync_state");
+static M_TRANSFORMERDECODESESSION__LOAD_STATE: MethodCell = MethodCell::new(c"TransformerDecodeSession", c"load_state");
+static M_TRANSFORMERDECODESESSION__CLOSE: MethodCell = MethodCell::new(c"TransformerDecodeSession", c"close");
+static M_TRANSFORMERDECODESESSION__DISCARD: MethodCell = MethodCell::new(c"TransformerDecodeSession", c"discard");
 
 impl TransformerDecodeSession {
     crate::runtime::members! {
@@ -11241,6 +11230,10 @@ impl TransformerDecodeSession {
         #[doc = " [`Self::decode`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro decode_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_TRANSFORMERDECODESESSION__DECODE.get()?, x.into(), dst, None);
         #[doc = " `forward` of the Python class: `X` -> `F32[n,t,f]`. X of rank 3 is a [`View::sequences`] (rows x steps x features)."] ro forward['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_TRANSFORMERDECODESESSION__FORWARD.get()?, x.into(), None);
         #[doc = " [`Self::forward`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro forward_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_TRANSFORMERDECODESESSION__FORWARD.get()?, x.into(), dst, None);
+        #[doc = " `sync_state` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sync_state() -> () = call_self(M_TRANSFORMERDECODESESSION__SYNC_STATE.get()?, View::none(), None, None);
+        #[doc = " `load_state` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw load_state() -> () = call_self(M_TRANSFORMERDECODESESSION__LOAD_STATE.get()?, View::none(), None, None);
+        #[doc = " `close` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw close() -> () = call_self(M_TRANSFORMERDECODESESSION__CLOSE.get()?, View::none(), None, None);
+        #[doc = " `discard` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw discard() -> () = call_self(M_TRANSFORMERDECODESESSION__DISCARD.get()?, View::none(), None, None);
         #[doc = " The TransformerState this session decodes (`scalar`, ESTIMATOR)."] ro state() -> f64 = attribute_f64(c"state");
         #[doc = " Whether the session is still open (`scalar`, BOOL)."] ro is_open() -> bool = attribute_bool(c"is_open");
     }
@@ -11340,8 +11333,12 @@ impl Mamba3StateBuilder {
 
 }
 
+static M_MAMBA3STATE__SET_INPUT_STATES: MethodCell = MethodCell::new(c"Mamba3State", c"set_input_states");
+
 impl Mamba3State {
     crate::runtime::members! {
+        #[doc = " `set_input_states` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). Its arrays `theta`, `h`, `k`, `v` by name through [`Options::array`]."] rw set_input_states() -> () = call_self(M_MAMBA3STATE__SET_INPUT_STATES.get()?, View::none(), None, None);
+        #[doc = " [`Self::set_input_states`] with [`Options`]: its arrays by name."] rw set_input_states_with['a](options: &Options<'a>) -> () = call_self(M_MAMBA3STATE__SET_INPUT_STATES.get()?, View::none(), None, Some(options));
         #[doc = " (B, H, 32) (`[n]`, F32)."] ro theta() -> Matrix<f32> = attribute_matrix(c"theta");
         #[doc = " (B, H, 64, 128) (`[n]`, F32)."] ro h() -> Matrix<f32> = attribute_matrix(c"h");
         #[doc = " (B, 64, H, 128) (`[n]`, F32)."] ro buffer_qrot() -> Matrix<f32> = attribute_matrix(c"buffer_qrot");
@@ -11425,8 +11422,8 @@ impl Conv2dBuilder {
         #[doc = " 'zeros', 'reflect', 'replicate' or 'circular'. Python default: `'zeros'`."] padding_mode(&str) c"padding_mode" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " (C, H, W) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -11596,8 +11593,8 @@ impl Conv1dBuilder {
         #[doc = " 'zeros', 'reflect', 'replicate' or 'circular'. Python default: `'zeros'`."] padding_mode(&str) c"padding_mode" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the initial weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " (C, L) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -11764,8 +11761,8 @@ impl MaxPool2dBuilder {
         #[doc = " Round the output size up. Python default: `False`."] ceil_mode(bool) c"ceil_mode" => |value| Value::Bool(value);
         #[doc = " Kept as given (it changes nothing in max pooling). Python default: `True`."] count_include_pad(bool) c"count_include_pad" => |value| Value::Bool(value);
         #[doc = " (C, H, W) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -11866,8 +11863,8 @@ impl AvgPool2dBuilder {
         #[doc = " Count the zero padding in the divisor. Python default: `True`."] count_include_pad(bool) c"count_include_pad" => |value| Value::Bool(value);
         #[doc = " Divide every window by this number instead. Python default: `None`."] divisor_override(Option<i64>) c"divisor_override" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " (C, H, W) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -11956,8 +11953,8 @@ impl MaxPool1dBuilder {
         #[doc = " The spacing between window taps. Python default: `1`."] dilation(impl Into<Value>) c"dilation" => |value| value.into();
         #[doc = " Round the output size up. Python default: `False`."] ceil_mode(bool) c"ceil_mode" => |value| Value::Bool(value);
         #[doc = " (C, 1, L) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12057,8 +12054,8 @@ impl AvgPool1dBuilder {
         #[doc = " Round the output size up. Python default: `False`."] ceil_mode(bool) c"ceil_mode" => |value| Value::Bool(value);
         #[doc = " Count the zero padding in the divisor. Python default: `True`."] count_include_pad(bool) c"count_include_pad" => |value| Value::Bool(value);
         #[doc = " (C, 1, L) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12147,8 +12144,8 @@ impl BatchNorm2dBuilder {
         #[doc = " Learn a scale and a shift per channel. Python default: `True`."] affine(bool) c"affine" => |value| Value::Bool(value);
         #[doc = " Keep running statistics for eval mode. Python default: `True`."] track_running_stats(bool) c"track_running_stats" => |value| Value::Bool(value);
         #[doc = " (C, H, W) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12299,8 +12296,8 @@ impl BatchNorm1dBuilder {
         #[doc = " Learn a scale and a shift per channel. Python default: `True`."] affine(bool) c"affine" => |value| Value::Bool(value);
         #[doc = " Keep running statistics for eval mode. Python default: `True`."] track_running_stats(bool) c"track_running_stats" => |value| Value::Bool(value);
         #[doc = " (C, L) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12448,8 +12445,8 @@ impl Dropout2dBuilder {
         #[doc = " Probability that a channel is zeroed. Python default: `0.5`."] p(f64) c"p" => |value| Value::Float(value);
         #[doc = " Seed of the counter-based mask stream; None is 0. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " (C, H, W) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12554,8 +12551,8 @@ impl AdaptiveAvgPool2dBuilder {
     crate::runtime::setters! {
         #[doc = " Height and width of the output. Python default: `1`."] output_size(impl Into<Value>) c"output_size" => |value| value.into();
         #[doc = " (C, H, W) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12640,8 +12637,8 @@ impl AdaptiveMaxPool2dBuilder {
     crate::runtime::setters! {
         #[doc = " Height and width of the output. Python default: `1`."] output_size(impl Into<Value>) c"output_size" => |value| value.into();
         #[doc = " (C, H, W) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12737,8 +12734,8 @@ impl BasicBlockBuilder {
         #[doc = " Use the 1 x 1 convolution on the shortcut; None decides from the shapes. Python default: `None`."] downsample(Option<bool>) c"downsample" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
         #[doc = " Seed of the initial weights. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " (C, H, W) of the rows transform takes. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12895,8 +12892,8 @@ crate::runtime::estimator_type! {
 impl GeneratorBuilder {
     crate::runtime::setters! {
         #[doc = " Seed in [0, 2**64); a seed of 2**63 or more is given as its decimal text (a C int is an int64). Python default: `None`; required."] seed(impl Into<Value>) c"seed" => |value| value.into();
-        #[doc = " Numeric mode: None or this library's own. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the draws run: None on this library's device; every device returns the same values. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode: None or this library's own. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the draws run: None on this library's device; every device returns the same values. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -12981,9 +12978,9 @@ impl GCNConvBuilder {
         #[doc = " Apply the symmetric normalization. Python default: `True`."] normalize(bool) c"normalize" => |value| Value::Bool(value);
         #[doc = " Add a learned bias. Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);
         #[doc = " Seed of the Glorot-uniform weight; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Reuse the graph whenever the same edge arrays are passed, without reading their contents. Python default: `False`."] cached(bool) c"cached" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -13087,9 +13084,9 @@ impl SAGEConvBuilder {
         #[doc = " lin_l has a learned bias. Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);
         #[doc = " Project the source features through relu(lin(x)) first. Python default: `False`."] project(bool) c"project" => |value| Value::Bool(value);
         #[doc = " Seed of the weights; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Reuse the graph whenever the same edge array is passed, without reading its contents. Python default: `False`."] cached(bool) c"cached" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -13200,8 +13197,8 @@ impl MoEBlockBuilder {
         #[doc = " Renormalize the kept routing probabilities. Python default: `True`."] norm_topk_prob(bool) c"norm_topk_prob" => |value| Value::Bool(value);
         #[doc = " Expert activation; only 'silu'. Python default: `'silu'`."] hidden_act(&str) c"hidden_act" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the N(0, 0.02**2) weight initialization; None uses a fixed seed (0), so an unseeded layer gives the same weights every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -13323,8 +13320,8 @@ impl EmbeddingBuilder {
         #[doc = " Only False (the gradient is the dense (V, d) array). Python default: `False`."] sparse(bool) c"sparse" => |value| Value::Bool(value);
         #[doc = " The table (num_embeddings, embedding_dim), required; copied to float32. Python default: `None`."] weight(impl Into<Value>) c"weight" => |value| value.into();
         #[doc = " How the backward groups the positions of each row; both plans give the same bits. Python default: `'auto'`."] plan(&str) c"plan" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode. None uses the process default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the process default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -13530,8 +13527,8 @@ impl LayerNormBuilder {
         #[doc = " Added to the variance inside the square root. Python default: `1e-05`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " Learn a weight (and a bias when bias is True). Python default: `True`."] elementwise_affine(bool) c"elementwise_affine" => |value| Value::Bool(value);
         #[doc = " Learn a bias; ignored when elementwise_affine is False. Python default: `True`."] bias(bool) c"bias" => |value| Value::Bool(value);
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs; None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -13621,8 +13618,8 @@ impl SGDBuilder {
         #[doc = " Microbatches combined by step_accumulated; a power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
         #[doc = " Maximize the objective (the gradient's sign flipped inside the step). Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
         #[doc = " Keep the optimizer state on the device between steps (None or True); False keeps it in host arrays. Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
-        #[doc = " Numeric mode: None or this library's own. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode: None or this library's own. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -13947,8 +13944,8 @@ impl AdamBuilder {
         #[doc = " A power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
         #[doc = " Maximize the objective. Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
         #[doc = " Keep the state on the device (None or True). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -14272,8 +14269,8 @@ impl AdamWBuilder {
         #[doc = " A power of two >= 1. Python default: `1`."] accumulation_steps(i64) c"accumulation_steps" => |value| Value::Int(value);
         #[doc = " Maximize the objective. Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
         #[doc = " Keep the state on the device (None or True). Python default: `None`."] resident(Option<bool>) c"resident" => |value| match value { Some(v) => Value::Bool(v), None => Value::None };
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -14595,8 +14592,8 @@ impl RMSpropBuilder {
         #[doc = " L2 penalty. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Momentum factor. Python default: `0.0`."] momentum(f64) c"momentum" => |value| Value::Float(value);
         #[doc = " Normalize by the estimated gradient variance. Python default: `False`."] centered(bool) c"centered" => |value| Value::Bool(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -14802,8 +14799,8 @@ impl AdagradBuilder {
         #[doc = " L2 penalty. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Starting value of the squared-gradient sum. Python default: `0.0`."] initial_accumulator_value(f64) c"initial_accumulator_value" => |value| Value::Float(value);
         #[doc = " Term added to the denominator. Python default: `1e-10`."] eps(f64) c"eps" => |value| Value::Float(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -15006,8 +15003,8 @@ impl LionBuilder {
         #[doc = " Learning rate. Python default: `0.0001`."] lr(f64) c"lr" => |value| Value::Float(value);
         #[doc = " Interpolation factor and momentum decay. Python default: `(0.9, 0.99)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
         #[doc = " Decoupled weight decay. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -15213,8 +15210,8 @@ impl AdafactorBuilder {
         #[doc = " Clipping threshold of the update's RMS; >= 1. Python default: `1.0`."] d(f64) c"d" => |value| Value::Float(value);
         #[doc = " Decoupled weight decay; >= 0. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Ascend the gradient. Python default: `False`."] maximize(bool) c"maximize" => |value| Value::Bool(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -15423,8 +15420,8 @@ impl LAMBBuilder {
         #[doc = " Clip the global gradient norm to this value; None does not clip. Python default: `1.0`."] max_grad_norm(Option<f64>) c"max_grad_norm" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Cap the trust ratio at 1. Python default: `False`."] trust_clip(bool) c"trust_clip" => |value| Value::Bool(value);
         #[doc = " Apply the trust ratio also without weight decay. Python default: `False`."] always_adapt(bool) c"always_adapt" => |value| Value::Bool(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -15638,8 +15635,8 @@ impl AdamaxBuilder {
         #[doc = " Each in [0, 1). Python default: `(0.9, 0.999)`."] betas(&[f64]) c"betas" => |value| Value::Numbers(value.to_vec());
         #[doc = " Term added to the norm. Python default: `1e-08`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " L2 penalty. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -15844,8 +15841,8 @@ impl NAdamBuilder {
         #[doc = " Weight decay. Python default: `0.0`."] weight_decay(f64) c"weight_decay" => |value| Value::Float(value);
         #[doc = " Momentum schedule decay; >= 0. Python default: `0.004`."] momentum_decay(f64) c"momentum_decay" => |value| Value::Float(value);
         #[doc = " Decoupled (AdamW-style) weight decay. Python default: `False`."] decoupled_weight_decay(bool) c"decoupled_weight_decay" => |value| Value::Bool(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Any parameter by its Python name, as any [`Value`] (the core refuses an unknown name in Python's
@@ -16031,13 +16028,13 @@ crate::runtime::estimator_type! {
 
 impl GradScalerBuilder {
     crate::runtime::setters! {
-        #[doc = " Where the computation runs: None on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The first scale. Python default: `65536.0`."] init_scale(f64) c"init_scale" => |value| Value::Float(value);
         #[doc = " The scale's factor after growth_interval steps without inf or NaN; > 1. Python default: `2.0`."] growth_factor(f64) c"growth_factor" => |value| Value::Float(value);
         #[doc = " The scale's factor after a step with inf or NaN; < 1. Python default: `0.5`."] backoff_factor(f64) c"backoff_factor" => |value| Value::Float(value);
         #[doc = " Steps without inf or NaN before the scale grows. Python default: `2000`."] growth_interval(i64) c"growth_interval" => |value| Value::Int(value);
         #[doc = " False: every method passes through (scale returns its input, step steps). Python default: `True`."] enabled(bool) c"enabled" => |value| Value::Bool(value);
-        #[doc = " Numeric mode. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -16242,7 +16239,7 @@ impl StepLRBuilder {
         #[doc = " Rate of steps 1 .. step_size; finite and >= 0. Python default: `None`; required."] base_lr(f64) c"base_lr" => |value| Value::Float(value);
         #[doc = " Steps between decays; >= 1. Python default: `None`; required."] step_size(i64) c"step_size" => |value| Value::Int(value);
         #[doc = " Decay factor; finite and >= 0. Python default: `0.1`."] gamma(f64) c"gamma" => |value| Value::Float(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -16284,7 +16281,7 @@ impl ExponentialLRBuilder {
     crate::runtime::setters! {
         #[doc = " Rate of step 1; finite and >= 0. Python default: `None`; required."] base_lr(f64) c"base_lr" => |value| Value::Float(value);
         #[doc = " Decay per step; finite and >= 0. Python default: `None`; required."] gamma(f64) c"gamma" => |value| Value::Float(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -16330,7 +16327,7 @@ impl OneCycleLRBuilder {
         #[doc = " Initial rate = max_lr / div_factor; nonzero. Python default: `25.0`."] div_factor(f64) c"div_factor" => |value| Value::Float(value);
         #[doc = " Final rate = initial / final_div_factor; nonzero. Python default: `10000.0`."] final_div_factor(f64) c"final_div_factor" => |value| Value::Float(value);
         #[doc = " Kept as given (the rates are the two-phase cycle's, as Python's). Python default: `False`."] three_phase(bool) c"three_phase" => |value| Value::Bool(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -16378,7 +16375,7 @@ impl ConstantLRBuilder {
         #[doc = " Warmup steps; >= 0. Python default: `0`."] warmup_steps(i64) c"warmup_steps" => |value| Value::Int(value);
         #[doc = " Accepted and not used (as Python's ConstantLR). Python default: `None`."] total_steps(impl Into<Value>) c"total_steps" => |value| value.into();
         #[doc = " Accepted and not used (as Python's ConstantLR). Python default: `0.0`."] min_lr(impl Into<Value>) c"min_lr" => |value| value.into();
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -16432,7 +16429,7 @@ impl WarmupLinearLRBuilder {
         #[doc = " Warmup steps; >= 0. Python default: `0`."] warmup_steps(i64) c"warmup_steps" => |value| Value::Int(value);
         #[doc = " Last step of the decay (>= max(1, warmup_steps)), or None. Python default: `None`."] total_steps(Option<i64>) c"total_steps" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The rate the decay ends at; finite and >= 0. Python default: `0.0`."] min_lr(f64) c"min_lr" => |value| Value::Float(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -16486,7 +16483,7 @@ impl WarmupCosineLRBuilder {
         #[doc = " Warmup steps; >= 0. Python default: `0`."] warmup_steps(i64) c"warmup_steps" => |value| Value::Int(value);
         #[doc = " Last step of the decay (>= max(1, warmup_steps)), or None. Python default: `None`."] total_steps(Option<i64>) c"total_steps" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The rate the decay ends at; finite and >= 0. Python default: `0.0`."] min_lr(f64) c"min_lr" => |value| Value::Float(value);
-        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the schedule's owner runs; every device returns the same rates. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -16568,7 +16565,7 @@ impl SCVIBuilder {
         #[doc = " The KL weight at the start of the warm-up. Python default: `0.0`."] min_kl_weight(f64) c"min_kl_weight" => |value| Value::Float(value);
         #[doc = " Continue from the fitted parameters on the next fit. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Seed of the initialization, the split, the dropout masks and the samples. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
-        #[doc = " None runs on this library's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " None runs on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -16694,22 +16691,126 @@ crate::runtime::estimator_type! {
 
 impl SequentialBuilder {
     crate::runtime::setters! {
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " The shape of one sample, for example (channels, height, width); None takes it from X at fit. Python default: `None`."] input_shape(impl Into<Value>) c"input_shape" => |value| value.into();
-        #[doc = " None runs on this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " None runs on this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
 
+static M_SEQUENTIAL__LINEAR: MethodCell = MethodCell::new(c"Sequential", c"linear");
+static M_SEQUENTIAL__RELU: MethodCell = MethodCell::new(c"Sequential", c"relu");
+static M_SEQUENTIAL__SIGMOID: MethodCell = MethodCell::new(c"Sequential", c"sigmoid");
+static M_SEQUENTIAL__TANH: MethodCell = MethodCell::new(c"Sequential", c"tanh");
+static M_SEQUENTIAL__SOFTMAX: MethodCell = MethodCell::new(c"Sequential", c"softmax");
+static M_SEQUENTIAL__LOG_SOFTMAX: MethodCell = MethodCell::new(c"Sequential", c"log_softmax");
+static M_SEQUENTIAL__LAYER_NORM: MethodCell = MethodCell::new(c"Sequential", c"layer_norm");
+static M_SEQUENTIAL__DROPOUT: MethodCell = MethodCell::new(c"Sequential", c"dropout");
+static M_SEQUENTIAL__RESIDUAL: MethodCell = MethodCell::new(c"Sequential", c"residual");
+static M_SEQUENTIAL__RESHAPE: MethodCell = MethodCell::new(c"Sequential", c"reshape");
+static M_SEQUENTIAL__PERMUTE: MethodCell = MethodCell::new(c"Sequential", c"permute");
+static M_SEQUENTIAL__FLATTEN: MethodCell = MethodCell::new(c"Sequential", c"flatten");
+static M_SEQUENTIAL__CONV2D: MethodCell = MethodCell::new(c"Sequential", c"conv2d");
+static M_SEQUENTIAL__MAX_POOL2D: MethodCell = MethodCell::new(c"Sequential", c"max_pool2d");
+static M_SEQUENTIAL__AVG_POOL2D: MethodCell = MethodCell::new(c"Sequential", c"avg_pool2d");
+static M_SEQUENTIAL__CONV1D: MethodCell = MethodCell::new(c"Sequential", c"conv1d");
+static M_SEQUENTIAL__MAX_POOL1D: MethodCell = MethodCell::new(c"Sequential", c"max_pool1d");
+static M_SEQUENTIAL__AVG_POOL1D: MethodCell = MethodCell::new(c"Sequential", c"avg_pool1d");
+static M_SEQUENTIAL__ADAPTIVE_AVG_POOL1D: MethodCell = MethodCell::new(c"Sequential", c"adaptive_avg_pool1d");
+static M_SEQUENTIAL__CONV3D: MethodCell = MethodCell::new(c"Sequential", c"conv3d");
+static M_SEQUENTIAL__MAX_POOL3D: MethodCell = MethodCell::new(c"Sequential", c"max_pool3d");
+static M_SEQUENTIAL__AVG_POOL3D: MethodCell = MethodCell::new(c"Sequential", c"avg_pool3d");
+static M_SEQUENTIAL__ADAPTIVE_AVG_POOL3D: MethodCell = MethodCell::new(c"Sequential", c"adaptive_avg_pool3d");
+static M_SEQUENTIAL__CONV_TRANSPOSE3D: MethodCell = MethodCell::new(c"Sequential", c"conv_transpose3d");
+static M_SEQUENTIAL__UPSAMPLE3D: MethodCell = MethodCell::new(c"Sequential", c"upsample3d");
+static M_SEQUENTIAL__BATCH_NORM3D: MethodCell = MethodCell::new(c"Sequential", c"batch_norm3d");
+static M_SEQUENTIAL__INSTANCE_NORM3D: MethodCell = MethodCell::new(c"Sequential", c"instance_norm3d");
+static M_SEQUENTIAL__BRANCH: MethodCell = MethodCell::new(c"Sequential", c"branch");
+static M_SEQUENTIAL__CONCAT: MethodCell = MethodCell::new(c"Sequential", c"concat");
 static M_SEQUENTIAL__RESIDUAL_BLOCK: MethodCell = MethodCell::new(c"Sequential", c"residual_block");
 static M_SEQUENTIAL__PARALLEL: MethodCell = MethodCell::new(c"Sequential", c"parallel");
+static M_SEQUENTIAL__SILU: MethodCell = MethodCell::new(c"Sequential", c"silu");
+static M_SEQUENTIAL__GELU: MethodCell = MethodCell::new(c"Sequential", c"gelu");
+static M_SEQUENTIAL__SOFTPLUS: MethodCell = MethodCell::new(c"Sequential", c"softplus");
+static M_SEQUENTIAL__IDENTITY: MethodCell = MethodCell::new(c"Sequential", c"identity");
+static M_SEQUENTIAL__LEAKY_RELU: MethodCell = MethodCell::new(c"Sequential", c"leaky_relu");
+static M_SEQUENTIAL__ELU: MethodCell = MethodCell::new(c"Sequential", c"elu");
+static M_SEQUENTIAL__PRELU: MethodCell = MethodCell::new(c"Sequential", c"prelu");
+static M_SEQUENTIAL__MISH: MethodCell = MethodCell::new(c"Sequential", c"mish");
+static M_SEQUENTIAL__HARDSWISH: MethodCell = MethodCell::new(c"Sequential", c"hardswish");
+static M_SEQUENTIAL__HARDSIGMOID: MethodCell = MethodCell::new(c"Sequential", c"hardsigmoid");
+static M_SEQUENTIAL__RELU6: MethodCell = MethodCell::new(c"Sequential", c"relu6");
+static M_SEQUENTIAL__HARDTANH: MethodCell = MethodCell::new(c"Sequential", c"hardtanh");
+static M_SEQUENTIAL__SELU: MethodCell = MethodCell::new(c"Sequential", c"selu");
+static M_SEQUENTIAL__CELU: MethodCell = MethodCell::new(c"Sequential", c"celu");
+static M_SEQUENTIAL__SOFTSIGN: MethodCell = MethodCell::new(c"Sequential", c"softsign");
+static M_SEQUENTIAL__TANHSHRINK: MethodCell = MethodCell::new(c"Sequential", c"tanhshrink");
+static M_SEQUENTIAL__LOGSIGMOID: MethodCell = MethodCell::new(c"Sequential", c"logsigmoid");
+static M_SEQUENTIAL__HARDSHRINK: MethodCell = MethodCell::new(c"Sequential", c"hardshrink");
+static M_SEQUENTIAL__SOFTSHRINK: MethodCell = MethodCell::new(c"Sequential", c"softshrink");
+static M_SEQUENTIAL__THRESHOLD: MethodCell = MethodCell::new(c"Sequential", c"threshold");
+static M_SEQUENTIAL__SOFTMIN: MethodCell = MethodCell::new(c"Sequential", c"softmin");
+static M_SEQUENTIAL__GLU: MethodCell = MethodCell::new(c"Sequential", c"glu");
+static M_SEQUENTIAL__RMS_NORM: MethodCell = MethodCell::new(c"Sequential", c"rms_norm");
+static M_SEQUENTIAL__ROTARY: MethodCell = MethodCell::new(c"Sequential", c"rotary");
+static M_SEQUENTIAL__MULTIPLY: MethodCell = MethodCell::new(c"Sequential", c"multiply");
+static M_SEQUENTIAL__NARROW: MethodCell = MethodCell::new(c"Sequential", c"narrow");
+static M_SEQUENTIAL__EMBEDDING: MethodCell = MethodCell::new(c"Sequential", c"embedding");
+static M_SEQUENTIAL__ATTENTION: MethodCell = MethodCell::new(c"Sequential", c"attention");
+static M_SEQUENTIAL__LSTM: MethodCell = MethodCell::new(c"Sequential", c"lstm");
+static M_SEQUENTIAL__GRU: MethodCell = MethodCell::new(c"Sequential", c"gru");
+static M_SEQUENTIAL__RNN: MethodCell = MethodCell::new(c"Sequential", c"rnn");
+static M_SEQUENTIAL__BATCH_NORM1D: MethodCell = MethodCell::new(c"Sequential", c"batch_norm1d");
+static M_SEQUENTIAL__BATCH_NORM2D: MethodCell = MethodCell::new(c"Sequential", c"batch_norm2d");
+static M_SEQUENTIAL__GROUP_NORM: MethodCell = MethodCell::new(c"Sequential", c"group_norm");
+static M_SEQUENTIAL__INSTANCE_NORM1D: MethodCell = MethodCell::new(c"Sequential", c"instance_norm1d");
+static M_SEQUENTIAL__INSTANCE_NORM2D: MethodCell = MethodCell::new(c"Sequential", c"instance_norm2d");
+static M_SEQUENTIAL__FLIP: MethodCell = MethodCell::new(c"Sequential", c"flip");
+static M_SEQUENTIAL__AFNO2D: MethodCell = MethodCell::new(c"Sequential", c"afno2d");
+static M_SEQUENTIAL__SELECTIVE_SCAN: MethodCell = MethodCell::new(c"Sequential", c"selective_scan");
+static M_SEQUENTIAL__SSD_SCAN: MethodCell = MethodCell::new(c"Sequential", c"ssd_scan");
+static M_SEQUENTIAL__TRAPEZOID_SCAN: MethodCell = MethodCell::new(c"Sequential", c"trapezoid_scan");
+static M_SEQUENTIAL__LM_HEAD: MethodCell = MethodCell::new(c"Sequential", c"lm_head");
+static M_SEQUENTIAL__MAMBA1_BLOCK: MethodCell = MethodCell::new(c"Sequential", c"mamba1_block");
+static M_SEQUENTIAL__MAMBA2_BLOCK: MethodCell = MethodCell::new(c"Sequential", c"mamba2_block");
+static M_SEQUENTIAL__MAMBA3_BLOCK: MethodCell = MethodCell::new(c"Sequential", c"mamba3_block");
+static M_SEQUENTIAL__TRANSFORMER_BLOCK: MethodCell = MethodCell::new(c"Sequential", c"transformer_block");
+static M_SEQUENTIAL__MOE: MethodCell = MethodCell::new(c"Sequential", c"moe");
+static M_SEQUENTIAL__GCN_CONV: MethodCell = MethodCell::new(c"Sequential", c"gcn_conv");
+static M_SEQUENTIAL__SAGE_CONV: MethodCell = MethodCell::new(c"Sequential", c"sage_conv");
+static M_SEQUENTIAL__GAT_CONV: MethodCell = MethodCell::new(c"Sequential", c"gat_conv");
+static M_SEQUENTIAL__GIN_CONV: MethodCell = MethodCell::new(c"Sequential", c"gin_conv");
+static M_SEQUENTIAL__SPECTRAL_CONV1D: MethodCell = MethodCell::new(c"Sequential", c"spectral_conv1d");
 static M_SEQUENTIAL__GATED: MethodCell = MethodCell::new(c"Sequential", c"gated");
+static M_SEQUENTIAL__MULTIHEAD_ATTENTION: MethodCell = MethodCell::new(c"Sequential", c"multihead_attention");
+static M_SEQUENTIAL__POSITIONAL_ENCODING: MethodCell = MethodCell::new(c"Sequential", c"positional_encoding");
+static M_SEQUENTIAL__TRANSFORMER_ENCODER_LAYER: MethodCell = MethodCell::new(c"Sequential", c"transformer_encoder_layer");
+static M_SEQUENTIAL__TRANSFORMER_DECODER_LAYER: MethodCell = MethodCell::new(c"Sequential", c"transformer_decoder_layer");
 static M_SEQUENTIAL__TRANSFORMER_ENCODER: MethodCell = MethodCell::new(c"Sequential", c"transformer_encoder");
 static M_SEQUENTIAL__TRANSFORMER_DECODER: MethodCell = MethodCell::new(c"Sequential", c"transformer_decoder");
+static M_SEQUENTIAL__CONV_TRANSPOSE1D: MethodCell = MethodCell::new(c"Sequential", c"conv_transpose1d");
+static M_SEQUENTIAL__CONV_TRANSPOSE2D: MethodCell = MethodCell::new(c"Sequential", c"conv_transpose2d");
+static M_SEQUENTIAL__ADAPTIVE_AVG_POOL2D: MethodCell = MethodCell::new(c"Sequential", c"adaptive_avg_pool2d");
+static M_SEQUENTIAL__ADAPTIVE_MAX_POOL2D: MethodCell = MethodCell::new(c"Sequential", c"adaptive_max_pool2d");
+static M_SEQUENTIAL__ADAPTIVE_MAX_POOL1D: MethodCell = MethodCell::new(c"Sequential", c"adaptive_max_pool1d");
+static M_SEQUENTIAL__GLOBAL_MAX_POOL: MethodCell = MethodCell::new(c"Sequential", c"global_max_pool");
+static M_SEQUENTIAL__ZERO_PAD1D: MethodCell = MethodCell::new(c"Sequential", c"zero_pad1d");
+static M_SEQUENTIAL__ZERO_PAD2D: MethodCell = MethodCell::new(c"Sequential", c"zero_pad2d");
+static M_SEQUENTIAL__CONSTANT_PAD1D: MethodCell = MethodCell::new(c"Sequential", c"constant_pad1d");
+static M_SEQUENTIAL__CONSTANT_PAD2D: MethodCell = MethodCell::new(c"Sequential", c"constant_pad2d");
+static M_SEQUENTIAL__REFLECTION_PAD1D: MethodCell = MethodCell::new(c"Sequential", c"reflection_pad1d");
+static M_SEQUENTIAL__REFLECTION_PAD2D: MethodCell = MethodCell::new(c"Sequential", c"reflection_pad2d");
+static M_SEQUENTIAL__REPLICATION_PAD1D: MethodCell = MethodCell::new(c"Sequential", c"replication_pad1d");
+static M_SEQUENTIAL__REPLICATION_PAD2D: MethodCell = MethodCell::new(c"Sequential", c"replication_pad2d");
+static M_SEQUENTIAL__UPSAMPLE: MethodCell = MethodCell::new(c"Sequential", c"upsample");
+static M_SEQUENTIAL__PIXEL_SHUFFLE: MethodCell = MethodCell::new(c"Sequential", c"pixel_shuffle");
+static M_SEQUENTIAL__PIXEL_UNSHUFFLE: MethodCell = MethodCell::new(c"Sequential", c"pixel_unshuffle");
 static M_SEQUENTIAL__LAYERS: MethodCell = MethodCell::new(c"Sequential", c"layers");
+static M_SEQUENTIAL__COMPILE: MethodCell = MethodCell::new(c"Sequential", c"compile");
 static M_SEQUENTIAL__FIT: MethodCell = MethodCell::new(c"Sequential", c"fit");
 static M_SEQUENTIAL__PREDICT: MethodCell = MethodCell::new(c"Sequential", c"predict");
 static M_SEQUENTIAL__PREDICT_PROBA: MethodCell = MethodCell::new(c"Sequential", c"predict_proba");
+static M_SEQUENTIAL__ADD: MethodCell = MethodCell::new(c"Sequential", c"add");
 static M_SEQUENTIAL__TRAIN_STEP: MethodCell = MethodCell::new(c"Sequential", c"train_step");
 static M_SEQUENTIAL__TRAIN_STEPS: MethodCell = MethodCell::new(c"Sequential", c"train_steps");
 static M_SEQUENTIAL__LOSS_AND_GRADS: MethodCell = MethodCell::new(c"Sequential", c"loss_and_grads");
@@ -16730,6 +16831,62 @@ static M_SEQUENTIAL__EXPORT: MethodCell = MethodCell::new(c"Sequential", c"expor
 static M_SEQUENTIAL__SLIDING_WINDOW_INFERENCE: MethodCell = MethodCell::new(c"Sequential", c"sliding_window_inference");
 
 impl Sequential {
+    crate::runtime::members! {
+        #[doc = " `linear` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `units`, `bias` by name in [`Options`]."] rw linear() -> () = call_self(M_SEQUENTIAL__LINEAR.get()?, View::none(), None, None);
+        #[doc = " [`Self::linear`] with [`Options`]: the method's keywords, `units` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `units` (int|float|bool|str|None|tuple|list, default `None`): The number of outputs.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias."] rw linear_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LINEAR.get()?, View::none(), None, Some(options));
+        #[doc = " `relu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw relu() -> () = call_self(M_SEQUENTIAL__RELU.get()?, View::none(), None, None);
+        #[doc = " `sigmoid` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw sigmoid() -> () = call_self(M_SEQUENTIAL__SIGMOID.get()?, View::none(), None, None);
+        #[doc = " `tanh` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw tanh() -> () = call_self(M_SEQUENTIAL__TANH.get()?, View::none(), None, None);
+        #[doc = " `softmax` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw softmax() -> () = call_self(M_SEQUENTIAL__SOFTMAX.get()?, View::none(), None, None);
+        #[doc = " `log_softmax` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `dim` by name in [`Options`]."] rw log_softmax() -> () = call_self(M_SEQUENTIAL__LOG_SOFTMAX.get()?, View::none(), None, None);
+        #[doc = " [`Self::log_softmax`] with [`Options`]: the method's keywords, `dim` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dim` (int|float|bool|str|None|tuple|list, default `-1`): The axis, counted with the batch axis (PyTorch's dim)."] rw log_softmax_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LOG_SOFTMAX.get()?, View::none(), None, Some(options));
+        #[doc = " `layer_norm` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `eps` by name in [`Options`]."] rw layer_norm() -> () = call_self(M_SEQUENTIAL__LAYER_NORM.get()?, View::none(), None, None);
+        #[doc = " [`Self::layer_norm`] with [`Options`]: the method's keywords, `eps` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive."] rw layer_norm_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LAYER_NORM.get()?, View::none(), None, Some(options));
+        #[doc = " `dropout` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `p` by name in [`Options`]."] rw dropout() -> () = call_self(M_SEQUENTIAL__DROPOUT.get()?, View::none(), None, None);
+        #[doc = " [`Self::dropout`] with [`Options`]: the method's keywords, `p` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `p` (int|float|bool|str|None|tuple|list, default `None`): The probability of zeroing an element during fit, in [0, 1)."] rw dropout_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__DROPOUT.get()?, View::none(), None, Some(options));
+        #[doc = " `residual` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `source` by name in [`Options`]."] rw residual() -> () = call_self(M_SEQUENTIAL__RESIDUAL.get()?, View::none(), None, None);
+        #[doc = " [`Self::residual`] with [`Options`]: the method's keywords, `source` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (int|float|bool|str|None|tuple|list, default `-1`): The earlier layer whose output is added (-1: the model input)."] rw residual_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__RESIDUAL.get()?, View::none(), None, Some(options));
+        #[doc = " `reshape` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `shape` by name in [`Options`]."] rw reshape() -> () = call_self(M_SEQUENTIAL__RESHAPE.get()?, View::none(), None, None);
+        #[doc = " [`Self::reshape`] with [`Options`]: the method's keywords, `shape` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `shape` (int|float|bool|str|None|tuple|list, default `None`): The new sample shape: 1 to 6 positive integers, one of them may be -1."] rw reshape_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__RESHAPE.get()?, View::none(), None, Some(options));
+        #[doc = " `permute` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `axes` by name in [`Options`]."] rw permute() -> () = call_self(M_SEQUENTIAL__PERMUTE.get()?, View::none(), None, None);
+        #[doc = " [`Self::permute`] with [`Options`]: the method's keywords, `axes` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `axes` (int|float|bool|str|None|tuple|list, default `None`): The order of the sample axes."] rw permute_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PERMUTE.get()?, View::none(), None, Some(options));
+        #[doc = " `flatten` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw flatten() -> () = call_self(M_SEQUENTIAL__FLATTEN.get()?, View::none(), None, None);
+        #[doc = " `conv2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `bias`, `groups` by name in [`Options`]."] rw conv2d() -> () = call_self(M_SEQUENTIAL__CONV2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::conv2d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `bias` by name, `groups` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The square window.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between windows.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Zeros added on each side.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups."] rw conv2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV2D.get()?, View::none(), None, Some(options));
+        #[doc = " `max_pool2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride` by name in [`Options`]."] rw max_pool2d() -> () = call_self(M_SEQUENTIAL__MAX_POOL2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::max_pool2d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The square window.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step between windows; None is kernel_size."] rw max_pool2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MAX_POOL2D.get()?, View::none(), None, Some(options));
+        #[doc = " `avg_pool2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride` by name in [`Options`]."] rw avg_pool2d() -> () = call_self(M_SEQUENTIAL__AVG_POOL2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::avg_pool2d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The square window.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step between windows; None is kernel_size."] rw avg_pool2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__AVG_POOL2D.get()?, View::none(), None, Some(options));
+        #[doc = " `conv1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `bias`, `groups` by name in [`Options`]."] rw conv1d() -> () = call_self(M_SEQUENTIAL__CONV1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::conv1d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `bias` by name, `groups` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between windows.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Zeros added at both ends.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups."] rw conv1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV1D.get()?, View::none(), None, Some(options));
+        #[doc = " `max_pool1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride`, `padding` by name in [`Options`]."] rw max_pool1d() -> () = call_self(M_SEQUENTIAL__MAX_POOL1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::max_pool1d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step between windows; None is kernel_size.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Implicit padding at both ends, at most half of kernel_size."] rw max_pool1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MAX_POOL1D.get()?, View::none(), None, Some(options));
+        #[doc = " `avg_pool1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride`, `padding` by name in [`Options`]."] rw avg_pool1d() -> () = call_self(M_SEQUENTIAL__AVG_POOL1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::avg_pool1d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step between windows; None is kernel_size.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Implicit zero padding at both ends, at most half of kernel_size."] rw avg_pool1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__AVG_POOL1D.get()?, View::none(), None, Some(options));
+        #[doc = " `adaptive_avg_pool1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `output_size` by name in [`Options`]."] rw adaptive_avg_pool1d() -> () = call_self(M_SEQUENTIAL__ADAPTIVE_AVG_POOL1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::adaptive_avg_pool1d`] with [`Options`]: the method's keywords, `output_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `output_size` (int|float|bool|str|None|tuple|list, default `1`): The output length."] rw adaptive_avg_pool1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ADAPTIVE_AVG_POOL1D.get()?, View::none(), None, Some(options));
+        #[doc = " `conv3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `dilation`, `groups`, `bias` by name in [`Options`]."] rw conv3d() -> () = call_self(M_SEQUENTIAL__CONV3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::conv3d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `dilation` by name, `groups` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window: an integer or (depth, height, width).\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step: an integer or a triple.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): An integer, a triple, 'valid' or 'same'.\n - `dilation` (int|float|bool|str|None|tuple|list, default `1`): The spacing between kernel taps.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel."] rw conv3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV3D.get()?, View::none(), None, Some(options));
+        #[doc = " `max_pool3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride`, `padding`, `dilation`, `return_indices`, `ceil_mode` by name in [`Options`]."] rw max_pool3d() -> () = call_self(M_SEQUENTIAL__MAX_POOL3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::max_pool3d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name, `padding` by name, `dilation` by name, `return_indices` by name, `ceil_mode` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window: an integer or a triple.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step; None is kernel_size.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Implicit padding, at most half of the window.\n - `dilation` (int|float|bool|str|None|tuple|list, default `1`): The spacing between window taps.\n - `return_indices` (int|float|bool|str|None|tuple|list, default `False`): Must be False: the pooled values only.\n - `ceil_mode` (int|float|bool|str|None|tuple|list, default `False`): Round the output size up."] rw max_pool3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MAX_POOL3D.get()?, View::none(), None, Some(options));
+        #[doc = " `avg_pool3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kernel_size`, `stride`, `padding`, `ceil_mode`, `count_include_pad`, `divisor_override` by name in [`Options`]."] rw avg_pool3d() -> () = call_self(M_SEQUENTIAL__AVG_POOL3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::avg_pool3d`] with [`Options`]: the method's keywords, `kernel_size` by name, `stride` by name, `padding` by name, `ceil_mode` by name, `count_include_pad` by name, `divisor_override` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window: an integer or a triple.\n - `stride` (int|float|bool|str|None|tuple|list, default `None`): The step; None is kernel_size.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Implicit zero padding, at most half of the window.\n - `ceil_mode` (int|float|bool|str|None|tuple|list, default `False`): Round the output size up.\n - `count_include_pad` (int|float|bool|str|None|tuple|list, default `True`): Count the padding in the average.\n - `divisor_override` (int|float|bool|str|None|tuple|list, default `None`): The divisor instead of the window size."] rw avg_pool3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__AVG_POOL3D.get()?, View::none(), None, Some(options));
+        #[doc = " `adaptive_avg_pool3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `output_size` by name in [`Options`]."] rw adaptive_avg_pool3d() -> () = call_self(M_SEQUENTIAL__ADAPTIVE_AVG_POOL3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::adaptive_avg_pool3d`] with [`Options`]: the method's keywords, `output_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `output_size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer or (depth, height, width)."] rw adaptive_avg_pool3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ADAPTIVE_AVG_POOL3D.get()?, View::none(), None, Some(options));
+        #[doc = " `conv_transpose3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `output_padding`, `groups`, `bias`, `dilation` by name in [`Options`]."] rw conv_transpose3d() -> () = call_self(M_SEQUENTIAL__CONV_TRANSPOSE3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::conv_transpose3d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `output_padding` by name, `groups` by name, `bias` by name, `dilation` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window: an integer or a triple.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between the input positions in the output.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Positions removed at both ends of each output axis.\n - `output_padding` (int|float|bool|str|None|tuple|list, default `0`): Positions added at the end of each output axis, smaller than the stride (at most 127).\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `dilation` (int|float|bool|str|None|tuple|list, default `1`): The spacing between kernel taps (at most 127)."] rw conv_transpose3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV_TRANSPOSE3D.get()?, View::none(), None, Some(options));
+        #[doc = " `upsample3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `size`, `scale_factor`, `mode`, `align_corners` by name in [`Options`]."] rw upsample3d() -> () = call_self(M_SEQUENTIAL__UPSAMPLE3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::upsample3d`] with [`Options`]: the method's keywords, `size` by name, `scale_factor` by name, `mode` by name, `align_corners` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer or (depth, height, width).\n - `scale_factor` (int|float|bool|str|None|tuple|list, default `None`): One factor for every axis; give either size or scale_factor.\n - `mode` (int|float|bool|str|None|tuple|list, default `'nearest'`): 'nearest' or 'trilinear'.\n - `align_corners` (int|float|bool|str|None|tuple|list, default `None`): With 'trilinear': align the corner positions."] rw upsample3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__UPSAMPLE3D.get()?, View::none(), None, Some(options));
+        #[doc = " `batch_norm3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw batch_norm3d() -> () = call_self(M_SEQUENTIAL__BATCH_NORM3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::batch_norm3d`] with [`Options`]: the method's keywords, `num_features` by name, `eps` by name, `momentum` by name, `affine` by name, `track_running_stats` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_features` (int|float|bool|str|None|tuple|list, default `None`): Channels of the input.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `momentum` (int|float|bool|str|None|tuple|list, default `0.1`): The running statistics' update weight, in [0, 1].\n - `affine` (int|float|bool|str|None|tuple|list, default `True`): Must be True: a learned scale and shift.\n - `track_running_stats` (int|float|bool|str|None|tuple|list, default `True`): Must be True: predict normalizes with the running statistics."] rw batch_norm3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__BATCH_NORM3D.get()?, View::none(), None, Some(options));
+        #[doc = " `instance_norm3d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw instance_norm3d() -> () = call_self(M_SEQUENTIAL__INSTANCE_NORM3D.get()?, View::none(), None, None);
+        #[doc = " [`Self::instance_norm3d`] with [`Options`]: the method's keywords, `num_features` by name, `eps` by name, `momentum` by name, `affine` by name, `track_running_stats` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_features` (int|float|bool|str|None|tuple|list, default `None`): Channels of the input.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `momentum` (int|float|bool|str|None|tuple|list, default `0.1`): The running statistics' update weight, in [0, 1].\n - `affine` (int|float|bool|str|None|tuple|list, default `False`): Learn a scale and shift.\n - `track_running_stats` (int|float|bool|str|None|tuple|list, default `False`): Keep running statistics for predict."] rw instance_norm3d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__INSTANCE_NORM3D.get()?, View::none(), None, Some(options));
+        #[doc = " `branch` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `source` by name in [`Options`]."] rw branch() -> () = call_self(M_SEQUENTIAL__BRANCH.get()?, View::none(), None, None);
+        #[doc = " [`Self::branch`] with [`Options`]: the method's keywords, `source` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (int|float|bool|str|None|tuple|list, default `-1`): The earlier layer whose output the next layer reads (-1: the model input)."] rw branch_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__BRANCH.get()?, View::none(), None, Some(options));
+        #[doc = " `concat` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `sources`, `axis` by name in [`Options`]."] rw concat() -> () = call_self(M_SEQUENTIAL__CONCAT.get()?, View::none(), None, None);
+        #[doc = " [`Self::concat`] with [`Options`]: the method's keywords, `sources` by name, `axis` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `sources` (int|float|bool|str|None|tuple|list, default `None`): 1 to 6 earlier layers (-1: the model input).\n - `axis` (int|float|bool|str|None|tuple|list, default `0`): The sample axis to join on."] rw concat_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONCAT.get()?, View::none(), None, Some(options));
+    }
+
     /// `residual_block` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
@@ -16748,6 +16905,100 @@ impl Sequential {
         Ok(())
     }
 
+    crate::runtime::members! {
+        #[doc = " `silu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw silu() -> () = call_self(M_SEQUENTIAL__SILU.get()?, View::none(), None, None);
+        #[doc = " `gelu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `approximate` by name in [`Options`]."] rw gelu() -> () = call_self(M_SEQUENTIAL__GELU.get()?, View::none(), None, None);
+        #[doc = " [`Self::gelu`] with [`Options`]: the method's keywords, `approximate` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `approximate` (int|float|bool|str|None|tuple|list, default `'none'`): 'none' or 'tanh'."] rw gelu_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GELU.get()?, View::none(), None, Some(options));
+        #[doc = " `softplus` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw softplus() -> () = call_self(M_SEQUENTIAL__SOFTPLUS.get()?, View::none(), None, None);
+        #[doc = " `identity` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw identity() -> () = call_self(M_SEQUENTIAL__IDENTITY.get()?, View::none(), None, None);
+        #[doc = " `leaky_relu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `negative_slope` by name in [`Options`]."] rw leaky_relu() -> () = call_self(M_SEQUENTIAL__LEAKY_RELU.get()?, View::none(), None, None);
+        #[doc = " [`Self::leaky_relu`] with [`Options`]: the method's keywords, `negative_slope` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `negative_slope` (int|float|bool|str|None|tuple|list, default `0.01`): The slope below zero; finite."] rw leaky_relu_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LEAKY_RELU.get()?, View::none(), None, Some(options));
+        #[doc = " `elu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `alpha` by name in [`Options`]."] rw elu() -> () = call_self(M_SEQUENTIAL__ELU.get()?, View::none(), None, None);
+        #[doc = " [`Self::elu`] with [`Options`]: the method's keywords, `alpha` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `alpha` (int|float|bool|str|None|tuple|list, default `1.0`): The saturation value; finite."] rw elu_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ELU.get()?, View::none(), None, Some(options));
+        #[doc = " `prelu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_parameters`, `init` by name in [`Options`]."] rw prelu() -> () = call_self(M_SEQUENTIAL__PRELU.get()?, View::none(), None, None);
+        #[doc = " [`Self::prelu`] with [`Options`]: the method's keywords, `num_parameters` by name, `init` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_parameters` (int|float|bool|str|None|tuple|list, default `1`): 1, or one slope per channel.\n - `init` (int|float|bool|str|None|tuple|list, default `0.25`): The initial slope, greater than -1."] rw prelu_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PRELU.get()?, View::none(), None, Some(options));
+        #[doc = " `mish` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw mish() -> () = call_self(M_SEQUENTIAL__MISH.get()?, View::none(), None, None);
+        #[doc = " `hardswish` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw hardswish() -> () = call_self(M_SEQUENTIAL__HARDSWISH.get()?, View::none(), None, None);
+        #[doc = " `hardsigmoid` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw hardsigmoid() -> () = call_self(M_SEQUENTIAL__HARDSIGMOID.get()?, View::none(), None, None);
+        #[doc = " `relu6` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw relu6() -> () = call_self(M_SEQUENTIAL__RELU6.get()?, View::none(), None, None);
+        #[doc = " `hardtanh` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `min_val`, `max_val` by name in [`Options`]."] rw hardtanh() -> () = call_self(M_SEQUENTIAL__HARDTANH.get()?, View::none(), None, None);
+        #[doc = " [`Self::hardtanh`] with [`Options`]: the method's keywords, `min_val` by name, `max_val` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `min_val` (int|float|bool|str|None|tuple|list, default `-1.0`): The lower bound.\n - `max_val` (int|float|bool|str|None|tuple|list, default `1.0`): The upper bound, greater than min_val."] rw hardtanh_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__HARDTANH.get()?, View::none(), None, Some(options));
+        #[doc = " `selu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw selu() -> () = call_self(M_SEQUENTIAL__SELU.get()?, View::none(), None, None);
+        #[doc = " `celu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `alpha` by name in [`Options`]."] rw celu() -> () = call_self(M_SEQUENTIAL__CELU.get()?, View::none(), None, None);
+        #[doc = " [`Self::celu`] with [`Options`]: the method's keywords, `alpha` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `alpha` (int|float|bool|str|None|tuple|list, default `1.0`): The scale; finite and not 0."] rw celu_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CELU.get()?, View::none(), None, Some(options));
+        #[doc = " `softsign` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw softsign() -> () = call_self(M_SEQUENTIAL__SOFTSIGN.get()?, View::none(), None, None);
+        #[doc = " `tanhshrink` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw tanhshrink() -> () = call_self(M_SEQUENTIAL__TANHSHRINK.get()?, View::none(), None, None);
+        #[doc = " `logsigmoid` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw logsigmoid() -> () = call_self(M_SEQUENTIAL__LOGSIGMOID.get()?, View::none(), None, None);
+        #[doc = " `hardshrink` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `lambd` by name in [`Options`]."] rw hardshrink() -> () = call_self(M_SEQUENTIAL__HARDSHRINK.get()?, View::none(), None, None);
+        #[doc = " [`Self::hardshrink`] with [`Options`]: the method's keywords, `lambd` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lambd` (int|float|bool|str|None|tuple|list, default `0.5`): The threshold; finite."] rw hardshrink_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__HARDSHRINK.get()?, View::none(), None, Some(options));
+        #[doc = " `softshrink` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `lambd` by name in [`Options`]."] rw softshrink() -> () = call_self(M_SEQUENTIAL__SOFTSHRINK.get()?, View::none(), None, None);
+        #[doc = " [`Self::softshrink`] with [`Options`]: the method's keywords, `lambd` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lambd` (int|float|bool|str|None|tuple|list, default `0.5`): The threshold; finite, 0 or greater."] rw softshrink_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__SOFTSHRINK.get()?, View::none(), None, Some(options));
+        #[doc = " `threshold` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `threshold`, `value` by name in [`Options`]."] rw threshold() -> () = call_self(M_SEQUENTIAL__THRESHOLD.get()?, View::none(), None, None);
+        #[doc = " [`Self::threshold`] with [`Options`]: the method's keywords, `threshold` by name, `value` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `threshold` (int|float|bool|str|None|tuple|list, default `None`): The threshold.\n - `value` (int|float|bool|str|None|tuple|list, default `None`): The value written at or below the threshold."] rw threshold_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__THRESHOLD.get()?, View::none(), None, Some(options));
+        #[doc = " `softmin` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `dim` by name in [`Options`]."] rw softmin() -> () = call_self(M_SEQUENTIAL__SOFTMIN.get()?, View::none(), None, None);
+        #[doc = " [`Self::softmin`] with [`Options`]: the method's keywords, `dim` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dim` (int|float|bool|str|None|tuple|list, default `-1`): The axis, counted with the batch axis."] rw softmin_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__SOFTMIN.get()?, View::none(), None, Some(options));
+        #[doc = " `glu` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `dim` by name in [`Options`]."] rw glu() -> () = call_self(M_SEQUENTIAL__GLU.get()?, View::none(), None, None);
+        #[doc = " [`Self::glu`] with [`Options`]: the method's keywords, `dim` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dim` (int|float|bool|str|None|tuple|list, default `-1`): The axis split in two, counted with the batch axis."] rw glu_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GLU.get()?, View::none(), None, Some(options));
+        #[doc = " `rms_norm` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `eps` by name in [`Options`]."] rw rms_norm() -> () = call_self(M_SEQUENTIAL__RMS_NORM.get()?, View::none(), None, None);
+        #[doc = " [`Self::rms_norm`] with [`Options`]: the method's keywords, `eps` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-06`): Added to the mean square; positive."] rw rms_norm_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__RMS_NORM.get()?, View::none(), None, Some(options));
+        #[doc = " `rotary` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `head_dim`, `theta` by name in [`Options`]."] rw rotary() -> () = call_self(M_SEQUENTIAL__ROTARY.get()?, View::none(), None, None);
+        #[doc = " [`Self::rotary`] with [`Options`]: the method's keywords, `head_dim` by name, `theta` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `head_dim` (int|float|bool|str|None|tuple|list, default `None`): The size of one head, at least 2.\n - `theta` (int|float|bool|str|None|tuple|list, default `10000.0`): The base of the rotation frequencies; positive."] rw rotary_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ROTARY.get()?, View::none(), None, Some(options));
+        #[doc = " `multiply` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `source` by name in [`Options`]."] rw multiply() -> () = call_self(M_SEQUENTIAL__MULTIPLY.get()?, View::none(), None, None);
+        #[doc = " [`Self::multiply`] with [`Options`]: the method's keywords, `source` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (int|float|bool|str|None|tuple|list, default `-1`): The earlier layer whose output multiplies the current one (-1: the model input)."] rw multiply_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MULTIPLY.get()?, View::none(), None, Some(options));
+        #[doc = " `narrow` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `axis`, `start`, `length` by name in [`Options`]."] rw narrow() -> () = call_self(M_SEQUENTIAL__NARROW.get()?, View::none(), None, None);
+        #[doc = " [`Self::narrow`] with [`Options`]: the method's keywords, `axis` by name, `start` by name, `length` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `axis` (int|float|bool|str|None|tuple|list, default `None`): The sample axis.\n - `start` (int|float|bool|str|None|tuple|list, default `None`): The first position kept.\n - `length` (int|float|bool|str|None|tuple|list, default `None`): The positions kept."] rw narrow_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__NARROW.get()?, View::none(), None, Some(options));
+        #[doc = " `embedding` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_embeddings`, `embedding_dim` by name in [`Options`]."] rw embedding() -> () = call_self(M_SEQUENTIAL__EMBEDDING.get()?, View::none(), None, None);
+        #[doc = " [`Self::embedding`] with [`Options`]: the method's keywords, `num_embeddings` by name, `embedding_dim` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_embeddings` (int|float|bool|str|None|tuple|list, default `None`): The vocabulary size.\n - `embedding_dim` (int|float|bool|str|None|tuple|list, default `None`): The size of one embedding vector."] rw embedding_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__EMBEDDING.get()?, View::none(), None, Some(options));
+        #[doc = " `attention` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `heads`, `kv_heads`, `rotary`, `theta`, `window`, `causal` by name in [`Options`]."] rw attention() -> () = call_self(M_SEQUENTIAL__ATTENTION.get()?, View::none(), None, None);
+        #[doc = " [`Self::attention`] with [`Options`]: the method's keywords, `heads` by name, `kv_heads` by name, `rotary` by name, `theta` by name, `window` by name, `causal` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `heads` (int|float|bool|str|None|tuple|list, default `None`): The query heads.\n - `kv_heads` (int|float|bool|str|None|tuple|list, default `None`): The key / value heads; None is heads.\n - `rotary` (int|float|bool|str|None|tuple|list, default `True`): Apply rotary position embeddings.\n - `theta` (int|float|bool|str|None|tuple|list, default `10000.0`): The rotary base; positive.\n - `window` (int|float|bool|str|None|tuple|list, default `0`): A sliding window length (0: none).\n - `causal` (int|float|bool|str|None|tuple|list, default `True`): Mask the future positions."] rw attention_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ATTENTION.get()?, View::none(), None, Some(options));
+        #[doc = " `lstm` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers` by name in [`Options`]."] rw lstm() -> () = call_self(M_SEQUENTIAL__LSTM.get()?, View::none(), None, None);
+        #[doc = " [`Self::lstm`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in [0, 1).\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'.\n - `proj_size` (int|float|bool|str|None|tuple|list, default `0`): A projected LSTM's output size (0: none)."] rw lstm_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LSTM.get()?, View::none(), None, Some(options));
+        #[doc = " `gru` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers` by name in [`Options`]."] rw gru() -> () = call_self(M_SEQUENTIAL__GRU.get()?, View::none(), None, None);
+        #[doc = " [`Self::gru`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in [0, 1).\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'."] rw gru_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GRU.get()?, View::none(), None, Some(options));
+        #[doc = " `rnn` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_layers` by name in [`Options`]."] rw rnn() -> () = call_self(M_SEQUENTIAL__RNN.get()?, View::none(), None, None);
+        #[doc = " [`Self::rnn`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_layers` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): The size of the hidden state.\n - `num_layers` (int|float|bool|str|None|tuple|list, default `1`): Stacked recurrent layers.\n - `bidirectional` (int|float|bool|str|None|tuple|list, default `False`): Also run each layer backwards and join the two.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout after every layer but the last, in [0, 1).\n - `output` (int|float|bool|str|None|tuple|list, default `'sequence'`): 'sequence' (every step's state) or 'final'."] rw rnn_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__RNN.get()?, View::none(), None, Some(options));
+        #[doc = " `batch_norm1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw batch_norm1d() -> () = call_self(M_SEQUENTIAL__BATCH_NORM1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::batch_norm1d`] with [`Options`]: the method's keywords, `num_features` by name, `eps` by name, `momentum` by name, `affine` by name, `track_running_stats` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_features` (int|float|bool|str|None|tuple|list, default `None`): Features (channels) of the input.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `momentum` (int|float|bool|str|None|tuple|list, default `0.1`): The running statistics' update weight, in [0, 1].\n - `affine` (int|float|bool|str|None|tuple|list, default `True`): Must be True: a learned scale and shift.\n - `track_running_stats` (int|float|bool|str|None|tuple|list, default `True`): Must be True: predict normalizes with the running statistics."] rw batch_norm1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__BATCH_NORM1D.get()?, View::none(), None, Some(options));
+        #[doc = " `batch_norm2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw batch_norm2d() -> () = call_self(M_SEQUENTIAL__BATCH_NORM2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::batch_norm2d`] with [`Options`]: the method's keywords, `num_features` by name, `eps` by name, `momentum` by name, `affine` by name, `track_running_stats` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_features` (int|float|bool|str|None|tuple|list, default `None`): Channels of the input.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `momentum` (int|float|bool|str|None|tuple|list, default `0.1`): The running statistics' update weight, in [0, 1].\n - `affine` (int|float|bool|str|None|tuple|list, default `True`): Must be True: a learned scale and shift.\n - `track_running_stats` (int|float|bool|str|None|tuple|list, default `True`): Must be True: predict normalizes with the running statistics."] rw batch_norm2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__BATCH_NORM2D.get()?, View::none(), None, Some(options));
+        #[doc = " `group_norm` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_groups`, `num_channels`, `eps`, `affine` by name in [`Options`]."] rw group_norm() -> () = call_self(M_SEQUENTIAL__GROUP_NORM.get()?, View::none(), None, None);
+        #[doc = " [`Self::group_norm`] with [`Options`]: the method's keywords, `num_groups` by name, `num_channels` by name, `eps` by name, `affine` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_groups` (int|float|bool|str|None|tuple|list, default `None`): The channel groups.\n - `num_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the input, divisible by num_groups.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `affine` (int|float|bool|str|None|tuple|list, default `True`): Learn a scale and shift per channel."] rw group_norm_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GROUP_NORM.get()?, View::none(), None, Some(options));
+        #[doc = " `instance_norm1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw instance_norm1d() -> () = call_self(M_SEQUENTIAL__INSTANCE_NORM1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::instance_norm1d`] with [`Options`]: the method's keywords, `num_features` by name, `eps` by name, `momentum` by name, `affine` by name, `track_running_stats` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_features` (int|float|bool|str|None|tuple|list, default `None`): Channels of the input.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `momentum` (int|float|bool|str|None|tuple|list, default `0.1`): The running statistics' update weight, in [0, 1].\n - `affine` (int|float|bool|str|None|tuple|list, default `False`): Learn a scale and shift.\n - `track_running_stats` (int|float|bool|str|None|tuple|list, default `False`): Keep running statistics for predict."] rw instance_norm1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__INSTANCE_NORM1D.get()?, View::none(), None, Some(options));
+        #[doc = " `instance_norm2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `num_features`, `eps`, `momentum`, `affine`, `track_running_stats` by name in [`Options`]."] rw instance_norm2d() -> () = call_self(M_SEQUENTIAL__INSTANCE_NORM2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::instance_norm2d`] with [`Options`]: the method's keywords, `num_features` by name, `eps` by name, `momentum` by name, `affine` by name, `track_running_stats` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `num_features` (int|float|bool|str|None|tuple|list, default `None`): Channels of the input.\n - `eps` (int|float|bool|str|None|tuple|list, default `1e-05`): Added to the variance; positive.\n - `momentum` (int|float|bool|str|None|tuple|list, default `0.1`): The running statistics' update weight, in [0, 1].\n - `affine` (int|float|bool|str|None|tuple|list, default `False`): Learn a scale and shift.\n - `track_running_stats` (int|float|bool|str|None|tuple|list, default `False`): Keep running statistics for predict."] rw instance_norm2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__INSTANCE_NORM2D.get()?, View::none(), None, Some(options));
+        #[doc = " `flip` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `dims` by name in [`Options`]."] rw flip() -> () = call_self(M_SEQUENTIAL__FLIP.get()?, View::none(), None, None);
+        #[doc = " [`Self::flip`] with [`Options`]: the method's keywords, `dims` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dims` (int|float|bool|str|None|tuple|list, default `None`): The axes to reverse, counted with the batch axis (torch.flip's dims)."] rw flip_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__FLIP.get()?, View::none(), None, Some(options));
+        #[doc = " `afno2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_size`, `num_blocks`, `sparsity_threshold`, `hard_thresholding_fraction`, `hidden_size_factor` by name in [`Options`]."] rw afno2d() -> () = call_self(M_SEQUENTIAL__AFNO2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::afno2d`] with [`Options`]: the method's keywords, `hidden_size` by name, `num_blocks` by name, `sparsity_threshold` by name, `hard_thresholding_fraction` by name, `hidden_size_factor` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_size` (int|float|bool|str|None|tuple|list, default `None`): Channels of the input (its last axis).\n - `num_blocks` (int|float|bool|str|None|tuple|list, default `8`): Diagonal blocks of the MLP; divides hidden_size.\n - `sparsity_threshold` (int|float|bool|str|None|tuple|list, default `0.01`): The soft shrinkage threshold.\n - `hard_thresholding_fraction` (int|float|bool|str|None|tuple|list, default `1`): The fraction of modes kept, in [0, 1].\n - `hidden_size_factor` (int|float|bool|str|None|tuple|list, default `1`): The MLP's hidden width per block, as a multiple of the block size."] rw afno2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__AFNO2D.get()?, View::none(), None, Some(options));
+        #[doc = " `selective_scan` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_state` by name in [`Options`]."] rw selective_scan() -> () = call_self(M_SEQUENTIAL__SELECTIVE_SCAN.get()?, View::none(), None, None);
+        #[doc = " [`Self::selective_scan`] with [`Options`]: the method's keywords, `d_state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_state` (int|float|bool|str|None|tuple|list, default `16`): The state size: 4, 8 or 16."] rw selective_scan_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__SELECTIVE_SCAN.get()?, View::none(), None, Some(options));
+        #[doc = " `ssd_scan` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `heads` by name in [`Options`]."] rw ssd_scan() -> () = call_self(M_SEQUENTIAL__SSD_SCAN.get()?, View::none(), None, None);
+        #[doc = " [`Self::ssd_scan`] with [`Options`]: the method's keywords, `heads` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `heads` (int|float|bool|str|None|tuple|list, default `None`): The SSD heads."] rw ssd_scan_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__SSD_SCAN.get()?, View::none(), None, Some(options));
+        #[doc = " `trapezoid_scan` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `heads`, `d_state` by name in [`Options`]."] rw trapezoid_scan() -> () = call_self(M_SEQUENTIAL__TRAPEZOID_SCAN.get()?, View::none(), None, None);
+        #[doc = " [`Self::trapezoid_scan`] with [`Options`]: the method's keywords, `heads` by name, `d_state` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `heads` (int|float|bool|str|None|tuple|list, default `None`): The heads.\n - `d_state` (int|float|bool|str|None|tuple|list, default `None`): The state size."] rw trapezoid_scan_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRAPEZOID_SCAN.get()?, View::none(), None, Some(options));
+        #[doc = " `lm_head` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `vocab`, `tie` by name in [`Options`]."] rw lm_head() -> () = call_self(M_SEQUENTIAL__LM_HEAD.get()?, View::none(), None, None);
+        #[doc = " [`Self::lm_head`] with [`Options`]: the method's keywords, `vocab` by name, `tie` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `vocab` (int|float|bool|str|None|tuple|list, default `None`): The vocabulary size; None with tie takes the embedding's.\n - `tie` (int|float|bool|str|None|tuple|list, default `None`): The index of an earlier embedding layer whose table the head reads."] rw lm_head_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__LM_HEAD.get()?, View::none(), None, Some(options));
+        #[doc = " `mamba1_block` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw mamba1_block() -> () = call_self(M_SEQUENTIAL__MAMBA1_BLOCK.get()?, View::none(), None, None);
+        #[doc = " `mamba2_block` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `dt_limit` by name in [`Options`]."] rw mamba2_block() -> () = call_self(M_SEQUENTIAL__MAMBA2_BLOCK.get()?, View::none(), None, None);
+        #[doc = " [`Self::mamba2_block`] with [`Options`]: the method's keywords, `dt_limit` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dt_limit` (int|float|bool|str|None|tuple|list, default `(0.0, 1e+308)`): The (lo, hi) clamp of the step size; hi may be inf."] rw mamba2_block_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MAMBA2_BLOCK.get()?, View::none(), None, Some(options));
+        #[doc = " `mamba3_block` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw mamba3_block() -> () = call_self(M_SEQUENTIAL__MAMBA3_BLOCK.get()?, View::none(), None, None);
+        #[doc = " `transformer_block` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `n_heads`, `intermediate_size`, `n_kv_heads`, `window`, `rope_theta`, `rope_dim`, `rope_scaling`, `qkv_bias`, `o_bias`, `norm`, `norm_eps`, `norm_bias`, `mlp`, `mlp_bias`, `qk_norm`, `attn_softcap` by name in [`Options`]."] rw transformer_block() -> () = call_self(M_SEQUENTIAL__TRANSFORMER_BLOCK.get()?, View::none(), None, None);
+        #[doc = " [`Self::transformer_block`] with [`Options`]: the method's keywords, `n_heads` by name, `intermediate_size` by name, `n_kv_heads` by name, `window` by name, `rope_theta` by name, `rope_dim` by name, `rope_scaling` by name, `qkv_bias` by name, `o_bias` by name, `norm` by name, `norm_eps` by name, `norm_bias` by name, `mlp` by name, `mlp_bias` by name, `qk_norm` by name, `attn_softcap` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `n_heads` (int|float|bool|str|None|tuple|list, default `None`): The query heads.\n - `intermediate_size` (int|float|bool|str|None|tuple|list, default `None`): The MLP's hidden width.\n - `n_kv_heads` (int|float|bool|str|None|tuple|list, default `None`): The key / value heads; None is n_heads.\n - `window` (int|float|bool|str|None|tuple|list, default `0`): A sliding attention window (0: none).\n - `rope_theta` (int|float|bool|str|None|tuple|list, default `10000.0`): The rotary base.\n - `rope_dim` (int|float|bool|str|None|tuple|list, default `None`): The rotated dimensions of a head; None: all.\n - `rope_scaling` (int|float|bool|str|None|tuple|list, default `None`): Must be None (TransformerBlock takes it).\n - `qkv_bias` (int|float|bool|str|None|tuple|list, default `False`): A bias on the query, key and value projections.\n - `o_bias` (int|float|bool|str|None|tuple|list, default `False`): A bias on the output projection.\n - `norm` (int|float|bool|str|None|tuple|list, default `'rmsnorm'`): 'rmsnorm', 'layernorm' or 'rmsnorm_offset'.\n - `norm_eps` (int|float|bool|str|None|tuple|list, default `1e-06`): The norm's epsilon.\n - `norm_bias` (int|float|bool|str|None|tuple|list, default `False`): A bias in the norms.\n - `mlp` (int|float|bool|str|None|tuple|list, default `'swiglu'`): 'swiglu', 'gelu', 'gelu_tanh', 'geglu' or 'geglu_tanh'.\n - `mlp_bias` (int|float|bool|str|None|tuple|list, default `False`): Biases in the MLP.\n - `qk_norm` (int|float|bool|str|None|tuple|list, default `False`): Normalize the queries and keys.\n - `attn_softcap` (int|float|bool|str|None|tuple|list, default `None`): Must be None (TransformerBlock takes it)."] rw transformer_block_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRANSFORMER_BLOCK.get()?, View::none(), None, Some(options));
+        #[doc = " `moe` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `intermediate_size`, `num_experts`, `top_k`, `norm_topk_prob`, `hidden_act` by name in [`Options`]."] rw moe() -> () = call_self(M_SEQUENTIAL__MOE.get()?, View::none(), None, None);
+        #[doc = " [`Self::moe`] with [`Options`]: the method's keywords, `intermediate_size` by name, `num_experts` by name, `top_k` by name, `norm_topk_prob` by name, `hidden_act` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `intermediate_size` (int|float|bool|str|None|tuple|list, default `None`): Each expert's hidden width.\n - `num_experts` (int|float|bool|str|None|tuple|list, default `8`): The experts.\n - `top_k` (int|float|bool|str|None|tuple|list, default `2`): Experts per token.\n - `norm_topk_prob` (int|float|bool|str|None|tuple|list, default `True`): Renormalize the chosen experts' weights.\n - `hidden_act` (int|float|bool|str|None|tuple|list, default `'silu'`): 'silu' only."] rw moe_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MOE.get()?, View::none(), None, Some(options));
+        #[doc = " `gcn_conv` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels` by name in [`Options`]."] rw gcn_conv() -> () = call_self(M_SEQUENTIAL__GCN_CONV.get()?, View::none(), None, None);
+        #[doc = " [`Self::gcn_conv`] with [`Options`]: the method's keywords, `out_channels` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `improved` (int|float|bool|str|None|tuple|list, default `False`): Self loops of weight 2.\n - `add_self_loops` (int|float|bool|str|None|tuple|list, default `True`): Add self loops.\n - `normalize` (int|float|bool|str|None|tuple|list, default `True`): Symmetric degree normalization.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias."] rw gcn_conv_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GCN_CONV.get()?, View::none(), None, Some(options));
+        #[doc = " `sage_conv` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels` by name in [`Options`]."] rw sage_conv() -> () = call_self(M_SEQUENTIAL__SAGE_CONV.get()?, View::none(), None, None);
+        #[doc = " [`Self::sage_conv`] with [`Options`]: the method's keywords, `out_channels` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias."] rw sage_conv_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__SAGE_CONV.get()?, View::none(), None, Some(options));
+        #[doc = " `gat_conv` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels` by name in [`Options`]."] rw gat_conv() -> () = call_self(M_SEQUENTIAL__GAT_CONV.get()?, View::none(), None, None);
+        #[doc = " [`Self::gat_conv`] with [`Options`]: the method's keywords, `out_channels` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output per head.\n - `heads` (int|float|bool|str|None|tuple|list, default `1`): Attention heads.\n - `concat` (int|float|bool|str|None|tuple|list, default `True`): Join the heads (else average them).\n - `negative_slope` (int|float|bool|str|None|tuple|list, default `0.2`): The leaky ReLU slope of the attention scores.\n - `add_self_loops` (int|float|bool|str|None|tuple|list, default `True`): Add self loops.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias."] rw gat_conv_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GAT_CONV.get()?, View::none(), None, Some(options));
+        #[doc = " `gin_conv` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `hidden_channels`, `out_channels` by name in [`Options`]."] rw gin_conv() -> () = call_self(M_SEQUENTIAL__GIN_CONV.get()?, View::none(), None, None);
+        #[doc = " [`Self::gin_conv`] with [`Options`]: the method's keywords, `hidden_channels` by name, `out_channels` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `hidden_channels` (int|float|bool|str|None|tuple|list, default `None`): The MLP's hidden width.\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `eps` (int|float|bool|str|None|tuple|list, default `0.0`): The weight of the node's own features beyond 1."] rw gin_conv_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__GIN_CONV.get()?, View::none(), None, Some(options));
+        #[doc = " `spectral_conv1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `modes` by name in [`Options`]."] rw spectral_conv1d() -> () = call_self(M_SEQUENTIAL__SPECTRAL_CONV1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::spectral_conv1d`] with [`Options`]: the method's keywords, `out_channels` by name, `modes` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `modes` (int|float|bool|str|None|tuple|list, default `None`): The Fourier modes kept."] rw spectral_conv1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__SPECTRAL_CONV1D.get()?, View::none(), None, Some(options));
+    }
+
     /// `gated` of the Python class: a typed core admission (its values checked by the core, in Python's
     /// order and words; every keyword through [`Options::keyword`], a list of tensors as
     /// [`Value::Tensors`]).
@@ -16755,6 +17006,17 @@ impl Sequential {
         let arrays_: [Option<ArrayRef<'_>>; 0] = [];
         self.inner.call_admit(M_SEQUENTIAL__GATED.get()?, &arrays_, None, &["self"], Some(options))?;
         Ok(())
+    }
+
+    crate::runtime::members! {
+        #[doc = " `multihead_attention` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `embed_dim`, `num_heads`, `dropout`, `bias`, `add_bias_kv`, `add_zero_attn`, `kdim`, `vdim`, `batch_first` by name in [`Options`]."] rw multihead_attention() -> () = call_self(M_SEQUENTIAL__MULTIHEAD_ATTENTION.get()?, View::none(), None, None);
+        #[doc = " [`Self::multihead_attention`] with [`Options`]: the method's keywords, `embed_dim` by name, `num_heads` by name, `dropout` by name, `bias` by name, `add_bias_kv` by name, `add_zero_attn` by name, `kdim` by name, `vdim` by name, `batch_first` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `embed_dim` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `num_heads` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides embed_dim.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.0`): Dropout on the attention weights.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Biases on the projections.\n - `add_bias_kv` (int|float|bool|str|None|tuple|list, default `False`): Must be False.\n - `add_zero_attn` (int|float|bool|str|None|tuple|list, default `False`): Must be False.\n - `kdim` (int|float|bool|str|None|tuple|list, default `None`): The keys' width (with source).\n - `vdim` (int|float|bool|str|None|tuple|list, default `None`): The values' width, equal to kdim.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `source` (int|float|bool|str|None|tuple|list, default `None`): The earlier layer the keys and values read (None: self-attention).\n - `is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions.\n - `attn_mask` (int|float|bool|str|None|tuple|list, default `None`): None or 'causal'.\n - `key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys (the fit's lengths)."] rw multihead_attention_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__MULTIHEAD_ATTENTION.get()?, View::none(), None, Some(options));
+        #[doc = " `positional_encoding` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_model`, `dropout`, `max_len` by name in [`Options`]."] rw positional_encoding() -> () = call_self(M_SEQUENTIAL__POSITIONAL_ENCODING.get()?, View::none(), None, None);
+        #[doc = " [`Self::positional_encoding`] with [`Options`]: the method's keywords, `d_model` by name, `dropout` by name, `max_len` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_model` (int|float|bool|str|None|tuple|list, default `None`): The model width; even.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.1`): Dropout after the encoding.\n - `max_len` (int|float|bool|str|None|tuple|list, default `5000`): The longest sequence, at most 8192."] rw positional_encoding_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__POSITIONAL_ENCODING.get()?, View::none(), None, Some(options));
+        #[doc = " `transformer_encoder_layer` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_model`, `nhead`, `dim_feedforward`, `dropout`, `activation`, `layer_norm_eps`, `batch_first`, `norm_first`, `bias` by name in [`Options`]."] rw transformer_encoder_layer() -> () = call_self(M_SEQUENTIAL__TRANSFORMER_ENCODER_LAYER.get()?, View::none(), None, None);
+        #[doc = " [`Self::transformer_encoder_layer`] with [`Options`]: the method's keywords, `d_model` by name, `nhead` by name, `dim_feedforward` by name, `dropout` by name, `activation` by name, `layer_norm_eps` by name, `batch_first` by name, `norm_first` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_model` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `nhead` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides d_model.\n - `dim_feedforward` (int|float|bool|str|None|tuple|list, default `2048`): The feed-forward width.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.1`): Dropout.\n - `activation` (int|float|bool|str|None|tuple|list, default `'relu'`): 'relu' or 'gelu'.\n - `layer_norm_eps` (int|float|bool|str|None|tuple|list, default `1e-05`): The norms' epsilon.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `norm_first` (int|float|bool|str|None|tuple|list, default `False`): Normalize before each block (pre-norm).\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions.\n - `key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys."] rw transformer_encoder_layer_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRANSFORMER_ENCODER_LAYER.get()?, View::none(), None, Some(options));
+        #[doc = " `transformer_decoder_layer` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `d_model`, `nhead`, `dim_feedforward`, `dropout`, `activation`, `layer_norm_eps`, `batch_first`, `norm_first`, `bias` by name in [`Options`]."] rw transformer_decoder_layer() -> () = call_self(M_SEQUENTIAL__TRANSFORMER_DECODER_LAYER.get()?, View::none(), None, None);
+        #[doc = " [`Self::transformer_decoder_layer`] with [`Options`]: the method's keywords, `d_model` by name, `nhead` by name, `dim_feedforward` by name, `dropout` by name, `activation` by name, `layer_norm_eps` by name, `batch_first` by name, `norm_first` by name, `bias` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `d_model` (int|float|bool|str|None|tuple|list, default `None`): The model width.\n - `nhead` (int|float|bool|str|None|tuple|list, default `None`): The heads; divides d_model.\n - `dim_feedforward` (int|float|bool|str|None|tuple|list, default `2048`): The feed-forward width.\n - `dropout` (int|float|bool|str|None|tuple|list, default `0.1`): Dropout.\n - `activation` (int|float|bool|str|None|tuple|list, default `'relu'`): 'relu' or 'gelu'.\n - `layer_norm_eps` (int|float|bool|str|None|tuple|list, default `1e-05`): The norms' epsilon.\n - `batch_first` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `norm_first` (int|float|bool|str|None|tuple|list, default `False`): Normalize before each block (pre-norm).\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Must be True.\n - `memory` (int|float|bool|str|None|tuple|list, default `None`): The earlier layer the cross-attention reads (None: set by transformer_decoder).\n - `tgt_is_causal` (int|float|bool|str|None|tuple|list, default `False`): Mask the future positions of the self-attention.\n - `tgt_key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys of the self-attention.\n - `memory_key_padding_mask` (int|float|bool|str|None|tuple|list, default `False`): Mask the padded keys of the cross-attention."] rw transformer_decoder_layer_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__TRANSFORMER_DECODER_LAYER.get()?, View::none(), None, Some(options));
     }
 
     /// `transformer_encoder` of the Python class: a typed core admission (its values checked by the core, in Python's
@@ -16776,15 +17038,52 @@ impl Sequential {
     }
 
     crate::runtime::members! {
+        #[doc = " `conv_transpose1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `output_padding`, `groups`, `bias`, `dilation` by name in [`Options`]."] rw conv_transpose1d() -> () = call_self(M_SEQUENTIAL__CONV_TRANSPOSE1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::conv_transpose1d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `output_padding` by name, `groups` by name, `bias` by name, `dilation` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The window.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between the input positions in the output.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Positions removed at both ends of the output.\n - `output_padding` (int|float|bool|str|None|tuple|list, default `0`): Positions added at the end, smaller than the stride.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups; divides out_channels.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `dilation` (int|float|bool|str|None|tuple|list, default `1`): The spacing between kernel taps."] rw conv_transpose1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV_TRANSPOSE1D.get()?, View::none(), None, Some(options));
+        #[doc = " `conv_transpose2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `out_channels`, `kernel_size`, `stride`, `padding`, `output_padding`, `groups`, `bias`, `dilation` by name in [`Options`]."] rw conv_transpose2d() -> () = call_self(M_SEQUENTIAL__CONV_TRANSPOSE2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::conv_transpose2d`] with [`Options`]: the method's keywords, `out_channels` by name, `kernel_size` by name, `stride` by name, `padding` by name, `output_padding` by name, `groups` by name, `bias` by name, `dilation` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `out_channels` (int|float|bool|str|None|tuple|list, default `None`): Channels of the output.\n - `kernel_size` (int|float|bool|str|None|tuple|list, default `None`): The square window.\n - `stride` (int|float|bool|str|None|tuple|list, default `1`): The step between the input positions in the output.\n - `padding` (int|float|bool|str|None|tuple|list, default `0`): Positions removed at both ends of each output axis.\n - `output_padding` (int|float|bool|str|None|tuple|list, default `0`): Positions added at the end of each axis, smaller than the stride.\n - `groups` (int|float|bool|str|None|tuple|list, default `1`): Channel groups; divides out_channels.\n - `bias` (int|float|bool|str|None|tuple|list, default `True`): Add a learned bias per output channel.\n - `dilation` (int|float|bool|str|None|tuple|list, default `1`): The spacing between kernel taps."] rw conv_transpose2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONV_TRANSPOSE2D.get()?, View::none(), None, Some(options));
+        #[doc = " `adaptive_avg_pool2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `output_size` by name in [`Options`]."] rw adaptive_avg_pool2d() -> () = call_self(M_SEQUENTIAL__ADAPTIVE_AVG_POOL2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::adaptive_avg_pool2d`] with [`Options`]: the method's keywords, `output_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `output_size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer or (height, width)."] rw adaptive_avg_pool2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ADAPTIVE_AVG_POOL2D.get()?, View::none(), None, Some(options));
+        #[doc = " `adaptive_max_pool2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `output_size` by name in [`Options`]."] rw adaptive_max_pool2d() -> () = call_self(M_SEQUENTIAL__ADAPTIVE_MAX_POOL2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::adaptive_max_pool2d`] with [`Options`]: the method's keywords, `output_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `output_size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer or (height, width)."] rw adaptive_max_pool2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ADAPTIVE_MAX_POOL2D.get()?, View::none(), None, Some(options));
+        #[doc = " `adaptive_max_pool1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `output_size` by name in [`Options`]."] rw adaptive_max_pool1d() -> () = call_self(M_SEQUENTIAL__ADAPTIVE_MAX_POOL1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::adaptive_max_pool1d`] with [`Options`]: the method's keywords, `output_size` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `output_size` (int|float|bool|str|None|tuple|list, default `None`): The output length."] rw adaptive_max_pool1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ADAPTIVE_MAX_POOL1D.get()?, View::none(), None, Some(options));
+        #[doc = " `global_max_pool` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`)."] rw global_max_pool() -> () = call_self(M_SEQUENTIAL__GLOBAL_MAX_POOL.get()?, View::none(), None, None);
+        #[doc = " `zero_pad1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding` by name in [`Options`]."] rw zero_pad1d() -> () = call_self(M_SEQUENTIAL__ZERO_PAD1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::zero_pad1d`] with [`Options`]: the method's keywords, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right); negative crops."] rw zero_pad1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ZERO_PAD1D.get()?, View::none(), None, Some(options));
+        #[doc = " `zero_pad2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding` by name in [`Options`]."] rw zero_pad2d() -> () = call_self(M_SEQUENTIAL__ZERO_PAD2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::zero_pad2d`] with [`Options`]: the method's keywords, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right, top, bottom); negative crops."] rw zero_pad2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ZERO_PAD2D.get()?, View::none(), None, Some(options));
+        #[doc = " `constant_pad1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding`, `value` by name in [`Options`]."] rw constant_pad1d() -> () = call_self(M_SEQUENTIAL__CONSTANT_PAD1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::constant_pad1d`] with [`Options`]: the method's keywords, `padding` by name, `value` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right); negative crops.\n - `value` (int|float|bool|str|None|tuple|list, default `None`): The padding's value."] rw constant_pad1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONSTANT_PAD1D.get()?, View::none(), None, Some(options));
+        #[doc = " `constant_pad2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding`, `value` by name in [`Options`]."] rw constant_pad2d() -> () = call_self(M_SEQUENTIAL__CONSTANT_PAD2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::constant_pad2d`] with [`Options`]: the method's keywords, `padding` by name, `value` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right, top, bottom); negative crops.\n - `value` (int|float|bool|str|None|tuple|list, default `None`): The padding's value."] rw constant_pad2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__CONSTANT_PAD2D.get()?, View::none(), None, Some(options));
+        #[doc = " `reflection_pad1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding` by name in [`Options`]."] rw reflection_pad1d() -> () = call_self(M_SEQUENTIAL__REFLECTION_PAD1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::reflection_pad1d`] with [`Options`]: the method's keywords, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right)."] rw reflection_pad1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__REFLECTION_PAD1D.get()?, View::none(), None, Some(options));
+        #[doc = " `reflection_pad2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding` by name in [`Options`]."] rw reflection_pad2d() -> () = call_self(M_SEQUENTIAL__REFLECTION_PAD2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::reflection_pad2d`] with [`Options`]: the method's keywords, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right, top, bottom)."] rw reflection_pad2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__REFLECTION_PAD2D.get()?, View::none(), None, Some(options));
+        #[doc = " `replication_pad1d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding` by name in [`Options`]."] rw replication_pad1d() -> () = call_self(M_SEQUENTIAL__REPLICATION_PAD1D.get()?, View::none(), None, None);
+        #[doc = " [`Self::replication_pad1d`] with [`Options`]: the method's keywords, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right)."] rw replication_pad1d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__REPLICATION_PAD1D.get()?, View::none(), None, Some(options));
+        #[doc = " `replication_pad2d` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `padding` by name in [`Options`]."] rw replication_pad2d() -> () = call_self(M_SEQUENTIAL__REPLICATION_PAD2D.get()?, View::none(), None, None);
+        #[doc = " [`Self::replication_pad2d`] with [`Options`]: the method's keywords, `padding` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `padding` (int|float|bool|str|None|tuple|list, default `None`): An integer or (left, right, top, bottom)."] rw replication_pad2d_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__REPLICATION_PAD2D.get()?, View::none(), None, Some(options));
+        #[doc = " `upsample` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `size`, `scale_factor`, `mode`, `align_corners` by name in [`Options`]."] rw upsample() -> () = call_self(M_SEQUENTIAL__UPSAMPLE.get()?, View::none(), None, None);
+        #[doc = " [`Self::upsample`] with [`Options`]: the method's keywords, `size` by name, `scale_factor` by name, `mode` by name, `align_corners` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `size` (int|float|bool|str|None|tuple|list, default `None`): The output size: an integer or (height, width) (or (length,)).\n - `scale_factor` (int|float|bool|str|None|tuple|list, default `None`): One factor for every axis; give either size or scale_factor.\n - `mode` (int|float|bool|str|None|tuple|list, default `'nearest'`): 'nearest', 'linear', 'bilinear' or 'trilinear'.\n - `align_corners` (int|float|bool|str|None|tuple|list, default `None`): With a linear mode: align the corner positions."] rw upsample_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__UPSAMPLE.get()?, View::none(), None, Some(options));
+        #[doc = " `pixel_shuffle` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `upscale_factor` by name in [`Options`]."] rw pixel_shuffle() -> () = call_self(M_SEQUENTIAL__PIXEL_SHUFFLE.get()?, View::none(), None, None);
+        #[doc = " [`Self::pixel_shuffle`] with [`Options`]: the method's keywords, `upscale_factor` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `upscale_factor` (int|float|bool|str|None|tuple|list, default `None`): The factor of each spatial axis."] rw pixel_shuffle_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PIXEL_SHUFFLE.get()?, View::none(), None, Some(options));
+        #[doc = " `pixel_unshuffle` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `downscale_factor` by name in [`Options`]."] rw pixel_unshuffle() -> () = call_self(M_SEQUENTIAL__PIXEL_UNSHUFFLE.get()?, View::none(), None, None);
+        #[doc = " [`Self::pixel_unshuffle`] with [`Options`]: the method's keywords, `downscale_factor` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `downscale_factor` (int|float|bool|str|None|tuple|list, default `None`): The factor of each spatial axis."] rw pixel_unshuffle_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__PIXEL_UNSHUFFLE.get()?, View::none(), None, Some(options));
         #[doc = " `layers` of the Python class: no input -> its named outputs ([`Outputs`]: `records`)."] ro layers() -> Outputs = call_result(M_SEQUENTIAL__LAYERS.get()?, View::none(), None, None);
-        #[doc = " `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `epochs` (int, default `10`): Passes over the training data.\n - `batch_size` (int|None, default `None`): Samples per optimizer step (None: 32, or the earlier fit's with resume).\n - `shuffle` (bool|None, default `None`): Shuffle every epoch (None: True, or the earlier fit's with resume).\n - `seed` (int, default `0`): The seed of the initial weights, the shuffles and dropout.\n - `resume` (bool, default `False`): Continue the earlier fit (its parameters, optimizer state and schedule position).\n - `restore_best_weights` (bool, default `False`): Keep the parameters of the best validation epoch (needs validation_data).\n - `source` (estimator|None, default `None`): A BatchSource streaming the training data (X and y None).\n - `steps` (int|None, default `None`): With source: train at most this many batches in this call.\n - `y_ndim` (int|None, default `None`): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.\n - `devices` (int|list|None, default `None`): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way).\n - `logical_shards` (int|None, default `None`): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.\n - `checkpoint_every` (int|None, default `None`): Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch.\n - `checkpoint_path` (str|None, default `None`): The checkpoint file each period replaces (with checkpoint_every)."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
-        #[doc = " `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`]."] ro predict['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), None);
-        #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), Some(options));
+        #[doc = " `compile` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `loss`, `optimizer`, `lr` by name in [`Options`]."] rw compile() -> () = call_self(M_SEQUENTIAL__COMPILE.get()?, View::none(), None, None);
+        #[doc = " [`Self::compile`] with [`Options`]: the method's keywords, `loss` by name, `optimizer` by name, `lr` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `loss` (int|float|bool|str|None|tuple|list, default `'mse'`): The loss: 'mse', 'cross_entropy', 'bce_with_logits', 'huber', 'token_cross_entropy', 'l1', 'smooth_l1', 'nll', 'kl_div', 'ctc', 'dice', 'dice_ce', 'bce', 'poisson_nll', 'soft_margin', 'multilabel_soft_margin', 'hinge_embedding' or 'multi_margin'.\n - `optimizer` (int|float|bool|str|None|tuple|list, default `'adam'`): 'sgd', 'momentum', 'adam', 'adamw', 'rmsprop', 'adagrad', 'lamb', 'adafactor', 'adamax', 'nadam', 'radam' or 'adadelta'.\n - `lr` (int|float|bool|str|None|tuple|list, default `0.001`): The learning rate.\n - `momentum` (int|float|bool|str|None|tuple|list, default `None`): 'momentum' and 'rmsprop': the momentum (None: 0.9 and 0).\n - `nesterov` (int|float|bool|str|None|tuple|list, default `False`): 'momentum': Nesterov momentum.\n - `beta1` (int|float|bool|str|None|tuple|list, default `0.9`): Adam's first-moment decay.\n - `beta2` (int|float|bool|str|None|tuple|list, default `0.999`): Adam's second-moment decay.\n - `eps` (int|float|bool|str|None|tuple|list, default `None`): The optimizer's epsilon; None is its PyTorch default.\n - `weight_decay` (int|float|bool|str|None|tuple|list, default `None`): Weight decay; None is the optimizer's default.\n - `schedule` (int|float|bool|str|None|tuple|list, default `'constant'`): The learning-rate schedule.\n - `step_size` (int|float|bool|str|None|tuple|list, default `1`): 'step': epochs between decays.\n - `gamma` (int|float|bool|str|None|tuple|list, default `None`): The decay factor (None: 0.1).\n - `huber_delta` (int|float|bool|str|None|tuple|list, default `1.0`): 'huber': the delta.\n - `tol` (int|float|bool|str|None|tuple|list, default `0.0001`): Early stopping's improvement threshold.\n - `n_iter_no_change` (int|float|bool|str|None|tuple|list, default `0`): Epochs without improvement before stopping (0: never).\n - `reduction` (int|float|bool|str|None|tuple|list, default `'mean'`): 'mean', 'sum' or 'batchmean'.\n - `pos_weight` (int|float|bool|str|None|tuple|list, default `1.0`): 'bce_with_logits': the positive class weight.\n - `beta` (int|float|bool|str|None|tuple|list, default `1.0`): 'smooth_l1': the beta.\n - `blank` (int|float|bool|str|None|tuple|list, default `0`): 'ctc': the blank class.\n - `zero_infinity` (int|float|bool|str|None|tuple|list, default `False`): 'ctc': zero the infinite losses.\n - `alpha` (int|float|bool|str|None|tuple|list, default `0.99`): 'rmsprop': the smoothing constant.\n - `centered` (int|float|bool|str|None|tuple|list, default `False`): 'rmsprop': centered.\n - `lr_decay` (int|float|bool|str|None|tuple|list, default `0.0`): 'adagrad': the learning-rate decay.\n - `initial_accumulator_value` (int|float|bool|str|None|tuple|list, default `0.0`): 'adagrad': the accumulators' start.\n - `max_grad_norm` (int|float|bool|str|None|tuple|list, default `'auto'`): The gradient clip norm; 'auto' is 1.0 for 'lamb' and no clip otherwise.\n - `trust_clip` (int|float|bool|str|None|tuple|list, default `False`): 'lamb': clip the trust ratio.\n - `always_adapt` (int|float|bool|str|None|tuple|list, default `False`): 'lamb': adapt every parameter.\n - `milestones` (int|float|bool|str|None|tuple|list, default `None`): 'multi_step': 1 to 8 rising epochs.\n - `T_max` (int|float|bool|str|None|tuple|list, default `None`): 'cosine': the epochs of one half cycle.\n - `eta_min` (int|float|bool|str|None|tuple|list, default `0.0`): The schedule's lowest rate.\n - `T_0` (int|float|bool|str|None|tuple|list, default `None`): 'cosine_warm_restarts': the first cycle's epochs.\n - `T_mult` (int|float|bool|str|None|tuple|list, default `1`): 'cosine_warm_restarts': the cycle growth.\n - `warmup_steps` (int|float|bool|str|None|tuple|list, default `0`): The warmup's optimizer steps.\n - `total_steps` (int|float|bool|str|None|tuple|list, default `None`): The schedule's optimizer steps.\n - `pct_start` (int|float|bool|str|None|tuple|list, default `0.3`): 'one_cycle': the rising fraction.\n - `anneal_strategy` (int|float|bool|str|None|tuple|list, default `'cos'`): 'one_cycle': 'cos' or 'linear'.\n - `div_factor` (int|float|bool|str|None|tuple|list, default `25.0`): 'one_cycle': the initial rate's divisor.\n - `final_div_factor` (int|float|bool|str|None|tuple|list, default `10000.0`): 'one_cycle': the final rate's divisor.\n - `three_phase` (int|float|bool|str|None|tuple|list, default `False`): 'one_cycle': three phases.\n - `factor` (int|float|bool|str|None|tuple|list, default `None`): 'reduce_on_plateau' (None: 0.1) and 'constant_factor' (None: 1/3).\n - `patience` (int|float|bool|str|None|tuple|list, default `10`): 'reduce_on_plateau': epochs without improvement.\n - `threshold` (int|float|bool|str|None|tuple|list, default `0.0001`): 'reduce_on_plateau': the improvement threshold.\n - `cooldown` (int|float|bool|str|None|tuple|list, default `0`): 'reduce_on_plateau': epochs after a reduction.\n - `min_lr` (int|float|bool|str|None|tuple|list, default `0.0`): 'reduce_on_plateau': the lowest rate.\n - `cycle_momentum` (int|float|bool|str|None|tuple|list, default `True`): 'one_cycle' and 'cyclic': must be False (the rate only cycles).\n - `param_groups` (list|None, default `None`): Optimizer settings per group of parameters, as PyTorch's param_groups: each names its parameters with 'layers' (layer indices) or 'params' (state_dict names) and may set lr, weight_decay and the optimizer's own settings.\n - `no_decay` (str|list|None, default `None`): Parameter-name endings (such as 'bias') whose parameters train with weight_decay=0.\n - `start_factor` (int|float|bool|str|None|tuple|list, default `0.3333333333333333`): 'linear': the first factor.\n - `end_factor` (int|float|bool|str|None|tuple|list, default `1.0`): 'linear': the last factor.\n - `total_iters` (int|float|bool|str|None|tuple|list, default `5`): 'linear', 'constant_factor', 'polynomial': the epochs.\n - `power` (int|float|bool|str|None|tuple|list, default `1.0`): 'polynomial': the exponent.\n - `base_lr` (int|float|bool|str|None|tuple|list, default `None`): 'cyclic': the lower rate (None: lr).\n - `max_lr` (int|float|bool|str|None|tuple|list, default `None`): 'cyclic': the upper rate.\n - `step_size_up` (int|float|bool|str|None|tuple|list, default `2000`): 'cyclic': optimizer steps up.\n - `step_size_down` (int|float|bool|str|None|tuple|list, default `None`): 'cyclic': optimizer steps down (None: step_size_up).\n - `mode` (int|float|bool|str|None|tuple|list, default `'triangular'`): 'cyclic': 'triangular', 'triangular2' or 'exp_range'.\n - `scale_fn` (int|float|bool|str|None|tuple|list, default `None`): 'cyclic': must be None (a Python function cannot run in a fit).\n - `scale_mode` (int|float|bool|str|None|tuple|list, default `'cycle'`): 'cyclic': 'cycle' or 'iterations'.\n - `momentum_decay` (int|float|bool|str|None|tuple|list, default `0.004`): 'nadam': the momentum decay.\n - `decoupled_weight_decay` (int|float|bool|str|None|tuple|list, default `False`): 'nadam' and 'radam': AdamW-style weight decay.\n - `rho` (int|float|bool|str|None|tuple|list, default `0.9`): 'adadelta': the running averages' decay.\n - `clip_grad_value` (int|float|bool|str|None|tuple|list, default `None`): Clip every gradient value to this bound.\n - `accumulation_steps` (int|float|bool|str|None|tuple|list, default `1`): Batches whose gradients are summed per optimizer step.\n - `log_input` (int|float|bool|str|None|tuple|list, default `True`): 'poisson_nll': the input is a log rate.\n - `full` (int|float|bool|str|None|tuple|list, default `False`): 'poisson_nll': add the Stirling term.\n - `margin` (int|float|bool|str|None|tuple|list, default `1.0`): 'hinge_embedding' and 'multi_margin': the margin.\n - `ignore_index` (int|float|bool|str|None|tuple|list, default `None`): 'cross_entropy', 'nll', 'token_cross_entropy': the label that adds nothing.\n - `p` (int|float|bool|str|None|tuple|list, default `1`): 'multi_margin': 1 or 2.\n - `autocast` (int|float|bool|str|None|tuple|list, default `None`): Mixed-precision training (fast mode): None, 'float16' or 'bfloat16', as torch.autocast. Linear layers compute in that dtype from cast inputs and weights with float32 accumulation; every other layer runs as autocast runs it; parameters, optimizer state and the loss stay float32.\n - `grad_scaler` (int|float|bool|str|None|tuple|list, default `False`): Scale the loss and skip steps with non-finite gradients, as torch.amp.GradScaler (fast mode; sgd, momentum, adam, adamw, rmsprop, adagrad and adamax).\n - `init_scale` (int|float|bool|str|None|tuple|list, default `65536.0`): grad_scaler: the starting loss scale.\n - `growth_factor` (int|float|bool|str|None|tuple|list, default `2.0`): grad_scaler: the factor the scale grows by after growth_interval finite steps (> 1).\n - `backoff_factor` (int|float|bool|str|None|tuple|list, default `0.5`): grad_scaler: the factor the scale shrinks by after a step with non-finite gradients (< 1).\n - `growth_interval` (int|float|bool|str|None|tuple|list, default `2000`): grad_scaler: consecutive finite steps before the scale grows."] rw compile_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__COMPILE.get()?, View::none(), None, Some(options));
+        #[doc = " `fit` of the Python class: `X` (optional), `y` (optional) -> the estimator, fitted in place. Its arrays `lengths`, `target_lengths`, `graph`, `graph_weight`, `validation_data` by name through [`Options::array`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::fit`] with [`Options`]: the method's keywords, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `epochs` (int, default `10`): Passes over the training data.\n - `batch_size` (int|None, default `None`): Samples per optimizer step (None: 32, or the earlier fit's with resume).\n - `shuffle` (bool|None, default `None`): Shuffle every epoch (None: True, or the earlier fit's with resume).\n - `seed` (int, default `0`): The seed of the initial weights, the shuffles and dropout.\n - `resume` (bool, default `False`): Continue the earlier fit (its parameters, optimizer state and schedule position).\n - `restore_best_weights` (bool, default `False`): Keep the parameters of the best validation epoch (needs validation_data).\n - `source` (estimator|None, default `None`): A BatchSource streaming the training data (X and y None).\n - `steps` (int|None, default `None`): With source: train at most this many batches in this call.\n - `y_ndim` (int|None, default `None`): y's rank (1: (n,), 2: (n, o)); filled by the adapter from y.\n - `devices` (int|list|None, default `None`): Train data-parallel on these devices: each batch is split into logical shards, each device runs the same forward and backward on its shards, the gradients are summed in shard order and one optimizer step is taken (None: one device). Also with source= (each batch the source gives is split the same way).\n - `logical_shards` (int|None, default `None`): Shards per batch (None: the number of devices). The result depends on logical_shards, never on the number of devices: keep it fixed to move a run between device counts with the same values.\n - `checkpoint_every` (int|None, default `None`): Write checkpoint_path every this many optimizer batches, at a batch boundary; from_checkpoint and fit(resume=True) continue at the next batch.\n - `checkpoint_path` (str|None, default `None`): The checkpoint file each period replaces (with checkpoint_every)."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_SEQUENTIAL__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " `predict` of the Python class: `X` -> `F32[n,o]`. `lengths`, `dtype`, `graph` by name in [`Options`]. Its arrays `graph_weight` by name through [`Options::array`]."] ro predict['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), None);
+        #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast (the output stays float32); a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT.get()?, x.into(), Some(options));
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SEQUENTIAL__PREDICT.get()?, x.into(), dst, None);
-        #[doc = " `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`]."] ro predict_proba['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), None);
-        #[doc = " [`Self::predict_proba`] with [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype."] ro predict_proba_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), Some(options));
+        #[doc = " `predict_proba` of the Python class: `X` -> `F32[n,c]`. `lengths`, `dtype`, `graph` by name in [`Options`]. Its arrays `graph_weight` by name through [`Options::array`]."] ro predict_proba['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), None);
+        #[doc = " [`Self::predict_proba`] with [`Options`]: the method's keywords, `lengths` by name, `dtype` by name, `graph` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `dtype` (str, default `'float32'`): 'float16' runs a float32 model's forward under float16 autocast; a float64 model refuses it and a float16 model predicts in float16. A model converted by to(dtype=) answers in its own dtype."] ro predict_proba_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> NdArray = call_rows_any(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), Some(options));
         #[doc = " [`Self::predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_SEQUENTIAL__PREDICT_PROBA.get()?, x.into(), dst, None);
+        #[doc = " `add` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `kind` by name in [`Options`]."] rw add() -> () = call_self(M_SEQUENTIAL__ADD.get()?, View::none(), None, None);
+        #[doc = " [`Self::add`] with [`Options`]: the method's keywords, `kind` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `kind` (str|estimator|int|float|bool|None|tuple|list, default `None`): A layer name, added with its default arguments (as the layer's own method called with none), or a layer object (Conv3d, ConvTranspose2d, ConvTranspose3d, Upsample, AFNO2D)."] rw add_with['a](options: &Options<'a>) -> () = call_self(M_SEQUENTIAL__ADD.get()?, View::none(), None, Some(options));
     }
 
     /// `train_step` of the Python class: a typed core admission (its values checked by the core, in Python's
@@ -16974,8 +17273,8 @@ crate::runtime::estimator_type! {
 impl SessionBuilder {
     crate::runtime::setters! {
         #[doc = " Record each operation so backward can differentiate the composition. Python default: `False`."] record(bool) c"record" => |value| Value::Bool(value);
-        #[doc = " Numeric mode: None uses the library's. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the session runs: None on this library's column. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode: None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the session runs: None on this library's column. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20192,8 +20491,8 @@ impl PLSRegressionBuilder {
         #[doc = " Maximum NIPALS iterations per component. Python default: `500`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " NIPALS convergence tolerance. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; inputs are never modified. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20259,8 +20558,8 @@ impl PLSCanonicalBuilder {
         #[doc = " Maximum NIPALS iterations per component. Python default: `500`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " NIPALS convergence tolerance. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; inputs are never modified. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20322,8 +20621,8 @@ impl CCABuilder {
         #[doc = " Maximum NIPALS iterations per component. Python default: `500`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " NIPALS convergence tolerance. Python default: `1e-06`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; inputs are never modified. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20385,8 +20684,8 @@ impl RobustScalerBuilder {
         #[doc = " ``(q_min, q_max)`` percentiles, with ``0 <= q_min <= q_max <= 100``; otherwise fit raises ``ValueError``. Python default: `(25.0, 75.0)`."] quantile_range(&[f64]) c"quantile_range" => |value| Value::Numbers(value.to_vec());
         #[doc = " Accepted for scikit-learn compatibility; transform always returns a new array. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
         #[doc = " Also divide the scale by ``norm.ppf(q_max) - norm.ppf(q_min)``, so that normally distributed data ends with unit variance. Python default: `False`."] unit_variance(bool) c"unit_variance" => |value| Value::Bool(value);
-        #[doc = " Numeric mode; None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode; None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20425,8 +20724,8 @@ crate::runtime::estimator_type! {
 impl MaxAbsScalerBuilder {
     crate::runtime::setters! {
         #[doc = " Accepted for scikit-learn compatibility; transform always returns a new array. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
-        #[doc = " Numeric mode; None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode; None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20467,7 +20766,7 @@ impl BinarizerBuilder {
     crate::runtime::setters! {
         #[doc = " Values above this become 1. Python default: `0.0`."] threshold(f64) c"threshold" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; transform always returns a new array. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20506,7 +20805,7 @@ impl NormalizerBuilder {
     crate::runtime::setters! {
         #[doc = " Norm used for each row. Python default: `'l2'`."] norm(&str) c"norm" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for scikit-learn compatibility; transform always returns a new array. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20547,7 +20846,7 @@ impl PolynomialFeaturesBuilder {
         #[doc = " Only products of distinct columns (no powers of one column). Python default: `False`."] interaction_only(bool) c"interaction_only" => |value| Value::Bool(value);
         #[doc = " Include the constant column of ones. Python default: `True`."] include_bias(bool) c"include_bias" => |value| Value::Bool(value);
         #[doc = " Memory order of the output array; ``'F'`` returns the same values column-major. Python default: `'C'`."] order(&str) c"order" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20591,7 +20890,7 @@ impl QuantileTransformerBuilder {
         #[doc = " Above this many rows, fit uses ``subsample`` rows drawn without replacement. Python default: `10000`."] subsample(Option<i64>) c"subsample" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Seed for the subsample. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; transform always returns a new array. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20637,7 +20936,7 @@ impl PowerTransformerBuilder {
         #[doc = " ``'box-cox'`` requires strictly positive data (``ValueError`` otherwise). Python default: `'yeo-johnson'`."] method(&str) c"method" => |value| Value::Text(value.to_owned());
         #[doc = " Standardize the transformed columns. Python default: `True`."] standardize(bool) c"standardize" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; transform always returns a new array. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20687,7 +20986,7 @@ impl SimpleImputerBuilder {
         #[doc = " Accepted for scikit-learn compatibility; transform always returns a new array. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
         #[doc = " Append missing-indicator columns (1.0 where missing) for the features that had a missing value in fit, as scikit-learn's ``MissingIndicator``. Python default: `False`."] add_indicator(bool) c"add_indicator" => |value| Value::Bool(value);
         #[doc = " Keep columns that had no observed values in fit. Python default: `False`."] keep_empty_features(bool) c"keep_empty_features" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20734,7 +21033,7 @@ impl KBinsDiscretizerBuilder {
         #[doc = " Accepted for scikit-learn compatibility; the output is always float32. Python default: `None`."] dtype(Option<&str>) c"dtype" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Above this many rows, fit uses a resample of ``subsample`` rows drawn with replacement. Python default: `200000`."] subsample(Option<i64>) c"subsample" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Seed for the resample. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20785,7 +21084,7 @@ impl SplineTransformerBuilder {
         #[doc = " Memory order of the output array. Python default: `'C'`."] order(&str) c"order" => |value| Value::Text(value.to_owned());
         #[doc = " ``'error'`` raises ``ValueError`` on NaN; ``'zeros'`` leaves NaN out of the knots and encodes it as a block of zeros. Python default: `'error'`."] handle_missing(&str) c"handle_missing" => |value| Value::Text(value.to_owned());
         #[doc = " Must be False; True raises ``NotImplementedError``. Python default: `False`."] sparse_output(bool) c"sparse_output" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20832,7 +21131,7 @@ impl OrdinalEncoderBuilder {
         #[doc = " Code written for NaN. Python default: `None`."] encoded_missing_value(f64) c"encoded_missing_value" => |value| Value::Float(value);
         #[doc = " Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent code placed after the frequent ones. Python default: `None`."] min_frequency(impl Into<Value>) c"min_frequency" => |value| value.into();
         #[doc = " Upper limit on output codes per column, counting the infrequent code; must be ``>= 1``. Python default: `None`."] max_categories(Option<i64>) c"max_categories" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20882,7 +21181,7 @@ impl OneHotEncoderBuilder {
         #[doc = " Categories seen fewer times than this (an int ``>= 1``, or a fraction of the rows in ``(0, 1)``) are grouped into one infrequent column, the last of the feature's block. Python default: `None`."] min_frequency(impl Into<Value>) c"min_frequency" => |value| value.into();
         #[doc = " Upper limit on output columns per feature, counting the infrequent column; must be ``>= 1``. Python default: `None`."] max_categories(Option<i64>) c"max_categories" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " How output feature names are formed; only 'concat' (`<feature>_<category>`). Python default: `'concat'`."] feature_name_combiner(&str) c"feature_name_combiner" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20931,7 +21230,7 @@ impl TargetEncoderBuilder {
         #[doc = " Folds for ``fit_transform``. Python default: `5`."] cv(impl Into<Value>) c"cv" => |value| value.into();
         #[doc = " Shuffle the rows before splitting into folds. Python default: `True`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Seed for the shuffle. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -20973,7 +21272,7 @@ crate::runtime::estimator_type! {
 impl Log1pTransformerBuilder {
     crate::runtime::setters! {
         #[doc = " The logarithm's base; None is the natural logarithm. Python default: `None`."] base(Option<f64>) c"base" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21011,7 +21310,7 @@ crate::runtime::estimator_type! {
 impl ArcsinhTransformerBuilder {
     crate::runtime::setters! {
         #[doc = " Every value is divided by ``cofactor`` before the arcsinh. Python default: `5.0`."] cofactor(f64) c"cofactor" => |value| Value::Float(value);
-        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21056,7 +21355,7 @@ impl TotalCountNormalizerBuilder {
         #[doc = " The columns whose values make up each row's total, as column indices or a boolean mask of length ``n_features``. Python default: `None`."] columns(impl Into<Value>) c"columns" => |value| value.into();
         #[doc = " Leave out of the totals every column that holds more than ``max_fraction`` of some row's total in the data seen in fit (Scanpy's rule; with ``columns``, the fraction is of the subset total). Python default: `False`."] exclude_highly_expressed(bool) c"exclude_highly_expressed" => |value| Value::Bool(value);
         #[doc = " The fraction used by ``exclude_highly_expressed``. Python default: `0.05`."] max_fraction(f64) c"max_fraction" => |value| Value::Float(value);
-        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21097,7 +21396,7 @@ impl ClippedStandardScalerBuilder {
     crate::runtime::setters! {
         #[doc = " Subtract each column's mean before scaling. Python default: `True`."] zero_center(bool) c"zero_center" => |value| Value::Bool(value);
         #[doc = " Clip the scaled values at this bound; None does not clip. Python default: `None`."] max_value(Option<f64>) c"max_value" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21139,7 +21438,7 @@ crate::runtime::estimator_type! {
 
 impl RegressOutBuilder {
     crate::runtime::setters! {
-        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21187,7 +21486,7 @@ impl HighlyVariableGenesBuilder {
         #[doc = " The cutoff on the normalized dispersion when ``n_top_genes`` is None. Python default: `1.7976931348623157e+308`."] max_disp(f64) c"max_disp" => |value| Value::Float(value);
         #[doc = " The fraction of genes in each local fit of ``'seurat_v3'``. Python default: `0.3`."] span(f64) c"span" => |value| Value::Float(value);
         #[doc = " The number of mean bins of ``'seurat'``. Python default: `20`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
-        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the transformer runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21231,7 +21530,7 @@ crate::runtime::estimator_type! {
 
 impl LabelEncoderBuilder {
     crate::runtime::setters! {
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21270,7 +21569,7 @@ impl LabelBinarizerBuilder {
         #[doc = " Value for negative entries. Python default: `0`."] neg_label(i64) c"neg_label" => |value| Value::Int(value);
         #[doc = " Value for positive entries; must be greater than ``neg_label`` (``ValueError`` otherwise). Python default: `1`."] pos_label(i64) c"pos_label" => |value| Value::Int(value);
         #[doc = " Must be False; True raises ``NotImplementedError``. Python default: `False`."] sparse_output(bool) c"sparse_output" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21310,7 +21609,7 @@ impl MultiLabelBinarizerBuilder {
     crate::runtime::setters! {
         #[doc = " Class labels in the order of the output columns; None uses the sorted union of all labels in fit. Python default: `None`."] classes(impl Into<Value>) c"classes" => |value| value.into();
         #[doc = " Must be False; True raises ``NotImplementedError``. Python default: `False`."] sparse_output(bool) c"sparse_output" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21355,7 +21654,7 @@ impl ScrubletBuilder {
         #[doc = " Take ``log10(1 + x)`` of the normalized counts before standardizing. Python default: `False`."] log_transform(bool) c"log_transform" => |value| Value::Bool(value);
         #[doc = " The score above which a cell is called a doublet; None finds it automatically as the minimum between the two modes of the simulated doublets' score histogram. Python default: `None`."] threshold(Option<f64>) c"threshold" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Seed of the doublet simulation. Python default: `0`."] random_state(i64) c"random_state" => |value| Value::Int(value);
-        #[doc = " Where the detector runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the detector runs: ``'cpu'``, a GPU, or None for the default device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21399,7 +21698,7 @@ impl RandomStreamBuilder {
     crate::runtime::setters! {
         #[doc = " Seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Python default: `0`."] seed(impl Into<Value>) c"seed" => |value| value.into();
         #[doc = " Stream id in [0, 2**32): streams with the same seed are independent. Python default: `0`."] stream(i64) c"stream" => |value| Value::Int(value);
-        #[doc = " Where the draws run: None on this library's device; every device returns the same values. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the draws run: None on this library's device; every device returns the same values. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21466,7 +21765,7 @@ impl SobolBuilder {
         #[doc = " 32 (None means 32). Python default: `None`."] bits(Option<i64>) c"bits" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only None. Python default: `None`."] optimization(Option<&str>) c"optimization" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
-        #[doc = " Where the points are computed. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the points are computed. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21506,7 +21805,7 @@ impl HaltonBuilder {
         #[doc = " Scramble each digit by a random linear map drawn from seed. Python default: `True`."] scramble(bool) c"scramble" => |value| Value::Bool(value);
         #[doc = " Only None. Python default: `None`."] optimization(Option<&str>) c"optimization" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Scrambling seed in [0, 2**64); None means 0. A seed past int64 is given as its decimal text. Python default: `None`."] seed(impl Into<Value>) c"seed" => |value| value.into();
-        #[doc = " Where the points are computed. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the points are computed. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21544,8 +21843,8 @@ impl StandardScalerBuilder {
         #[doc = " If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
         #[doc = " Center the data before scaling. Python default: `True`."] with_mean(bool) c"with_mean" => |value| Value::Bool(value);
         #[doc = " Scale the data to unit variance. Python default: `True`."] with_std(bool) c"with_std" => |value| Value::Bool(value);
-        #[doc = " Numeric mode; None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode; None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21599,8 +21898,8 @@ impl MinMaxScalerBuilder {
         #[doc = " Target range `(min, max)`; both finite in float32, with `min < max` after rounding. Python default: `(0, 1)`."] feature_range(&[f64]) c"feature_range" => |value| Value::Numbers(value.to_vec());
         #[doc = " If False, transform in place when `X` is already a writable C-contiguous float32 buffer. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
         #[doc = " Clip transformed values to `feature_range`. Python default: `False`."] clip(bool) c"clip" => |value| Value::Bool(value);
-        #[doc = " Numeric mode; None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode; None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21664,7 +21963,7 @@ impl MakeScorerBuilder {
         #[doc = " Passed to score_func. Python default: `None`."] zero_division(impl Into<Value>) c"zero_division" => |value| value.into();
         #[doc = " Passed to score_func (fbeta_score's beta). Python default: `None`."] beta(f64) c"beta" => |value| Value::Float(value);
         #[doc = " Passed to score_func. Python default: `None`."] pos_label(impl Into<Value>) c"pos_label" => |value| value.into();
-        #[doc = " Passed to score_func. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Passed to score_func. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Passed to score_func. Python default: `None`."] sample_weight(impl Into<Value>) c"sample_weight" => |value| value.into();
         #[doc = " Passed to score_func. Python default: `None`."] labels(impl Into<Value>) c"labels" => |value| value.into();
         #[doc = " Passed to score_func. Python default: `None`."] multioutput(impl Into<Value>) c"multioutput" => |value| value.into();
@@ -21697,7 +21996,7 @@ crate::runtime::estimator_type! {
 impl VarianceThresholdBuilder {
     crate::runtime::setters! {
         #[doc = " Columns with variance at or below this are removed. Python default: `0.0`."] threshold(f64) c"threshold" => |value| Value::Float(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21739,7 +22038,7 @@ impl SelectKBestBuilder {
     crate::runtime::setters! {
         #[doc = " One of the scoring functions above, called as ``score_func(X, y)`` with its defaults. Python default: `'f_classif'`."] score_func(&str) c"score_func" => |value| Value::Text(value.to_owned());
         #[doc = " Number of columns to keep, ``0 <= k <= n_features`` (``ValueError`` otherwise), or ``'all'``. Python default: `10`."] k(impl Into<Value>) c"k" => |value| value.into();
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21794,7 +22093,7 @@ impl CategoricalHMMBuilder {
         #[doc = " Letters of the parameters the fit updates: 's' start, 't' transitions, 'e' emissions. Python default: `'ste'`."] params(&str) c"params" => |value| Value::Text(value.to_owned());
         #[doc = " Letters of the parameters initialized before the fit (uniform start and transitions, random emissions). Python default: `'ste'`."] init_params(&str) c"init_params" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for hmmlearn compatibility: both give the same result here. Python default: `'log'`."] implementation(&str) c"implementation" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21885,7 +22184,7 @@ impl GaussianHMMBuilder {
         #[doc = " Letters of the parameters the fit updates: 's' start, 't' transitions, 'm' means, 'c' covariances. Python default: `'stmc'`."] params(&str) c"params" => |value| Value::Text(value.to_owned());
         #[doc = " Letters of the parameters initialized before the fit. Python default: `'stmc'`."] init_params(&str) c"init_params" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for hmmlearn compatibility: both give the same result here. Python default: `'log'`."] implementation(&str) c"implementation" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -21972,7 +22271,7 @@ impl ParticleFilterBuilder {
         #[doc = " Must be False. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] qmc(bool) c"qmc" => |value| Value::Bool(value);
         #[doc = " Seed of the random stream (None is 0). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the computation runs. Every device returns the same result. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. Every device returns the same result. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22136,7 +22435,7 @@ impl LSTMRegressorBuilder {
         #[doc = " Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Python default: `None`."] optimizer_options(impl Into<Value>) c"optimizer_options" => |value| value.into();
         #[doc = " Unused by this model; accepted for a common signature. Python default: `'tanh'`."] nonlinearity(&str) c"nonlinearity" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
         #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
@@ -22150,7 +22449,7 @@ impl LSTMRegressorBuilder {
         #[doc = " Epochs without improvement before ``early_stopping`` stops. Python default: `10`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " The improvement of the validation loss that counts for ``early_stopping``. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Start `fit` from the fitted parameters when the shapes allow. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22162,13 +22461,14 @@ static M_LSTMREGRESSOR__SCORE: MethodCell = MethodCell::new(c"LSTMRegressor", c"
 static M_LSTMREGRESSOR__HIDDEN_SEQUENCE: MethodCell = MethodCell::new(c"LSTMRegressor", c"hidden_sequence");
 static M_LSTMREGRESSOR__STEP: MethodCell = MethodCell::new(c"LSTMRegressor", c"step");
 static M_LSTMREGRESSOR__STATE_DICT: MethodCell = MethodCell::new(c"LSTMRegressor", c"state_dict");
+static M_LSTMREGRESSOR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"LSTMRegressor", c"load_state_dict");
 
 impl LSTMRegressor {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_LSTMREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LSTMREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
-        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_LSTMREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LSTMREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]. Its arrays `validation_data` by name through [`Options::array`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_LSTMREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LSTMREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LSTMREGRESSOR__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps.\n - `h_0` (array|None, default `None`): Initial hidden state.\n - `c_0` (array|None, default `None`): Initial cell state (LSTM)."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_LSTMREGRESSOR__PREDICT.get()?, x.into(), Some(options));
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_LSTMREGRESSOR__PREDICT.get()?, x.into(), dst, None);
@@ -22179,6 +22479,8 @@ impl LSTMRegressor {
         #[doc = " `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_LSTMREGRESSOR__STEP.get()?, x.into(), None, None);
         #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name, `lengths` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h_0` (array|None, default `None`): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).\n - `c_0` (array|None, default `None`): Initial cell state (LSTM).\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_LSTMREGRESSOR__STEP.get()?, x.into(), None, Some(options));
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `params`)."] ro state_dict() -> Outputs = call_result(M_LSTMREGRESSOR__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_LSTMREGRESSOR__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_LSTMREGRESSOR__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
         #[doc = " All parameters as one flat float32 array (`[p]`, F32)."] ro params_() -> Matrix<f32> = attribute_matrix(c"params_");
@@ -22216,7 +22518,7 @@ impl LSTMClassifierBuilder {
         #[doc = " Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Python default: `None`."] optimizer_options(impl Into<Value>) c"optimizer_options" => |value| value.into();
         #[doc = " Unused by this model; accepted for a common signature. Python default: `'tanh'`."] nonlinearity(&str) c"nonlinearity" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
         #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
@@ -22230,7 +22532,7 @@ impl LSTMClassifierBuilder {
         #[doc = " Epochs without improvement before ``early_stopping`` stops. Python default: `10`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " The improvement of the validation loss that counts for ``early_stopping``. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Start `fit` from the fitted parameters when the shapes allow. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22243,13 +22545,14 @@ static M_LSTMCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"LSTMClassifier", 
 static M_LSTMCLASSIFIER__HIDDEN_SEQUENCE: MethodCell = MethodCell::new(c"LSTMClassifier", c"hidden_sequence");
 static M_LSTMCLASSIFIER__STEP: MethodCell = MethodCell::new(c"LSTMClassifier", c"step");
 static M_LSTMCLASSIFIER__STATE_DICT: MethodCell = MethodCell::new(c"LSTMClassifier", c"state_dict");
+static M_LSTMCLASSIFIER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"LSTMClassifier", c"load_state_dict");
 
 impl LSTMClassifier {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_LSTMCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LSTMCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
-        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_LSTMCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LSTMCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]. Its arrays `validation_data` by name through [`Options::array`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_LSTMCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_LSTMCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_LSTMCLASSIFIER__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps.\n - `h_0` (array|None, default `None`): Initial hidden state.\n - `c_0` (array|None, default `None`): Initial cell state (LSTM)."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Labels = call_labels(M_LSTMCLASSIFIER__PREDICT.get()?, x.into(), Some(options));
         #[doc = " `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_LSTMCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
@@ -22262,6 +22565,8 @@ impl LSTMClassifier {
         #[doc = " `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_LSTMCLASSIFIER__STEP.get()?, x.into(), None, None);
         #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name, `lengths` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h_0` (array|None, default `None`): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).\n - `c_0` (array|None, default `None`): Initial cell state (LSTM).\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_LSTMCLASSIFIER__STEP.get()?, x.into(), None, Some(options));
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `params`)."] ro state_dict() -> Outputs = call_result(M_LSTMCLASSIFIER__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_LSTMCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_LSTMCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
@@ -22300,7 +22605,7 @@ impl GRURegressorBuilder {
         #[doc = " Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Python default: `None`."] optimizer_options(impl Into<Value>) c"optimizer_options" => |value| value.into();
         #[doc = " Unused by this model; accepted for a common signature. Python default: `'tanh'`."] nonlinearity(&str) c"nonlinearity" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
         #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
@@ -22314,7 +22619,7 @@ impl GRURegressorBuilder {
         #[doc = " Epochs without improvement before ``early_stopping`` stops. Python default: `10`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " The improvement of the validation loss that counts for ``early_stopping``. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Start `fit` from the fitted parameters when the shapes allow. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22326,13 +22631,14 @@ static M_GRUREGRESSOR__SCORE: MethodCell = MethodCell::new(c"GRURegressor", c"sc
 static M_GRUREGRESSOR__HIDDEN_SEQUENCE: MethodCell = MethodCell::new(c"GRURegressor", c"hidden_sequence");
 static M_GRUREGRESSOR__STEP: MethodCell = MethodCell::new(c"GRURegressor", c"step");
 static M_GRUREGRESSOR__STATE_DICT: MethodCell = MethodCell::new(c"GRURegressor", c"state_dict");
+static M_GRUREGRESSOR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"GRURegressor", c"load_state_dict");
 
 impl GRURegressor {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_GRUREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_GRUREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
-        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_GRUREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_GRUREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]. Its arrays `validation_data` by name through [`Options::array`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_GRUREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_GRUREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GRUREGRESSOR__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps.\n - `h_0` (array|None, default `None`): Initial hidden state.\n - `c_0` (array|None, default `None`): Initial cell state (LSTM)."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_GRUREGRESSOR__PREDICT.get()?, x.into(), Some(options));
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_GRUREGRESSOR__PREDICT.get()?, x.into(), dst, None);
@@ -22343,6 +22649,8 @@ impl GRURegressor {
         #[doc = " `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GRUREGRESSOR__STEP.get()?, x.into(), None, None);
         #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name, `lengths` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h_0` (array|None, default `None`): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).\n - `c_0` (array|None, default `None`): Initial cell state (LSTM).\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GRUREGRESSOR__STEP.get()?, x.into(), None, Some(options));
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `params`)."] ro state_dict() -> Outputs = call_result(M_GRUREGRESSOR__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_GRUREGRESSOR__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_GRUREGRESSOR__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
         #[doc = " All parameters as one flat float32 array (`[p]`, F32)."] ro params_() -> Matrix<f32> = attribute_matrix(c"params_");
@@ -22380,7 +22688,7 @@ impl GRUClassifierBuilder {
         #[doc = " Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Python default: `None`."] optimizer_options(impl Into<Value>) c"optimizer_options" => |value| value.into();
         #[doc = " Unused by this model; accepted for a common signature. Python default: `'tanh'`."] nonlinearity(&str) c"nonlinearity" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
         #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
@@ -22394,7 +22702,7 @@ impl GRUClassifierBuilder {
         #[doc = " Epochs without improvement before ``early_stopping`` stops. Python default: `10`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " The improvement of the validation loss that counts for ``early_stopping``. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Start `fit` from the fitted parameters when the shapes allow. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22407,13 +22715,14 @@ static M_GRUCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"GRUClassifier", c"
 static M_GRUCLASSIFIER__HIDDEN_SEQUENCE: MethodCell = MethodCell::new(c"GRUClassifier", c"hidden_sequence");
 static M_GRUCLASSIFIER__STEP: MethodCell = MethodCell::new(c"GRUClassifier", c"step");
 static M_GRUCLASSIFIER__STATE_DICT: MethodCell = MethodCell::new(c"GRUClassifier", c"state_dict");
+static M_GRUCLASSIFIER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"GRUClassifier", c"load_state_dict");
 
 impl GRUClassifier {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_GRUCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_GRUCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
-        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_GRUCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_GRUCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]. Its arrays `validation_data` by name through [`Options::array`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_GRUCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_GRUCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_GRUCLASSIFIER__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps.\n - `h_0` (array|None, default `None`): Initial hidden state.\n - `c_0` (array|None, default `None`): Initial cell state (LSTM)."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Labels = call_labels(M_GRUCLASSIFIER__PREDICT.get()?, x.into(), Some(options));
         #[doc = " `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_GRUCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
@@ -22426,6 +22735,8 @@ impl GRUClassifier {
         #[doc = " `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_GRUCLASSIFIER__STEP.get()?, x.into(), None, None);
         #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name, `lengths` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h_0` (array|None, default `None`): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).\n - `c_0` (array|None, default `None`): Initial cell state (LSTM).\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_GRUCLASSIFIER__STEP.get()?, x.into(), None, Some(options));
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `params`)."] ro state_dict() -> Outputs = call_result(M_GRUCLASSIFIER__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_GRUCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_GRUCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
@@ -22464,7 +22775,7 @@ impl RNNRegressorBuilder {
         #[doc = " Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Python default: `None`."] optimizer_options(impl Into<Value>) c"optimizer_options" => |value| value.into();
         #[doc = " Activation of the recurrence, as `nn.RNN`. Python default: `'tanh'`."] nonlinearity(&str) c"nonlinearity" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
         #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
@@ -22478,7 +22789,7 @@ impl RNNRegressorBuilder {
         #[doc = " Epochs without improvement before ``early_stopping`` stops. Python default: `10`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " The improvement of the validation loss that counts for ``early_stopping``. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Start `fit` from the fitted parameters when the shapes allow. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22490,13 +22801,14 @@ static M_RNNREGRESSOR__SCORE: MethodCell = MethodCell::new(c"RNNRegressor", c"sc
 static M_RNNREGRESSOR__HIDDEN_SEQUENCE: MethodCell = MethodCell::new(c"RNNRegressor", c"hidden_sequence");
 static M_RNNREGRESSOR__STEP: MethodCell = MethodCell::new(c"RNNRegressor", c"step");
 static M_RNNREGRESSOR__STATE_DICT: MethodCell = MethodCell::new(c"RNNRegressor", c"state_dict");
+static M_RNNREGRESSOR__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"RNNRegressor", c"load_state_dict");
 
 impl RNNRegressor {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RNNREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RNNREGRESSOR__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
-        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RNNREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RNNREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]. Its arrays `validation_data` by name through [`Options::array`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RNNREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RNNREGRESSOR__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " `predict` of the Python class: `X` -> `F32[n,o]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RNNREGRESSOR__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps.\n - `h_0` (array|None, default `None`): Initial hidden state.\n - `c_0` (array|None, default `None`): Initial cell state (LSTM)."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Matrix<f32> = call_rows(M_RNNREGRESSOR__PREDICT.get()?, x.into(), Some(options));
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_RNNREGRESSOR__PREDICT.get()?, x.into(), dst, None);
@@ -22507,6 +22819,8 @@ impl RNNRegressor {
         #[doc = " `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RNNREGRESSOR__STEP.get()?, x.into(), None, None);
         #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name, `lengths` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h_0` (array|None, default `None`): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).\n - `c_0` (array|None, default `None`): Initial cell state (LSTM).\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_RNNREGRESSOR__STEP.get()?, x.into(), None, Some(options));
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `params`)."] ro state_dict() -> Outputs = call_result(M_RNNREGRESSOR__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_RNNREGRESSOR__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_RNNREGRESSOR__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
         #[doc = " All parameters as one flat float32 array (`[p]`, F32)."] ro params_() -> Matrix<f32> = attribute_matrix(c"params_");
@@ -22544,7 +22858,7 @@ impl RNNClassifierBuilder {
         #[doc = " Seed of the weight initialization and the shuffle; None uses a fixed seed (0), so an unseeded fit gives the same result every run. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Extra optimizer arguments under their PyTorch names (for example ``{'betas': (0.9, 0.99), 'weight_decay': 0.01}``). Python default: `None`."] optimizer_options(impl Into<Value>) c"optimizer_options" => |value| value.into();
         #[doc = " Activation of the recurrence, as `nn.RNN`. Python default: `'tanh'`."] nonlinearity(&str) c"nonlinearity" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode. None uses the library default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode. None uses the library default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Rows processed per chunk at prediction time. Python default: `4096`."] predict_chunk(i64) c"predict_chunk" => |value| Value::Int(value);
         #[doc = " A built-in schedule (`ConstantLR`, `WarmupLinearLR`, `WarmupCosineLR`, `StepLR`, `ExponentialLR` or `OneCycleLR`); it sets the learning rate of every optimizer step. Python default: `None`."] lr_schedule(impl Into<Value>) c"lr_schedule" => |value| value.into();
         #[doc = " 'final': one prediction per sequence, from the final state of each direction (PyTorch's h_n: a sequence's last valid step). Python default: `'final'`."] output(&str) c"output" => |value| Value::Text(value.to_owned());
@@ -22558,7 +22872,7 @@ impl RNNClassifierBuilder {
         #[doc = " Epochs without improvement before ``early_stopping`` stops. Python default: `10`."] n_iter_no_change(i64) c"n_iter_no_change" => |value| Value::Int(value);
         #[doc = " The improvement of the validation loss that counts for ``early_stopping``. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Start `fit` from the fitted parameters when the shapes allow. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts. None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22571,13 +22885,14 @@ static M_RNNCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"RNNClassifier", c"
 static M_RNNCLASSIFIER__HIDDEN_SEQUENCE: MethodCell = MethodCell::new(c"RNNClassifier", c"hidden_sequence");
 static M_RNNCLASSIFIER__STEP: MethodCell = MethodCell::new(c"RNNClassifier", c"step");
 static M_RNNCLASSIFIER__STATE_DICT: MethodCell = MethodCell::new(c"RNNClassifier", c"state_dict");
+static M_RNNCLASSIFIER__LOAD_STATE_DICT: MethodCell = MethodCell::new(c"RNNClassifier", c"load_state_dict");
 
 impl RNNClassifier {
     crate::runtime::members! {
         #[doc = " `fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0`, `validation_data`, `restore_best` by name in [`Options`]."] rw fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RNNCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, None);
         #[doc = " [`Self::fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, `validation_data` by name, `restore_best` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `restore_best` (bool, default `True`): With validation, end on the best epoch's parameters.\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y."] rw fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RNNCLASSIFIER__FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
-        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RNNCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
-        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RNNCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
+        #[doc = " `partial_fit` of the Python class: `X` (optional), `y` (optional), `sample_weight` (optional) -> the estimator, fitted in place. X of rank 3 is a [`View::sequences`] (rows x steps x features). `X`, `y`, `lengths`, `sample_weight`, `h_0`, `c_0` by name in [`Options`]. Its arrays `validation_data` by name through [`Options::array`]."] rw partial_fit['a](x: Option<View<'a>>, y: Option<Target<'a>>) -> () = fit_spec(M_RNNCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, None);
+        #[doc = " [`Self::partial_fit`] with [`Options`]: the sample weights, the method's keywords, `X` by name, `y` by name, `lengths` by name, `sample_weight` by name, `h_0` by name, `c_0` by name, its arrays by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `source` (estimator|None, default `None`): Train from a sealed BatchSource instead of X and y.\n - `steps` (int|None, default `None`): With source, the number of batches this call trains."] rw partial_fit_with['a](x: Option<View<'a>>, y: Option<Target<'a>>, options: &Options<'a>) -> () = fit_spec(M_RNNCLASSIFIER__PARTIAL_FIT.get()?, x.unwrap_or_else(View::none), y, Some(options));
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`]). X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_RNNCLASSIFIER__PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::predict`] with [`Options`]: the method's keywords, `lengths` by name, `h_0` by name, `c_0` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps.\n - `h_0` (array|None, default `None`): Initial hidden state.\n - `c_0` (array|None, default `None`): Initial cell state (LSTM)."] ro predict_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Labels = call_labels(M_RNNCLASSIFIER__PREDICT.get()?, x.into(), Some(options));
         #[doc = " `predict_proba` of the Python class: `X` -> `F32[n,c]`. X of rank 3 is a [`View::sequences`] (rows x steps x features). `lengths`, `h_0`, `c_0` by name in [`Options`]."] ro predict_proba['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_RNNCLASSIFIER__PREDICT_PROBA.get()?, x.into(), None);
@@ -22590,6 +22905,8 @@ impl RNNClassifier {
         #[doc = " `step` of the Python class: `X` -> its named outputs ([`Outputs`]: `scores`, `h_n`, `c_n`). X of rank 3 is a [`View::sequences`] (rows x steps x features). `state`, `lengths` by name in [`Options`]."] ro step['a](x: impl Into<View<'a>>) -> Outputs = call_result(M_RNNCLASSIFIER__STEP.get()?, x.into(), None, None);
         #[doc = " [`Self::step`] with [`Options`]: the method's keywords, `state` by name, `lengths` by name.\n\n Its keywords (through [`Options::keyword`]; the core checks them):\n - `h_0` (array|None, default `None`): Initial hidden state, (num_layers * num_directions, n_samples, hidden_size).\n - `c_0` (array|None, default `None`): Initial cell state (LSTM).\n - `lengths` (array|None, default `None`): Each sequence's number of valid steps; past it a sequence repeats its last valid state."] ro step_with['a](x: impl Into<View<'a>>, options: &Options<'a>) -> Outputs = call_result(M_RNNCLASSIFIER__STEP.get()?, x.into(), None, Some(options));
         #[doc = " `state_dict` of the Python class: no input -> its named outputs ([`Outputs`]: `params`)."] ro state_dict() -> Outputs = call_result(M_RNNCLASSIFIER__STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " `load_state_dict` of the Python class: no input -> the estimator itself, changed in place (Python returns `self`). `state` by name in [`Options`]."] rw load_state_dict() -> () = call_self(M_RNNCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, None);
+        #[doc = " [`Self::load_state_dict`] with [`Options`]: `state` by name."] rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(M_RNNCLASSIFIER__LOAD_STATE_DICT.get()?, View::none(), None, Some(options));
         #[doc = " Sorted class labels (`[c]`, labels)."] ro classes_() -> Labels = attribute_labels(c"classes_");
         #[doc = " Number of optimizer steps taken (`scalar`, I64)."] ro n_iter_() -> i64 = attribute_i64(c"n_iter_");
         #[doc = " Sequence length seen in `fit` (`scalar`, I64)."] ro n_timesteps_() -> i64 = attribute_i64(c"n_timesteps_");
@@ -22639,8 +22956,8 @@ impl SGDClassifierBuilder {
         #[doc = " Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22705,8 +23022,8 @@ impl SGDRegressorBuilder {
         #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22763,8 +23080,8 @@ impl PerceptronBuilder {
         #[doc = " Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22823,8 +23140,8 @@ impl PassiveAggressiveClassifierBuilder {
         #[doc = " Weights per class; 'balanced' uses n_samples / (n_classes * count(c)). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22881,8 +23198,8 @@ impl PassiveAggressiveRegressorBuilder {
         #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " Rows per step: 'auto' the fixed-order minibatch, 0 or None one row at a time, else that many rows. Python default: `'auto'`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22934,7 +23251,7 @@ impl SGDOneClassSVMBuilder {
         #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Only False is supported. Python default: `False`."] average(impl Into<Value>) c"average" => |value| value.into();
         #[doc = " Rows per step: None or 'auto' as the build's default, 0 one row at a time, else that many rows. Python default: `None`."] batch_size(impl Into<Value>) c"batch_size" => |value| value.into();
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -22983,7 +23300,7 @@ impl PeltBuilder {
         #[doc = " The segment cost: 'l2', the sum of squared deviations from the segment's mean. Python default: `'l2'`."] model(&str) c"model" => |value| Value::Text(value.to_owned());
         #[doc = " Minimum segment length. Python default: `2`."] min_size(i64) c"min_size" => |value| Value::Int(value);
         #[doc = " Change points are searched among the multiples of jump. Python default: `5`."] jump(i64) c"jump" => |value| Value::Int(value);
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23022,7 +23339,7 @@ impl WaveletPacketBuilder {
         #[doc = " The signal extension mode, as in dwt. Python default: `'symmetric'`."] mode(&str) c"mode" => |value| Value::Text(value.to_owned());
         #[doc = " Depth of the tree; None is the largest useful one. Python default: `None`."] maxlevel(Option<i64>) c"maxlevel" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Axis of the signal: -1 or 1 (each row a signal), -2 or 0 (each column). Python default: `-1`."] axis(i64) c"axis" => |value| Value::Int(value);
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
     /// Makes the estimator and fits it on its data (Python's `WaveletPacket(data, ...)`: the constructor takes the
@@ -23221,7 +23538,7 @@ impl KFoldBuilder {
         #[doc = " Number of folds, at least 2. Python default: `5`."] n_splits(i64) c"n_splits" => |value| Value::Int(value);
         #[doc = " Shuffle the rows before splitting into folds. Python default: `False`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23267,7 +23584,7 @@ impl StratifiedKFoldBuilder {
         #[doc = " Number of folds, at least 2. Python default: `5`."] n_splits(i64) c"n_splits" => |value| Value::Int(value);
         #[doc = " Shuffle each class's rows before assigning folds. Python default: `False`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23313,7 +23630,7 @@ impl GroupKFoldBuilder {
         #[doc = " Number of folds, at least 2 and at most the number of groups. Python default: `5`."] n_splits(i64) c"n_splits" => |value| Value::Int(value);
         #[doc = " Shuffle the groups before splitting. Python default: `False`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23359,7 +23676,7 @@ impl StratifiedGroupKFoldBuilder {
         #[doc = " Number of folds, at least 2. Python default: `5`."] n_splits(i64) c"n_splits" => |value| Value::Int(value);
         #[doc = " Shuffle the group order instead of sorting it. Python default: `False`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
         #[doc = " Seed for the shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Setting it with shuffle=False raises ValueError. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23406,7 +23723,7 @@ impl TimeSeriesSplitBuilder {
         #[doc = " Largest training window; older rows are dropped beyond it. Python default: `None`."] max_train_size(Option<i64>) c"max_train_size" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Rows per test block. None means n_samples // (n_splits + 1). Python default: `None`."] test_size(Option<i64>) c"test_size" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Rows left out between the end of each training window and its test block. Python default: `0`."] gap(i64) c"gap" => |value| Value::Int(value);
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23449,7 +23766,7 @@ crate::runtime::estimator_type! {
 
 impl LeaveOneOutBuilder {
     crate::runtime::setters! {
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23493,7 +23810,7 @@ crate::runtime::estimator_type! {
 impl LeavePOutBuilder {
     crate::runtime::setters! {
         #[doc = " Size of each test set; must be less than the number of rows. Python default: `None`; required."] p(i64) c"p" => |value| Value::Int(value);
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23561,7 +23878,7 @@ crate::runtime::estimator_type! {
 
 impl LeaveOneGroupOutBuilder {
     crate::runtime::setters! {
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23605,7 +23922,7 @@ crate::runtime::estimator_type! {
 impl LeavePGroupsOutBuilder {
     crate::runtime::setters! {
         #[doc = " Number of groups in each test set; must be less than the number of distinct groups. Python default: `None`; required."] n_groups(i64) c"n_groups" => |value| Value::Int(value);
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23649,7 +23966,7 @@ crate::runtime::estimator_type! {
 impl PredefinedSplitBuilder {
     crate::runtime::setters! {
         #[doc = " The fold of each row, or -1 (the row is never tested). Python default: `None`; required."] test_fold(impl Into<Value>) c"test_fold" => |value| value.into();
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23695,7 +24012,7 @@ crate::runtime::estimator_type! {
 impl IterableCVBuilder {
     crate::runtime::setters! {
         #[doc = " The (train, test) index pairs, as THE FOLDS WORDS (the estimator's note). Python default: `None`; required."] cv(impl Into<Value>) c"cv" => |value| value.into();
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23742,7 +24059,7 @@ impl ShuffleSplitBuilder {
         #[doc = " A float in (0, 1) is a fraction of the rows (rounded up), an int an absolute count. None means the complement of train_size, or 0.1 when both are None. Python default: `None`."] test_size(impl Into<Value>) c"test_size" => |value| value.into();
         #[doc = " A float in (0, 1) is a fraction of the rows (rounded down), an int an absolute count. None means the complement of test_size. Python default: `None`."] train_size(impl Into<Value>) c"train_size" => |value| value.into();
         #[doc = " Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23789,7 +24106,7 @@ impl GroupShuffleSplitBuilder {
         #[doc = " Fraction or number of groups in the test set. None means the complement of train_size, or 0.2 when both are None. Python default: `None`."] test_size(impl Into<Value>) c"test_size" => |value| value.into();
         #[doc = " Fraction or number of groups in the training set. None means the complement of test_size. Python default: `None`."] train_size(impl Into<Value>) c"train_size" => |value| value.into();
         #[doc = " Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23836,7 +24153,7 @@ impl StratifiedShuffleSplitBuilder {
         #[doc = " Fraction or number of rows in the test set. None means the complement of train_size, or 0.1 when both are None. Python default: `None`."] test_size(impl Into<Value>) c"test_size" => |value| value.into();
         #[doc = " Fraction or number of rows in the training set. None means the complement of test_size. Python default: `None`."] train_size(impl Into<Value>) c"train_size" => |value| value.into();
         #[doc = " Seed for the permutations; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23882,7 +24199,7 @@ impl RepeatedKFoldBuilder {
         #[doc = " Number of folds per repeat, at least 2. Python default: `5`."] n_splits(i64) c"n_splits" => |value| Value::Int(value);
         #[doc = " Number of repeats, at least 1. Python default: `10`."] n_repeats(i64) c"n_repeats" => |value| Value::Int(value);
         #[doc = " Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -23928,7 +24245,7 @@ impl RepeatedStratifiedKFoldBuilder {
         #[doc = " Number of folds per repeat, at least 2. Python default: `5`."] n_splits(i64) c"n_splits" => |value| Value::Int(value);
         #[doc = " Number of repeats, at least 1. Python default: `10`."] n_repeats(i64) c"n_repeats" => |value| Value::Int(value);
         #[doc = " Seed that fixes every repeat's shuffle; None draws a new seed at each split call, so pass an int for a reproducible split. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where split and get_n_splits run: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24123,7 +24440,7 @@ impl KalmanFilterBuilder {
         #[doc = " Kept for pykalman compatibility; expectation-maximization fitting is not available. Python default: `None`."] em_vars(impl Into<Value>) c"em_vars" => |value| value.into();
         #[doc = " The state dimension when no model array gives it. Python default: `None`."] n_dim_state(Option<i64>) c"n_dim_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " The observation dimension; it must match the observations. Python default: `None`."] n_dim_obs(Option<i64>) c"n_dim_obs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24167,7 +24484,7 @@ impl ExtendedKalmanFilterBuilder {
         #[doc = " The state at the first observation; None is zeros. Python default: `None`."] initial_state_mean(impl Into<Value>) c"initial_state_mean" => |value| value.into();
         #[doc = " Its covariance; None is the identity. Python default: `None`."] initial_state_covariance(impl Into<Value>) c"initial_state_covariance" => |value| value.into();
         #[doc = " Carry the Cholesky factor of the covariance (the square-root form). Python default: `False`."] square_root(bool) c"square_root" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24211,7 +24528,7 @@ impl UnscentedKalmanFilterBuilder {
         #[doc = " The spread of the sigma points; keep it near 1 in float32. Python default: `1.0`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Prior knowledge of the distribution (2 is optimal for a Gaussian). Python default: `2.0`."] beta(f64) c"beta" => |value| Value::Float(value);
         #[doc = " The secondary scaling parameter; n_dim_state + kappa must be positive. Python default: `0.0`."] kappa(f64) c"kappa" => |value| Value::Float(value);
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24257,7 +24574,7 @@ impl UnobservedComponentsBuilder {
         #[doc = " statsmodels' bounds of the cycle's period; not supported (leave None). Python default: `None`."] cycle_period_bounds(impl Into<Value>) c"cycle_period_bounds" => |value| value.into();
         #[doc = " Accepted for statsmodels compatibility (it applies to exog, which is not supported). Python default: `True`."] mle_regression(bool) c"mle_regression" => |value| Value::Bool(value);
         #[doc = " Accepted for statsmodels compatibility; the log-likelihood is always the exact diffuse one. Python default: `False`."] use_exact_diffuse(bool) c"use_exact_diffuse" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24306,7 +24623,7 @@ impl KaplanMeierFitterBuilder {
         #[doc = " The band covers the survival probability with level 1 - alpha (0 < alpha <= 1; checked at fit after the data). Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Name of the estimate (label_; 'KM_estimate' when None), kept by the state. Python default: `None`."] label(Option<&str>) c"label" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Scale of the band: 'log-log' (lifelines' exponential Greenwood band), 'log' or 'plain' (clipped to [0, 1]). Python default: `'log-log'`."] ci_transform(&str) c"ci_transform" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24376,7 +24693,7 @@ impl CoxPHFitterBuilder {
         #[doc = " Must be None (piecewise baseline). Python default: `None`."] breakpoints(impl Into<Value>) c"breakpoints" => |value| value.into();
         #[doc = " Confidence intervals cover each coefficient with level 1 - alpha. Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Handling of tied event times in the partial likelihood. Python default: `'efron'`."] ties(&str) c"ties" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None on this installation's device, 'gpu' on the GPU, 'cpu' on the CPU. Every device returns the same float64 result. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24460,7 +24777,7 @@ impl AalenJohansenFitterBuilder {
         #[doc = " Accepted for lifelines compatibility and fixed (ties are counted at their time; nothing is moved); must be non-negative. Python default: `0.0001`."] jitter_level(f64) c"jitter_level" => |value| Value::Float(value);
         #[doc = " Accepted for lifelines compatibility and fixed: nothing is drawn. Python default: `None`."] seed(Option<i64>) c"seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Compute variance_ and confidence_interval_ (empty arrays when False: Python then has no such attributes). Python default: `True`."] calculate_variance(bool) c"calculate_variance" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24508,7 +24825,7 @@ impl FineGrayFitterBuilder {
         #[doc = " Share of the penalty that is L1, in [0, 1]. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Confidence level of the intervals is 1 - alpha (0 < alpha <= 1). Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Handling of tied event times; Breslow is the original Fine-Gray estimator's. Python default: `'breslow'`."] ties(&str) c"ties" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24573,7 +24890,7 @@ impl CauseSpecificCoxFitterBuilder {
         #[doc = " Share of the penalty that is L1, in [0, 1]. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Confidence level of the intervals is 1 - alpha (0 < alpha <= 1). Python default: `0.05`."] alpha(f64) c"alpha" => |value| Value::Float(value);
         #[doc = " Handling of tied event times. Python default: `'efron'`."] ties(&str) c"ties" => |value| Value::Text(value.to_owned());
-        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24624,7 +24941,7 @@ impl WeibullAFTFitterBuilder {
         #[doc = " Must be 0: the parametric models take an L2 penalty only. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Must be True. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] model_ancillary(bool) c"model_ancillary" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24689,7 +25006,7 @@ impl ExponentialAFTFitterBuilder {
         #[doc = " Must be 0. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Must be True. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] model_ancillary(bool) c"model_ancillary" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24754,7 +25071,7 @@ impl LogNormalAFTFitterBuilder {
         #[doc = " Must be 0. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Must be True. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] model_ancillary(bool) c"model_ancillary" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24819,7 +25136,7 @@ impl LogLogisticAFTFitterBuilder {
         #[doc = " Must be 0. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Must be True. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Must be False. Python default: `False`."] model_ancillary(bool) c"model_ancillary" => |value| Value::Bool(value);
-        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: the installation's device (None), the GPU or the CPU. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24890,7 +25207,7 @@ impl RandomSurvivalForestBuilder {
         #[doc = " The most candidate thresholds per feature (its quantiles). Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
         #[doc = " The most leaves a tree grows; None is unlimited. Python default: `None`."] max_leaf_nodes(Option<i64>) c"max_leaf_nodes" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " A split is made only when its log-rank statistic exceeds this value. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
-        #[doc = " Where the computation runs. None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs. None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -24950,9 +25267,9 @@ impl DecisionTreeClassifierBuilder {
         #[doc = " Per-class weights, multiplied into sample_weight; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). Python default: `None`."] class_weight(impl Into<Value>) c"class_weight" => |value| value.into();
         #[doc = " Only 0.0 is accepted; cost-complexity pruning is not implemented. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Number of quantile bins per feature used for the split search. Python default: `128`."] n_bins(i64) c"n_bins" => |value| Value::Int(value);
-        #[doc = " Where the tree is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Prediction kernel. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25031,9 +25348,9 @@ impl DecisionTreeRegressorBuilder {
         #[doc = " A node is split only if the split decreases impurity by at least this much. Python default: `0.0`."] min_impurity_decrease(f64) c"min_impurity_decrease" => |value| Value::Float(value);
         #[doc = " Only 0.0 is accepted; cost-complexity pruning is not implemented. Python default: `0.0`."] ccp_alpha(f64) c"ccp_alpha" => |value| Value::Float(value);
         #[doc = " Number of quantile bins per feature used for the split search; None uses the numeric mode's default. Python default: `None`."] n_bins(Option<i64>) c"n_bins" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the tree is fitted and predicts. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the tree is fitted and predicts. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Prediction kernel. Python default: `'auto'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25105,8 +25422,8 @@ impl RandomTreesEmbeddingBuilder {
         #[doc = " Seed for the random targets and the trees; None means seed 0. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only 0 is accepted. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Only False is accepted. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and transforms. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and transforms. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25164,7 +25481,7 @@ impl HostForestBuilder {
         #[doc = " Number of trees. Python default: `None`; required."] n_trees(i64) c"n_trees" => |value| Value::Int(value);
         #[doc = " Outputs per leaf. Python default: `None`; required."] num_outputs(i64) c"num_outputs" => |value| Value::Int(value);
         #[doc = " Class labels (classifiers only). Python default: `None`."] classes(impl Into<Value>) c"classes" => |value| value.into();
-        #[doc = " The device recorded in the file. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The device recorded in the file. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " 'sequential' or 'parallel_groves'. Python default: `'sequential'`."] inference_engine(&str) c"inference_engine" => |value| Value::Text(value.to_owned());
     }
 
@@ -25215,8 +25532,8 @@ impl TSNEBuilder {
         #[doc = " Learning-rate factor after the early exaggeration. Python default: `1.0`."] post_exaggeration_learning_rate_factor(f64) c"post_exaggeration_learning_rate_factor" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; the work runs on every core. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default set with `mojolearn.set_numeric_mode`. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25264,8 +25581,8 @@ impl MiniBatchKMeansBuilder {
         #[doc = " Number of rows used for initialization; None uses scikit-learn's rule. Python default: `None`."] init_size(Option<i64>) c"init_size" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Number of initializations; 'auto' means 3 for init='random' and 1 otherwise. Python default: `'auto'`."] n_init(impl Into<Value>) c"n_init" => |value| value.into();
         #[doc = " Controls how often low-count centers are reassigned. Python default: `0.01`."] reassignment_ratio(f64) c"reassignment_ratio" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25331,8 +25648,8 @@ impl BisectingKMeansBuilder {
         #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_x" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; both run the same exact Lloyd iterations. Python default: `'lloyd'`."] algorithm(&str) c"algorithm" => |value| Value::Text(value.to_owned());
         #[doc = " Which cluster is split next: the one with the biggest inertia or the largest one. Python default: `'biggest_inertia'`."] bisecting_strategy(&str) c"bisecting_strategy" => |value| Value::Text(value.to_owned());
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25390,8 +25707,8 @@ impl MeanShiftBuilder {
         #[doc = " Assign every row, orphans included, to its nearest center. Python default: `True`."] cluster_all(bool) c"cluster_all" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Maximum iterations per seed. Python default: `300`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25443,8 +25760,8 @@ impl OPTICSBuilder {
         #[doc = " Accepted for scikit-learn compatibility; no tree is built. Python default: `30`."] leaf_size(i64) c"leaf_size" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; nothing is cached. Python default: `None`."] memory(Option<&str>) c"memory" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25489,8 +25806,8 @@ impl AffinityPropagationBuilder {
         #[doc = " 'euclidean' (negative squared distances) or 'precomputed' (X is the similarity matrix). Python default: `'euclidean'`."] affinity(&str) c"affinity" => |value| Value::Text(value.to_owned());
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Non-negative seed; None is 0. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25547,8 +25864,8 @@ impl BayesianGaussianMixtureBuilder {
         #[doc = " Start a refit from the last fit's solution. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `10`."] verbose_interval(i64) c"verbose_interval" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25620,8 +25937,8 @@ impl HarmonyBuilder {
         #[doc = " Relative decrease of the objective between rounds that ends the fit. Python default: `0.01`."] epsilon_harmony(f64) c"epsilon_harmony" => |value| Value::Float(value);
         #[doc = " Batch labels (of any covariate) whose cells are not moved; None corrects every batch. Python default: `None`."] reference_values(impl Into<Value>) c"reference_values" => |value| value.into();
         #[doc = " Seed of the k-means initialization and of the update order; None is 0. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25675,8 +25992,8 @@ impl SelfOrganizingMapBuilder {
         #[doc = " Positive weight of each feature. Python default: `None`."] importance(impl Into<Value>) c"importance" => |value| value.into();
         #[doc = " Seed of the row draws; None is 0. Python default: `None`."] seed(Option<i64>) c"seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Another name for seed; give one of them. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25735,8 +26052,8 @@ impl FlowSOMBuilder {
         #[doc = " Linkage of the repetitions' and the final hierarchical clusterings. Python default: `'average'`."] linkage(&str) c"linkage" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the row draws and the consensus samples; None is 0. Python default: `None`."] seed(Option<i64>) c"seed" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Another name for seed; give one of them. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the computation runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the computation runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25785,8 +26102,8 @@ impl IncrementalPCABuilder {
         #[doc = " Divide the projected data by the square root of each component's explained variance. Python default: `False`."] whiten(bool) c"whiten" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; the input is never modified. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
         #[doc = " Rows per batch in `fit`; None uses `5 * n_features`. Python default: `None`."] batch_size(Option<i64>) c"batch_size" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25848,8 +26165,8 @@ impl NMFBuilder {
         #[doc = " The L1 share of the regularization. Python default: `0.0`."] l1_ratio(f64) c"l1_ratio" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Randomize the coordinate order of the 'cd' solver. Python default: `False`."] shuffle(bool) c"shuffle" => |value| Value::Bool(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25898,8 +26215,8 @@ impl GaussianRandomProjectionBuilder {
         #[doc = " Distortion bound of the 'auto' target dimension. Python default: `0.1`."] eps(f64) c"eps" => |value| Value::Float(value);
         #[doc = " Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. Python default: `False`."] compute_inverse_components(bool) c"compute_inverse_components" => |value| Value::Bool(value);
         #[doc = " Seed of the random matrix. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25946,8 +26263,8 @@ impl SparseRandomProjectionBuilder {
         #[doc = " Accepted for scikit-learn compatibility; the projection is always dense. Python default: `False`."] dense_output(bool) c"dense_output" => |value| Value::Bool(value);
         #[doc = " Also fit and keep the pseudo-inverse of the components; without it inverse_transform computes it at its first call and keeps it (not saved) until the next fit. Python default: `False`."] compute_inverse_components(bool) c"compute_inverse_components" => |value| Value::Bool(value);
         #[doc = " Seed of the random matrix. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -25999,8 +26316,8 @@ impl FastICABuilder {
         #[doc = " Initial unmixing matrix of shape (n_components, n_components); when given, `random_state` is not read. Python default: `None`."] w_init(impl Into<Value>) c"w_init" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; the whitening uses one solver. Python default: `'svd'`."] whiten_solver(&str) c"whiten_solver" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the initial unmixing matrix. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26055,8 +26372,8 @@ impl FactorAnalysisBuilder {
         #[doc = " Accepted for scikit-learn compatibility; the exact solver needs no power iterations. Python default: `3`."] iterated_power(i64) c"iterated_power" => |value| Value::Int(value);
         #[doc = " Rotation of the components: None, 'varimax' or 'quartimax'. Python default: `None`."] rotation(Option<&str>) c"rotation" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; the exact solver is not random. Python default: `0`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26125,8 +26442,8 @@ impl DictionaryLearningBuilder {
         #[doc = " Keep the code non-negative. Python default: `False`."] positive_code(bool) c"positive_code" => |value| Value::Bool(value);
         #[doc = " Keep the dictionary non-negative. Python default: `False`."] positive_dict(bool) c"positive_dict" => |value| Value::Bool(value);
         #[doc = " Maximum iterations of the lasso transform. Python default: `1000`."] transform_max_iter(i64) c"transform_max_iter" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26188,8 +26505,8 @@ impl MiniBatchDictionaryLearningBuilder {
         #[doc = " Maximum iterations of the lasso transform. Python default: `1000`."] transform_max_iter(i64) c"transform_max_iter" => |value| Value::Int(value);
         #[doc = " Tolerance of the stopping condition. Python default: `0.001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Stop after this many batches without improvement; None never stops early. Python default: `10`."] max_no_improvement(Option<i64>) c"max_no_improvement" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26238,8 +26555,8 @@ impl SparseCoderBuilder {
         #[doc = " Accepted for scikit-learn compatibility; the work runs on every core. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Keep the code non-negative. Python default: `False`."] positive_code(bool) c"positive_code" => |value| Value::Bool(value);
         #[doc = " Maximum iterations of the lasso transform. Python default: `1000`."] transform_max_iter(i64) c"transform_max_iter" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26290,8 +26607,8 @@ impl SparsePCABuilder {
         #[doc = " Initial components of shape (n_components, n_features). Python default: `None`."] v_init(impl Into<Value>) c"V_init" => |value| value.into();
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Seed of the initial components. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26348,8 +26665,8 @@ impl MiniBatchSparsePCABuilder {
         #[doc = " Seed of the initial components and the batch order. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Tolerance of the stopping condition. Python default: `0.001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Stop after this many batches without improvement; None never stops early. Python default: `10`."] max_no_improvement(Option<i64>) c"max_no_improvement" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26395,8 +26712,8 @@ impl MinCovDetBuilder {
         #[doc = " Take the location as zero. Python default: `False`."] assume_centered(bool) c"assume_centered" => |value| Value::Bool(value);
         #[doc = " Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2. Python default: `None`."] support_fraction(Option<f64>) c"support_fraction" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Seed of the random subsets. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26445,8 +26762,8 @@ impl EllipticEnvelopeBuilder {
         #[doc = " Share of the rows in the support; None uses the minimum (n_samples + n_features + 1) / 2. Python default: `None`."] support_fraction(Option<f64>) c"support_fraction" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Expected share of outliers, in (0, 0.5]. Python default: `0.1`."] contamination(f64) c"contamination" => |value| Value::Float(value);
         #[doc = " Seed of the random subsets. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26519,8 +26836,8 @@ impl LatentDirichletAllocationBuilder {
         #[doc = " Accepted for scikit-learn compatibility; the work runs on every core. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
         #[doc = " Seed of the variational initialization. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26583,8 +26900,8 @@ impl IsomapBuilder {
         #[doc = " Distance metric of the neighborhood graph. Python default: `'minkowski'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
         #[doc = " Power of the Minkowski metric. Python default: `2`."] p(f64) c"p" => |value| Value::Float(value);
         #[doc = " Extra metric arguments; only {'p': value} is carried. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26642,8 +26959,8 @@ impl LocallyLinearEmbeddingBuilder {
         #[doc = " Accepted for scikit-learn compatibility; the neighbor search is exact. Python default: `'auto'`."] neighbors_algorithm(&str) c"neighbors_algorithm" => |value| Value::Text(value.to_owned());
         #[doc = " Seed of the subspace iteration's start. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; the work runs on every core. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26693,8 +27010,8 @@ impl MDSBuilder {
         #[doc = " Dissimilarity metric, or 'precomputed'. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
         #[doc = " Extra metric arguments; only {'p': value} is carried. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
         #[doc = " Report the normalized stress; 'auto' does for non-metric MDS. Python default: `'auto'`."] normalized_stress(impl Into<Value>) c"normalized_stress" => |value| value.into();
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26734,8 +27051,8 @@ impl ClassicalMDSBuilder {
         #[doc = " Embedding dimension. Python default: `2`."] n_components(i64) c"n_components" => |value| Value::Int(value);
         #[doc = " Dissimilarity metric, or 'precomputed'. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
         #[doc = " Extra metric arguments; only {'p': value} is carried. Python default: `None`."] metric_params(impl Into<Value>) c"metric_params" => |value| value.into();
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26776,9 +27093,9 @@ impl AlternatingLeastSquaresBuilder {
         #[doc = " Solve each step by conjugate gradient instead of Cholesky. Python default: `False`."] use_cg(bool) c"use_cg" => |value| Value::Bool(value);
         #[doc = " Record the training loss of each sweep. Python default: `False`."] calculate_training_loss(bool) c"calculate_training_loss" => |value| Value::Bool(value);
         #[doc = " Seed of the initial factors. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator; None uses the package default. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Conjugate-gradient steps per solve (with `use_cg`). Python default: `3`."] cg_steps(i64) c"cg_steps" => |value| Value::Int(value);
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26826,8 +27143,8 @@ impl PoissonRegressorBuilder {
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26872,8 +27189,8 @@ impl GammaRegressorBuilder {
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26920,8 +27237,8 @@ impl TweedieRegressorBuilder {
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `0`."] verbose(i64) c"verbose" => |value| Value::Int(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -26965,8 +27282,8 @@ impl HuberRegressorBuilder {
         #[doc = " Only False is supported. Python default: `False`."] warm_start(bool) c"warm_start" => |value| Value::Bool(value);
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " The stopping tolerance. Python default: `1e-05`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27018,8 +27335,8 @@ impl BayesianRidgeBuilder {
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27077,8 +27394,8 @@ impl ARDRegressionBuilder {
         #[doc = " Whether to fit an intercept. Python default: `True`."] fit_intercept(bool) c"fit_intercept" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27129,8 +27446,8 @@ impl LarsBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `True`."] fit_path(bool) c"fit_path" => |value| Value::Bool(value);
         #[doc = " Only None is supported. Python default: `None`."] jitter(Option<f64>) c"jitter" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; unused (jitter is not implemented). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27180,8 +27497,8 @@ impl LassoLarsBuilder {
         #[doc = " Restrict the coefficients to be non-negative. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " Only None is supported. Python default: `None`."] jitter(Option<f64>) c"jitter" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; unused (jitter is not implemented). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27227,8 +27544,8 @@ impl QuantileRegressorBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] solver_options(impl Into<Value>) c"solver_options" => |value| value.into();
         #[doc = " Maximum number of solver iterations. Python default: `5000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " The stopping tolerance. Python default: `0.0001`."] tol(f64) c"tol" => |value| Value::Float(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27275,8 +27592,8 @@ impl RidgeClassifierBuilder {
         #[doc = " Both values solve the normal equations by Cholesky. Python default: `'auto'`."] solver(&str) c"solver" => |value| Value::Text(value.to_owned());
         #[doc = " Only False is supported. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; unused. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27323,8 +27640,8 @@ impl RidgeCVBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] gcv_mode(Option<&str>) c"gcv_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
         #[doc = " Keep the leave-one-out errors of each alpha (cv=None only). Python default: `False`."] store_cv_results(bool) c"store_cv_results" => |value| Value::Bool(value);
         #[doc = " Only False is supported. Python default: `False`."] alpha_per_target(bool) c"alpha_per_target" => |value| Value::Bool(value);
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27378,8 +27695,8 @@ impl LassoCVBuilder {
         #[doc = " Restrict the coefficients to be non-negative. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only 'cyclic' is supported. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27435,8 +27752,8 @@ impl ElasticNetCVBuilder {
         #[doc = " Restrict the coefficients to be non-negative. Python default: `False`."] positive(bool) c"positive" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; unused (selection is 'cyclic'). Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only 'cyclic' is supported. Python default: `'cyclic'`."] selection(&str) c"selection" => |value| Value::Text(value.to_owned());
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27494,8 +27811,8 @@ impl LogisticRegressionCVBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored (the intercept is not penalized). Python default: `1.0`."] intercept_scaling(f64) c"intercept_scaling" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; unused. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Only None is supported. Python default: `None`."] l1_ratios(impl Into<Value>) c"l1_ratios" => |value| value.into();
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device, 'cpu' runs on the CPU and 'gpu' requires a GPU installation. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27546,7 +27863,7 @@ impl IsotonicRegressionBuilder {
         #[doc = " The upper bound of the fitted values; None: unbounded. Python default: `None`."] y_max(Option<f64>) c"y_max" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " True for an increasing fit, False for decreasing, 'auto' to pick the direction from the data. Python default: `True`."] increasing(impl Into<Value>) c"increasing" => |value| value.into();
         #[doc = " What predict does with a value outside the fitted range: 'nan', 'clip' to the range, or 'raise'. Python default: `'nan'`."] out_of_bounds(&str) c"out_of_bounds" => |value| Value::Text(value.to_owned());
-        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " The numeric mode for this estimator; None uses the process default (see `mojolearn.set_numeric_mode`). Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27597,7 +27914,7 @@ impl NearestCentroidBuilder {
         #[doc = " Distance to the centroids: 'euclidean' or 'manhattan'. Python default: `'euclidean'`."] metric(&str) c"metric" => |value| Value::Text(value.to_owned());
         #[doc = " Threshold for shrinking the centroids toward the overall centroid; None (or 0) disables it. Python default: `None`."] shrink_threshold(Option<f64>) c"shrink_threshold" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
         #[doc = " Class priors: 'uniform', 'empirical' or one value per class. Python default: `'uniform'`."] priors(impl Into<Value>) c"priors" => |value| value.into();
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27654,7 +27971,7 @@ impl LocalOutlierFactorBuilder {
         #[doc = " Expected proportion of outliers, in (0, 0.5], or 'auto'. Python default: `'auto'`."] contamination(impl Into<Value>) c"contamination" => |value| value.into();
         #[doc = " Fit for novelty detection on new data (predict, decision_function, score_samples) instead of fit_predict. Python default: `False`."] novelty(bool) c"novelty" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the model is fitted: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27711,7 +28028,7 @@ impl OneClassSVMBuilder {
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `200`."] cache_size(f64) c"cache_size" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; nothing is printed. Python default: `False`."] verbose(bool) c"verbose" => |value| Value::Bool(value);
         #[doc = " Iteration cap of the solve; -1 for no cap. Python default: `-1`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27777,8 +28094,8 @@ impl KernelPCABuilder {
         #[doc = " Accepted for scikit-learn compatibility; the solve is deterministic. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
         #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy_x(bool) c"copy_X" => |value| Value::Bool(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27824,7 +28141,7 @@ impl PolynomialCountSketchBuilder {
         #[doc = " Constant term of the polynomial kernel. Python default: `0`."] coef0(f64) c"coef0" => |value| Value::Float(value);
         #[doc = " Dimension of the output feature space. Python default: `100`."] n_components(i64) c"n_components" => |value| Value::Int(value);
         #[doc = " Seed of the hash draws; None: seed 0. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the map runs: None uses this library's device, 'cpu' runs on the CPU and 'gpu' requires a GPU library. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27863,8 +28180,8 @@ impl AdditiveChi2SamplerBuilder {
     crate::runtime::setters! {
         #[doc = " Number of sampling points. Python default: `2`."] sample_steps(i64) c"sample_steps" => |value| Value::Int(value);
         #[doc = " Sampling interval; None uses scikit-learn's default for `sample_steps`. Python default: `None`."] sample_interval(Option<f64>) c"sample_interval" => |value| match value { Some(v) => Value::Float(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the map runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the map runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27903,8 +28220,8 @@ impl SkewedChi2SamplerBuilder {
         #[doc = " The kernel's skewedness parameter. Python default: `1.0`."] skewedness(f64) c"skewedness" => |value| Value::Float(value);
         #[doc = " Dimension of the output feature space. Python default: `100`."] n_components(i64) c"n_components" => |value| Value::Int(value);
         #[doc = " Seed of the random weights; None: seed 0. Python default: `None`."] random_state(Option<i64>) c"random_state" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the map runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the map runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27947,8 +28264,8 @@ impl LabelPropagationBuilder {
         #[doc = " Maximum number of iterations. Python default: `1000`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Convergence tolerance. Python default: `0.001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -27998,8 +28315,8 @@ impl LabelSpreadingBuilder {
         #[doc = " Maximum number of iterations. Python default: `30`."] max_iter(i64) c"max_iter" => |value| Value::Int(value);
         #[doc = " Convergence tolerance. Python default: `0.001`."] tol(f64) c"tol" => |value| Value::Float(value);
         #[doc = " Accepted for scikit-learn compatibility; ignored. Python default: `None`."] n_jobs(Option<i64>) c"n_jobs" => |value| match value { Some(v) => Value::Int(v), None => Value::None };
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -28049,7 +28366,7 @@ impl KNNImputerBuilder {
         #[doc = " Accepted for scikit-learn compatibility; X is never modified. Python default: `True`."] copy(bool) c"copy" => |value| Value::Bool(value);
         #[doc = " Append the missing-value indicator columns. Python default: `False`."] add_indicator(bool) c"add_indicator" => |value| Value::Bool(value);
         #[doc = " Keep features with no observed value (imputed as 0). Python default: `False`."] keep_empty_features(bool) c"keep_empty_features" => |value| Value::Bool(value);
-        #[doc = " Where the imputer runs: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the imputer runs: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -28093,8 +28410,8 @@ impl SVGPBuilder {
         #[doc = " RBF kernel lengthscale. Python default: `1.0`."] lengthscale(f64) c"lengthscale" => |value| Value::Float(value);
         #[doc = " Observation noise variance. Python default: `1.0`."] noise_variance(f64) c"noise_variance" => |value| Value::Float(value);
         #[doc = " Diagonal jitter added to the inducing covariance. Python default: `1e-06`."] jitter(f64) c"jitter" => |value| Value::Float(value);
-        #[doc = " Numeric mode for this estimator. Python default: `None`. Kernels exist for: identical, fast; the linked library runs one mode (`column()`)."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
-        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`. Kernels exist for: cpu, gpu; the linked library runs one column (`column()`)."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Numeric mode for this estimator. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the model is fitted and predicts: None uses this installation's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
     }
 
 }
@@ -28326,7 +28643,7 @@ pub mod registry {
     use crate::runtime::{MatrixView, Result, Value};
 
     /// The estimators offered as types with a fit, by Python name.
-    pub static FITS: &[&str] = &["IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "MCMC", "CoxTimeVaryingFitter", "ComBat", "LogisticRegressionPropensityModel", "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "ElasticNet", "Lasso", "Cholesky", "CNNClassifier", "EmpiricalCovariance", "ShrunkCovariance", "LedoitWolf", "OAS", "BatchFeed", "CSP", "SPoC", "Xdawn", "DARTRegressor", "DARTClassifier", "PCA", "TruncatedSVD", "KernelDensity", "DBSCAN", "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis", "BaggingClassifier", "BaggingRegressor", "AdaBoostClassifier", "AdaBoostRegressor", "GridSearchCV", "RandomizedSearchCV", "RFE", "IterativeImputer", "VotingClassifier", "VotingRegressor", "StackingClassifier", "StackingRegressor", "OneVsRestClassifier", "CalibratedClassifierCV", "MultiOutputRegressor", "MultiOutputClassifier", "ExtraTreesClassifier", "ExtraTreesRegressor", "ARIMA", "AutoTheta", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta", "ETS", "DampedETS", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "GARCH", "VAR", "STL", "ExponentialSmoothing", "AutoARIMA", "RandomForestClassifier", "RandomForestRegressor", "GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE", "ExperimentalTwoLevelFeatureFreq", "VariogramModel", "SimpleKriging", "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D", "GaussianProcessRegressor", "GaussianProcessClassifier", "PageRank", "Louvain", "Leiden", "PAGA", "PhenoGraph", "HDBSCAN", "AgglomerativeClustering", "IsolationForest", "Nystroem", "RBFSampler", "KernelRidge", "SVC", "SVR", "KMeans", "LinearRegression", "Ridge", "LinearSVC", "LinearSVR", "LogisticRegression", "QNRegressor", "UMAP", "GEE", "MixedLM", "MixedGLM", "GaussianMixture", "MLPRegressor", "MLPClassifier", "GaussianNB", "MultinomialNB", "BernoulliNB", "ComplementNB", "CategoricalNB", "NearestNeighbors", "KNeighborsClassifier", "KNeighborsRegressor", "RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor", "IVFIndex", "NonlinearMixedEffects", "SCVI", "Sequential", "PLSRegression", "PLSCanonical", "CCA", "RobustScaler", "MaxAbsScaler", "Binarizer", "Normalizer", "PolynomialFeatures", "QuantileTransformer", "PowerTransformer", "SimpleImputer", "KBinsDiscretizer", "SplineTransformer", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "Log1pTransformer", "ArcsinhTransformer", "TotalCountNormalizer", "ClippedStandardScaler", "RegressOut", "HighlyVariableGenes", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "Scrublet", "StandardScaler", "MinMaxScaler", "VarianceThreshold", "SelectKBest", "CategoricalHMM", "GaussianHMM", "ParticleFilter", "LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "RNNRegressor", "RNNClassifier", "SGDClassifier", "SGDRegressor", "Perceptron", "PassiveAggressiveClassifier", "PassiveAggressiveRegressor", "SGDOneClassSVM", "Pelt", "WaveletPacket", "SpectralClustering", "SpectralEmbedding", "DiffusionMap", "UnobservedComponents", "KaplanMeierFitter", "CoxPHFitter", "AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter", "RandomSurvivalForest", "DecisionTreeClassifier", "DecisionTreeRegressor", "RandomTreesEmbedding", "TSNE", "MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony", "SelfOrganizingMap", "FlowSOM", "IncrementalPCA", "NMF", "GaussianRandomProjection", "SparseRandomProjection", "FastICA", "FactorAnalysis", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparseCoder", "SparsePCA", "MiniBatchSparsePCA", "MinCovDet", "EllipticEnvelope", "LatentDirichletAllocation", "Isomap", "LocallyLinearEmbedding", "MDS", "ClassicalMDS", "AlternatingLeastSquares", "PoissonRegressor", "GammaRegressor", "TweedieRegressor", "HuberRegressor", "BayesianRidge", "ARDRegression", "Lars", "LassoLars", "QuantileRegressor", "RidgeClassifier", "RidgeCV", "LassoCV", "ElasticNetCV", "LogisticRegressionCV", "IsotonicRegression", "NearestCentroid", "LocalOutlierFactor", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "SVGP"];
+    pub static FITS: &[&str] = &["IVFPQIndex", "IVFSQIndex", "IVFRaBitQIndex", "CagraIndex", "MCMC", "CoxTimeVaryingFitter", "ComBat", "LogisticRegressionPropensityModel", "IPWEstimator", "DRLearner", "SLearner", "TLearner", "XLearner", "ElasticNet", "Lasso", "Cholesky", "CNNClassifier", "EmpiricalCovariance", "ShrunkCovariance", "LedoitWolf", "OAS", "BatchFeed", "CSP", "SPoC", "Xdawn", "DARTRegressor", "DARTClassifier", "PCA", "TruncatedSVD", "KernelDensity", "DBSCAN", "LinearDiscriminantAnalysis", "QuadraticDiscriminantAnalysis", "BaggingClassifier", "BaggingRegressor", "AdaBoostClassifier", "AdaBoostRegressor", "GridSearchCV", "RandomizedSearchCV", "RFE", "IterativeImputer", "VotingClassifier", "VotingRegressor", "StackingClassifier", "StackingRegressor", "OneVsRestClassifier", "CalibratedClassifierCV", "MultiOutputRegressor", "MultiOutputClassifier", "ExtraTreesClassifier", "ExtraTreesRegressor", "ARIMA", "AutoTheta", "Theta", "OptimizedTheta", "DynamicTheta", "DynamicOptimizedTheta", "ETS", "DampedETS", "CrostonClassic", "CrostonOptimized", "CrostonSBA", "GARCH", "VAR", "STL", "ExponentialSmoothing", "AutoARIMA", "ProphetForecaster", "RandomForestClassifier", "RandomForestRegressor", "GradientBoosting", "GradientBoostingClassifier", "GradientBoostingRegressor", "OrderedRMSE", "ExperimentalTwoLevelFeatureFreq", "VariogramModel", "SimpleKriging", "OrdinaryKriging", "UniversalKriging", "OrdinaryKriging3D", "GaussianProcessRegressor", "GaussianProcessClassifier", "PageRank", "Louvain", "Leiden", "PAGA", "PhenoGraph", "HDBSCAN", "AgglomerativeClustering", "IsolationForest", "Nystroem", "RBFSampler", "KernelRidge", "SVC", "SVR", "KMeans", "LinearRegression", "Ridge", "LinearSVC", "LinearSVR", "LogisticRegression", "QNRegressor", "UMAP", "GEE", "MixedLM", "MixedGLM", "GaussianMixture", "MLPRegressor", "MLPClassifier", "GaussianNB", "MultinomialNB", "BernoulliNB", "ComplementNB", "CategoricalNB", "NearestNeighbors", "KNeighborsClassifier", "KNeighborsRegressor", "RadiusNeighbors", "RadiusNeighborsClassifier", "RadiusNeighborsRegressor", "IVFIndex", "NonlinearMixedEffects", "SCVI", "Sequential", "PLSRegression", "PLSCanonical", "CCA", "RobustScaler", "MaxAbsScaler", "Binarizer", "Normalizer", "PolynomialFeatures", "QuantileTransformer", "PowerTransformer", "SimpleImputer", "KBinsDiscretizer", "SplineTransformer", "OrdinalEncoder", "OneHotEncoder", "TargetEncoder", "Log1pTransformer", "ArcsinhTransformer", "TotalCountNormalizer", "ClippedStandardScaler", "RegressOut", "HighlyVariableGenes", "LabelEncoder", "LabelBinarizer", "MultiLabelBinarizer", "Scrublet", "StandardScaler", "MinMaxScaler", "VarianceThreshold", "SelectKBest", "CategoricalHMM", "GaussianHMM", "ParticleFilter", "LSTMRegressor", "LSTMClassifier", "GRURegressor", "GRUClassifier", "RNNRegressor", "RNNClassifier", "SGDClassifier", "SGDRegressor", "Perceptron", "PassiveAggressiveClassifier", "PassiveAggressiveRegressor", "SGDOneClassSVM", "Pelt", "WaveletPacket", "SpectralClustering", "SpectralEmbedding", "DiffusionMap", "UnobservedComponents", "KaplanMeierFitter", "CoxPHFitter", "AalenJohansenFitter", "FineGrayFitter", "CauseSpecificCoxFitter", "WeibullAFTFitter", "ExponentialAFTFitter", "LogNormalAFTFitter", "LogLogisticAFTFitter", "RandomSurvivalForest", "DecisionTreeClassifier", "DecisionTreeRegressor", "RandomTreesEmbedding", "TSNE", "MiniBatchKMeans", "BisectingKMeans", "MeanShift", "OPTICS", "AffinityPropagation", "BayesianGaussianMixture", "Harmony", "SelfOrganizingMap", "FlowSOM", "IncrementalPCA", "NMF", "GaussianRandomProjection", "SparseRandomProjection", "FastICA", "FactorAnalysis", "DictionaryLearning", "MiniBatchDictionaryLearning", "SparseCoder", "SparsePCA", "MiniBatchSparsePCA", "MinCovDet", "EllipticEnvelope", "LatentDirichletAllocation", "Isomap", "LocallyLinearEmbedding", "MDS", "ClassicalMDS", "AlternatingLeastSquares", "PoissonRegressor", "GammaRegressor", "TweedieRegressor", "HuberRegressor", "BayesianRidge", "ARDRegression", "Lars", "LassoLars", "QuantileRegressor", "RidgeClassifier", "RidgeCV", "LassoCV", "ElasticNetCV", "LogisticRegressionCV", "IsotonicRegression", "NearestCentroid", "LocalOutlierFactor", "OneClassSVM", "KernelPCA", "PolynomialCountSketch", "AdditiveChi2Sampler", "SkewedChi2Sampler", "LabelPropagation", "LabelSpreading", "KNNImputer", "SVGP"];
 
     /// A list-form method's per-output call (the generated `<method>_outputs`): the type built from `params`
     /// (each set by name), fitted on (x, y); each part's (rows, cols), and whether the one-array form refused.

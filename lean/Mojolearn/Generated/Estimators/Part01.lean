@@ -1961,6 +1961,8 @@ def numericMode_ (m : IterativeImputer) : IO Value := Runtime.attr m.model "nume
 
 mojolearn_common IterativeImputer "IterativeImputer"
 
+mojolearn_model_file IterativeImputer "IterativeImputer"
+
 end IterativeImputer
 
 /-- Combine classifiers by a weighted majority vote or averaged probabilities.

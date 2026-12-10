@@ -64,8 +64,8 @@ from core.seam_ids_foreign import SEAM_META_PLAN_FOREIGN
 from parallel.parallel_member import parallel_member_attach
 from parallel.parallel_drive import par_twin_release_handle
 # audit verify-parts: core/seam_verify.mojo's socket call (ids core/seam_ids_verify.mojo). Lane seams (2026-12-10): its
-# IterativeImputer steps call (SEAM_META_ITERIMP_STEPS) is the prep unit's, which compiles the owner (rule b: this root
-# imported x_prep/meta_iterimp_owner.mojo for it)
+# IterativeImputer calls (SEAM_META_ITERIMP_STEPS, and lane iterimp-save's SEAM_META_ITERIMP_NESTED_PLAN) are the
+# prep unit's, which compiles the owner (rule b: this root imported x_prep/meta_iterimp_owner.mojo for them)
 from core.seam_ids_verify import SEAM_CROSS_SOCKET_OPEN
 # lane untangle3 (O6, ids 606-607): the IterativeImputer owner's uses of the META member (ensemble/seam_meta_iterimp.mojo),
 # answered by the META member's own module (already this unit's import: no new edge)

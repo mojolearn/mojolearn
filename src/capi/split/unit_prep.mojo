@@ -54,9 +54,10 @@ from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 # (core/seam_ids_w3.mojo 643-644, core/seam_ids_verify.mojo 450), answered with their single forms' statements
 from core.member_abi import MemberCall, MEMBER_OP_FIT
 from core.seam_ids_w3 import SEAM_PREP_ITERIMP_OWNER, SEAM_PREP_ITERIMP_RUN
-from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS
+from core.seam_ids_verify import SEAM_META_ITERIMP_STEPS, SEAM_META_ITERIMP_NESTED_PLAN
+from core.member_abi import MemberPlan
 from core.meta_iterimp_words import IterImpHeldStep, MetaIterImpSteps
-from x_prep.meta_iterimp_owner import meta_iterimp_owner_v1, meta_iterimp_steps
+from x_prep.meta_iterimp_owner import meta_iterimp_owner_v1, meta_iterimp_steps, meta_iterimp_nested_plan
 from x_prep.meta_iterimp_run import MetaIterImpFitBox, MetaIterImpApplyBox, meta_iterimp_fit, meta_iterimp_transform
 # lane seams (642): the META member's RFE fit (x_prep/seam_select_run.mojo's single form)
 from core.seam_ids_w3 import SEAM_PREP_RFE_FIT
@@ -162,6 +163,11 @@ def _seam(aa: Int, na: Int, pp: Int, np: Int, result: Int) raises:
         # IterativeImputer state
         MutPointer[MetaIterImpSteps, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
             meta_iterimp_steps(split_int(pp, np, 1)))
+    elif seam == SEAM_META_ITERIMP_NESTED_PLAN:
+        # core/seam_verify.mojo (lane iterimp-save's seam; answered here since the merge with lane seams): once per
+        # loaded IterativeImputer with step states
+        MutPointer[MemberPlan, MutUntrackedOrigin](unsafe_from_address=split_int(aa, na, 0))[] = (
+            meta_iterimp_nested_plan(split_int(pp, np, 1)))
     elif seam == SEAM_PREP_SCALER_DIRECT:
         split_put_result(result, _scaler_direct(split_int(pp, np, 1)))
     elif seam == SEAM_PREP_SCRUBLET_PUBLISH:

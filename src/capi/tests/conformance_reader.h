@@ -74,7 +74,7 @@ static void *cr_xrealloc(void *p, size_t count, size_t size) {
         fprintf(stderr, "conformance_reader: an allocation of %zu x %zu bytes overflows\n", count, size);
         exit(2);
     }
-    void *q = realloc(p, count * size ? count * size : 1);
+    void *q = realloc(p, (count * size) != 0 ? count * size : 1);
     if (q == NULL) {
         fprintf(stderr, "conformance_reader: out of memory (%zu x %zu bytes)\n", count, size);
         exit(2);
@@ -84,7 +84,7 @@ static void *cr_xrealloc(void *p, size_t count, size_t size) {
 
 static void *cr_xalloc(size_t count, size_t size) {
     void *p = cr_xrealloc(NULL, count, size);
-    memset(p, 0, count * size ? count * size : 1);
+    memset(p, 0, (count * size) != 0 ? count * size : 1);
     return p;
 }
 

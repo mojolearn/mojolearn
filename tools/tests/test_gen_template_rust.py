@@ -558,3 +558,57 @@ def test_a_core_name_that_is_no_type_name_is_its_camel_case():
         assert "    %s,\n" % struct in text and "    %sBuilder, c\"%s\", plain" % (struct, core) in text, core
         assert "Its core name is `%s`." % core in text, core
         assert "estimator_members!(\"%s\"," % core in text, core
+
+
+def test_a_method_that_is_no_fit_answering_the_estimator_is_one_call():
+    # lane rust-offered: Sequential.relu / load_state_dict / sync_state (op TRANSFORM or PREDICT, output self) is
+    # Estimator::call_self, one members! row (was LEFT: "returns the estimator from operation TRANSFORM")
+    relu = method("relu", op="TRANSFORM", form="self", inputs=[])
+    assert rs.method_kind(relu)[:2] == ("self", None)
+    text = text_of(estimator([fit(), relu]))
+    assert "// LEFT" not in text and "returns the estimator" not in text
+    assert " rw relu() -> () = call_self(M_TOY__RELU.get()?, View::none(), None, None);" in text
+    assert "the estimator itself, changed in place" in text
+    # a named array block travels through Options::array: the method has its `_with` form
+    load = method("load_state_dict", op="TRANSFORM", form="self", inputs=[],
+                  arrays=[{"name": "w", "role": "input", "dtypes": ["F32"], "rank": [1, 1], "optional": False,
+                           "variadic": False}])
+    text = text_of(estimator([fit(), load]))
+    assert " rw load_state_dict_with['a](options: &Options<'a>) -> () = call_self(" in text
+    assert "Its arrays `w` by name through [`Options::array`]." in text
+
+
+def test_a_complex_output_is_an_ndarray_of_the_cores_dtype():
+    # lane rust-offered: RealSHT.__call__'s C64 rows (was LEFT: "an output of dtype C64 has no Rust form here")
+    m = method("__call__", protocol="call")
+    m["output"]["dtype"] = "C64"
+    assert rs.method_kind(m)[:2] == ("rows", "any")
+    text = text_of(estimator([fit(), m]))
+    assert " ro call['a](x: impl Into<View<'a>>) -> NdArray = call_rows_any(" in text
+    assert "call_into(" not in text  # no `_into`: a complex element is no Element
+
+
+def test_a_rank_one_x_is_a_view():
+    # lane rust-offered: ProphetForecaster's fit(ds [o]) / predict(ds [m]) (was LEFT: "takes X of shape [o]")
+    m = method("predict", inputs=[{"name": "X", "shape": "[m]"}])
+    assert rs.method_kind(m)[:2] == ("rows", "f32")
+    assert rs.method_kind(method("p", inputs=[{"name": "X", "shape": "[n,c,h,w]"}]))[0] is None
+
+
+def test_result_and_byte_list_attributes_have_readers():
+    # lane rust-offered: a RESULT attribute in the core's form (AttributeResult) and a list of byte strings item by item
+    # (were LEFT: "no Rust reader of its fields here yet", "a lengths block the manifest names no reader of")
+    attrs = [{"name": "cv_results_", "shape": "scalar", "rank": 0, "dtype": "F64", "doc": "R.", "result": True},
+             {"name": "tokens", "shape": "[n]", "rank": 1, "dtype": "U8", "doc": "T.", "ragged_lengths": True}]
+    text = text_of(estimator([fit()], attrs))
+    assert "// LEFT" not in text
+    assert " ro cv_results_() -> AttributeResult = attr_result(c\"cv_results_\");" in text
+    assert " ro tokens() -> Vec<Vec<u8>> = attribute_byte_items(c\"tokens\");" in text
+
+
+def test_a_members_row_is_one_call_with_no_tail():
+    # lane rust-offered (brief (e)): a body with a tail after the call is no members! row (it matched before, its
+    # "arguments" `x).map(g`)
+    sig = "    pub fn a(&self) -> Result<()> {"
+    assert rs._member_row([], sig, "        self.inner.f(x).map(g)") is None
+    assert rs._member_row([], sig, "        self.inner.f(M.get()?, x.into(), \")(\")") is not None
