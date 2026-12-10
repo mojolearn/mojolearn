@@ -909,6 +909,12 @@ def _over(raw, planned):
     return out
 
 
+#: lane core9: the manifest's "python_ragged" of a label-set method (MultiLabelBinarizer) and the dtypes its "y" items
+#: take (numbers as given, or TEXT; core/member_call_forms.mojo member_call_label_sets)
+LABEL_SETS_RAGGED = {"y": {"counts": "X", "values": "y"}}
+LABEL_SETS_DTYPES = ("F32", "F64", "I32", "I64", "TEXT")
+
+
 def array_plan(a):
     """One C54 array of a method's block (or a function's array): `block_dtypes` the dtypes the block states for it (an
     array that states none is F32)."""
@@ -1037,6 +1043,13 @@ def method_plan(m):
                         "labels": bool(i.get("labels")), "dtype": i.get("dtype")})
               for i in m.get("inputs") or []]
     arrays = [array_plan(a) for a in m.get("arrays") or []]
+    # lane core9 (thin8-g2 FOR orchestrator; core8's label sets, core/member_call_forms.mojo member_call_label_sets):
+    # MultiLabelBinarizer's fit / transform / fit_transform take y as ONE ARRAY LIST of label sets, each block entry
+    # named "y" (numbers or TEXT), no X: a RICH method of one variadic array; no adapter flattens or counts
+    label_sets = m.get("python_ragged") == LABEL_SETS_RAGGED
+    if label_sets:
+        inputs = []
+        arrays = [array_plan({"name": "y", "dtypes": list(LABEL_SETS_DTYPES), "variadic": True})]
     outputs = [output_plan(o) for o in m.get("outputs") or []]
     for o, raw in zip(outputs, m.get("outputs") or []):
         if raw.get("container") in ("tuple", "list", "dict") and not (raw.get("split_by") or raw.get("list")
@@ -1045,7 +1058,7 @@ def method_plan(m):
             # the core's (core/member_container_result.mojo `member_result_container`: fields "<output>.<i>", the
             # output a TUPLE / LIST in "@nesting"), read by the adapter's one nested reader by the output's name
             o["nested"] = True
-    positional = list(m.get("positional") or [])
+    positional = ["y"] if label_sets else list(m.get("positional") or [])
     python_positional = positional_keywords(m)
     positional_all = positional + [n for n in python_positional if n not in positional]
     variadic = {a["name"] for a in arrays if a["variadic"]}
@@ -1128,6 +1141,7 @@ def method_plan(m):
         "output_dtype_from_block": bool(output.get("dtype_from_block")),
         "output_positions": bool(output.get("positions")),
         "form_outputs": form_outputs,
+        "label_sets": label_sets,  # lane core9: y as an array list of label sets (above)
         "rich": bool(m.get("call") == "admit" or arrays or m.get("x_dtype") or m.get("ragged")
                      or any(o["kind"] in RICH_KINDS for o in outputs)),
         "result_object_attributes": (ro.get("attributes") or []) if isinstance(ro, dict) else [],
