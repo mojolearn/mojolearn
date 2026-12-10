@@ -8,12 +8,11 @@
  * Cholesky.profile_jitter, LDA's names RESULT and the four model-file round trips (gbdt, gp, holtwinters with its
  * refit, hdbscan with its refused probabilities_) moved to member_cases_csmoke_a.json (lacka_*, lacka2_*, lacka3_*;
  * C recoverable at 830ccb6d3b). What stays here:
- *   FIT LOOP     GradientBoostingClassifier.fit_loop_: two finite values, iterations >= 1, milliseconds >= 0 (WAITING,
- *                FORM NEEDED: a range per element)
  *   MODEL_       GradientBoosting.model_ is ONE NUL-ended text (KEPT: the TEXT buffer protocol)
- *   KERNEL_      GaussianProcessRegressor.kernel_ is a NEW state of class Product, freed by the caller (WAITING, FORM
- *                NEEDED: a handle-valued RESULT read as a state)
- *   ESTIMATORS   GaussianProcessClassifier.estimators_ is ONE new state whose y_train_ is the parent's (WAITING, the same)
+ *   KERNEL_      GaussianProcessRegressor.kernel_ is a NEW state of class Product, freed by the caller (KEPT: the class
+ *                name buffer of mojolearn_estimator_class and the caller-owned handle's free)
+ * Lane cases2: fit_loop_'s per-element ranges and GaussianProcessClassifier.estimators_ (one state whose y_train_ is
+ * the parent's) are member cases cases2_lacka_gbc_fit_loop / cases2_lacka_gpc_estimators (C at 7346f9a9e9).
  * Serial by nature (one small library load; the 12-row conformance fixture).
  */
 #ifndef MOJOLEARN_SMOKE_LACKA_H
@@ -32,32 +31,7 @@ static void smoke_lacka2(const double *labels);
 static void smoke_lacka(void) {
     double labels[LACKA_N];
     for (int i = 0; i < LACKA_N; i++) labels[i] = (double)MOJOLEARN_CONFORMANCE_Y_CODES[i];
-
-    /* GradientBoostingClassifier(n_estimators=4, random_state=3): fit_loop_ */
-    {
-        const char *keys[2] = {"n_estimators", "random_state"};
-        int64_t kinds[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-        double numbers[2] = {0, 0};
-        int64_t values[2] = {4, 3};
-        int64_t family = -1, state = 0;
-        OK(mojolearn_estimator_new_named("GradientBoostingClassifier", 2, keys, kinds, numbers, values, NULL, NULL,
-                                         &family, &state));
-        if (state) {
-            OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, LACKA_N, LACKA_D, MOJOLEARN_DTYPE_F32,
-                                    labels, LACKA_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                    MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                                    NULL));
-            double loop[2] = {NAN, NAN};
-            int64_t rows = 0, cols = 0, dtype = -1;
-            OK(mojolearn_estimator_attribute("GradientBoostingClassifier", state, "fit_loop_", loop, sizeof loop,
-                                             MOJOLEARN_DTYPE_F64, &rows, &cols, &dtype));
-            CHECK(rows * (cols > 0 ? cols : 1) == 2, "lack-a: fit_loop_ holds %lld x %lld values", (long long)rows,
-                  (long long)cols);
-            CHECK(isfinite(loop[0]) && loop[0] >= 1.0 && isfinite(loop[1]) && loop[1] >= 0.0,
-                  "lack-a: GradientBoostingClassifier.fit_loop_ = (%g, %g)", loop[0], loop[1]);
-            OK(mojolearn_member_free(family, state));
-        }
-    }
+    /* (GradientBoostingClassifier.fit_loop_: member case cases2_lacka_gbc_fit_loop, lane cases2) */
     smoke_lacka2(labels);
 }
 
@@ -121,42 +95,7 @@ static void smoke_lacka2(const double *labels) {
         }
     }
 
-    /* GaussianProcessClassifier: estimators_ */
-    {
-        int64_t family = -1, state = 0;
-        OK(mojolearn_estimator_new_named("GaussianProcessClassifier", 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
-                                         &state));
-        if (state) {
-            OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, LACKA_N, LACKA_D, MOJOLEARN_DTYPE_F32, y,
-                                    LACKA_N, 1, MOJOLEARN_DTYPE_F64, NULL, 0, MOJOLEARN_DTYPE_F32,
-                                    MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                                    NULL));
-            int64_t result = 0, rows = 0, cols = 0, dtype = 0;
-            int64_t handle[2] = {0, 0}, handle_family[2] = {-1, -1};
-            OK(mojolearn_estimator_result(state, "estimators_", &result));
-            if (result) {
-                OK(mojolearn_result_get(result, "estimators_", handle, sizeof handle, MOJOLEARN_DTYPE_I64, &rows, &cols,
-                                        &dtype));
-                CHECK(rows * (cols > 0 ? cols : 1) == 1, "lack-a3: a two-class GaussianProcessClassifier has %lld "
-                      "estimators_", (long long)(rows * (cols > 0 ? cols : 1)));
-                OK(mojolearn_result_get(result, "family", handle_family, sizeof handle_family, MOJOLEARN_DTYPE_I64,
-                                        &rows, &cols, &dtype));
-                OK(mojolearn_result_free(result));
-            }
-            if (handle[0] != 0) {
-                float parent[LACKA_N], child[LACKA_N];
-                memset(parent, 0, sizeof parent);
-                memset(child, 1, sizeof child);
-                OK(mojolearn_estimator_attribute("GaussianProcessClassifier", state, "y_train_", parent, sizeof parent,
-                                                 MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
-                OK(mojolearn_estimator_attribute("GaussianProcessClassifier", handle[0], "y_train_", child,
-                                                 sizeof child, MOJOLEARN_DTYPE_F32, &rows, &cols, &dtype));
-                CHECK(!memcmp(parent, child, sizeof parent), "lack-a3: estimators_[0].y_train_ is not the parent's");
-                OK(mojolearn_member_free(handle_family[0], handle[0]));
-            }
-            OK(mojolearn_member_free(family, state));
-        }
-    }
+    /* (GaussianProcessClassifier.estimators_: member case cases2_lacka_gpc_estimators, lane cases2) */
 }
 
 #endif /* MOJOLEARN_SMOKE_LACKA_H */
