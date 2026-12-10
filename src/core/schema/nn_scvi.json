@@ -193,6 +193,7 @@
          ],
          "note": "Python's set_state(state) takes get_state's dict; in C its fields are the arrays and values here. init_params (lane core-state, row 31): the settings are applied by the C library through set_params BEFORE the restore's checks (SchemaMethod.settings_param, core/member_construct_steps.mojo), where the Python adapter's _restore_settings applied them."},
         {"name": "save", "op": "TRANSFORM", "query": 10, "inputs": [], "admit": "scvi/scvi_member.mojo scvi_member_v2",
+         "unknown_text": "TypeError: SCVI.save: unexpected keyword arguments ['{key}'] (not offered)",
          "params": [
            {"name": "dir_path", "type": "ignored", "required": true, "default": null, "path": "dir", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", "TypeError: expected str, bytes or os.PathLike object, not NoneType", "TypeError: expected str, bytes or os.PathLike object, not tuple", "TypeError: expected str, bytes or os.PathLike object, not ndarray", "TypeError: expected str, bytes or os.PathLike object, not dict"], "stage": "call", "value": "str", "doc": "The directory to save into."},
            {"name": "prefix", "type": "ignored", "default": null, "kind_texts": ["", "", "", "", "", "", "", ""], "stage": "call", "value": "int|float|bool|str|None|tuple|list|array|dict", "doc": "Prefix of the file name."},
@@ -217,6 +218,7 @@
       "name": "SCVI.load",
       "constructs": "SCVI",
       "kwargs_refused": true,
+      "unknown_text": "TypeError: SCVI.load: unexpected keyword arguments ['{key}'] (not offered)",
       "kind": 0,
       "role": "transformer",
       "python": "bindings/mojolearn/_scvi.py",

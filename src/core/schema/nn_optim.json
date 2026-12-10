@@ -7,6 +7,7 @@
     {
       "name": "SGD",
       "kind": 0, "role": "spec",
+      "unknown_text": "TypeError: mojolearn.SGD: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "python": "bindings/mojolearn/_training_impl.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "conformance_verify": {"construct": {"lr": 0.5, "momentum": 0.5}, "fit": false, "calls": [
@@ -128,6 +129,7 @@
     {
       "name": "Adam",
       "kind": 1, "role": "spec",
+      "unknown_text": "TypeError: mojolearn.Adam: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "python": "bindings/mojolearn/_training_impl.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "SGD",
@@ -190,6 +192,7 @@
     {
       "name": "AdamW",
       "kind": 2, "role": "spec",
+      "unknown_text": "TypeError: mojolearn.AdamW: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "python": "bindings/mojolearn/_training_impl.py",
       "admit": "training/optim_member.mojo optim_member_v2",
       "same_methods_as": "SGD",

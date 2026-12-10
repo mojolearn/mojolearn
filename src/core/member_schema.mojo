@@ -2389,6 +2389,9 @@ def _given(e: SchemaEstimator, keys: List[String], values: List[SchemaValue]) ra
             # on the refusal path only
             continue
         if at < 0 or e.params[at].alias_fixed:
+            if e.unknown_text.byte_length() > 0:
+                # lane core9 (nn-gaps2 FOR orchestrator 2): the family's own words ("unknown_text", {key} the keyword)
+                raise Error(e.unknown_text.replace("{key}", keys[k]))
             # (an alias's fixed param is no keyword of the alias: Python's own words, lane AUDIT-GEN, spec C9)
             raise Error("TypeError: " + _callable(e) + "() got an unexpected keyword argument '" + keys[k] + "'")
         if given[at] >= 0:

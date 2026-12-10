@@ -473,6 +473,9 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1; manifest only): a 
                   "check_fit",
                   # lane wiring-rows (G14 W10): an unknown keyword kept, not refused (SchemaEstimator.unknown_kept)
                   "unknown_kept",
+                  # lane core9 (nn-gaps2 FOR orchestrator 2): the class's own refusal of an unknown constructor keyword,
+                  # "{key}" the keyword (SchemaEstimator.unknown_text; core/member_schema.mojo `_given`)
+                  "unknown_text",
                   "name", "kind", "role", "python", "doc", "signature", "words", "params", "methods", "attributes",
                   "fixed", "slots", "fixed_slots", "mode_word", "init_from", "added_at_import", "alias_of",
                   "fixed_params", "derived_words", "y_by_param", "finish", "fit_flag", "route_words", "c_pending",
@@ -821,6 +824,9 @@ METHOD_KEYS = {"name", "op", "fit_output", "inputs", "output", "role", "params",
                # solve takes right-hand sides B): its column names are never matched to the fit's
                # (SchemaMethod.x_not_features; the C root's `_feature_names_x`)
                "x_not_features",
+               # lane core9 (nn-gaps2 FOR orchestrator 2): the method's own refusal of an unknown keyword, "{key}" the
+               # keyword (SchemaMethod.unknown_text -> its keyword view's SchemaEstimator.unknown_text)
+               "unknown_text",
                # lane wiring-core (G16 W4; manifest only): X of any rank as one column, the answer in X's shape
                "x_any_rank",
                # lane wiring-core (G14 W9; manifest only): a structured y (event, time) as n x 2 rows, event first
@@ -2400,6 +2406,26 @@ def check_check_fit(e, where):
             problem(where, "check_fit.fields %r is no attribute of the class" % (name,))
 
 
+def check_unknown_text(d, where):
+    """lane core9: "unknown_text" (an estimator, a method or a function) is one line naming the keyword as "{key}"
+    and no other placeholder, and not beside "unknown_kept" (a kept keyword is never refused)."""
+    if "unknown_text" not in d:
+        return
+    t = d["unknown_text"]
+    if (not isinstance(t, str) or "{key}" not in t or "\n" in t
+            or set(PLACEHOLDER_RE.findall(t)) != {"key"}):
+        problem(where, "unknown_text is one line naming the keyword as {key} (no other placeholder)")
+    if d.get("unknown_kept") is True:
+        problem(where, "unknown_text beside unknown_kept: a kept keyword is never refused")
+
+
+def unknown_text_line(target, d):
+    """The generated line setting `target`.unknown_text, or None."""
+    if d.get("unknown_text"):
+        return "    %s.unknown_text = String(%s)" % (target, mojo_str(d["unknown_text"]))
+    return None
+
+
 def check_estimator(e, file_doc):
     """Every rule of one estimator (aliases are resolved before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
@@ -2410,6 +2436,7 @@ def check_estimator(e, file_doc):
             problem(where, "no %r" % key)
             return
     e["_conds"] = []
+    check_unknown_text(e, where)
     if e["role"] not in ESTIMATOR_ROLES:
         problem(where, "role %r (%s)" % (e["role"], " | ".join(ESTIMATOR_ROLES)))
     if not _is_int(e["kind"]) or not _is_int(e["words"]):
@@ -2644,6 +2671,7 @@ def check_method(e, m, where):
     # "fit_inputs_required" (OrderedRMSE's permutation) is a GBDT key: only under a c_pending estimator (spec 1.99)
     if not _keys(m, METHOD_KEYS | ({"fit_inputs_required"} if "c_pending" in e else set()), w):
         return
+    check_unknown_text(m, w)  # lane core9
     if "admit" in m and "inputs" not in m:
         # lane wire-gen (C59): an admit method takes no X-shaped input; its data is its array block (C54)
         m["inputs"] = []
@@ -5174,6 +5202,9 @@ def estimator_lines(i, e, texts, hooks, finishes):
     if e.get("unknown_kept") is True:
         # lane wiring-rows (parity-main G14 W10): an unknown keyword kept in the named values (make_scorer's **kwargs)
         out.append("    e.unknown_kept = True")
+    if unknown_text_line("e", e):
+        # lane core9 (nn-gaps2 FOR orchestrator 2): the class's own unknown-keyword refusal
+        out.append(unknown_text_line("e", e))
     if "check_fit" in e:
         # lane old-python-core r2 F7: check's fitted-state form (the old package's `_mojolearn_check_fit`): the method
         # index, its positional argument names and the compared attributes' indexes (emission order: e["methods"],
@@ -5478,6 +5509,8 @@ def method_pass3_lines(e, m, k, texts):
     if m.get("x_not_features"):
         # lane core8: X's column names are not matched to the fit's (the C root's `_feature_names_x`)
         out.append("    m%d.x_not_features = True" % k)
+    if unknown_text_line("m%d" % k, m):
+        out.append(unknown_text_line("m%d" % k, m))  # lane core9: the method's own unknown-keyword refusal
     if m.get("x_vector_row"):
         out.append("    m%d.x_vector = 1" % k)
     elif m.get("x_vector_column"):
@@ -7441,7 +7474,10 @@ def admit_cases(e):
     # lane sfix-ts: an inherited fit is named by its defining class, as the core's keyword view names it
     # (core/member_schema_cache.mojo `defined_in`: Python's "_Croston.fit() got an unexpected keyword argument")
     owner = fit.get("defined_in") or e["name"]
-    return {"unknown_keyword": "TypeError: %s.fit() got an unexpected keyword argument 'bogus'" % owner,
+    # lane core9: a fit with its own unknown-keyword words ("unknown_text") refuses in them
+    unknown = (fit["unknown_text"].replace("{key}", "bogus") if fit.get("unknown_text")
+               else "TypeError: %s.fit() got an unexpected keyword argument 'bogus'" % owner)
+    return {"unknown_keyword": unknown,
             "labels": y.startswith("y:labels") and predicts, "targets": 2 if ",t]" in y else 0}
 
 

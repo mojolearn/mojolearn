@@ -91,6 +91,9 @@ FUNCTION_KEYS = {"name", "python", "doc", "signature", "devices", "modes", "entr
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
                  "process_state",
+                 # lane core9 (nn-gaps2 FOR orchestrator 2): the function's own refusal of an unknown keyword, "{key}"
+                 # the keyword (SchemaEstimator.unknown_text of its params; core/function_call.mojo)
+                 "unknown_text",
                  # lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2): the Python class of the RESULT
                  # (ONE object form, misc-b / misc-a / causal W8: {"name", "python", "doc", "fields", "parts", "note"});
                  # the names Python requires that the C form defaults (lack-b W3; manifest only)
@@ -516,6 +519,7 @@ def check_function(gen, f):
     where = "functions/%s %s" % (f.get("_file"), f.get("_path"))
     if not gen._keys(f, FUNCTION_KEYS, where):
         return False
+    gen.check_unknown_text(f, where)  # lane core9: the function's own unknown-keyword words
     for key in FUNCTION_REQUIRED:
         if key not in f:
             gen.problem(where, "no %r" % key)
@@ -2252,6 +2256,8 @@ def params_lines(gen, i, f, texts):
         # lane wire5-gen (WIRE_MOVE_CONTRACT.md A4, the CARE flag): no json_text / dict-lift / grid param, so the
         # function call skips the TREE pass
         out.append("    e.tree_params = False")
+    if gen.unknown_text_line("e", f):
+        out.append(gen.unknown_text_line("e", f))  # lane core9: the function's own unknown-keyword words
     fixed = []
     for x in f.get("fixed", []):
         kind = next(k for k in ("int", "float", "word") if k in x)
@@ -2733,7 +2739,9 @@ def conformance_entry(gen, f, cases=(), estimator_cases=()):
             entry["refusal"] = gen.refusal_case(dict(as_estimator(f), name=f["name"]))
         except gen.SchemaError:
             entry["refusal"] = None
-    entry["unknown_keyword"] = "TypeError: %s() got an unexpected keyword argument 'bogus'" % f["name"]
+    # lane core9: a function with its own unknown-keyword words ("unknown_text") refuses in them
+    entry["unknown_keyword"] = (f["unknown_text"].replace("{key}", "bogus") if f.get("unknown_text")
+                                else "TypeError: %s() got an unexpected keyword argument 'bogus'" % f["name"])
     entry["data_outputs"] = [o["name"] for o in f["outputs"] if o["kind"] == "data" and not o.get("hidden")]
     # lane AUDIT-ADAPTERS2 (lane fnfix's open doubt): a function that reads or writes PROCESS STATE (the schema's
     # "process_state": set_numeric_profile answers the default it replaces; activity_begin / _end start and read one

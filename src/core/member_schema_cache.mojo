@@ -190,6 +190,7 @@ def schema_method_view(e: SchemaEstimator, which: Int) raises -> SchemaEstimator
     var owner = method_at.defined_in.copy() if method_at.defined_in.byte_length() > 0 else e.name.copy()
     var view = SchemaEstimator(owner^, e.family, e.kind, e.methods[which].options)
     view.function = e.methods[which].name.copy()
+    view.unknown_text = e.methods[which].unknown_text.copy()  # lane core9: the method's own unknown-keyword words
     for k in range(len(e.methods[which].params)):  # small-loop(the method's keyword parameters)
         view.params.append(e.methods[which].params[k].copy())
     for k in range(len(e.conds)):  # small-loop(the estimator's cond nodes)

@@ -44,3 +44,18 @@ def test_the_two_lists_are_one():
 ])
 def test_classed(text, want):
     assert gen.classed(text) == want
+
+
+@pytest.mark.parametrize("d, ok", [
+    ({"unknown_text": "TypeError: X: unexpected keyword {key}="}, True),
+    ({"unknown_text": "TypeError: X: no {key} or {repr}"}, False),
+    ({"unknown_text": "TypeError: X: no key"}, False),
+    ({"unknown_text": "TypeError: X: {key}", "unknown_kept": True}, False),
+])
+def test_unknown_text_rule(d, ok, monkeypatch):
+    seen = []
+    monkeypatch.setattr(gen, "problem", lambda where, text: seen.append(text))
+    gen.check_unknown_text(d, "here")
+    assert (not seen) == ok
+    if ok:
+        assert gen.unknown_text_line("e", d) == '    e.unknown_text = String(%s)' % gen.mojo_str(d["unknown_text"])

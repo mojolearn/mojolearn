@@ -5,6 +5,7 @@
   "functions": [
     {
       "name": "clip_grad_norm_", "python": "mojolearn.clip_grad_norm_",
+      "unknown_text": "TypeError: mojolearn.clip_grad_norm_: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "doc": "Clip gradients by their global L2 norm, as torch.nn.utils.clip_grad_norm_: the gradients are scaled in place; the pre-clip total norm is returned.",
       "signature": ["grads", "max_norm", "norm_type", "error_if_nonfinite", "numeric_mode", "*", "device", "foreach"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -26,6 +27,7 @@
     },
     {
       "name": "cross_entropy", "python": "mojolearn.cross_entropy",
+      "unknown_text": "TypeError: mojolearn.cross_entropy: unexpected keyword {key}=. This surface takes only the parameters in its WHAT IS HONORED table; an unknown keyword is refused rather than ignored, because a keyword that is accepted and does nothing is a caller who believes something about their run that is not true (python/mojolearn/_training_impl.py)",
       "doc": "Cross-entropy loss over class indices, as torch.nn.functional.cross_entropy, optionally with its gradient with respect to the logits.",
       "signature": ["logits", "targets", "ignore_index", "reduction", "label_smoothing", "num_items", "return_grad", "numeric_mode", "*", "device", "weight", "size_average", "reduce"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

@@ -1119,6 +1119,9 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
             for i in range(len(lay.arrays)):  # small-loop(the function's arrays: a refusal's words)
                 if lay.arrays[i].name == keys[k]:
                     raise Error(_fill(_NOT_VALUE_TEXT, lay.name, keys[k]))
+            if e.unknown_text.byte_length() > 0:
+                # lane core9 (nn-gaps2 FOR orchestrator 2): the function's own words ("unknown_text", {key})
+                raise Error(e.unknown_text.replace("{key}", keys[k]))
             raise Error("TypeError: " + lay.name + "() got an unexpected keyword argument '" + keys[k] + "'")
         if given_at[at] >= 0:
             raise Error("TypeError: " + lay.name + "() got multiple values for argument '" + keys[k] + "'")
@@ -1130,6 +1133,8 @@ def function_admit_keys(plan: FunctionPlan, keys: List[String], array_keys: List
             for j in range(len(e.params)):  # small-loop(the function's params: a refusal's words)
                 if e.params[j].name == array_keys[k]:
                     raise Error(_fill(_NOT_ARRAY_TEXT, lay.name, array_keys[k]))
+            if e.unknown_text.byte_length() > 0:
+                raise Error(e.unknown_text.replace("{key}", array_keys[k]))  # lane core9: the function's own words
             raise Error("TypeError: " + lay.name + "() got an unexpected keyword argument '" + array_keys[k] + "'")
         if lay.arrays[at].list:
             # THE ARRAY LIST: the key repeats once per item (or names one, "<list>.<name>"); `view_of` holds the
