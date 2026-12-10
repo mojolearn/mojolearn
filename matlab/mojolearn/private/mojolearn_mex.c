@@ -1518,7 +1518,7 @@ static char *ml_join(char **parts, size_t n, const char *what) {
 /* ONE MATLAB value as one named value of the core (kind, number, integer, text, tuple, handles), by the manifest value
  * type of its parameter (`types`, "" unknown): the R runtime's rule (r/mojolearn/R/model.R `.ml_values`) in MATLAB's
  * terms. [] (a 0x0 double) is Python's None; true / false a bool; a char row a str (a list of one text where the type
- * takes texts); a cell of texts a TEXTS list (a DICT of {key, number} rows where the type takes a dict); a scalar of an
+ * takes texts); a cell of texts a TEXTS list ({key, value} rows a TREE dict where the type takes a dict); a scalar of an
  * integer class an INT, exactly; a double or single scalar an INT when the type takes an int and the number is whole
  * and either the type takes no float or the number is above 1 in magnitude (a fraction is at most 1), else a FLOAT; an
  * integer-class array (or a double one where the type takes integers only) INTEGERS, exact and row-major; a numeric
@@ -2038,22 +2038,24 @@ static void ml_value_of(const mxArray *v, const char *key, const char *types, ml
     if (mxIsCell(v)) {
         size_t n = mxGetNumberOfElements(v);
         if (ml_type_has(types, "dict") && mxGetN(v) == 2 && n > 0 && !ml_is_cellstr(v)) {
-            /* a DICT as {key, number; ...} rows */
+            /* a DICT as {key, value; ...} rows: ONE TREE whose root is a dict node of the m (key node, value node)
+             * pairs, as a struct dict above; the core decodes a flat dict root as the DICT value and refuses a value no
+             * number in its words (core-audit3 C3). (Lane final-adapt deleted the MOJOLEARN_VALUE_DICT packing here:
+             * the joined keys, the numbers array and its "{key, number} rows" refusal.) */
             size_t m = mxGetM(v);
-            char **parts = (char **)mxMalloc(sizeof(char *) * m);
-            double *vals = (double *)mxMalloc(sizeof(double) * m);
-            for (size_t k = 0; k < m; k++) {
-                const mxArray *e = mxGetCell(v, (mwIndex)(k + m));
-                parts[k] = ml_text(mxGetCell(v, (mwIndex)k), key);
-                if (e == NULL || mxGetNumberOfElements(e) != 1 || (!mxIsNumeric(e) && !mxIsLogical(e))) {
-                    ml_fail("%s: a dict is {key, number} rows", key);
-                }
-                vals[k] = ml_as_double(e)[0];
+            ml_tree t = {0, 0, NULL, NULL, NULL, 0, 0};
+            int64_t root = ml_tree_slot(&t);
+            t.words[2 * root] = MOJOLEARN_TREE_DICT | ((int64_t)m << 8);
+            ml_tree_text(&t, "", 0);
+            for (size_t k = 0; k < m; k++) {  /* driver-loop: over the dict's rows */
+                ml_tree_node(&t, mxGetCell(v, (mwIndex)k), key);
+                ml_tree_node(&t, mxGetCell(v, (mwIndex)(k + m)), key);
             }
-            out->kinds[i] = MOJOLEARN_VALUE_DICT;
-            out->texts[i] = ml_join(parts, m, key);
-            out->tuples[i] = vals;
-            out->integers[i] = (int64_t)m;
+            out->kinds[i] = MOJOLEARN_VALUE_TREE;
+            out->integers[i] = t.n;
+            out->handles[i] = t.words;
+            out->tuples[i] = t.numbers;
+            out->texts[i] = t.texts;
             return;
         }
         if (!ml_is_cellstr(v)) {

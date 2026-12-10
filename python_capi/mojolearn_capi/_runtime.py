@@ -2135,7 +2135,10 @@ def _pack(named, key, x, vtype):
         named.keep.append((x, _lent_now(x)))
         named.push(key, _VALUE["estimator"], integer=x._live())  # the core clones its settings at once
     elif isinstance(x, dict):
-        _pack_dict(named, key, x)
+        # every dict is ONE TREE value (class_weight={0: 1.0, 1: 2.0}, text keys, mixed settings, nested values): the
+        # core decodes a flat dict root of numbers as the DICT value and refuses what the parameter does not take, in
+        # its words (core-audit3 C3; lane final-adapt deleted `_pack_dict`'s DICT-or-TREE choice here)
+        _pack_tree(named, key, x)
     elif vtype and "bools_mask" in str(vtype).split("|") and _bools_mask_value(named, key, x):
         pass  # lane wiring-rows: a mask (INTEGERS | BOOLS) or indices (INTEGERS), sent above
     else:
@@ -2205,31 +2208,10 @@ def _pack(named, key, x, vtype):
     return named
 
 
-def _pack_dict(named, key, x):
-    """A DICT (class_weight={0: 1.0, 1: 2.0}, or text keys): text keys joined by the unit separator with their values;
-    numeric keys: the keys, then the values."""
-    ks = list(x.keys())
-    vals = list(x.values())
-    numbers = all(_is_real(v) or _is_int(v) for v in vals)
-    if numbers and all(isinstance(k, str) for k in ks):
-        _check_joined(key, ks, "a key of the dict")
-        named.push(key, _VALUE["dict"], integer=len(ks), text="\x1f".join(ks).encode("utf-8"),
-                   tuple_addr=_doubles(named, [float(v) for v in vals]))
-    elif numbers and all(_is_real(k) or _is_int(k) for k in ks):
-        named.push(key, _VALUE["dict"], integer=len(ks),
-                   tuple_addr=_doubles(named, [float(k) for k in ks] + [float(v) for v in vals]))
-    else:
-        # ABI 14 (core-params W9): any other dict (settings of mixed values, {index: name}, nested values, mixed keys)
-        # is ONE TREE value; the core reads it and refuses what the parameter does not take, in its words (lane
-        # py-thin: a dict of mixed keys was refused here)
-        _pack_tree(named, key, x)
-
-
 def _check_joined(key, names, what):
-    """The names the core takes joined by the unit separator in one NUL-ended text (a DICT's text keys, an
-    ESTIMATOR_LIST's names): a name holding a NUL (the core would stop there) or a unit separator (it would split
-    there) cannot be carried, refused here in words, the one check the core cannot make (capi/mojolearn_core.h
-    MOJOLEARN_VALUE_DICT / _ESTIMATOR_LIST)."""
+    """The names the core takes joined by the unit separator in one NUL-ended text (an ESTIMATOR_LIST's names): a
+    name holding a NUL (the core would stop there) or a unit separator (it would split there) cannot be carried,
+    refused here in words, the one check the core cannot make (capi/mojolearn_core.h MOJOLEARN_VALUE_ESTIMATOR_LIST)."""
     for n in names:
         if "\0" in n or "\x1f" in n:
             raise ValueError("%s: %s %r holds a NUL or unit-separator character, which the core's named values cannot "

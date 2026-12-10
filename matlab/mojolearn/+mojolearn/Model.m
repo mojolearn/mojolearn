@@ -1759,14 +1759,13 @@ classdef Model < handle
                 fv = cellfun(@(v) mojolearn.Model.adopt_field(v), fv, 'UniformOutput', false);  % (states first)
                 mojolearn.Model.warn(nt, nc);
                 out = mojolearn.Model.result_value(fn, fv, mi, max(nargout, 1), meta);
-            elseif core(2) == 0 && (any(strcmp(kk, '__classes__')) || ...
-                    any(cellfun(@(v) isstruct(v) && isscalar(v) && (isfield(v, 'ml_estimator') || ...
-                    isfield(v, 'ml_estimators') || isfield(v, 'ml_tensors') || isfield(v, 'ml_bytes')), kv)))
+            elseif core(2) == 0 && any(cellfun(@(v) isstruct(v) && isscalar(v) && (isfield(v, 'ml_estimator') || ...
+                    isfield(v, 'ml_estimators') || isfield(v, 'ml_tensors') || isfield(v, 'ml_bytes')), kv))
                 % lane thin8-g2 (capi-root2 thin7 FOR 8, core8 item 1): a fit / partial_fit given models (tensors, byte
                 % lists) as keywords goes through mojolearn_member_call_named, the entry that carries their handles
                 % (mojolearn_member_fit takes none); the core routes y as given and fits. One scan of the few keywords.
-                % Lane del-g2 (core12 `_take_classes`): a fit given the reserved "__classes__" class count goes there too,
-                % the one entry that reads it.
+                % (lane final-adapt: a "__classes__" class count goes to the plain fit: mojolearn_member_fit takes it,
+                % core-audit3 C1 `_take_classes`; its call_named route is deleted)
                 [~, ~, ~, ~, nt, nc] = mojolearn.internal.mojolearn_mex('call_named', h, obj.Family, core(1), 0, X, ...
                                                                         y, w, kk, kv, kt, 0, [], [], 0);
                 mojolearn.Model.warn(nt, nc);

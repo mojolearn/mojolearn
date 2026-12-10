@@ -1113,8 +1113,8 @@ class _MemberCase:
     @staticmethod
     def dict_value(e):
         """mc_value_dict (version 2 `dict`): {key: value} (numeric_keys: the keys as numbers); a text value where
-        dict_texts holds one, else its number ("nan" words read). Python's dict of texts goes as the core's TREE form,
-        a dict of numbers as DICT (the adapter's `_pack_dict`)."""
+        dict_texts holds one, else its number ("nan" words read). Python's dict goes as the core's TREE form (a
+        flat dict of numbers decoded by the core as its DICT value)."""
         numeric = bool(e.get("numeric_keys"))
         out = {}
         for k, num, text in zip(e["dict_keys"], e["dict_numbers"], e["dict_texts"]):
