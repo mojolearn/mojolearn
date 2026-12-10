@@ -2229,6 +2229,10 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
         if named.refusal.byte_length() > 0:
             return _named_refusal(named)
         swap(folds_made, named.made)  # lane wiring-core: the caller gives them to the kept RESULT or frees them
+        # lane core12 (last-g3 FOR core 4): the reserved "__classes__" INT keyword, a fit's CLASS COUNT (y holds int32
+        # codes 0 .. count-1, as mojolearn_member_fit's `classes`), taken out of the values; 0 when not given (y routed
+        # by the core, MOJOLEARN_CLASSES_GIVEN). One compare per keyword
+        var classes_given = _take_classes(named)
         # interface version 14 (lane core-admission W-ADM8): the reserved "feature_names_in" keyword taken out (one
         # compare per keyword; nothing for a call without keywords)
         var feature_names = List[String]()
@@ -2387,7 +2391,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             # feature names kept after a step); y as held, routed by the core. A step of a fitted state warns about
             # its feature names first, as that call does
             if call.y.given():
-                call.classes = MEMBER_CLASSES_GIVEN
+                call.classes = _classes_word(classes_given)  # lane core12: "__classes__" a count, else routed
             if entry[].record.fitted:
                 noticed = _call_notices(entry, call.x.given(), feature_names, names_mode, MEMBER_OP_PARTIAL_FIT, -1,
                                         notices_word)
@@ -2425,7 +2429,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
             if call.y.given():
                 # interface version 14 (lane core-labels-out W1, row 4): y as given, routed by the fit method's schema
                 # inputs in core (`member_state_fit`: labels, targets, as given), one mechanism for every fit
-                call.classes = MEMBER_CLASSES_GIVEN
+                call.classes = _classes_word(classes_given)  # lane core12: "__classes__" a count, else routed
             # audit runtime-decisions: X made by the core from named values (the regressors, or X's columns, or the
             # label sets' counts: lane core8) has the shape the core gave it, not the caller's NULL X's 0 x 0
             var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets
@@ -2468,7 +2472,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 call.dst_shapes = dst_shapes
                 call.dst_dtypes = dst_dtypes
             if call.y.given():
-                call.classes = MEMBER_CLASSES_GIVEN  # interface version 14 (core-labels-out W1): routed by the core
+                call.classes = _classes_word(classes_given)  # interface version 14 (core-labels-out W1); lane core12
             var x_made = len(exog_held) > 0 or len(x_cols_held) > 0 or label_sets  # (as the fit above)
             member_state_fit(entry, call, MEMBER_OP_FIT, call.x.rows if x_made else _x_rows(call, x_dtype, rows),
                              call.x.cols if x_made else _x_cols(call, x_dtype, cols), named.keys, named.values)
@@ -2501,7 +2505,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # (lane thin3-core: the one core body, core/member_state_ops.mojo `member_state_fit_result`, which the
                 # Mojo API's Member calls too)
                 if call.y.given():
-                    call.classes = MEMBER_CLASSES_GIVEN  # lane thin4-core: routed by the core, as every other fit
+                    call.classes = _classes_word(classes_given)  # lane thin4-core: routed by the core; lane core12
                 var sparse_y_column = member_state_fit_result(entry, call, query, True, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if sparse_y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -2522,7 +2526,7 @@ def _call_named_body(family: Int, state: Int, var op: Int, x: Int, rows: Int, co
                 # steps `member_state_fit` takes for every other fit; lane thin3-core: the one core body
                 # (core/member_state_ops.mojo `member_state_fit_result`, which the Mojo API's Member calls too)
                 if call.y.given():
-                    call.classes = MEMBER_CLASSES_GIVEN  # lane thin4-core: routed by the core, as every other fit
+                    call.classes = _classes_word(classes_given)  # lane thin4-core: routed by the core; lane core12
                 var y_column = member_state_fit_result(entry, call, query, False, named.keys, named.values, kept)
                 _keep_label_source(entry, strided)  # lane doors-data D1: two compares
                 if y_column and notices_word != 0:  # the caller asked (MOJOLEARN_CALL_NOTICES): MOJOLEARN_NOTICED
@@ -4923,6 +4927,28 @@ def _positions_from_base_of(params: List[SchemaParam], mut named: _Named, base: 
         for k in range(len(named.values[i].exact)):  # small-loop(the value's exact positions)
             if named.values[i].exact[k] != -1:
                 named.values[i].exact[k] -= Int64(base)
+
+
+def _take_classes(mut named: _Named) -> Int:
+    """Lane core12 (last-g3 FOR core 4; was lean.c's refusal "a classes count is taken by a fit of mojolearn_member_fit"):
+    a named call's reserved INT "__classes__", the fit's class count (y int32 codes 0 .. count-1: classes the codes may
+    not all show, as mojolearn_member_fit's `classes`), taken out of the values the method reads; 0 when not given. A
+    count below 1 is no count. One compare per value."""
+    for i in range(len(named.keys)):  # small-loop(the call's named values)
+        if named.keys[i] == "__classes__":
+            var count = Int(named.values[i].number) if named.values[i].kind == SCHEMA_VALUE_FLOAT else Int(
+                named.values[i].integer)
+            _ = named.keys.pop(i)
+            _ = named.values.pop(i)
+            return count if count > 0 else 0
+    return 0
+
+
+@always_inline
+def _classes_word(count: Int) -> Int:
+    """A named fit's `call.classes`: the "__classes__" count when given, else MEMBER_CLASSES_GIVEN (y routed by the
+    fit method's schema in core). Lane core12."""
+    return count if count > 0 else MEMBER_CLASSES_GIVEN
 
 
 def _take_index_base(mut named: _Named) -> Int:

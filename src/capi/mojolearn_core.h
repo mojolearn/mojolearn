@@ -1874,7 +1874,13 @@ int64_t mojolearn_estimator_attribute_shape_n(const char *estimator, int64_t sta
  * language: Julia, R). The library adds it where it writes an attribute, a method output, a RESULT field or a
  * get_param value the schema marks "positions" (the core's "none" word -1 becomes 0). Values a caller GIVES 1-based
  * carry MOJOLEARN_VALUE_BASE1 (the library takes 1 off once). A function call takes its base as the reserved named
- * INT "__index_base__". No adapter adds or subtracts 1. */
+ * INT "__index_base__". No adapter adds or subtracts 1.
+ * Lane core12: explicit folds (a TREE of (train, test) sides) are taken in the CALL's base: the state's for a method
+ * call, set_params or a grid, the values' own "__index_base__" for a construction or a function, so no adapter marks a
+ * folds TREE MOJOLEARN_VALUE_BASE1 (a marked one is still taken once). A method keyword the schema marks "positions"
+ * (ParameterGrid.__getitem__'s ind) is taken in the state's base likewise.
+ * Lane core12: mojolearn_member_call_named takes the reserved INT keyword "__classes__" on a fit: its class count (y
+ * int32 codes 0 .. count-1, as mojolearn_member_fit's `classes`), so a fit with handles or a RESULT form passes it. */
 int64_t mojolearn_estimator_index_base(int64_t state, int64_t base);
 
 /* ABI 10 (decision (d)): A HANDLE-VALUED ATTRIBUTE (an attribute whose value is an estimator: a GP's fitted kernel_,
