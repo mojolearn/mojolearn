@@ -3524,7 +3524,13 @@ def _x_items(x, form):
                     _np.zeros((1, 0), dtype=_np.uint8)
             return _array_from_bytes(data, "|u1", (1, len(data)))
         return x
-    if form == "I64" and isinstance(x, (list, tuple)):
+    if form == "I64" and _is_seq(x):
+        # lane fix-py (round5 test_the_tokenizer_never_reads_a_subclass_hook; EXACT-TYPE ADMISSION): a list / tuple of
+        # token ids is read only when it is a plain list or tuple of plain ints (Python's or NumPy's): a subclass's
+        # __iter__ or an int subclass's __index__ / __int__ is never run, the value refused in words
+        if (type(x) is not list and type(x) is not tuple) or not all(_is_int(e) for e in x):
+            raise TypeError("token ids are a plain list or tuple of ints (or an integer array); got a %s holding "
+                            "other values (a subclass's Python hooks are never run)" % _TYPE_NAME(type(x)))
         if _np is not None:
             return _np.asarray(x, dtype=_np.int64).reshape(1, len(x))
         return _int64_buffer(x, "X")
@@ -3543,9 +3549,21 @@ def _ragged_items(items, form):
     converted to its C vector as the caller holds it (a text its UTF-8 bytes, bytes a view of them, ids an int64
     array: no copy when already int64). The language's containers to C descriptors only: no join, no length."""
     out = []
+    # lane fix-py (round5 test_the_tokenizer_refuses_an_input_with_protocol_hooks_before_running_them; EXACT-TYPE
+    # ADMISSION): the items are a plain list or tuple (a NumPy array of them too), read by the base type's iteration;
+    # any other object is refused unread (its __iter__ / __len__ never run). One type test per call
+    if _is_seq(items):
+        items = _plain_seq(items)
+    elif type(items) is not _NDARRAY:
+        raise TypeError("the items must be a list or tuple (of texts, byte strings or id sequences); got a %s (its Python hooks "
+                        "are never run)" % _TYPE_NAME(type(items)))
     for it in items:  # driver-loop: over the call's items (one container conversion each; the join is the core's)
         if form == "U8":
-            raw = it.encode("utf-8") if isinstance(it, str) else bytes(it)
+            t = type(it)
+            if not (t is str or t is bytes or t is bytearray or t is memoryview or id(t) in _STR_IDS):
+                raise TypeError("each item is a str or a byte string; got a %s (its Python hooks are never run)"
+                                % _TYPE_NAME(t))
+            raw = str.__str__(it).encode("utf-8") if id(t) in _STR_IDS else bytes(it)
             out.append(_np.frombuffer(raw, dtype=_np.uint8) if _np is not None else _array_from_bytes(
                 raw, "|u1", (len(raw),)))
         else:
