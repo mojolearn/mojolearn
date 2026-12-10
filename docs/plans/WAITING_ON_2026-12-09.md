@@ -10,6 +10,21 @@ the GPU boxes. No builds while lanes are working. This is not a release.
 
 ## 0. STATE ON 2026-12-09, EVENING (read this first; sections 1, 1b and 2 below are history)
 
+### 0b. Wave 7, launched 2026-12-10 about 15:00 UTC on Andrew's word (briefs `~/mojolearn-evidence/briefs-20261210/`)
+
+Seven Opus lanes, each `~/mojolearn-wt/<lane>` on `lane/<lane>`, cut from 3dea21538d; none is merged. They run nothing;
+the orchestrator merges each with `ops/merge_lane.sh` between rebuilds of the compile round.
+
+| Lane | Work |
+|---|---|
+| layer-seq, layer-ens, layer-rest | the 138 layering edges (sequence / autograd; ensemble / model_selection / x_prep / metrics; the rest) |
+| left-cpp, left-rust | the methods the generated wrappers leave out: C++ 72, Rust 61, Go 3 |
+| legacy-py | inventory of the Python outside the adapter, dead files deleted, fixture `generate.py` out of `src/`, stale `python` schema keys |
+| verify-cover2 | per-name verify coverage from the core's table, a check that fails on an uncovered name, a lane for every real hole |
+
+CPU box cpc1 (RunPod, 32 vCPU, 256 GB) is up for the compile round: `tools/cpu_central.sh status`; results under
+`/root/mojolearn/box-out/round1-<sha>/` on the box; progress in `~/mojolearn-evidence/compile-20261210/box/`.
+
 ### 0a. Compile round, laptop part (2026-12-10, running record; logs in `~/mojolearn-evidence/compile-20261210/`)
 
 Nothing here is a build of the library: these are the checks the laptop can make without it.
