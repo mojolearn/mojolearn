@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Self-tests of tools/ops/conformance_cases.py (lane cases-m, 2026-12-09): the token form, and the M records (member
+cases): a tiny manifest per rule, the normalized record and each generator error checked. One test reads the
+repository's own capi/tests/member_cases_proof.json against its manifest capi/mojolearn_api.json. No build, no core:
+pure functions of their inputs.
+
+    python3 -m pytest -q tools/tests/test_conformance_cases.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import copy
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+
+import conformance_cases as cc  # noqa: E402
+
+MANIFEST = {"estimators": [
+    {"name": "Layer", "params": [{"name": "width"}, {"name": "weight"}],
+     "methods": [{"name": "forward", "op": "PREDICT", "params": [{"name": "device"}],
+                  "arrays": [{"name": "ids"}], "outputs": [{"name": "y"}, {"name": "tensor"}]}],
+     "attributes": [{"name": "weight_"}]},
+    {"name": "Reg", "params": [{"name": "alpha"}],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y", "class_codes": False}]},
+                 {"name": "predict", "op": "PREDICT", "inputs": [{"name": "X"}]}],
+     "attributes": [{"name": "coef_"}]},
+    {"name": "Clf", "params": [],
+     "methods": [{"name": "fit", "op": "FIT", "inputs": [{"name": "X"}, {"name": "y", "class_codes": True}]}],
+     "attributes": []}]}
+
+X = {"key": "X", "dtype": "F32", "rows": 2, "cols": 2, "data": [1, 0, 0, 1]}
+
+
+def _case(**over):
+    case = {"name": "c", "fixture": "here", "estimator": "Reg",
+            "construct": [{"param": "alpha", "kind": "float", "value": 1.0}],
+            "calls": [{"method": "fit", "arrays": [X, {"key": "y", "dtype": "F32", "rows": 2, "cols": 0, "data": [1, 2]}]},
+                      {"method": "predict", "arrays": [X], "as": "$p", "expect": [{"values": [1, 2], "rtol": 1e-5}]}]}
+    case.update(over)
+    return case
+
+
+def _records(*cases, manifest=MANIFEST):
+    return cc.member_records([("lane", {"source": "a test", "cases": list(cases)})], manifest)
+
+
+def test_tokens_round_values():
+    assert cc.tokens({"a": [1, 2.5, "x\ty", None, True]}, []) == ["o1", "ka", "a5", "i1", "d2.5", "sx\\ty", "n", "t"]
+
+
+def test_member_record_is_normalized():
+    (rec,) = _records(_case())
+    assert rec["lane"] == "lane" and rec["name"] == "c" and rec["column"] == "any" and rec["files"] == []
+    fit, predict = rec["calls"]
+    assert fit["op"] == "method" and fit["on"] == "$self" and fit["name"] == "fit" and fit["classes"] == 0
+    assert [a["to"] for a in fit["arrays"]] == ["x", "y"]
+    assert fit["arrays"][0]["shape"] == [2, 2] and fit["arrays"][1]["shape"] == [2]
+    (x,) = predict["expect"]
+    assert x == {"of": "", "column": "any", "tolerance": 0.0, "rtol": 1e-5, "abs": False, "values": [1, 2]}
+    assert predict["as"] == "$p" and predict["refusal"] == []
+
+
+def test_fit_of_class_codes_takes_the_labels_word():
+    case = {"name": "c", "fixture": "f", "estimator": "Clf",
+            "calls": [{"method": "fit", "arrays": [X, {"key": "y", "dtype": "F64", "rows": 2, "cols": 0, "data": [3, 7]}]}]}
+    assert _records(case)[0]["calls"][0]["classes"] == cc.CLASSES_LABELS
+
+
+def test_block_arrays_and_outputs_of_an_admit_method():
+    case = {"name": "c", "fixture": "f", "estimator": "Layer",
+            "calls": [{"method": "forward", "values": [{"key": "device", "kind": "bool", "integer": 0}],
+                       "arrays": [{"key": "ids", "dtype": "I64", "rows": 3, "cols": 0, "data": [0, 1, 1]}],
+                       "as": "$y", "expect": [{"of": "y", "finite": True}]},
+                      {"method": "forward", "arrays": [{"key": "ids", "ref": "$y.y"}],
+                       "expect": [{"of": "y", "same_as": "$y.y"}]}]}
+    rec = _records(case)[0]
+    assert rec["calls"][0]["arrays"][0]["to"] == "block"
+    assert rec["calls"][0]["values"][0]["number"] == 0.0 and rec["calls"][0]["values"][0]["kind"] == "bool"
+    assert rec["calls"][1]["arrays"][0]["ref"] == "$y.y"
+
+
+def test_save_load_refusal_column_and_files():
+    case = _case(files=[{"name": "c_file.txt", "text": "x"}],
+                 calls=[{"save": True, "as": "$f", "expect": [{"of": "format", "text": "fmt"}]},
+                        {"load": "$f", "as": "$g"},
+                        {"attribute": "coef_", "on": "$g", "expect": [{"values": [1], "column": "gpu"}]},
+                        {"method": "predict", "on": "$g", "arrays": [X],
+                         "refusal": [{"contains": "a", "column": "cpu"}, {"prefix": "b", "column": "gpu"}]}])
+    rec = _records(case)[0]
+    assert rec["files"] == [{"name": "c_file.txt", "text": "x"}]
+    assert [c["op"] for c in rec["calls"]] == ["save", "load", "attribute", "method"]
+    assert rec["calls"][1]["on"] == "$f"
+    assert rec["calls"][3]["refusal"] == [{"match": "contains", "text": "a", "column": "cpu"},
+                                          {"match": "prefix", "text": "b", "column": "gpu"}]
+
+
+@pytest.mark.parametrize("change, words", [
+    (dict(estimator="Nope"), "not in the manifest"),
+    (dict(construct=[{"param": "beta", "kind": "float", "value": 1.0}]), "beta is no parameter"),
+    (dict(calls=[{"method": "transform", "arrays": [X]}]), "has no method transform"),
+    (dict(calls=[{"method": "predict", "arrays": [dict(X, key="Z")]}]), "array Z"),
+    (dict(calls=[{"method": "predict", "values": [{"key": "bogus", "kind": "int", "integer": 1}], "arrays": [X]}]),
+     "bogus is not a keyword"),
+    (dict(calls=[{"attribute": "nope_"}]), "has no attribute nope_"),
+    (dict(calls=[{"method": "predict", "arrays": [dict(X, data=[1, 2, 3])]}]), "needs 4"),
+    (dict(calls=[{"method": "predict", "arrays": [X], "expect": [{"same_as": "$zz"}]}]), "earlier call's as"),
+    (dict(calls=[{"method": "predict", "arrays": [X], "expect": [{"values": [1]}], "refusal": {"text": "t"}}]),
+     "expects no outputs"),
+    (dict(calls=[{"method": "predict", "arrays": [X], "refusal": {"text": "t", "prefix": "p"}}]), "one of text"),
+    (dict(calls=[{"method": "predict", "arrays": [X], "expect": [{"tolerance": 1e-3}]}]), "at least one of"),
+    (dict(column="tpu"), "column is"),
+    (dict(calls=[{"load": "$nothing", "as": "$g"}]), "earlier save"),
+    (dict(calls=[{"method": "predict", "on": "$other", "arrays": [X]}]), "no such state"),
+])
+def test_generator_errors_name_the_case(change, words):
+    with pytest.raises(cc.MemberCaseError) as err:
+        _records(_case(**change))
+    assert "member_cases_lane.json case 0 (c)" in str(err.value) and words in str(err.value)
+
+
+def test_a_refused_call_may_name_unknown_things():
+    case = _case(calls=[{"method": "predict", "values": [{"key": "bogus", "kind": "int", "integer": 1}], "arrays": [X],
+                         "refusal": {"text": "TypeError: predict() got an unexpected keyword argument 'bogus'"}},
+                        {"method": "transform", "refusal": {"any": True}}])
+    rec = _records(case)[0]
+    assert rec["calls"][1]["refusal"] == [{"match": "any", "text": "", "column": "any"}]
+
+
+def test_names_and_files_are_unique():
+    with pytest.raises(cc.MemberCaseError, match="used twice"):
+        _records(_case(), _case())
+    one = _case(name="a", files=[{"name": "f", "text": ""}])
+    two = _case(name="b", files=[{"name": "f", "text": ""}])
+    with pytest.raises(cc.MemberCaseError, match="unique"):
+        _records(one, two)
+
+
+def test_cases_text_counts_the_m_records():
+    member = {"fixtures": {}, "estimators": [], "schema_hash": 1}
+    text = cc.cases_text(member, {"functions": [], "schema_hash": 1}, _records(_case()))
+    lines = text.splitlines()
+    assert "# count M 1" in lines
+    (m,) = [line for line in lines if line.startswith("M\t")]
+    assert m.split("\t")[1].startswith("o") and "slane" in m.split("\t")
+
+
+def test_cases_from_texts_takes_given_documents():
+    member = json.dumps({"fixtures": {}, "schema_hash": 1})
+    function = json.dumps({"functions": [], "schema_hash": 1})
+    text = cc.cases_from_texts(member, function, [("lane", {"source": "s", "cases": [_case()]})], MANIFEST)
+    assert "# count M 1" in text
+    assert "# count M 0" in cc.cases_from_texts(member, function, [], None)
+
+
+def test_the_repository_proof_cases_pass_the_manifest():
+    docs = [(lane, doc) for lane, doc in cc.member_case_files(cc.TESTS_DIR) if lane == "proof"]
+    assert docs, "src/capi/tests/member_cases_proof.json is missing"
+    manifest = json.loads(cc.MANIFEST.read_text(encoding="utf-8"))
+    records = cc.member_records(docs, manifest)
+    assert len(records) >= 12
+    kinds = {r["match"] for rec in records for c in rec["calls"] for r in c["refusal"]}
+    assert {"text", "prefix", "contains"} <= kinds
+    assert any(rec["files"] for rec in records)
+    assert any(x["column"] != "any" for rec in records for c in rec["calls"] for x in c["refusal"])
+
+
+def test_records_survive_a_deep_copy_of_their_input():
+    raw = _case()
+    before = copy.deepcopy(raw)
+    _records(raw)
+    assert raw == before

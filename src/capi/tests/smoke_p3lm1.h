@@ -190,17 +190,13 @@ static void lm1_tokenizer(void) {
     int64_t family = -1;
     int64_t state = lm1_tokenizer_from(LM1_RANKS, &family);
     if (!state) return;
-    CHECK(lm1_int_attribute("BpeTokenizer", state, "n_vocab") == 263, "BpeTokenizer.n_vocab");
-    CHECK(lm1_int_attribute("BpeTokenizer", state, "eot_token") == 262, "BpeTokenizer.eot_token");
+    /* (n_vocab 263, eot_token 262 and the identity's words over this rank file: the member case bpe_tokenizer_identity
+       of capi/tests/member_cases_proof.json, every language's runner; lane cases-m) */
     char text[LM1_CAP];
     lm1_text_attribute("BpeTokenizer", state, "vocabulary_source", text, LM1_CAP);
     size_t len = strlen(text);
     CHECK(text[0] == '/' && len > 9 && !strcmp(text + len - 9, "ranks.tsv"),
           "vocabulary_source is the absolute rank file path: %s", text);
-    lm1_text_attribute("BpeTokenizer", state, "identity", text, LM1_CAP);
-    CHECK(strstr(text, "\"schema\": \"mojolearn.bpe-vocabulary.v1\"") && strstr(text, "\"n_ranks\": 262")
-          && strstr(text, "\"n_vocab\": 263") && strstr(text, "\"endoftext_id\": 262") && strstr(text, "\"sha256\": \""),
-          "BpeTokenizer.identity: %s", text);
 
     /* encode: the ids the BPE rule gives (module note) */
     int64_t ids[LM1_CAP];

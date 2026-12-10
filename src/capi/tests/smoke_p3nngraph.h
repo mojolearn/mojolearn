@@ -6,14 +6,11 @@
  * smoke_p3nngraph() (part "p3nngraph"). Every state is made BY NAME on MOJOLEARN_DEVICE_DEFAULT. Expectations are
  * properties of the layers or the Python doors' words (file:line beside each), never numbers this lane computed:
  *
- *   GCNConv    two forwards on the same edge arrays (the cached graph) give the same bytes; backward(ones) gives
- *              grad_bias_ = the rows' sum of grad_out (n); a different graph changes the output; an edge index
- *              out of range is refused in the door's words (x_cnn/graph_run.mojo:189).
+ *   (GCNConv and Embedding: their checks are the member cases gcn_graph_walk and embedding_gather of
+ *   capi/tests/member_cases_proof.json, replayed by every language's runner; lane cases-m, 2026-12-09)
  *   SAGEConv   backward(ones) gives lin_l.grad_bias_ = n (Python's dotted sub-layer name, lane nn-graph2); a (3, E) edge index is refused (graph_run.mojo:52).
  *   MoEBlock   forward on the conformance X: every selected expert is in [0, E), the kept routing weights of a
  *              token sum to one (norm_topk_prob); hidden_act='gelu' refused (sequence_moe_native_door.mojo:280).
- *   Embedding  forward gathers the table's rows exactly; backward(ones) gives row i = the count of i in ids and the
- *              padding row +0.0; a float id is refused (embedding_layer_native_door.mojo:312).
  *
  * One small part, serial by nature (its cases share one library load).
  */
@@ -28,7 +25,6 @@ enum { NNG_N = 4, NNG_D = 3, NNG_F = 2, NNG_E = 5 };
 static const float NNG_X[NNG_N * NNG_D] = {0.5f, -1.0f, 0.25f, 1.5f, 0.0f, -0.5f,
                                            -0.75f, 2.0f, 1.0f, 0.125f, -0.25f, 0.75f};
 static const int64_t NNG_EDGES[2 * NNG_E] = {0, 1, 2, 3, 0, 1, 2, 3, 0, 2};
-static const int64_t NNG_EDGES2[2 * NNG_E] = {1, 2, 3, 0, 2, 0, 1, 2, 3, 1};
 
 /* one admit method: positional values, an array block, one float32 dst of rank 2 (rows x cols); method query q */
 static int64_t nng_call(int64_t family, int64_t state, int64_t q, int64_t n_values, const int64_t *kinds,
@@ -80,30 +76,6 @@ static void nng_backward_ones(int64_t f, int64_t s, float *dx) {
     const int64_t *shapes[1] = {gs};
     int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
     OK(nng_call(f, s, 1, 0, NULL, NULL, NULL, 1, arrays, ranks, shapes, dtypes, dx, NNG_N, NNG_D));
-}
-
-static void nngraph_gcn_case(void) {
-    int64_t f = -1;
-    int64_t s = nng_graph("GCNConv", &f);
-    float y1[NNG_N * NNG_F], y2[NNG_N * NNG_F], y3[NNG_N * NNG_F], dx[NNG_N * NNG_D];
-    OK(nng_forward(f, s, NNG_EDGES, 2, y1));
-    OK(nng_forward(f, s, NNG_EDGES, 2, y2));
-    CHECK(!memcmp(y1, y2, sizeof y1), "GCNConv: two forwards on the same graph differ");
-    for (int i = 0; i < NNG_N * NNG_F; i++) CHECK(isfinite(y1[i]), "GCNConv.forward y[%d] = %g", i, y1[i]);
-    nng_backward_ones(f, s, dx);
-    float gb[NNG_F];
-    int64_t r = 0, c = 0, t = -1;
-    OK(mojolearn_estimator_attribute("GCNConv", s, "grad_bias_", gb, (int64_t)sizeof gb, MOJOLEARN_DTYPE_F32, &r, &c,
-                                     &t));
-    /* out = A_hat h + b: d out / d b sums grad_out over the rows */
-    for (int j = 0; j < NNG_F; j++) CHECK(gb[j] == (float)NNG_N, "GCNConv grad_bias_[%d] = %g, want %d", j, gb[j], NNG_N);
-    OK(nng_forward(f, s, NNG_EDGES2, 2, y3));
-    CHECK(memcmp(y1, y3, sizeof y1) != 0, "GCNConv: another graph gave the same output (stale cache)");
-    int64_t bad[2 * NNG_E] = {0, 1, 2, 3, 9, 1, 2, 3, 0, 2};
-    REFUSED(nng_forward(f, s, bad, 2, y3), "GCNConv.forward(node 9 of 4)");
-    /* rt-cnn: the whole text, as origin/main x_cnn/graph_run.mojo:189 raised it (EXPECT_TEXT compares exactly) */
-    EXPECT_TEXT("mojolearn: edge_index refers to a node that does not exist");
-    mojolearn_member_free(f, s);
 }
 
 static void nngraph_sage_case(void) {
@@ -169,56 +141,9 @@ static void nngraph_moe_case(void) {
     EXPECT_TEXT("NotImplementedError: MoEBlock: hidden_act other than 'silu' is not implemented");
 }
 
-static void nngraph_embedding_case(void) {
-    /* Embedding(4, 3, padding_idx=1, weight=NNG_X as a 4 x 3 table) */
-    double table[NNG_N * NNG_D];
-    for (int i = 0; i < NNG_N * NNG_D; i++) table[i] = NNG_X[i];
-    const char *k[4] = {"num_embeddings", "embedding_dim", "padding_idx", "weight"};
-    int64_t kk[4] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_ARRAY};
-    double nn[4] = {NNG_N, NNG_D, 1, NNG_D};
-    int64_t ii[4] = {NNG_N, NNG_D, 1, NNG_N * NNG_D};
-    const double *tuples[4] = {NULL, NULL, NULL, table};
-    int64_t f = -1, s = 0;
-    OK(mojolearn_estimator_new_named("Embedding", 4, k, kk, nn, ii, NULL, tuples, &f, &s));
-    int64_t ids[NNG_E] = {0, 2, 2, 3, 1};
-    float y[NNG_E * NNG_D];
-    const void *arrays[2] = {ids, NULL};
-    int64_t ranks[2] = {1, 2};
-    int64_t is[1] = {NNG_E};
-    int64_t ys[2] = {NNG_E, NNG_D};
-    const int64_t *shapes[2] = {is, ys};
-    int64_t dtypes[2] = {MOJOLEARN_DTYPE_I64, MOJOLEARN_DTYPE_F32};
-    int64_t vk[1] = {MOJOLEARN_VALUE_BOOL};
-    double vn[1] = {0};
-    int64_t vi[1] = {0};
-    OK(nng_call(f, s, 0, 1, vk, vn, vi, 1, arrays, ranks, shapes, dtypes, y, NNG_E, NNG_D));
-    for (int p = 0; p < NNG_E; p++)
-        for (int j = 0; j < NNG_D; j++)
-            CHECK(y[p * NNG_D + j] == NNG_X[ids[p] * NNG_D + j], "Embedding.forward y[%d][%d]", p, j);
-    float ones[NNG_E * NNG_D], dw[NNG_N * NNG_D];
-    for (int i = 0; i < NNG_E * NNG_D; i++) ones[i] = 1.0f;
-    arrays[1] = ones;
-    OK(nng_call(f, s, 1, 0, NULL, NULL, NULL, 2, arrays, ranks, shapes, dtypes, dw, NNG_N, NNG_D));
-    /* row i of dW = how often i is an id (dy is ones); the padding row (1) is +0.0 (contract 8) */
-    const float want[NNG_N] = {1, 0, 2, 1};
-    for (int i = 0; i < NNG_N; i++)
-        for (int j = 0; j < NNG_D; j++)
-            CHECK(dw[i * NNG_D + j] == want[i], "Embedding.backward dW[%d][%d] = %g", i, j, dw[i * NNG_D + j]);
-    float fids[NNG_E] = {0, 1, 2, 3, 1};
-    const void *farrays[1] = {fids};
-    int64_t fdtypes[1] = {MOJOLEARN_DTYPE_F32};
-    REFUSED(nng_call(f, s, 0, 1, vk, vn, vi, 1, farrays, ranks, shapes, fdtypes, y, NNG_E, NNG_D),
-            "Embedding.forward(float ids)");
-    /* origin/main bindings/embedding_layer_native_door.mojo:309 (rt-cnn: the whole text) */
-    EXPECT_TEXT("TypeError: mojolearn Embedding: ids must be integers; float and bool ids are refused");
-    mojolearn_member_free(f, s);
-}
-
 static void smoke_p3nngraph(void) {
-    nngraph_gcn_case();
     nngraph_sage_case();
     nngraph_moe_case();
-    nngraph_embedding_case();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3NNGRAPH_H */
