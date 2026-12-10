@@ -42,7 +42,7 @@ from core.member_abi import MemberPlan
 from core.member_schema_types import SchemaEstimator, SchemaValue
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
+from core.shared_slot import SharedSlot, shared_slot_wait_lock, shared_slot_unlock
 from core.member_route_rule import (
     MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_VENDOR, MEMBER_ROUTE_MODE,
     member_route_device_refusal, member_route_mode_refusal, member_route_vendor_refusal,
@@ -253,7 +253,12 @@ def split_unit_entry(unit: Int) raises -> EntryRef:
     var address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
     if address == 0:
         var lock = rebind[_WordPtr](slot[].lock.unsafe_ptr())
-        shared_slot_lock(lock)
+        # lane fix-locks audit: the holder keeps this word across a dlopen and the unit's HELLO (milliseconds, once
+        # per unit per process; neither calls back here: HELLO only writes its words), so a second thread's wait is
+        # bounded by that open; it now YIELDS between attempts (was a pure spin, which on a host with more callers
+        # than cores could keep the holder's dlopen off a core). Nothing changes after the first open: the published
+        # word above is one acquire load.
+        shared_slot_wait_lock(lock)
         try:
             address = Int(Atomic.load[ordering=Ordering.ACQUIRE](word))
             if address == 0:
