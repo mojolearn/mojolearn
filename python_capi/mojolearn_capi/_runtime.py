@@ -913,9 +913,14 @@ def _descriptor(found):
 
 def _device_of(obj):
     """The device an array with no host buffer lives on, as words for a refusal ("CUDA (__cuda_array_interface__)",
-    "DLPack device type 2"), else None. Read only for an object that has neither __array_interface__ nor a buffer: the
-    CUDA interface is an attribute (nothing called); a DLPack exporter's `__dlpack_device__` answers its device (its
-    `__dlpack__`, which would hand over the pointer, is never called)."""
+    "DLPack device type 2"), else None. Read only for an object that has neither __array_interface__ nor a buffer, and
+    only when its class IS one of the declared array libraries' own classes (`_library_of`: CuPy's ndarray, a PyTorch
+    tensor, a JAX array; exact type identity, never a module string): their CUDA interface is an attribute and their
+    `__dlpack_device__` is library code (their `__dlpack__`, which would hand over the pointer, is never called). An
+    object of any other type is never asked (lane owed-py, audit fix-py: a caller's `__dlpack_device__` /
+    `__cuda_array_interface__` property ran here): `_laid_out` refuses it in words naming the native alternatives."""
+    if _library_of(type(obj)) is None:
+        return None
     if hasattr(obj, "__cuda_array_interface__"):
         return "CUDA, __cuda_array_interface__"
     probe = getattr(type(obj), "__dlpack_device__", None)
@@ -961,7 +966,9 @@ def _strided_in(obj, arg):
         order = ">" if mv.format[:1] in (">", "!") else ("<" if mv.format[:1] == "<" else _NATIVE_ORDER)
         return _describe((mv, hold), hold.address, order + key[0] + str(key[1]), tuple(mv.shape),
                          tuple(mv.strides) if mv.ndim else (), arg)
-    if type(obj).__module__ == "torch" and hasattr(obj, "detach") and hasattr(obj, "device"):
+    # (lane owed-py: a PyTorch tensor by exact type identity, `_library_of`; was the class's declared module, so a
+    # caller's class posing as "torch" had its `detach()` called)
+    if _library_of(type(obj)) == "torch" and hasattr(obj, "detach") and hasattr(obj, "device"):
         # a Torch tensor (old package: bindings/native_torch_admission_door.mojo native_torch_numpy, moved by lane
         # old-python-core): a host tensor is read through its detached numpy VIEW (no copy; requires_grad does not
         # matter to a read), a device tensor is refused in words, never handed to numpy's asarray (whose error is
@@ -1007,12 +1014,16 @@ def _laid_out(obj, arg, dtype=None):
     read without calling a caller's Python hook (`_ARRAY_LIBRARIES`, `_LAID_OUT_EXACT`, an object publishing
     __array_interface__ or a buffer); else TypeError naming the native alternative. One type test per argument."""
     t = type(obj)
-    if t in _LAID_OUT_EXACT or str(getattr(t, "__module__", "")).split(".")[0] in _ARRAY_LIBRARIES \
-            or hasattr(obj, "__array_interface__") or _has_buffer(obj):
+    # (lane owed-py, audit fix-py: an array library's class by EXACT TYPE IDENTITY, `_library_of`; was the class's
+    # declared `__module__` read through getattr, so a caller's class posing as "pandas" was laid out by numpy, which
+    # called its `__array__`)
+    if t in _LAID_OUT_EXACT or _library_of(t) is not None or hasattr(obj, "__array_interface__") or _has_buffer(obj):
         return _np.asarray(obj) if dtype is None else _np.asarray(obj, dtype=dtype)
     raise TypeError("%s: an object of type %s is not read through its Python hooks (__array__, __len__, __iter__, "
-                    "__bool__); pass a numpy array (numpy.asarray(obj)), an object with __array_interface__ or the "
-                    "buffer protocol, or a list" % (arg, t.__name__))
+                    "__bool__, __dlpack__, __dlpack_device__, __cuda_array_interface__); pass a numpy array "
+                    "(numpy.asarray(obj)), an object with __array_interface__ or the buffer protocol, a list, or an "
+                    "array of NumPy, pandas, Polars, PyArrow, PyTorch, JAX or CuPy (a device array is copied to the "
+                    "host first: cupy obj.get(), PyTorch obj.cpu())" % (arg, _TYPE_NAME(t)))
 
 
 def _array_in(obj, arg):
@@ -1404,7 +1415,7 @@ def _arrow_table_pieces(obj, arg, keep, pieces):
     """A pyarrow Table / RecordBatch / Array / ChunkedArray or a Polars Series / DataFrame as ARROW pieces (pyarrow:
     each chunk's own `__arrow_c_array__`; Polars: its `__arrow_c_stream__`): (rows, cols), or None for any other object
     (one module test). Only these libraries' own methods are called (exact-library admission: no caller's hook)."""
-    module = type(obj).__module__
+    module = _library_of(type(obj)) or ""  # (lane owed-py: the library by exact type identity, not a module string)
     if module.startswith("pyarrow"):
         if hasattr(obj, "num_columns") and hasattr(obj, "column"):
             rows, cols = int(obj.num_rows), int(obj.num_columns)
@@ -1432,7 +1443,7 @@ def _arrow_in(obj, arg):
     ChunkedArray / Table / RecordBatch or a Polars Series / DataFrame: ONE mojolearn_table of its ARROW pieces with
     MOJOLEARN_X_TABLE in the dtype word (the core admits it by pointer: core/arrow_table_plan.mojo
     `table_numeric_array`; no to_numpy, no copy here). None for any other object: one module test per array."""
-    module = type(obj).__module__
+    module = _library_of(type(obj)) or ""  # (lane owed-py: the library by exact type identity, not a module string)
     if not (module.startswith("pyarrow") or module.startswith("polars")):
         return None
     keep = [obj]
@@ -1509,7 +1520,7 @@ def _table_in(X, arg="X"):
     Series (numeric or not: ARROW pieces by pointer), a 2-D numpy object / unicode / bytes array, or a
     list of rows that numpy lays out as anything but numbers (a row of a str, bytes or None cell). A list of number
     rows is answered by the matrix path from the one numpy layout made here."""
-    module = type(X).__module__
+    module = _library_of(type(X)) or ""  # (lane owed-py: the library by exact type identity, not a module string)
     rows = cols = 0
     keep = [X]
     pieces = []
@@ -2261,17 +2272,50 @@ def _type_lookup(t, name):
 _TYPE_MODULE = type.__dict__["__module__"].__get__
 
 
+_TYPE_QUALNAME = type.__dict__["__qualname__"].__get__
+#: lane owed-py: {class: the array library it IS one of the own classes of, or None}, decided once per class
+_LIBRARY_OF = {}
+
+
+def _library_of(t):
+    """The array library (`_ARRAY_LIBRARIES`' root name) whose OWN class `t` is, else None. Lane owed-py (audit fix-py:
+    a class's declared module was trusted, so a caller's class posing as "pandas" had its `__array__` run by numpy):
+    EXACT TYPE IDENTITY: the class its declared module (already imported: `sys.modules`, never imported here) holds
+    under its declared qualified name must BE `t`. The module, the name and the namespaces are read through type's and
+    the module's own slots (no metaclass or module hook of the caller's runs). Decided once per class (a dict lookup
+    after the first object of a class)."""
+    found = _LIBRARY_OF.get(t, _NO_LIBRARY)
+    if found is not _NO_LIBRARY:
+        return found
+    root = None
+    m = _TYPE_MODULE(t)
+    q = _TYPE_QUALNAME(t)
+    if type(m) is str and type(q) is str and m.split(".")[0] in _ARRAY_LIBRARIES:
+        holder = sys.modules.get(m)
+        for part in q.split("."):  # small-loop(the parts of one class's qualified name)
+            if isinstance(holder, types.ModuleType):
+                holder = vars(holder).get(part)
+            elif isinstance(holder, type):
+                holder = _TYPE_DICT(holder).get(part)
+            else:
+                holder = None
+        if holder is t:
+            root = m.split(".")[0]
+    _LIBRARY_OF[t] = root
+    return root
+
+
+_NO_LIBRARY = object()
+
+
 def _library_array(t):
-    """fix-py audit: whether class `t` belongs to an array library other than NumPy and this package
-    (`_ARRAY_LIBRARIES`: pandas, polars, pyarrow, torch, ...), read through type's own slot (no metaclass hook). False
-    without NumPy (nothing would lay it out)."""
+    """fix-py audit: whether class `t` is one of an array library's own classes other than NumPy's and this package's
+    (`_ARRAY_LIBRARIES`: pandas, polars, pyarrow, torch, ...), by exact type identity (`_library_of`, lane owed-py; was
+    its declared module string). False without NumPy (nothing would lay it out)."""
     if _np is None:
         return False
-    m = _TYPE_MODULE(t)
-    if type(m) is not str:
-        return False
-    root = m.split(".")[0]
-    return root in _ARRAY_LIBRARIES and root != "numpy" and root != "mojolearn_capi"
+    root = _library_of(t)
+    return root is not None and root != "numpy" and root != "mojolearn_capi"
 
 
 def _as_base_array(x, t):
@@ -4832,7 +4876,7 @@ def _output_table(est, data, x, kind):
         names = [str(n) for n in est.get_feature_names_out()]  # driver-loop: over the output's column names
         d["_out_names"] = names
     if kind == "pandas":
-        index = getattr(x, "index", None) if type(x).__module__.startswith("pandas") else None
+        index = getattr(x, "index", None) if _library_of(type(x)) == "pandas" else None  # (lane owed-py: exact type)
         return library[1](data, index=index, columns=names, copy=False)
     if kind == "polars":
         return library[1](data, schema=names, orient="row")  # scikit-learn's Polars container
