@@ -889,7 +889,18 @@ held_params <- function(model) if (is.null(model$held)) NULL else model$held$par
     gv <- given[[a$name]]
     v <- if (isTRUE(a$variadic)) c(if (is.null(gv)) list() else if (is.list(gv)) gv else list(gv), extra) else gv
     given[[a$name]] <- NULL
-    if (is.null(v) || (is.list(v) && length(v) == 0L)) next
+    if (is.null(v) || (is.list(v) && length(v) == 0L)) {
+      # lane fix-julia-r audit (fix-cpp-args finding, as C++ / Rust / Go): a REQUIRED declared array not given keeps
+      # its slot as the one None form (.ml_none_item: no data, rank 0): the core reads some blocks by POSITION
+      # (conformal X_train, y_train, X_conformalize, y_conformalize), so leaving it out put the next array in its slot,
+      # read as the wrong argument; a None slot is the core's "missing required argument" in its words. (X and
+      # sample_weight go as the call's X and weights, never in the block; an absent OPTIONAL one is still not given)
+      if (!isTRUE(a$optional) && !isTRUE(a$variadic) && !(a$name %in% c("X", "sample_weight"))) {
+        keys <- c(keys, a$name)
+        arrays <- c(arrays, list(.ml_function_array(.ml_none_item)))
+      }
+      next
+    }
     if (isTRUE(rich$arrays_named) && is.list(v)) {
       keys <- c(keys, names(v))
       arrays <- c(arrays, lapply(unname(v), .ml_rich_array, a$dtypes))

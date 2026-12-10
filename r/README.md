@@ -38,6 +38,12 @@ given by name: `standard_scaler(FALSE)` is refused, not read as `copy = FALSE`),
 `random_forest("classifier" / "regressor", ...)` chooses the forest, `centers()` reads `cluster_centers_`,
 `coef()` is `stats::lm`'s `(Intercept)` then one per feature.
 
+Names follow the core, with one rule of R's: attaching the package never hides a function of R (base, stats,
+utils, graphics, grDevices, methods, or testthat in the tests). A name of the core that is one of those takes R's
+suffix: a constructor or a method `_model` (`arima_model()`, `eval_model(layer)`, `sum_model()`, Session's
+`sub_model`, an optimizer's `step_model`), a top-level function or constant `_` (`solve_`), a module's environment
+`_fns`. Each renamed name's help page gives its core name. `eval`, `names`, `sum`, `sub` and `local` stay R's own.
+
 Methods of several outputs (`kneighbors`, `predict(return_std = TRUE)`) return a named list in Python's tuple order;
 `get_feature_names_out` returns a character vector. Row, column and node positions (kneighbors' indices, a
 splitter's train / test rows, `support_`) count from 1, as R does, and a position parameter is given from 1; "no
