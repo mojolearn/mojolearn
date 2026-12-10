@@ -57,6 +57,7 @@ from autograd.import_proto import (
     pb_packed_ints, pb_utf8,
 )
 from core.shared_slot import SharedSlot
+from core.registry_lock import RegistryLock, RegistryHold
 from core.py_str_repr import py_str_repr
 
 comptime ONNX_READ_MAGIC = 0x4F4E5852  # "ONXR"
@@ -1525,18 +1526,25 @@ def onnx_read_file(path: String) -> OnnxGraph:
 # ------------------------------------------------------------- the handles --
 
 struct _OnnxStore(Defaultable, Movable):
+    # THE REGISTRY LOCK (lane lock-device, 2026-12-09; core/registry_lock.mojo): held for ONE step of the handle
+    # lists (a lookup, an insert, a removal); the parse, the lowering and the graph's free run outside it. A graph's
+    # heap address is its handle's own (one reader state owns it, one state one thread), so a lookup hands it out.
+    # Before: no lock (the GIL, then the core's process lock).
+    var lock: RegistryLock
     var ids: List[Int]
     var addr: List[Int]
     var next_id: Int
 
     def __init__(out self):
+        self.lock = RegistryLock()
         self.ids = List[Int]()
         self.addr = List[Int]()
         self.next_id = 1
 
 
-comptime _ONNX_NAME = "MojolearnOnnxReaderGraphsIdenticalV1" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnOnnxReaderGraphsFastV1"
-comptime _ONNX_GRAPHS = SharedSlot[_OnnxStore, _ONNX_NAME]
+# V2 (lane lock-device): the lock joined the layout; name and version move together.
+comptime _ONNX_NAME = "MojolearnOnnxReaderGraphsIdenticalV2" if GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL else "MojolearnOnnxReaderGraphsFastV2"
+comptime _ONNX_GRAPHS = SharedSlot[_OnnxStore, _ONNX_NAME, 2]
 comptime OnnxPtr = UnsafePointer[OnnxGraph, MutUntrackedOrigin]
 
 
@@ -1547,9 +1555,13 @@ def onnx_registry_token() raises -> Int:
 def onnx_graph(h: Int) raises -> OnnxPtr:
     """The graph of handle `h`."""
     var s = _ONNX_GRAPHS.get_or_create_ptr()
+    var hold = RegistryHold(s[].lock.at())
     for i in range(len(s[].ids)):  # small-loop(ids: open model graphs): a handle lookup, no data
         if s[].ids[i] == h:
-            return OnnxPtr(unsafe_from_address=s[].addr[i])
+            var address = s[].addr[i]
+            hold.give()
+            return OnnxPtr(unsafe_from_address=address)
+    hold.give()
     raise Error("onnx: model graph " + String(h) + " is not open")
 
 
@@ -1582,10 +1594,12 @@ def onnx_read(file: String) raises -> Int:
     var p = alloc[OnnxGraph](1)
     p.unsafe_write(onnx_read_file(file))
     var s = _ONNX_GRAPHS.get_or_create_ptr()
+    var hold = RegistryHold(s[].lock.at())
     var h = s[].next_id
     s[].next_id += 1
     s[].ids.append(h)
     s[].addr.append(Int(p))
+    hold.give()
     return h
 
 
@@ -1710,11 +1724,15 @@ def onnx_buffers(h: Int) raises -> List[Int]:
 def onnx_close(hid: Int) raises:
     """Release handle `hid` (a handle that is not open is a no-op)."""
     var s = _ONNX_GRAPHS.get_or_create_ptr()
+    var hold = RegistryHold(s[].lock.at())
     for i in range(len(s[].ids)):  # small-loop(ids: open model graphs): a handle lookup, no data
         if s[].ids[i] == hid:
             var p = OnnxPtr(unsafe_from_address=s[].addr[i])
             _ = s[].ids.pop(i)
             _ = s[].addr.pop(i)
+            hold.give()
+            # the graph is freed after the registry step
             p.unsafe_deinit_pointee()
             p.free()
             return
+    hold.give()
