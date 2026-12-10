@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The runtime functions agree with each other and with the column the adapter loaded (old-python-core r4 F,
 2026-12-08). The value of each call is replayed against stored values by the conformance cases
-(capi/tests/function_conformance.json, test_conformance.py); these are the invariants that relate the calls, which
+(capi/tests/conformance.cases, test_conformance.py); these are the invariants that relate the calls, which
 the old package's tests held (bindings/mojolearn/tests/test_runtime_report.py, test_numeric_profile.py,
 test_fast_selector.py, test_training_primitives_surface.py, test_public_verifier_gap_methods.py,
 test_lowbit_weights.py; last held at 838ad63a2e). Expected words are stored here, never recomputed.

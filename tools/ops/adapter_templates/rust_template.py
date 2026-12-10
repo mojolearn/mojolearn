@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE RUST TEMPLATE (tools/ops/gen_adapters.py --lang rust; lane A-RUST, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json, capi/tests/conformance.json and capi/tests/function_conformance.json (the three
-files gen_adapters.py passes: `render(manifest, conformance, function_conformance=)`, the function cases INLINE, lane
+Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases (what
+gen_adapters.py passes: `render(manifest, conformance, function_conformance=)`, the function cases INLINE, lane
 P3-W1B) and the C header capi/mojolearn_core.h with the capi/mojolearn_estimators.h it includes:
 
     rust/mojolearn-sys/src/lib.rs        the raw `extern "C"` declaration of EVERY function of the header and every
@@ -2766,7 +2766,7 @@ def constants_text(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    """The four files. `function_conformance` is capi/tests/function_conformance.json, handed over by
+    """The four files. `function_conformance` is conformance.cases' X records, handed over by
     tools/ops/gen_adapters.py, read by plan.build_plans only (lane thin2-g1, Layer 3: tests/conformance.rs reads the
     cases from src/capi/tests/conformance.cases; the runner's registry is `estimators::registry`). The manifest is read
     once (plan.build_plans); everything below renders plans."""

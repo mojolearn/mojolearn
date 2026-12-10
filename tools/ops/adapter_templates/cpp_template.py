@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE C++ TEMPLATE (tools/ops/gen_adapters.py --lang cpp; lane A-CPP, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json and capi/tests/conformance.json:
+Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.cases:
 
     cpp/include/mojolearn/estimators.hpp     one class per offered estimator over the runtime's Model: its Params struct
                                              (one std::optional field per Python parameter, in the Python signature's
@@ -2812,7 +2812,7 @@ def identifiers(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): capi/tests/function_conformance.json, handed over by gen_adapters.py, reaches
+    # `function_conformance` (lane P3-W1B): conformance.cases' X records, handed over by gen_adapters.py, reaches
     # only plan.build_plans (lane thin2-g1: cpp/tests/conformance.cpp reads the cases from src/capi/tests/conformance.cases).
     # One table of names per C++ scope, shared by the three headers (a function and a constant of one module meet in
     # one namespace); namespace mojolearn starts with the runtime's names

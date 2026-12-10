@@ -7,12 +7,13 @@ succeeding conformance case, on the library's own column, takes each lane's dige
 it with the lane's ONE recorded reference (in `identical` mode the same digest on every column). This generator writes
 everything the core needs for that, compiled into the core as core/member_schema_table.mojo is:
 
-  lanes       from capi/tests/conformance.json (tools/ops/gen_member_schema.py: each estimator's conformance case, its
-              fixture, construct values, fit form, fit keywords; lane VERIFY-COVER: an estimator the generic case
-              cannot run has its own lane in the entry's "verify", from its schema's `conformance_verify`: earlier
-              makes and references, the estimator that reads a specification, a grid, a fit or none, one call, or in
-              "verify_none" the one sentence why it has no lane) and capi/tests/function_conformance.json
-              (tools/ops/gen_function_schema.py: each function's first succeeding case, its values and arrays as data)
+  lanes       from capi/tests/conformance.cases' member records (E, V, F; tools/ops/gen_member_schema.py: each
+              estimator's conformance case, its fixture, construct values, fit form, fit keywords; lane VERIFY-COVER:
+              an estimator the generic case cannot run has its own lane in the entry's "verify", from its schema's
+              `conformance_verify`: earlier makes and references, the estimator that reads a specification, a grid,
+              a fit or none, one call, or in "verify_none" the one sentence why it has no lane) and its function
+              records (X; tools/ops/gen_function_schema.py: each function's first succeeding case, its values and
+              arrays as data)
   references  core/verify_references/<unit>.json: one digest per lane ("estimator:<Class>" / "function:<path>"), ONE
               FILE PER UNIT of the tables (lane verify-parts, 2026-12-09: a record of unit A rewrites A's file only,
               so a changed family never makes another unit's references stale); core/verify_references.json is their
@@ -79,8 +80,11 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 SRC = REPO / "src"  # the Mojo import root (2026-12-09): every source, reference and generated table is under it
-CONFORMANCE = SRC / "capi" / "tests" / "conformance.json"
-FUNCTION_CONFORMANCE = SRC / "capi" / "tests" / "function_conformance.json"
+# lane cases-one (2026-12-10; json-compact-PLAN-B step 3b): the one case file, whose F, E, S, V records are the member
+# conformance document and whose X records the function one (tools/ops/conformance_cases.py `read_cases` and
+# `documents`: the exact inverse of its writer, so the same records and values as the two JSON files it replaced,
+# capi/tests/conformance.json and function_conformance.json; the tables come out byte for byte the same)
+CASES = SRC / "capi" / "tests" / "conformance.cases"
 MANIFEST = SRC / "capi" / "mojolearn_api.json"
 RUNTIME_FUNCTIONS = SRC / "core" / "schema" / "functions" / "runtime.json"
 REFERENCES = SRC / "core" / "verify_references.json"  # the merged view (derived; lane verify-parts)
@@ -157,6 +161,21 @@ def member_schema():
     sys.modules["gen_member_schema"] = module
     spec.loader.exec_module(module)
     return module
+
+
+def load_conformance(path=None):
+    """(member conformance document, function conformance document) from the case file (CASES by default), as
+    tools/ops/conformance_cases.py `documents` gives them: the member one's "schema_hash", "fixtures", "estimators",
+    "verify_lanes", "split_outputs", the function one's "schema_hash", "functions" (lane cases-one, 2026-12-10). The
+    module is loaded once, by path, as tools/ops/gen_function_schema.py loads it."""
+    found = sys.modules.get("conformance_cases")
+    if found is None:
+        spec = importlib.util.spec_from_file_location("conformance_cases",
+                                                      Path(__file__).resolve().parent / "conformance_cases.py")
+        found = importlib.util.module_from_spec(spec)
+        sys.modules["conformance_cases"] = found
+        spec.loader.exec_module(found)
+    return found.documents(found.read_cases_file(path or CASES))
 
 
 class TableError(Exception):
@@ -685,7 +704,7 @@ def estimator_lanes(conformance, fixture_codes, fit_forms, references):
                       "gpu_only": bool(entry.get("gpu_only")), "fixture": fixture_codes[fixture],
                       "fit_form": fit_forms[entry.get("fit_form", "xy")], "before_fit": bool(entry.get("before_fit")),
                       "lines": lines, "estimator": name, "src": entry, "own": name})
-    # genfix3 (lane core-verify-commands W-VC2): core/schema/verify_lanes.json's lanes (conformance.json "verify_lanes",
+    # genfix3 (lane core-verify-commands W-VC2): core/schema/verify_lanes.json's lanes (the V records, "verify_lanes",
     # tools/ops/gen_member_schema.py `check_verify_lanes`), ESTIMATOR lanes after the schema's (before every function
     # lane: VERIFY_ESTIMATOR_LANES counts them), reference key "estimator:<lane>". They have no manifest row, so the
     # coverage listing is unchanged. Their extra keys: same_as (checked against the whole table in `table_text`),
@@ -878,7 +897,7 @@ def array_bytes(a, where):
 
 # ---- lane wire-gen (wave 1): makes with a fit, makes made by a call, the multi-call form, array fills, states first
 
-#: the conformance fixtures by name (conformance.json "fixtures"; set by `table_text`): a call array {"key", "from":
+#: the conformance fixtures by name (the F record, "fixtures"; set by `table_text`): a call array {"key", "from":
 #: "x" | "y" | "codes"} is the lane fixture's column of that name
 _FIXTURES = {}
 #: core/verify_types.mojo VERIFY_FILL_* (WIRE_WAVE1_CONTRACT.md G4): how the core fills a method's declared arrays
@@ -1417,7 +1436,7 @@ def function_lanes(function_conformance, manifest, references):
 
 def verify_function_lanes(conformance, manifest, references):
     """lane verify-in-core (2026-12-08): the FUNCTION lanes of core/schema/verify_lanes.json and verify_lanes.d/
-    (conformance.json "verify_lanes" entries with "function"; tools/ops/gen_member_schema.py `check_verify_lanes`): the
+    (the "verify_lanes" entries (V records) with "function"; tools/ops/gen_member_schema.py `check_verify_lanes`): the
     old Python verify's function cases, each a lane of its own name calling the public function `function`
     (VerifyLane.function_path) with the lane's values and arrays, reference key "function:<lane>". After every function
     lane of the conformance cases; no manifest row (the coverage listing is unchanged)."""
@@ -1445,7 +1464,7 @@ def verify_function_lanes(conformance, manifest, references):
             lines.append("    lane.resident = True")
         if entry.get("verify"):
             # the multi-call form of a function's conformance.verify (makes fitted first, refs, calls, digest), as
-            # capi/tests/function_conformance.json writes it: a function lane that needs an estimator state
+            # capi/tests/conformance.cases' X records hold it: a function lane that needs an estimator state
             lines += function_verify_lines(entry["verify"], name)
         for v in entry.get("values", []):
             lines += function_value_lines(v, name)
@@ -1767,7 +1786,7 @@ def table_text(conformance, function_conformance, manifest, references):
     for name in fixture_codes:
         if name not in conformance.get("fixtures", {}):
             raise TableError("fixture %r of tools/ops/gen_member_schema.py FIXTURES is not in %s" % (
-                name, CONFORMANCE.relative_to(SRC)))
+                name, CASES.relative_to(SRC)))
     est, est_why = estimator_lanes(conformance, fixture_codes, fit_forms, references)
     fns, fn_fixture, fn_why = function_lanes(function_conformance, manifest, references)
     fns += verify_function_lanes(conformance, manifest, references)  # lane verify-in-core
@@ -1801,9 +1820,11 @@ def table_text(conformance, function_conformance, manifest, references):
 
 GENERATED_HEAD = [
     "# SPDX-License-Identifier: Apache-2.0",
-    "# GENERATED by tools/ops/gen_verify_table.py from capi/tests/conformance.json, capi/tests/function_conformance.json,",
-    "# capi/mojolearn_api.json, tools/ops/capi_units.json and core/verify_references/*.json; do not edit (rerun the",
-    "# generator; references only by its --record).",
+    # (lane cases-one, 2026-12-10: the input is the one case file; was capi/tests/conformance.json and
+    # function_conformance.json. Only this head changes in the tables.)
+    "# GENERATED by tools/ops/gen_verify_table.py from capi/tests/conformance.cases, capi/mojolearn_api.json,",
+    "# tools/ops/capi_units.json and core/verify_references/*.json; do not edit (rerun the generator; references only",
+    "# by its --record).",
 ]
 
 
@@ -2331,8 +2352,7 @@ def main():
     ap.add_argument("--commit", default="", help="the commit the report's library was built from (default: HEAD)")
     args = ap.parse_args()
     try:
-        conformance = json.loads(CONFORMANCE.read_text())
-        function_conformance = json.loads(FUNCTION_CONFORMANCE.read_text())
+        conformance, function_conformance = load_conformance()
         manifest = json.loads(MANIFEST.read_text())
     except (OSError, ValueError) as e:
         print("gen_verify_table: %s (run python3 tools/ops/gen_member_schema.py and tools/ops/gen_function_schema.py "
@@ -2340,7 +2360,7 @@ def main():
         return 1
     hashes = {conformance.get("schema_hash"), function_conformance.get("schema_hash"), manifest.get("schema_hash")}
     if len(hashes) != 1:
-        print("gen_verify_table: capi/tests/conformance.json, capi/tests/function_conformance.json and "
+        print("gen_verify_table: capi/tests/conformance.cases (its schema_hash and function_schema_hash) and "
               "capi/mojolearn_api.json are of different schemas (%s): run the two schema generators" % sorted(
                   str(h) for h in hashes))
         return 1

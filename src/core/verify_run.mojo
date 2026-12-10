@@ -7,9 +7,9 @@ lane (core/verify_table_<unit>.mojo `verify_<unit>_answer`, VERIFY_ASK_LANE thro
 core/split_verify.mojo `verify_serve`); before, every unit compiled this module and its hubs (about 1,300 modules). The
 module note of core/core_verify.mojo is the verify's whole description; what a lane does is below (unchanged).
 
-ONE LANE per served estimator (its conformance case: capi/tests/conformance.json, the schema's tiny fixture, a few
+ONE LANE per served estimator (its conformance case: capi/tests/conformance.cases, the schema's tiny fixture, a few
 rows) and one per public function with a conformance case whose outputs have a digest (its first succeeding case of
-capi/tests/function_conformance.json). The lanes, their inputs and their RECORDED REFERENCES are the generated table
+the same file's function records). The lanes, their inputs and their RECORDED REFERENCES are the generated table
 core/verify_table.mojo (tools/ops/gen_verify_table.py; references in core/verify_references.json, recorded from a
 run's report by `gen_verify_table.py --record`, never from a failing column).
 

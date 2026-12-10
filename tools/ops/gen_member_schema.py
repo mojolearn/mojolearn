@@ -15,9 +15,10 @@ section 1 (one name per capability, C1 .. C37); this file is its implementation.
                                       methods and attributes as a comment table (included by mojolearn_core.h)
     capi/mojolearn_api.json           THE MANIFEST: the adapter-facing view every language's wrappers are generated
                                       from (tools/ops/gen_adapters.py). No door-internal text and no word number.
-    capi/tests/conformance.json       THE CONFORMANCE CASES (language-neutral), two fixtures (C29), a "skip" for an
-                                      estimator the C path does not serve yet (c_pending, unrouted); every runner,
-                                      C included, reads them as capi/tests/conformance.cases (gen_function_schema.py)
+    (THE CONFORMANCE CASES (language-neutral), two fixtures (C29), a "skip" for an estimator the C path does not
+    serve yet (c_pending, unrouted): `conformance_text`, built in memory by tools/ops/gen_function_schema.py, which
+    writes them into capi/tests/conformance.cases, the one case file every runner and tool reads. Lane cases-one,
+    2026-12-10: capi/tests/conformance.json, their JSON copy, is no file any more.)
     (and CHECKS, also in --check, the schema's own cross references: `made_by_problems`. Until lane old-python-core
     r3 G (2026-12-08) it also compared every estimator's signature, the constants' values and the layout with the
     old Python package (bindings/mojolearn, read with ast); that package is deleted, the schema is the one source,
@@ -53,7 +54,6 @@ SCHEMA_DIR = SRC / "core" / "schema"
 MOJO_OUT = SRC / "core" / "member_schema_table.mojo"
 C_OUT = SRC / "capi" / "mojolearn_estimators.h"
 API_OUT = SRC / "capi" / "mojolearn_api.json"
-CONFORMANCE_OUT = SRC / "capi" / "tests" / "conformance.json"
 CAPI_ABI = SRC / "capi" / "capi_abi.mojo"
 ROUTE_RESOLVE = SRC / "core" / "member_route_resolve.mojo"
 ROUTE_RULE = SRC / "core" / "member_route_rule.mojo"
@@ -7155,7 +7155,7 @@ def manifest_estimators(estimators):
     return out
 
 
-# ---- THE CONFORMANCE CASES (capi/tests/conformance.json; every runner reads them as capi/tests/conformance.cases)
+# ---- THE CONFORMANCE CASES (built in memory; every runner and tool reads them as capi/tests/conformance.cases)
 
 KIND_NAMES = ["int", "float", "bool", "str", "None"]
 CASE_VALUES = [7, 0.5, True, "bogus", None]  # one value per kind; displays Python and Mojo print alike
@@ -7720,7 +7720,7 @@ def fit_form_of(e, fit):
 # `conformance_verify` of an estimator (rule zero below) describes the core verify's lane for an estimator whose generic
 # conformance case is a whole skip (a specification, a meta-estimator made from nested handles, a fit the fixture alone
 # cannot give), so that every served estimator has a lane (core/core_verify.mojo; tools/ops/gen_verify_table.py reads
-# the resolved form from capi/tests/conformance.json "verify"):
+# the resolved form from capi/tests/conformance.cases' E records' "verify"):
 #
 #   "make":      [{"estimator": Name (default: this one), "construct": {param: value} (default: its
 #                conformance_construct), "refs": {param: REF}}]: states made first, in order (a nested estimator, a
@@ -8794,10 +8794,10 @@ VERIFY_LANE_KEYS = (VERIFY_KEYS - {"none"}) | {"lane", "same_as", "expect", "pro
 #: verify; a lane name is unique across the file and every fragment. Besides the estimator lanes above, a fragment (or
 #: the file) holds FUNCTION lanes: {"lane": its own name (reference key "function:<lane>"), "function": the public
 #: function's path, "values": [case values], "arrays": [case arrays] (the forms of a function's conformance case in
-#: capi/tests/function_conformance.json), "note", "old_case", "profile", "cost_allow"}: one public function verified
+#: capi/tests/conformance.cases' X records), "note", "old_case", "profile", "cost_allow"}: one public function verified
 #: under as many lanes as the old verify had cases (core VerifyLane.function_path). A lane that needs an estimator
 #: state gives "verify" instead of values and arrays: the multi-call form of a function's conformance.verify as
-#: capi/tests/function_conformance.json writes it ({"makes": [{"estimator", "construct", "fit", "fit_arrays"}],
+#: capi/tests/conformance.cases' X records hold it ({"makes": [{"estimator", "construct", "fit", "fit_arrays"}],
 #: "calls", "values" (a {"key", "ref"} names a make or a call's output), "arrays", "digest", "skip_fields"}).
 VERIFY_LANES_DIR = "verify_lanes.d"
 VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "note", "old_case", "profile",
@@ -8814,8 +8814,8 @@ VERIFY_FUNCTION_LANE_KEYS = {"lane", "function", "values", "arrays", "verify", "
 def check_verify_lanes(estimators, functions=()):
     """Rule zero of core/schema/verify_lanes.json (VERIFY_LANES_FILE note): [{"name": lane, "verify": the resolved
     conformance_verify form with "same_as", "expect_values", "expect_atol"}] in the file's order, for
-    `conformance_text` (capi/tests/conformance.json "verify_lanes", which tools/ops/gen_verify_table.py emits as
-    estimator lanes after the schema's)."""
+    `conformance_text` ("verify_lanes", capi/tests/conformance.cases' V records, which tools/ops/gen_verify_table.py
+    emits as estimator lanes after the schema's)."""
     # lane verify-in-core (2026-12-08): the file and every fragment of core/schema/verify_lanes.d/ (one per family of
     # the old Python verify's lanes, so lanes are added without touching one shared file), in that order
     paths = [SCHEMA_DIR / VERIFY_LANES_FILE] if (SCHEMA_DIR / VERIFY_LANES_FILE).exists() else []
@@ -9059,8 +9059,9 @@ def main():
         outputs = {MOJO_OUT: mojo_text(estimators, digest), HOOKS_OUT: hooks_text(estimators),
                    HASH_OUT: hash_text(digest),
                    C_OUT: c_text(estimators, digest),
-                   API_OUT: manifest_text(estimators, digest, functions, constants),
-                   CONFORMANCE_OUT: conformance_text(estimators, digest)}
+                   API_OUT: manifest_text(estimators, digest, functions, constants)}
+        # (lane cases-one, 2026-12-10: capi/tests/conformance.json is no output; gen_function_schema.py builds the
+        # member conformance document in memory with `conformance_text` and writes capi/tests/conformance.cases)
     except (SchemaError, ValueError, KeyError, StopIteration) as e:
         print("gen_member_schema: %s" % e)
         return 1

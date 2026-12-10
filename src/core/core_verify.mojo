@@ -21,9 +21,9 @@ tables, answered from the index alone), so one family's fix re-verifies that uni
 separate processes across the host's cores (tools/ops/core_verify_column.sh): a crash or a stuck lane fails its unit
 and the others finish.
 
-ONE LANE per served estimator (its conformance case: capi/tests/conformance.json, the schema's tiny fixture, a few
+ONE LANE per served estimator (its conformance case: capi/tests/conformance.cases, the schema's tiny fixture, a few
 rows) and one per public function with a conformance case whose outputs have a digest (its first succeeding case of
-capi/tests/function_conformance.json). The lanes, their inputs and their RECORDED REFERENCES are the generated tables
+the same file's function records). The lanes, their inputs and their RECORDED REFERENCES are the generated tables
 (tools/ops/gen_verify_table.py; references in core/verify_references.json, recorded from a run's report by
 `gen_verify_table.py --record`, never from a failing column; the front's index holds them, so a record rebuilds the
 front only).

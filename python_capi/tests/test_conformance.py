@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Replay of the language-neutral conformance cases (the ONE shared case file src/capi/tests/conformance.cases, written
-by tools/ops/gen_function_schema.py from capi/tests/conformance.json, function_conformance.json and the member case
-files member_cases_*.json; read here by a small parser, `_load_cases`; a record kind it does not know is an error) for
+by tools/ops/gen_function_schema.py from the schema's member and function conformance and the member case files
+member_cases_*.json; read here by a small parser, `_load_cases`; a record kind it does not know is an error) for
 every served estimator and function: construction with the defaults, the generic refusal at its stage, the unknown fit
 keyword, labels (numeric and text) through the core, a target axis, the fitted digest, the device and numeric_mode
 rules; and every MEMBER CASE (M records) through the one fixed interpreter at the end of this file.
@@ -237,7 +237,7 @@ def _load_cases():
             skipped.append((name, "LEFT: a construct or fit value Python cannot pass: %s" % why))
             continue
         if case["fixture"] not in fixtures:
-            skipped.append((name, "LEFT: its fixture %s is not in conformance.json" % case["fixture"]))
+            skipped.append((name, "LEFT: its fixture %s is not in conformance.cases" % case["fixture"]))
             continue
         why = None
         if case["fit_form"] not in _RUNNER_FIT_FORMS:
@@ -679,7 +679,7 @@ def call_function(fn, path, kwargs):
 
 
 #: parity-api audit (2026-12-09): a case text naming a repository file or output directory ("src/..." or "build/...":
-#: lm_corpus.prepare's corpus, rank file and cache in capi/tests/function_conformance.json) is relative to the
+#: lm_corpus.prepare's corpus, rank file and cache in capi/tests/conformance.cases) is relative to the
 #: repository root (this file is two levels below it), and pytest may run anywhere: it is resolved against the root
 #: (`REPO`, defined with the case file's reader above)
 
@@ -813,7 +813,7 @@ def test_function_cases(entry):
     fn = function_of(entry["function"])
     assert fn is not None, "%s is served by the core and not generated" % entry["function"]
     if entry.get("owes_case") or not entry.get("cases"):
-        pytest.skip("the function's lane owes an inline case (capi/tests/function_conformance.json)")
+        pytest.skip("the function's lane owes an inline case (capi/tests/conformance.cases)")
     left = []
     for case in entry["cases"]:
         why = case_left(case)
