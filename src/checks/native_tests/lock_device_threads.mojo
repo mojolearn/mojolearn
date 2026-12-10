@@ -194,6 +194,17 @@ def lock_device_family_case(case: LockDeviceCase) raises:
     var reference = List[_Answer]()
     for seed in range(2):  # driver-loop: the two single-thread references
         reference.append(_run_once(case, seed))
+        # lock-audit (2026-12-10): a reference that asked nothing real would make every unit "equal" to it: an ask
+        # must have written its dst (the -7 fill gone somewhere), a fit must have given a digest.
+        if case.operation >= 0:
+            var wrote = False
+            for i in range(len(reference[seed].words)):  # small-loop: the answer's words (a few hundred at most)
+                if reference[seed].words[i] != Float32(-7.0):
+                    wrote = True
+            require(wrote, case.name + ": the single-thread ask wrote its dst (seed " + String(seed) + ")")
+        if case.fit:
+            require(reference[seed].digest.byte_length() > 0,
+                    case.name + ": the single-thread fit gave a model digest (seed " + String(seed) + ")")
     var entry_mask_free = False
     var probe = member_state_new_named(schema_find(case.name), case.keys, case.values)
     var probe_family = member_state_find(probe)[].family

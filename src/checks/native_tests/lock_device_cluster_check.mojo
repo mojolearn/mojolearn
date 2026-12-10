@@ -4,8 +4,8 @@
 MEMBER_GIL_FREE, were without a GIL bit): KMeans and MiniBatchKMeans fit + predict (labels, int32), 8 units on two
 seeds across the host cores, each equal to the single-thread run (checks/native_tests/lock_device_threads.mojo)."""
 from std.testing import TestSuite
-from core.member_abi import MEMBER_OP_PREDICT, MEMBER_I32
-from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_family_case, Y_NONE
+from core.member_abi import MEMBER_OP_PREDICT, MEMBER_I32, MEMBER_F32
+from checks.native_tests.lock_device_threads import LockDeviceCase, lock_device_family_case, Y_NONE, LOCK_DEVICE_FIT_ONLY
 
 
 def test_kmeans_threads() raises:
@@ -20,6 +20,28 @@ def test_minibatch_kmeans_threads() raises:
     case.int_param(String("n_clusters"), 3)
     case.int_param(String("random_state"), 0)
     lock_device_family_case(case)
+
+
+# lock-audit (2026-12-10): the x_cluster family (family 25, x_cluster/xcluster_member.mojo, GIL_FREE since lock-device)
+# had no thread case: BisectingKMeans and BayesianGaussianMixture fit + predict (labels, int32), OPTICS fit only (its
+# labels are a fitted attribute: the digest is the comparison).
+def test_bisecting_kmeans_threads() raises:
+    var case = LockDeviceCase(String("BisectingKMeans"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
+    case.int_param(String("n_clusters"), 3)
+    case.int_param(String("random_state"), 0)
+    lock_device_family_case(case)
+
+
+def test_bayesian_gaussian_mixture_threads() raises:
+    var case = LockDeviceCase(String("BayesianGaussianMixture"), MEMBER_OP_PREDICT, 1, MEMBER_I32, Y_NONE)
+    case.int_param(String("n_components"), 3)
+    case.int_param(String("random_state"), 0)
+    lock_device_family_case(case)
+
+
+def test_optics_threads() raises:
+    # min_samples left at its default (5 of 40 rows)
+    lock_device_family_case(LockDeviceCase(String("OPTICS"), LOCK_DEVICE_FIT_ONLY, 1, MEMBER_F32, Y_NONE))
 
 
 def main() raises:
