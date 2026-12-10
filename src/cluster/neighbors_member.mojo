@@ -110,7 +110,6 @@ predict and by `kneighbors` alike. The family queries (audit lane L4e):
 kneighbors and the two radius passes, on every door-route kind (the points
 kinds of NearestNeighbors and RadiusNeighbors included).
 """
-from std.sys.info import size_of
 from std.memory import unsafe_memcpy
 from core.device_route import DeviceRoute
 from core.entry_table import EntryRef, entry_ref_unresolved, entry_ref_same
@@ -141,7 +140,8 @@ from core.host_parallel import host_widen_index_i64
 from core.admitted_rows_gather import admitted_gather_rows_f32, ARG_OUT_OF_RANGE
 from cluster.kmeans_fold_transport import kmeans_fold_store_ref
 from core.arena_cache_run import arena_scope_store_put, arena_cache_put, arena_cache_free
-from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock, shared_slot_wait_lock
+from core.shared_slot import shared_slot_unlock, shared_slot_wait_lock
+from core.member_store import MemberStore
 # The resident mint's lock order (lane AUDIT-P3-M-NBR, `_resident_handle`): the device-work lock before `mint_lock`.
 from core.device_work_lock import DeviceWorkHold, device_work_at
 # RadiusNeighborsRegressor's predict notice (lane AUDIT-P3-M-NBR; MEMBER_NOTICE_RADIUS_NAN is the SHARED NEED of
@@ -421,8 +421,7 @@ comptime _IntP = MutPointer[Int, MutUntrackedOrigin]
 
 
 struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
-    var generation: Int
-    var live: Bool
+    # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var regressor: Bool
     # Lane mf-member8: kinds 2 (NearestNeighbors) and 3 (RadiusNeighbors) fit
     # the points only (no targets, no predict).
@@ -559,8 +558,6 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
     var ann_words: List[Float64]
 
     def __init__(out self):
-        self.generation = 0
-        self.live = False
         self.regressor = False
         self.unsupervised = False
         self.kind = 0
@@ -630,20 +627,11 @@ struct NeighborsMemberSlot(Copyable, Movable, Defaultable):
         self.ann_words = List[Float64]()
 
 
-struct NeighborsMemberStore(Defaultable, Movable):
-    var synchronization: List[Int64]
-    var chunks: List[List[NeighborsMemberSlot]]
-    var free: List[Int]
-    var count: Int
-
-    def __init__(out self):
-        # Side-effect-free even when the process slot's initializers race.
-        self.synchronization = List[Int64](length=2, fill=0)
-        self.chunks = List[List[NeighborsMemberSlot]]()
-        self.free = List[Int]()
-        self.count = 0
-
-
+# THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as
+# NeighborsMemberStore / _slot_address / _lookup and the store half of _mint (same lock, same handle words, same
+# refusals; FREE releases the index first (`_release_index`), then the state's lists are freed after the unlock).
+# V10: the store became MemberStoreTable[NeighborsMemberSlot] (generation / live moved from the slot to the store's
+# cell); name and version moved together.
 # V3 (audit XC, wave 6): NeighborsMemberSlot gained `door_route`, `fp`, `fp_metric`, `name` this wave (THE RULE,
 # core/shared_slot.mojo).
 # V4 (lane IVF, wave 6; set at the integration merge, where both changes met): the slot's three IVF words (the slot
@@ -653,15 +641,9 @@ struct NeighborsMemberStore(Defaultable, Movable):
 # V7 (lane M-NBR, pass 3): THE MEMBER FORM's words (algorithm, ball-cover metric, radius, outlier rule, the query
 # reports) and its radius RESULT.
 # V8 (lane lack-b3): the slot's `metric_params` (effective_metric_params_).
-comptime _STORE = SharedSlot[NeighborsMemberStore, "MojolearnNeighborsMemberStoreV9", 9]
+comptime _STORE = MemberStore[NeighborsMemberSlot, "MojolearnNeighborsMemberStoreV10", 10, "k-NN", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NeighborsMemberSlot, MutUntrackedOrigin]
 comptime _CallPtr = MutPointer[MemberCall, MutUntrackedOrigin]
-
-
-def _slot_address(index: Int) raises -> Int:
-    # Under the store's lock; a chunk's buffer never grows.
-    var store = _STORE.get_or_create_ptr()
-    return Int(store[].chunks[index // _CHUNK].unsafe_ptr()) + (index % _CHUNK) * size_of[NeighborsMemberSlot]()
 
 
 def _rbc_code(brute: Int) -> Int:
@@ -718,136 +700,58 @@ def _csr_drop(slot: _SlotPtr):
 
 def _mint(words: MutPointer[Float64, MutUntrackedOrigin], algorithm: Int, radius: Float64,
           member_form: Bool) raises -> Int:
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = -1
-        if len(store[].free) > 0:
-            index = store[].free.pop()
-        else:
-            if store[].count >= _INDEX_SPAN - 1:
-                raise Error("RuntimeError: mojolearn: too many live k-NN member states")
-            if store[].count == len(store[].chunks) * _CHUNK:
-                store[].chunks.append(List[NeighborsMemberSlot](length=_CHUNK, fill=NeighborsMemberSlot()))
-            index = store[].count
-            store[].count += 1
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        slot[].generation += 1
-        slot[].live = True
-        slot[].regressor = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
-        slot[].kind = Int(words[0])
-        slot[].unsupervised = words[0] == 2.0 or words[0] == 3.0
-        slot[].k = Int(words[1])
-        slot[].metric = Int(words[2])
-        slot[].metric_arg = words[3]
-        slot[].weights = Int(words[4])
-        slot[].query_tile = Int(words[5])
-        slot[].fitted = False
-        slot[].outputs = 1
-        slot[].handle = 0
-        slot[].handle_entry = entry_ref_unresolved()
-        slot[].door_route = False
-        slot[].name = String("")
-        slot[].index_scanned = False
-        slot[].fp = False
-        slot[].ivf_key = 0
-        slot[].ivf_lists = 0
-        slot[].ivf_metric = 0
-        # THE MEMBER FORM (lane M-NBR): the algorithm of an eight-word NEW (`algorithm`, decoded from word [6] by
-        # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius
-        # classifier's outlier rule [5]; the reports unset
-        slot[].rbc = algorithm == 1
-        # the radius kinds (3, 4, 5) pack the ball cover's own code (their schema's spellings); the k-NN kinds the
-        # brute-force code, whose cover row is looked up once here
-        slot[].rbc_metric = Int(words[2]) if slot[].kind >= 3 else _rbc_code(Int(words[2]))
-        slot[].effective[0] = Int32(-1)
-        slot[].metric_params = List[Float64]()
-        if member_form and (slot[].kind == NB_KIND_RADIUS_CLASSIFIER or slot[].kind == NB_KIND_RADIUS_REGRESSOR):
-            # lane AUDIT-P3-M-NBR: the radius estimators' spelling codes (THE RADIUS ESTIMATORS' METRIC SPELLINGS):
-            # the cover's code in the low bits, `effective_metric_`'s text code once here
-            var spelled = Int(words[2])
-            if spelled >= 0 and spelled < KNN_DIST_FP_TANIMOTO:
-                slot[].rbc_metric = spelled & _COVER_BITS
-                slot[].metric = slot[].rbc_metric
-                slot[].effective[0] = Int32(_effective_metric_code(spelled, words[3]))
-                if Int(slot[].effective[0]) == _EFFECTIVE_MINKOWSKI:
-                    # lane lack-b3: effective_metric_params_ {'p': p} (the door's `_effective_metric`), once here
-                    slot[].metric_params.append(words[3])
-        slot[].radius = radius
-        slot[].outlier = Int(words[5]) if member_form and slot[].kind == NB_KIND_RADIUS_CLASSIFIER else 0
-        slot[].member_form = member_form
-        slot[].ann = AnnFitted()
-        slot[].ann_words = List[Float64]()
-        _reports_reset(slot)
-        _csr_drop(slot)
-        return slot[].generation * _INDEX_SPAN + index + 1
-    finally:
-        shared_slot_unlock(lock)
-
-
-def _lookup(handle: Int, release: Bool) raises -> Int:
-    """The slot address of a live handle; a released, foreign or made-up
-    handle is refused (never a stale read)."""
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
-    try:
-        var index = handle % _INDEX_SPAN - 1
-        if handle <= 0 or index < 0 or index >= store[].count:
-            raise Error("NotFittedError: this member state was released or never created")
-        var address = _slot_address(index)
-        var slot = _SlotPtr(unsafe_from_address=address)
-        if not slot[].live or slot[].generation != handle // _INDEX_SPAN:
-            raise Error("NotFittedError: this member state was released or never created")
-        if release:
-            slot[].live = False
-            slot[].fitted = False
-            slot[].points_addr = 0
-            slot[].targets_addr = 0
-            slot[].points = List[Float32]()
-            slot[].codes = List[Int32]()
-            slot[].targets = List[Float32]()
-            slot[].present = List[Int32]()
-            slot[].counts = List[Int]()
-            slot[].class_off = List[Int]()
-            slot[].present_off = List[Int]()
-            slot[].uniq = List[Int32]()
-            slot[].proba = List[Float32]()
-            slot[].door_route = False
-            slot[].name = String("")
-            slot[].index_scanned = False
-            slot[].fp = False
-            _csr_drop(slot)
-            slot[].ann = AnnFitted()  # lane M-NBR: the index kinds' owned arrays go with the state
-            slot[].ann_words = List[Float64]()
-            store[].free.append(index)
-        return address
-    finally:
-        shared_slot_unlock(lock)
+    # the state is built here, outside the store's lock (a default state has the reports unset, no radius RESULT,
+    # no resident handle and no index), then minted (core/member_store.mojo)
+    var state = NeighborsMemberSlot()
+    state.regressor = words[0] == 1.0 or words[0] == Float64(NB_KIND_RADIUS_REGRESSOR)
+    state.kind = Int(words[0])
+    state.unsupervised = words[0] == 2.0 or words[0] == 3.0
+    state.k = Int(words[1])
+    state.metric = Int(words[2])
+    state.metric_arg = words[3]
+    state.weights = Int(words[4])
+    state.query_tile = Int(words[5])
+    # THE MEMBER FORM (lane M-NBR): the algorithm of an eight-word NEW (`algorithm`, decoded from word [6] by
+    # the dispatcher's NEW), the ball cover's metric code, the default radius (word [7]) and the radius
+    # classifier's outlier rule [5]; the reports unset
+    state.rbc = algorithm == 1
+    # the radius kinds (3, 4, 5) pack the ball cover's own code (their schema's spellings); the k-NN kinds the
+    # brute-force code, whose cover row is looked up once here
+    state.rbc_metric = Int(words[2]) if state.kind >= 3 else _rbc_code(Int(words[2]))
+    if member_form and (state.kind == NB_KIND_RADIUS_CLASSIFIER or state.kind == NB_KIND_RADIUS_REGRESSOR):
+        # lane AUDIT-P3-M-NBR: the radius estimators' spelling codes (THE RADIUS ESTIMATORS' METRIC SPELLINGS):
+        # the cover's code in the low bits, `effective_metric_`'s text code once here
+        var spelled = Int(words[2])
+        if spelled >= 0 and spelled < KNN_DIST_FP_TANIMOTO:
+            state.rbc_metric = spelled & _COVER_BITS
+            state.metric = state.rbc_metric
+            state.effective[0] = Int32(_effective_metric_code(spelled, words[3]))
+            if Int(state.effective[0]) == _EFFECTIVE_MINKOWSKI:
+                # lane lack-b3: effective_metric_params_ {'p': p} (the door's `_effective_metric`), once here
+                state.metric_params.append(words[3])
+    state.radius = radius
+    state.outlier = Int(words[5]) if member_form and state.kind == NB_KIND_RADIUS_CLASSIFIER else 0
+    state.member_form = member_form
+    return _STORE.mint(state^)
 
 
 def _index_stamp_of(previous: Int, points: Int, rows: Int, features: Int) raises -> Bool:
     """THE INDEX STAMP a new door-route state takes from `previous` (the model's previous door-route state, still
     held while the new one is made): True when that state is live, its index passed the scan, and it borrowed the
     same index (address, rows, features: the door's key). Never a stale read and never a refusal: a handle that is
-    0, released or not this store's gives False. Once per state, at its door-form FIT."""
+    0, released or not this store's gives False (the store's refusal is caught here). Once per state, at its door-form
+    FIT. The previous state is the caller's own while the new one is made, so its words are read after the store's
+    unlock as every member call reads its state."""
     if previous <= 0:
         return False
-    var store = _STORE.get_or_create_ptr()
-    var lock = rebind[MutPointer[Int64, MutUntrackedOrigin]](store[].synchronization.unsafe_ptr())
-    shared_slot_lock(lock)
+    var address = 0
     try:
-        var index = previous % _INDEX_SPAN - 1
-        if index < 0 or index >= store[].count:
-            return False
-        var slot = _SlotPtr(unsafe_from_address=_slot_address(index))
-        if not slot[].live or slot[].generation != previous // _INDEX_SPAN:
-            return False
-        return (slot[].door_route and not slot[].fp and slot[].index_scanned and slot[].points_addr == points
-                and slot[].rows == rows and slot[].features == features)
-    finally:
-        shared_slot_unlock(lock)
+        address = _STORE.lookup(previous)
+    except:
+        return False
+    var slot = _SlotPtr(unsafe_from_address=address)
+    return (slot[].door_route and not slot[].fp and slot[].index_scanned and slot[].points_addr == points
+            and slot[].rows == rows and slot[].features == features)
 
 
 def _name(slot: _SlotPtr) -> String:
@@ -3615,7 +3519,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         var folds = MEMBER_CAN_ROW_INDEX | (MEMBER_CAN_SCOPE if call[].route.vendor != 0 else 0)
         if call[].state == 0:
             return _CLASSIFIER | folds
-        var kind = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var kind = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         if kind[].kind == NB_KIND_IVF and kind[].member_form:
             # lane M-NBR: IVFIndex's member form: fit, search, extend (PARTIAL_FIT) and its fitted arrays.
             # lane SFIX2: and IMPORT, the RESTORE of the SAVE walk that `_index_member` serves (MEMBER_OP_IMPORT,
@@ -3662,7 +3566,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             call[].state = _mint(MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=Int(zero.unsafe_ptr())),
                                  0, 0.0, True)
             _ = len(zero)  # read by `_mint` through its address
-            var minted = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+            var minted = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
             var kept = List[Float64](capacity=NB_ANN_WORDS)
             for i in range(NB_ANN_WORDS):  # small-loop(the ten NEW words, once per construction)
                 kept.append(words[i])
@@ -3703,12 +3607,12 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
             name = member_words_take_text(call[].params, 7, count)
         call[].state = _mint(words, algorithm, radius, member_form)
         if name.byte_length() > 0:
-            _SlotPtr(unsafe_from_address=_lookup(call[].state, False))[].name = name^
+            _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].name = name^
         return 0
     if operation == MEMBER_OP_FREE:
-        var held = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+        var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
         _release_index(held)
-        _ = _lookup(call[].state, True)
+        _ = _STORE.release(call[].state)  # the state's lists are freed here, after the store's unlock
         call[].state = 0
         return 0
     if operation == MEMBER_OP_OUTPUTS and call[].state == 0:
@@ -3743,7 +3647,7 @@ def _neighbors_member(operation: Int, address: Int) raises -> Int:
         call[].out_cols = proba_cols if call[].flags == MEMBER_OP_PREDICT_PROBA else max(1, call[].y.cols)
         call[].out_dtype = _out_dtype(regressing, call[].flags)
         return 0
-    var slot = _SlotPtr(unsafe_from_address=_lookup(call[].state, False))
+    var slot = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
     if slot[].kind >= NB_KIND_IVF:
         # THE IVF KIND (lane IVF) and the ANN kinds (lane M-NBR): one compare for every other kind.
         if slot[].member_form:
