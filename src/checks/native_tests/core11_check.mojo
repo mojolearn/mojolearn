@@ -30,7 +30,10 @@ from core.device_route import DeviceRoute, DEVICE_CPU
 from core.function_call import FunctionView, function_admit_lists, function_list_none_items, _nest_outputs
 from core.function_digest import function_digest_text, function_digest_field
 from core.result_store import ResultArray
-from core.member_schema_types import SCHEMA_DTYPE_TEXT
+from core.member_schema_types import SCHEMA_DTYPE_TEXT, SchemaValue, SCHEMA_VALUE_INT
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
+from core.member_state_ops import member_state_new_named, member_state_free
+from core.member_state_table import member_state_find
 from core.function_route import function_find, function_plan_at
 
 #: capi/mojolearn_core.h words a descriptor carries (core/admission_array.mojo ADMIT_DTYPE_*)
@@ -277,6 +280,37 @@ def test_resample_one_item_is_itself() raises:
         if pair[i].name == "@nesting":
             listed = True
     require(listed, "two arrays are a LIST in the RESULT's nesting")
+
+
+def _mask_of(name: String, keys: List[String], values: List[SchemaValue]) raises -> Int:
+    """The kind-exact mask of a state made by name (made, read, freed)."""
+    var h = member_state_new_named(schema_find(name), keys, values)
+    var entry = member_state_find(h)
+    var mask = entry[].record.mask
+    var family = entry[].family
+    member_state_free(family, h)
+    return mask
+
+
+def test_item6_traced_kinds_off_the_process_lock() raises:
+    # item 6: the recurrent models and the CNN layers that keep no other state's words run under their own lock; the
+    # CNN layers that keep a session tensor's words for a later backward (Conv, BatchNorm, BasicBlock) stay
+    var both = MEMBER_GIL_FREE | MEMBER_STATE_LOCKED
+    var none_keys = List[String]()
+    var none_values = List[SchemaValue]()
+    var free: List[String] = ["LSTMRegressor", "LSTMClassifier", "Dropout2d"]
+    for k in range(len(free)):  # small-loop(the freed kinds)
+        require((_mask_of(free[k], none_keys, none_values) & both) == both, free[k] + " carries both bits")
+    var pool_keys: List[String] = ["kernel_size"]
+    var pool_values = List[SchemaValue]()
+    pool_values.append(SchemaValue(SCHEMA_VALUE_INT, 2.0, Int64(2), String("")))
+    require((_mask_of(String("MaxPool2d"), pool_keys, pool_values) & both) == both, "MaxPool2d carries both bits")
+    var conv_keys: List[String] = ["in_channels", "out_channels", "kernel_size"]
+    var conv_values = List[SchemaValue]()
+    for _ in range(3):  # small-loop(three ones)
+        conv_values.append(SchemaValue(SCHEMA_VALUE_INT, 1.0, Int64(1), String("")))
+    require((_mask_of(String("Conv2d"), conv_keys, conv_values) & MEMBER_STATE_LOCKED) == 0,
+            "Conv2d stays on the process lock (its kept session tensor words)")
 
 
 def main() raises:

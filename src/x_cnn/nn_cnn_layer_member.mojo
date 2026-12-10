@@ -76,6 +76,7 @@ from core.member_abi import (
     MEMBER_BLOCK_SCALARS, MEMBER_BLOCK_FAMILY, MEMBER_BLOCK_BY_INDEX, MEMBER_FAMILY_QUERY, member_call_from_spans,
     member_unsupported,
 )
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): the traced kinds' bits
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.shared_slot import SharedSlot, shared_slot_lock, shared_slot_unlock
@@ -1775,7 +1776,24 @@ def _set_pool_indices(slot: _SlotP, data: Int, count: Int, dtype: Int) raises:
 def _nn_cnn_member(operation: Int, address: Int) raises -> Int:
     var call = _CallP(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+        var can = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+        if call[].state != 0:
+            # lane core11 (wave 6 item 6, TWO-STATE CALLS; core/process_lock.mojo), kind-exact. The pools, Dropout2d
+            # and the adaptive pools keep no other state's words: their device-tensor forms (`_conv_tensor`) read and
+            # make tensors of the Session NAMED at the call (its last ESTIMATOR value: capi `_call_locks` then takes the
+            # process lock, which the Session's own calls take), and their kept arrays are their own (winners, mask);
+            # their store is locked and its slots never move (`_mint` / `_lookup`); the x_cnn entry and device context
+            # are the ones the cnn family already runs GIL_FREE (lock-device-TABLE.md row 46). They run under their own
+            # state lock. Conv2d / Conv1d (x_cnn/nn_cnn_layers.mojo NnCnnConv.x_ext :240, set by forward_ext :612, and
+            # x_at :216 via `keep` on the CPU column), BatchNorm2d / 1d (NnCnnBn.x_at :1021, `keep` :1238 from
+            # forward_ext :1207) and BasicBlock (NnCnnBlock.x_ext :1831, set :2024) KEEP a Session tensor's words after
+            # a device-tensor forward and read them in a later host backward that names no Session (:507-511, :542,
+            # :2154): a state reached indirectly, so they stay on the process lock (the design's rule)
+            var kind = _SlotP(unsafe_from_address=_lookup(call[].state, False))[].kind
+            if (kind >= NN_CNN_MAXPOOL2D and kind <= NN_CNN_AVGPOOL1D) or kind == NN_CNN_DROPOUT2D or (
+                    kind == NN_CNN_ADAPTIVE_AVG or kind == NN_CNN_ADAPTIVE_MAX):
+                can |= MEMBER_GIL_FREE | MEMBER_STATE_LOCKED
+        return can
     if operation == MEMBER_OP_NEW:
         if call[].param_count < 1 or not call[].params:
             raise Error("member ABI: a CNN layer member takes its kind word")

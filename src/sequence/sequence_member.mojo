@@ -147,6 +147,7 @@ from metrics.metrics_entry_table import MR_R2, MR_R2_WEIGHTED
 from core.native_descriptor_call import native_descriptor_call
 from core.seq_member_rows import SeqRows, seq_rows_route, seq_rows_open, seq_rows_close, seq_rows_count, seq_rows_target
 from core.member_abi import MEMBER_CAN_ROW_INDEX, MEMBER_CAN_SCOPE
+from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED  # lane core11 (item 6): off the process lock
 from core.member_abi import (
     MemberCall, MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32,
     MEMBER_OP_CAPABILITIES, MEMBER_OP_NEW, MEMBER_OP_FREE, MEMBER_OP_FIT, MEMBER_OP_PREDICT,
@@ -2164,7 +2165,18 @@ def _outputs(call: _CallP) raises:
 
 
 def _capabilities(classifier: Bool) -> Int:
-    var common = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS
+    # lane core11 (wave 6 item 6, TWO-STATE CALLS; core/process_lock.mojo): GIL_FREE | STATE_LOCKED. Traced: the slot
+    # keeps no other state's handle or address (SequenceMemberSlot: its own words, params, curves and the stream's
+    # SAVED words, a copy); the one other state it touches is the BatchSource of fit(source=) / partial_fit(source=),
+    # an ESTIMATOR value NAMED at the call (core/schema/sequence.json `source`), so capi `_call_locks` takes the process
+    # lock, which the session family's own calls take, before this state's lock. The 32-word streamed form whose word
+    # [20] is a source ADDRESS (`_fit_stream` called directly) is built only by `_fit_c_source` from that named handle:
+    # option words reach a member from the schema's packing only (core/member_host_door.mojo). Its store is locked and
+    # its slots never move (`_mint` / `_lookup`); its training and resident pieces are the sequence image's, which mlp
+    # and forecast_seq already run GIL_FREE (lock-device-TABLE.md rows 16, 18). No other state keeps a recurrent
+    # model's handle (a meta-estimator fits its own clone)
+    var common = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_STEPS
+                  | MEMBER_GIL_FREE | MEMBER_STATE_LOCKED)
     if classifier:
         return common | MEMBER_CAN_PREDICT_PROBA | MEMBER_CAN_CLASSIFIER
     return common | MEMBER_CAN_SCORE | MEMBER_CAN_WEIGHTED_SCORE | MEMBER_CAN_MULTI_OUTPUT
