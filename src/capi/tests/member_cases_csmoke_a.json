@@ -2667,6 +2667,64 @@
      "refusal": {"text": "TypeError: n_components must be an instance of int, got <class 'float'> instead."}},
     {"name": "new_csp_csp_csp_space_log", "fixture": "capi/tests/smoke_new_csp.h:360-372 smoke_new_csp: CSP(transform_into='csp_space', log=True) refused at construction in MNE 1.13.2's words",
      "estimator": "CSP", "construct": [{"param": "transform_into", "kind": "str", "value": "csp_space"}, {"param": "log", "kind": "bool", "value": true}],
-     "refusal": {"text": "TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> instead."}}
+     "refusal": {"text": "TypeError: log must be an instance of None when transform_into is 'csp_space', got <class 'bool'> instead."}},
+    {"name": "new_finance_nf_case_ledoitwolf", "fixture": "capi/tests/smoke_new_finance.h:36-90, :110 nf_case: LedoitWolf(block_size 7) on data B (16 x 2; C = diag(2, 0.5)): covariance_ diag(131.25/72, 48.75/72) (off-diagonal 1e-6, diagonal 1e-5 relative), location_ 0, shrinkage_ 17/72; mahalanobis 4/a for (+-2, 0) and 1/b for (0, +-1) (the C read rows 0 and 2); score (-(4/a + 1/b)/2 - log(ab) - 2 log(2 pi)) / 2; error_norm(covariance_) 0 (1e-6); get_precision diag(1/a, 1/b) (the C read the diagonal). Tolerances as nf_close: 1e-5 x (1 + |want|)",
+     "estimator": "LedoitWolf", "construct": [{"param": "block_size", "kind": "int", "value": 7}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"attribute": "covariance_", "as": "$cov", "expect": [{"shape": [2, 2], "tolerance": 1e-6, "rtol": 1e-5, "values": [1.8229166666666667, 0, 0, 0.6770833333333334]}]},
+       {"attribute": "location_", "expect": [{"tolerance": 1e-6, "values": [0, 0]}]},
+       {"attribute": "shrinkage_", "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [0.2361111111111111]}]},
+       {"method": "mahalanobis", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+        "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [2.1942857142857144, 2.1942857142857144, 1.476923076923077, 1.476923076923077, 2.1942857142857144, 2.1942857142857144, 1.476923076923077, 1.476923076923077, 2.1942857142857144, 2.1942857142857144, 1.476923076923077, 1.476923076923077, 2.1942857142857144, 2.1942857142857144, 1.476923076923077, 1.476923076923077]}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+        "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [-2.86091769475]}]},
+       {"method": "error_norm", "arrays": [{"key": "X", "ref": "$cov.covariance_"}], "expect": [{"tolerance": 1e-6, "values": [0]}]},
+       {"method": "get_precision", "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [0.5485714285714286, 0, 0, 1.476923076923077]}]}
+     ]},
+    {"name": "new_finance_nf_case_oas", "fixture": "capi/tests/smoke_new_finance.h:36-90, :111 nf_case: OAS(store_precision False) on data B: covariance_ diag(81/51, 46.5/51), location_ 0, shrinkage_ 28/51; mahalanobis, score, error_norm and get_precision by the same closed forms",
+     "estimator": "OAS", "construct": [{"param": "store_precision", "kind": "bool", "value": false}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"attribute": "covariance_", "as": "$cov", "expect": [{"shape": [2, 2], "tolerance": 1e-6, "rtol": 1e-5, "values": [1.588235294117647, 0, 0, 0.9117647058823529]}]},
+       {"attribute": "location_", "expect": [{"tolerance": 1e-6, "values": [0, 0]}]},
+       {"attribute": "shrinkage_", "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [0.5490196078431373]}]},
+       {"method": "mahalanobis", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+        "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [2.5185185185185186, 2.5185185185185186, 1.096774193548387, 1.096774193548387, 2.5185185185185186, 2.5185185185185186, 1.096774193548387, 1.096774193548387, 2.5185185185185186, 2.5185185185185186, 1.096774193548387, 1.096774193548387, 2.5185185185185186, 2.5185185185185186, 1.096774193548387, 1.096774193548387]}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+        "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [-2.92682534555]}]},
+       {"method": "error_norm", "arrays": [{"key": "X", "ref": "$cov.covariance_"}], "expect": [{"tolerance": 1e-6, "values": [0]}]},
+       {"method": "get_precision", "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [0.6296296296296297, 0, 0, 1.096774193548387]}]}
+     ]},
+    {"name": "new_finance_nf_case_shrunkcovariance", "fixture": "capi/tests/smoke_new_finance.h:36-90, :112 nf_case: ShrunkCovariance(shrinkage 0.5) on data B: covariance_ 0.5 C + 0.625 I = diag(1.625, 0.875), location_ 0; mahalanobis, score, error_norm and get_precision by the same closed forms",
+     "estimator": "ShrunkCovariance", "construct": [{"param": "shrinkage", "kind": "float", "value": 0.5}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"attribute": "covariance_", "as": "$cov", "expect": [{"shape": [2, 2], "tolerance": 1e-6, "rtol": 1e-5, "values": [1.625, 0, 0, 0.875]}]},
+       {"attribute": "location_", "expect": [{"tolerance": 1e-6, "values": [0, 0]}]},
+       {"method": "mahalanobis", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+        "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [2.4615384615384617, 2.4615384615384617, 1.1428571428571428, 1.1428571428571428, 2.4615384615384617, 2.4615384615384617, 1.1428571428571428, 1.1428571428571428, 2.4615384615384617, 2.4615384615384617, 1.1428571428571428, 1.1428571428571428, 2.4615384615384617, 2.4615384615384617, 1.1428571428571428, 1.1428571428571428]}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+        "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [-2.914964179]}]},
+       {"method": "error_norm", "arrays": [{"key": "X", "ref": "$cov.covariance_"}], "expect": [{"tolerance": 1e-6, "values": [0]}]},
+       {"method": "get_precision", "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [0.6153846153846154, 0, 0, 1.1428571428571428]}]}
+     ]},
+    {"name": "new_finance_nf_case_empiricalcovariance", "fixture": "capi/tests/smoke_new_finance.h:36-90, :113 nf_case: EmpiricalCovariance(assume_centered True) on data B: covariance_ C = diag(2, 0.5), location_ 0; mahalanobis 2 and 2, score (-2 - 0 - 2 log(2 pi)) / 2, error_norm 0, get_precision diag(0.5, 2)",
+     "estimator": "EmpiricalCovariance", "construct": [{"param": "assume_centered", "kind": "bool", "value": true}],
+     "calls": [
+       {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}]},
+       {"attribute": "covariance_", "as": "$cov", "expect": [{"shape": [2, 2], "tolerance": 1e-6, "rtol": 1e-5, "values": [2, 0, 0, 0.5]}]},
+       {"attribute": "location_", "expect": [{"tolerance": 1e-6, "values": [0, 0]}]},
+       {"method": "mahalanobis", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+        "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]}]},
+       {"method": "score", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+        "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [-2.8378770664093453]}]},
+       {"method": "error_norm", "arrays": [{"key": "X", "ref": "$cov.covariance_"}], "expect": [{"tolerance": 1e-6, "values": [0]}]},
+       {"method": "get_precision", "expect": [{"tolerance": 1e-5, "rtol": 1e-5, "values": [0.5, 0, 0, 2]}]}
+     ]},
+    {"name": "new_finance_shrunk_shrinkage_two", "fixture": "capi/tests/smoke_new_finance.h:134-152 smoke_new_finance: ShrunkCovariance(shrinkage=2.0) refused at the fit in scikit-learn's parameter-validation words",
+     "estimator": "ShrunkCovariance", "construct": [{"param": "shrinkage", "kind": "float", "value": 2.0}],
+     "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "rows": 16, "cols": 2, "data": [2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1, 2, 0, -2, 0, 0, 1, 0, -1]}],
+                "refusal": {"text": "ValueError: The 'shrinkage' parameter of ShrunkCovariance must be a float in the range [0.0, 1.0]. Got 2.0 instead."}}]}
   ]
 }
