@@ -67,6 +67,7 @@ from core.seed_u64 import seed_of_word
 from core.host_finite_scan import host_all_finite_f32
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, HP_U8, HP_I8, HP_U32
+from core.member_hp_dtype import member_hp_dtype as _hp  # lane dedup-core: the one body
 from xtrees.tree_import import (
     IMP_FORMAT_GBDT, IMP_META_WORDS, IMP_META_FEATURES, IMP_META_GROUPS, IMP_META_TREES, IMP_META_COVERS,
 )
@@ -614,22 +615,7 @@ def _value(call: _CallPtr, k: Int) -> SchemaValue:
     return _VP(unsafe_from_address=call[].values)[k].copy()
 
 
-def _hp(dtype: Int) -> Int:
-    if dtype == MEMBER_F32:
-        return HP_F32
-    if dtype == MEMBER_F64:
-        return HP_F64
-    if dtype == MEMBER_I32:
-        return HP_I32
-    if dtype == MEMBER_I64:
-        return HP_I64
-    if dtype == MEMBER_U8:
-        return HP_U8
-    if dtype == MEMBER_I8:
-        return HP_I8
-    if dtype == MEMBER_U32:
-        return HP_U32
-    return -1
+# _hp: deleted by lane dedup-core (2026-12-10); the one body is core/member_hp_dtype.mojo, imported as `_hp`.
 
 
 def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:

@@ -82,6 +82,7 @@ from core.host_predict_threads import host_predict_chunk
 from core.host_finite_scan import host_all_finite_f64
 from core.admitted_cast_elements import admitted_cast_elements
 from core.hotpath_impl import HP_F32, HP_F64, HP_I32, HP_I64, HP_U8, HP_I8, HP_U32
+from core.member_hp_dtype import member_hp_dtype as _hp  # lane dedup-core: the one body
 from core.d64_words import dw
 from conformal.common import F64P, I32P, codes_from_labels, tasks_for
 from conformal.cross import (
@@ -587,22 +588,7 @@ struct _Vec(Movable):
         return Int(self.words.unsafe_ptr())
 
 
-def _hp(dtype: Int) -> Int:
-    if dtype == MEMBER_F32:
-        return HP_F32
-    if dtype == MEMBER_F64:
-        return HP_F64
-    if dtype == MEMBER_I32:
-        return HP_I32
-    if dtype == MEMBER_I64:
-        return HP_I64
-    if dtype == MEMBER_U8:
-        return HP_U8
-    if dtype == MEMBER_I8:
-        return HP_I8
-    if dtype == MEMBER_U32:
-        return HP_U32
-    return -1
+# _hp: deleted by lane dedup-core (2026-12-10); the one body is core/member_hp_dtype.mojo, imported as `_hp`.
 
 
 def _f64(data: Int, count: Int, dtype: Int, who: String, name: String) raises -> List[Float64]:
