@@ -5587,6 +5587,10 @@ def _wire_kind(value: SchemaValue) -> Int:
     wire encoding (decision (r) leaves it here: words of this API, not core logic). Three tests."""
     if value.kind == SCHEMA_VALUE_DATETIMES:
         return CAPI_VALUE_DATETIMES
+    if value.kind == CAPI_VALUE_TREE:
+        # lane core8 (g2 #6): a nested value (a param_grid, param groups) answers TREE, read whole by
+        # mojolearn_estimator_get_param_tree (its node words were read as INTEGERS here)
+        return CAPI_VALUE_TREE
     if len(value.exact) > 0:
         return CAPI_VALUE_INTEGERS
     if value.kind == SCHEMA_VALUE_TEXT and len(value.texts) > 0:
@@ -6767,6 +6771,68 @@ def mojolearn_estimator_get_param_shape(state: Int, key: Int, rank: Int, extents
                     holder = 0  # (an array is an array, not a sequence)
             _put(rank, r)
             _put(container, holder)
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#: the forwarded-entry slot of mojolearn_estimator_get_param_tree (counting down: see _FW_SET_ATTRIBUTE; lane core8)
+comptime _FW_GET_PARAM_TREE = 60
+
+
+@export
+def mojolearn_estimator_get_param_tree(state: Int, key: Int, n_nodes: Int, words: Int, doubles: Int, texts_buf: Int,
+                                       texts_cap: Int, texts_length: Int) abi("C") -> Int:
+    """get_params()[key] OF A NESTED VALUE (lane core8, thin6-g2 FOR 6 / capi-root2 g2 #6: a param_grid, param groups,
+    any value given as a TREE), answered whole in the TREE form the caller sends one in (capi/mojolearn_core.h
+    MOJOLEARN_VALUE_TREE): *n_nodes its node count n; words[0 .. 2n) its node words, doubles[0 .. n) its numbers, the n
+    NUL-ended texts back to back into texts_buf, *texts_length their bytes (NULs counted). Every buffer may be NULL to
+    size first (n and the text bytes are written); a buffer given is filled whole (words holds 2n int64, doubles n,
+    texts_buf texts_cap bytes: a short one refused, nothing written into it). A value that is not a TREE refused in
+    words (read it with mojolearn_estimator_get_param). An untyped FLOAT leaf answers its resolved kind's word as sent.
+    Once per read."""
+    if state == 0 or key == 0 or n_nodes == 0 or texts_length == 0:
+        return _arguments("mojolearn_estimator_get_param_tree: state, key, n_nodes and texts_length must not be 0 / NULL")
+    try:
+        var entry = _entry_here(state, "mojolearn_estimator_get_param_tree")
+        if column_forward_owned(entry[].library):  # a CPU state's (one compare), as get_param
+            return column_call8(_fwd(_FW_GET_PARAM_TREE, "mojolearn_estimator_get_param_tree", entry[].library), state,
+                                key, n_nodes, words, doubles, texts_buf, texts_cap, texts_length)
+        with ProcessLockScope(entry[].process_lock, entry[].record.mask):
+            var value = _param_value(entry, key)
+            if value.kind != CAPI_VALUE_TREE:
+                raise Error("TypeError: mojolearn_estimator_get_param_tree: get_params()['" + _c_text(key)
+                    + "'] is not a nested value (kind " + String(_wire_kind(value))
+                    + "): read it with mojolearn_estimator_get_param")
+            var n = len(value.numbers)
+            var bytes = 0
+            for k in range(len(value.texts)):  # small-loop(the value's nodes, once per read)
+                bytes += value.texts[k].byte_length() + 1
+            _put(n_nodes, n)
+            _put(texts_length, bytes)
+            if texts_buf != 0 and texts_cap < bytes:
+                raise Error("ValueError: mojolearn_estimator_get_param_tree: texts_cap " + String(texts_cap)
+                    + " is short of the " + String(bytes) + " text bytes")
+            if words != 0:
+                var w = MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=words)
+                for k in range(len(value.exact)):  # small-loop(the node words)
+                    w[k] = value.exact[k]
+                    if k % 2 == 1 and value.exact[k] == UNTYPED_MARK:
+                        w[k] = 0  # (the core's untyped mark is no word of the wire form)
+            if doubles != 0:
+                var d = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=doubles)
+                for k in range(n):  # small-loop(the node numbers)
+                    d[k] = value.numbers[k]
+            if texts_buf != 0:
+                var t = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=texts_buf)
+                var at = 0
+                for k in range(len(value.texts)):  # small-loop(the node texts)
+                    var src = value.texts[k].as_bytes()
+                    for b in range(len(src)):  # small-loop(one node's text)
+                        t[at + b] = src[b]
+                    at += len(src)
+                    t[at] = 0
+                    at += 1
         return CAPI_OK
     except error:
         return _refused(String(error))

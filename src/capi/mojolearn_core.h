@@ -2274,6 +2274,15 @@ int64_t mojolearn_estimator_attribute_item_shaped(const char *estimator, int64_t
 int64_t mojolearn_estimator_get_param_shape(int64_t state, const char *key, int64_t *rank, int64_t *extents,
                                             int64_t *container);
 
+/* get_params()[key] OF A NESTED VALUE (a param_grid, param groups: anything given as MOJOLEARN_VALUE_TREE; its
+ * mojolearn_estimator_get_param kind is MOJOLEARN_VALUE_TREE), whole, in the TREE form a caller sends: *n_nodes n,
+ * words[0 .. 2n) the node words, doubles[0 .. n) the node numbers, the n NUL-ended texts back to back into texts_buf
+ * (*texts_length their bytes, NULs counted). words, doubles and texts_buf may be NULL to size first; a texts_buf
+ * shorter than the texts is refused and nothing is written into it. Any other value is refused in words. */
+int64_t mojolearn_estimator_get_param_tree(int64_t state, const char *key, int64_t *n_nodes, int64_t *words,
+                                           double *doubles, char *texts_buf, int64_t texts_cap,
+                                           int64_t *texts_length);
+
 #ifdef __cplusplus
 }
 #endif
