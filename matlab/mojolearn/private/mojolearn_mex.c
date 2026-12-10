@@ -130,7 +130,7 @@
     X(result_name)                                                                                                      \
     X(result_notice) X(result_free) X(result_form) X(verify_run) X(verify_coverage)                                \
     X(estimator_attribute_shape_n) X(estimator_get_param_times) X(estimator_index_base)                              \
-    X(estimator_get_param_tree)
+    X(estimator_get_param_tree) X(estimator_set_attribute)
 
 #define ML_DECLARE(name) static __typeof__(&mojolearn_##name) ml_##name = NULL;
 ML_ENTRIES(ML_DECLARE)
@@ -3302,6 +3302,29 @@ static void ml_items_as_read(mxArray *formed, int64_t attr_dtype) {
 /* 'attribute', handle, estimator, name, is_list, want -> the value; is_list (the manifest's "list": MLPClassifier's
  * coefs_) a column cell of its items. An attribute whose rank a setting decides (attribute_info's rank -2) at the
  * state's own rank (mojolearn_estimator_attribute_shape). */
+/* 'set_attribute', handle, estimator, attribute, value: ASSIGN A FITTED ATTRIBUTE (lane thin9-g2; api-fix "FOR THE
+ * LANGUAGE LANES": every attribute the core declares assignable). ONE mojolearn_estimator_set_attribute of `value` as
+ * MATLAB holds it, by pointer: a real double / single / int32 / int64 matrix, column-major (MOJOLEARN_LAYOUT_COLUMN_MAJOR)
+ * at its own extents (a row vector the core's 1 x n). The core refuses an attribute it does not declare assignable, a
+ * shape or a dtype in Python's words, converts once and copies (`value` is not kept). +mojolearn/Model.m
+ * set_attribute. */
+static void cmd_set_attribute(ML_ARGS) {
+    (void)nlhs;
+    (void)plhs;
+    ML_NEED(5);
+    int64_t state = ml_i64(prhs[1], "handle");
+    char *est = ml_text(prhs[2], "estimator"), *attribute = ml_text(prhs[3], "attribute");
+    const mxArray *v = prhs[4];
+    int64_t dt = ml_dtype_as_is(v);
+    if (mxIsComplex(v) || mxIsSparse(v) || mxGetNumberOfDimensions(v) != 2 ||
+        (dt != MOJOLEARN_DTYPE_F64 && dt != MOJOLEARN_DTYPE_F32 && dt != MOJOLEARN_DTYPE_I32 && dt != MOJOLEARN_DTYPE_I64)) {
+        ml_fail("%s: the value is a real double, single, int32 or int64 vector or matrix", attribute);
+    }
+    int64_t rows = (int64_t)mxGetM(v), cols = (int64_t)mxGetN(v);
+    ML_CHECK("estimator_set_attribute", ml_estimator_set_attribute(est, state, attribute, mxGetData(v), rows, cols,
+                                                                   dt | MOJOLEARN_LAYOUT_COLUMN_MAJOR));
+}
+
 static void cmd_attribute(ML_ARGS) {
     (void)nlhs;
     ML_NEED(6);
@@ -4306,6 +4329,7 @@ static const ml_entry ml_commands[] = {
      * table said 6 / 6 / 4 / 5, so mexFunction refused the call Model.m makes with that many outputs) */
     {"call_named", cmd_call_named, 7}, {"call_rich", cmd_call_rich, 7}, {"notices", cmd_notices, 2},
     {"attribute", cmd_attribute, 1}, {"attribute_raw", cmd_attribute_raw, 1},
+    {"set_attribute", cmd_set_attribute, 0},
     {"attribute_states", cmd_attribute_states, 6}, {"class", cmd_class, 1}, {"clone", cmd_clone, 2},
     {"index_base", cmd_index_base, 0},
     {"set_params", cmd_set_params, 0}, {"get_param", cmd_get_param, 1}, {"model_save", cmd_model_save, 1},

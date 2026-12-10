@@ -2475,6 +2475,30 @@ static SEXP ml_attribute_value(ml_handle *h, const char *attribute, int64_t item
  * kind, rank, extents, dtype in one call; no schema rank, no state-shape ask, no manifest "list" in R): a LIST is an R
  * list of its items; an OPTIONAL one an R list whose None items (read as MOJOLEARN_DTYPE_NONE, by item) are NULL; NONE
  * is NULL; every other kind is read as before at the core's rank and extents. */
+/* ASSIGN A FITTED ATTRIBUTE (lane thin9-g2; api-fix "FOR THE LANGUAGE LANES": every attribute the core declares
+ * assignable): ONE mojolearn_estimator_set_attribute of `value` as R holds it, by pointer: a double or integer matrix
+ * column-major (MOJOLEARN_LAYOUT_COLUMN_MAJOR), a vector the core's 1 x n row. The core refuses an attribute it does not
+ * declare assignable, a shape or a dtype in Python's words, converts once and copies (`value` is not kept). R/model.R
+ * `attribute<-`. */
+SEXP ml_set_attribute(SEXP state, SEXP name, SEXP value) {
+    ml_handle *h = ml_live(state);
+    const char *attribute = ml_string(name, "attribute");
+    if (TYPEOF(value) != REALSXP && TYPEOF(value) != INTSXP) Rf_error("%s: the value is a numeric vector or matrix", attribute);
+    SEXP dim = Rf_getAttrib(value, R_DimSymbol);
+    int64_t dtype = TYPEOF(value) == REALSXP ? MOJOLEARN_DTYPE_F64 : MOJOLEARN_DTYPE_I32;
+    int64_t rows = 1, cols = (int64_t)XLENGTH(value);
+    if (!Rf_isNull(dim)) {
+        if (XLENGTH(dim) != 2) Rf_error("%s: the value is a vector or a matrix", attribute);
+        rows = (int64_t)INTEGER(dim)[0];
+        cols = (int64_t)INTEGER(dim)[1];
+        dtype |= MOJOLEARN_LAYOUT_COLUMN_MAJOR;
+    }
+    const void *src = TYPEOF(value) == REALSXP ? (const void *)REAL(value) : (const void *)INTEGER(value);
+    ML_CHECK("estimator_set_attribute",
+             mojolearn_estimator_set_attribute(h->estimator, h->state, attribute, src, rows, cols, dtype));
+    return R_NilValue;
+}
+
 SEXP ml_attribute(SEXP state, SEXP name) {
     ml_handle *h = ml_live(state);
     const char *attribute = ml_string(name, "attribute");

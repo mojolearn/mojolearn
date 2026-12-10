@@ -215,6 +215,7 @@ const _fp_estimator_get_param_times = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_shape = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_get_param_tree = Ref{Ptr{Cvoid}}(C_NULL)
 const _fp_estimator_index_base = Ref{Ptr{Cvoid}}(C_NULL)  # lane wiring-core (ABI 15): a state's index base
+const _fp_estimator_set_attribute = Ref{Ptr{Cvoid}}(C_NULL)  # lane thin9-g2: assign a fitted attribute
 # ABI 11 (decision (m)): the class of a state the core made (by name, loaded, cloned, minted by a fit)
 const _fp_estimator_class = Ref{Ptr{Cvoid}}(C_NULL)
 # ABI 11 (THE ONE LIST row 2): the warnings a function's or a method's RESULT carries
@@ -275,6 +276,7 @@ const _ENTRIES = (
     :mojolearn_estimator_get_param_shape => _fp_estimator_get_param_shape,
     :mojolearn_estimator_get_param_tree => _fp_estimator_get_param_tree,
     :mojolearn_estimator_index_base => _fp_estimator_index_base,
+    :mojolearn_estimator_set_attribute => _fp_estimator_set_attribute,
     :mojolearn_estimator_class => _fp_estimator_class,
     :mojolearn_result_notice => _fp_result_notice,
     :mojolearn_verify_run => _fp_verify_run,
@@ -555,6 +557,42 @@ const _FIELDS = fieldnames(Estimator{:x})
 @inline function Base.getproperty(m::Estimator, s::Symbol)
     s in _FIELDS && return getfield(m, s)
     return attribute(m, s)
+end
+
+# `model.name = value` of a name that is no model field assigns the fitted attribute (`set_attribute!`), as Python's
+# `est.components_ = ...`; a field is set as Julia sets it.
+function Base.setproperty!(m::Estimator, s::Symbol, v)
+    s in _FIELDS && return setfield!(m, s, convert(fieldtype(typeof(m), s), v))
+    set_attribute!(m, s, v)
+    return v
+end
+
+"""
+    set_attribute!(model, name, value)
+
+Assigns the fitted attribute `name` of a fitted model (its Python name: `IncrementalPCA`'s `components_`, `KernelPCA`'s
+`eigenvectors_`, ...); the next call uses it. `value` is an array of the attribute's current shape. The core takes
+only an attribute it declares assignable and refuses any other, a shape or a dtype in Python's words. `model.name =
+value` is the same.
+"""
+set_attribute!(m::Estimator, name::Symbol, value) = set_attribute!(m, String(name), value)
+function set_attribute!(m::Estimator{N}, name::AbstractString, value) where {N}
+    # lane thin9-g2 (api-fix "FOR THE LANGUAGE LANES": every assignable attribute, the 19 new ones included): ONE call
+    # of mojolearn_estimator_set_attribute with the value described as every array argument is (THE COPY RULE); the
+    # core decides which attribute is assignable and checks the shape and dtype, converts once and copies
+    h = _live(m)
+    a = _array_arg(value, String(name))
+    d = a.data
+    # (a dense Vector is the core's 1 x n row, as a rank-1 descriptor reads; a described value's shape is its own)
+    rows, cols = a.rank == 1 ? (Int64(1), a.rows) : (a.rows, a.cols)
+    _serially(m) do
+        GC.@preserve d begin
+            _check("estimator_set_attribute",
+                   ccall(_fp_estimator_set_attribute[], Int64, (Cstring, Int64, Cstring, Ptr{Cvoid}, Int64, Int64, Int64),
+                         String(N), h, name, _ptr(a), rows, cols, a.dtype))
+        end
+    end
+    return m
 end
 Base.propertynames(m::Estimator{N}, private::Bool = false) where {N} =
     private ? (_FIELDS..., _attribute_names(Estimator{N})...) : _attribute_names(Estimator{N})

@@ -1683,6 +1683,14 @@ attribute <- function(model, name) {
   if (!is.null(attr(value, "ml_form"))) .ml_result_value(value) else .ml_function_output(value)
 }
 
+# Lane thin9-g2 (api-fix "FOR THE LANGUAGE LANES": every attribute the core declares assignable, the 19 new ones
+# included): ONE mojolearn_estimator_set_attribute of the value as R holds it (the glue's `ml_set_attribute`); the core
+# decides which attribute is assignable and checks the shape and type in Python's words.
+set_attribute <- function(model, name, value) {
+  .ml_classed(.Call(C_ml_set_attribute, .state(model), name, value))
+  invisible(model)
+}
+
 # (thin3-g2: `.ml_rows_container`, a "container_rows" attribute's flat read made R lists, is deleted: the core's
 # container_rows RESULT, read by `.ml_result_read`, is the same R value: one unnamed list per row of its items in their
 # stated types, an int item an R integer by the glue's ints flag, as `as.integer` made it. Last at 5b26618883.)

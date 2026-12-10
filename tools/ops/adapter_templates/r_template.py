@@ -56,6 +56,8 @@ COEF = ("coef_", "intercept_")
 # The runtime's generics (r/mojolearn/R/model.R), registered for every model.
 RUNTIME_EXPORTS = ["fit", "fit_predict", "fit_transform", "predict_proba", "inverse_transform", "score", "centers",
                    "attribute", "is_live", "mojolearn_save_state", "mojolearn_restore_state",
+                   # lane thin9-g2: assigning a fitted attribute the core declares assignable (R/model.R)
+                   "set_attribute",
                    # ABI 7 (lane CAPI-DEVICES): the identity digest (not `digest`: the digest package's name) and the
                    # loaded library's column
                    "fitted_digest", "mojolearn_column",
@@ -1487,6 +1489,14 @@ RUNTIME_DOCS = [
      [("attribute", None, "model, name")],
      [("model", "a fitted model."), ("name", "the attribute's name, one string.")],
      "a number, a vector, a matrix, an array, a list or a model."),
+    ("set_attribute", "Assign a fitted attribute",
+     "Sets the fitted attribute of the Python estimator of the same name (IncrementalPCA's components_, KernelPCA's "
+     "eigenvectors_, ...); the next call uses it. The value has the attribute's current shape. Only an attribute the "
+     "estimator allows to be assigned is taken; any other, a wrong shape or a wrong type is refused.",
+     [("set_attribute", None, "model, name, value")],
+     [("model", "a fitted model."), ("name", "the attribute's name, one string."),
+      ("value", "a numeric vector or matrix of the attribute's shape.")],
+     "the model, invisibly."),
     ("partial_fit", "One more batch of training data",
      "Python's partial_fit: the first call makes the model's state, every later call updates that state in place "
      "(the model returned and the model given share it). classes: a classifier's labels, on the first call.",

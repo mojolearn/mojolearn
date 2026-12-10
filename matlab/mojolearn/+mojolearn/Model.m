@@ -291,6 +291,16 @@ classdef Model < handle
             end
         end
 
+        function obj = set_attribute(obj, name, value)
+            % m.set_attribute(name, value): assigns the fitted attribute of the Python estimator of that name
+            % (IncrementalPCA's 'components_', KernelPCA's 'eigenvectors_', ...); the next call uses it. value is a
+            % real numeric vector or matrix of the attribute's shape. Only an attribute the estimator allows to be
+            % assigned is taken; any other, a wrong shape or a wrong type is refused in the core's words.
+            % (lane thin9-g2, api-fix "FOR THE LANGUAGE LANES": one gateway call, the core decides)
+            name = mojolearn.Model.text_of(name, 'attribute');
+            mojolearn.internal.mojolearn_mex('set_attribute', obj.live(), obj.Estimator, name, value);
+        end
+
         function v = get_params(obj, key)
             % m.get_params(): every parameter as the core holds it (as given, else the core's default), a struct;
             % m.get_params(name): one of them.
