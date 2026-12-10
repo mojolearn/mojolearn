@@ -806,6 +806,14 @@ def _outputs(call: _CallPtr) raises:
     if keep_empty and not indicator:
         call[].out_cols = call[].x.cols
         return
+    if call[].state != 0:
+        # lane fix-convc: an UNFITTED state's transform asked with its outputs in a RESULT (sized first, here) is
+        # refused as not fitted, as the same call given a dst is (`_transform` below); it said the sizing's ABI words
+        # (archived test_parity_iterimp.py: transform before fit 'not fitted'). NotFittedError first, so a FIT
+        # output's sizing still asks again before any state (core/member_host_door.mojo `_fit_outputs_before_state`).
+        # Refusal path only
+        raise Error("NotFittedError: this IterativeImputer instance is not fitted yet (its output width is known "
+            + "after its fit)")
     raise Error("member ABI: an IterativeImputer member's output width is known after its fit")
 
 
