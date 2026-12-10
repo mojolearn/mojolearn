@@ -215,24 +215,13 @@ static void p3f_arima_case(void) {
     double nnn[1] = {0};
     const char *nt[1] = {"n"};
     OK(mojolearn_estimator_new_named("ARIMA", 1, nk, nkk, nnn, NULL, nt, NULL, &family, &state));
-    CHECK(attr_i64("ARIMA", state, "k_") == 0, "ARIMA(trend='n').k_");
-    REFUSED(mojolearn_estimator_attribute("ARIMA", state, "mu_", NULL, 0, -1, &r, &c, &t), "ARIMA(trend='n').mu_");
-    EXPECT_TEXT("AttributeError: mojolearn ARIMA: there is no mu_ because this model has no intercept; construct with "
-                "trend='c'");
-    /* predict / forecast before a fit (lane AUDIT-P3-M-FCST): predict() is the public door's NotFittedError
-     * (bindings/tsa_public_native_door.mojo TSA_OPN_ARIMA_PREDICT classical_require_fitted, classical_exceptions_door
-     * .mojo:82), forecast(3) the door's own (tsa_arima_native_door.mojo:399) */
-    REFUSED(p3f_call(family, state, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL, 0, 0, plain, P3F_S, P3F_T),
-            "ARIMA.predict() before fit");
-    EXPECT_TEXT("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before "
-                "using predict.");
+    /* lane csmoke2-b: k_ 0, mu_ refused, predict() and forecast(3) before a fit through the named call are the member
+       case csmoke_b.p3fcst_arima_case_trend_n_before_fit; the plain ABI 8 entry's refusal stays here */
     REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                                   NULL, 0, 0, plain, P3F_S, P3F_T, MOJOLEARN_DTYPE_F32, 0, NULL),
             "ARIMA predict through mojolearn_member_call before fit");
     EXPECT_TEXT("NotFittedError: This ARIMA instance is not fitted yet. Call 'fit' with appropriate arguments before "
                 "using predict.");
-    REFUSED(p3f_call(family, state, 1, 1, sk, ints, sn, si, NULL, NULL, 0, 0, fc, P3F_S, 3), "ARIMA.forecast(3) before fit");
-    EXPECT_TEXT("ValueError: mojolearn ARIMA: call fit() before forecast");
     OK(mojolearn_member_free(family, state));
 }
 
@@ -321,14 +310,7 @@ static void p3f_theta_case(void) {
     OK(mojolearn_member_free(family, state));
     /* Theta: predict(h=4); its predict() names the defining class, AutoTheta */
     OK(mojolearn_estimator_new_named("Theta", 1, dk, dkk, dnn, NULL, dt, NULL, &family, &state));
-    /* before a fit: model_ is no attribute, predict(h=5) is Python's NotFittedError naming the caller's class
-     * (bindings/xseq_forecast_native_door.mojo xseq_forecast step 3, classical_exceptions_door.mojo:82; lane
-     * AUDIT-P3-M-FCST, needs SHARED NEED A) */
-    REFUSED(mojolearn_estimator_attribute("Theta", state, "model_", NULL, 0, -1, &r, &c, &t), "Theta.model_ before fit");
-    EXPECT_TEXT("AttributeError: 'Theta' object has no attribute 'model_'");
-    REFUSED(p3f_call(family, state, 0, 1, hk, ints, hn, hi, NULL, NULL, 0, 0, fc, 1, 5), "Theta.predict(5) before fit");
-    EXPECT_TEXT("NotFittedError: This Theta instance is not fitted yet. Call 'fit' with appropriate arguments before "
-                "using predict.");
+    /* lane csmoke2-b: model_ and predict(h=5) before a fit are the member case csmoke_b.p3fcst_theta_case_before_fit */
     OK(mojolearn_member_fit(family, state, NULL, 0, 0, MOJOLEARN_DTYPE_F32, y, 1, P3F_N, MOJOLEARN_DTYPE_F32, NULL, 0,
                             MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
     double fourn[1] = {4};

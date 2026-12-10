@@ -135,9 +135,9 @@ static void p3nb_refusals(void) {
     int64_t family = -1, state = 0;
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MULTINOMIALNB, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family,
                                      &state));
-    /* bindings/prep_classify_common_door.mojo:663 */
-    REFUSED(p3nb_fit(family, state, x, y, 0, P3NB_HALF, MOJOLEARN_OP_PARTIAL_FIT, 0), "first partial_fit, no classes");
-    EXPECT_TEXT("mojolearn: classes must be passed on the first call to partial_fit.");
+    /* lane csmoke2-b: the first call without classes= (:663) is the member case
+       csmoke_b.p3nb_refusals_first_call_without_classes; classes= is an input the manifest lists under "inputs", a
+       vector ARRAY keyword the case form does not carry (FORM NEEDED VECTOR / INPUT-KEYWORD), so the rest stays */
     OK(p3nb_fit(family, state, x, y, 0, P3NB_HALF, MOJOLEARN_OP_PARTIAL_FIT, 1));
     /* bindings/prep_classify_common_door.mojo:667: classes differ from the first call's (str of the door's lists) */
     static const double other[2] = {10.0, 20.0};
@@ -225,12 +225,8 @@ static void p3nb_category_lists(void) {
     OK(mojolearn_estimator_attribute(MOJOLEARN_EST_CATEGORICALNB, state, "n_categories_", ncat, (int64_t)sizeof ncat,
                                      MOJOLEARN_DTYPE_I64, &r, &c, &t));
     for (int j = 0; j < P3NB_D; j++) {
-        /* n_categories_ = the largest category seen plus one (min_categories=None) */
-        int64_t largest = 0;
-        for (int i = 0; i < P3NB_N; i++)
-            if ((int64_t)x[i * P3NB_D + j] > largest) largest = (int64_t)x[i * P3NB_D + j];
-        CHECK(ncat[j] == largest + 1, "n_categories_[%d] = %lld (expected %lld)", j, (long long)ncat[j],
-              (long long)(largest + 1));
+        /* (n_categories_ = (3, 3, 3), the largest category seen plus one: the member case
+           csmoke_b.p3nb_category_lists_n_categories; lane csmoke2-b) */
         float cc[P3NB_K * 4], flp[P3NB_K * 4];
         OK(mojolearn_estimator_attribute_item(MOJOLEARN_EST_CATEGORICALNB, state, "category_count_", j, cc,
                                               (int64_t)sizeof cc, MOJOLEARN_DTYPE_F32, &r, &c, &t));
@@ -331,26 +327,9 @@ static void p3nb_first_call_refused(void) {
 static void p3nb_parity_items(void) {
     float x[P3NB_N * P3NB_D];
     p3nb_rows(x);
-    int64_t r = -1, c = -1, t = -1;
-    /* Ridge.solver_ (bindings/mojolearn/linear_model.py:474-475 "always 'eig'"): a FITTED attribute, none before
-       fit (Python: AttributeError); after fit the TEXT 'eig' */
-    float yr[P3NB_N];
-    for (int i = 0; i < P3NB_N; i++) yr[i] = x[i * P3NB_D] + 2.0f * x[i * P3NB_D + 1] + 0.5f;
-    int64_t rf = -1, ridge = 0;
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RIDGE, 0, NULL, NULL, NULL, NULL, NULL, NULL, &rf, &ridge));
-    char text[16];
-    REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_RIDGE, ridge, "solver_", text, (int64_t)sizeof text, -1, &r,
-                                          &c, &t),
-            "Ridge.solver_ before fit");
-    OK(mojolearn_member_fit(rf, ridge, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, yr, P3NB_N, 1, MOJOLEARN_DTYPE_F32, NULL,
-                            0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    memset(text, 0, sizeof text);
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_RIDGE, ridge, "solver_", text, (int64_t)sizeof text, -1, &r, &c,
-                                     &t));
-    CHECK(t == MOJOLEARN_DTYPE_TEXT && c == 4 && !memcmp(text, "eig\0", 4),
-          "Ridge.solver_: %lld bytes of dtype %lld (expected the TEXT 'eig')", (long long)c, (long long)t);
-    OK(mojolearn_member_free(rf, ridge));
-
+    /* lane csmoke2-b: Ridge.solver_, MinMaxScaler feature_range_ / numeric_mode_ and StandardScaler n_samples_seen_
+       are the member cases csmoke_b.p3nb_parity_*; predict_log_proba = log(predict_proba) (FORM NEEDED FORMULA) and its
+       output sizing (a C interface entry) stay */
     /* LogisticRegression.predict_log_proba (linear_model.py:913: log of predict_proba, from the same fused entry):
        query 1 (flags 2) into a float64 dst, as the schema sizes it; each value is log(p) of predict_proba's p */
     int32_t codes[P3NB_N];
@@ -378,39 +357,6 @@ static void p3nb_parity_items(void) {
                   "predict_log_proba[%d] = %.17g, log(predict_proba) = %.17g", k, lp[k], log(p[k]));
     }
     OK(mojolearn_member_free(lf, logistic));
-
-    /* MinMaxScaler feature_range_ (the feature_range as rounded to float32: (-1, 2.5) is exact) and numeric_mode_
-       (TEXT 'identical' or 'fast'); StandardScaler n_samples_seen_ (an int for an unweighted fit without NaN) */
-    static const double range[2] = {-1.0, 2.5};
-    const char *mk[1] = {"feature_range"};
-    int64_t mkind[1] = {MOJOLEARN_VALUE_NUMBERS}, mcount[1] = {2};
-    double mnum[1] = {0.0};
-    const double *mtuple[1] = {range};
-    int64_t mf = -1, minmax = 0;
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_MINMAXSCALER, 1, mk, mkind, mnum, mcount, NULL, mtuple, &mf,
-                                     &minmax));
-    OK(mojolearn_member_fit(mf, minmax, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    double fr[2] = {0.0, 0.0};
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_MINMAXSCALER, minmax, "feature_range_", fr, (int64_t)sizeof fr,
-                                     MOJOLEARN_DTYPE_F64, &r, &c, &t));
-    CHECK(r * c == 2 && fr[0] == -1.0 && fr[1] == 2.5, "MinMaxScaler feature_range_ = (%g, %g), expected (-1, 2.5)",
-          fr[0], fr[1]);
-    memset(text, 0, sizeof text);
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_MINMAXSCALER, minmax, "numeric_mode_", text, (int64_t)sizeof text,
-                                     -1, &r, &c, &t));
-    CHECK(t == MOJOLEARN_DTYPE_TEXT && (!strcmp(text, "identical") || !strcmp(text, "fast")),
-          "MinMaxScaler numeric_mode_ = '%s' of dtype %lld", text, (long long)t);
-    OK(mojolearn_member_free(mf, minmax));
-    int64_t sf = -1, standard = 0, seen = -1;
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &sf,
-                                     &standard));
-    OK(mojolearn_member_fit(sf, standard, x, P3NB_N, P3NB_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    OK(mojolearn_estimator_attribute(MOJOLEARN_EST_STANDARDSCALER, standard, "n_samples_seen_", &seen,
-                                     (int64_t)sizeof seen, MOJOLEARN_DTYPE_I64, &r, &c, &t));
-    CHECK(seen == P3NB_N, "StandardScaler n_samples_seen_ = %lld, expected %d", (long long)seen, (int)P3NB_N);
-    OK(mojolearn_member_free(sf, standard));
 }
 
 static void smoke_p3nb(void) {

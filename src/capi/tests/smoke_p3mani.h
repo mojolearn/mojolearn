@@ -150,38 +150,15 @@ static int64_t p3m_graph(int64_t state, int64_t n, int64_t **indptr_out, int32_t
 }
 
 static void p3m_categorical_case(void) {
-    const char *est = "UMAP";
-    const double y_num[P3M_N] = {3, 3, 3, 3, 3, 3, 7, 7, 7, 7, -1, -1};
-    const int64_t y_int[P3M_N] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, -1, -1};
-    float e1[P3M_N * P3M_C], e2[P3M_N * P3M_C], e3[P3M_N * P3M_C], e4[P3M_N * P3M_C];
     int64_t family = -1, state = 0;
     OK(p3m_umap(0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    /* classes 0: target_metric='categorical' takes y as labels (the schema's y_by_param, spec C41) */
-    OK(p3m_fit(family, state, y_num, MOJOLEARN_DTYPE_F64, 0));
-    p3m_embedding(est, state, e1, P3M_N);
-    OK(p3m_fit(family, state, y_int, MOJOLEARN_DTYPE_I64, 0));
-    p3m_embedding(est, state, e2, P3M_N);
-    CHECK(memcmp(e1, e2, sizeof e1) == 0, "UMAP categorical: labels {3, 7, -1} and {0, 1, -1} fit differently");
-    /* every label -1 (no class): Python fits it, every code -1 (bindings/mani_umap_native_door.mojo `_umap_target`,
-       the -1 rows coded -1; audit-p3-m-mani: the C member refused a class count of 0) */
-    {
-        int64_t y_unknown[P3M_N];
-        for (int i = 0; i < P3M_N; i++) y_unknown[i] = -1;
-        float e0[P3M_N * P3M_C];
-        OK(p3m_fit(family, state, y_unknown, MOJOLEARN_DTYPE_I64, 0));
-        p3m_embedding(est, state, e0, P3M_N);
-        for (int i = 0; i < P3M_N * P3M_C; i++) CHECK(isfinite(e0[i]), "UMAP categorical all -1: embedding not finite");
-    }
-    /* TEXT labels against their order's codes, all labelled */
-    const int64_t y_two[P3M_N] = {0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1};
+    /* lane csmoke2-b: the label codings' same embedding bits, every label -1, TEXT labels and input_copied_ are the
+       member case csmoke_b.p3mani_categorical_case; graph_ (a list attribute's items, a C interface walk) stays,
+       read after the TEXT-labelled fit as before */
     static const char y_text[] = "b\0b\0b\0b\0b\0b\0c\0c\0c\0c\0c\0c";
-    OK(p3m_fit(family, state, y_two, MOJOLEARN_DTYPE_I64, 0));
-    p3m_embedding(est, state, e3, P3M_N);
     OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3M_N, P3M_D, MOJOLEARN_DTYPE_F32, y_text, P3M_N, 1,
                             MOJOLEARN_DTYPE_TEXT, NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0,
                             0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    p3m_embedding(est, state, e4, P3M_N);
-    CHECK(memcmp(e3, e4, sizeof e3) == 0, "UMAP categorical: TEXT labels {b, c} and {0, 1} fit differently");
     /* graph_ of the supervised fit, then read again: the same bytes (kept until the next fit) */
     int64_t *p1 = NULL, *p2 = NULL;
     int32_t *i1 = NULL, *i2 = NULL;
@@ -193,15 +170,6 @@ static void p3m_categorical_case(void) {
               && memcmp(d1, d2, (size_t)nnz1 * 4) == 0, "UMAP.graph_ read twice differs");
     }
     free(p1); free(p2); free(i1); free(i2); free(d1); free(d2);
-    /* input_copied_: False on the C path (a float32 row-major X is not cast). A BYTE attribute (MOJOLEARN_DTYPE_U8, a
-     * Python bool) is copied AS STORED only, one byte (capi/mojolearn_core.h, mojolearn_estimator_attribute: "a
-     * converted dtype is refused in the converter's words"), so it is read with dst_dtype -1 */
-    uint8_t copied = 2;
-    int64_t r = 0, c = 0, t = -1;
-    OK(mojolearn_estimator_attribute(est, state, "input_copied_", &copied, (int64_t)sizeof copied, -1, &r, &c, &t));
-    CHECK(r * c == 1 && t == MOJOLEARN_DTYPE_U8, "UMAP.input_copied_ is %lld x %lld of dtype %lld, not one byte",
-          (long long)r, (long long)c, (long long)t);
-    CHECK(copied == 0, "UMAP.input_copied_ is %d on the C path, expected False", (int)copied);
     OK(mojolearn_member_free(family, state));
     /* an unsupervised fit's graph_ too */
     family = -1;
@@ -309,8 +277,7 @@ static void p3m_precomputed_case(void) {
     int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
     const char *pre[1] = {"precomputed"};
     OK(p3m_umap(1, keys, kinds, NULL, NULL, pre, NULL, &family, &state));
-    /* dense rows with metric='precomputed': refused in words (the k-NN distances are a CSR X) */
-    REFUSED(p3m_fit(family, state, NULL, MOJOLEARN_DTYPE_F32, 0), "a dense X with metric='precomputed'");
+    /* lane csmoke2-b: the dense X refused with metric='precomputed' is the member case csmoke_b.p3mani_precomputed_dense */
     int64_t indptr[P3M_N + 1];
     int32_t indices[P3M_N * 4];
     float data[P3M_N * 4];

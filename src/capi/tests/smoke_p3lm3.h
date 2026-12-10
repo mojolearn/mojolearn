@@ -517,25 +517,7 @@ static void smoke_p3lm3_causal(const char *dir) {
         OK(mojolearn_member_free(tfam, tok));
     }
 
-    /* ModelPlan from named fields: checkpoint_names() in the plan's order */
-    {
-        const char *keys[4] = {"kind", "n_layers", "embed_name", "layer_map"};
-        int64_t kinds[4] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT};
-        int64_t integers[4] = {0, 2, 0, 0};
-        const char *texts[4] = {"transformer", NULL, "e", "[[\"w\", \"l.{i}.w\", null]]"};
-        int64_t pfam = -1, plan = 0;
-        OK(p3lm3_new("ModelPlan", 4, keys, kinds, integers, texts, NULL, &pfam, &plan));
-        if (plan) {
-            OK(p3lm3_callv(pfam, plan, 1, 0, NULL, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, &result));
-            if (result) {
-                int64_t n = p3lm3_bytes(result, "names", text, sizeof text);
-                CHECK(n == 14 && memcmp(text, "e\0l.0.w\0l.1.w\0", 14) == 0, "ModelPlan.checkpoint_names: %lld bytes",
-                      (long long)n);
-                OK(mojolearn_result_free(result));
-            }
-            OK(mojolearn_member_free(pfam, plan));
-        }
-    }
+    /* lane csmoke2-b: ModelPlan's checkpoint_names() is the member case csmoke_b.p3lm3_model_plan_checkpoint_names */
     OK(mojolearn_member_free(family, model));
     char path[700];
     snprintf(path, sizeof path, "%s/tokenizer.json", dir);
@@ -598,15 +580,10 @@ static void smoke_p3lm3(void) {
         }
         OK(mojolearn_member_free(family, state));
     }
-    {
-        const char *keys[1] = {"path"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-        char missing[640];
-        snprintf(missing, sizeof missing, "%s/absent.safetensors", dir);
-        const char *texts[1] = {missing};
-        REFUSED(p3lm3_new("SafetensorsFile", 1, keys, kinds, NULL, texts, NULL, &family, &state), "a missing file");
-        EXPECT_TEXT("FileNotFoundError: safetensors file does not exist");
-    }
+    /* lane csmoke2-b: a missing file, HFConfig from a JSON text (get, its default, getitem's KeyError, model_type) and
+       TensorInfo by name are the member cases csmoke_b.p3lm3_safetensors_missing_file, _hfconfig_from_text and
+       _tensor_info_by_name; the files this part writes (safetensors bytes, a model directory) wait on FORM NEEDED
+       BINFILE and the named constructors (Checkpoint.open, HFConfig.from_json, CausalLM.load) on CTOR */
 
     /* ---- Checkpoint.open over the directory (model.safetensors) */
     {
@@ -625,34 +602,7 @@ static void smoke_p3lm3(void) {
         }
     }
 
-    /* ---- HFConfig and HFConfig.from_json */
-    {
-        const char *keys[1] = {"data"};
-        int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-        const char *texts[1] = {"{\"model_type\": \"qwen2\", \"vocab_size\": 32}"};
-        OK(p3lm3_new("HFConfig", 1, keys, kinds, NULL, texts, NULL, &family, &state));
-        if (state) {
-            OK(p3lm3_call(family, state, 0, 1, "key", "vocab_size", NULL, NULL, NULL, 0, &result));  /* get */
-            if (result) {
-                int64_t n = p3lm3_bytes(result, "value", text, sizeof text);
-                CHECK(n == 2 && strcmp(text, "32") == 0, "HFConfig.get('vocab_size'): '%s'", text);
-                OK(mojolearn_result_free(result));
-            }
-            OK(p3lm3_call(family, state, 0, 2, "key", "absent", "default", "x", NULL, 0, &result));  /* its default */
-            if (result) {
-                int64_t n = p3lm3_bytes(result, "value", text, sizeof text);
-                CHECK(n == 3 && strcmp(text, "\"x\"") == 0, "HFConfig.get('absent', 'x'): '%s'", text);
-                OK(mojolearn_result_free(result));
-            }
-            REFUSED(p3lm3_call(family, state, 1, 1, "key", "absent", NULL, NULL, NULL, 0, &result), "a missing key");
-            EXPECT_TEXT("KeyError: 'absent'");
-            char mt[64] = {0};
-            int64_t r = 0, c = 0, d = 0;
-            OK(mojolearn_estimator_attribute("HFConfig", state, "model_type", mt, sizeof mt - 1, -1, &r, &c, &d));
-            CHECK(strncmp(mt, "qwen2", 5) == 0, "HFConfig.model_type is '%s'", mt);
-            OK(mojolearn_member_free(family, state));
-        }
-    }
+    /* ---- HFConfig.from_json */
     {
         const char *keys[1] = {"path"};
         int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
@@ -663,25 +613,6 @@ static void smoke_p3lm3(void) {
             int64_t r = 0, c = 0, d = 0;
             OK(mojolearn_estimator_attribute("HFConfig", state, "model_type", mt, sizeof mt - 1, -1, &r, &c, &d));
             CHECK(strncmp(mt, "llama", 5) == 0, "HFConfig.from_json(dir).model_type is '%s'", mt);
-            OK(mojolearn_member_free(family, state));
-        }
-    }
-
-    /* ---- TensorInfo by name */
-    {
-        const char *keys[6] = {"name", "dtype", "shape", "begin", "end", "file"};
-        int64_t kinds[6] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_NUMBERS, MOJOLEARN_VALUE_INT,
-                            MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_NONE};
-        int64_t integers[6] = {0, 0, 2, 0, 8, 0};
-        double shape[2] = {2.0, 1.0};
-        const double *tuples[6] = {NULL, NULL, shape, NULL, NULL, NULL};
-        const char *texts[6] = {"w", "F32", NULL, NULL, NULL, NULL};
-        OK(p3lm3_new("TensorInfo", 6, keys, kinds, integers, texts, tuples, &family, &state));
-        if (state) {
-            int64_t nbytes = -1, r = 0, c = 0, d = 0;
-            OK(mojolearn_estimator_attribute("TensorInfo", state, "nbytes", &nbytes, sizeof nbytes,
-                                             MOJOLEARN_DTYPE_I64, &r, &c, &d));
-            CHECK(nbytes == 8, "TensorInfo.nbytes is %lld", (long long)nbytes);
             OK(mojolearn_member_free(family, state));
         }
     }

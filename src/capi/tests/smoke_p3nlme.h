@@ -293,11 +293,9 @@ static void smoke_p3nlme_estimator(void) {
         CHECK(all_nan, "covariance=False: theta_se_ and correlation_ must be NaN (test_nlme_boundary.py:163)");
         OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, s));
     }
-    /* predict before fit: NotFittedError (test_nlme_boundary.py:123-124; bindings/nlme_native_door.mojo:765) */
-    OK(p3n_new(NULL, 0, NULL, 0, &m));
-    REFUSED(p3n_predict(m, p3n_x, p3n_amt, NULL, pred), "predict before fit");
-    EXPECT_TEXT("NotFittedError: This NonlinearMixedEffects instance is not fitted yet. Call 'fit' first.");
-    OK(mojolearn_member_free(MOJOLEARN_FAMILY_NLME, m));
+    /* lane csmoke2-b: predict before fit is the member case csmoke_b.p3nlme_predict_before_fit; every fit here takes
+       y = the DV simulate answered (an output passed as an input: its shape is (1, 25), the fit's y (25, 1): FORM
+       NEEDED REF-RESHAPE), so the fitted checks stay */
     /* the constructor values: refused at fit, never at construction, in the door's words (test_nlme_boundary.py:
        84-102; bindings/nlme_native_door.mojo:244, :267, :336; nlme/settings.mojo:129) */
     struct { const char *key; int64_t kind; const char *text; const char *want; } bad[4] = {

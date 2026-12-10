@@ -119,78 +119,9 @@ static void p3digest_rows(float *x, float scale) {
     }
 }
 
-/* an X-only fit of `est` with one text keyword (NULL: defaults); digest into text; 1 when answered */
-static int p3digest_x_fit(const char *est, const char *key, const char *value, const float *x, char *digest) {
-    int64_t family = -1, state = 0, length = 0;
-    int64_t kinds[1] = {MOJOLEARN_VALUE_TEXT};
-    const char *keys[1] = {key};
-    const char *texts[1] = {value};
-    double numbers[1] = {0.0};
-    digest[0] = '\0';
-    if (key)
-        OK(mojolearn_estimator_new_named(est, 1, keys, kinds, numbers, NULL, texts, NULL, &family, &state));
-    else
-        OK(mojolearn_estimator_new_named(est, 0, NULL, NULL, NULL, NULL, NULL, NULL, &family, &state));
-    if (state == 0) return 0;
-    OK(mojolearn_member_fit(family, state, x, P3D_N, P3D_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
-                            MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    int64_t rc = mojolearn_member_digest(family, state, digest, 65, &length);
-    CHECK(rc == 0 && is_hex64(digest, length), "%s digest: %s", est, rc ? last_error() : digest);
-    OK(mojolearn_member_free(family, state));
-    return rc == 0;
-}
-
-/* a RandomForestClassifier fitted on two TEXT labels (rows 0 .. 5 `first`, 6 .. 11 `second`); digest into text */
-static int p3digest_text_fit(const char *first, const char *second, const float *x, char *digest) {
-    char y[P3D_N * 8];
-    size_t at = 0;
-    for (int i = 0; i < P3D_N; i++) {
-        const char *label = i < P3D_N / 2 ? first : second;
-        size_t len = strlen(label) + 1;
-        memcpy(y + at, label, len);
-        at += len;
-    }
-    const char *k[1] = {"n_estimators"};
-    int64_t kk[1] = {MOJOLEARN_VALUE_INT}, ii[1] = {4};
-    double nn[1] = {0};
-    int64_t family = -1, state = 0, length = 0;
-    digest[0] = '\0';
-    OK(mojolearn_estimator_new_named(MOJOLEARN_EST_RANDOMFORESTCLASSIFIER, 1, k, kk, nn, ii, NULL, NULL, &family,
-                                     &state));
-    if (state == 0) return 0;
-    OK(mojolearn_member_fit(family, state, x, P3D_N, P3D_D, MOJOLEARN_DTYPE_F32, y, P3D_N, 1, MOJOLEARN_DTYPE_TEXT,
-                            NULL, 0, MOJOLEARN_DTYPE_F32, MOJOLEARN_CLASSES_LABELS, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL,
-                            NULL, NULL, NULL, NULL));
-    int64_t rc = mojolearn_member_digest(family, state, digest, 65, &length);
-    CHECK(rc == 0 && is_hex64(digest, length), "TEXT-labelled RandomForestClassifier digest: %s",
-          rc ? last_error() : digest);
-    OK(mojolearn_member_free(family, state));
-    return rc == 0;
-}
-
-static void p3digest_properties(void) {
-    float x[P3D_N * P3D_D], x2[P3D_N * P3D_D];
-    p3digest_rows(x, 1.0f);
-    p3digest_rows(x2, 2.0f);
-    char l1[65], l2[65], s1[65], s2[65], ab[65], cd[65];
-    /* a setting no fitted array carries: Normalizer's only fitted attribute is n_features_in_ */
-    if (p3digest_x_fit(MOJOLEARN_EST_NORMALIZER, "norm", "l1", x, l1)
-        && p3digest_x_fit(MOJOLEARN_EST_NORMALIZER, "norm", "l2", x, l2))
-        CHECK(strcmp(l1, l2) != 0, "Normalizer norm='l1' and norm='l2' share the digest %s", l1);
-    /* the fitted arrays: mean_ and scale_ of 2 X are twice those of X */
-    if (p3digest_x_fit(MOJOLEARN_EST_STANDARDSCALER, NULL, NULL, x, s1)
-        && p3digest_x_fit(MOJOLEARN_EST_STANDARDSCALER, NULL, NULL, x2, s2))
-        CHECK(strcmp(s1, s2) != 0, "StandardScaler on X and on 2 X share the digest %s", s1);
-    /* nothing of the device is hashed (audit-p3-m-digest): device= this column's own name and device=None (the
-       library's column) are the same model, so one digest; the cross-column half is the GPU column's stored rows */
-    char sd[65];
-    if (s1[0] && p3digest_x_fit(MOJOLEARN_EST_STANDARDSCALER, "device",
-                                column_device == MOJOLEARN_DEVICE_CPU ? "cpu" : "gpu", x, sd))
-        CHECK(!strcmp(s1, sd), "StandardScaler with device=None %s and with the column's device %s", s1, sd);
-    /* TEXT labels: served; the same codes under other texts are another model (its classes_ differ) */
-    if (p3digest_text_fit("a", "b", x, ab) && p3digest_text_fit("c", "d", x, cd))
-        CHECK(strcmp(ab, cd) != 0, "a fit on labels a / b and one on c / d share the digest %s", ab);
-}
+/* lane csmoke2-b: the PROPERTIES (Normalizer norm l1 / l2, StandardScaler on X and 2 X, device= the column's name vs
+   None, TEXT labels a / b vs c / d) are the member cases csmoke_b.p3digest_properties_* (member_cases_csmoke_b.json);
+   the 64-hex form of every served estimator's digest stays checked by p3digest_every */
 
 static void p3digest_refusals(void) {
     int64_t family = -1, state = 0, length = -1;
@@ -249,7 +180,6 @@ static void smoke_p3digest(void) {
     }
     p3digest_every();
     if (smoke_only) return;
-    p3digest_properties();
     p3digest_refusals();
 }
 

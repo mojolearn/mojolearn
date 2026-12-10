@@ -105,7 +105,9 @@ static void p3ms_mlp_regressor_case(void) {
     OK(mojolearn_estimator_new_named(est, 3, k, kk, nn, ii, NULL, NULL, &family, &state));
     OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, MOJOLEARN_CONFORMANCE_Y, P3MS_N, 1, MOJOLEARN_DTYPE_F32,
                 NULL, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    CHECK(attr_i64(est, state, "n_layers_") == 3, "%s n_layers_ (input, hidden, output)", est);
+    /* lane csmoke2-b: n_layers_ and out_activation_ are the member case csmoke_b.p3mlpseq_mlp_regressor_case; the
+       list attributes' items (a C interface walk) and n_iter_ against loss_curve_'s length (FORM NEEDED COUNT-OF)
+       stay */
     CHECK(p3ms_items(est, state, "coefs_") == 2, "%s coefs_ is a list of 2", est);
     CHECK(p3ms_items(est, state, "intercepts_") == 2, "%s intercepts_ is a list of 2", est);
     p3ms_item_shape(est, state, "coefs_", 0, P3MS_D, 4);
@@ -114,7 +116,6 @@ static void p3ms_mlp_regressor_case(void) {
     p3ms_item_shape(est, state, "intercepts_", 1, 1, 1);
     REFUSED(mojolearn_estimator_attribute_item(est, state, "coefs_", 2, NULL, 0, -1, &(int64_t){0}, &(int64_t){0},
                                                &(int64_t){0}), "coefs_[2] of a 2-item list");
-    p3ms_text(est, state, "out_activation_", "identity");
     double n_iter = p3ms_attr_f64(est, state, "n_iter_");
     CHECK(p3ms_attr_size(est, state, "loss_curve_") == (int64_t)n_iter, "%s loss_curve_ of n_iter_ losses", est);
     for (int call = 1; call <= 2; call++) {
@@ -138,10 +139,9 @@ static void p3ms_mlp_classifier_case(void) {
     OK(mojolearn_estimator_new_named(est, 3, k, kk, nn, ii, NULL, NULL, &family, &state));
     const int32_t *y = MOJOLEARN_CONFORMANCE_Y_CODES; /* int32 LABELS 0 / 1 */
     const int64_t partial = MOJOLEARN_OP_PARTIAL_FIT, labels = MOJOLEARN_CLASSES_LABELS;
-    /* the first call needs classes= */
-    REFUSED(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels,
-                     partial, 0, NULL, NULL, NULL, NULL, NULL, NULL), "MLPClassifier.partial_fit without classes");
-    EXPECT_TEXT("ValueError: classes must be provided on the first MLPClassifier.partial_fit call");
+    /* lane csmoke2-b: the first call without classes= is the member case
+       csmoke_b.p3mlpseq_mlp_classifier_partial_fit_without_classes; classes= is a vector ARRAY call value (FORM
+       NEEDED VECTOR), so the rest stays */
     const char *ck[1] = {"classes"};
     int64_t ckind[1] = {MOJOLEARN_VALUE_ARRAY};
     double ccols[1] = {0};
@@ -203,40 +203,8 @@ static int64_t p3ms_rnn(const char *est, int64_t n, const char *const *k, const 
     return state;
 }
 
-static void p3ms_rnn_classifier_case(void) {
-    const char *est = "LSTMClassifier";
-    const int64_t steps = MOJOLEARN_X_STEPS(P3MS_D), labels = MOJOLEARN_CLASSES_LABELS;
-    const char *k[2] = {"max_epochs", "random_state"};
-    int64_t kk[2] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT};
-    double nn[2] = {2, 0};
-    int64_t ii[2] = {2, 0};
-    int64_t family = -1;
-    int64_t state = p3ms_rnn(est, 2, k, kk, nn, ii, NULL, &family);
-    const int32_t *y = MOJOLEARN_CONFORMANCE_Y_CODES;
-    for (int call = 0; call < 2; call++)
-        OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels,
-                    MOJOLEARN_OP_PARTIAL_FIT | steps, 0, NULL, NULL, NULL, NULL, NULL, NULL));
-    int32_t bad[P3MS_N];
-    for (int i = 0; i < P3MS_N; i++) bad[i] = y[i];
-    bad[0] = 7;
-    REFUSED(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, bad, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels,
-                     MOJOLEARN_OP_PARTIAL_FIT | steps, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-            "LSTMClassifier.partial_fit label 7");
-    /* the classes keep the first y's dtype (bindings/neural_labels_native_pack.mojo:42-50): an int32 y's classes_ is
-     * an int32 array, whose NumPy repr names its dtype (audit M-MLPSEQ: the dtype word was missing) */
-    EXPECT_TEXT("ValueError: y holds the label 7, which is not one of the fitted classes array([0, 1], dtype=int32)");
-    OK(mojolearn_member_free(family, state));
-    /* class_weight='balanced' */
-    const char *bk[3] = {"max_epochs", "random_state", "class_weight"};
-    int64_t bkk[3] = {MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_INT, MOJOLEARN_VALUE_TEXT};
-    double bnn[3] = {2, 0, 0};
-    int64_t bii[3] = {2, 0, 0};
-    const char *bt[3] = {NULL, NULL, "balanced"};
-    state = p3ms_rnn(est, 3, bk, bkk, bnn, bii, bt, &family);
-    OK(p3ms_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_D, y, P3MS_N, 1, MOJOLEARN_DTYPE_I32, NULL, labels, steps, 0,
-                NULL, NULL, NULL, NULL, NULL, NULL));
-    OK(mojolearn_member_free(family, state));
-}
+/* lane csmoke2-b: p3ms_rnn_classifier_case (two partial_fit calls, a label 7 refused naming the int32 classes,
+   class_weight='balanced' fitting) is the member case csmoke_b.p3mlpseq_rnn_classifier_case */
 
 /* the fitted parameters of `state` (params_, as float64) as a 64-bit FNV-1a print of their bytes into `buf` (80
  * bytes). lane rt-seq: the class_weight cases compared digest_, which hashes the state's settings too
@@ -368,12 +336,11 @@ static void p3ms_rnn_classifier_sequence_case(void) {
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
                              MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, pred, P3MS_N, P3MS_D, MOJOLEARN_DTYPE_I32,
                              steps, NULL));
-    int hits = 0, labelled = 1;
-    for (int i = 0; i < NT; i++) {
-        labelled = labelled && (pred[i] == 0 || pred[i] == 1);
-        hits += pred[i] == y_seq[i];
-    }
-    CHECK(labelled, "%s(output='sequence') predicts labels 0 / 1 at every step", est);
+    /* lane csmoke2-b: labels 0 / 1 at every step and the reshape refusal of a y per sequence are the member case
+       csmoke_b.p3mlpseq_rnn_classifier_sequence_case; the scores as the accuracy of this prediction (FORM NEEDED
+       ACCURACY-OF) and the output sizing (a C interface entry) stay */
+    int hits = 0;
+    for (int i = 0; i < NT; i++) hits += pred[i] == y_seq[i];
     double value = NAN;
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
                              MOJOLEARN_DTYPE_F32, y_seq, NT, 1, MOJOLEARN_DTYPE_I32, NULL, 0, 0, NULL, 0, 0, 0, steps,
@@ -393,11 +360,6 @@ static void p3ms_rnn_classifier_sequence_case(void) {
                              NULL, 0, 0, 0, steps, &value));
     CHECK(fabs(value - wh / wt) <= 1e-12, "%s(output='sequence') weighted score = %.17g, want %.17g", est, value,
           wh / wt);
-    /* a y of one label per sequence: NumPy's reshape refusal, as the regressor's */
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
-                                  MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y_CODES, P3MS_N, 1, MOJOLEARN_DTYPE_I32,
-                                  NULL, 0, 0, NULL, 0, 0, 0, steps, &value), "per-step score with one y per sequence");
-    EXPECT_TEXT("ValueError: cannot reshape array of size 12 into shape (36,)");
     OK(mojolearn_member_free(family, state));
 }
 
@@ -451,37 +413,8 @@ static void p3ms_rnn_regressor_case(void) {
                                 &out_dtype));
     CHECK(out_rows == P3MS_N && out_cols == P3MS_D, "%s(output='sequence') predict sized %lld x %lld, want %d x %d",
           est, (long long)out_rows, (long long)out_cols, P3MS_N, P3MS_D);
-    float pred[P3MS_N * P3MS_D];
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
-                             MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, pred, P3MS_N, P3MS_D, MOJOLEARN_DTYPE_F32,
-                             steps, NULL));
-    int finite = 1;
-    for (int i = 0; i < P3MS_N * P3MS_D; i++) finite = finite && isfinite(pred[i]);
-    CHECK(finite, "%s(output='sequence') predict is not finite", est);
-    /* score: Python's R^2 over the flattened steps (bindings/xseq_neural_native_door.mojo xseq_rnn_sequence_score;
-     * audit M-MLPSEQ, was refused): y one value per step; a y of one value per sequence is NumPy's reshape refusal.
-     * Properties only: an R^2 is finite and at most 1. */
-    double value = NAN;
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
-                             MOJOLEARN_DTYPE_F32, y_seq, P3MS_N * P3MS_D, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, NULL, 0,
-                             0, 0, steps, &value));
-    CHECK(isfinite(value) && value <= 1.0, "%s(output='sequence').score = %g, want a finite R^2 <= 1", est, value);
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
-                                  MOJOLEARN_DTYPE_F32, MOJOLEARN_CONFORMANCE_Y, P3MS_N, 1, MOJOLEARN_DTYPE_F32, NULL, 0,
-                                  0, NULL, 0, 0, 0, steps, &value), "per-step score with one y per sequence");
-    EXPECT_TEXT("ValueError: cannot reshape array of size 12 into shape (36,)");
-    /* the score's sample_weight per step (n T words) and per sequence (n words) */
-    float w_steps[P3MS_N * P3MS_D];
-    for (int i = 0; i < P3MS_N * P3MS_D; i++) w_steps[i] = 1.0f + (float)(i % 3);
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_SCORE, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D,
-                             MOJOLEARN_DTYPE_F32, y_seq, P3MS_N * P3MS_D, 1, MOJOLEARN_DTYPE_F32, w_steps,
-                             P3MS_N * P3MS_D, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, steps, &value));
-    CHECK(isfinite(value) && value <= 1.0, "%s per-step weighted score = %g", est, value);
-    /* a refit with per-step sample weights as the C API's one vector of n T words (Python's (n, T)); was refused as a
-     * bad shape (audit M-MLPSEQ) */
-    OK(mojolearn_member_fit(family, state, MOJOLEARN_CONFORMANCE_X, P3MS_N, P3MS_D, MOJOLEARN_DTYPE_F32, y_seq,
-                            P3MS_N * P3MS_D, 1, MOJOLEARN_DTYPE_F32, w_steps, P3MS_N * P3MS_D, MOJOLEARN_DTYPE_F32, 0,
-                            steps, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
+    /* lane csmoke2-b: predict finite, score finite and <= 1 (unweighted and per-step weighted), the reshape refusal
+       and the refit with per-step weights are the member case csmoke_b.p3mlpseq_rnn_regressor_sequence */
     OK(mojolearn_member_free(family, state));
 }
 
@@ -543,7 +476,6 @@ static void p3ms_cnn_case(void) {
 static void smoke_p3mlpseq(void) {
     p3ms_mlp_regressor_case();
     p3ms_mlp_classifier_case();
-    p3ms_rnn_classifier_case();
     p3ms_rnn_class_weight_dict_case();
     p3ms_rnn_classifier_sequence_case();
     p3ms_rnn_regressor_case();

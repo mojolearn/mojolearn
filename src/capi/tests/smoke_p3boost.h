@@ -78,12 +78,6 @@ static void bst_fit_values(int64_t family, int64_t state, const float *y) {
                             NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL));
 }
 
-static int64_t bst_fit_values_rc(int64_t family, int64_t state, const float *y) {
-    return mojolearn_member_fit(family, state, BST_X, BSTN, BSTD, MOJOLEARN_DTYPE_F32, y, BSTN, 1, MOJOLEARN_DTYPE_F32,
-                                NULL, 0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL,
-                                NULL);
-}
-
 static void bst_predict_codes(int64_t family, int64_t state, int32_t *pred) {
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, BST_X, BSTN, BSTD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
                              NULL, 0, MOJOLEARN_DTYPE_F32, pred, BSTN, 1, MOJOLEARN_DTYPE_I32, 0, NULL));
@@ -92,13 +86,6 @@ static void bst_predict_codes(int64_t family, int64_t state, int32_t *pred) {
 static void bst_proba(int64_t family, int64_t state, double *proba) {
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, BST_X, BSTN, BSTD, MOJOLEARN_DTYPE_F32, NULL,
                              0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, proba, BSTN, 2, MOJOLEARN_DTYPE_F64, 0, NULL));
-}
-
-/* a scalar int64 attribute (n_classes_, n_features_in_) */
-static int64_t bst_attr_i64(const char *est, int64_t state, const char *name) {
-    int64_t v = -1, r = 0, c = 0, t = -1;
-    OK(mojolearn_estimator_attribute(est, state, name, &v, (int64_t)sizeof v, MOJOLEARN_DTYPE_I64, &r, &c, &t));
-    return v;
 }
 
 /* a float64 attribute into dst (at most cap words); its word count */
@@ -155,19 +142,8 @@ static void bst_bag_cls_case(void) {
                                             &state));
     CHECK(family == MOJOLEARN_FAMILY_ENSEMBLE, "BaggingClassifier family %lld", (long long)family);
     bst_fit_codes(family, state);
-    int32_t pred[BSTN];
-    bst_predict_codes(family, state, pred);
-    for (int i = 0; i < BSTN; i++)
-        CHECK(pred[i] == BST_Y[i], "BaggingClassifier(bootstrap=False) predict row %d: %d, expected %d", i, pred[i],
-              BST_Y[i]);
-    double proba[BSTN * 2], again[BSTN * 2];
-    bst_proba(family, state, proba);
-    for (int i = 0; i < BSTN; i++)
-        CHECK(fabs(proba[2 * i] + proba[2 * i + 1] - 1.0) <= 1e-9, "BaggingClassifier predict_proba row %d sums to %g",
-              i, proba[2 * i] + proba[2 * i + 1]);
-    CHECK(bst_attr_i64(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "n_classes_") == 2, "BaggingClassifier n_classes_");
-    CHECK(bst_attr_i64(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "n_features_in_") == BSTD,
-          "BaggingClassifier n_features_in_");
+    /* lane csmoke2-b: predict == y, predict_proba rows sum to 1, n_classes_, n_features_in_ and the second fit's same
+       bits are the member case csmoke_b.p3boost_bag_cls_case_predict (src/capi/tests/member_cases_csmoke_b.json) */
     int64_t r = 0, c = 0, t = -1;
     /* lane p3-e0b: THE BATCHED ROUTE (every feature, bootstrap=False: one forest of 5 trees) hands out no member
      * states yet (refused in words); estimators_features_ is one all-columns list per tree (the Python PACK's
@@ -186,10 +162,6 @@ static void bst_bag_cls_case(void) {
     double loop[2] = {-1.0, -1.0};
     CHECK(bst_attr_f64(MOJOLEARN_EST_BAGGINGCLASSIFIER, state, "fit_loop_", loop, 2) == 2, "fit_loop_ is two words");
     CHECK(loop[0] == 5.0 && loop[1] >= 0.0, "BaggingClassifier fit_loop_ (%g, %g)", loop[0], loop[1]);
-    /* a second fit of the same state: the same bits (one seed, one route) */
-    bst_fit_codes(family, state);
-    bst_proba(family, state, again);
-    CHECK(memcmp(proba, again, sizeof proba) == 0, "BaggingClassifier: two fits gave different predict_proba bits");
     OK(mojolearn_member_free(family, state));
 }
 
@@ -255,19 +227,9 @@ static void bst_bag_nested_case(void) {
 }
 
 static void bst_refusal_cases(void) {
-    /* oob_score without bootstrap: refused by the FIT, in the class's words (its fit validates) */
-    const char *k[2] = {"oob_score", "bootstrap"};
-    int64_t kk[2] = {MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_BOOL};
-    double nn[2] = {1, 0};
-    int64_t ii[2] = {1, 0};
-    int64_t family = -1, state = 0;
-    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_BAGGINGCLASSIFIER, 2, k, kk, nn, ii, NULL, NULL, NULL, &family,
-                                            &state));
-    REFUSED(bst_fit_codes_rc(family, state), "oob_score=True with bootstrap=False");
-    CHECK(strstr(last_error(), "Out of bag estimation only available if bootstrap=True") != NULL,
-          "oob_score without bootstrap words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
+    /* lane csmoke2-b: oob_score without bootstrap is the member case csmoke_b.p3boost_refusal_cases_oob_without_bootstrap */
 #ifdef MOJOLEARN_EST_STANDARDSCALER
+    int64_t family = -1, state = 0;
     /* a base that is no tree: `meta_require_tree`'s words at the FIT */
     int64_t sf = -1, scaler = 0;
     OK(mojolearn_estimator_new_named(MOJOLEARN_EST_STANDARDSCALER, 0, NULL, NULL, NULL, NULL, NULL, NULL, &sf, &scaler));
@@ -285,61 +247,8 @@ static void bst_refusal_cases(void) {
 #endif
 }
 
-/* audit p3-e1b: one BaggingClassifier made with the given value, whose FIT is refused with `words` (every settings
- * check is THE DOOR'S REFUSAL: accepted at construction, raised by the fit, where the Python class raises it) */
-static void bst_bag_fit_refused(int64_t n, const char **k, const int64_t *kk, const double *nn, const int64_t *ii,
-                                const char **tt, const char *words, const char *what) {
-    int64_t family = -1, state = 0;
-    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_BAGGINGCLASSIFIER, n, k, kk, nn, ii, tt, NULL, NULL, &family,
-                                            &state));
-    if (state == 0)
-        return;
-    REFUSED(bst_fit_codes_rc(family, state), what);
-    CHECK(strstr(last_error(), words) != NULL, "%s: expected words \"%s\", got: %s", what, words, last_error());
-    OK(mojolearn_member_free(family, state));
-}
-
-static void bst_bag_settings_cases(void) {
-    /* ORDER: `_BaggingBase._validate_params` runs the flag checks before n_estimators
-     * (bindings/trees_meta_validate_unpack.mojo:200-206; xtrees/trees_boost_run.mojo:33-34 before :44-46) */
-    const char *ok_k[3] = {"oob_score", "bootstrap", "n_estimators"};
-    int64_t ok_kk[3] = {MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_BOOL, MOJOLEARN_VALUE_INT};
-    double ok_nn[3] = {1, 0, 0};
-    int64_t ok_ii[3] = {1, 0, 0};
-    bst_bag_fit_refused(3, ok_k, ok_kk, ok_nn, ok_ii, NULL, "Out of bag estimation only available if bootstrap=True",
-                        "oob without bootstrap before n_estimators=0");
-    /* n_estimators=0 alone (xtrees/trees_boost_run.mojo:44-46) */
-    const char *n_k[1] = {"n_estimators"};
-    int64_t n_kk[1] = {MOJOLEARN_VALUE_INT};
-    double n_nn[1] = {0};
-    int64_t n_ii[1] = {0};
-    bst_bag_fit_refused(1, n_k, n_kk, n_nn, n_ii, NULL, "n_estimators must be >= 1", "n_estimators=0");
-    /* n_estimators='abc': Python's int('abc') (bindings/trees_public_forest_door.mojo:145-147 `_int`) */
-    int64_t t_kk[1] = {MOJOLEARN_VALUE_TEXT};
-    const char *t_tt[1] = {"abc"};
-    bst_bag_fit_refused(1, n_k, t_kk, n_nn, NULL, t_tt, "ValueError: invalid literal for int() with base 10: 'abc'",
-                        "n_estimators='abc'");
-    /* n_jobs=0 (bindings/native_unit_threads_unpack.mojo:66-67 `native_unit_jobs`) */
-    const char *j_k[1] = {"n_jobs"};
-    bst_bag_fit_refused(1, j_k, n_kk, n_nn, n_ii, NULL, "ValueError: n_jobs == 0 in Parallel has no meaning",
-                        "n_jobs=0");
-    /* random_state=-1 (bindings/trees_meta_validate_unpack.mojo:192-194 `meta_seed`) */
-    const char *s_k[1] = {"random_state"};
-    double s_nn[1] = {-1};
-    int64_t s_ii[1] = {-1};
-    bst_bag_fit_refused(1, s_k, n_kk, s_nn, s_ii, NULL, "random_state must be None or a nonnegative int",
-                        "random_state=-1");
-    /* max_samples=1.5 (bindings/trees_meta_validate_unpack.mojo:252-255 `meta_count_reading`) */
-    const char *m_k[1] = {"max_samples"};
-    int64_t m_kk[1] = {MOJOLEARN_VALUE_FLOAT};
-    double m_nn[1] = {1.5};
-    bst_bag_fit_refused(1, m_k, m_kk, m_nn, NULL, NULL, "max_samples=1.5 is outside (0, 1]", "max_samples=1.5");
-    /* max_features=None: not an int or a float (:257) */
-    const char *f_k[1] = {"max_features"};
-    int64_t f_kk[1] = {MOJOLEARN_VALUE_NONE};
-    double f_nn[1] = {0};
-    bst_bag_fit_refused(1, f_k, f_kk, f_nn, NULL, NULL, "max_features must be an int or a float", "max_features=None");
-}
+/* lane csmoke2-b: the settings refusals (audit p3-e1b: oob before n_estimators, n_estimators=0 / 'abc', n_jobs=0,
+   random_state=-1, max_samples=1.5, max_features=None) are the member cases csmoke_b.p3boost_bag_settings_cases_* */
 
 /* audit p3-e1b: a base the C path does not serve (core/meta_admit_boost.mojo C_PENDING) is refused at CONSTRUCTION
  * in the C library's words, never fitted otherwise (Python falls back to its class's own door here, which C does not
@@ -403,13 +312,7 @@ static void bst_bag_reg_case(void) {
                                             &family, &state));
     bst_fit_values(family, state, y);
     bst_score_is_r2(MOJOLEARN_EST_BAGGINGREGRESSOR, family, state, y, MOJOLEARN_DTYPE_F64);
-    double first[BSTN], again[BSTN];
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, BST_X, BSTN, BSTD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                             NULL, 0, MOJOLEARN_DTYPE_F32, first, BSTN, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
-    bst_fit_values(family, state, y);
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, BST_X, BSTN, BSTD, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0,
-                             NULL, 0, MOJOLEARN_DTYPE_F32, again, BSTN, 1, MOJOLEARN_DTYPE_F64, 0, NULL));
-    CHECK(memcmp(first, again, sizeof first) == 0, "BaggingRegressor: two fits gave different predict bits");
+    /* lane csmoke2-b: two fits' same predict bits are the member case csmoke_b.p3boost_bag_reg_case_two_fits */
     OK(mojolearn_member_free(family, state));
 }
 #endif
@@ -422,54 +325,15 @@ static void bst_ada_cls_case(void) {
     bst_fit_codes(family, state);
     int32_t pred[BSTN];
     bst_predict_codes(family, state, pred);
-    for (int i = 0; i < BSTN; i++)
-        CHECK(pred[i] == BST_Y[i], "AdaBoostClassifier predict row %d: %d, expected %d", i, pred[i], BST_Y[i]);
     double proba[BSTN * 2];
     bst_proba(family, state, proba);
     for (int i = 0; i < BSTN; i++)
         CHECK((proba[2 * i + 1] > proba[2 * i]) == (pred[i] == 1), "AdaBoostClassifier row %d: argmax of "
               "predict_proba (%g, %g) is not predict %d", i, proba[2 * i], proba[2 * i + 1], pred[i]);
-    double weights[64], errors[64];
-    int64_t nw = bst_attr_f64(MOJOLEARN_EST_ADABOOSTCLASSIFIER, state, "estimator_weights_", weights, 64);
-    int64_t ne = bst_attr_f64(MOJOLEARN_EST_ADABOOSTCLASSIFIER, state, "estimator_errors_", errors, 64);
-    CHECK(nw == 1 && ne == 1, "a perfect first stump stops boosting: %lld weights, %lld errors, expected 1 and 1",
-          (long long)nw, (long long)ne);
-    if (nw >= 1 && ne >= 1)
-        CHECK(weights[0] == 1.0 && errors[0] == 0.0, "a perfect stump's weight %g and error %g, expected 1 and 0",
-              weights[0], errors[0]);
-    OK(mojolearn_member_free(family, state));
-    /* algorithm='SAMME.R': refused by the FIT in the class's words */
-    const char *k[1] = {"algorithm"};
-    int64_t kk[1] = {MOJOLEARN_VALUE_TEXT};
-    double nn[1] = {0};
-    const char *tt[1] = {"SAMME.R"};
-    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ADABOOSTCLASSIFIER, 1, k, kk, nn, NULL, tt, NULL, NULL,
-                                            &family, &state));
-    REFUSED(bst_fit_codes_rc(family, state), "algorithm='SAMME.R'");
-    CHECK(strstr(last_error(), "NotImplementedError: algorithm='SAMME.R' is not implemented: SAMME.R was removed from "
-                 "the reference (sklearn 1.6); SAMME is the algorithm.") != NULL, "SAMME.R words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
-    /* audit p3-e1b: ORDER, algorithm before n_estimators (bindings/trees_meta_validate_unpack.mojo:212-222
-     * `meta_ada_validate`): SAMME.R with n_estimators=0 raises the SAMME.R words */
-    const char *ok_k[2] = {"algorithm", "n_estimators"};
-    int64_t ok_kk[2] = {MOJOLEARN_VALUE_TEXT, MOJOLEARN_VALUE_INT};
-    double ok_nn[2] = {0, 0};
-    int64_t ok_ii[2] = {0, 0};
-    const char *ok_tt[2] = {"SAMME.R", NULL};
-    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ADABOOSTCLASSIFIER, 2, ok_k, ok_kk, ok_nn, ok_ii, ok_tt, NULL,
-                                            NULL, &family, &state));
-    REFUSED(bst_fit_codes_rc(family, state), "algorithm='SAMME.R' with n_estimators=0");
-    CHECK(strstr(last_error(), "algorithm='SAMME.R' is not implemented") != NULL,
-          "algorithm is checked before n_estimators: %s", last_error());
-    OK(mojolearn_member_free(family, state));
-    /* learning_rate=0.0 (xtrees/trees_boost_run.mojo:49-51 `boost_check_learning_rate`) */
-    const char *lk[1] = {"learning_rate"};
-    int64_t lkk[1] = {MOJOLEARN_VALUE_FLOAT};
-    double lnn[1] = {0.0};
-    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ADABOOSTCLASSIFIER, 1, lk, lkk, lnn, NULL, NULL, NULL, NULL,
-                                            &family, &state));
-    REFUSED(bst_fit_codes_rc(family, state), "learning_rate=0.0");
-    CHECK(strstr(last_error(), "learning_rate must be > 0") != NULL, "learning_rate words: %s", last_error());
+    /* lane csmoke2-b: predict == y and the perfect stump's estimator_weights_ [1.0] / estimator_errors_ [0.0] are the
+       member case csmoke_b.p3boost_ada_cls_case_perfect_stump; the SAMME.R, SAMME.R-before-n_estimators and
+       learning_rate=0.0 fit refusals are csmoke_b.p3boost_ada_cls_case_samme_r, _samme_r_before_n_estimators and
+       _learning_rate_zero */
     OK(mojolearn_member_free(family, state));
 }
 #endif
@@ -488,17 +352,7 @@ static void bst_ada_reg_case(void) {
     bst_fit_values(family, state, y);
     bst_score_is_r2(MOJOLEARN_EST_ADABOOSTREGRESSOR, family, state, y, MOJOLEARN_DTYPE_F32);
     OK(mojolearn_member_free(family, state));
-    /* loss='huber': refused by the FIT in the class's words */
-    const char *lk[1] = {"loss"};
-    int64_t lkk[1] = {MOJOLEARN_VALUE_TEXT};
-    double lnn[1] = {0};
-    const char *lt[1] = {"huber"};
-    OK(mojolearn_estimator_new_with_handles(MOJOLEARN_EST_ADABOOSTREGRESSOR, 1, lk, lkk, lnn, NULL, lt, NULL, NULL,
-                                            &family, &state));
-    REFUSED(bst_fit_values_rc(family, state, y), "loss='huber'");
-    CHECK(strstr(last_error(), "loss must be one of ('linear', 'square', 'exponential'), got 'huber'") != NULL,
-          "loss words: %s", last_error());
-    OK(mojolearn_member_free(family, state));
+    /* lane csmoke2-b: loss='huber' refused by the fit is the member case csmoke_b.p3boost_ada_reg_case_loss_huber */
 }
 #endif
 
@@ -507,7 +361,6 @@ static void smoke_p3boost(void) {
     bst_bag_cls_case();
     bst_bag_nested_case();
     bst_refusal_cases();
-    bst_bag_settings_cases();
     bst_bag_unserved_cases();
 #else
     /* lane AUDIT-W2-CAPI: core/schema/ensemble_boost.json is in the tree, so a header without it is stale: a FAIL (the

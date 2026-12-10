@@ -82,29 +82,6 @@ static void p3mix_two_groups(const char *what, const int32_t *labels) {
           what, labels[0], labels[5], labels[6], labels[11]);
 }
 
-/* sample(n_samples=n) into x (rows x COLS float32) and y (rows int32), `rows` the buffers' rows; keyword 0: no
- * keyword at all (n_samples at its default, 1) */
-static int64_t p3mix_sample(int64_t family, int64_t state, int64_t query, int keyword, int64_t kind, double n,
-                            int64_t rows, float *x, int32_t *y) {
-    const char *keys[1] = {"n_samples"};
-    int64_t kinds[1] = {kind};
-    double numbers[1] = {n};
-    int64_t integers[1] = {(int64_t)n};
-    int64_t shape_x[2] = {rows, P3MIX_COLS};
-    int64_t shape_y[1] = {rows};
-    void *dsts[2] = {x, y};
-    int64_t ranks[2] = {2, 1};
-    const int64_t *shapes[2] = {shape_x, shape_y};
-    int64_t dtypes[2] = {MOJOLEARN_DTYPE_F32, MOJOLEARN_DTYPE_I32};
-    int64_t result = 0;
-    int64_t rc = mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
-                                             0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, keyword ? 1 : 0, keys, kinds,
-                                             numbers, integers, NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 2,
-                                             dsts, ranks, shapes, dtypes, query + 1, NULL, &result);
-    CHECK(result == 0, "GaussianMixture.sample kept a RESULT (%lld)", (long long)result);
-    return rc;
-}
-
 /* attribute `name` of the fitted state, as stored, into `out` as doubles (at most `cap`); its element count */
 static int64_t p3mix_attribute(const char *est, int64_t state, const char *name, double *out, int64_t cap) {
     int64_t r = 0, c = 0, t = -1;
@@ -175,55 +152,16 @@ static void p3mix_default(void) {
     /* full: k x d*d (audit-p3-m-mix) */
     p3mix_shape("GaussianMixture (full)", est, state, "covariances_", 2, 9);
     p3mix_shape("GaussianMixture (full)", est, state, "precisions_cholesky_", 2, 9);
-    /* sample(n_samples=5): five rows, components grouped ascending (bindings/mojolearn/mixture.py:353-355), keyed by
-     * random_state: the same rows twice (:355-357) */
-    int64_t q = p3mix_query(est, "sample");
-    float x1[5 * P3MIX_COLS], x2[5 * P3MIX_COLS];
-    int32_t y1[5], y2[5];
-    OK(p3mix_sample(family, state, q, 1, P3MIX_I, 5, 5, x1, y1));
-    OK(p3mix_sample(family, state, q, 1, P3MIX_I, 5, 5, x2, y2));
-    for (int i = 0; i < 5; i++) {
-        CHECK(y1[i] == 0 || y1[i] == 1, "GaussianMixture.sample component %d of row %d", y1[i], i);
-        if (i > 0) CHECK(y1[i] >= y1[i - 1], "GaussianMixture.sample rows are not grouped ascending (row %d)", i);
-        for (int j = 0; j < P3MIX_COLS; j++)
-            CHECK(isfinite(x1[i * P3MIX_COLS + j]), "GaussianMixture.sample x[%d][%d] is not finite", i, j);
-    }
-    CHECK(memcmp(x1, x2, sizeof x1) == 0 && memcmp(y1, y2, sizeof y1) == 0,
-          "GaussianMixture.sample: two draws with one random_state differ");
-    /* no keyword: n_samples=1 (mixture.py:350 `sample(self, n_samples=1)`) */
-    float x0[P3MIX_COLS];
-    int32_t y0[1];
-    OK(p3mix_sample(family, state, q, 0, P3MIX_I, 0, 1, x0, y0));
-    /* n_samples refusals: a float (bindings/member_xcluster_public_door.mojo:2046-2047), below one (the entry's own
-     * words, mixture/checks/sample.mojo:117-122) */
-    REFUSED(p3mix_sample(family, state, q, 1, P3MIX_F, 2.5, 1, x0, y0), "sample(n_samples=2.5)");
-    EXPECT_TEXT("TypeError: mojolearn GaussianMixture: n_samples must be an int");
-    REFUSED(p3mix_sample(family, state, q, 1, P3MIX_I, 0, 1, x0, y0), "sample(n_samples=0)");
-    CHECK(strstr(last_error(), "Invalid value for 'n_samples': 0 . The sampling requires at least one sample.") != NULL,
-          "sample(n_samples=0) refusal: %s", last_error());
-    OK(mojolearn_member_free(family, state));
-    /* random_state=None fits (seed 0, the option route's `_seed` rule: core/schema/mixture.json) and sample refuses
-     * it in the door's words (bindings/member_xcluster_public_door.mojo:2053-2055) */
-    p3mix_params pn = {2, {"n_components", "random_state"}, {P3MIX_I, P3MIX_N}, {0, 0}, {2, 0}, {NULL, NULL},
-                       {NULL, NULL}};
-    OK(p3mix_new(est, &pn, &family, &state));
-    if (state == 0) return;
-    OK(p3mix_fit(family, state, 0, NULL));
-    REFUSED(p3mix_sample(family, state, q, 1, P3MIX_I, 1, 1, x0, y0), "sample with random_state=None");
-    EXPECT_TEXT("mojolearn GaussianMixture: sample needs random_state to be an int in [0, 2**64), got None; it is the "
-                "key of every draw (DEVIATION 2791)");
-    OK(mojolearn_member_free(family, state));
-    /* sample before fit (bindings/member_xcluster_public_door.mojo:2044-2045) */
-    OK(p3mix_new(est, &p, &family, &state));
-    if (state == 0) return;
-    REFUSED(p3mix_sample(family, state, q, 1, P3MIX_I, 1, 1, x0, y0), "sample before fit");
-    EXPECT_TEXT("mojolearn GaussianMixture: call fit before sample");
+    /* lane csmoke2-b: sample's components / finiteness / repeat, its defaults and refusals, random_state=None and
+       sample before a fit are the member cases csmoke_b.p3mix_default_sample*; what stays: the two groups split (FORM
+       NEEDED RELATION), bic / aic from score by scikit-learn's formulas (FORM NEEDED FORMULA) and the rows x cols the
+       C attribute read reports */
     OK(mojolearn_member_free(family, state));
 }
 
 /* ---- the option route: covariance_type, init_params, n_init, warm_start, the starts */
 static void p3mix_option_route(void) {
-    int64_t family = -1, state = 0, f2 = -1, s2 = 0;
+    int64_t family = -1, state = 0;
     const char *est = "GaussianMixture";
     int32_t labels[P3MIX_ROWS];
     double v[64];
@@ -235,42 +173,15 @@ static void p3mix_option_route(void) {
     OK(p3mix_fit(family, state, 0, NULL));
     p3mix_predict(family, state, labels);
     p3mix_two_groups("GaussianMixture(covariance_type='diag').predict", labels);
-    float proba[P3MIX_ROWS * 2];
-    OK(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT_PROBA, MOJOLEARN_CONFORMANCE_X, P3MIX_ROWS,
-                             P3MIX_COLS, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0, 0, proba, P3MIX_ROWS, 2,
-                             MOJOLEARN_DTYPE_F32, 0, NULL));
-    for (int i = 0; i < P3MIX_ROWS; i++)
-        CHECK(fabsf(proba[2 * i] + proba[2 * i + 1] - 1.0f) <= 1e-4f, "diag predict_proba row %d sums %g", i,
-              proba[2 * i] + proba[2 * i + 1]);
+    /* lane csmoke2-b: predict_proba's row sums, weights_ summing to one, n_iter_, the option route's sample refusal
+       and the digest of two equal fits are the member case csmoke_b.p3mix_option_route_diag */
     /* diag: p = k d + k d + k - 1 = 13 (gmm_information, computed in float64 from the score) */
     p3mix_information("GaussianMixture (diag)", family, state, 13, 1e-9);
     /* covariances_ in the covariance type's shape: k x d values for diag (bindings/member_xcluster_public_door.mojo
-     * :1556-1557 `mixture_by_type_shape`); weights_ sum to one */
+     * :1556-1557 `mixture_by_type_shape`) */
     CHECK(p3mix_attribute(est, state, "covariances_", v, 64) == 6, "diag covariances_ is not k x d");
     p3mix_shape("GaussianMixture (diag)", est, state, "covariances_", 2, 3);
     p3mix_shape("GaussianMixture (diag)", est, state, "precisions_cholesky_", 2, 3);
-    int64_t nw = p3mix_attribute(est, state, "weights_", v, 64);
-    CHECK(nw == 2 && fabs(v[0] + v[1] - 1.0) <= 1e-4, "diag weights_ (%lld values) sum %g", (long long)nw,
-          nw == 2 ? v[0] + v[1] : NAN);
-    CHECK(p3mix_attribute(est, state, "n_iter_", v, 64) == 1 && v[0] >= 1.0, "diag n_iter_ %g", v[0]);
-    /* sample is the default fit's (bindings/member_xcluster_public_door.mojo:2041-2043) */
-    float x0[P3MIX_COLS];
-    int32_t y0[1];
-    REFUSED(p3mix_sample(family, state, p3mix_query(est, "sample"), 1, P3MIX_I, 1, 1, x0, y0),
-            "sample of an option-route fit");
-    EXPECT_TEXT("NotImplementedError: mojolearn GaussianMixture: sample() is the default fit's; a fit with the options "
-                "routed to x_cluster does not sample (x_cluster/NOT_IMPLEMENTED.tsv)");
-    /* the digest of two equal fits */
-    char a[65], b[65];
-    a[0] = b[0] = '\0';
-    if (p3mix_mode == MOJOLEARN_MODE_IDENTICAL) (void)digest_or_refused(est, family, state, a);
-    OK(p3mix_new(est, &pd, &f2, &s2));
-    if (s2) {
-        OK(p3mix_fit(f2, s2, 0, NULL));
-        if (p3mix_mode == MOJOLEARN_MODE_IDENTICAL) (void)digest_or_refused(est, f2, s2, b);
-        OK(mojolearn_member_free(f2, s2));
-    }
-    CHECK(strcmp(a, b) == 0, "GaussianMixture(covariance_type='diag'): two equal fits gave digests %s and %s", a, b);
     OK(mojolearn_member_free(family, state));
 
     /* the three starts, init_params='k-means++', n_init=2, fit_predict: the starts are the groups' centres */
@@ -344,16 +255,9 @@ static void p3mix_option_route(void) {
         p3mix_shape("GaussianMixture (tied)", est, state, "means_", 2, 3);
         OK(mojolearn_member_free(family, state));
     }
-    /* audit-p3-m-mix: means_init of the wrong shape, a 1 x 3 matrix for k = 2 (mixture/mixture_door_run.mojo:60-62) */
-    static const double row3[3] = {0.0, 0.0, 0.0};
-    p3mix_params pbm = {2, {"n_components", "means_init"}, {P3MIX_I, P3MIX_A}, {0, 3}, {2, 3}, {NULL, NULL},
-                        {NULL, row3}};
-    OK(p3mix_new(est, &pbm, &family, &state));
-    if (state) {
-        REFUSED(p3mix_fit(family, state, 0, NULL), "means_init of shape (1, 3) for two components");
-        EXPECT_TEXT("The parameter 'means' should have the shape of (2, 3)");
-        OK(mojolearn_member_free(family, state));
-    }
+    /* lane csmoke2-b: means_init of shape (1, 3) and n_init=0 alone are the member cases
+       csmoke_b.p3mix_option_route_means_init and _n_init_zero; the vector starts (weights_init, precisions_init of
+       numbers 0: a vector ARRAY) wait on FORM NEEDED VECTOR */
     /* audit-p3-m-mix: n_init=0 is made (Python's constructor stores it) and refused at fit by the kind-5 NEW, AFTER
      * the starts (bindings/member_xcluster_public_door.mojo `gmm_ext_public_fit`: `gmm_ext_fit_stage`, then
      * `_mixture_lent_fit`'s NEW, x_cluster/xcluster_member.mojo NEW "n_init and max_iter must be >= 1"): with a
@@ -366,57 +270,15 @@ static void p3mix_option_route(void) {
         EXPECT_TEXT("The parameter 'weights' should have the shape of (2,)");
         OK(mojolearn_member_free(family, state));
     }
-    p3mix_params pn0 = {2, {"n_components", "n_init"}, {P3MIX_I, P3MIX_I}, {0, 0}, {2, 0}, {NULL, NULL},
-                        {NULL, NULL}};
-    OK(p3mix_new(est, &pn0, &family, &state));
-    if (state) {
-        REFUSED(p3mix_fit(family, state, 0, NULL), "n_init=0");
-        /* raised inside the x_cluster member: by containment, as sample(n_samples=0) above (the descriptor transport
-         * may prefix it) */
-        CHECK(strstr(last_error(), "n_init and max_iter must be >= 1") != NULL, "n_init=0 refusal: %s", last_error());
-        OK(mojolearn_member_free(family, state));
-    }
 }
 
-/* ---- KernelDensity.sample: refused in the class's words, fitted or not, whatever its arguments
- * (bindings/density_public_lifecycle_pyapi_pack.mojo:169-170) */
-static void p3mix_kde(void) {
-    int64_t family = -1, state = 0;
-    const char *est = "KernelDensity";
-    p3mix_params p = {1, {"bandwidth"}, {P3MIX_F}, {0.5}, {0}, {NULL}, {NULL}};
-    OK(p3mix_new(est, &p, &family, &state));
-    if (state == 0) return;
-    int64_t q = p3mix_query(est, "sample");
-    const char *keys[2] = {"n_samples", "random_state"};
-    int64_t kinds[2] = {P3MIX_I, P3MIX_I};
-    double numbers[2] = {3, 4};
-    int64_t integers[2] = {3, 4};
-    float x[3 * P3MIX_COLS];
-    void *dsts[1] = {x};
-    int64_t ranks[1] = {2};
-    int64_t shape[2] = {3, P3MIX_COLS};
-    const int64_t *shapes[1] = {shape};
-    int64_t dtypes[1] = {MOJOLEARN_DTYPE_F32};
-    const char *want = "NotImplementedError: mojolearn KernelDensity: sample() is not implemented (drawing new points "
-                       "from the fitted density); score_samples() and score() are";
-    for (int fitted = 0; fitted < 2; fitted++) {
-        if (fitted) OK(p3mix_fit(family, state, 0, NULL));
-        REFUSED(mojolearn_member_call_named(family, state, MOJOLEARN_OP_PREDICT, NULL, 0, 0, MOJOLEARN_DTYPE_F32, NULL,
-                                            0, 0, 0, NULL, 0, MOJOLEARN_DTYPE_F32, 2, keys, kinds, numbers, integers,
-                                            NULL, NULL, NULL, 0, NULL, NULL, NULL, NULL, NULL, 1, dsts, ranks, shapes,
-                                            dtypes, q + 1, NULL, NULL),
-                fitted ? "KernelDensity.sample after fit" : "KernelDensity.sample before fit");
-        EXPECT_TEXT(want);
-    }
-    OK(mojolearn_member_free(family, state));
-}
+/* lane csmoke2-b: KernelDensity.sample refused before and after a fit is the member case csmoke_b.p3mix_kde_sample */
 
 static void smoke_p3mix(void) {
     int64_t device = -1, vendor = -1;
     OK(mojolearn_core_column(&device, &vendor, &p3mix_mode));
     p3mix_default();
     p3mix_option_route();
-    p3mix_kde();
 }
 
 #endif /* MOJOLEARN_SMOKE_P3MIX_H */

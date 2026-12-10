@@ -161,18 +161,8 @@ static void p3geo_variogram_case(void) {
     OK(mojolearn_member_call(family, state, MOJOLEARN_OP_TRANSFORM, h, 20, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0, 0, NULL, 0,
                              MOJOLEARN_DTYPE_F32, got, 20, 1, MOJOLEARN_DTYPE_F32, 0, NULL));
     p3geo_compare("VariogramModel spherical_covariance", got, 20, P3GEO_VM_COV);
-    /* a negative distance (geostat/door_run.mojo:325) */
-    float negative[1] = {-1.0f};
-    REFUSED(mojolearn_member_call(family, state, MOJOLEARN_OP_PREDICT, negative, 1, 1, MOJOLEARN_DTYPE_F32, NULL, 0, 0,
-                                  0, NULL, 0, MOJOLEARN_DTYPE_F32, got, 1, 1, MOJOLEARN_DTYPE_F32, 0, NULL),
-            "a negative distance");
-    EXPECT_TEXT("ValueError: VariogramModel: distances must be non-negative");
-    /* an unfitted model has no fitted attribute (Python: AttributeError) */
-    float params[3];
-    int64_t r = 0, c = 0, t = -1;
-    REFUSED(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "variogram_model_parameters_", params,
-                                          (int64_t)sizeof params, -1, &r, &c, &t), "an unfitted model's parameters");
-    EXPECT_TEXT("AttributeError: 'VariogramModel' object has no attribute 'variogram_model_parameters_'");
+    /* lane csmoke2-b: a negative distance and the unfitted variogram_model_parameters_ are the member case
+       csmoke_b.p3geo_variogram_case_unfitted_refusals */
     OK(mojolearn_member_free(family, state));
     /* an unknown model (geostat/door_run.mojo:123). Python's constructor stores it and reads it at fit and at an
      * unfitted variogram / covariance (bindings/geostat_door.mojo:353, :387): the schema checks it at those stages
@@ -189,17 +179,7 @@ static void p3geo_variogram_case(void) {
                 "an unknown model's unfitted variogram");
         EXPECT_TEXT("ValueError: VariogramModel: unknown variogram_model 'bogus'; use 'spherical', 'exponential', "
                     "'gaussian', 'matern' or 'nugget'");
-        float lags[4] = {1.0f, 2.0f, 3.0f, 4.0f};
-        float sv[4] = {0.5f, 0.8f, 0.9f, 0.95f};
-        REFUSED(mojolearn_member_fit(family, state, lags, 4, 1, MOJOLEARN_DTYPE_F32, sv, 4, 1, MOJOLEARN_DTYPE_F32, NULL,
-                                     0, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-                "an unknown model's fit");
-        /* Python's fit says "VariogramModel.fit: unknown variogram_model ..." (geo_model_fit's who); the schema hook
-         * (geostat/geostat_schema.mojo geo_model_hook) knows no stage and says "VariogramModel: ...": the words after
-         * the name are checked (audit-p3-n-geo's recorded remaining difference) */
-        CHECK(strstr(last_error(), "unknown variogram_model 'bogus'; use 'spherical', 'exponential', 'gaussian', "
-                                   "'matern' or 'nugget'") != NULL,
-              "an unknown model's fit refusal: %s", last_error());
+        /* lane csmoke2-b: the unknown model's fit refusal is the member case csmoke_b.p3geo_variogram_case_unknown_model_fit */
         OK(mojolearn_member_free(family, state));
     }
 }
@@ -208,9 +188,11 @@ static void p3geo_variogram_case(void) {
 static void p3geo_variogram_fit_case(void) {
     float lags[4] = {1.0f, 2.0f, 3.0f, 4.0f};
     float sv[4] = {0.5f, 0.8f, 0.9f, 0.95f};
-    char d1[65] = {0}, d2[65] = {0};
     double psill = 0, rng = 0, nugget = 0, sill = 0;
-    for (int run = 0; run < 2; run++) {
+    /* lane csmoke2-b: range_ > 0, psill_ / nugget_ >= 0, n_iter_ >= 0, converged_ 0 / 1, one digest for two equal fits
+       and weights beside weight=True are the member cases csmoke_b.p3geo_variogram_fit_case_*; the relations between
+       the attributes stay here (FORM NEEDED CONCAT / ARITH) */
+    {
         p3geo_named v = {0};
         p3geo_text(&v, "model", "exponential");
         int64_t family = -1, state = 0;
@@ -234,34 +216,8 @@ static void p3geo_variogram_fit_case(void) {
               params[2], psill, rng, nugget);
         CHECK(sill == (double)(params[0] + params[2]), "sill_ %g is not psill_ + nugget_ in float32 (%g)", sill,
               (double)(params[0] + params[2]));
-        CHECK(rng > 0 && psill >= 0 && nugget >= 0, "fitted parameters psill %g range %g nugget %g", psill, rng, nugget);
-        int64_t n_iter = -1;
-        OK(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "n_iter_", &n_iter, sizeof n_iter, -1, &r,
-                                         &c, &t));
-        CHECK(n_iter >= 0, "n_iter_ %lld", (long long)n_iter);
-        unsigned char converged = 2;
-        OK(mojolearn_estimator_attribute(MOJOLEARN_EST_VARIOGRAMMODEL, state, "converged_", &converged,
-                                         sizeof converged, -1, &r, &c, &t));
-        CHECK(converged == 0 || converged == 1, "converged_ byte %d", converged);
-        if (column_mode != MOJOLEARN_MODE_FAST) {
-            /* served by the core's one rule (lane M-DIGEST; the conformance case says digest 1) */
-            CHECK(digest_or_refused("VariogramModel", family, state, run == 0 ? d1 : d2) == 1,
-                  "VariogramModel's digest is served by the core's rule");
-        }
         OK(mojolearn_member_free(family, state));
     }
-    CHECK(strcmp(d1, d2) == 0, "two equal VariogramModel fits give two digests: %s / %s", d1, d2);
-    /* weights beside weight=True (geostat/door_run.mojo:305) */
-    p3geo_named w = {0};
-    p3geo_put(&w, "weight", MOJOLEARN_VALUE_BOOL, 1.0, 1, NULL, NULL);
-    int64_t family = -1, state = 0;
-    OK(p3geo_new(MOJOLEARN_EST_VARIOGRAMMODEL, &w, &family, &state));
-    float weights[4] = {1, 1, 1, 1};
-    REFUSED(mojolearn_member_fit(family, state, lags, 4, 1, MOJOLEARN_DTYPE_F32, sv, 4, 1, MOJOLEARN_DTYPE_F32, weights,
-                                 4, MOJOLEARN_DTYPE_F32, 0, 0, 0, NULL, 0, 0, 0, 0, NULL, NULL, NULL, NULL, NULL, NULL),
-            "weights beside weight=True");
-    EXPECT_TEXT("ValueError: VariogramModel.fit: give weights or weight=True, not both");
-    OK(mojolearn_member_free(family, state));
 }
 
 /* ---- OrdinaryKriging.oracle spherical_global: N 24, D 2, VKIND 1 (spherical), PSILL 1.5, RANGE 6.0, NUGGET 0.1,
