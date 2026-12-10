@@ -581,6 +581,11 @@ def _biomed_member(operation: Int, address: Int) raises -> Int:
             # refuses (a column given two roles, a role outside the table, no feature column) is refused HERE in
             # ComBat's words; the count `cols - 1 - n_cat - n_cont` sized a duplicated role's table one column too
             # narrow and the call was refused at the output buffer's check. Once per sizing: one pass over the columns
+            # owed-core audit: the fit's ORDER (combat/combat.mojo `combat_fit`: at least two subjects, then the finite
+            # scan, then the layout); the sizing knows the rows (not the data), so the subjects' words come first here
+            # too. One compare per sizing
+            if call[].x.rows < 2:
+                raise Error("ValueError: ComBat: at least two subjects are needed")
             var layout = combat_layout(_combat_spec(slot), call[].x.cols)
             call[].out_cols = len(layout.features)
             call[].out_dtype = MEMBER_F32
