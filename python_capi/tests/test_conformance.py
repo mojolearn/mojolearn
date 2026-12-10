@@ -610,8 +610,12 @@ def test_labels_go_to_the_core_as_they_are(case):
     # numeric labels: the core encodes them, predicts them back in their dtype and keeps classes_
     for labels in (codes.astype(np.float64) * 10, codes.astype(np.int32) * 10):
         model = fit_on(case, X, labels)
-        assert model.classes_.tolist() == [0, 10]
-        assert model.classes_.dtype == labels.dtype
+        # (lane fix-py-conf: classes_ is the schema's presented container: an array, or a list where the schema says
+        # "container": "list", the old package's form (ExtraTreesClassifier, GaussianProcessClassifier; schema commit
+        # 8ae8f4c5be); the dtype is an array's)
+        assert np.asarray(model.classes_).tolist() == [0, 10]
+        if isinstance(model.classes_, np.ndarray):
+            assert model.classes_.dtype == labels.dtype
         p = model.predict(X)
         assert p.dtype == labels.dtype
         assert set(np.unique(p).tolist()) <= {0, 10}
@@ -619,7 +623,7 @@ def test_labels_go_to_the_core_as_they_are(case):
             assert model.score(X, labels) == pytest.approx(float(np.mean(p == labels)))
     # another numeric dtype is copied once into int64 and encoded by the core
     model = fit_on(case, X, codes.astype(np.int8))
-    assert model.classes_.tolist() == [0, 1]
+    assert np.asarray(model.classes_).tolist() == [0, 1]
     # text labels: packed once, classes_ in code-point order, predict mapped through classes_
     text = np.where(codes == 0, "zeta", "alpha")
     model = fit_on(case, X, text)
