@@ -22,7 +22,7 @@ THE FORMAT "mojolearn-meta-1". Every number is an int64 word, little-endian (a f
 int64 byte count, the bytes, then zero bytes up to the next multiple of 8; every item starts at a multiple of 8 from the
 file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words / TEXTs.
 
-  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 1 | int64 the file's byte length | NAMED (depth 0)
+  FILE     the 16 ASCII bytes "mojolearn-meta-1" | int64 version 2 | int64 the file's byte length | NAMED (depth 0)
   NAMED    a state made by name, its settings and (the top) its fit:
            TEXT class | int64 fitted (1 the top, 0 a nested estimator's settings) | int64 n | n x (TEXT key, VALUE)
            | int64 g | g x (int64 grid dict, TEXT key, int64 count, count x VALUE)    the search's param grid
@@ -30,7 +30,8 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
            | (fitted only) I64S fitted shape | int64 L | L x LABELS | MEMBER (depth + 1)
   VALUE    int64 kind | int64 number bits | int64 integer | int64 cols | TEXT text | F64S numbers | TEXTS keys
            | I64S exact | TEXTS texts | int64 h | h x (int64 marker: -1 'drop', -2 'passthrough', 0 none,
-           1 a CHILD NAMED follows: the nested estimator's own settings, recursively)
+           1 a CHILD NAMED follows: the nested estimator's own settings, recursively; 2 a CHILD FOREIGN follows: the
+           nested estimator's state blob, written by the library that made it)
   LABELS   int64 dtype (MEMBER_F64 / _I64 words, or MEMBER_LABELS_TEXT) | I64S words | RAW text (TEXT classes: the
            count NUL-ended values in class order)
   MEMBER   a fitted member state, its walk (the nested states of a META member recursively):
@@ -39,9 +40,13 @@ file's first byte. I64S / F64S / TEXTS are an int64 count, then that many words 
            words the state was made with and every call carries) | int64 present (0: no state, nothing follows)
            | int64 B | B x BLOCK
   BLOCK    int64 name (the block to import it under) | int64 form | form 0: int64 rows, int64 cols, int64 dtype, RAW
-           bytes (rows x cols elements, row-major) | form 1 (META_BLOCK_NESTED of a META only): int64 n | n x CHILD
-           MEMBER
+           bytes (rows x cols elements, row-major) | form 1 (META_BLOCK_NESTED of a META only): int64 n | n x (int64
+           mark: 1 a CHILD MEMBER follows; 2 a CHILD FOREIGN follows: the nested state's model file, written by the
+           library that made it)
   CHILD    int64 byte length | that many bytes (a multiple of 8)
+  FOREIGN  (version 2, lane meta-rest) int64 library word (core/member_state_table.mojo MEMBER_STATE_LIBRARY of the
+           library that wrote it) | int64 family | int64 kind | RAW that library's bytes (a state blob in a VALUE, a
+           "mojolearn-meta-1" model file in a MEMBER's nested states)
 
 THE ORDER (fixed, documented): a NAMED's values in the record's order, each ESTIMATOR / ESTIMATOR_LIST value's handles
 in their order; a MEMBER's blocks in its EXPORT-by-index order (core/ensemble_member.mojo `_walk_blocks` for a META:
@@ -80,6 +85,29 @@ pickle of the meta-estimator holds: the estimator object as it is now); a freed 
 at construction (`MemberSchemaRecord.nested_index / _keys / _values`, the first unused entry of its class); a freed
 nested META whose own nested handles are freed too cannot be read (its record is gone) and is refused in words, as is
 a freed splitter or scorer specification (`cv`, `scoring`): keep those handles alive until the save.
+
+THE FOREIGN CHILD (lane meta-rest, wave 6; AGENTS.md part 4 "No release without CPU and GPU working"; the design of lane
+meta-cross's "FOR orchestrator 2"): a meta-estimator of THIS library may hold a nested meta-estimator made by the other
+Mojolearn library of the process (a GPU Pipeline holding a Pipeline made with device='cpu': ensemble/meta_admit.mojo
+`_meta_nested_foreign`; its plan store entry keeps the pair (u, H), H that library's unfitted copy). Its bytes are
+written and read BY THAT LIBRARY, through the forwarded C entries (core/column_forward.mojo `column_forward_bytes` /
+`column_forward_load`), never by this library's code reading that library's state:
+  in a VALUE (the settings: clone, pickle, model file): a live nested handle of a library this one forwards to is
+     saved as its own state blob (its current settings); a freed one whose construction copy is a foreign nested META
+     (the plan's pair at that position, core/seam_meta_foreign.mojo) as a state blob of that copy's settings (its own
+     nested estimators' copies from H's record), tagged with H's library (the settings format is one body in every
+     library, so this library writes it and that library reads it). The load makes it back in that
+     library (forwarded mojolearn_state_load) and hands the handle to the outer's construction, which clones it there
+     as at its first construction; the handle is freed there after (`_free_handles`).
+  in a MEMBER's nested states (the fit): a nested state whose plan names the plan store entry of a pair's H is saved
+     by that library as its own model file: a state table entry is minted for the nested state under that library's
+     word with H's settings record (fitted), that library's mojolearn_model_save writes it, and the entry is released
+     (the nested state is not freed: the outer still holds it). The load has that library load the file (forwarded
+     mojolearn_model_load), takes the fitted nested state out of the state it made (a fresh unfitted state of the same
+     plan is put in its place) and frees that state there; the outer's IMPORT takes the nested state.
+A FOREIGN node whose library word is THIS library's (a file a GPU library saved, loaded in the CPU library it named) is
+read here directly; a library this one neither is nor forwards to is refused in words naming it (install it beside
+this library). Version 2: version 1 files are refused in words (fit them again).
 
 NOT SERVED (refused in words): IterativeImputer (its C owner, core/meta_iterimp_owner.mojo, keeps its fit outside the
 member ABI: no EXPORT by index, no IMPORT); a nested state whose blocks live on the device (the walk copies host
@@ -140,13 +168,23 @@ from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.archive_member_common import (
     ARCHIVE_DEVICE_GPU, ARCHIVE_DEVICE_CPU, ARCHIVE_DEVICE_DEFAULT, archive_value_text,
 )
+# lane meta-rest (THE FOREIGN CHILD): the other library's bytes of a foreign nested META, and the pairs that name it
+from core.column_forward import (
+    column_forward_owned, column_forward_bytes, column_forward_load, column_forward_free,
+    column_forward_library_words, COLUMN_FORWARD_MODEL_SAVE_ENTRY, COLUMN_FORWARD_MODEL_LOAD_ENTRY,
+    COLUMN_FORWARD_STATE_SAVE_ENTRY, COLUMN_FORWARD_STATE_LOAD_ENTRY, COLUMN_FORWARD_ABI_VERSION,
+)
+from core.seam_meta_foreign import seam_meta_plan_foreign
+from core.member_route_rule import member_route_column_name
 
 #: The format tag, also the file's first 16 bytes.
 comptime META_ARCHIVE_FORMAT = "mojolearn-meta-1"
 #: (lane core-state) THE STATE BLOB's tag (its first 16 bytes) and version: `meta_state_bytes` / `meta_state_load`
 comptime STATE_BLOB_FORMAT = "mojolearn-state1"
 comptime STATE_BLOB_VERSION = 1
-comptime META_ARCHIVE_VERSION = 1
+#: Version 2 (lane meta-rest): a nested state of META_BLOCK_NESTED carries a mark (CHILD or FOREIGN) and a VALUE's
+#: marker 2 is a FOREIGN node (module note THE FOREIGN CHILD).
+comptime META_ARCHIVE_VERSION = 2
 #: The deepest nesting a file may hold (a NAMED's nested settings and a MEMBER's nested states each count one level
 #: per CHILD; a Pipeline-free three-deep meta-estimator needs five).
 comptime META_ARCHIVE_DEPTH_CAP = 10
@@ -154,6 +192,8 @@ comptime _MARK_DROP = -1
 comptime _MARK_PASSTHROUGH = -2
 comptime _MARK_NONE = 0
 comptime _MARK_CHILD = 1
+#: (lane meta-rest, version 2) a FOREIGN node follows: bytes the library that made the nested estimator wrote
+comptime _MARK_FOREIGN = 2
 #: (lane misc-b2) the top NAMED's fitted mark of a SETTINGS HAND-OVER (`meta_settings_save`: check(fit_both=True)
 #: rebuilds the estimator in the other column's library from its settings and fits it there): the class and settings
 #: only, made by name unfitted on load, for every class (a fitted mark is 1, a nested estimator's settings 0)
@@ -882,10 +922,13 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
     w.word(META_MARK_SETTINGS if settings_mark else (1 if fitted else 0))
     var fit_values = with_fit and not settings_mark
     var used = List[Bool](length=len(record.nested_index), fill=False)
+    # lane meta-rest (THE FOREIGN CHILD): the pairs (u, H) of this META's plan store entry, read once per META node
+    # (core/seam_meta_foreign.mojo); empty, with no lock, for every other plan (a kept copy's MemberPlan() included)
+    var foreign = seam_meta_plan_foreign(plan)
     w.word(len(record.keys))
     for k in range(len(record.keys)):  # small-loop(the named values of one estimator)
         w.text(record.keys[k])
-        _save_value(w, record.values[k], record, used, depth, True, fit_values)
+        _save_value(w, record.values[k], record, used, depth, True, foreign, fit_values)
     w.word(len(record.grid_keys))
     var at = 0
     for g in range(len(record.grid_keys)):  # small-loop(the grid entries of one search)
@@ -894,7 +937,7 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
         var c = record.grid_counts[g]
         w.word(c)
         for j in range(c):  # small-loop(the candidate values of one grid entry)
-            _save_value(w, record.grid_values[at + j], record, used, depth, False)
+            _save_value(w, record.grid_values[at + j], record, used, depth, False, foreign)
         at += c
     w.word(1 if record.grid_listed else 0)  # lane wire6 (audit-move-a W3): the grid was given as a list of dicts
     w.int64s(record.fold_train)
@@ -933,8 +976,10 @@ def _save_named(mut w: _Writer, record: MemberSchemaRecord, plan: MemberPlan, st
 
 
 def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut used: List[Bool], depth: Int,
-                children: Bool, with_fit: Bool = True) raises:
-    """VALUE: every field of a named value; an estimator value's handles as markers and CHILD NAMEDs."""
+                children: Bool, foreign: List[Int], with_fit: Bool = True) raises:
+    """VALUE: every field of a named value; an estimator value's handles as markers and CHILD NAMEDs (a nested
+    estimator of the other library as a CHILD FOREIGN: `_save_template`, lane meta-rest). `foreign`: the pairs of the
+    record's own META plan (`seam_meta_plan_foreign`)."""
     w.word(v.kind)
     w.number(v.number)
     w.word(Int(v.integer))
@@ -974,47 +1019,89 @@ def _save_value(mut w: _Writer, v: SchemaValue, record: MemberSchemaRecord, mut 
         elif h <= 0:
             w.word(_MARK_NONE)
         else:
-            w.word(_MARK_CHILD)
-            var at = w.open()
-            _save_template(w, v, i, record, used, depth + 1, with_fit)
-            w.close(at)
+            # the marker (CHILD or FOREIGN) and the node are written by `_save_template`, which decides (lane meta-rest)
+            _save_template(w, v, i, record, used, depth + 1, with_fit, foreign)
 
 
 def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaRecord, mut used: List[Bool],
-                   depth: Int, with_fit: Bool) raises:
-    """A nested estimator's settings (module note THE NESTED ESTIMATORS' SETTINGS AT SAVE): its live handle's record,
-    else the copy `record` kept at construction (the first unused entry of its class), else refused in words."""
+                   depth: Int, with_fit: Bool, foreign: List[Int]) raises:
+    """A nested estimator's settings (module note THE NESTED ESTIMATORS' SETTINGS AT SAVE), its marker first: its live
+    handle's record, else the copy `record` kept at construction (the first unused entry of its class), else refused
+    in words. Lane meta-rest (module note THE FOREIGN CHILD): a live handle of a library this one forwards to is
+    written by that library as its state blob (CHILD FOREIGN); a freed one whose kept copy is at a position the
+    record's META plan holds a foreign pair for (`foreign`: (u, H); the kept copies are in the admission's nested
+    order, core/member_host_params.mojo `member_host_meta_new_named`) as a state blob of that copy's settings, tagged
+    with H's library (module note THE FOREIGN CHILD). One compare more per nested
+    estimator of a save; the forwarded calls only for such an estimator."""
     var h = Int(v.handles[i])
     var want = v.nested[i].index if i < len(v.nested) else -1
     var live = 0
+    var other = False  # lane meta-rest: a live state of a library this one forwards to, made by name
+    var other_library = -1
+    var other_family = -1
+    var other_kind = -1
     try:
         var entry = member_state_find(h)
         if (entry[].library == MEMBER_STATE_LIBRARY and entry[].record.named()
                 and (want < 0 or entry[].record.index == want)):
             live = Int(entry)
+        elif (entry[].library != MEMBER_STATE_LIBRARY and column_forward_owned(entry[].library)
+                and entry[].record.named() and (want < 0 or entry[].record.index == want)):
+            other = True
+            other_library = entry[].library
+            other_family = entry[].family
+            other_kind = entry[].plan.kind
     except:
         live = 0  # a freed handle: the construction's copy below
     if live != 0:
         var entry = MemberStatePtr(unsafe_from_address=live)
+        w.word(_MARK_CHILD)
+        var at = w.open()
         if with_fit and record.index >= 0 and _held_family(schema_estimator_ref(record.index)[].family):
             # leftovers2: a conformal class's or an explainer's estimator value names ITS OWN copy (the construction
             # cloned it): saved with its fit, so the load's construction copies it fitted as the first one did (a
             # settings hand-over, check(fit_both=True), keeps the settings only)
             _save_held(w, h, depth)
-            return
-        _save_named(w, entry[].record, entry[].plan, entry[].state, False, depth, False, with_fit)
+        else:
+            _save_named(w, entry[].record, entry[].plan, entry[].state, False, depth, False, with_fit)
+        w.close(at)
         return
-    if want >= 0:
-        for j in range(len(record.nested_index)):  # small-loop(the nested estimators the construction kept)
-            if not used[j] and record.nested_index[j] == want:
-                used[j] = True
-                var kept = MemberSchemaRecord()
-                kept.index = want
-                kept.name = schema_estimator_ref(want)[].name.copy()
-                kept.keys = record.nested_keys[j].copy()
-                kept.values = record.nested_values[j].copy()
-                _save_named(w, kept, MemberPlan(), 0, False, depth)
-                return
+    var copy_at = _kept_at(record, used, want)
+    if other:
+        # its current settings, as Python's pickle holds the nested object as it is now; its kept copy is taken so a
+        # later freed handle of the same class reads the next one
+        if copy_at >= 0:
+            used[copy_at] = True
+        _save_foreign(w, other_library, other_family, other_kind, h, COLUMN_FORWARD_STATE_SAVE_ENTRY)
+        return
+    if copy_at >= 0:
+        used[copy_at] = True
+        var kept = MemberSchemaRecord()
+        kept.index = want
+        kept.name = schema_estimator_ref(want)[].name.copy()
+        kept.keys = record.nested_keys[copy_at].copy()
+        kept.values = record.nested_values[copy_at].copy()
+        var held = _foreign_held(foreign, copy_at, want, len(record.nested_index) == 1)
+        if held != 0:
+            # a freed nested meta-estimator of the other library (lane meta-rest): its construction copy's settings
+            # (this record's: a search's pairs after a fit are its candidates', not its base's), with its own nested
+            # estimators' copies taken from H's record (the other library's copy of it keeps them), as a state blob
+            # that library makes back (the settings format is the same in every library: core code, one body)
+            var source = member_state_find(held)
+            var library = source[].library
+            var family = source[].family
+            kept.nested_index = source[].record.nested_index.copy()
+            kept.nested_stages = source[].record.nested_stages.copy()
+            kept.nested_keys = source[].record.nested_keys.copy()
+            kept.nested_values = source[].record.nested_values.copy()
+            var blob = meta_state_bytes(MemberPlan(), kept, 0, COLUMN_FORWARD_ABI_VERSION)
+            _write_foreign(w, library, family, 0, blob)
+            return
+        w.word(_MARK_CHILD)
+        var at = w.open()
+        _save_named(w, kept, MemberPlan(), 0, False, depth)
+        w.close(at)
+        return
     # audit verify-parts K6 (2026-12-09; native check core_state_check test_meta_clone_is_made_from_settings, which
     # reading could not settle): on this refusal path only, with MOJOLEARN_VERIFY_TRACE=1, what the lookup had: `want`
     # (the value's nested class index; -1 skips the kept copies), the value's nested count, and every kept copy's class
@@ -1029,6 +1116,117 @@ def _save_template(mut w: _Writer, v: SchemaValue, i: Int, record: MemberSchemaR
     raise Error("ValueError: mojolearn core C API: the nested " + shown + " (state " + String(h) + ") of this "
         + record.name + " was freed and the meta-estimator kept no copy of its settings (a nested meta-estimator's own "
         + "nested estimators, a cv splitter or a scorer): keep its handle alive until the save")
+
+
+def _kept_at(record: MemberSchemaRecord, used: List[Bool], want: Int) -> Int:
+    """The first unused construction copy of class `want` in `record` (-1: none, or `want` < 0). A scan of the
+    handful of nested estimators, once per nested estimator of a save."""
+    if want < 0:
+        return -1
+    for j in range(len(record.nested_index)):  # small-loop(the nested estimators the construction kept)
+        if not used[j] and record.nested_index[j] == want:
+            return j
+    return -1
+
+
+def _foreign_held(foreign: List[Int], u: Int, want: Int, single: Bool) -> Int:
+    """The other library's C state H of the foreign pair at nested position `u` (lane meta-rest; `foreign` the pairs
+    (u, H) of the META plan, core/seam_meta_foreign.mojo), when H is a live state of class `want`; 0 otherwise (the
+    position is this library's). `single`: the META holds one nested estimator (a search's base, a unit kind's), so
+    any pair of that class names it (a fitted search's pairs are its admitted candidates', at their slots). A scan of
+    a handful of words; the table read only for a pair taken."""
+    for k in range(len(foreign) // 2):  # small-loop(the META's foreign nested meta-estimators)
+        if foreign[2 * k] != u and not single:
+            continue
+        var h = foreign[2 * k + 1]
+        try:
+            var entry = member_state_find(h)
+            if entry[].record.named() and entry[].record.index == want:
+                return h
+        except:
+            pass  # gone: the position is saved from its copy, as before
+    return 0
+
+
+def _save_foreign(mut w: _Writer, library: Int, family: Int, kind: Int, handle: Int, which: Int) raises:
+    """A FOREIGN node (module note THE FOREIGN CHILD), its marker first: C state `handle` of library `library` (a word
+    `column_forward_owned` answers True for) written BY THAT LIBRARY through `which` (its state blob, or its model
+    file: core/column_forward.mojo `column_forward_bytes`), copied once into the file. Once per foreign nested
+    estimator of a save."""
+    var bytes = column_forward_bytes(library, which, family, handle)
+    _write_foreign(w, library, family, kind, bytes)
+
+
+def _write_foreign(mut w: _Writer, library: Int, family: Int, kind: Int, bytes: List[UInt8]):
+    """The marker and the FOREIGN node around `bytes` (that library's state blob or model file), copied once."""
+    w.word(_MARK_FOREIGN)
+    var at = w.open()
+    w.word(library)
+    w.word(family)
+    w.word(kind)
+    w.raw(Int(bytes.unsafe_ptr()), len(bytes))
+    _ = len(bytes)  # read through its address above
+    w.close(at)
+
+
+struct _ForeignNested(Movable):
+    """The foreign nested meta-estimators of one META node being walked (lane meta-rest): for each pair (u, H) of its
+    plan store entry, H (the other library's unfitted copy, whose record holds its settings) and the plan store entry
+    of that library H's plan names (`entries`): a nested plan whose NEW words name that entry was made from H's plan
+    (every per-fit nested state, every unit of a unit kind, a search's refitted best). Read once per META node of a
+    save, only when it walks nested states."""
+    var held: List[Int]
+    var entries: List[Int]
+
+    def __init__(out self, plan: MemberPlan) raises:
+        self.held = List[Int]()
+        self.entries = List[Int]()
+        var pairs = seam_meta_plan_foreign(plan)
+        for k in range(len(pairs) // 2):  # small-loop(the META's foreign nested meta-estimators)
+            var h = pairs[2 * k + 1]
+            try:
+                var entry = member_state_find(h)
+                if len(entry[].plan.params) >= 2:
+                    self.held.append(h)
+                    self.entries.append(Int(entry[].plan.params[1]))
+            except:
+                pass  # gone: no nested state can be made from it
+
+    def of(self, plan: MemberPlan) -> Int:
+        """H for a nested state on `plan` when that plan was made from a foreign pair's H; 0 otherwise (one family
+        compare per nested state, a scan of a handful of words for a META plan)."""
+        if len(self.held) == 0 or plan.family != MEMBER_FAMILY_ENSEMBLE or len(plan.params) < 2:
+            return 0
+        var named = Int(plan.params[1])
+        for k in range(len(self.held)):  # small-loop(the META's foreign nested meta-estimators)
+            if self.entries[k] == named:
+                return self.held[k]
+        return 0
+
+
+def _save_foreign_member(mut w: _Writer, plan: MemberPlan, state: Int, held: Int) raises:
+    """A fitted nested state of the other library (module note THE FOREIGN CHILD, MEMBER side): a state table entry is
+    minted for member state `state` on `plan` under that library's word, with H's (`held`) settings record marked
+    fitted, so THAT library's mojolearn_model_save writes it as its own model file (its code walks its own state);
+    the entry is then released without freeing `state` (the outer META still holds it). Once per such nested state of
+    a save."""
+    var source = member_state_find(held)
+    var library = source[].library
+    var kind = plan.kind
+    var record = source[].record.copy()
+    record.fitted = True
+    record.save_bytes = List[UInt8]()
+    var temp = member_state_mint(plan.copy(), state, record^)
+    var bytes = List[UInt8]()
+    try:
+        var entry = member_state_find(temp)
+        entry[].library = library  # the library whose code made `state` (its own save then reads it)
+        bytes = column_forward_bytes(library, COLUMN_FORWARD_MODEL_SAVE_ENTRY, MEMBER_FAMILY_ENSEMBLE, temp)
+    except error:
+        member_state_release(temp)  # the entry only: `state` stays the outer's
+        raise error^
+    member_state_release(temp)
+    _write_foreign(w, library, MEMBER_FAMILY_ENSEMBLE, kind, bytes)
 
 
 def _class_of(family: Int, kind: Int) raises -> String:
@@ -1082,7 +1280,15 @@ def _save_member(mut w: _Writer, plan: MemberPlan, state: Int, depth: Int) raise
         if meta and exported.block == META_BLOCK_NESTED:
             w.word(_FORM_CHILDREN)
             w.word(len(view.states))
+            # lane meta-rest (THE FOREIGN CHILD): a nested state made from a foreign pair's plan is written by its
+            # library; the pairs are read once per META node (none: no lock beyond the seam's one read)
+            var foreign = _ForeignNested(plan)
             for u in range(len(view.states)):  # small-loop(the nested states of one META, in member order)
+                var held = foreign.of(view.plans[u]) if view.states[u] != 0 else 0
+                if held != 0:
+                    _save_foreign_member(w, view.plans[u], view.states[u], held)
+                    continue
+                w.word(_MARK_CHILD)
                 var at = w.open()
                 _save_member(w, view.plans[u], view.states[u], depth + 1)
                 w.close(at)
@@ -1411,6 +1617,14 @@ def _read_value(mut r: _Reader, depth: Int, mut children: List[Int], estimators:
             children.append(handle)
             v.handles.append(Int64(handle))
             v.nested.append(_nested_of(handle))
+        elif mark == _MARK_FOREIGN:
+            # lane meta-rest (THE FOREIGN CHILD): made back by the library that wrote it; freed there after the
+            # parent's construction cloned it (`_free_handles`)
+            var sub = r.child("a nested estimator of another library", depth + 1)
+            var handle = _load_foreign_value(sub)
+            children.append(handle)
+            v.handles.append(Int64(handle))
+            v.nested.append(_nested_of(handle))
         else:
             raise Error("ValueError: mojolearn: the model bytes are malformed: nested estimator mark " + String(mark))
     if kind == SCHEMA_VALUE_ESTIMATOR and len(v.handles) > 0:
@@ -1424,6 +1638,109 @@ def _nested_of(handle: Int) raises -> SchemaNested:
     """What the state made for a nested estimator is (the C library's resolution of a caller's handle)."""
     var entry = member_state_find(handle)
     return member_host_nested(entry[].plan, entry[].state, entry[].record, handle)
+
+
+struct _Foreign(Movable):
+    """A FOREIGN node as read (module note THE FOREIGN CHILD): the library word that wrote it, the family and kind of
+    the state it holds, and its bytes in place (`address`, `length`: borrowed from the caller's buffer)."""
+    var library: Int
+    var family: Int
+    var kind: Int
+    var address: Int
+    var length: Int
+
+    def __init__(out self, mut r: _Reader) raises:
+        self.library = r.word("a foreign node's library word")
+        self.family = r.word("a foreign node's family")
+        self.kind = r.word("a foreign node's kind")
+        self.length = r.count("a foreign node's bytes", 1)
+        self.address = r.take(self.length, "a foreign node's bytes")
+
+    def own(self) -> Bool:
+        """The node was written by THIS library (a file a GPU library saved, loaded in the library it named)."""
+        return self.library == MEMBER_STATE_LIBRARY
+
+    def reachable(self) raises:
+        """Refused in words naming the library when this library neither is nor forwards to it."""
+        if not self.own() and not column_forward_owned(self.library):
+            raise Error("ValueError: mojolearn: the model bytes hold a nested estimator made by "
+                + column_forward_library_words(self.library) + ", which this " + member_route_column_name()
+                + " library cannot load it with: install that library beside this one (the build's "
+                + "tools/ops/capi_build.sh), or load the file where it is installed")
+
+
+def _load_foreign_value(mut r: _Reader) raises -> Int:
+    """A FOREIGN node of a VALUE (a nested estimator's state blob, lane meta-rest) made back into a minted C state by
+    the library that wrote it (forwarded mojolearn_state_load; this library's own `meta_state_load` when the word is its
+    own); its handle (freed with the parent's other children, `_free_handles`). Once per such nested estimator."""
+    var node = _Foreign(r)
+    node.reachable()
+    if not node.own():
+        return column_forward_load(node.library, COLUMN_FORWARD_STATE_LOAD_ENTRY, node.address, node.length)
+    var made = meta_state_load(node.address, node.length, ARCHIVE_DEVICE_DEFAULT, String(""),
+                               COLUMN_FORWARD_ABI_VERSION)
+    var record = MemberSchemaRecord()
+    swap(record, made.record)
+    try:
+        return member_state_mint(made.plan.copy(), made.state, record^)
+    except error:
+        _free_made(made)
+        raise error^
+
+
+def _load_foreign_nested(mut r: _Reader, state: Int, u: Int, mut plan: MemberPlan) raises -> Int:
+    """A FOREIGN node of a META's nested states (a fitted nested meta-estimator's model file, lane meta-rest): `plan`
+    set to the one nested state `u` of the META `state` is made on (`seam_meta_state_nested_plan`: the kind the file
+    names must be the one the META holds there), then the file loaded BY ITS LIBRARY (forwarded mojolearn_model_load;
+    this library's `meta_archive_load` for its own word), its fitted member state taken out of the state that load made
+    (a fresh unfitted state of the same plan put in its place, so that state's free frees only what it still holds)
+    and that state freed in its library. Answers the fitted member state: the META's IMPORT takes it. A refusal frees
+    what it made. Once per such nested state of a load."""
+    var node = _Foreign(r)
+    node.reachable()
+    if node.family != MEMBER_FAMILY_ENSEMBLE:
+        raise Error("ValueError: mojolearn: the model bytes are malformed: a nested state of another library is member "
+            + "family " + String(node.family) + ", not a meta-estimator")
+    plan = seam_meta_state_nested_plan(state, u, node.family, node.kind)
+    var kept = 0
+    if node.own():
+        var made = meta_archive_load(node.address, node.length, ARCHIVE_DEVICE_DEFAULT)
+        try:
+            _same_member(made.plan, plan)
+            var spare = member_call_of(made.plan)
+            _ = member_call(made.plan.member, MEMBER_OP_NEW, spare)
+            kept = made.state
+            made.state = spare.state  # the loaded state's free now frees the spare: the fitted one is the outer's
+        except error:
+            _free_made(made)
+            raise error^
+        _free_made(made)
+        return kept
+    var handle = column_forward_load(node.library, COLUMN_FORWARD_MODEL_LOAD_ENTRY, node.address, node.length)
+    try:
+        var entry = member_state_find(handle)
+        _same_member(entry[].plan, plan)
+        var loaded = entry[].plan.copy()
+        var spare = member_call_of(loaded)
+        _ = member_call(loaded.member, MEMBER_OP_NEW, spare)  # that library's member code (its entry)
+        _ = len(loaded.params)  # read by NEW through the address above
+        kept = entry[].state
+        entry[].state = spare.state  # its free (in its library) now frees the spare: the fitted one is the outer's
+    except error:
+        column_forward_free(node.library, MEMBER_FAMILY_ENSEMBLE, handle)  # with the fitted state: nothing kept
+        raise error^
+    column_forward_free(node.library, MEMBER_FAMILY_ENSEMBLE, handle)
+    return kept
+
+
+def _same_member(loaded: MemberPlan, held: MemberPlan) raises:
+    """The state a FOREIGN node loaded is of the META kind the outer holds there: else refused in words before the
+    outer takes it. (The member addresses are not compared: a split library's units each hold a copy of the META
+    member, ensemble/meta_admit.mojo's note.)"""
+    if loaded.family != held.family or loaded.kind != held.kind:
+        raise Error("ValueError: mojolearn: the model bytes hold a nested meta-estimator of another kind or library "
+            + "than this estimator holds there (family " + String(loaded.family) + " kind " + String(loaded.kind)
+            + "; held: family " + String(held.family) + " kind " + String(held.kind) + ")")
 
 
 def _load_template(mut r: _Reader, depth: Int, fitted_ok: Bool) raises -> Int:
@@ -1495,14 +1812,19 @@ def _free_handles(handles: List[Int]):
     for k in range(len(handles)):  # small-loop(the nested estimators of one value list)
         try:
             var entry = member_state_find(handles[k])
-            var plan = entry[].plan.copy()
-            var call = MemberCall(plan.route, entry[].state)
-            try:
-                _ = member_call(plan.member, MEMBER_OP_FREE, call)
-            except:
-                pass
-            seam_meta_admit_release(plan)  # a META's plan store entry (one compare for any other family)
-            member_state_release(handles[k])
+            if entry[].library != MEMBER_STATE_LIBRARY:
+                # lane meta-rest (THE FOREIGN CHILD): a state another library made (a FOREIGN node's) is freed there,
+                # by its own code: its plan store entry is that library's (one compare for every other handle)
+                column_forward_free(entry[].library, entry[].family, handles[k])
+            else:
+                var plan = entry[].plan.copy()
+                var call = MemberCall(plan.route, entry[].state)
+                try:
+                    _ = member_call(plan.member, MEMBER_OP_FREE, call)
+                except:
+                    pass
+                seam_meta_admit_release(plan)  # a META's plan store entry (one compare for any other family)
+                member_state_release(handles[k])
         except:
             pass
 
@@ -1629,6 +1951,20 @@ def _load_member(mut r: _Reader, head: _Head, plan: MemberPlan, state: Int, dept
             var plans = List[MemberPlan](capacity=m)
             try:
                 for u in range(m):  # small-loop(the nested states of one META, in member order)
+                    var mark = r.word("a nested state mark")  # version 2 (lane meta-rest)
+                    if mark == _MARK_FOREIGN:
+                        # THE FOREIGN CHILD: the fitted nested state its library loaded; the plan this META holds
+                        # there keeps its words (they name this META's own copy in that library)
+                        var outer_plan = MemberPlan()
+                        var foreign_sub = r.child("a nested state of another library", depth + 1)
+                        var taken = _load_foreign_nested(foreign_sub, state, u, outer_plan)
+                        handles.append(Int64(taken))
+                        plans.append(outer_plan.copy())
+                        nested_words.append(outer_plan.params.copy())
+                        continue
+                    if mark != _MARK_CHILD:
+                        raise Error("ValueError: mojolearn: the model bytes are malformed: nested state mark "
+                            + String(mark))
                     var sub = r.child("a nested state", depth + 1)
                     var child = _read_head(sub, depth + 1)
                     nested_words.append(child.words.copy())
